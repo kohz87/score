@@ -1,0 +1,128 @@
+import { expect, test } from 'vitest'
+import { createJob } from '../../src/domain/exchanges/job-store.ts'
+import {
+  act,
+  ask,
+  db,
+  finish,
+  installExchangesHarness,
+  job as defaultJob,
+  start,
+  tick,
+} from './exchanges-helpers.ts'
+
+// 3.39.0 (decision 187): a trigger set to close its job when the lead has answered closes the job once a completed turn
+// leaves it waiting on the person with nothing open; everything else keeps the job open.
+
+installExchangesHarness()
+
+function trigger(closeWhenAnswered: boolean, reportBack: object = { mode: 'off' }) {
+  const id = `trg_${'a'.repeat(24)}`
+  const now = tick()
+  db.sqlite
+    .prepare(
+      `INSERT INTO triggers (id, name, app, secret_sealed, mapping, template, report_back, created_at, updated_at,
+                             close_when_answered)
+       VALUES (?, 'Ask', 'Portal', 'sealed', '{"ref":"ref"}', 'Answer {{title}}', ?, ?, ?, ?)`,
+    )
+    .run(id, JSON.stringify(reportBack), now, now, closeWhenAnswered ? 1 : 0)
+  return id
+}
+
+function triggerJob(triggerId: string) {
+  const made = createJob(db.sqlite, 'team', 'Ask · a question', tick())
+  db.sqlite
+    .prepare('UPDATE jobs SET source = ? WHERE id = ?')
+    .run(
+      JSON.stringify({
+        app: 'Portal',
+        ref: 'q1',
+        title: 'a question',
+        link: null,
+        triggerId,
+        missing: [],
+      }),
+      made.job.id,
+    )
+  return made.job.id
+}
+
+const stateOf = (jobId: string) =>
+  db.sqlite.prepare('SELECT state, closed_at FROM jobs WHERE id = ?').get(jobId) as {
+    state: string
+    closed_at: string | null
+  }
+
+test('the lead answers: the job closes and the room is free', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'Here is the answer.')
+  expect(stateOf(jobId).state).toBe('closed')
+  expect(stateOf(jobId).closed_at).not.toBeNull()
+  const free = db.sqlite
+    .prepare(
+      "SELECT 1 FROM jobs WHERE room_id = 'team' AND is_default = 0 AND state IN ('open', 'working', 'waiting_on_you')",
+    )
+    .get()
+  expect(free).toBeUndefined()
+})
+
+test('with the setting off the job waits on the person, as before', () => {
+  const jobId = triggerJob(trigger(false))
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'Here is the answer.')
+  expect(stateOf(jobId)).toEqual({ state: 'waiting_on_you', closed_at: null })
+})
+
+test('a trigger that reports back keeps its job open for the report-back', () => {
+  const jobId = triggerJob(
+    trigger(true, { mode: 'fixed', tool: 'post_reply', args: '{"text":"{{job.summary}}"}' }),
+  )
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'Here is the answer.')
+  expect(stateOf(jobId).state).toBe('waiting_on_you')
+})
+
+test('a failed turn keeps the job open', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'It broke.', 'failed')
+  expect(stateOf(jobId).state).not.toBe('closed')
+})
+
+test('a hand-off still going keeps the job open; it closes once the work comes back answered', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  const lead = start('lead')
+  act(lead, { action: 'handoff', to: 'builder', note: 'Look this up.' })
+  finish(lead, 'Asking builder.')
+  expect(stateOf(jobId).state).toBe('working')
+  finish(start('builder'), 'Found it.')
+  // The hand-off is done and nothing else is open: the work is answered, so the job closes.
+  expect(stateOf(jobId).state).toBe('closed')
+})
+
+test('a question waiting for the person keeps the job open', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  const lead = start('lead')
+  db.sqlite
+    .prepare(
+      `INSERT INTO agent_questions (id, profile, run_id, prompt_id, generation, room_id, job_id, question, options,
+                                    multi_select, status, delivery, created_at, expires_at, updated_at)
+       VALUES ('q1', 'lead', ?, 'p1', 1, 'team', ?, 'Which year?', '[]', 0, 'pending', 'none', ?, ?, ?)`,
+    )
+    .run(lead.runId, jobId, tick(), tick(), tick())
+  finish(lead, 'Waiting for your answer.')
+  expect(stateOf(jobId).state).toBe('waiting_on_you')
+})
+
+test("the room's own thread is never closed", () => {
+  trigger(true)
+  ask('lead', 'Hello.')
+  finish(start('lead'), 'Hi.')
+  const own = db.sqlite.prepare('SELECT state FROM jobs WHERE id = ?').get(defaultJob()) as {
+    state: string
+  }
+  expect(own.state).not.toBe('closed')
+})

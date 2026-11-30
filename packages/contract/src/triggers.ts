@@ -78,6 +78,11 @@ export const TriggerSchema = z.object({
   createdAt: z.iso.datetime(),
   /** 3.6.0: the team room its jobs start in; null = the first (everyone) team room. */
   teamRoomId: z.string().min(1).nullable().default(null),
+  /**
+   * 3.39.0 (decision 187): close the job when the lead has answered — the first turn that leaves the job waiting on
+   * the person with nothing open (no hand-off, question or report-back) closes it, so the team's next call starts.
+   */
+  closeWhenAnswered: z.boolean().default(false),
   /** Set when the report-back tool doesn't look like a reporting tool ("may change things, not just report"). */
   warning: z.string().optional(),
 })
@@ -91,6 +96,7 @@ export const TriggerCreateRequestSchema = z
     template: z.string().min(1).max(TRIGGER_LIMITS.templateChars),
     reportBack: ReportBackSchema,
     teamRoomId: z.string().min(1).nullable().optional(),
+    closeWhenAnswered: z.boolean().optional(),
   })
   .strict()
 export const TriggerUpdateRequestSchema = TriggerCreateRequestSchema.partial().strict()

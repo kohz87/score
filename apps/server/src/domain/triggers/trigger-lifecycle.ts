@@ -40,6 +40,7 @@ export function createTrigger(
   seal: Sealer,
   req: Pick<Trigger, 'name' | 'app' | 'mapping' | 'template' | 'reportBack'> & {
     teamRoomId?: string | null
+    closeWhenAnswered?: boolean
   },
   origin: string | null,
   now: string,
@@ -53,7 +54,8 @@ export function createTrigger(
     sqlite
       .prepare(
         `SELECT * FROM triggers WHERE deleted_at IS NULL AND last_called_at IS NULL AND created_at >= ?
-             AND name = ? AND app = ? AND mapping = ? AND template = ? AND report_back = ? AND team_room_id IS ?`,
+             AND name = ? AND app = ? AND mapping = ? AND template = ? AND report_back = ? AND team_room_id IS ?
+             AND close_when_answered = ?`,
       )
       .all(
         since,
@@ -63,6 +65,7 @@ export function createTrigger(
         req.template,
         JSON.stringify(req.reportBack),
         req.teamRoomId ?? null,
+        req.closeWhenAnswered ? 1 : 0,
       ),
   )[0]
   if (same) {
@@ -73,8 +76,9 @@ export function createTrigger(
   const secret = newWebhookSecret()
   sqlite
     .prepare(
-      `INSERT INTO triggers (id, name, app, secret_sealed, mapping, template, report_back, created_at, updated_at, team_room_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO triggers (id, name, app, secret_sealed, mapping, template, report_back, created_at, updated_at, team_room_id,
+                             close_when_answered)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -87,6 +91,7 @@ export function createTrigger(
       now,
       now,
       req.teamRoomId ?? null,
+      req.closeWhenAnswered ? 1 : 0,
     )
   return { trigger: toTrigger(row(sqlite, id)!, origin), secret }
 }
@@ -95,7 +100,10 @@ export function updateTrigger(
   sqlite: DatabaseSync,
   id: string,
   change: Partial<
-    Pick<Trigger, 'name' | 'app' | 'mapping' | 'template' | 'reportBack' | 'teamRoomId'>
+    Pick<
+      Trigger,
+      'name' | 'app' | 'mapping' | 'template' | 'reportBack' | 'teamRoomId' | 'closeWhenAnswered'
+    >
   >,
   origin: string | null,
   now: string,
@@ -106,7 +114,8 @@ export function updateTrigger(
   assertTeamRoom(sqlite, next.teamRoomId)
   sqlite
     .prepare(
-      'UPDATE triggers SET name = ?, app = ?, mapping = ?, template = ?, report_back = ?, team_room_id = ?, updated_at = ? WHERE id = ?',
+      `UPDATE triggers SET name = ?, app = ?, mapping = ?, template = ?, report_back = ?, team_room_id = ?,
+         close_when_answered = ?, updated_at = ? WHERE id = ?`,
     )
     .run(
       next.name,
@@ -115,6 +124,7 @@ export function updateTrigger(
       next.template,
       JSON.stringify(next.reportBack),
       next.teamRoomId ?? null,
+      next.closeWhenAnswered ? 1 : 0,
       now,
       id,
     )
