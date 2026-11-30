@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
 import { createJob } from '../../src/domain/exchanges/job-store.ts'
+import { retryReply } from '../../src/domain/message-runs-turns.ts'
+import { closeIfAnswered } from '../../src/domain/triggers/close-when-answered.ts'
 import {
   act,
   ask,
@@ -31,19 +33,17 @@ function trigger(closeWhenAnswered: boolean, reportBack: object = { mode: 'off' 
 
 function triggerJob(triggerId: string) {
   const made = createJob(db.sqlite, 'team', 'Ask · a question', tick())
-  db.sqlite
-    .prepare('UPDATE jobs SET source = ? WHERE id = ?')
-    .run(
-      JSON.stringify({
-        app: 'Portal',
-        ref: 'q1',
-        title: 'a question',
-        link: null,
-        triggerId,
-        missing: [],
-      }),
-      made.job.id,
-    )
+  db.sqlite.prepare('UPDATE jobs SET source = ? WHERE id = ?').run(
+    JSON.stringify({
+      app: 'Portal',
+      ref: 'q1',
+      title: 'a question',
+      link: null,
+      triggerId,
+      missing: [],
+    }),
+    made.job.id,
+  )
   return made.job.id
 }
 
@@ -125,4 +125,79 @@ test("the room's own thread is never closed", () => {
     state: string
   }
   expect(own.state).not.toBe('closed')
+})
+
+test('a stopped turn keeps the job open', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'Partial.', 'stopped')
+  expect(stateOf(jobId).state).not.toBe('closed')
+})
+
+test("the room's own thread never closes, even when a trigger names it", () => {
+  const triggerId = trigger(true)
+  db.sqlite
+    .prepare('UPDATE jobs SET source = ? WHERE id = ?')
+    .run(
+      JSON.stringify({ app: 'Portal', ref: 'q', title: null, link: null, triggerId, missing: [] }),
+      defaultJob(),
+    )
+  ask('lead', 'Hello.')
+  finish(start('lead'), 'Hi.')
+  const own = db.sqlite.prepare('SELECT state FROM jobs WHERE id = ?').get(defaultJob()) as {
+    state: string
+  }
+  expect(own.state).toBe('waiting_on_you')
+})
+
+test('an exchange that is not done keeps the job open on its own', () => {
+  const jobId = triggerJob(trigger(true))
+  db.sqlite.prepare("UPDATE jobs SET state = 'waiting_on_you' WHERE id = ?").run(jobId)
+  const now = tick()
+  db.sqlite
+    .prepare(
+      `INSERT INTO exchanges (id, job_id, kind, from_agent_id, to_agent_id, state, budget, opened_by_turn_id, created_at,
+                              updated_at)
+       VALUES ('x1', ?, 'handoff', 'lead', 'builder', 'paused_budget', 4, 't0', ?, ?)`,
+    )
+    .run(jobId, now, now)
+  expect(closeIfAnswered(db.sqlite, jobId, 'none', tick())).toEqual([])
+  expect(stateOf(jobId).state).toBe('waiting_on_you')
+  db.sqlite.prepare("UPDATE exchanges SET state = 'done' WHERE id = 'x1'").run()
+  expect(closeIfAnswered(db.sqlite, jobId, 'none', tick()).length).toBeGreaterThan(0)
+  expect(stateOf(jobId).state).toBe('closed')
+})
+
+test('another run of the job still waiting, a summary included, keeps the job open', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  const lead = start('lead')
+  ask('builder', 'Summarise.', { jobId })
+  db.sqlite
+    .prepare(
+      "UPDATE message_runs SET purpose = 'summary' WHERE agent_id = 'builder' AND state = 'pending'",
+    )
+    .run()
+  finish(lead, 'Here is the answer.')
+  expect(stateOf(jobId).state).toBe('waiting_on_you')
+})
+
+test('a trigger deleted after its call still closes the job it started', () => {
+  const triggerId = trigger(true)
+  const jobId = triggerJob(triggerId)
+  db.sqlite.prepare('UPDATE triggers SET deleted_at = ? WHERE id = ?').run(tick(), triggerId)
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'Here is the answer.')
+  expect(stateOf(jobId).state).toBe('closed')
+})
+
+test('a reply in a job that closed itself cannot be retried', () => {
+  const jobId = triggerJob(trigger(true))
+  ask('lead', 'Answer a question.', { jobId })
+  const lead = start('lead')
+  finish(lead, 'Here is the answer.')
+  expect(stateOf(jobId).state).toBe('closed')
+  expect(() =>
+    retryReply(db.sqlite, 'team', `reply:${lead.turnId}`, 'n1', tick(), { another: true }),
+  ).toThrow('This job is closed. Reopen it to try again.')
 })

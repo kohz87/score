@@ -50,7 +50,7 @@ export function WizardReportStep({
           </label>
         ))}
       </fieldset>
-      <label className="check small">
+      <label className="check small bold-trigger-close" data-protected="flex">
         <input
           type="checkbox"
           checked={wizard.closeWhenAnswered}
@@ -64,7 +64,7 @@ export function WizardReportStep({
             The next call waiting for this team starts straight away. Use it for questions; leave it
             off for work you follow up in the job.
             {wizard.reportMode !== 'off' &&
-              ' Jobs that report back stay open until the report-back is sent.'}
+              ' Jobs that report back stay open: close them in the job when you are done.'}
           </span>
         </span>
       </label>

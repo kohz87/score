@@ -228,6 +228,6 @@ export function settleExchangeTurn(
   }
   drafts.push(...updateJob(sqlite, jobId, { state: jobState(sqlite, jobId, mapping.turn_id) }, now))
   // 3.39.0 (decision 187): a trigger that closes its job when the lead has answered.
-  drafts.push(...closeIfAnswered(sqlite, jobId, now))
+  drafts.push(...closeIfAnswered(sqlite, jobId, mapping.turn_id, now))
   return { drafts, notices }
 }

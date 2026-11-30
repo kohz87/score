@@ -241,7 +241,7 @@ test('a new trigger leaves Close when answered off and adds the report-back cave
   fireEvent.click(within(dialog).getByLabelText(/Post with a tool every time/))
   expect(checkbox.hasAttribute('disabled')).toBe(false)
   expect(dialog.textContent).toContain(
-    'Jobs that report back stay open until the report-back is sent.',
+    'Jobs that report back stay open: close them in the job when you are done.',
   )
 })
 
@@ -361,6 +361,25 @@ test('a trigger card names its team only when several exist and it is not the fi
   mount([trigger], TWO_TEAMS)
   const plain = (await screen.findByText('New support ticket')).closest('article')!
   expect(plain.textContent).not.toContain('Starts jobs in')
+})
+
+test('ticking Close when answered while editing sends it on save', async () => {
+  const off = mount([trigger])
+  await screen.findByText('New support ticket')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const dialog = screen.getByRole('dialog', { name: 'Edit trigger' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+  const box = within(dialog).getByRole('checkbox', {
+    name: 'Close the job when the lead has answered',
+  }) as HTMLInputElement
+  fireEvent.click(box)
+  expect(box.checked).toBe(true)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Trigger saved.')).toBeDefined()
+  const patch = off.calls
+    .filter((call) => call.path === '/api/triggers/trg_1' && call.method === 'PATCH')
+    .at(-1)
+  expect(patch?.body).toMatchObject({ closeWhenAnswered: true })
 })
 
 test('a trigger that closes when answered says so beside its summary', async () => {
