@@ -16,6 +16,7 @@ import { sanitizeSummaryText } from './room-summaries.ts'
 import { decideHandoffs } from './routing.ts'
 import { runSpeedJson } from './run-speed.ts'
 import { markStaleSummaries, visibleSummaries } from './summary-stale.ts'
+import { closeIfAnswered } from './triggers/close-when-answered.ts'
 
 function failureNotice(
   status: string,
@@ -131,7 +132,7 @@ export function completeRunMessage(
     if (plan) message.parts.push(plan)
     // In an exchanges room the planner's turn acted on nothing (it never gets a capability, so there is no xtc_hash
     // to clear here), and the job stops showing it as working.
-    if (exchangeRoom(sqlite, mapping) && mapping.job_id)
+    if (exchangeRoom(sqlite, mapping) && mapping.job_id) {
       drafts.push(
         ...updateJob(
           sqlite,
@@ -140,6 +141,10 @@ export function completeRunMessage(
           now,
         ),
       )
+      // 3.39.0 (decision 187): a plan waits for Start plan; a completed reply without one is an answer.
+      if (!plan && status === 'completed')
+        drafts.push(...closeIfAnswered(sqlite, mapping.job_id, mapping.turn_id, now))
+    }
   } else if (exchangeRoom(sqlite, mapping)) {
     // Agent actions route the work here; a prose @mention hands nothing off (PLAN 11.1b).
     const text =

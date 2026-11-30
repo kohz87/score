@@ -26,7 +26,7 @@ export let home: string
 export let db: ScoreDb
 export let ingest: Ingest
 export let port: FakePort
-let scheduler: FakeScheduler
+export let scheduler: FakeScheduler
 export let headers: { 'x-score-client': string; cookie: string }
 
 export const TRIGGER = {

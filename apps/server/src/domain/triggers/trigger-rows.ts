@@ -19,6 +19,7 @@ export const RowSchema = z.object({
   last_called_at: z.string().nullable(),
   deleted_at: z.string().nullable(),
   team_room_id: z.string().nullable().default(null),
+  close_when_answered: z.number().int().default(0),
 })
 export type Row = z.infer<typeof RowSchema>
 
@@ -44,6 +45,7 @@ export function toTrigger(item: Row, origin: string | null): Trigger {
     lastCalledAt: item.last_called_at,
     createdAt: item.created_at,
     teamRoomId: item.team_room_id,
+    closeWhenAnswered: item.close_when_answered === 1,
     ...(warning ? { warning } : {}),
   }
 }

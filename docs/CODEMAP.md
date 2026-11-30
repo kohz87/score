@@ -1047,6 +1047,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/triggers/trigger-content.ts` — payload value lookup, redaction, opening message, links and samples.
 - `apps/server/src/domain/triggers/trigger-lifecycle.ts` — trigger listing, creation retry, update, deletion, secret read and rotation.
 - `apps/server/src/domain/triggers/trigger-calls.ts` — signed call verification, idempotency, budgets, job source and queue hand-off.
+- `apps/server/src/domain/triggers/close-when-answered.ts` — closes a trigger's job once the lead has answered and nothing is open (decision 187).
 - `apps/server/src/domain/workflows/planner.ts` — planner entry point and public facade.
 - `apps/server/src/domain/workflows/planner-context.ts` — planner pass loading, state/token primitives and run failure.
 - `apps/server/src/domain/workflows/planner-observe.ts` — executor-step observation and coding-hold handling.

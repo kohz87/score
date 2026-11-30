@@ -298,7 +298,9 @@ The gear opens Settings. Its sections, as listed on the left:
   another app start a job by calling an address. **New trigger** walks through **Set up**, **Test call**, **Map fields** and
   **Report back**. Score shows a signing secret once (calls must be signed and arrive within five minutes), shows the
   redacted test call, and lets you map its fields into the job's text. **Report back** has Score ask the lead to call a
-  tool when the job is done. With several teams a trigger has **Starts jobs in**.
+  tool when the job is done. With several teams a trigger has **Starts jobs in**. **Close the job when the lead has
+  answered** (on the Report back step) closes each job once the lead has replied and nothing is left open, so the next
+  call waiting for that team starts at once: use it for questions, leave it off for work you follow up in the job.
 - **Rules**: what agents may do alone. **How "Ask me" works** is **Guardian first**, **Always ask me** or **Never ask**,
   with **Go ahead** and **Never** lists next to **Ask me**. When nobody is watching (routines, one-off runs), a command
   that would ask you is blocked instead.
