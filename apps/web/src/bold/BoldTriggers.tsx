@@ -16,6 +16,7 @@ import {
 import {
   CONFIRM_TITLE,
   blankWizard,
+  createRequestOf,
   editWizard,
   plainProblem,
   reportBackOf,
@@ -76,16 +77,7 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
 
   async function createAddress() {
     if (!wizard) return
-    const request: TriggerCreateRequest = {
-      name: wizard.name.trim(),
-      app: wizard.app.trim(),
-      // The contract has no draft trigger or test-call endpoint. This safe starting map lets the app make its one
-      // signed test call; the mapping is replaced on the last step before the person shares the address.
-      mapping: { ref: 'id' },
-      template: 'A call from the app started a job.',
-      reportBack: { mode: 'off' },
-      ...(teams.several ? { teamRoomId: wizard.teamRoomId } : {}),
-    }
+    const request: TriggerCreateRequest = createRequestOf(wizard, teams.several)
     update({ busy: true, problem: '' })
     try {
       const made = await createTrigger(request)
@@ -123,6 +115,7 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
         template: wizard.template.trim(),
         reportBack: reportBackOf(wizard),
         ...(teams.several ? { teamRoomId: wizard.teamRoomId } : {}),
+        closeWhenAnswered: wizard.closeWhenAnswered,
       })
       setNotice(
         wizard.mode === 'edit'

@@ -68,6 +68,7 @@ export function TriggerCard({
         </button>
         <span className="small muted bold-trigger-push">
           {teamName ? `Starts jobs in ${teamName}. ` : ''}
+          {trigger.closeWhenAnswered ? 'Closes when answered. ' : ''}
           {trigger.reportBack.mode === 'off'
             ? 'Results stay in Score.'
             : `Reports back with ${trigger.reportBack.tool}.`}

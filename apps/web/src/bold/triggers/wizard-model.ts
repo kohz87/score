@@ -1,4 +1,5 @@
 import type { ReportBack, Trigger, TriggerMapping } from '@score/contract'
+import type { TriggerCreateRequest } from '../trigger-queries.ts'
 import { ApiError } from '../../data/api.ts'
 import { failure } from '../../routes/settings/TerminalCommand.tsx'
 import type { TeamChoice } from '../room/team-choice.tsx'
@@ -19,6 +20,7 @@ export type Wizard = {
   reportMode: ReportMode
   /** null = the first team room. */
   teamRoomId: string | null
+  closeWhenAnswered: boolean
   tool: string
   args: string
   sample: unknown | null
@@ -64,6 +66,7 @@ export function blankWizard(): Wizard {
     template: '',
     reportMode: 'off',
     teamRoomId: null,
+    closeWhenAnswered: false,
     tool: '',
     args: DEFAULT_ARGS,
     sample: null,
@@ -85,6 +88,7 @@ export function editWizard(trigger: Trigger): Wizard {
     template: trigger.template,
     reportMode: trigger.reportBack.mode,
     teamRoomId: trigger.teamRoomId,
+    closeWhenAnswered: trigger.closeWhenAnswered,
     tool: trigger.reportBack.mode === 'off' ? '' : trigger.reportBack.tool,
     args: trigger.reportBack.mode === 'off' ? DEFAULT_ARGS : trigger.reportBack.args,
     sample: trigger.sample,
@@ -100,6 +104,19 @@ export function reportBackOf(wizard: Wizard): ReportBack {
     mode: wizard.reportMode,
     tool: wizard.tool.trim(),
     args: wizard.args,
+  }
+}
+
+/** The contract has no draft trigger: this safe starting call exists only to make the address and test call. */
+export function createRequestOf(wizard: Wizard, severalTeams: boolean): TriggerCreateRequest {
+  return {
+    name: wizard.name.trim(),
+    app: wizard.app.trim(),
+    mapping: { ref: 'id' },
+    template: 'A call from the app started a job.',
+    reportBack: { mode: 'off' },
+    ...(severalTeams ? { teamRoomId: wizard.teamRoomId } : {}),
+    ...(wizard.closeWhenAnswered ? { closeWhenAnswered: true } : {}),
   }
 }
 
