@@ -32,11 +32,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Git identity for tests that commit
-        run: |
-          git config --global user.name 'Score CI'
-          git config --global user.email 'ci@score.invalid'
-
       - run: pnpm install --frozen-lockfile
 
       - name: Lint
