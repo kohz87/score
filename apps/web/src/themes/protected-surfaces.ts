@@ -73,6 +73,8 @@ export const protectedClasses = [
   'bold-trigger-card',
   'bold-trigger-secret',
   'bold-trigger-confirm',
+  // 3.39.0 (decision 187): "Close the job when the lead has answered", a setting that decides what happens to jobs
+  'bold-trigger-close',
   // TR.2: Tasks › Repeating: the move / "still has it" / delete notes and a recipe's missed or failed run
   'bold-rj-note',
   'bold-rj-problem',

@@ -138,6 +138,12 @@ export function retryReply(
     throw new HttpError(409, 'conflict', 'Only a reply to your own message can be retried.')
   if (parsed.state === 'pending' || parsed.state === 'active')
     throw new HttpError(409, 'conflict', 'This reply is still being written.')
+  // 3.39.0: a closed job takes no new work (a job that closed itself when answered may already have handed its room on).
+  if (
+    parsed.job_id &&
+    sqlite.prepare("SELECT 1 FROM jobs WHERE id = ? AND state = 'closed'").get(parsed.job_id)
+  )
+    throw new HttpError(409, 'conflict', 'This job is closed. Reopen it to try again.')
   const parent = sqlite
     .prepare(
       "SELECT 1 FROM messages WHERE id = ? AND room_id = ? AND author_kind = 'you' AND deleted_at IS NULL",

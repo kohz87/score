@@ -58,7 +58,14 @@ export async function makeVault(
 }
 
 export const gitOut = (vaultDir: string, ...args: string[]) =>
-  execFileSync('git', ['-C', vaultDir, ...args], { encoding: 'utf8' })
+  // Its own identity: a test's commit must not depend on the machine's git config (CI has none).
+  execFileSync(
+    'git',
+    ['-C', vaultDir, '-c', 'user.name=Score test', '-c', 'user.email=test@score.invalid', ...args],
+    {
+      encoding: 'utf8',
+    },
+  )
 
 /** The stored bytes of a document, read through the streaming `open`. */
 export async function documentBytes(vault: KnowledgeVault, rel: string): Promise<Buffer> {

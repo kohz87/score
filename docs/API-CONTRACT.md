@@ -2089,6 +2089,12 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   prove a tool is harmless. Any tool name is still accepted; the settings show the warning.
 - **Team (3.6.0, decision 137).** `Trigger.teamRoomId: string | null` — the team room its jobs start in (its lead gets the
   turn); `null` = the first (everyone) team room. Create and update accept `teamRoomId?: string | null`; anything but a team room that isn't archived is `400` (a call while its team is archived starts in the first team room). Deleting that team sets its triggers back to `null` in the same transaction.
+- **Close when answered (3.39.0, decision 187).** `Trigger.closeWhenAnswered: boolean` (default `false`); create and
+  update accept `closeWhenAnswered?: boolean`. When on, the trigger's job closes (`state: 'closed'`, as Close) as soon as a
+  completed turn leaves it `waiting_on_you` with nothing open: no exchange that isn't done or stopped, no pending question,
+  no queued turn, and report-back `off` (a trigger that reports back keeps its jobs open for the report-back). A failed or
+  stopped turn, or the room's own thread, never closes. The close frees the team room, so its oldest queued call starts.
+  Reopen works as for any closed job.
 - **Report-back.** `ReportBack`: `{ mode: 'off' }` · `{ mode: 'fixed' | 'lead_decides'; tool; args }` where `tool` is a
   tool of the lead's Hermes profile and `args` a JSON template with `{{source.ref}}`, `{{source.title}}`,
   `{{source.link}}`, `{{job.title}}`, `{{job.summary}}` (the job's latest agent reply). **H** `POST

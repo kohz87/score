@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Wizard } from './wizard-model.ts'
 
 export function WizardReportStep({
@@ -9,6 +10,8 @@ export function WizardReportStep({
   onChange: (change: Partial<Wizard>) => void
   onSave: () => void
 }) {
+  const closeHintId = useId()
+
   return (
     <div className="bold-trigger-report">
       <span className="small muted">
@@ -47,6 +50,24 @@ export function WizardReportStep({
           </label>
         ))}
       </fieldset>
+      <label className="check small bold-trigger-close" data-protected="flex">
+        <input
+          type="checkbox"
+          checked={wizard.closeWhenAnswered}
+          aria-label="Close the job when the lead has answered"
+          aria-describedby={closeHintId}
+          onChange={(event) => onChange({ closeWhenAnswered: event.target.checked, problem: '' })}
+        />
+        <span className="bold-trigger-close-copy">
+          <b>Close the job when the lead has answered</b>
+          <span id={closeHintId} className="small muted">
+            The next call waiting for this team starts straight away. Use it for questions; leave it
+            off for work you follow up in the job.
+            {wizard.reportMode !== 'off' &&
+              ' Jobs that report back stay open: close them in the job when you are done.'}
+          </span>
+        </span>
+      </label>
       {wizard.reportMode !== 'off' && (
         <div className="bold-trigger-form">
           <label>

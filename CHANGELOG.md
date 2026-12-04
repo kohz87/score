@@ -3,6 +3,20 @@
 All notable changes to Score are listed here. Score follows [Semantic Versioning](https://semver.org/); the format is
 based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.39.0] — 2026-11-30
+
+### Added
+- **A trigger can close its job when the lead has answered (decision 187).** Settings › Triggers › a trigger › Report back:
+  "Close the job when the lead has answered". When on, the job closes as soon as a completed turn leaves it waiting on you
+  with nothing open (no hand-off or review still going, no question for you, no other run, no plan waiting for Start
+  plan, report-back off), so the team's next queued call starts straight away. Made for question-style triggers such as
+  Oakportal's Ask Score, where every answered job held up the next question. Off by default; existing triggers are
+  unchanged. The trigger card says "Closes when answered."
+
+### Changed
+- A reply in a closed job can no longer be retried ("This job is closed. Reopen it to try again."): a job that closed
+  itself may already have handed its room to the next call.
+
 ## [3.38.1] — 2026-11-12
 
 ### Fixed

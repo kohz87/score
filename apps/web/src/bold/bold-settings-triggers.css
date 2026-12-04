@@ -133,6 +133,13 @@
   gap: calc(6px * var(--bold-d, 1));
 }
 
+.bold-settings-page .bold-trigger-close-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .bold-settings-page .bold-trigger-test,
 .bold-settings-page .bold-trigger-map,
 .bold-settings-page .bold-trigger-report {

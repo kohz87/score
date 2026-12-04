@@ -3,6 +3,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, expect, test, vi } from 'vitest'
 import { BoldTriggers } from './BoldTriggers.tsx'
 import { renderInRoom } from './room/room-test-utils.tsx'
+import { createTrigger } from './trigger-queries.ts'
+import { blankWizard, createRequestOf } from './triggers/wizard-model.ts'
 
 const SECRET = `whsec_${'A'.repeat(43)}=`
 const ROTATED = `whsec_${'B'.repeat(43)}=`
@@ -19,6 +21,7 @@ const trigger: Trigger = {
   lastCalledAt: null,
   createdAt: '2026-10-24T10:00:00.000Z',
   teamRoomId: null,
+  closeWhenAnswered: false,
 }
 
 afterEach(() => {
@@ -195,7 +198,92 @@ test('a new trigger is made through the four steps, the secret is shown once, an
     app: 'Tickets app',
     mapping: { ref: 'id', title: 'title', details: 'body' },
     reportBack: { mode: 'fixed', tool: 'add_comment', args: '{"id": "{{source.ref}}"}' },
+    closeWhenAnswered: false,
   })
+})
+
+test('a create sends Close when answered only when it is on', async () => {
+  const { calls } = mount([])
+  const draft = { ...blankWizard(), name: 'New support ticket', app: 'Tickets app' }
+  await createTrigger(createRequestOf(draft, false))
+  await createTrigger(createRequestOf({ ...draft, closeWhenAnswered: true }, false))
+  const posts = calls.filter((call) => call.path === '/api/triggers' && call.method === 'POST')
+  expect(posts[0]?.body).not.toHaveProperty('closeWhenAnswered')
+  expect(posts[1]?.body).toMatchObject({ closeWhenAnswered: true })
+})
+
+test('a new trigger leaves Close when answered off and adds the report-back caveat', async () => {
+  const { setList } = mount([])
+  fireEvent.click(screen.getByRole('button', { name: 'New trigger' }))
+  const dialog = screen.getByRole('dialog', { name: 'New trigger' })
+  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'T' } })
+  fireEvent.change(within(dialog).getByLabelText('App it comes from'), { target: { value: 'A' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create the address' }))
+  await within(dialog).findByText(SECRET)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close secret' }))
+
+  setList([{ ...trigger, sample: { id: 'TCK-9', title: 'Export does nothing' } }])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Check again' }))
+  await within(dialog).findByText('Test call received')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Map fields' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Guess from field names' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+
+  const checkbox = within(dialog).getByRole('checkbox', {
+    name: 'Close the job when the lead has answered',
+  }) as HTMLInputElement
+  expect(checkbox.checked).toBe(false)
+  expect(dialog.textContent).toContain(
+    'The next call waiting for this team starts straight away. Use it for questions; leave it off for work you follow up in the job.',
+  )
+  expect(dialog.textContent).not.toContain('Jobs that report back stay open')
+
+  fireEvent.click(within(dialog).getByLabelText(/Post with a tool every time/))
+  expect(checkbox.hasAttribute('disabled')).toBe(false)
+  expect(dialog.textContent).toContain(
+    'Jobs that report back stay open: close them in the job when you are done.',
+  )
+})
+
+test('editing reflects Close when answered and sends true or false on update', async () => {
+  const on = mount([{ ...trigger, closeWhenAnswered: true }])
+  await screen.findByText('New support ticket')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const onDialog = screen.getByRole('dialog', { name: 'Edit trigger' })
+  fireEvent.click(within(onDialog).getByRole('button', { name: 'Next' }))
+  expect(
+    (
+      within(onDialog).getByRole('checkbox', {
+        name: 'Close the job when the lead has answered',
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true)
+  fireEvent.click(within(onDialog).getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Trigger saved.')).toBeDefined()
+  const onPatch = on.calls
+    .filter((call) => call.path === '/api/triggers/trg_1' && call.method === 'PATCH')
+    .at(-1)
+  expect(onPatch?.body).toMatchObject({ closeWhenAnswered: true })
+
+  cleanup()
+  const off = mount([trigger])
+  await screen.findByText('New support ticket')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const offDialog = screen.getByRole('dialog', { name: 'Edit trigger' })
+  fireEvent.click(within(offDialog).getByRole('button', { name: 'Next' }))
+  expect(
+    (
+      within(offDialog).getByRole('checkbox', {
+        name: 'Close the job when the lead has answered',
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(false)
+  fireEvent.click(within(offDialog).getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Trigger saved.')).toBeDefined()
+  const offPatch = off.calls
+    .filter((call) => call.path === '/api/triggers/trg_1' && call.method === 'PATCH')
+    .at(-1)
+  expect(offPatch?.body).toMatchObject({ closeWhenAnswered: false })
 })
 
 test('going back to the first step after the address exists does not create a second trigger', async () => {
@@ -273,4 +361,33 @@ test('a trigger card names its team only when several exist and it is not the fi
   mount([trigger], TWO_TEAMS)
   const plain = (await screen.findByText('New support ticket')).closest('article')!
   expect(plain.textContent).not.toContain('Starts jobs in')
+})
+
+test('ticking Close when answered while editing sends it on save', async () => {
+  const off = mount([trigger])
+  await screen.findByText('New support ticket')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const dialog = screen.getByRole('dialog', { name: 'Edit trigger' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+  const box = within(dialog).getByRole('checkbox', {
+    name: 'Close the job when the lead has answered',
+  }) as HTMLInputElement
+  fireEvent.click(box)
+  expect(box.checked).toBe(true)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Trigger saved.')).toBeDefined()
+  const patch = off.calls
+    .filter((call) => call.path === '/api/triggers/trg_1' && call.method === 'PATCH')
+    .at(-1)
+  expect(patch?.body).toMatchObject({ closeWhenAnswered: true })
+})
+
+test('a trigger that closes when answered says so beside its summary', async () => {
+  mount([{ ...trigger, closeWhenAnswered: true }])
+  const card = (await screen.findByText('New support ticket')).closest('article')!
+  expect(card.textContent).toContain('Closes when answered.')
+  cleanup()
+  mount([trigger])
+  const plain = (await screen.findByText('New support ticket')).closest('article')!
+  expect(plain.textContent).not.toContain('Closes when answered')
 })
