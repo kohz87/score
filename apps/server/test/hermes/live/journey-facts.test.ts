@@ -1,9 +1,10 @@
 import fs from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { readJourneyFacts } from '../../../src/hermes/live/journey-facts.ts'
 
-const TMP = '/home/raven/.claude/jobs/999c85f0/tmp/7.4bc'
+const TMP = join(tmpdir(), 'score-journey-facts')
 let root: string
 beforeEach(() => {
   fs.mkdirSync(TMP, { recursive: true })
