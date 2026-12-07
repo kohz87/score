@@ -246,5 +246,3 @@ export const createMethods = {
 }
 
 export type CreateMethods = typeof createMethods
-
-export type CreatePublicMethods = Pick<CreateMethods, 'create'>

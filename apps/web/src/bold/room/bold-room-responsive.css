@@ -10,55 +10,6 @@
   }
 
   /* PLAN 11.10a: board 18's job list, then board 03's full-screen job chat. The shell's tab bar stays under both. */
-  [data-ui='bold'] .bold-phone-chat-head {
-    gap: calc(8px * var(--bold-d, 1));
-    padding: 0 2px;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-head {
-    display: flex;
-    align-items: center;
-    gap: calc(8px * var(--bold-d, 1));
-    min-width: 0;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools button,
-  [data-ui='bold'] .bold-phone-chat-tools .icon-btn.sm {
-    min-height: 44px;
-  }
-
-  [data-ui='bold'] .bold-phone-state-mark {
-    margin-left: auto;
-  }
-
-  [data-ui='bold'] .bold-phone-state-mark {
-    display: inline-grid;
-    place-items: center;
-    width: 14px;
-    height: 14px;
-    flex: none;
-  }
-
-  [data-ui='bold'] .bold-phone-state-dot {
-    width: 8px;
-    height: 8px;
-    flex: none;
-    border-radius: 999px;
-  }
-
-  [data-ui='bold'] .bold-phone-state-check {
-    display: inline-grid;
-    place-items: center;
-    color: var(--ok);
-  }
-
-  [data-ui='bold'] .bold-phone-chat-head {
-    padding: 0 2px 0 0;
-  }
-
-  [data-ui='bold'] .bold-phone-back {
-    background: transparent;
-  }
 
   [data-ui='bold'] .bold-phone-chat-id {
     flex: 1;
@@ -82,43 +33,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: calc(4px * var(--bold-d, 1));
-    min-height: 44px;
-    padding: 0 2px;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools .bold-filter,
-  [data-ui='bold'] .bold-phone-chat-tools .bold-job-thread {
-    min-height: 44px;
-    padding-inline: calc(12px * var(--bold-d, 1));
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools .bold-deleted-toggle {
-    margin-left: auto;
-    min-height: 44px;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools .phone-side-open {
-    margin-left: 0;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools .phone-side-label {
-    display: none;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools .phone-side-open,
-  [data-ui='bold'] .bold-phone-chat-tools .icon-btn.sm {
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
-    padding: 0;
-    justify-content: center;
   }
 
   [data-ui='bold'] .bold-room-composer .chat-composer-box--room .chat-attach,
@@ -151,11 +65,6 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-tools,
-  [data-ui='bold'] .bold-phone-chat-head {
-    scroll-margin-bottom: 104px;
   }
 
   [data-ui='bold'] .bold-job-tabs,
@@ -203,10 +112,6 @@
 }
 
 @media (max-width: 520px) {
-  [data-ui='bold'] .bold-room-tools {
-    margin-top: -2px;
-  }
-
   [data-ui='bold'] .chat-composer-box--room {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:

@@ -253,38 +253,6 @@
   background: var(--agent-coral-tint);
   color: var(--agent-coral-text);
 }
-.chat-side-card {
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-24);
-  padding: 18px var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.chat-side-card a {
-  /* chat.png: links in the side cards are ink, underlined, semibold */
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.chat-side-card h2 {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 18px;
-  letter-spacing: -0.015em;
-}
-.chat-side-card p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--chat-text);
-}
-.chat-side-card a {
-  font-size: 14px;
-  font-weight: 600;
-}
 @media (width < 880px) {
   .chat-thread {
     flex-basis: 100%;

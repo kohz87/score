@@ -13,32 +13,7 @@
   padding: calc(10px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
 }
 
-[data-ui='bold'] .bold-job-fold-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  line-height: 1.35;
-}
-
-[data-ui='bold'] .bold-job-fold-copy b {
-  font-family: var(--font-d);
-  font-size: 15px;
-}
-
-[data-ui='bold'] .bold-job-fold-copy span {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-[data-ui='bold'] .bold-job-fold-last {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-job-fold > button,
-[data-ui='bold'] .bold-job-hide > button {
+[data-ui='bold'] .bold-job-fold > button {
   border: 0;
   border-radius: 999px;
   background: var(--field);
@@ -48,16 +23,6 @@
   font-weight: 700;
   padding: calc(6px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
   cursor: pointer;
-}
-
-[data-ui='bold'] .bold-job-hide {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(12px * var(--bold-d, 1));
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 /* 2.3.0 (decision 128): an agent's question. The card is the needs-you object (light on the dark ground); the
@@ -173,5 +138,3 @@
 
 /* 3.7.0: on a portrait tablet the room's title and its actions share one row, flush with the content below (on a phone
    the actions drop to a second row). */
-@media (min-width: 601px) and (max-width: 860px) {
-}

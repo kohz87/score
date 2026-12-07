@@ -58,21 +58,3 @@
   gap: calc(4px * var(--bold-d, 1));
   min-width: 200px;
 }
-
-.bold-settings-page .settings-password {
-  display: flex;
-  flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.bold-settings-page .settings-password input {
-  background: var(--field);
-  border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
-  min-height: 46px;
-  padding: 0 calc(14px * var(--bold-d, 1));
-  color: var(--ink);
-}

@@ -125,5 +125,3 @@ export const maintenanceMethods = {
 }
 
 export type MaintenanceMethods = typeof maintenanceMethods
-
-export type MaintenancePublicMethods = Pick<MaintenanceMethods, 'maintenance'>

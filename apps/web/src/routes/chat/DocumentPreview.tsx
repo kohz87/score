@@ -2,7 +2,8 @@ import type { MessagePart } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 import { Link, useInRouterContext } from 'react-router'
-import { formatSize, previewKind, type PreviewKind } from './attachments.ts'
+import { formatBytes } from '../knowledge/knowledge-files.ts'
+import { previewKind, type PreviewKind } from './attachments.ts'
 import { MAX_CSV_ROWS, parseCsv } from './csv.ts'
 import { Markdown } from './Markdown.tsx'
 import { workspaceFileLink } from './workspace-link.ts'
@@ -145,7 +146,7 @@ export function DocumentDialog({ part, onClose }: { part: DocumentPart; onClose:
     >
       <h2 id="chat-doc-title">{part.name}</h2>
       <p className="chat-doc-note">
-        {part.contentType} · {formatSize(part.size)}
+        {part.contentType} · {formatBytes(part.size)}
       </p>
       <div className="chat-doc-body">
         {kind === 'office' && (

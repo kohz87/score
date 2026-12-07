@@ -161,7 +161,6 @@
   min-height: 300px;
 }
 
-[data-ui='bold'] .bold-recipes-graph .wf-canvas,
 [data-ui='bold'] .bold-recipes-graph .orch-canvas {
   background: var(--deep);
   color: var(--ink);
@@ -171,10 +170,6 @@
   max-height: 540px;
   background: var(--deep);
   border-radius: calc(14px * var(--bold-r, 1));
-}
-
-[data-ui='bold'] .bold-recipes-graph .origin-top-left {
-  background-image: radial-gradient(var(--line) 1px, transparent 1px);
 }
 
 [data-ui='bold'] .bold-recipes-graph .orch-node--edit {
