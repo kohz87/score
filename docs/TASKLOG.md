@@ -2592,8 +2592,10 @@ un-itemised). The lead ran every new test file, made the security fixes, and res
   rounding edges. Open: non-past-tense event names (contract), non-STRICT tables and epoch-ms columns (migrations), an
   out-of-order event in a settled stream cache, a server import in the web bundle, two inert bold tokens, prefixed or unlabelled
   secrets (strict xfail).
-- **Gate.** `pnpm check` green twice on the merged branch. Full e2e: 880 passed, 1 failed (bold-try-another at 1440, on the
-  CS.5 list; passes alone 3/3). Main had 6 failures in its full run.
+- **Gate.** `pnpm check` green on the merged branch, before and after the review fixes. Full e2e before the fixes: 880 passed,
+  1 failed (bold-try-another at 1440); after: 878 passed, 3 failed (bold-try-another; themes-bold-visual ledger dark Team, a
+  2% screenshot difference; remote-access, ERR_TOO_MANY_RETRIES reaching its own HTTPS server). All three pass alone (3/3,
+  63/63, 2/2); the first two are on the CS.5 list. Main had 6 failures in its full run.
 - **Not taken / open for the owner.** About 40 `data-protected` elements whose classes are not in `protectedClasses` (the
   attribute-based layer in styles/protected.css still covers them; whether a theme rule can beat it needs a look).
   coding-runtime-launches S2-006 fails under 90% CPU (a race in the test).
