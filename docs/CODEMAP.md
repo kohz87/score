@@ -1422,6 +1422,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc), serial otherwise.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
