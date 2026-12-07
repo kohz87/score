@@ -4,9 +4,10 @@
 // node_modules/.cache/score-check, so a warm run re-reads only what changed. ESLint here uses no type information, so
 // a file's lint result depends only on its own content and the config, which is what the cache keys on.
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const cache = join('node_modules', '.cache', 'score-check')
 const logs = join(cache, 'logs')
@@ -16,6 +17,10 @@ const tsc = (name, project) => ({
   name: `typecheck:${name}`,
   cmd: `pnpm exec tsc -p ${project} --incremental --tsBuildInfoFile ${join(cache, `tsc-${name}.tsbuildinfo`)}`,
 })
+
+/** The steps the old chain ran before the test suites: when one fails, the tests are not run. */
+export const blocksTests = (name) =>
+  name === 'lint' || name === 'format' || name === 'structure' || name.startsWith('typecheck:')
 
 /** The static steps: independent of each other and of the tests. */
 export const staticSteps = [
@@ -90,8 +95,9 @@ async function main() {
     `check: ${parallel ? 'parallel' : 'serial'} on ${availableParallelism()} cores; logs in ${logs}`,
   )
   const results = await runAll(staticSteps, parallel)
-  // Tests run only on a clean static pass, as the serial chain did.
-  if (results.every((result) => result.code === 0))
+  // The tests run unless a step the old chain ran before them failed (lint, format, typecheck, structure); a failed
+  // plugin, structure-test or license step, which came after the tests there, never hides a test failure (EG review).
+  if (results.every((result) => result.code === 0 || !blocksTests(result.name)))
     results.push(...(await runAll(testSteps(parallel), parallel)))
   const failed = results.filter((result) => result.code !== 0)
   for (const result of failed) {
@@ -106,4 +112,19 @@ async function main() {
   process.exitCode = failed.length === 0 ? 0 : 1
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main()
+/** Whether `entry` (process.argv[1]) is the file at `url`: real paths, encoded the same way, so a checkout under a path
+ * with spaces or reached through a symlink still runs (a bare string comparison silently skipped main, EG review). */
+export function isEntry(url, entry) {
+  try {
+    return entry !== undefined && pathToFileURL(realpathSync(entry)).href === url
+  } catch {
+    return false
+  }
+}
+
+if (isEntry(import.meta.url, process.argv[1])) await main()
+else if (process.argv[1]?.endsWith('check.mjs')) {
+  // Run as a script but not recognised as this file: fail loudly rather than pass without checking anything.
+  console.error(`check: cannot tell whether ${process.argv[1]} is this script; refusing to pass`)
+  process.exitCode = 1
+}

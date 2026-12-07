@@ -38,6 +38,21 @@ test.each([
     "import { x } from '../hermes/live/cli.ts'\n",
     /import only hermes\/index\.ts/,
   ],
+  [
+    'a deep import in a template literal (EG review)',
+    'void import(`../hermes/live/config-cache.ts`)\n',
+    /import only hermes\/index\.ts/,
+  ],
+  [
+    'a deep import in double quotes',
+    'import { x } from "../hermes/live/cli.ts"\n',
+    /import only hermes\/index\.ts/,
+  ],
+  [
+    'an import built at run time',
+    'void import(`../hermes/${name}`)\n',
+    /import only hermes\/index\.ts/,
+  ],
   ['a Hermes path', "const p = join(home, '.hermes/profiles')\n", /Hermes path/],
   ['a Hermes hook name', "if (e === 'on_kanban_task_updated') {}\n", /hook or event/],
   ['the hermes CLI', "execFile('hermes', ['chat'])\n", /hermes CLI/],

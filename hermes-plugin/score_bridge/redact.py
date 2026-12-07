@@ -25,6 +25,12 @@ _NAMES = ("password", "passwd", "secret", "token", "apikey", "accesskey", "priva
 _ASSIGNMENT = re.compile(
     r'''(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)''', re.I)
 _PATTERNS = (
+    # Score's own bearer tokens, as on the server (D6): session cookies (scm_), orchestration (orc_) and exchange (xtc_)
+    # capabilities, and one-time pairing links. Before the assignment pass, by shape, whatever field carries them.
+    (re.compile(r"(?<![A-Za-z0-9])scm_[A-Za-z0-9_-]{8,}"), _REDACTED),
+    (re.compile(r"orc_[A-Za-z0-9_-]{8,}"), _REDACTED),
+    (re.compile(r"xtc_[A-Za-z0-9_-]{8,}"), _REDACTED),
+    (re.compile(r"(/pair#)[A-Za-z0-9_-]{16,}"), r"\1[redacted]"),
     # URL query secrets and userinfo: the assignment pass below would otherwise swallow "https:" + the whole URL.
     (re.compile(r"""([?&;][\w.-]*?(?:token|key|secret|passw(?:or)?d|auth|sig|signature|credential|session|cookie)[\w.-]*=)[^&\s#"'<>]+""", re.I), r"\1[redacted]"),
     (re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s/:@]+:)[^\s/@]+@", re.I), r"\1[redacted]@"),
@@ -37,7 +43,6 @@ _PATTERNS = (
     # letters like é as word characters, so a bounded pattern let `sk-aa0-a---` or a glued key id through (EG.7).
     (re.compile(r"\bsk-(?:or-)?[A-Za-z0-9_-]{8,}"), _REDACTED),
     (re.compile(r"\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}"), _REDACTED),
-    (re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}"), _REDACTED),
     (re.compile(r'''(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
 )
 
@@ -65,10 +70,16 @@ def credential_key(key: str) -> bool:
     return any(part in name for part in _NAMES) or name in ("awssecretaccesskey", "awsaccesskeyid", "xapikey")
 
 
+# AWS key ids with no word boundaries (a glued one is still caught), applied after the assignment pass so that in
+# `API_KEY_AKIA…=value` the name still reads as a credential name when the value is judged (EG review).
+_AWS_KEY_ID = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
+
+
 def local_redact(text: str) -> str:
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
-    return _ASSIGNMENT.sub(lambda m: m[1] + _REDACTED if credential_key(m[2]) else m[0], text)
+    text = _ASSIGNMENT.sub(lambda m: m[1] + _REDACTED if credential_key(m[2]) else m[0], text)
+    return _AWS_KEY_ID.sub(_REDACTED, text)
 
 
 def digest(raw: str) -> str:

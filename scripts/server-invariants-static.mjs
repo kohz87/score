@@ -55,13 +55,19 @@ export function checkServerInvariants(root = process.cwd()) {
     const inHermes = path.startsWith(hermesDir + sep)
     if (!inHermes) {
       // INV boundary-1: outside the adapter, the only way into hermes/ is its index.
-      for (const match of text.matchAll(/(?:from\s+|import\(\s*)'(\.[^']*)'/g)) {
-        const target = resolve(dirname(path), match[1])
+      // Any quote: '…', "…" or a template literal without substitutions (EG review: a backtick import slipped by).
+      for (const match of text.matchAll(/(?:from\s+|import\(\s*)(['"`])(\.[^'"`]*)\1/g)) {
+        // A template literal with a substitution is judged by its fixed prefix; built at run time, it is never the index.
+        const spec = match[2].split('${')[0]
+        const built = spec !== match[2]
+        const target = resolve(dirname(path), spec)
         if (target.startsWith(hermesDir + sep) || target === hermesDir) {
           const entry =
-            target === hermesDir || target === join(hermesDir, 'index') ? hermesIndex : target
+            !built && (target === hermesDir || target === join(hermesDir, 'index'))
+              ? hermesIndex
+              : target
           if (entry !== hermesIndex)
-            errors.push(`${rel} imports ${match[1]}: outside hermes/, import only hermes/index.ts.`)
+            errors.push(`${rel} imports ${match[2]}: outside hermes/, import only hermes/index.ts.`)
         }
       }
       // INV boundary-2..4: Hermes paths, hook/event names and the CLI verb stay inside hermes/.

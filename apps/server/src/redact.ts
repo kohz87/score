@@ -60,8 +60,6 @@ export function redact(text: string): string {
       .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
       .replace(/\bsk-(?:or-)?[A-Za-z0-9_-]{8,}/g, '[redacted]')
       .replace(/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}/g, '[redacted]')
-      // No word boundaries: a key id glued to other text is still a key id (EG.7: `xAKIA…`, `AKIA…_x` leaked).
-      .replace(/(?:AKIA|ASIA)[A-Z0-9]{16}/g, '[redacted]')
       .replace(
         /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/gi,
         (match: string, prefix: string, key: string) =>
@@ -71,6 +69,10 @@ export function redact(text: string): string {
         /(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*/gi,
         '$1[redacted]',
       )
+      // AWS key ids with no word boundaries, so one glued to other text is still caught (EG.7: `xAKIA…`, `AKIA…_x`
+      // leaked). Last, after the assignment passes: in `API_KEY_AKIA…=value` the name must still read as a credential
+      // name when the value is judged (EG review).
+      .replace(/(?:AKIA|ASIA)[A-Z0-9]{16}/g, '[redacted]')
   )
 }
 

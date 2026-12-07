@@ -164,6 +164,12 @@ describe('an AWS key id or GitHub token glued to other text is still redacted', 
     expect(redact('xASIAIOSFODNN7EXAMPLE')).toBe('x[redacted]')
     expect(redact('ghp_abcdefgh12345678é')).toBe('[redacted]é')
   })
+  test('a key id inside a credential name never stops the value being redacted (EG review)', () => {
+    const out = redact('API_KEY_ASIAIOSFODNN7EXAMPLE=super-secret-value')
+    expect(out).not.toContain('super-secret-value')
+    expect(out).not.toContain('ASIAIOSFODNN7EXAMPLE')
+    expect(redact(out)).toBe(out)
+  })
   test('wherever it sits (property)', () => {
     const upper = fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
     const id = fc

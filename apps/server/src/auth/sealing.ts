@@ -80,7 +80,10 @@ export function sealer(key: Buffer): Sealer {
         .join('.')
     },
     unseal(sealed, context) {
-      const [version, iv, body, tag] = sealed.split('.')
+      const parts = sealed.split('.')
+      // Exactly four parts: anything appended after the tag would give one sealed value a second string (EG review).
+      if (parts.length !== 4) return null
+      const [version, iv, body, tag] = parts
       if (version !== 'v1' || !iv || body === undefined || !tag) return null
       const ivBytes = canonical(iv)
       const bodyBytes = canonical(body)

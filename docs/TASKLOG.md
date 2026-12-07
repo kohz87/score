@@ -2597,3 +2597,24 @@ un-itemised). The lead ran every new test file, made the security fixes, and res
 - **Not taken / open for the owner.** About 40 `data-protected` elements whose classes are not in `protectedClasses` (the
   attribute-based layer in styles/protected.css still covers them; whether a theme rule can beat it needs a look).
   coding-runtime-launches S2-006 fails under 90% CPU (a race in the test).
+
+### EG review (Codex gpt-6.1-terra, max, read-only, 2026-12-07)
+
+Seven findings, each checked by the lead:
+1. P1, a regression of this branch: the boundary-free AWS pattern ran before the assignment pass, so
+   `API_KEY_AKIA…=value` lost its credential name and kept its value. Fixed: the AWS pattern runs last, in the server and the
+   plugin; tests in both.
+2. P1, older than the branch: the plugin did not redact Score's own `xtc_` (nor `orc_`, `scm_`, pairing-link) tokens, which the
+   server does (D6). Fixed by shape in `redact.py`; the `capability` field name was not added (it would also redact the
+   plugin's `capabilities` fields).
+3. P1, older than the branch: `xsk-…` and other prefixed keys pass both redactors. **Not fixed, for the owner:** dropping the
+   leading `\b` would also redact ordinary words such as `task-12345678`; the strict xfail tests keep it visible.
+4. P1: `scripts/check.mjs` compared `import.meta.url` with an unencoded path, so from a path with a space or a symlink
+   `pnpm check` passed without running anything. Fixed (real paths, encoded alike; an unrecognised entry fails), with a test.
+5. P2: the Hermes-boundary static check read only single-quoted imports. Fixed: any quote, and a template literal built at run
+   time is never taken for the index; tests added.
+6. P3: a failed plugin, structure-test or license step skipped the test suites, which the old chain had run before them.
+   Fixed: only lint, format, typecheck and structure keep the tests from running.
+7. P3: `unseal` ignored parts after the tag. Fixed: exactly four parts; property test.
+The review found nothing in the removed code, the CSS audit or the formatter fixes. It notes that the test harnesses now
+override the production proof timeouts, so those tests no longer run with the defaults.

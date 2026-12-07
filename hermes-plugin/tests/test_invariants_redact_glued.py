@@ -1,7 +1,7 @@
 """EG.7: a credential glued to other text is still redacted, as on the server (apps/server/src/redact.ts)."""
 import random
 
-from score_bridge.redact import local_redact
+from score_bridge.redact import local_redact, scrub
 
 GLUED = [
     ("sk-aa0-a---", "sk-aa0-a---"),
@@ -25,3 +25,17 @@ def test_aws_key_ids_are_redacted_wherever_they_sit():
         before = "".join(rng.choice(around) for _ in range(rng.randint(0, 8)))
         after = "".join(rng.choice(around) for _ in range(rng.randint(0, 8)))
         assert key not in local_redact(before + key + after)
+
+
+def test_a_key_id_inside_a_credential_name_never_stops_the_value_being_redacted():
+    out = local_redact("API_KEY_ASIAIOSFODNN7EXAMPLE=super-secret-value")
+    assert "super-secret-value" not in out and "ASIAIOSFODNN7EXAMPLE" not in out
+    assert local_redact(out) == out
+
+
+def test_score_tokens_are_redacted_by_shape_as_on_the_server():
+    capability = "xtc_" + "a" * 43
+    for token in (capability, "orc_" + "b" * 43, "scm_" + "c" * 43):
+        assert token not in local_redact(f"reply with {token} now")
+    assert capability not in str(scrub({"args": {"capability": capability}}, lambda text: text))
+    assert "/pair#[redacted]" in local_redact("open http://127.0.0.1:8740/pair#" + "d" * 32)

@@ -62,3 +62,14 @@ test('a sealed value has exactly one string form: only the original last charact
     { numRuns: 60 },
   )
 })
+
+test('nothing may follow the tag: a sealed value with an extra part does not unseal (EG review)', () => {
+  const box = sealer(key)
+  fc.assert(
+    fc.property(fc.string({ maxLength: 40 }), fc.string({ maxLength: 12 }), (text, extra) => {
+      const sealed = box.seal(text, 'ctx')
+      expect(box.unseal(`${sealed}.${extra}`, 'ctx')).toBeNull()
+    }),
+    { numRuns: 60 },
+  )
+})
