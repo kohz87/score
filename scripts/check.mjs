@@ -92,7 +92,7 @@ async function main() {
   const results = await runAll(staticSteps, parallel)
   // Tests run only on a clean static pass, as the serial chain did.
   if (results.every((result) => result.code === 0))
-    results.push(...(await runAll(testSteps, parallel)))
+    results.push(...(await runAll(testSteps(parallel), parallel)))
   const failed = results.filter((result) => result.code !== 0)
   for (const result of failed) {
     const text = readFileSync(result.log, 'utf8').split('\n')
