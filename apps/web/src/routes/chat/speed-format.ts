@@ -14,7 +14,7 @@ export function speedLine(speed: MessageSpeed | null | undefined): string | null
 }
 
 export function formatTtft(ms: number): string {
-  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
+  return Math.round(ms) < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
 }
 
 export function formatRate(tokensPerSecond: number): string {

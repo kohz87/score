@@ -17,7 +17,8 @@ export function useDisplayCurrency() {
 
 /** Reports are in USD; the typed rate converts them. Rounded to the displayed cent so sums of shown values agree. */
 export function convertUsd(usd: number, currency: DisplayCurrency): number {
-  return Math.round((usd * currency.rate + Number.EPSILON) * 100) / 100
+  // `+ 0` turns a rounded-away negative amount (-0) into 0, so it never prints as "-$0.00".
+  return Math.round((usd * currency.rate + Number.EPSILON) * 100) / 100 + 0
 }
 
 /** "$4.20", "€3.86", or "CHF 3.86" for a code the browser has no symbol for. Null = unknown = "—". */

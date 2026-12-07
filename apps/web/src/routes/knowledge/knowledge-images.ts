@@ -194,7 +194,8 @@ export function dataUriBytes(uri: string): number {
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  // Below 1023.5 KB so the rounded KB figure never reads 1024 (that size is "1.0 MB").
+  if (bytes < 1023.5 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
