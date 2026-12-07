@@ -58,9 +58,10 @@ export function redact(text: string): string {
       .replace(/^[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/, '[redacted]')
       .replace(/(\bAuthorization\s*:\s*)(?:Basic|Bearer)\s+[A-Za-z0-9._~+/-]+=*/gi, '$1[redacted]')
       .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
-      .replace(/\bsk-(?:or-)?[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
-      .replace(/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}\b/g, '[redacted]')
-      .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[redacted]')
+      .replace(/\bsk-(?:or-)?[A-Za-z0-9_-]{8,}/g, '[redacted]')
+      .replace(/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}/g, '[redacted]')
+      // No word boundaries: a key id glued to other text is still a key id (EG.7: `xAKIA…`, `AKIA…_x` leaked).
+      .replace(/(?:AKIA|ASIA)[A-Z0-9]{16}/g, '[redacted]')
       .replace(
         /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/gi,
         (match: string, prefix: string, key: string) =>
