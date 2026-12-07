@@ -10,6 +10,7 @@ export default defineConfig({
       './test/helpers/tmp-root.ts',
       './test/helpers/default-host.ts',
       './test/helpers/wait-defaults.ts',
+      './test/helpers/fast-check-seed.ts',
     ],
     // Heavy suites share the machine with the web tests and other work: 5 s is a fast machine's budget, not a bug's.
     testTimeout: 20_000,
