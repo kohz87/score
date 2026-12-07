@@ -373,12 +373,12 @@ test('W5: the resume fallback runs only for the CLI’s own refusal, with nothin
 })
 
 test('W5: a refused resume that nothing ran behind starts fresh once, within the first turn’s deadline', async () => {
-  await rebootWith({ maxTurnMs: 6000, graceMs: 100 })
+  await rebootWith({ maxTurnMs: 1200, graceMs: 100 })
   await addAgent()
   await makeRoom()
   await say('@coder [fixture:basic] one')
   await finished(1)
-  // The resumed launch refuses after 3 s; the fresh one needs 4 s but only ~3 s of the 6 are left.
+  // The resumed launch refuses after 0.6 s; the fresh one needs 0.8 s but only ~0.6 s of the 1.2 are left.
   await say('@coder [fixture:slowstale] two')
   await finished(2)
   expect(

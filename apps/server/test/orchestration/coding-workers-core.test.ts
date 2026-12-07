@@ -203,7 +203,10 @@ test('a run that ends without a recorded cost counts as unknown cost, and pauses
 })
 
 test('end proof is required: an unproven end is unknown (agent fenced); the late proof settles it and its result is never used', async () => {
-  h = await workerHarness({ lead: { script: oneStep('[fixture:basic] write hello') } })
+  h = await workerHarness({
+    lead: { script: oneStep('[fixture:basic] write hello') },
+    unit: { proofTimeoutMs: 500 },
+  })
   h.addAgent()
   let held: { forcePopulated?: boolean } | undefined
   // A survivor outside the supervisor's reach keeps the unit's cgroup populated, so the end can't be proven.

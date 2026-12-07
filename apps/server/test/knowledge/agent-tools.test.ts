@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -193,7 +193,10 @@ test('read is bounded, list is bounded, bad paths are refused', async () => {
   }
   expect(read.truncated).toBe(true)
   expect(Buffer.byteLength(read.body)).toBeLessThanOrEqual(256 * 1024)
-  for (let i = 0; i < 205; i++) await h.vault.writeNote(`many/n${i}.md`, { body: 'x', etag: null })
+  // Seeded on disk and picked up by one scan: 205 committed notes would be 205 rounds of git for a list limit.
+  mkdirSync(join(h.vaultDir, 'many'))
+  for (let i = 0; i < 205; i++) writeFileSync(join(h.vaultDir, `many/n${i}.md`), 'x')
+  await h.vault.scanNow()
   const list = (await call(tok, 'list', { folder: 'many' })).json() as {
     notes: unknown[]
     truncated: boolean

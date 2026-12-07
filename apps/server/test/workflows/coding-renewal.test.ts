@@ -36,7 +36,7 @@ const flow = (over: Parameters<typeof agent>[1] = {}) =>
 async function boot(options: Parameters<typeof workerHarness>[0] = {}): Promise<void> {
   h = await workerHarness({
     unit: { blocked: () => fence },
-    orchestrator: { retryMs: 20 },
+    orchestrator: { retryMs: 2 },
     ...options,
   })
   addCodingAgent(h, 'cc', 'claude-code')
@@ -172,7 +172,7 @@ describe('a coding dispatch held back 20 times', () => {
 
   test('twenty readiness refusals ask for the person too; Try again renews instead of resetting the counters', async () => {
     let cause: string | undefined = 'cli_missing'
-    await boot({ orchestrator: { retryMs: 20, releaseChecks: { limits: () => cause } } })
+    await boot({ orchestrator: { retryMs: 2, releaseChecks: { limits: () => cause } } })
     const id = await startWorkflow(h, flow())
     // Wake the attempt out of each five-in-a-row wait until the lifetime limit asks for the person.
     const asking = () =>
@@ -193,13 +193,13 @@ describe('a coding dispatch held back 20 times', () => {
   })
 
   test('F1 #4: readiness refusals are bounded by the same renewals: after the last one the node fails and frees its slot and reservation', async () => {
-    await boot({ orchestrator: { retryMs: 20, releaseChecks: { limits: () => 'cli_missing' } } })
+    await boot({ orchestrator: { retryMs: 2, releaseChecks: { limits: () => 'cli_missing' } } })
     const id = await startWorkflow(h, flow(), { budgetUsd: 5 })
     const asking = () =>
       h.orch.workflowSummary(id).needsYou.some((item) => item.kind === 'coding_held_back')
     const wake = async (until: () => boolean) => {
       for (let i = 0; i < 400 && !until(); i++) {
-        await new Promise((resolve) => setTimeout(resolve, 40))
+        await new Promise((resolve) => setTimeout(resolve, 2))
         await h.orch.agentReady('cc')
         await h.orch.idle()
       }
