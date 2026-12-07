@@ -59,19 +59,53 @@ test('a daily time fires after `after`, within a day, at its wall-clock time in 
   )
 })
 
-test('in a daylight-saving zone the next fire is after `after` and at most a day and an hour away', () => {
+test('in a daylight-saving zone a daily time fires once a local day, at its wall time or just after a skipped hour', () => {
+  const local = (d: Date) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).formatToParts(d)
+    const get = (type: string) => parts.find((p) => p.type === type)!.value
+    return {
+      day: `${get('year')}-${get('month')}-${get('day')}`,
+      h: Number(get('hour')),
+      m: Number(get('minute')),
+    }
+  }
+  // Around the 2026 clock changes (8 Mar spring forward, 1 Nov fall back), with the hours the changes touch included.
+  const around = fc
+    .constantFrom(Date.UTC(2026, 2, 6), Date.UTC(2026, 9, 30))
+    .chain((base) =>
+      fc.integer({ min: 0, max: 5 * 24 * 60 }).map((min) => new Date(base + min * 60_000)),
+    )
   fc.assert(
     fc.property(
-      instant,
-      fc.integer({ min: 0, max: 23 }),
+      around,
+      fc.integer({ min: 0, max: 4 }),
       fc.integer({ min: 0, max: 59 }),
       (after, h, m) => {
-        const next = nextFire(`${m} ${h} * * *`, 'America/New_York', after)!
-        expect(next.getTime()).toBeGreaterThan(after.getTime())
-        expect(next.getTime() - after.getTime()).toBeLessThanOrEqual(90_000_000)
+        let from = after
+        const days: string[] = []
+        for (let i = 0; i < 4; i += 1) {
+          const next = nextFire(`${m} ${h} * * *`, 'America/New_York', from)!
+          expect(next.getTime()).toBeGreaterThan(from.getTime())
+          const wall = local(next)
+          // 02:xx does not exist on 8 Mar: it lands at 03:xx the same minutes. Every other time reads as asked.
+          const skipped = wall.day === '2026-03-08' && h === 2
+          expect([wall.h, wall.m]).toEqual([skipped ? 3 : h, m])
+          days.push(wall.day)
+          from = next
+        }
+        // Once per local day: a repeated hour in the fall must not fire twice, a skipped one must not fire early.
+        expect(new Set(days).size).toBe(4)
       },
     ),
-    { numRuns: 60 },
+    { numRuns: 80 },
   )
 })
 
