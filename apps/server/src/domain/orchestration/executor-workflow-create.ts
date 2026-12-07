@@ -163,5 +163,3 @@ export const workflowCreateMethods = {
 }
 
 export type WorkflowCreateMethods = typeof workflowCreateMethods
-
-export type WorkflowCreatePublicMethods = Pick<WorkflowCreateMethods, 'createWorkflowRun'>

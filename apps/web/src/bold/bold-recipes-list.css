@@ -48,10 +48,6 @@
   flex-wrap: wrap;
 }
 
-[data-ui='bold'] .bold-recipes-problems {
-  color: var(--bad);
-}
-
 [data-ui='bold'] .bold-recipes-notice {
   margin: 0;
 }
@@ -60,22 +56,6 @@
   background: var(--deep);
   border-radius: calc(20px * var(--bold-r, 1));
   padding: calc(16px * var(--bold-d, 1));
-}
-
-[data-ui='bold'] .bold-recipes-columns {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: calc(18px * var(--bold-d, 1));
-  min-height: 0;
-}
-
-[data-ui='bold'] .bold-recipes-listcol {
-  flex: 999 1 460px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
 }
 
 [data-ui='bold'] .bold-recipes-inspector {

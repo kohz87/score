@@ -263,8 +263,3 @@ export const lifecycleMethods = {
 }
 
 export type LifecycleMethods = typeof lifecycleMethods
-
-export type LifecyclePublicMethods = Pick<
-  LifecycleMethods,
-  'start' | 'close' | 'kick' | 'pump' | 'idle'
->

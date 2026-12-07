@@ -1,8 +1,7 @@
 export { computeReports } from './reports-compute.ts'
-export { cacheHitRate, median } from './reports-metrics.ts'
+export { median } from './reports-metrics.ts'
 export { readReportRows } from './reports-read.ts'
 export {
-  MAX_CUSTOM_DAYS,
   addDays,
   customRangeProblem,
   localTimeZone,
@@ -15,9 +14,7 @@ export type {
   CustomDays,
   KanbanTaskFact,
   ReportApproval,
-  ReportAttempt,
   ReportFacts,
   ReportInput,
   ReportRun,
-  ReportWindow,
 } from './reports-types.ts'

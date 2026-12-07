@@ -171,5 +171,3 @@ export const recoveryMethods = {
 }
 
 export type RecoveryMethods = typeof recoveryMethods
-
-export type RecoveryPublicMethods = Pick<RecoveryMethods, 'recover'>

@@ -9,10 +9,6 @@ export const MediaWindow = createContext<Window | null>(null)
 const match = (query: string, win: Window = window) =>
   typeof win.matchMedia === 'function' ? win.matchMedia(query) : null
 
-export function prefersReducedMotion(): boolean {
-  return match('(prefers-reduced-motion: reduce)')?.matches ?? false
-}
-
 export function useMediaQuery(query: string): boolean {
   const win = useContext(MediaWindow) ?? window
   return useSyncExternalStore(

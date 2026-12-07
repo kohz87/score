@@ -78,8 +78,3 @@ export const readMethods = {
 }
 
 export type ReadMethods = typeof readMethods
-
-export type ReadPublicMethods = Pick<
-  ReadMethods,
-  'list' | 'snapshot' | 'events' | 'summary' | 'recordHold' | 'fenceStore'
->

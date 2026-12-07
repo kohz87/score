@@ -1,7 +1,7 @@
 import type { MessagePart } from '@score/contract'
 import { useState } from 'react'
 import { Link, useInRouterContext } from 'react-router'
-import { formatSize } from './attachments.ts'
+import { formatBytes } from '../knowledge/knowledge-files.ts'
 import { DocumentDialog, mediaUrl } from './DocumentPreview.tsx'
 import { workspaceFileLink } from './workspace-link.ts'
 
@@ -25,7 +25,7 @@ export function DocumentChip({ part }: { part: Extract<MessagePart, { kind: 'doc
     <>
       <FileIcon />
       <span className="chat-file-chip-name">{part.name}</span>
-      <span className="chat-file-chip-size">{formatSize(part.size)}</span>
+      <span className="chat-file-chip-size">{formatBytes(part.size)}</span>
     </>
   )
   if (part.contentType === 'application/pdf')

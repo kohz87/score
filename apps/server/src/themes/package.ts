@@ -25,7 +25,6 @@ import { checkThemeCss } from './css-check.ts'
 // and the server-only checks (CSS, built-in ids). Anything outside the layout is a rejection, not a skip.
 
 export const MAX_UPLOAD_BYTES = THEME_PACKAGE_LIMITS.uploadBytes
-export const MAX_FILES = THEME_PACKAGE_LIMITS.files
 const MAX_UNPACKED_BYTES = THEME_PACKAGE_LIMITS.unpackedBytes
 
 export class ThemeRejected extends Error {

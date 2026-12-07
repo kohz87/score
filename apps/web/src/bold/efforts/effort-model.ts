@@ -23,6 +23,3 @@ export const ownEffortLabel = (own: string | null | undefined) =>
 /** The menu's note when the agent's levels could not be read: the choices that still work are named. */
 export const unlistedLevelsNote = (name: string) =>
   `Can’t list the levels ${name}’s model takes right now. Back to its own still works.`
-
-/** The context bar's and the tags' button text. */
-export const effortButtonLabel = (level: string) => `Effort ${level}`

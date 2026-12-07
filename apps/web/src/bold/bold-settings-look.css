@@ -193,7 +193,6 @@
   align-self: flex-start;
 }
 
-.bold-settings-page .plugins-currency.bold-look-currency,
 .bold-settings-page .bold-look > .plugins-card.plugins-currency {
   background: var(--panel);
   border: 0;
