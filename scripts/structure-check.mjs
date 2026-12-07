@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkServerInvariants } from './server-invariants-static.mjs'
 
 const LIMIT = 450
 const EXCEPTIONS_PATH = 'scripts/size-exceptions.json'
@@ -162,6 +163,9 @@ export function checkStructure(root = process.cwd()) {
         'Add a folder line for it.',
     )
   }
+
+  // Server invariants that a search of every source file can prove (docs/invariants/server-contract.md).
+  errors.push(...checkServerInvariants(root))
 
   return { errors, exceptionCount: exceptions.length, folderCount: folders.length }
 }

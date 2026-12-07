@@ -1,0 +1,156 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { ApprovalSchema } from '@score/contract'
+import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
+
+// Each case is one named constraint of the migrated schema: the statement a buggy writer would send is refused by
+// SQLite itself, whatever the application code does. The matching code-level assumption is named in the title.
+const migrationDir = fileURLToPath(new URL('../migrations/', import.meta.url)).toString()
+let dir = ''
+let db: ScoreDb
+const T = '2026-01-01T00:00:00.000Z'
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), 'score-constraints-'))
+  db = openDatabase(join(dir, 'score.db'))
+  migrate(db, migrationDir)
+  db.sqlite
+    .prepare(
+      "INSERT INTO rooms (id, name, kind, lead_agent_id, members, created_at, updated_at) VALUES ('r1', 'one', 'room', 'lead', '[]', ?, ?)",
+    )
+    .run(T, T)
+})
+afterAll(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const refused = (sql: string, ...args: (string | number | null)[]) =>
+  expect(() => db.sqlite.prepare(sql).run(...args)).toThrow(
+    /constraint|CHECK|FOREIGN|UNIQUE|NOT NULL|datatype/i,
+  )
+
+const message = (
+  kind: string,
+  agent: string | null,
+  streaming = 0,
+  version = 1,
+  room = 'r1',
+  id = `m-${Math.random()}`,
+) =>
+  [
+    "INSERT INTO messages (id, room_id, author_kind, author_agent_id, \"to\", parts, refs, streaming, created_at, updated_at, version) VALUES (?, ?, ?, ?, '[]', '[]', '[]', ?, ?, ?, ?)",
+    id,
+    room,
+    kind,
+    agent,
+    streaming,
+    T,
+    T,
+    version,
+  ] as const
+
+test('a message is written by you (no agent id) or by an agent (with one): the author pair is never mixed', () => {
+  const ok = message('you', null)
+  db.sqlite.prepare(ok[0]).run(...ok.slice(1))
+  for (const [kind, agent] of [
+    ['you', 'builder'],
+    ['agent', null],
+    ['robot', null],
+  ] as const) {
+    const bad = message(kind, agent)
+    refused(bad[0], ...bad.slice(1))
+  }
+})
+
+test('a message needs an existing room, streaming of 0 or 1, and a positive version', () => {
+  for (const bad of [
+    message('you', null, 0, 1, 'missing-room'),
+    message('you', null, 2),
+    message('you', null, 0, 0),
+  ]) {
+    refused(bad[0], ...bad.slice(1))
+  }
+})
+
+test('a message id is unique', () => {
+  const first = message('you', null, 0, 1, 'r1', 'dup')
+  db.sqlite.prepare(first[0]).run(...first.slice(1))
+  refused(first[0], ...first.slice(1))
+})
+
+test('a room has a unique name, a kind of room or direct, a positive version, JSON members, and one direct room per agent', () => {
+  const insert =
+    'INSERT INTO rooms (id, name, kind, lead_agent_id, members, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  refused(insert, 'r2', 'one', 'room', null, '[]', T, T, 1)
+  refused(insert, 'r2', 'two', 'channel', null, '[]', T, T, 1)
+  refused(insert, 'r2', 'two', 'room', null, '[]', T, T, 0)
+  refused(insert, 'r2', 'two', 'room', null, 'not json', T, T, 1)
+  db.sqlite.prepare(insert).run('d1', 'direct-1', 'direct', 'builder', '["builder"]', T, T, 1)
+  refused(insert, 'd2', 'direct-2', 'direct', 'builder', '["builder"]', T, T, 1)
+})
+
+test('a command intent has one of five states and a unique idempotency key', () => {
+  const insert =
+    "INSERT INTO command_intents (id, kind, idempotency_key, payload, state, created_at, updated_at) VALUES (?, 'k', ?, '{}', ?, ?, ?)"
+  db.sqlite.prepare(insert).run('c1', 'key-1', 'pending', T, T)
+  refused(insert, 'c2', 'key-1', 'pending', T, T)
+  refused(insert, 'c3', 'key-3', 'done', T, T)
+  for (const state of ['sent', 'accepted', 'failed', 'unknown'])
+    db.sqlite.prepare(insert).run(`s-${state}`, `k-${state}`, state, T, T)
+})
+
+test('an approval comes from one of three origins and shows one of two stages', () => {
+  const columns = (
+    db.sqlite.prepare('PRAGMA table_info(approvals)').all() as {
+      name: string
+      notnull: number
+      dflt_value: unknown
+    }[]
+  )
+    .filter((column) => column.notnull === 1 && column.dflt_value === null)
+    .map((column) => column.name)
+  const values: Record<string, string> = Object.fromEntries(columns.map((name) => [name, 'x']))
+  const insert = (patch: Record<string, string>) => {
+    const row = { ...values, ...patch }
+    return db.sqlite
+      .prepare(
+        `INSERT INTO approvals (${Object.keys(row).join(',')}) VALUES (${Object.keys(row)
+          .map(() => '?')
+          .join(',')})`,
+      )
+      .run(...Object.values(row))
+  }
+  const good = {
+    id: 'a1',
+    origin: 'gateway',
+    stage: 'human',
+    target_kind: 'none',
+    phase: 'human_pending',
+    status: 'pending',
+    created_at: T,
+    updated_at: T,
+  }
+  expect(() => insert(good)).not.toThrow()
+  expect(() => insert({ ...good, id: 'a2', origin: 'cron' })).toThrow(/CHECK/)
+  expect(() => insert({ ...good, id: 'a3', stage: 'robot' })).toThrow(/CHECK/)
+  expect(() => insert({ ...good, id: 'a4', target_kind: 'other' })).toThrow(/CHECK/)
+  expect(() => insert({ ...good, id: 'a5', phase: 'half' })).toThrow(/CHECK/)
+  expect(() => insert({ ...good, id: 'a6', status: 'maybe' })).toThrow(/CHECK/)
+})
+
+test('the approval statuses the database accepts are exactly the statuses the contract can send', () => {
+  const sql = (
+    db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = 'approvals'").get() as {
+      sql: string
+    }
+  ).sql
+  const inDb = /status TEXT NOT NULL CHECK \(status IN \(([^)]*)\)\)/
+    .exec(sql)![1]!
+    .split(',')
+    .map((item) => item.trim().replaceAll("'", ''))
+  expect(inDb.toSorted()).toEqual([...ApprovalSchema.shape.status.options].toSorted())
+})

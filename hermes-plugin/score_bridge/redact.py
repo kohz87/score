@@ -33,9 +33,11 @@ _PATTERNS = (
     # An END left after that has lost its BEGIN (a tail window cut through the key): what precedes it is key body.
     (re.compile(r"\A[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----"), _REDACTED),
     (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]+=*", re.I), "Bearer [redacted]"),
-    (re.compile(r"\bsk-(?:or-)?[A-Za-z0-9_-]{8,}\b"), _REDACTED),
-    (re.compile(r"\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}\b"), _REDACTED),
-    (re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"), _REDACTED),
+    # Tokens end where the match ends, not at a word boundary: `\b` cannot follow a trailing `-` and Python counts
+    # letters like é as word characters, so a bounded pattern let `sk-aa0-a---` or a glued key id through (EG.7).
+    (re.compile(r"\bsk-(?:or-)?[A-Za-z0-9_-]{8,}"), _REDACTED),
+    (re.compile(r"\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}"), _REDACTED),
+    (re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}"), _REDACTED),
     (re.compile(r'''(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
 )
 

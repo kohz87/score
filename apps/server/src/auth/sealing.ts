@@ -60,6 +60,13 @@ export interface Sealer {
   unseal(sealed: string, context: string): string | null
 }
 
+/** The bytes of a base64url part, or null when it is not the one canonical spelling of them (unused trailing bits
+ * set): every sealed value then has exactly one string form (EG.7). */
+function canonical(part: string): Buffer | null {
+  const bytes = Buffer.from(part, 'base64url')
+  return bytes.toString('base64url') === part ? bytes : null
+}
+
 /** `v1.<iv>.<ciphertext>.<tag>`, base64url parts; `context` is the authenticated associated data. */
 export function sealer(key: Buffer): Sealer {
   return {
@@ -75,17 +82,18 @@ export function sealer(key: Buffer): Sealer {
     unseal(sealed, context) {
       const [version, iv, body, tag] = sealed.split('.')
       if (version !== 'v1' || !iv || body === undefined || !tag) return null
+      const ivBytes = canonical(iv)
+      const bodyBytes = canonical(body)
+      const tagBytes = canonical(tag)
+      if (!ivBytes || !bodyBytes || !tagBytes) return null
       try {
         // A pinned tag length: GCM would otherwise accept a truncated tag.
-        const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'), {
+        const decipher = createDecipheriv('aes-256-gcm', key, ivBytes, {
           authTagLength: 16,
         })
         decipher.setAAD(Buffer.from(context, 'utf8'))
-        decipher.setAuthTag(Buffer.from(tag, 'base64url'))
-        return Buffer.concat([
-          decipher.update(Buffer.from(body, 'base64url')),
-          decipher.final(),
-        ]).toString('utf8')
+        decipher.setAuthTag(tagBytes)
+        return Buffer.concat([decipher.update(bodyBytes), decipher.final()]).toString('utf8')
       } catch {
         return null
       }
