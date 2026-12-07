@@ -136,7 +136,7 @@ export class UnitBackendLifecycle extends UnitBackendLaunch {
         if (!row) return true
         if (row.phase === 'ended' || row.phase === 'settled') return true
         const stop = await this.stopSupervisor(launchId)
-        const proof = await this.proveEnded(launchId, { timeoutMs: 5000 })
+        const proof = await this.proveEnded(launchId, { timeoutMs: this.deps.reapProofMs ?? 5000 })
         if (proof.proven) {
           this.endRecord(row, proof.proof ?? 'unknown')
           this.markHeld(launchId, 0)
@@ -196,7 +196,7 @@ export class UnitBackendLifecycle extends UnitBackendLaunch {
   async stopUnattached(launchId: string, reason: StopReason = 'user'): Promise<boolean> {
     this.recordStop(launchId, reason)
     await this.stopSupervisor(launchId)
-    const proof = await this.proveEnded(launchId, { timeoutMs: 5000 })
+    const proof = await this.proveEnded(launchId, { timeoutMs: this.deps.reapProofMs ?? 5000 })
     const row = this.rowOf(launchId)
     if (!row) return true
     if (proof.proven) {

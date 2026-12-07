@@ -231,7 +231,7 @@ describe('at admission', () => {
       },
     })
     h.addAgent('coder')
-    low('coder', inMs(2_500))
+    low('coder', inMs(1_500))
     const id = await h.create()
     await h.until(() => holdState() === 'held')
     await h.orch.quotaDecision(id, 's1', { answer: 'wait', orchestrationRevision: revision(id) })

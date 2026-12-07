@@ -233,6 +233,12 @@ test('#5 (re-review): recovery signals only the recorded supervisor; a foreign i
 })
 
 test('#5 (re-review): a launch whose supervisor identity was never recorded is never stopped; it stays uncertain and releasable', async () => {
+  await coding.close()
+  await app.close()
+  await boot({
+    reapRetryMs: 30,
+    unit: { proofTimeoutMs: 300, reapProofMs: 300, recoverProofMs: 200 },
+  })
   await addAgent()
   const seed = seedLaunch('releasing', { withUnit: true, noIdentity: true })
   await coding.recover()
@@ -303,7 +309,10 @@ test('#2 (re-review): a unit of another installation is never stopped or reset, 
 test('#8 (re-review): Release settles the launch in the journal first; a restart never stops it again', async () => {
   await coding.close()
   await app.close()
-  await boot({ unit: { recoverProofMs: 200 }, reapRetryMs: 30 })
+  await boot({
+    unit: { recoverProofMs: 200, proofTimeoutMs: 300, reapProofMs: 300 },
+    reapRetryMs: 30,
+  })
   await addAgent()
   const seed = seedLaunch('releasing', { withUnit: true })
   fake.hooks.showFails = true
