@@ -38,12 +38,24 @@ export const staticSteps = [
   { name: 'license', cmd: 'node scripts/license-check.mjs' },
 ]
 
-/** The test suites: each package's `test` script, with its worker cap (SCORE_TEST_WORKERS). */
-export const testSteps = [
-  { name: 'test:contract', cmd: 'pnpm --filter @score/contract test' },
-  { name: 'test:web', cmd: 'pnpm --filter @score/web test' },
-  { name: 'test:server', cmd: 'pnpm --filter @score/server test' },
-]
+/**
+ * The test suites: each package's `test` script with its worker cap (SCORE_TEST_WORKERS, default 4). When they run side by
+ * side on 12 or more cores, the server suite (the long one, mostly waiting on child processes and timers) gets 6 workers
+ * and web 3. Measured on 14 cores (EG.10, 2026-12-07): 4 + 4 took 322 s; 6 + 3 took 247 s at 66% CPU on average, 78% at
+ * most; 8 + 4 took 215 s but averaged 81% (over Score's 80% ceiling) and a timing test failed. A SCORE_TEST_WORKERS set by
+ * the caller always wins.
+ */
+export function testSteps(parallel, cores = availableParallelism(), env = process.env) {
+  const workers = (count) =>
+    parallel && cores >= 12 && env['SCORE_TEST_WORKERS'] === undefined
+      ? `SCORE_TEST_WORKERS=${count} `
+      : ''
+  return [
+    { name: 'test:contract', cmd: 'pnpm --filter @score/contract test' },
+    { name: 'test:web', cmd: `${workers(3)}pnpm --filter @score/web test` },
+    { name: 'test:server', cmd: `${workers(6)}pnpm --filter @score/server test` },
+  ]
+}
 
 function run(step) {
   const started = Date.now()
