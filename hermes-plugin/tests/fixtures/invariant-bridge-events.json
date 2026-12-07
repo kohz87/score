@@ -1,0 +1,218 @@
+[
+  {
+    "counter": 1,
+    "hook": "pre_tool_call",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 2,
+    "hook": "post_tool_call",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 3,
+    "hook": "pre_approval_request",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 4,
+    "hook": "post_approval_response",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 5,
+    "hook": "on_session_start",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 6,
+    "hook": "on_session_end",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 7,
+    "hook": "on_interim_message",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 8,
+    "hook": "subagent_start",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 9,
+    "hook": "subagent_stop",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 10,
+    "hook": "on_human_input_request",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 11,
+    "hook": "on_human_input_resolved",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 12,
+    "hook": "on_kanban_worker_spawned",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 13,
+    "hook": "on_kanban_worker_exited",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 14,
+    "hook": "on_kanban_task_updated",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 15,
+    "hook": "on_session_delete",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 16,
+    "hook": "post_compaction",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": "agent:lead",
+    "sessionId": "s",
+    "toolCallId": "call-1",
+    "payload": {
+      "tool": "shell"
+    }
+  },
+  {
+    "counter": 17,
+    "hook": "bridge.gap",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": null,
+    "sessionId": null,
+    "toolCallId": null,
+    "payload": {
+      "from_counter": 17,
+      "to_counter": 17,
+      "dropped": 1
+    }
+  },
+  {
+    "counter": 25,
+    "hook": "bridge.gap",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": null,
+    "sessionId": null,
+    "toolCallId": null,
+    "payload": {
+      "from_counter": 18,
+      "to_counter": 25,
+      "dropped": 8
+    }
+  },
+  {
+    "counter": 26,
+    "hook": "bridge.gap",
+    "at": "2026-12-07T00:00:00Z",
+    "sessionKey": null,
+    "sessionId": null,
+    "toolCallId": null,
+    "payload": {
+      "from_counter": 26,
+      "to_counter": 26,
+      "dropped": 1,
+      "corrupt_records": 2
+    }
+  }
+]
