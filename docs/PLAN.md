@@ -824,5 +824,8 @@ the contract, the Hermes boundary, security or migrations goes to the lead.
 **EG.9 Unused code** (DeepSeek, the CS audit method, decision 171): every candidate with its proof; code used only by tests,
 loaded dynamically or named in a config is listed, not removed. Done when `pnpm check` and a full e2e run are green.
 
+**EG.11 Slow server tests** (Sonnet fallback, brief docs/briefs/EG.11.md): the 30 slowest server test files wait less, with
+no assertion loosened; before/after in docs/reviews/EG.11-slow-tests.md.
+
 **EG.10 Speed** (the lead): the check (baseline 400 s; server tests 322 s, web 116 s) and the e2e run (baseline 7.2 min), cold
 and warm, without weakening any check.

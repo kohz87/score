@@ -2573,8 +2573,9 @@ fixed and tested on this branch), so every task ran on the fallback: `claude -p`
 at a time, same briefs and worktrees. EG.3 and EG.6 needed a second round (their first pass left a block of review-round fixes
 un-itemised). The lead ran every new test file, made the security fixes, and resolved the merges.
 
-- **Speed (EG.10, EG.11).** `pnpm check` 400 s on main → 252 s on this branch (warm; the cold run is the same within a few
-  seconds), with about 430 more tests. Static steps 72 s one after another → 33 s cold, 6 s warm (side by side, cached lint and
+- **Speed (EG.10, EG.11).** `pnpm check` 400 s on main → 250–252 s on this branch with warm caches, with about 430 more
+  tests (a fully cold run was not timed end to end; the static steps take 33 s cold instead of 6 s, so about 280 s). Local
+  only: CI runs each step on its own, unchanged, and now runs the added tests too. Static steps 72 s one after another → 33 s cold, 6 s warm (side by side, cached lint and
   format, incremental tsc). Test suites side by side with 6 server and 3 web workers on 12+ cores: server 322 s → 247 s at 66% CPU
   (78% peak); 8 + 4 workers was faster (215 s) but averaged 81% and a timing test failed, so it was not taken. EG.11: the 30
   slowest server files 297 s → 226 s alone (shorter proof waits in the test harnesses; nothing loosened). Far from 100×: most of
@@ -2586,7 +2587,8 @@ un-itemised). The lead ran every new test file, made the security fixes, and res
   57): most already pinned by a test, about 290 new test cases (mostly fast-check), about 100 "verified by reverting" checks.
   No fixed bug had come back. Many "already pinned" rows are matched by test title, not re-read; each doc says so.
 - **Invariants (EG.7, EG.8).** 128 rows in `docs/invariants/`: 38 proven exhaustively, 2 by types, 6 by database constraints,
-  22 by static checks (run by the structure check and `test:structure`), 43 property-tested, 8 counterexamples fixed, 9 open.
+  22 by static checks (run by the structure check and `test:structure`; the review found a gap in one, the Hermes-boundary
+  import check, now fixed, and the 15 web/plugin static checks were outside the review's scope), 43 property-tested, 8 counterexamples fixed, 9 open.
   Fixed: redaction let `sk-…` keys ending in `-`, and AWS key ids or `ghp_` tokens glued to other text, through (server and
   plugin alike now); sealed values had 16 spellings of their tag (unseal now takes only the canonical one); four formatter
   rounding edges. Open: non-past-tense event names (contract), non-STRICT tables and epoch-ms columns (migrations), an
