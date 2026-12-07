@@ -2565,3 +2565,35 @@ Baseline on main (machine otherwise idle): `pnpm check` 400 s, green (contract 1
 plugin 423, structure 8). Full e2e 7.2 min: 875 passed, 6 failed (bold-agent-questions team-room question at 390, bold-phone Room
 tab count at 390 and 360, bold-room-files PDF/CSV, bold-room-tools at 390, themes-bold failing theme on a dark device): these
 fail on main before any change. Lead added fast-check 4.11.0 (MIT, license check passed) with a fixed seed per package.
+
+### EG results (2026-12-07)
+
+NanoGPT ran out of balance during the EG.1 pilot (402 "Insufficient balance"; `codex-task.sh` reported exit 1 instead of 75,
+fixed and tested on this branch), so every task ran on the fallback: `claude -p` Sonnet 5.5 with an Opus advisor, at most four
+at a time, same briefs and worktrees. EG.3 and EG.6 needed a second round (their first pass left a block of review-round fixes
+un-itemised). The lead ran every new test file, made the security fixes, and resolved the merges.
+
+- **Speed (EG.10, EG.11).** `pnpm check` 400 s on main → 252 s on this branch (warm; the cold run is the same within a few
+  seconds), with about 430 more tests. Static steps 72 s one after another → 33 s cold, 6 s warm (side by side, cached lint and
+  format, incremental tsc). Test suites side by side with 6 server and 3 web workers on 12+ cores: server 322 s → 247 s at 66% CPU
+  (78% peak); 8 + 4 workers was faster (215 s) but averaged 81% and a timing test failed, so it was not taken. EG.11: the 30
+  slowest server files 297 s → 226 s alone (shorter proof waits in the test harnesses; nothing loosened). Far from 100×: most of
+  the server suite is real child-process and git work.
+- **Less code (EG.9).** About 1,100 lines removed with proof (classic ProvidersSection, dead functions, 36 unused re-exports, 93
+  dead CSS rules, a duplicate formatter); source lines 256,812 → 255,989 net. Half is not there to delete; the manual compare
+  scripts (about 2,600 lines) are listed for the owner.
+- **Fixed bugs become tests (EG.1–EG.6).** 659 bug fixes itemised in `docs/bugs/fixed-bugs-1..6.md` (83, 133, 119, 130, 137,
+  57): most already pinned by a test, about 290 new test cases (mostly fast-check), about 100 "verified by reverting" checks.
+  No fixed bug had come back. Many "already pinned" rows are matched by test title, not re-read; each doc says so.
+- **Invariants (EG.7, EG.8).** 128 rows in `docs/invariants/`: 38 proven exhaustively, 2 by types, 6 by database constraints,
+  22 by static checks (run by the structure check and `test:structure`), 43 property-tested, 8 counterexamples fixed, 9 open.
+  Fixed: redaction let `sk-…` keys ending in `-`, and AWS key ids or `ghp_` tokens glued to other text, through (server and
+  plugin alike now); sealed values had 16 spellings of their tag (unseal now takes only the canonical one); four formatter
+  rounding edges. Open: non-past-tense event names (contract), non-STRICT tables and epoch-ms columns (migrations), an
+  out-of-order event in a settled stream cache, a server import in the web bundle, two inert bold tokens, prefixed or unlabelled
+  secrets (strict xfail).
+- **Gate.** `pnpm check` green twice on the merged branch. Full e2e: 880 passed, 1 failed (bold-try-another at 1440, on the
+  CS.5 list; passes alone 3/3). Main had 6 failures in its full run.
+- **Not taken / open for the owner.** About 40 `data-protected` elements whose classes are not in `protectedClasses` (the
+  attribute-based layer in styles/protected.css still covers them; whether a theme rule can beat it needs a look).
+  coding-runtime-launches S2-006 fails under 90% CPU (a race in the test).
