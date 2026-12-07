@@ -18,7 +18,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck && tsc -p scripts/tsconfig.json && tsc -p e2e/tsconfig.json",
     "test": "pnpm -r test",
-    "test:structure": "vitest run scripts/structure-check.test.mjs",
+    "test:structure": "vitest run scripts/*.test.mjs",
     "e2e": "playwright test",
     "screenshots": "playwright test -c e2e/readme/playwright.config.ts",
     "e2e:install": "playwright install chromium",
