@@ -1,6 +1,8 @@
 """EG.7: a credential glued to other text is still redacted, as on the server (apps/server/src/redact.ts)."""
 import random
 
+import pytest
+
 from score_bridge.redact import local_redact, scrub
 
 GLUED = [
@@ -39,3 +41,24 @@ def test_score_tokens_are_redacted_by_shape_as_on_the_server():
         assert token not in local_redact(f"reply with {token} now")
     assert capability not in str(scrub({"args": {"capability": capability}}, lambda text: text))
     assert "/pair#[redacted]" in local_redact("open http://127.0.0.1:8740/pair#" + "d" * 32)
+
+
+_BODY = "a1B2" * 10
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["x" + "sk-" + _BODY, "x_" + "sk-" + "proj-" + _BODY, "my_" + "ghp_" + "Ab3" * 12, "see" + "github_pat_" + "Ab3_" * 16],
+)
+def test_a_full_length_key_glued_to_text_before_it_is_redacted(text):
+    out = local_redact(text)
+    assert "[redacted]" in out and "a1B2a1B2" not in out and "Ab3Ab3" not in out
+    assert local_redact(out) == out
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["task-12345678", "risk-assessment-for-the-q3-budget-review-and-planning", "the desk-booking-system-implementation-plan-v2 is ready"],
+)
+def test_hyphenated_words_containing_sk_are_left_alone(text):
+    assert local_redact(text) == text

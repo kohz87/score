@@ -183,7 +183,7 @@ def test_snapshot_terminates_on_cycles_and_foreign_objects():
 
 # COUNTEREXAMPLES (OPEN, redaction is the lead's): each test below fails today; strict xfail means a fix is noticed
 # (the test then XPASSes, which fails the run, and the marker is removed).
-@pytest.mark.xfail(strict=True, reason="\\b needs a non-word character before the prefix, and _ is a word character")
+@pytest.mark.xfail(strict=True, reason="short glued strings stay unredacted by design; full-length keys are caught (2026-12-08)")
 @pytest.mark.parametrize("text", ["x_sk-abcdefgh12345678", "xsk-abcdefgh12345678", "my_ghp_abcdefgh12345678"])
 def test_a_prefixed_secret_glued_to_word_characters_is_redacted(text):
     assert "abcdefgh12345678" not in redact.local_redact(text)

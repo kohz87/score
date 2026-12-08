@@ -2611,7 +2611,8 @@ Seven findings, each checked by the lead:
 2. P1, older than the branch: the plugin did not redact Score's own `xtc_` (nor `orc_`, `scm_`, pairing-link) tokens, which the
    server does (D6). Fixed by shape in `redact.py`; the `capability` field name was not added (it would also redact the
    plugin's `capabilities` fields).
-3. P1, older than the branch: `xsk-…` and other prefixed keys pass both redactors. **Not fixed, for the owner:** dropping the
+3. P1, older than the branch: `xsk-…` and other prefixed keys pass both redactors. **Fixed 2026-12-08 for full-length keys, at the
+   owner's go-ahead** (see the end of this entry). Originally left for the owner: dropping the
    leading `\b` would also redact ordinary words such as `task-12345678`; the strict xfail tests keep it visible.
 4. P1: `scripts/check.mjs` compared `import.meta.url` with an unencoded path, so from a path with a space or a symlink
    `pnpm check` passed without running anything. Fixed (real paths, encoded alike; an unrecognised entry fails), with a test.
@@ -2622,3 +2623,10 @@ Seven findings, each checked by the lead:
 7. P3: `unseal` ignored parts after the tag. Fixed: exactly four parts; property test.
 The review found nothing in the removed code, the CSS audit or the formatter fixes. It notes that the test harnesses now
 override the production proof timeouts, so those tests no longer run with the defaults.
+
+### Glued keys (owner, 2026-12-08: "apply recommended fix")
+Both redactors now also catch a full-length key glued to text before it, with no word boundary: `sk-` followed by 32 or more
+key characters holding a run of 16+ letters and digits with a digit in it, `ghp_` + 36 and `github_pat_` + 60. Hyphenated words
+(`task-12345678`, `risk-assessment-for-the-…`) stay as they are; short glued strings like `xsk-abcdefgh12345678` too, and
+their strict xfails stand. Gate: `pnpm check` green (253 s); full e2e 878 passed, 3 failed (bold-terminal, bold-try-another,
+themes-boundary gate 3), all three passing alone (15/15). Tests: `apps/server/test/redact.invariants.test.ts`, `hermes-plugin/tests/test_invariants_redact_glued.py`.

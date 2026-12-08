@@ -24,6 +24,9 @@ _NAMES = ("password", "passwd", "secret", "token", "apikey", "accesskey", "priva
           "clientsecret", "authorization", "cookie", "credential")
 _ASSIGNMENT = re.compile(
     r'''(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)''', re.I)
+# A run of 16+ letters and digits with a digit in it: the random body of a key, never a hyphenated word.
+_KEY_BODY = re.compile(r"(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}")
+
 _PATTERNS = (
     # Score's own bearer tokens, as on the server (D6): session cookies (scm_), orchestration (orc_) and exchange (xtc_)
     # capabilities, and one-time pairing links. Before the assignment pass, by shape, whatever field carries them.
@@ -43,6 +46,10 @@ _PATTERNS = (
     # letters like é as word characters, so a bounded pattern let `sk-aa0-a---` or a glued key id through (EG.7).
     (re.compile(r"\bsk-(?:or-)?[A-Za-z0-9_-]{8,}"), _REDACTED),
     (re.compile(r"\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}"), _REDACTED),
+    # A key glued to text before it (`xsk-…`, `my_ghp_…`): with no boundary only full-length key shapes count. An sk-
+    # key also needs a run of 16+ letters and digits holding a digit, which hyphenated words (`risk-assessment-…`) lack.
+    (re.compile(r"sk-[A-Za-z0-9_-]{32,}"), lambda m: _REDACTED if _KEY_BODY.search(m[0]) else m[0]),
+    (re.compile(r"ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}"), _REDACTED),
     (re.compile(r'''(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
 )
 

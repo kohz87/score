@@ -188,3 +188,25 @@ describe('an AWS key id or GitHub token glued to other text is still redacted', 
     )
   })
 })
+
+describe('a full-length key glued to text before it (owner, 2026-12-08)', () => {
+  const body = 'a1B2'.repeat(10)
+  test.each([
+    ['x' + 'sk-' + body],
+    ['x_' + 'sk-' + 'proj-' + body],
+    ['my_' + 'ghp_' + 'Ab3'.repeat(12)],
+    ['see' + 'github_pat_' + 'Ab3_'.repeat(16)],
+  ])('%s is redacted', (text) => {
+    const out = redact(text)
+    expect(out).toContain('[redacted]')
+    expect(out).not.toMatch(/a1B2a1B2|Ab3Ab3/)
+    expect(redact(out)).toBe(out)
+  })
+  test.each([
+    ['task-12345678'],
+    ['risk-assessment-for-the-q3-budget-review-and-planning'],
+    ['the desk-booking-system-implementation-plan-v2 is ready'],
+  ])('%s is left alone', (text) => {
+    expect(redact(text)).toBe(text)
+  })
+})
