@@ -267,8 +267,8 @@ hosts.
 **I need more detail in the log.** `scripts/score logs -f`, or the terminal where `pnpm start` runs. Request logs redact
 cookies and authorization headers.
 
-**Codex-free.** Score needs no Codex, OpenAI or other cloud account to run. Codex CLI is only a tool the maintainers use to
-write code (see [CLAUDE.md](CLAUDE.md)); nothing in the app calls it. In demo mode no model is called at all; in live mode
+**Codex-free.** Score needs no Codex, OpenAI or other cloud account to run. The coding agents the maintainers use to write it
+(see [CLAUDE.md](CLAUDE.md)) are not part of the app. In demo mode no model is called at all; in live mode
 your own Hermes calls the providers you configured.
 
 ## For contributors
