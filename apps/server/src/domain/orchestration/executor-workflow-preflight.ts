@@ -249,13 +249,3 @@ export const workflowPreflightMethods = {
 }
 
 export type WorkflowPreflightMethods = typeof workflowPreflightMethods
-
-export type WorkflowPreflightPublicMethods = Pick<
-  WorkflowPreflightMethods,
-  | 'workflowRuns'
-  | 'workflowSnapshot'
-  | 'workflowEvents'
-  | 'workflowSummary'
-  | 'validateWorkflow'
-  | 'workflowPreflight'
->

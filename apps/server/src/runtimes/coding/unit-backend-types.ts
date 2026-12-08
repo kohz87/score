@@ -86,6 +86,8 @@ export interface UnitBackendDeps {
   proofTimeoutMs?: number
   /** How long recovery waits for one launch's end before holding it (default 10 s). */
   recoverProofMs?: number
+  /** How long one reap or unattached stop waits for the end proof before holding the launch (default 5 s). */
+  reapProofMs?: number
   pollMs?: number
   launchesPerMinute?: number
   probeProperties?: boolean

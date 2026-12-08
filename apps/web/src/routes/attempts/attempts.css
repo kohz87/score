@@ -4,13 +4,6 @@
   gap: var(--space-4);
   max-width: 760px;
 }
-.attempt-back {
-  margin: 0;
-  font-size: 14px;
-}
-.attempt-back a {
-  color: var(--ink);
-}
 .attempt-card {
   background: var(--card);
   border-radius: var(--radius-card);

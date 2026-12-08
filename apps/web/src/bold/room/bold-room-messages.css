@@ -322,7 +322,6 @@
   padding: calc(6px * var(--bold-d, 1)) calc(10px * var(--bold-d, 1));
 }
 
-[data-ui='bold'] .bold-message .chat-opacity,
 [data-ui='bold'] .bold-message.chat-message--previous {
   opacity: 0.45;
 }
@@ -345,37 +344,6 @@
   gap: calc(10px * var(--bold-d, 1));
   width: min(280px, 100%);
   text-decoration: none;
-}
-
-[data-ui='bold'] .bold-result-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: calc(12px * var(--bold-r, 1));
-  background: var(--field);
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-
-[data-ui='bold'] .bold-result-copy {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.3;
-  min-width: 0;
-}
-
-[data-ui='bold'] .bold-result-copy b {
-  font-family: var(--font-d);
-  font-size: 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-result-copy span {
-  color: #00694f;
-  font-size: 12px;
-  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-typing {

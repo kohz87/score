@@ -134,11 +134,6 @@ export function useLayout(): LayoutConfig {
   return override ?? applied
 }
 
-export function useMenu(): MenuItem[] {
-  const { menu } = useLayout()
-  return resolveMenu(menu)
-}
-
 const CacheLayoutSchema = ThemeManifestSchema.shape.layout
 
 /**

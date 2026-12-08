@@ -149,23 +149,3 @@ export const decisionMethods = {
 }
 
 export type DecisionMethods = typeof decisionMethods
-
-export type DecisionPublicMethods = Pick<
-  DecisionMethods,
-  | 'gateDecision'
-  | 'inquiryAnswer'
-  | 'limits'
-  | 'pause'
-  | 'resume'
-  | 'stopStep'
-  | 'runCheck'
-  | 'waiveCheck'
-  | 'stop'
-  | 'remap'
-  | 'policyRemap'
-  | 'quotaDecision'
-  | 'waiver'
-  | 'abandon'
-  | 'fence'
-  | 'liftFence'
->

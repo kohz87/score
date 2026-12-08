@@ -16,7 +16,6 @@ import { useStream } from '../../data/query-client.ts'
 
 export type Skill = AgentDetail['skills'][number]
 export type Tool = AgentDetail['tools'][number]
-export type { HubSkill, MemoryPage as MemoryPageData } from '@score/contract'
 
 export const parseSkills = (body: unknown): Skill[] => SkillsResponseSchema.parse(body).items
 export const parseTool = (body: unknown): Tool => AgentDetailSchema.shape.tools.element.parse(body)

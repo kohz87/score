@@ -215,5 +215,3 @@ export const preflightMethods = {
 }
 
 export type PreflightMethods = typeof preflightMethods
-
-export type PreflightPublicMethods = Pick<PreflightMethods, 'preflight'>

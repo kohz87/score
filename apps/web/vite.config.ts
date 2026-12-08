@@ -51,6 +51,7 @@ export default defineConfig({
       './src/test/tmp-root.ts',
       './src/test/load-tolerance.ts',
       './src/test/xhr-via-fetch.ts',
+      './src/test/fast-check-seed.ts',
     ],
     testTimeout: 20_000,
   },

@@ -60,9 +60,6 @@ export function codingQuota(
   return { runtime: 'claude-code', seenAt: SEEN_AT, source: 'turn', windows, ...overrides }
 }
 
-export const jsonResponse = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-
 /** The week window's reset day as the browser's locale writes it ("21 Oct" or "Oct 21"). */
 export const WEEK_DAY = new Date('2026-10-21T05:40:00.000Z').toLocaleDateString(undefined, {
   day: 'numeric',

@@ -209,10 +209,6 @@
   min-height: 0;
 }
 
-[data-ui='bold'] .side-toggle {
-  gap: calc(8px * var(--bold-d, 1));
-}
-
 [data-ui='bold'] .side-privacy {
   margin-left: auto;
 }

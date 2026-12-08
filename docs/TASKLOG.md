@@ -2552,3 +2552,81 @@ One entry per completed task: what landed, review results, and any **rejected re
 | 2026-11-12 | 3.38.0 quota in a coding agent's chat (decision 186) | DeepSeek (part) + Sonnet (Opus advisor) + lead | Pill by the Context meter, Quota section in Chat info, amber under 25%, protected below-floor pill, /usage card with plan quota and /status as its alias, phone line. Lead: phone footer to one line, the track as a theme tint; the glyph's contrast maths moved to a browser-safe styles/contrast.ts (it pulled node:fs into the bundle). Codex terra review (max): 15 P1, 2 P2, all taken (floor group for Antigravity's default model, floor refresh on agent.updated and unknown floor, a timer at the reset, error after a cached read, refresh on this agent's run end, /status reuses a reading under a minute old, unknown shares, Antigravity group in the footer, tones from the unrounded share, phone cap, values in the accessible name, 44px links, light-look contrast ≥3:1, the /usage card as in the mock-up, edge tests and locale-free times, CODEMAP key files). Full check under Story Suite's load: 863/873 then all 81 re-run passed (bold-phone Escape 6/6 alone; Ledger guard flaky under load, logged); pnpm check green. |
 | 2026-11-12 | 3.38.1 quota windows past their reset (live check) | lead | Live: readings from Oct 28 showed 94%/7% weeks after both windows reset. freshQuota (quota-view.ts) drops a window's share and reset once its reset time has passed; missingText says "reset since it was read"; the pill, Chat info, the /usage card and its text use it. Tests: three new cases; one 3.38.0 assertion that encoded the old (wrong) amber for a past window updated; two tests pinned to the fixture's clock (ContextBar unit, the quota e2e via page.clock.setFixedTime) because the recorded rate-limit record resets on 16–17 Oct 2026. Targeted check (decision 181): pnpm check, the quota e2e, theme screenshots 22/22. Also found: the deploy backup step had reused one file name since 3.34.0, so per-release backups overwrote each other; fixed from 3.38.0 on. |
 | 2026-11-30 | 3.39.0 close the job when the lead has answered (decision 187) | lead (server, contract, migration 0113, close rule) + DeepSeek (TC.2 web, 1 round, clean) | Owner: Ask Score jobs stayed "waiting on you" after the answer, holding up the team's queue. `Trigger.closeWhenAnswered` (off by default); a completed turn (exchange settle and plan-first without a plan) that leaves the job waiting with no live exchange, pending question, other run (summary included) or report-back closes it, and the queue's job-closed listener starts the next call. Codex gpt-6.1-terra max review (run before the full check this time, out of the usual order): 0 P1, 8 P2, 3 P3, all taken (summary runs block, retry refused in a closed job, plan-first path, deleted trigger still closes, checkbox protected as `bold-trigger-close`, end-to-end queue hand-off test, exchange-guard and stopped-turn tests, formatting; hint wording, toggle test, omitted-field update test). pnpm check green (contract 1626, web 3513, server 5127, plugin 423); e2e 871 passed, 6 failed under load and passed on re-run (bold-needs-you-conversation 3/3 alone). |
+
+
+## EG — Engineering goals (2026-12-07)
+
+Owner: "create a branch, then do this: make this 100x faster; delete half the codebase without breaking anything; turn
+every bug we've ever fixed into a property test; find all implicit invariants, formally prove them or find counterexamples;
+do on the entire codebase." Branch `task/eg-goals` from main f0d3e5cb, in `../score-worktrees/eg-goals` (live Score
+runs from `~/score`, which stays on main).
+
+Baseline on main (machine otherwise idle): `pnpm check` 400 s, green (contract 1626 tests, web 3513, server 5127 + 14 skipped,
+plugin 423, structure 8). Full e2e 7.2 min: 875 passed, 6 failed (bold-agent-questions team-room question at 390, bold-phone Room
+tab count at 390 and 360, bold-room-files PDF/CSV, bold-room-tools at 390, themes-bold failing theme on a dark device): these
+fail on main before any change. Lead added fast-check 4.11.0 (MIT, license check passed) with a fixed seed per package.
+
+### EG results (2026-12-07)
+
+NanoGPT ran out of balance during the EG.1 pilot (402 "Insufficient balance"; `codex-task.sh` reported exit 1 instead of 75,
+fixed and tested on this branch), so every task ran on the fallback: `claude -p` Sonnet 5.5 with an Opus advisor, at most four
+at a time, same briefs and worktrees. EG.3 and EG.6 needed a second round (their first pass left a block of review-round fixes
+un-itemised). The lead ran every new test file, made the security fixes, and resolved the merges.
+
+- **Speed (EG.10, EG.11).** `pnpm check` 400 s on main → 250–252 s on this branch with warm caches, with about 430 more
+  tests (a fully cold run was not timed end to end; the static steps take 33 s cold instead of 6 s, so about 280 s). Local
+  only: CI runs each step on its own, unchanged, and now runs the added tests too. Static steps 72 s one after another → 33 s cold, 6 s warm (side by side, cached lint and
+  format, incremental tsc). Test suites side by side with 6 server and 3 web workers on 12+ cores: server 322 s → 247 s at 66% CPU
+  (78% peak); 8 + 4 workers was faster (215 s) but averaged 81% and a timing test failed, so it was not taken. EG.11: the 30
+  slowest server files 297 s → 226 s alone (shorter proof waits in the test harnesses; nothing loosened). Far from 100×: most of
+  the server suite is real child-process and git work.
+- **Less code (EG.9).** About 1,100 lines removed with proof (classic ProvidersSection, dead functions, 36 unused re-exports, 93
+  dead CSS rules, a duplicate formatter); source lines 256,812 → 255,989 net. Half is not there to delete; the manual compare
+  scripts (about 2,600 lines) are listed for the owner.
+- **Fixed bugs become tests (EG.1–EG.6).** 659 bug fixes itemised in `docs/bugs/fixed-bugs-1..6.md` (83, 133, 119, 130, 137,
+  57): most already pinned by a test, about 290 new test cases (mostly fast-check), about 100 "verified by reverting" checks.
+  No fixed bug had come back. Many "already pinned" rows are matched by test title, not re-read; each doc says so.
+- **Invariants (EG.7, EG.8).** 128 rows in `docs/invariants/`: 38 proven exhaustively, 2 by types, 6 by database constraints,
+  22 by static checks (run by the structure check and `test:structure`; the review found a gap in one, the Hermes-boundary
+  import check, now fixed, and the 15 web/plugin static checks were outside the review's scope), 43 property-tested, 8 counterexamples fixed, 9 open.
+  Fixed: redaction let `sk-…` keys ending in `-`, and AWS key ids or `ghp_` tokens glued to other text, through (server and
+  plugin alike now); sealed values had 16 spellings of their tag (unseal now takes only the canonical one); four formatter
+  rounding edges. Open: non-past-tense event names (contract), non-STRICT tables and epoch-ms columns (migrations), an
+  out-of-order event in a settled stream cache, a server import in the web bundle, two inert bold tokens, prefixed or unlabelled
+  secrets (strict xfail).
+- **Gate.** `pnpm check` green on the merged branch, before and after the review fixes. Full e2e before the fixes: 880 passed,
+  1 failed (bold-try-another at 1440); after: 878 passed, 3 failed (bold-try-another; themes-bold-visual ledger dark Team, a
+  2% screenshot difference; remote-access, ERR_TOO_MANY_RETRIES reaching its own HTTPS server). All three pass alone (3/3,
+  63/63, 2/2); the first two are on the CS.5 list. Main had 6 failures in its full run.
+- **Not taken / open for the owner.** About 40 `data-protected` elements whose classes are not in `protectedClasses` (the
+  attribute-based layer in styles/protected.css still covers them; whether a theme rule can beat it needs a look).
+  coding-runtime-launches S2-006 fails under 90% CPU (a race in the test).
+
+### EG review (Codex gpt-6.1-terra, max, read-only, 2026-12-07)
+
+Seven findings, each checked by the lead:
+1. P1, a regression of this branch: the boundary-free AWS pattern ran before the assignment pass, so
+   `API_KEY_AKIA…=value` lost its credential name and kept its value. Fixed: the AWS pattern runs last, in the server and the
+   plugin; tests in both.
+2. P1, older than the branch: the plugin did not redact Score's own `xtc_` (nor `orc_`, `scm_`, pairing-link) tokens, which the
+   server does (D6). Fixed by shape in `redact.py`; the `capability` field name was not added (it would also redact the
+   plugin's `capabilities` fields).
+3. P1, older than the branch: `xsk-…` and other prefixed keys pass both redactors. **Fixed 2026-12-08 for full-length keys, at the
+   owner's go-ahead** (see the end of this entry). Originally left for the owner: dropping the
+   leading `\b` would also redact ordinary words such as `task-12345678`; the strict xfail tests keep it visible.
+4. P1: `scripts/check.mjs` compared `import.meta.url` with an unencoded path, so from a path with a space or a symlink
+   `pnpm check` passed without running anything. Fixed (real paths, encoded alike; an unrecognised entry fails), with a test.
+5. P2: the Hermes-boundary static check read only single-quoted imports. Fixed: any quote, and a template literal built at run
+   time is never taken for the index; tests added.
+6. P3: a failed plugin, structure-test or license step skipped the test suites, which the old chain had run before them.
+   Fixed: only lint, format, typecheck and structure keep the tests from running.
+7. P3: `unseal` ignored parts after the tag. Fixed: exactly four parts; property test.
+The review found nothing in the removed code, the CSS audit or the formatter fixes. It notes that the test harnesses now
+override the production proof timeouts, so those tests no longer run with the defaults.
+
+### Glued keys (owner, 2026-12-08: "apply recommended fix")
+Both redactors now also catch a full-length key glued to text before it, with no word boundary: `sk-` followed by 32 or more
+key characters holding a run of 16+ letters and digits with a digit in it, `ghp_` + 36 and `github_pat_` + 60. Hyphenated words
+(`task-12345678`, `risk-assessment-for-the-…`) stay as they are; short glued strings like `xsk-abcdefgh12345678` too, and
+their strict xfails stand. Gate: `pnpm check` green (253 s); full e2e 878 passed, 3 failed (bold-terminal, bold-try-another,
+themes-boundary gate 3), all three passing alone (15/15). Tests: `apps/server/test/redact.invariants.test.ts`, `hermes-plugin/tests/test_invariants_redact_glued.py`.

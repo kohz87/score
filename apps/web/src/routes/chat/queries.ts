@@ -3,7 +3,6 @@ import {
   ApprovalsPageSchema,
   type Approval,
   MessagePageSchema,
-  RoomDetailSnapshotSchema,
   RoomsSnapshotSchema,
   RoomVersionsSchema,
   type RoomVersion,
@@ -13,7 +12,6 @@ import {
 import { apiFetch } from '../../data/api.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 
-const RoomSnapshotSchema = RoomDetailSnapshotSchema
 const MessagesSnapshotSchema = MessagePageSchema
 
 export const roomsQuery = defineStreamQuery({
@@ -63,21 +61,6 @@ export const agentsQuery = defineStreamQuery({
       : [...data, event.data]
   },
 })
-export function roomQuery(roomId: string) {
-  return defineStreamQuery({
-    key: ['chat', 'room', roomId],
-    async fetch(signal) {
-      const { asOfSeq, room } = RoomSnapshotSchema.parse(
-        await apiFetch(`rooms/${encodeURIComponent(roomId)}`, { signal }),
-      )
-      return { asOfSeq, data: room }
-    },
-    types: ['room.upserted'],
-    reduce(data, event) {
-      return event.type === 'room.upserted' && event.data.id === roomId ? event.data : data
-    },
-  })
-}
 export type MessagePageData = {
   items: Message[]
   nextCursor: string | null

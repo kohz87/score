@@ -94,6 +94,9 @@ export function makeBackend(options: BootOptions = {}): UnitBackend {
     pollMs: 20,
     readyTimeoutMs: 10_000,
     proofTimeoutMs: 15_000,
+    // Shorter than the 10 s and 5 s defaults: no test checks their length, and a proof the fake cannot give is waited out in full.
+    recoverProofMs: 1_000,
+    reapProofMs: 1_000,
     graceMs: options.graceMs ?? 300,
     onError: (error) => errors.push(error),
     ...(options.blocked ? { blocked: options.blocked } : {}),

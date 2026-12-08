@@ -30,8 +30,6 @@ import { addImageFiles } from './image-insert.ts'
 import { IMAGE_TYPES } from './knowledge-images.ts'
 import type { TableOp } from './table-ops.ts'
 
-export { shortcutLabel } from './EditorToolbarControls.tsx'
-
 export function EditorToolbar({ view, state, notes, notice, onNotice, linkRequest }: Props) {
   const [panel, setPanel] = useState<Panel>(null)
   const files = useRef<HTMLInputElement>(null)

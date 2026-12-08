@@ -82,8 +82,3 @@ export const signalMethods = {
 }
 
 export type SignalMethods = typeof signalMethods
-
-export type SignalPublicMethods = Pick<
-  SignalMethods,
-  'agentReady' | 'admissionChanged' | 'handleTool'
->

@@ -57,10 +57,6 @@
 .settings-row-name[data-missing='true'] {
   color: var(--ink-muted);
 }
-.settings-glyphs {
-  display: flex;
-  gap: 6px;
-}
 .settings-status {
   font-size: 13px;
   font-weight: 700;

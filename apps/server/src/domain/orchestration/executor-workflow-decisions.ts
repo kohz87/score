@@ -163,19 +163,3 @@ export const workflowDecisionMethods = {
 }
 
 export type WorkflowDecisionMethods = typeof workflowDecisionMethods
-
-export type WorkflowDecisionPublicMethods = Pick<
-  WorkflowDecisionMethods,
-  | 'wfGateDecision'
-  | 'wfRetry'
-  | 'wfTryAgain'
-  | 'wfRemap'
-  | 'wfPolicyRemap'
-  | 'wfQuotaDecision'
-  | 'wfLimits'
-  | 'wfPause'
-  | 'wfResume'
-  | 'wfStop'
-  | 'wfWaiver'
-  | 'wfAbandon'
->

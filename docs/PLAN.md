@@ -801,3 +801,31 @@ spec. Same method as CS.3; brief `docs/briefs/CS.5.md`. Done when two full runs 
 **CS.3 Independent e2e specs.** The specs that pass alone but fail in a full run (bold-room-menu, one-to-ones,
 room-chat, team choice, workspace, tablet, + menu, take-over) stop depending on what other specs leave on the shared
 fake server: their own rooms, agents and state. Done when three full runs in a row have no such failure.
+
+
+## EG — Engineering goals across the whole codebase (owner, 2026-12-07)
+
+The owner asked for four goals on a branch (`task/eg-goals`): make Score 100× faster, delete half the code without breaking
+anything, turn every bug ever fixed into a property test, and find all implicit invariants and prove them or find
+counterexamples. These are stretch goals: each task reports measured numbers, not slogans. fast-check 4.11.0 (MIT) is the
+property-test library for TypeScript, with a fixed seed in each package's test setup (`FC_SEED` overrides). The Python
+plugin uses seeded loops: Hypothesis is MPL-2.0 and would need the owner's approval.
+
+**EG.1–EG.6 Fixed bugs become tests** (DeepSeek, one task per range of non-merge commits on `main`: 1–470, 471–940,
+941–1410, 1411–1880, 1881–2350, 2351–2804). Each lists every bug fix in its range in `docs/bugs/fixed-bugs-N.md` (bug, commit, the
+test that pins it or why none can) and adds a property test (fast-check) wherever the input space allows, else a regression
+test. Done when every listed bug has a test or a reason, and a sample of new tests fails when its fix is reverted.
+
+**EG.7–EG.8 Implicit invariants** (DeepSeek; EG.7 server and contract, EG.8 web and plugin). `docs/INVARIANTS.md`: each
+invariant with a status that is exactly PROVEN (exhaustive / types / database / static check), PROPERTY-TESTED, or a
+COUNTEREXAMPLE (fixed with a test, or open with why). Static checks go in `scripts/structure-check.mjs`. A counterexample at
+the contract, the Hermes boundary, security or migrations goes to the lead.
+
+**EG.9 Unused code** (DeepSeek, the CS audit method, decision 171): every candidate with its proof; code used only by tests,
+loaded dynamically or named in a config is listed, not removed. Done when `pnpm check` and a full e2e run are green.
+
+**EG.11 Slow server tests** (Sonnet fallback, brief docs/briefs/EG.11.md): the 30 slowest server test files wait less, with
+no assertion loosened; before/after in docs/reviews/EG.11-slow-tests.md.
+
+**EG.10 Speed** (the lead): the check (baseline 400 s; server tests 322 s, web 116 s) and the e2e run (baseline 7.2 min), cold
+and warm, without weakening any check.

@@ -20,9 +20,9 @@ import { RemapCard } from './remap-decision-card.tsx'
 // The decisions a run asks of the person, each bound to the revision the page showed (contract §14). A stale page
 // is answered with `409 conflict`: the run is read again and the person decides again.
 
-export { AgentChip, CliBadge, ErrorLine, sourceName } from './decision-parts.tsx'
+export { AgentChip, ErrorLine } from './decision-parts.tsx'
 
-export type { GateRun, LimitsRun, AttemptsRun } from './run-decision-types.ts'
+export type { GateRun } from './run-decision-types.ts'
 export { CancelFenceCard, UnknownCard }
 export { GateCard, InquiryCard }
 export { LimitsCard }
