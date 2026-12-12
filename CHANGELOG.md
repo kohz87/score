@@ -3,6 +3,23 @@
 All notable changes to Score are listed here. Score follows [Semantic Versioning](https://semver.org/); the format is
 based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.39.1] — 2026-12-12
+
+The first tagged release since 3.38.1, so it also brings 3.39.0 (below) to anyone updating by tag.
+
+### Fixed
+- **Keys stuck to other text are hidden too.** Redaction missed OpenAI-style, GitHub and AWS keys with letters or an
+  underscore directly against them, and keys ending in a hyphen. The server and the Hermes plugin now both catch them.
+- **A sealed secret has exactly one stored form.** Altered copies that used to open are refused.
+- **Numbers at the edge of a unit read correctly:** "1.0 MB" instead of "1024 KB", "1.0 s" instead of "1000 ms", "1 min"
+  instead of "60 sec", and never "-$0.00".
+
+### Changed
+- About 1,100 lines of unused code and styles are gone; nothing on screen changes.
+- Every bug fixed so far that can be tested now has a regression test, and the main rules of the server, contract, web app
+  and plugin are written down and checked (`docs/invariants/`).
+- The full check runs side by side on bigger machines, and GitHub runs it on every pull request and on `main`.
+
 ## [3.39.0] — 2026-11-30
 
 ### Added
