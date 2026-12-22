@@ -5,7 +5,7 @@ import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { defaultJobId } from './job-sessions.ts'
 import { jobEvent } from './exchanges/store.ts'
-import { messageFromRow } from './rooms-messages.ts'
+import { messagesToRead } from './rooms-messages.ts'
 import { readRoom } from './rooms-read.ts'
 import { roomRow } from './rooms-rows.ts'
 import { roomChanged } from './rooms-write.ts'
@@ -56,7 +56,7 @@ export function messagePage(
     : sqlite
         .prepare(`SELECT * FROM messages WHERE ${scope} ORDER BY created_at DESC, id DESC LIMIT ?`)
         .all(...scopeArgs, limit + 1)
-  const items = rows.slice(0, limit).map(messageFromRow)
+  const items = messagesToRead(sqlite, rows.slice(0, limit))
   const last = items.at(-1)
   const nextCursor =
     rows.length > limit && last

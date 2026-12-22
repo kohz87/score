@@ -1,4 +1,4 @@
-import type { AgentDetail } from '@score/contract'
+import type { AgentDetail, AgentSummary } from '@score/contract'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,6 +8,7 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { providerRef } from '../../src/domain/model-provider-ref.ts'
 import { scoreAgentDetails } from '../../src/domain/score-agents/detail.ts'
+import { ensureTeamRoom, teamRoomId } from '../../src/domain/team-room.ts'
 import { enginePort, type EnginePort, type ScoreEngine } from '../../src/engines/registry.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
@@ -144,6 +145,40 @@ export function scoreAgentsSuite(): void {
 
 export const create = (id: string, over: object = {}, key?: string) =>
   world.request('POST', '/api/score-agents', { id, name: 'Writer', style, model, ...over }, key)
+
+export const createCoder = (id: string, name = id) =>
+  world.request('POST', '/api/coding-agents', {
+    id,
+    name,
+    runtime: 'codex',
+    style,
+    workspace: world.workspace,
+    permission: 'read-only',
+    acknowledgeReads: true,
+  })
+
+/** The room everyone is in, which startup makes. */
+export async function makeTeamRoom(): Promise<void> {
+  const ids = (await team()).map((agent) => agent.id)
+  await world.env.ingest.submit({
+    source: 'rooms',
+    identity: 'team',
+    apply: ({ sqlite, now }) => ensureTeamRoom(sqlite, ids, now),
+  })
+}
+export function teamMembers(): string[] {
+  const { sqlite } = world.env.db
+  const row = sqlite.prepare('SELECT members FROM rooms WHERE id = ?').get(teamRoomId(sqlite))
+  return JSON.parse((row as { members: string }).members) as string[]
+}
+/** What open browsers were told about the agent, oldest first. */
+export const eventsOf = (id: string): AgentSummary[] =>
+  world.env.db.sqlite
+    .prepare(
+      `SELECT data FROM events WHERE type = 'agent.updated' AND json_extract(data, '$.id') = ? ORDER BY seq`,
+    )
+    .all(id)
+    .map((row) => JSON.parse((row as { data: string }).data) as AgentSummary)
 
 /** Makes the agent and gives its profile. */
 export async function made(id = 'writer', over: object = {}) {

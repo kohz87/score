@@ -16,7 +16,14 @@ import { IMPORTED_ID_PREFIX } from './outside-sessions.ts'
 import { defaultJobId, sessionFor } from './job-sessions.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { markStaleSummaries } from './summary-stale.ts'
-import { MessageRowSchema, messageFromRow, readRoom, roomChanged, roomRow } from './rooms.ts'
+import {
+  MessageRowSchema,
+  messageFromRow,
+  messagesToRead,
+  readRoom,
+  roomChanged,
+  roomRow,
+} from './rooms.ts'
 
 const VersionRowSchema = z.object({
   id: z.string(),
@@ -103,10 +110,12 @@ export function versionOfAnchor(
 
 /** The hidden messages of a version, anchor first, oldest to newest. */
 export function versionMessages(sqlite: DatabaseSync, versionId: string): Message[] {
-  return sqlite
-    .prepare('SELECT * FROM messages WHERE version_id = ? ORDER BY created_at, id')
-    .all(versionId)
-    .map(messageFromRow)
+  return messagesToRead(
+    sqlite,
+    sqlite
+      .prepare('SELECT * FROM messages WHERE version_id = ? ORDER BY created_at, id')
+      .all(versionId),
+  )
 }
 
 /** The person's own, finished, visible message in this room: the only kind that can be rewound. */

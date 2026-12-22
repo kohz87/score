@@ -40,6 +40,15 @@ test('text parts render as Markdown', () => {
   expect(screen.getByText('bold').tagName).toBe('STRONG')
 })
 
+test('a message of a removed agent shows the name it carries; without one, its id', () => {
+  const message = make([{ kind: 'text', text: 'Done.' }])
+  const author = { kind: 'agent' as const, agentId: 'builder', name: 'Old builder' }
+  const { rerender } = render(<MessageItem message={{ ...message, author }} agents={[]} />)
+  expect(screen.getByRole('article', { name: 'Message from Old builder' })).toBeTruthy()
+  rerender(<MessageItem message={message} agents={[]} />)
+  expect(screen.getByRole('article', { name: 'Message from builder' })).toBeTruthy()
+})
+
 test('a tool part is a collapsed card that opens to its arguments and result', () => {
   render(<MessageItem message={make([tool('terminal')])} agents={[]} />)
   const summary = screen.getByTitle('terminal')

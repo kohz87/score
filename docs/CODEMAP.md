@@ -853,7 +853,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
-- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf` and `isIdTaken`.
+- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
@@ -1010,7 +1010,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
 - `apps/server/src/http/score-agents.ts` — create, remove, profile and text routes of Score agents.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
-- `apps/server/test/score-agents/` — routes, texts, and one owner per id across three engines.
+- `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
 - `apps/server/src/domain/reports-types.ts` — report fact, input, run, attempt, approval and window types.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
@@ -1023,7 +1023,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/rooms-read.ts` — room, room-list and room-id reads.
 - `apps/server/src/domain/rooms-write.ts` — room names, inserts, agent retirement and room-update events.
 - `apps/server/src/domain/rooms-events.ts` — changed-room detection and ingest-driven room updates.
-- `apps/server/src/domain/rooms-messages.ts` — message row mapping and store, update, delete and clear lifecycle.
+- `apps/server/src/domain/rooms-messages.ts` — message row mapping (with the name of a removed author) and store, update, delete and clear lifecycle.
 - `apps/server/src/domain/rooms-pages.ts` — message cursors, pages, unread-job reads and mark-read updates.
 - `apps/server/src/domain/watch-frames.ts` — public Watch frame facade for the split domain modules.
 - `apps/server/src/domain/watch-types.ts` — frame, tool input, watch info and replay page types.

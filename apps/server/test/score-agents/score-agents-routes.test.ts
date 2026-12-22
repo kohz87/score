@@ -102,7 +102,9 @@ test('a removed agent leaves both lists; its chat, messages and name stay, and i
   const page = await world.request('GET', `/api/rooms/${room.id}/messages`)
   expect(page.statusCode, page.body).toBe(200)
   const messages = page.json().items as Message[]
-  expect(messages).toMatchObject([{ id: 'old', author: { kind: 'agent', agentId: 'writer' } }])
+  expect(messages).toMatchObject([
+    { id: 'old', author: { kind: 'agent', agentId: 'writer', name: 'Writer' } },
+  ])
   expect(sqlite.prepare("SELECT name FROM agent_profiles WHERE id = 'writer'").get()).toEqual({
     name: 'Writer',
   })
@@ -233,7 +235,12 @@ test('sandbox, network and workspace are refused in every request', async () => 
 
 test('name and role are trimmed, one line, and change the display only', async () => {
   await made()
-  for (const body of [{ name: '  ' }, { name: 'a\nb' }, { role: 'a\u2028b' }])
+  const half = 'a\ud83d'
+  for (const body of [{ name: '  ' }, { name: 'a\nb' }, { role: 'a\u2028b' }, { name: half }])
+    expect(refusal(await patch(body)).slice(0, 2)).toEqual([400, 'bad_request'])
+  for (const field of [{ name: half }, { role: half }, { model: { ...model, model: half } }])
+    expect(refusal(await create('second', field)).slice(0, 2)).toEqual([400, 'bad_request'])
+  for (const body of [{ role: half }, { model: { ...model, model: 'a\0b' } }])
     expect(refusal(await patch(body)).slice(0, 2)).toEqual([400, 'bad_request'])
   expect((await patch({ name: ' Editor ', role: ' Edits ' })).json()).toMatchObject({
     id: 'writer',

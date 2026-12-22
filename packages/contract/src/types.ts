@@ -438,7 +438,8 @@ export const MessageSchema = z.object({
   roomId: z.string().min(1),
   author: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('you') }),
-    z.object({ kind: z.literal('agent'), agentId: AgentIdSchema }),
+    /** `name`: only when the agent was removed, so an old message keeps it (`GET /api/agents` no longer lists it). */
+    z.object({ kind: z.literal('agent'), agentId: AgentIdSchema, name: z.string().optional() }),
   ]),
   to: z.array(AgentIdSchema),
   parts: z.array(MessagePartSchema),

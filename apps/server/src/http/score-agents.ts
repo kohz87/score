@@ -45,10 +45,12 @@ const badRequest = (message: string, status = 400) => new HttpError(status, 'bad
 const idExists = () => new HttpError(409, 'conflict', 'An agent with this ID already exists.')
 const textTooLong = () => new HttpError(413, 'too_large', 'This text is longer than 256 KB.')
 
-/** Name and role are shown in one line. */
+/** Name and role are shown in one line. SQLite would keep half a surrogate pair as another character. */
 function oneLine(field: string, value: string): string {
   const text = value.trim()
   if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(text)) throw badRequest(`The ${field} has to be one line.`)
+  if (!text.isWellFormed())
+    throw badRequest(`The ${field} has a character Score can’t store. Remove it and try again.`)
   return text
 }
 function nameOf(value: string): string {
@@ -116,14 +118,7 @@ export function registerScoreAgentRoutes(
       db.sqlite,
       (id) => providerRef(db.sqlite, id)?.label ?? null,
     ).filter((detail) => detail.id === agentId)
-    // The agent may be removed while this waits its turn; publishing it then would bring its projection back.
-    const submit: Ingest['submit'] = (observation) =>
-      ingest.submit({
-        ...observation,
-        apply: (context) =>
-          getScoreAgent(context.sqlite, agentId) ? observation.apply(context) : [],
-      })
-    if (details.length) await reconcileAgents({ submit }, details)
+    if (details.length) await reconcileAgents(ingest, details)
   }
 
   app.post('/api/score-agents', mutation, async (request, reply) => {

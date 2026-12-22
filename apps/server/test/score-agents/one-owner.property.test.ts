@@ -4,7 +4,14 @@ import { AgentPreviewSchema } from '@score/contract'
 import { engineOf } from '../../src/engines/engine-of.ts'
 import '../helpers/fast-check-seed.ts'
 import { waitForFinished } from '../http/profiles-helpers.ts'
-import { create, scoreAgentsSuite, style, team, world } from './score-agents-helpers.ts'
+import {
+  create,
+  createCoder,
+  scoreAgentsSuite,
+  style,
+  team,
+  world,
+} from './score-agents-helpers.ts'
 
 // Design 13 #27 for three engines: random creates, removals and creates again of the same few ids, two at once.
 
@@ -24,20 +31,7 @@ async function finish(response: { json: () => { id: string } }): Promise<void> {
 /** Makes the agent through its own route; whether that worked. */
 async function make(engine: Engine, id: string): Promise<boolean> {
   if (engine === 'score') return (await create(id)).statusCode === 201
-  if (engine === 'codex')
-    return (
-      (
-        await world.request('POST', '/api/coding-agents', {
-          id,
-          name: id,
-          runtime: 'codex',
-          style,
-          workspace: world.workspace,
-          permission: 'read-only',
-          acknowledgeReads: true,
-        })
-      ).statusCode === 201
-    )
+  if (engine === 'codex') return (await createCoder(id)).statusCode === 201
   const body = { id, name: id, role: 'Builds', model: 'fake-model', style }
   const preview = await world.request('POST', '/api/agents/preview', { kind: 'create', ...body })
   if (preview.statusCode !== 200) return false

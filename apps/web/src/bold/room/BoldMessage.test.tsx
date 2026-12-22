@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { useEditing, stopEdit } from '../../routes/chat/message-edit.ts'
-import { BoldMessage, retryableIds } from './BoldMessage.tsx'
+import { authorName, BoldMessage, retryableIds } from './BoldMessage.tsx'
 import {
   agents,
   disposeRoomTest,
@@ -25,6 +25,12 @@ const reply = makeMessage({
   parts: [{ kind: 'text', text: 'Read layer is ready.' }],
 })
 const mine = makeMessage({ id: 'mine-1', parts: [{ kind: 'text', text: 'Add ws.' }] })
+
+test('a message of a removed agent keeps the name it carries', () => {
+  const author = { kind: 'agent' as const, agentId: 'gone', name: 'Old builder' }
+  expect(authorName({ ...reply, author }, agents)).toBe('Old builder')
+  expect(authorName({ ...reply, author: { kind: 'agent', agentId: 'gone' } }, agents)).toBe('gone')
+})
 
 function EditingProbe() {
   const editing = useEditing()

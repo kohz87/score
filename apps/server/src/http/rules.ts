@@ -22,6 +22,7 @@ import {
   removeOverride,
   writeBaseline,
 } from '../domain/team-rules.ts'
+import { isRemovedAgent } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import {
@@ -124,7 +125,8 @@ export function registerRulesRoutes(
       apply({ sqlite }) {
         return ids.flatMap((id) => {
           const detail = details.find((agent) => agent.id === id)
-          if (!detail) return []
+          // Removed while the list was read: storing it would bring the agent back.
+          if (!detail || isRemovedAgent(sqlite, id)) return []
           const stored: AgentDetail = AgentDetailSchema.parse({
             ...detail,
             style: readAgentStyle(sqlite, id) ?? detail.style,
