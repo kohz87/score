@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { ApprovalSchema } from '@score/contract'
 import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
+import { insertRow, takesRow, type Row } from './db-helpers.ts'
 
 // Each case is one named constraint of the migrated schema: the statement a buggy writer would send is refused by
 // SQLite itself, whatever the application code does. The matching code-level assumption is named in the title.
@@ -174,4 +175,77 @@ test('the approval statuses, origins and phases the database accepts are exactly
   expect(inDb('status')).toEqual([...ApprovalSchema.shape.status.options].toSorted())
   expect(inDb('origin')).toEqual([...ApprovalSchema.shape.origin.options].toSorted())
   expect(inDb('phase')).toEqual([...ApprovalSchema.shape.phase.options].toSorted())
+})
+
+test('a note and a skill hold one good value for each of their checks: every other one is refused', () => {
+  const good: Record<string, Row> = {
+    score_memory: {
+      id: 'm-0123456789ab',
+      agent_id: 'builder',
+      text: 'x',
+      written_by: 'agent',
+      run_id: 'run',
+      created_at: T,
+    },
+    score_skills: {
+      name: 'notes',
+      description: 'x',
+      digest: 'a'.repeat(64),
+      created_at: T,
+      updated_at: T,
+    },
+    score_skill_files: { skill: 'notes', path: 'SKILL.md', text: 'é'.repeat(131_072) },
+    score_skill_agents: { skill: 'notes', agent_id: 'builder', created_at: T },
+  }
+  const bad: [string, Row][] = [
+    ...['x-0123456789ab', 'm-0123456789AB', 'm-0123456789a', 'm-0123456789ab\0'].map(
+      (id): [string, Row] => ['score_memory', { id }],
+    ),
+    ['score_memory', { agent_id: '' }],
+    ['score_memory', { text: '' }],
+    ['score_memory', { text: 'x'.repeat(2001) }],
+    ['score_memory', { written_by: 'team' }],
+    ['score_memory', { run_id: null }],
+    ['score_memory', { written_by: 'person' }],
+    ['score_memory', { created_at: 'yesterday' }],
+    ['score_memory', { created_at: '2026-01-01T24:00:00.000Z' }],
+    ...['', 'a'.repeat(65), 'Notes', '-notes', 'a b', 'notes\0'].map((name): [string, Row] => [
+      'score_skills',
+      { name },
+    ]),
+    ['score_skills', { description: '' }],
+    ['score_skills', { description: 'x'.repeat(501) }],
+    ['score_skills', { digest: 'a'.repeat(63) }],
+    ['score_skills', { digest: 'G'.repeat(64) }],
+    ['score_skills', { digest: `${'a'.repeat(64)}\0` }],
+    ['score_skills', { updated_at: 'yesterday' }],
+    ['score_skills', { updated_at: '2026-01-01T24:00:00.000Z' }],
+    ['score_skill_files', { path: '' }],
+    ['score_skill_files', { path: 'x'.repeat(201) }],
+    ['score_skill_files', { text: `${'é'.repeat(131_072)}x` }],
+    ['score_skill_files', { skill: 'missing' }],
+    ['score_skill_agents', { agent_id: '' }],
+    ['score_skill_agents', { skill: 'missing' }],
+  ]
+  db.sqlite.exec('BEGIN')
+  try {
+    const parent = 'score_skills'
+    expect(takesRow(db.sqlite, parent, good[parent]!)).toBe(true)
+    // Before the good one is there, so that no refusal is only for its name.
+    for (const [table, change] of bad.filter(([name]) => name === parent))
+      expect(
+        takesRow(db.sqlite, table, { ...good[table], ...change }),
+        JSON.stringify(change),
+      ).toBe(false)
+    insertRow(db.sqlite, parent, good[parent]!)
+    for (const [table, row] of Object.entries(good))
+      if (table !== parent) expect(takesRow(db.sqlite, table, row), table).toBe(true)
+    for (const [table, change] of bad.filter(([name]) => name !== parent))
+      expect(
+        takesRow(db.sqlite, table, { ...good[table], ...change }),
+        `${table} ${JSON.stringify(change).slice(0, 80)}`,
+      ).toBe(false)
+  } finally {
+    db.sqlite.exec('ROLLBACK')
+  }
 })

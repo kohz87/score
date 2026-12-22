@@ -1323,6 +1323,7 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
 - `GET /api/agents/:agentId/memory?q=&cursor=` → `MemoryPage` `{ items: AgentDetail['memory']; nextCursor: string | null }` ·
   `POST …/memory` `{ text }` · `DELETE …/memory/:id`
   `MemoryPage.writable: false` (live Hermes has no per-entry memory command) means both writes answer 501 and clients hide the controls; absent = writable.
+  Skills and memory of a Score agent use these same routes; §25 says what differs.
 - `PATCH /api/agents/:agentId/tools/:toolId` `{ enabled }` → `AgentDetail['tools'][number]`
 - `GET /api/agents/:agentId/routines` → `{ items: RoutineSummary[] }` · `POST …/routines` `{ title; schedule; prompt }` →
   `RoutineSummary` · `PATCH /api/routines/:id` `{ enabled?; schedule?; prompt? }` → `RoutineSummary` ·
@@ -3182,7 +3183,7 @@ at each `delegate_task`: no file for a session Score named, or one it can't trus
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
+| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes, and Score agents, whose `model` and `maxIterations` are null), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
 | `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none` |
 | `PUT /api/jobs/:jobId/subagents` | paired browser | `JobSubagentsRequest` (`maxConcurrent: null` = the agent's own; `maxTotal: null` = no limit in total) | `Job` |
 
@@ -3412,3 +3413,34 @@ completely never becomes an approval.
   first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true
   until the person chooses again. A server is listed by `test`, and at the start of a turn when the last listing is older than five
   minutes; one that doesn't answer in three seconds is left out of that turn. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.
+
+## 25. Memory, skills and long chats of Score agents (RT.R4; schemas in `packages/contract/src/agent-tabs.ts`, `compaction.ts` and `subagents.ts`; design docs/design/RT-runtime.md 3.1 and 8)
+
+The team routes below are added by RT.R4-6; until then they answer `404`. Until RT.R4 is joined, a Score agent answers the older
+routes named here as before.
+
+**Memory** uses the routes of §8. A `MemoryItem.source` is `Agent notes` (ids `m-…`) or `About you` (`u-…`), as for Hermes.
+`writable` is absent. A deleted note's text is gone; no answer shows a removed note.
+
+**The team's skills.** A skill is a set of text files with a `SKILL.md` at the top. An agent has none until a person turns it on.
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/skills` | | | `TeamSkillsResponse` `{ items: TeamSkill[] }` |
+| `PUT /api/skills/:name` | paired browser, Idempotency-Key | `PutTeamSkillRequest` `{ files: { path, text }[], baseDigest? }` | `TeamSkill`; `409 conflict` when `baseDigest` isn't the stored digest, or is missing while the skill exists. Nothing is changed then |
+| `GET /api/skills/:name/files?path=` | | | `TeamSkillFile` `{ path, text }` |
+| `DELETE /api/skills/:name` | paired browser, Idempotency-Key | | `TeamSkillRemoved` `{ name }`; every agent loses it |
+
+- `TeamSkill` `{ name, description, digest, files: { path, bytes }[], agents: AgentId[], updatedAt }`. `name`: lower-case letters,
+  digits and `-`, at most 64 characters, starting with a letter or digit. `digest` is the SHA-256 of all files.
+- A `PUT` sends all files, 1 to 64 of them, each at most 262,144 bytes of UTF-8: one that is left out is removed.
+- A skill gives no right: what an agent may do doesn't depend on it.
+- `POST /api/agents/:agentId/skills` `{ name }` (§8) turns on a skill of the team for a Score agent and never installs anything;
+  `PATCH …/skills/:name` `{ enabled }` turns it on or off. `404 not_found` for a skill the team doesn't have. `GET /api/skills/hub`
+  is Hermes' own.
+
+**Long chats.** Compact and the context meter use the routes and events of §5. For a Score agent `SessionContext.source` is
+`provider_usage_plus_estimate` when the last call reported its usage, else `local_estimate`, and a compaction that fails has the
+reason `session_busy`, `no_session` or `compact_failed`.
+
+**Helpers** use the routes and events of §19.

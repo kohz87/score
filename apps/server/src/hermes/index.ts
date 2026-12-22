@@ -70,15 +70,10 @@ export {
   matchesTask,
 } from './port.ts'
 export {
-  AddMemorySchema,
   HubQuerySchema,
   InstallSkillSchema,
-  MemoryIdSchema,
-  MemoryQuerySchema,
-  PatchSkillSchema,
   PatchToolSchema,
   SetModelSchema,
-  SkillNameSchema,
   ToolIdSchema,
 } from './agent-tabs.ts'
 export { drifted, expectedConfig, goAheadRule, type ApprovalConfig } from './approvals.ts'
