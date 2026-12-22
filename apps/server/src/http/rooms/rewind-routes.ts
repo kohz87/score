@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { BEHIND_CHANGE, isBehindChange } from '../../domain/engine-change/points.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
-import { clearRoomHold, holdRoomUntil, persistRoomHold } from '../../domain/room-rewinding.ts'
+import { holdRoomUntil, persistRoomHold, releaseRoom } from '../../domain/room-rewinding.ts'
 import { roomRow } from '../../domain/rooms.ts'
 import {
   createVersion,
@@ -177,10 +177,7 @@ export function registerRewindRoutes(app: FastifyInstance, deps: RoomRouteDeps):
       return { version: created!.version, rewound, skipped }
     } finally {
       if (uncertainUntil !== null) holdRoomUntil(db.sqlite, roomId, uncertainUntil)
-      else {
-        rewinding.delete(roomId)
-        clearRoomHold(db.sqlite, roomId)
-      }
+      else releaseRoom(db.sqlite, roomId)
     }
   })
 }

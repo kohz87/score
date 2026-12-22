@@ -1,5 +1,5 @@
 import type { Approval, ApprovalChoice } from '@score/contract'
-import { useId, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { approvalChip } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
 import {
@@ -13,6 +13,92 @@ import {
   waitsUntil,
 } from './score-approval-model.ts'
 import './score-approval.css'
+
+/** The whole call. One that doesn't fit scrolls inside the card, and then says where it ends and takes the keyboard. */
+function WholeCall({ command }: { command: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [hidden, setHidden] = useState(false)
+  // Only the drawn card knows what its width, tabs and wide letters make of the text; the guess covers the time before.
+  useLayoutEffect(() => {
+    const outer = box.current
+    const text = outer?.firstElementChild
+    if (!outer || !(text instanceof HTMLElement)) return
+    const measure = () => {
+      const { paddingTop, paddingBottom } = getComputedStyle(outer)
+      const room =
+        outer.clientHeight - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0)
+      setHidden(text.offsetHeight > room + 1)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(outer)
+    watcher.observe(text)
+    return () => watcher.disconnect()
+  }, [command])
+  const long = hidden || isLongCall(command)
+  return (
+    <div
+      ref={box}
+      className="score-approval-call"
+      data-protected="block"
+      data-long={long || undefined}
+      {...(long ? { tabIndex: 0, role: 'group', 'aria-label': 'The whole call' } : {})}
+    >
+      <code dir="ltr">{command}</code>
+      {long && <span className="score-approval-end">End of the call</span>}
+    </div>
+  )
+}
+
+/** Where an answer stands: what `useApprovalDecision` gives. */
+interface Answering {
+  posted: Approval | null
+  busy: boolean
+  error: string | null
+  decide: (choice: ApprovalChoice) => unknown
+}
+
+/** The one card of a Score agent's question: chat, a room, a screen and Watch draw this and give only its place. */
+export function ScoreApprovalCard({
+  approval: known,
+  answering: { posted, busy, error, decide },
+  agentName,
+  label = 'Approval needed',
+  className,
+  cardRef,
+  head,
+  frame,
+}: {
+  approval: Approval
+  answering: Answering
+  agentName: string
+  label?: string
+  className?: string
+  cardRef?: Ref<HTMLDivElement>
+  head?: ReactNode
+  /** Another box around the same lines (a room pins its cards). */
+  frame?: (lines: ReactNode) => ReactNode
+}) {
+  // The answer to the POST is fresher than the list until the stream catches up.
+  const approval = posted && known.delivery === 'none' ? posted : known
+  const open =
+    busy ||
+    (approval.actionable && (approval.delivery === 'failed' || approvalChip(approval) === null))
+  const lines = <ScoreApprovalParts {...{ approval, agentName, head, busy, error, decide }} />
+  if (frame) return frame(lines)
+  return (
+    <div
+      ref={cardRef}
+      data-protected="flex"
+      className={`${className} score-approval${open ? '' : ' chat-approval--done'}`}
+      role="group"
+      aria-label={label}
+    >
+      {lines}
+    </div>
+  )
+}
 
 /**
  * What every card of a Score agent's question holds, whichever card it is drawn in (chat, Needs you, a room, Watch): the
@@ -44,7 +130,6 @@ export function ScoreApprovalParts({
   const reasons = approvalReasons(approval)
   const grant = jobGrant(approval)
   const until = waits ? waitsUntil(approval) : null
-  const long = isLongCall(approval.command)
   const answer = (choice: ApprovalChoice) => ({
     type: 'button' as const,
     'data-protected': 'any',
@@ -58,18 +143,7 @@ export function ScoreApprovalParts({
           <b>{agentName}</b> {waits ? 'needs you' : 'asked you'} · {approvalKind(approval)}
         </span>
       )}
-      {approval.command !== '' && (
-        <div
-          className="score-approval-call"
-          data-protected="block"
-          data-long={long || undefined}
-          // A long call scrolls inside the card, so the keyboard has to reach it.
-          {...(long ? { tabIndex: 0, role: 'group', 'aria-label': 'The whole call' } : {})}
-        >
-          <code dir="ltr">{approval.command}</code>
-          {long && <span className="score-approval-end">End of the call</span>}
-        </div>
-      )}
+      {approval.command !== '' && <WholeCall command={approval.command} />}
       {reasons.length > 1 ? (
         <ul className="score-approval-why" data-protected="any" aria-label="Why it asks">
           {reasons.map((reason, index) => (

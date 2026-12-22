@@ -2,8 +2,8 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { makeWorker } from './score-worker.ts'
 
 // Where a Score agent's commands run, its connectors and its engine (RT.R3-16), in fake mode. Connectors, their agents, the
-// network and the password are the real server's. What a connector's server would list and the engine routes (RT.R3-13)
-// are made up here, per contract section 24: fake mode asks no outside server.
+// network and the password are the real server's. What a connector's server would list and the blockers of an
+// engine change are made up here, per contract section 24: fake mode asks no outside server. One engine change is real.
 test.describe.configure({ mode: 'serial' })
 const PASSWORD = 'made-up-password-0003'
 const web = { 'x-score-client': 'web' }
@@ -115,7 +115,7 @@ test('"Runs without asking" takes the password; a changed tool asks again', asyn
 })
 
 test('an engine change stops at a blocker, and goes through without one', async () => {
-  let blockers = [{ kind: 'schedule', id: 's1', label: 'Nightly check' }]
+  let blockers = [{ kind: 'schedule', id: 's1', label: 'Nightly check', target: 'schedule' }]
   await page.route(`**/api/agents/${agent}/engine*`, (route) =>
     route.fulfill({
       json:
@@ -123,7 +123,13 @@ test('an engine change stops at a blocker, and goes through without one', async 
           ? { engine: 'codex', reset: ['network', 'mcp_servers'], taken: [] }
           : {
               ...{ from: 'score', to: 'codex', blockers },
-              instructions: { text: 'Runs commands.', bytes: 14, limit: 32_768 },
+              instructions: {
+                text: 'Runs commands.',
+                bytes: 14,
+                limit: 32_768,
+                digest: digest('c'),
+              },
+              access: 'read-only',
             },
     }),
   )
@@ -146,6 +152,31 @@ test('an engine change stops at a blocker, and goes through without one', async 
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toHaveCount(0)
   await page.unroute(`**/api/agents/${agent}/engine*`)
+})
+
+test('the real change: to Codex with the text that was shown, and back', async () => {
+  const worker = await makeWorker(page)
+  await page.goto(`/b/agents/${worker}`)
+  const engine = page.getByRole('combobox', { name: 'Engine' })
+  const dialog = page.getByRole('dialog')
+  const change = dialog.getByRole('button', { name: 'Change the engine' })
+  await engine.selectOption('codex')
+  await expect(dialog).toContainText('On Codex it may only read.')
+  await dialog.getByLabel('Security password').fill('not-the-password')
+  await change.click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(dialog.getByLabel('Security password')).toHaveValue('')
+  await dialog.getByLabel('Security password').fill(PASSWORD)
+  await change.click()
+  await expect(dialog).toContainText('runs on Codex now')
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(engine).toHaveValue('codex')
+  await page.reload()
+  await expect(engine).toHaveValue('codex')
+  await engine.selectOption('score')
+  await expect(dialog).toContainText('Its chats stay.')
+  await page.keyboard.press('Escape')
+  await expect(engine).toHaveValue('codex')
 })
 
 test('three widths, dark and light: nothing wider than the page, no target under 44px on a phone', async () => {

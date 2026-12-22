@@ -3,6 +3,7 @@ import { RetryReplyRequestSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
+import { stopReply } from '../../domain/exchanges/exchange-stops.ts'
 import { retryReply } from '../../domain/message-runs.ts'
 import { HttpError } from '../../errors.ts'
 import type { RoomRouteDeps } from './context.ts'
@@ -42,27 +43,23 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
       .object({ roomId: ParamsSchema.shape.roomId, messageId: z.string().min(1).max(200) })
       .parse(request.params)
     db.read((sqlite) => assertRoomFree(sqlite, roomId, 'message.stop'))
-    const row = z
-      .object({
-        run_id: z.string().nullable(),
-        agent_id: z.string().min(1),
-        state: z.enum(['pending', 'active', 'completed', 'failed']),
-      })
-      .nullish()
-      .parse(
-        db.sqlite
-          .prepare(
-            `SELECT mr.run_id, mr.agent_id, mr.state FROM message_runs mr JOIN messages m ON m.id = mr.message_id
-             WHERE mr.message_id = ? AND mr.room_id = ? AND m.deleted_at IS NULL`,
-          )
-          .get(messageId, roomId),
-      )
-    if (!row) throw new HttpError(404, 'not_found', 'Couldn’t find that message.')
-    if (row.state !== 'active' || !row.run_id)
-      throw new HttpError(409, 'conflict', 'This reply isn’t being written right now.')
-    await port.engines
-      .engineOfRun(row.run_id, row.agent_id)
-      .stopRun({ agentId: row.agent_id, runId: row.run_id })
+    let running: { agentId: string; runId: string }[] = []
+    // Stored before any engine hears of it: a reply that completes meanwhile hands nothing on.
+    await ingest.submit({
+      source: 'rooms',
+      identity: randomUUID(),
+      apply: ({ sqlite, now }) => {
+        const stopped = stopReply(sqlite, { roomId, messageId }, now)
+        running = stopped.running
+        return stopped.drafts
+      },
+    })
+    const answers = await Promise.allSettled(
+      running.map(async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
+    )
+    routing.kick()
+    const failed = answers.find((answer) => answer.status === 'rejected')
+    if (failed) throw failed.reason
     return { ok: true }
   })
 }

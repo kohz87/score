@@ -1,4 +1,4 @@
-import type { AgentStyle, CodingRuntime } from '@score/contract'
+import type { AgentStyle, CodingPermission, CodingRuntime } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
@@ -22,6 +22,12 @@ export function codingSide(sqlite: DatabaseSync, agentId: string): CodingSide | 
   return { name, role, workspace, text: instructions }
 }
 
+const STRICTEST: CodingPermission = 'read-only'
+
+/** The access level the agent has once it is there again: a level a person set stays. */
+export const accessOnReturn = (sqlite: DatabaseSync, agentId: string): CodingPermission =>
+  getCodingAgent(sqlite, agentId, true)?.permission ?? STRICTEST
+
 /** An access level a person set stays; a new row starts at the lowest. Tells whether it is new. */
 export function enterCoding(
   sqlite: DatabaseSync,
@@ -34,7 +40,7 @@ export function enterCoding(
   if (!row) {
     insertCodingAgent(sqlite, {
       ...{ id: agentId, name, role, workspace, runtime, style, instructions: text },
-      permission: 'read-only',
+      permission: STRICTEST,
       model: null,
       createdAt: now,
     })

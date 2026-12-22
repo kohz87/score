@@ -67,7 +67,8 @@ export function markChange(
 /**
  * What the agent's turn is told of the time before the change, or null. Every job is a conversation with a session of its
  * own, so each gets it once. It counts as given when a turn that carried it left something the agent remembers: a turn that
- * never started doesn't, nor does one of Score's own runtime without a reply (its transcript leaves that one out).
+ * never started doesn't, nor does one of Score's own runtime without a reply (its transcript leaves that one out), nor one
+ * that was rewound.
  */
 export function changeRecap(
   sqlite: DatabaseSync,
@@ -91,7 +92,8 @@ export function changeRecap(
   const given = sqlite
     .prepare(
       `SELECT 1 FROM message_runs t JOIN messages m ON m.id = t.message_id JOIN runs r ON r.id = t.run_id
-       WHERE t.job_id = ?1 AND t.agent_id = ?2 AND m.rowid > ?3 AND instr(t.admission_input, ?4) > 0
+       WHERE t.job_id = ?1 AND t.agent_id = ?2 AND m.rowid > ?3 AND m.deleted_at IS NULL
+         AND instr(t.admission_input, ?4) > 0
          AND (t.state = 'active'
               OR (t.state = 'completed' AND NOT (r.runtime = 'score' AND r.output IS NULL))
               OR EXISTS (SELECT 1 FROM coding_sessions WHERE job_id = ?1 AND agent_id = ?2)) LIMIT 1`,

@@ -14,6 +14,7 @@ const SHOWN = 50
 
 const named = (
   kind: Blocker['kind'],
+  target: Blocker['target'],
   sqlite: DatabaseSync,
   sql: string,
   ...args: string[]
@@ -22,12 +23,14 @@ const named = (
     kind,
     id: row.id,
     label: row.label ?? 'A chat that is gone',
+    target,
   }))
 
 /** Everything that isn't finished, by the name of the chat it is in. */
 function unfinished(sqlite: DatabaseSync, agentId: string): Blocker[] {
   const work = named(
     'run',
+    'room',
     sqlite,
     `SELECT COALESCE(room_id, id) AS id, COALESCE((SELECT name FROM rooms WHERE id = room_id), 'Work outside a chat') AS label
      FROM (
@@ -46,9 +49,17 @@ function unfinished(sqlite: DatabaseSync, agentId: string): Blocker[] {
          WHERE s.agent_id = ?1 AND s.gone_at IS NULL
      ) GROUP BY 1 ORDER BY 1`,
     agentId,
-  )
+  ).map((one): Blocker => {
+    const room = sqlite.prepare('SELECT kind FROM rooms WHERE id = ?').get(one.id)
+    return { ...one, target: !room ? null : room['kind'] === 'direct' ? 'direct' : 'room' }
+  })
   for (const runId of unprovenRuns(sqlite, agentId))
-    work.push({ kind: 'run', id: runId, label: 'A run that is still being stopped' })
+    work.push({
+      kind: 'run',
+      id: runId,
+      label: 'A run that is still being stopped',
+      target: null,
+    })
   const held = [
     ...[...compactingSessions]
       .filter((key) => key.endsWith(`\0${agentId}`))
@@ -61,7 +72,9 @@ function unfinished(sqlite: DatabaseSync, agentId: string): Blocker[] {
     ),
   ]
   for (const roomId of held)
-    work.push(...named('run', sqlite, 'SELECT id, name AS label FROM rooms WHERE id = ?', roomId))
+    work.push(
+      ...named('run', 'room', sqlite, 'SELECT id, name AS label FROM rooms WHERE id = ?', roomId),
+    )
   return work
 }
 
@@ -84,7 +97,7 @@ function inOrchestrations(sqlite: DatabaseSync, agentId: string, to: Target): Bl
     const attempts = attemptsOf(sqlite, row.id)
     const state = ownershipOf(row, attempts)
     if (state === 'released') continue
-    const own = { id: row.id, label: row.title }
+    const own = { id: row.id, label: row.title, target: 'run' as const }
     const working =
       attempts.some(
         (attempt) =>
@@ -120,6 +133,7 @@ export function blockersOf(sqlite: DatabaseSync, agentId: string, to: Target): B
     all.push(
       ...named(
         'lead',
+        'room',
         sqlite,
         "SELECT id, name AS label FROM rooms WHERE lead_agent_id = ? AND kind != 'direct' ORDER BY name",
         agentId,
@@ -130,6 +144,7 @@ export function blockersOf(sqlite: DatabaseSync, agentId: string, to: Target): B
     all.push(
       ...named(
         'room',
+        'room',
         sqlite,
         `SELECT id, name AS label FROM rooms r WHERE kind != 'direct' AND team_everyone = 0
            AND EXISTS (SELECT 1 FROM json_each(r.members) WHERE value = ?) ORDER BY name`,
@@ -139,6 +154,7 @@ export function blockersOf(sqlite: DatabaseSync, agentId: string, to: Target): B
   if (!can.worker)
     all.push(
       ...named(
+        'workflow',
         'workflow',
         sqlite,
         `SELECT d.id, d.name AS label FROM workflow_definitions d JOIN workflow_versions v ON v.workflow_id = d.id
@@ -154,12 +170,32 @@ export function blockersOf(sqlite: DatabaseSync, agentId: string, to: Target): B
     all.push(
       ...named(
         'schedule',
+        'schedule',
         sqlite,
         `SELECT s.workflow_id AS id, COALESCE((SELECT name FROM workflow_definitions WHERE id = s.workflow_id),
              'A removed workflow') AS label
          FROM recipe_schedules s WHERE s.enabled = 1
            AND EXISTS (SELECT 1 FROM json_each(s.agent_map) m WHERE json_extract(m.value, '$.agentId') = ?)
          ORDER BY 2`,
+        agentId,
+      ),
+      // Turned off counts too: anybody could turn it on again, for an agent that can't do it.
+      ...named(
+        'schedule',
+        'schedule',
+        sqlite,
+        'SELECT id, title AS label FROM score_repeating WHERE agent_id = ? AND removed_at IS NULL ORDER BY title, id',
+        agentId,
+      ),
+    )
+  if (!can.tasks)
+    all.push(
+      ...named(
+        'task',
+        'task',
+        sqlite,
+        `SELECT id, title AS label FROM score_tasks
+         WHERE assignee = ? AND status NOT IN ('done', 'archived') ORDER BY n`,
         agentId,
       ),
     )
@@ -177,6 +213,6 @@ export function shownBlockers(blockers: readonly Blocker[]): Blocker[] {
     ? [...blockers]
     : [
         ...blockers.slice(0, SHOWN),
-        { kind: next.kind, id: 'more', label: `and ${blockers.length - SHOWN} more` },
+        { kind: next.kind, id: 'more', label: `and ${blockers.length - SHOWN} more`, target: null },
       ]
 }

@@ -2,7 +2,7 @@ import type { McpServer } from '@score/contract'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { idFromName } from '../providers/providers-model.ts'
-import { settingProblem, type SettingProblem } from '../setting-problem.ts'
+import { useSecretForm } from '../use-secret-form.ts'
 import {
   changeNeedsPassword,
   changeRequest,
@@ -11,6 +11,7 @@ import {
   createRequest,
   draftOf,
   losesToken,
+  resetsTools,
   type ConnectorDraft,
 } from './connector-model.ts'
 import { addConnector, changeConnector } from './connector-queries.ts'
@@ -30,18 +31,19 @@ export function ConnectorForm({
   onClose: () => void
 }) {
   const [draft, setDraft] = useState(() => draftOf(server))
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<SettingProblem | null>(null)
+  /** A refused answer took the token along: saving now would store the connector without it. */
+  const [tokenGone, setTokenGone] = useState(false)
+  const form = useSecretForm('This connector is gone. It was removed somewhere else.')
+  const { password, busy } = form
   const nameField = useRef<HTMLInputElement>(null)
   const tokenField = useRef<HTMLInputElement>(null)
-  const passwordField = useRef<HTMLInputElement>(null)
   const id = useId()
   useEffect(() => nameField.current?.focus(), [])
 
   const change = (part: Partial<ConnectorDraft>) => {
     setDraft((now) => ({ ...now, ...part }))
-    setProblem(null)
+    if (part.token) setTokenGone(false)
+    form.setProblem(null)
   }
   const changes = server ? connectorChange(server, draft) : null
   const secret = changes ? changeNeedsPassword(changes) : createNeedsPassword(draft)
@@ -49,33 +51,30 @@ export function ConnectorForm({
   const moved = server !== undefined && losesToken(server, draft)
 
   /** The fields are read, not driven: React would copy a driven field's text into the page's markup. */
-  function forget() {
-    setPassword('')
+  function forgetToken() {
     setDraft((now) => ({ ...now, token: '' }))
-    for (const field of [tokenField, passwordField]) if (field.current) field.current.value = ''
+    if (tokenField.current) tokenField.current.value = ''
   }
   // A made-up password: whether the form is complete doesn't depend on which one is typed.
   const complete = changes ? changeRequest(changes, 'x') : createRequest(draft, 'x')
-  const ready = complete !== null && !busy && (!secret || password !== '')
+  const ready = complete !== null && !busy && !tokenGone && (!secret || password !== '')
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault()
     if (!ready) return
-    setBusy(true)
-    setProblem(null)
-    try {
-      const body = changes ? changeRequest(changes, password) : null
-      const stored = server
-        ? await changeConnector(server.id, body!)
-        : await addConnector(createRequest(draft, password)!)
-      forget()
-      onDone(stored)
-    } catch (error) {
-      forget()
-      setProblem(settingProblem(error, 'This connector is gone. It was removed somewhere else.'))
-    } finally {
-      setBusy(false)
-    }
+    const body = changes ? changeRequest(changes, password) : null
+    void form.send(
+      () =>
+        server ? changeConnector(server.id, body!) : addConnector(createRequest(draft, password)!),
+      (stored) => {
+        forgetToken()
+        onDone(stored)
+      },
+      () => {
+        if (draft.token !== '') setTokenGone(true)
+        forgetToken()
+      },
+    )
   }
 
   return (
@@ -84,7 +83,7 @@ export function ConnectorForm({
       data-protected="flex"
       aria-label={server ? `Change ${server.label}` : 'Add a connector'}
       autoComplete="off"
-      onSubmit={(event) => void submit(event)}
+      onSubmit={submit}
     >
       <label>
         <span className="lab">Name</span>
@@ -157,13 +156,23 @@ export function ConnectorForm({
       {draft.token !== '' && draft.token.length < 8 && (
         <p className="small muted">A token has at least 8 characters.</p>
       )}
-      {moved && server.hasSecret && (
+      {tokenGone && (
         <p className="small" role="note">
-          This is another server: the stored token is deleted, and every tool asks first again.
+          Enter the token again: it isn’t kept after a refusal.{' '}
+          <button type="button" className="link" onClick={() => setTokenGone(false)}>
+            Go on without it
+          </button>
         </p>
       )}
-      {secret && <PasswordField field={passwordField} onChange={setPassword} />}
-      <SettingRefusal problem={problem} />
+      {server && resetsTools(server, draft) && (
+        <p className="small" role="note">
+          {moved && server.hasSecret
+            ? 'This is another server: the stored token is deleted, and every tool asks first again.'
+            : 'With another address every tool asks first again, and what you allowed for a job ends.'}
+        </p>
+      )}
+      {secret && <PasswordField {...form.field} />}
+      <SettingRefusal problem={form.problem} />
       <p className="small muted">
         A token is stored encrypted on the Score server and never shown again.
       </p>

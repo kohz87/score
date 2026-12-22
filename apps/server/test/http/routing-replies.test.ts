@@ -1,5 +1,5 @@
 import { MessageSchema, type Message } from '@score/contract'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { reserveMessageRun } from '../../src/domain/message-runs.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
 
@@ -57,6 +57,44 @@ test('Stop ends the run writing a streaming reply and the reply says it was stop
   // Finished replies and unknown messages are refused.
   expect((await post(`/api/rooms/${roomId}/messages/${writing.id}/stop`, {})).statusCode).toBe(409)
   expect((await post(`/api/rooms/${roomId}/messages/nope/stop`, {})).statusCode).toBe(404)
+})
+
+test('NT-15: a reply that completes while its Stop is on the way hands nothing on; pressed just after, what it set off ends', async () => {
+  replies.lead = '@builder please check'
+  replies.builder = 'Checking. '.repeat(60)
+  const writing = async () => {
+    await send({ text: 'look at this' })
+    for (let step = 0; step < 100; step++) {
+      const found = messages().find((message) => message.streaming)
+      if (found) return found
+      await advance(20)
+    }
+    throw new Error('nobody answered')
+  }
+  const builders = () =>
+    db.sqlite.prepare("SELECT state FROM message_runs WHERE agent_id = 'builder'").all()
+  const stop = port.stopRun.bind(port)
+  const late = vi.spyOn(port, 'stopRun').mockImplementationOnce(async (req) => {
+    // The engine is slower than the reply.
+    await advance(5_000)
+    await stop(req).catch(() => undefined)
+  })
+  const reply = await writing()
+  expect((await post(`/api/rooms/${roomId}/messages/${reply.id}/stop`, {})).statusCode).toBe(200)
+  expect(late).toHaveBeenCalledTimes(1)
+  await advance(5_000)
+  expect(messages().find((message) => message.id === reply.id)!.streaming).toBe(false)
+  expect(builders()).toEqual([])
+
+  const second = await writing()
+  for (let step = 0; step < 200 && builders().length === 0; step++) await advance(20)
+  expect(builders()).toHaveLength(1)
+  expect((await post(`/api/rooms/${roomId}/messages/${second.id}/stop`, {})).statusCode).toBe(200)
+  await advance(30_000)
+  expect(
+    db.sqlite.prepare("SELECT 1 FROM message_runs WHERE state IN ('pending', 'active')").all(),
+  ).toEqual([])
+  expect(builders()).toHaveLength(1)
 })
 
 test('the agent context reports the latest usage with the model window, null when unknown (PLAN 5.25)', async () => {

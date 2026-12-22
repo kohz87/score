@@ -870,8 +870,10 @@ conflict` for a room that isn't a one-to-one, or while a message is still being 
   (`true`: it answers the person's own message, so Retry and Try another apply; `false`: a hand-off, summary or
   orchestration reply, refused here with `409`); absent when Score doesn't know (the web then guesses, the server decides).
 - **H** `POST /api/rooms/:roomId/messages/:messageId/stop` → `{ ok: true }` (PLAN 5.25): stops the Score-started run that is
-  writing that streaming agent reply; the reply ends with "This run was stopped." `404` unknown; `409 conflict` when the
-  message is not a reply being written by a running run (finished, or still queued).
+  writing that streaming agent reply; the reply ends with "This run was stopped." It always ends the talk: the reply hands
+  nothing on, also when it completes before its engine hears the stop, and when it has just finished, the turns that followed
+  from it are stopped instead. `404` unknown; `409 conflict` when the reply is finished and nothing that followed from it runs or
+  waits.
 - **S** `GET /api/rooms/:roomId/messages/:messageId/rewind-plan` → `RewindPlan` `{ hiddenCount; agents: { agentId; turns;
 cannot: RewindSkipReason | null }[]; blocked: string | null }` (PLAN 5.33): what a rewind of the person's own message
   would do, for the confirmation. Nothing changes. `turns` is the number of Hermes user turns of that agent's room session
@@ -2172,6 +2174,8 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   completed turn leaves it `waiting_on_you` with nothing open: no exchange that isn't done or stopped, no pending question,
   no queued turn, and report-back `off` (a trigger that reports back keeps its jobs open for the report-back). A failed or
   stopped turn, or the room's own thread, never closes. The close frees the team room, so its oldest queued call starts.
+  One also starts once a rewind of the room is over and when the room is unarchived; while Score holds all agent work none does. A
+  deleted room takes its waiting calls along, and their schedule or task says so.
   Reopen works as for any closed job.
 - **Report-back.** `ReportBack`: `{ mode: 'off' }` · `{ mode: 'fixed' | 'lead_decides'; tool; args }` where `tool` is a
   tool of the lead's Hermes profile and `args` a JSON template with `{{source.ref}}`, `{{source.title}}`,
@@ -3365,8 +3369,6 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 
 ## 24. Tools of Score agents (RT.R3; schemas in `packages/contract/src/sandbox.ts`, `agent-profiles.ts`, `engine-change.ts` and `mcp-servers.ts`; design docs/design/RT-runtime.md 2.3, 7 and 12.2)
 
-The engine routes below are added by RT.R3-13; until then they answer `404`.
-
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
 always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
 completely never becomes an approval. One that ended without an answer has `closedReason`: `stopped` (the agent was), `restarted`
@@ -3395,11 +3397,16 @@ absent while the approval waits, once it was answered, and for every other origi
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/agents/:id/engine?to=score\|codex` | | | `EngineChangePreview` |
-| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password? }` | `EngineChanged`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
+| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password?, instructionsDigest? }` | `EngineChanged`; `409 engine_change_blocked`, or `409 agent_busy` when only runs are in the way, both with `details.blockers`; `409 instructions_changed`; `400` without `instructionsDigest` for `codex`; `422` without a `model` for `score` |
 
-- `EngineChangePreview` `{ from, to, blockers, instructions }`. A blocker `{ kind, id, label }` is what the new engine can't do or what
-  isn't finished: `room`, `lead`, `schedule`, `workflow` or `run`. While there is one, the change is refused.
-- `instructions` `{ text, bytes, limit }`: the one text Codex would get; null when the change isn't to Codex.
+- `EngineChangePreview` `{ from, to, blockers, instructions, access }`. A blocker `{ kind, id, label, target }` is what the new engine can't do or what
+  isn't finished: `room`, `lead`, `schedule` (a repeating job of the agent, also one that is turned off), `workflow`, `task` (an open
+  task) or `run`. While there is one, the change is refused. `target` says what `id` names, so where a person can end it: `room`,
+  `direct` (the agent's own chat), `run`, `workflow`, `schedule` or `task`; null when no page shows it.
+- `instructions` `{ text, bytes, limit, digest }`: the one text Codex would get; null when the change isn't to Codex. The change sends
+  `digest` back: when the text is another one by then, nothing changes (`409 instructions_changed`).
+- `access`: the access level the agent will have on Codex, which is the one it had there before or `read-only`; null when the change
+  isn't to Codex.
 - `EngineChanged` `{ engine, reset, taken }`. `reset` lists what went back to its strict start: `network`, `sandbox`, `grants`,
   `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
   `role`, `workspace` and `instructions` that the two sides had differently. The value that lost isn't kept.
@@ -3420,7 +3427,8 @@ absent while the approval waits, once it was answered, and for every other origi
   only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
 - A request that needs the password and has none is `400 bad_request`, also when nothing would change. `local: true` opens addresses
   inside this computer and its network, so it needs the password in both requests.
-- The secret goes only to the address it was given for: another origin deletes it, sets `auth` to `none` and every tool to `ask`.
+- The secret goes only to the address it was given for: another origin deletes it and sets `auth` to `none`. Any other
+  `url`, also on the same origin, sets every tool to `ask` and ends what was allowed for it.
 - `McpTool` `{ name, description, digest, level, changed, gone, saysReadOnly }`. `level`: `run` (without asking), `ask` (every tool at
   first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true
   until the person chooses again. A server is listed by `test`, and at the start of a turn when the last listing is older than five

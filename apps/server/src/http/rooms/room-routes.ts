@@ -7,6 +7,7 @@ import {
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { chatReopened } from '../../domain/work/reopened.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { deleteRoom, roomDeletePlan } from '../../domain/room-delete.ts'
 import { roomFilesInPlay, roomLearned } from '../../domain/room-panels.ts'
@@ -176,6 +177,7 @@ export function registerRoomCatalogueRoutes(app: FastifyInstance, deps: RoomRout
       ),
     )
     let room: Room | undefined
+    let unarchived = false
     await ingest.submit({
       source: 'rooms',
       identity: randomUUID(),
@@ -242,9 +244,11 @@ export function registerRoomCatalogueRoutes(app: FastifyInstance, deps: RoomRout
             roomId,
           )
         room = readRoom(sqlite, roomId, now)
+        unarchived = row.archived === 1 && !room.archived
         return roomChanged(sqlite, roomId, now, before)
       },
     })
+    if (unarchived) chatReopened(roomId)
     return room
   })
 

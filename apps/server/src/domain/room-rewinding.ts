@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { REWIND_COMMAND_TTL_MS, REWIND_HOLD_SKEW_MS } from '@score/contract'
+import { chatReopened } from './work/reopened.ts'
 
 /**
  * Rooms whose agents' Hermes sessions are being rewound right now. A new turn must not start in such a room, or it
@@ -23,8 +24,15 @@ export function persistRoomHold(sqlite: DatabaseSync, roomId: string, nowMs: num
   return until
 }
 
-export function clearRoomHold(sqlite: DatabaseSync, roomId: string): void {
+function clearRoomHold(sqlite: DatabaseSync, roomId: string): void {
   sqlite.prepare('DELETE FROM rewind_holds WHERE room_id = ?').run(roomId)
+}
+
+/** The rewind is over, whatever became of it: the room takes turns and calls again. */
+export function releaseRoom(sqlite: DatabaseSync, roomId: string): void {
+  rewindingRooms.delete(roomId)
+  clearRoomHold(sqlite, roomId)
+  chatReopened(roomId)
 }
 
 /** Keep the room held in memory until `untilMs`, then release it and its persisted row. */
@@ -42,6 +50,7 @@ export function holdRoomUntil(sqlite: DatabaseSync, roomId: string, untilMs: num
       } catch {
         // The database is closed (shutdown): the row expires on its own.
       }
+      chatReopened(roomId)
     },
     Math.max(0, untilMs - Date.now()),
   )
