@@ -372,6 +372,25 @@ SCORE_KEY_EXAMPLE=... SCORE_KEY_EXAMPLE_ORIGIN=https://models.example scripts/sc
 Score takes these out of its environment before it starts any program, and never stores them. The installed service doesn't
 get them either (`service install` names each one it leaves out): save the key in Score for a service.
 
+### Where the commands of Score's own agents run (RT.R3)
+
+Each agent has one of two sandboxes. Score installs nothing and pulls nothing itself; `GET /api/settings/sandbox` says what is missing.
+
+- **Docker** (every new agent): Docker on this computer, usable by the user Score runs as (see "Running agents in Docker" below), and
+  one image, pulled once (Node 24, Git, Python 3.11):
+
+  ```bash
+  docker pull node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f
+  ```
+
+  Score runs the image only under this digest. Without Docker or the image, agents set to Docker have no shell and no file tools;
+  they still answer, open web pages and use MCP servers.
+- **This computer**: the system's bubblewrap (`/usr/bin/bwrap`, section 6) and python3 (1b2). At each start Score tests that its walls stand.
+  Without it this choice can't be made, and an agent that has it gets no shell and no file tools. With user units
+  of systemd a command also has a memory limit for all its processes together; without them it has none, and the setting says so.
+
+Neither replaces the other. An agent also needs a folder: "Make a folder", or one of yours.
+
 ### Installation identity and the journal folders (PLAN 7.7a)
 
 Each Score home has an **installation id** kept outside the home, in `<journal dir>/installations.json` (with a
@@ -456,6 +475,7 @@ Then start a profile's screen with `hermes -p <profile> computer-use screen star
 installed and started for `gem38` on 2026-11-05.
 
 ## Changelog of this file
+- 2026-12-23: Docker's image and bubblewrap for the commands of Score's own agents (RT.R3-15).
 - 2026-12-23: `SCORE_KEY_<ID>` with `_ORIGIN`, what the service leaves out, and what a copy of the folder opens (RT.R2-12).
 - 2026-12-22: Score 4 refuses a folder of Score 3; `SCORE_V2_ACCEPT_HOME` (RT.R2-1).
 - 2026-11-05: an agent's Bot Desktop: the packages and how to start a profile's screen.

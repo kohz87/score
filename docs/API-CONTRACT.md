@@ -3349,7 +3349,7 @@ RT.R2 it answers in Direct chats only.
 
 ## 24. Tools of Score agents (RT.R3; schemas in `packages/contract/src/sandbox.ts`, `agent-profiles.ts`, `engine-change.ts` and `mcp-servers.ts`; design docs/design/RT-runtime.md 2.3, 7 and 12.2)
 
-The routes below are added by the tasks of RT.R3; until then they answer `404`.
+The engine routes below are added by RT.R3-13; until then they answer `404`.
 
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
 always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
@@ -3359,13 +3359,17 @@ completely never becomes an approval.
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason } }`; `reason` is a sentence, and null while `ready` |
-| `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'` and for `network: true` | `sandbox`, `network`, `workspace` | `AgentProfile` |
+| `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason, note } }`; `reason` is a sentence, and null while `ready`; `note` says what is weaker here although it is ready, or null |
+| `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'` and for `network: true` | `sandbox`, `network`, `workspace` | `AgentProfile`; `422 workspace_unavailable` or `422 sandbox_unavailable` with a sentence |
+| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key | `{}` | `AgentProfile` with the new folder, which only its owner can open |
 
 - `sandbox` is `docker` (a new container for each command) or `local` (a sandbox on this computer). `network` is off at first.
   `workspace: null`: no shell and no file tools.
 - A request with `sandbox: 'local'` or `network: true` and no `password` is `400 bad_request`, also when nothing would change.
-- **Until RT.R3-15 the route refuses the three fields with `409 unsupported`.** It never leaves one out quietly.
+- `workspace` is stored as its real path; a folder Score doesn't work in is refused. `local` is refused while this computer can't confine
+  that setting. A new agent has `docker`, no network and no folder until its person asks for one.
+- A change of one of the three ends the agent's grants and counts from its next call. A card that waits is closed (`closedReason`
+  `settings_changed`); a command that runs keeps its place.
 
 **Changing the engine** (Codex and Score; a Hermes agent answers `422`)
 

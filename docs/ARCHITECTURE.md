@@ -308,6 +308,14 @@ offers an exact invocation id.
 
 **"Needs you"** = actionable approvals (D4.1â€“D4.3) + tasks blocked as `needs_input` (questions).
 
+**D4.4 Score's own agents (v2, RT.R3).** Their tools use the same ledger with origin `score-agent`, and no bridge.
+- Every call goes through one gate (`runtimes/score/gate.ts`): it blocks, runs or asks. Only the gate can make the permission a tool
+  runner needs, and a permission is used once.
+- An approval is for one call at one place: sandbox, network and folder are part of its digest. When the agent's settings change
+  the card closes, and nothing runs.
+- Only `start-server-score-tools.ts` makes the gate, the sandboxes and the runners. The engine gets them; no route does.
+- At start: clean-up of sandboxes, then recovery, then the outbox, then the dispatcher. A card doesn't outlive a restart.
+
 ### D5. Score-owned state (`~/.score/score.db`, node:sqlite, forward-only SQL migrations)
 **Infrastructure:**
 - `events`: the stream log, with `epoch`.
@@ -387,6 +395,12 @@ Reports read `runs`, `tool_calls`, `approvals` and `tasks_proj` history, kept â‰
   `HERMES_KANBAN_TASK`. It can post only its own events, receive only decisions targeted at its own approvals,
   and redeem only grants for its own task. Bridge tokens can't call `/api/*`.
 - **Secrets.** Score never reads `~/.hermes/.env`, `auth.json` or key files. Payloads are redacted per D6.
+
+- **D7.3 Where the commands of Score's own agents run (v2, RT.R3).** In Docker, a new container for each command from one pinned
+  image, or on this computer behind bwrap, offered only while a probe has seen its walls stand. One never stands in for the
+  other: when the chosen one isn't ready, nothing runs. Only the agent's folder is there; the network is off until a person turns it
+  on with the password. Fake mode has a sandbox in memory and starts nothing. Codex and Hermes agents run outside these walls
+  (decision 198). Still open: what a command leaves in `.git` can run outside later (invariants R3-4h, R3-5k).
 
 ### D8. Front end
 - React 19 + Vite + TypeScript, React Router, TanStack Query. One `useStream()` hook implements D1's per-query

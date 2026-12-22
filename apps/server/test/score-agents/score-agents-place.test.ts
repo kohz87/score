@@ -1,0 +1,140 @@
+import { mkdirSync, realpathSync, statSync, symlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, expect, test } from 'vitest'
+import { insertScoreApproval } from '../../src/domain/approval-writes.ts'
+import {
+  made,
+  offers,
+  PASSWORD,
+  profile,
+  refusal,
+  scoreAgentsSuite,
+  team,
+  world,
+} from './score-agents-helpers.ts'
+
+// Where a Score agent works (RT.R3-15): the three fields of its profile, the password they need, and what they end.
+
+scoreAgentsSuite()
+afterEach(() => {
+  offers.on = offers.off = { ready: true, note: null }
+})
+const URL = '/api/agents/writer/profile'
+const patch = (body: object, key?: string) => world.request('PATCH', URL, body, key)
+const AT = '2026-12-23T00:00:00.000Z'
+
+test('a folder is checked and stored as its real path; null takes it away', async () => {
+  await made()
+  expect(await profile()).toMatchObject({ sandbox: 'docker', network: false, workspace: null })
+  const real = realpathSync(world.workspace)
+  symlinkSync(real, join(real, 'link'))
+  mkdirSync(join(real, 'inner'))
+  expect((await patch({ workspace: join(real, 'link', 'inner') })).json()).toMatchObject({
+    workspace: join(real, 'inner'),
+  })
+  for (const folder of [world.env.home, '/', 'inner', join(real, 'missing'), `${real}/.git`])
+    expect(refusal(await patch({ workspace: folder })).slice(0, 2)).toEqual([
+      422,
+      'workspace_unavailable',
+    ])
+  expect(await profile()).toMatchObject({ workspace: join(real, 'inner') })
+  expect((await patch({ workspace: null })).json()).toMatchObject({ workspace: null })
+})
+
+test('local and the network need the right password, and nothing changes without it', async () => {
+  await made()
+  const before = await profile()
+  for (const field of [{ sandbox: 'local' }, { network: true }]) {
+    expect((await patch({ ...field, name: 'New' })).statusCode).toBe(400)
+    const wrong = await patch({ ...field, name: 'New', password: 'not the password' })
+    expect(wrong.statusCode).toBeGreaterThanOrEqual(401)
+    expect(await profile()).toEqual(before)
+    const headers = { 'x-score-client': 'web' }
+    const payload = { ...field, password: PASSWORD }
+    const unpaired = await world.app.inject({ method: 'PATCH', url: URL, headers, payload })
+    expect(unpaired.statusCode).toBe(401)
+    expect(await profile()).toEqual(before)
+  }
+  const both = { sandbox: 'local', network: true, password: PASSWORD }
+  expect((await patch(both)).json()).toMatchObject({ sandbox: 'local', network: true })
+  // Back to the strict side without one.
+  expect((await patch({ sandbox: 'docker', network: false })).json()).toMatchObject({
+    sandbox: 'docker',
+    network: false,
+  })
+})
+
+test('local is refused with its reason while this computer can’t confine that setting', async () => {
+  await made()
+  offers.on = { ready: false, reason: 'A wall is missing.' }
+  const refused = [422, 'sandbox_unavailable', 'A wall is missing.']
+  const both = { sandbox: 'local', network: true, password: PASSWORD }
+  expect(refusal(await patch(both))).toEqual(refused)
+  expect((await patch({ sandbox: 'local', password: PASSWORD })).statusCode).toBe(200)
+  expect(refusal(await patch({ network: true, password: PASSWORD }))).toEqual(refused)
+  // Another field is saved whatever the test says: nothing about the place changes.
+  offers.off = offers.on
+  expect((await patch({ role: 'Edits' })).statusCode).toBe(200)
+  expect((await patch({ sandbox: 'docker' })).statusCode).toBe(200)
+})
+
+test('the same request again changes nothing twice, and no receipt holds the password or its plain hash', async () => {
+  await made()
+  const body = { network: true, password: PASSWORD }
+  const first = await patch(body, 'key-1')
+  await patch({ network: false })
+  const again = await patch(body, 'key-1')
+  expect([again.statusCode, again.json()]).toEqual([200, first.json()])
+  expect(await profile()).toMatchObject({ network: false })
+  const wrong = { network: true, password: 'made-up passworD' }
+  expect((await patch(wrong, 'key-1')).statusCode).toBe(409)
+  const receipts = JSON.stringify(
+    world.env.db.sqlite.prepare('SELECT * FROM request_receipts').all(),
+  )
+  expect(receipts).not.toContain(PASSWORD)
+})
+
+test('"Make a folder" makes one for this agent that only its owner can open, and only when asked', async () => {
+  await made()
+  const base = join(world.workspace, 'agents')
+  expect(() => statSync(base)).toThrow()
+  const answer = await world.request('POST', `${URL}/workspace`, {})
+  expect(answer.statusCode, answer.body).toBe(200)
+  const folder = join(realpathSync(base), 'writer')
+  expect(answer.json()).toMatchObject({ workspace: folder })
+  expect(statSync(folder).mode & 0o777).toBe(0o700)
+  expect((await world.request('POST', `${URL}/workspace`, { path: '/tmp' })).statusCode).toBe(400)
+  await team()
+  expect((await world.request('POST', '/api/agents/lead/profile/workspace', {})).statusCode).toBe(
+    409,
+  )
+})
+
+test('a change of the place closes the cards that wait, and a change of the rest does not', async () => {
+  await made()
+  await patch({ workspace: world.workspace })
+  const { sqlite } = world.env.db
+  const ask = (id: string) =>
+    insertScoreApproval(sqlite, {
+      ...{ id, agentId: 'writer', runId: `run-${id}`, requestId: `run-${id}:1:1` },
+      ...{ digest: 'd', command: 'rm -rf build', description: 'Runs', grant: 'this command' },
+      place: { sandbox: 'docker', network: false, folder: world.workspace },
+      ...{ patternKeys: [], createdAt: AT, expiresAt: '2099-01-01T00:00:00.000Z' },
+    })
+  const seen = (id: string) =>
+    sqlite.prepare('SELECT status, closed_reason AS why FROM approvals WHERE id = ?').get(id)
+  ask('one')
+  await patch({ role: 'Edits', sandbox: 'docker', network: false })
+  expect(seen('one')).toEqual({ status: 'pending', why: null })
+  await patch({ network: true, password: PASSWORD })
+  expect(seen('one')).toEqual({ status: 'withdrawn', why: 'settings_changed' })
+  const told = sqlite
+    .prepare(
+      "SELECT 1 FROM events WHERE type = 'approval.updated' AND json_extract(data, '$.id') = 'one'",
+    )
+    .all()
+  expect(told).toHaveLength(1)
+  ask('two')
+  await patch({ workspace: null })
+  expect(seen('two')).toEqual({ status: 'withdrawn', why: 'settings_changed' })
+})

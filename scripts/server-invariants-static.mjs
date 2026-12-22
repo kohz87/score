@@ -39,6 +39,37 @@ const HERMES_PATHS =
   /(?:^|[^A-Za-z_])\.hermes(?:\/|['"`])|(?<![A-Za-z_])HERMES_HOME\b|hermes-agent\//
 const HERMES_CLI = /\b(?:execFile|execFileSync|spawn|spawnSync)\(\s*['"`]hermes['"`]/
 
+// Every write of these goes through the person's browser: Score's own agents, their places, outside servers and providers.
+export const GUARDED_ROUTES = [
+  'apps/server/src/http/mcp-servers.ts',
+  'apps/server/src/http/model-providers.ts',
+  'apps/server/src/http/sandbox-status.ts',
+  'apps/server/src/http/score-agents.ts',
+]
+const GUARD = String.raw`\s*\[humanGuard\(app\.pairing\)`
+
+/** The writes of a route file that don't name options with the pairing guard in them. */
+function unguardedWrites(text) {
+  const wrong = []
+  const shared = new RegExp(`const preHandler =${GUARD}`).test(text)
+  const guard = new RegExp(`\\bpreHandler(?::${GUARD}${shared ? '|\\s*[,}]' : ''})`)
+  for (const { index } of text.matchAll(/\bapp\.(?:post|put|patch|delete|route|all)\(/g)) {
+    const call = text.slice(index)
+    const [path, options] = /\(\s*([^,]+),\s*(\w+|\{)/.exec(call)?.slice(1) ?? [
+      call.slice(0, 40),
+      '',
+    ]
+    const from =
+      options === '{'
+        ? call.slice(0, call.indexOf('async '))
+        : (text.match(
+            new RegExp(`const ${options} = \\{[^]*?\\n  \\}|const ${options} = \\{.*`),
+          )?.[0] ?? '')
+    if (!guard.test(from)) wrong.push(path)
+  }
+  return wrong
+}
+
 export function checkServerInvariants(root = process.cwd()) {
   const errors = []
   const serverSrc = join(root, 'apps/server/src')
@@ -106,6 +137,13 @@ export function checkServerInvariants(root = process.cwd()) {
       }
     }
   }
+
+  // INV R3-15a (routes): each write of these files names the pairing guard. (Every route is tried in
+  // apps/server/test/score/tools-join-keys.property.test.ts.)
+  for (const { rel, text } of files)
+    if (GUARDED_ROUTES.includes(rel))
+      for (const path of unguardedWrites(text))
+        errors.push(`${rel} has a write without the pairing guard: ${path}`)
 
   // INV csrf-1: the origin and client guard is installed before any route is registered, and covers all four
   // mutating methods. (The route-table proof lives in apps/server/test/csrf-routes.invariants.test.ts.)

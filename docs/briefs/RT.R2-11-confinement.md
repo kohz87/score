@@ -44,6 +44,9 @@ The canary and the temporary folder are removed on every way out. No `bwrap`: `p
 
 Both files that start a process go into the list of `scripts/process-starts-static.test.mjs`, with a reason. This task owns that file.
 
+> **Dropped (decision 198, 2026-12-23).** The free check failed: Git in a linked worktree needs a folder that the walls hide, and
+> Ubuntu refuses a bwrap inside a bwrap. Codex runs outside the walls and the key screen names it. Part B below was not built.
+
 ## Part B: Codex inside (Sonnet, after the checks)
 
 **The checks, done by the lead with the owner, recorded in `docs/TASKLOG.md`** (they need the real program and its sign-in, so no coder and no test does them): (1) Codex's own sandbox starts inside bwrap and isn't switched off for this; (2) sign-in, resume, stop, the quota reading and Score's MCP

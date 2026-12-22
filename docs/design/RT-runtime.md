@@ -275,13 +275,13 @@ A key can leak from the database plus `sealing.key`, a backup or a moved-aside h
 |---|---|
 | Score agent, Docker (default) | **No.** Only the workspace is mounted; own process space; no socket, Score home or environment |
 | Score agent, local (R3) | **No**: confined with bwrap, and offered only when the probe passed |
-| Codex agent, any access level | **No when confined** with bwrap (R2). Otherwise yes, "reads any file you can read" (`runtimes/coding/codex-driver.ts:139,143`), and the key screen names it |
+| Codex agent, any access level | **Yes.** It isn't confined (decision 198): it reads any file you can read (`runtimes/coding/codex-driver.ts`), and the key screen names it |
 | Hermes agent, local terminal | **Yes.** Same user (ARCHITECTURE D7.1) |
 | Hermes agent, Docker | Partly: browser, MCP and plugins still run as the same user (D7.1) |
 
-Sealing doesn't help against the last two: the same user can open the key file. **The owner accepted this until R7** (2026-12-22): v2 may store keys while Hermes agents run as the owner's account. "Add key" names every agent that could read the key and needs a tick. The invariant is recorded as COUNTEREXAMPLE (OPEN).
+Sealing doesn't help against the last three: the same user can open the key file. **The owner accepted this until R7** (2026-12-22): v2 may store keys while Hermes agents run as the owner's account. "Add key" names every agent that could read the key and needs a tick. The invariant is recorded as COUNTEREXAMPLE (OPEN).
 
-**Confinement is an allow list, made with bwrap** (`runtimes/confine/`), for the local shell and for Codex. What isn't bound doesn't exist inside.
+**Confinement is an allow list, made with bwrap** (`runtimes/confine/`), for the local shell. What isn't bound doesn't exist inside.
 ```
 bwrap --unshare-all [--share-net] --die-with-parent --new-session --clearenv --setenv PATH <path> --setenv HOME <home>
   --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind /etc /etc
@@ -290,23 +290,23 @@ bwrap --unshare-all [--share-net] --die-with-parent --new-session --clearenv --s
 ```
 - **Measured** (bwrap 0.11.1, no setuid, allowed by Ubuntu's AppArmor profile): with only `/usr`, `/etc`, an empty `/home` and `/tmp` and the workspace bound, a made-up secret didn't exist, `/run` didn't exist, processes outside were not visible, and without the network local ports couldn't be reached. The exact line above is (unverified).
 - **systemd's `ProtectHome`, `ProtectSystem` and `InaccessiblePaths` are not used.** In a user unit on this machine they start without any error and hide nothing: the made-up secret was readable (measured). User units still start, limit and stop work. `unshare(1)` is refused here, so it isn't an option either.
-- **A probe at start proves the hiding; an exit code proves nothing.** Score writes a canary file with random content into its home. The probe, started by the same code as real work, must read a file in its workspace and must fail to read the canary, `sealing.key`, the login folders, `/run`, the Docker socket and the user bus, to see a process outside, and (network off) to reach a port that Score opened for the test. The port test is left out for Codex, whose network is on. Without a passing probe `local` is not offered.
+- **A probe at start proves the hiding; an exit code proves nothing.** Score writes a canary file with random content into its home. The probe, started by the same code as real work, must read a file in its workspace and must fail to read the canary, `sealing.key`, the login folders, `/run`, the Docker socket and the user bus, to see a process outside, and (network off) to reach a port that Score opened for the test. Without a passing probe `local` is not offered.
 - **Programs are bound by name.** Node isn't under `/usr` here, so the program and its folder are bound read-only. The folder must not contain a forbidden folder or lie in one.
-- **The network is off by default for the local shell; Codex always needs it on.** With it on, every port on 127.0.0.1 is reachable: Score's own, the Hermes gateway, databases. For the local shell "on" is a named risk in the setting. Score's API never returns a key, and still asks for a paired browser.
+- **The network is off by default for the local shell.** With it on, every port on 127.0.0.1 is reachable: Score's own, the Hermes gateway, databases. For the local shell "on" is a named risk in the setting. Score's API never returns a key, and still asks for a paired browser.
 - `/etc/resolv.conf` points into `/run`, which doesn't exist inside. With the network on, the real file (`readlink -f`) is bound read-only by name. Measured: names then resolve, and nothing else of `/run` is visible.
 
-**Codex** gets the same confinement in R2, before the first key is stored. The systemd unit and Score's supervisor stay outside; bwrap wraps only the CLI the supervisor starts (`runtimes/coding/supervisor-run.mjs:220`). That also works without user units, where Codex runs as a plain process group (`start-server.ts:135-184`). Inside are its program, its login folder (writable, it renews its sign-in), the workspace (read-only for the `read-only` access level) and the network. The login folder must not be or contain the Score home. To show before the R2 brief (all unverified):
+**Codex is not confined (decision 198, 2026-12-23).** The free one of the three checks below failed: Git in a linked worktree needs the main repository's `.git` folder, which the walls hide, and Ubuntu refuses a bwrap inside a bwrap. So Codex is named on the key screen, and nothing else changed. What was planned: the systemd unit and Score's supervisor stay outside; bwrap wraps only the CLI the supervisor starts (`runtimes/coding/supervisor-run.mjs:220`). That also works without user units, where Codex runs as a plain process group (`start-server.ts:135-184`). Inside are its program, its login folder (writable, it renews its sign-in), the workspace (read-only for the `read-only` access level) and the network. The login folder must not be or contain the Score home. The checks:
 1. Its own sandbox starts inside bwrap. It is not switched off to make this fit.
 2. Sign-in, resume, stop, the quota reading and Score's MCP address work.
 3. Git works in a workspace that is a linked worktree, whose Git folder lies outside it.
 
-If any of these fails, Codex is not confined: it becomes a **stated exception on the key screen**, named like the Hermes agents, and nothing else changes. If it is confined, the text for access level `full` changes too: it means the whole workspace, not the whole machine.
+The second would have cost turns of the owner's plan and wasn't run.
 
 A copy of the Score home opens every key; the backup text says so. The guard on development machines must cover `sealing.key` before R2 merges.
 
 ### 5.4 Network guard
 **R2: a small wrapper around `fetch`** serves the providers and the price job. It refuses a request whose origin isn't the stored one, sets `redirect: 'error'`, and has a size limit and an idle timeout. The certificate check covers a changed DNS answer for https.
-**R3: a pinned client on `node:https`** with its own `lookup`, so the address it checked is the address it connects to. It serves `web_fetch`, outside MCP servers and `local` endpoints. Until then a `local` http endpoint given by name can lead to any address; the metadata rule holds only for typed addresses.
+**R3: a pinned client on `node:https`** with its own `lookup`, so the address it checked is the address it connects to. It serves `web_fetch`, outside MCP servers and `local` endpoints. Since RT.R3-15 a `local` provider given by name is checked at the address it leads to, as well as by its name.
 
 | Rule | Providers, price job (R2) | `web_fetch` tool (R3) |
 |---|---|---|
@@ -853,7 +853,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | 14 | A file tool can't leave the workspace through a link | Test with real links; static check that the server opens no workspace file for a tool | R3 |
 | 15 | No registered key in a response, event, log, prompt, transcript, child environment or fixture, also before its first use | Property test: plant random keys from both sources, run routes and a turn, search all output | R2 |
 | 16 | A key goes only to the provider and address it was given for | Property test for both sources: `sealer` contexts; environment keys with random address changes | R2 |
-| 17 | **No agent on this machine can read a key** | Score and Codex: canary probe. **COUNTEREXAMPLE (OPEN): Hermes until R7, and Codex for as long as it can't be confined** | R2, R3 |
+| 17 | **No agent on this machine can read a key** | Score and Codex: canary probe. **COUNTEREXAMPLE (OPEN): Hermes until R7, and Codex, which isn't confined (decision 198)** | R2, R3 |
 | 18 | The address connected to is the address checked, and `web_fetch` reaches only public unicast addresses | Test with a resolver that changes its answer; property test over random addresses, mapped ones included | R3 |
 | 19 | Unknown cost is never a number, and a report never shows a known part as the whole | Database: CHECKs on `model_calls`; exhaustive test over outcome × cost kind, a run without calls included; property test on run totals and the report function | R2 |
 | 20 | A price update never changes a past run; a refused table or an odd price is never used | Property test: random versions between calls | R2 |
@@ -876,7 +876,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | # | Risk | What we do |
 |---|---|---|
 | 1 | Hermes agents can read keys until R7 (5.3) | Accepted by the owner; the key screen names them |
-| 2 | Codex may not work inside bwrap (its own sandbox, sign-in, linked worktrees) | Shown before the R2 brief; else a stated exception on the key screen |
+| 2 | Codex doesn't work inside bwrap (linked worktrees; decision 198) | A stated exception on the key screen |
 | 3 | The provider packages release often, with a new major about every six months, and were tested only with made-up replies | Exact versions, recorded fixtures, a live check in R2; the vendors' SDKs fit behind the same types |
 | 4 | A hole in the kernel, bwrap or Docker breaks the sandbox | Accepted; said in Settings |
 | 5 | A command plants files the person runs later (git hooks, package scripts) | Warning on the workspace page (RT.R3-16). An existing `.git/hooks` is covered in the sandbox and the file tools change nothing in `.git`, but a command can still set `core.hooksPath` |
@@ -888,7 +888,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | 11 | models.dev changes its format or terms | The strict parser refuses it; the old table and the bundled snapshot stay |
 | 12 | With the network on, a sandboxed command reaches ports on this machine (5.3) | Off by default for Score agents, and the setting names the risk; always on for Codex, and its access text says so |
 | 13 | A secret without a known shape reaches the provider and the transcript (8.1) | Said in Settings and the backup text |
-| 14 | A system update changes bwrap or its AppArmor profile | The probe runs at every start; a failure turns `local` off and names Codex on the key screen |
+| 14 | A system update changes bwrap or its AppArmor profile | The probe runs at every start; a failure turns `local` off |
 
 ## 15. What each task builds
 | Task | Builds from this note |
@@ -898,7 +898,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | R1b | 2.2 without `agent_profiles`: `engineOf`, the registry, the guard, `isCodingRuntime`, the capability table (its screens are R1c); coding recovery narrowed; section 10 |
 | R1c | After U1-7, web only: `ENGINE_CAPABILITIES` drives what is drawn; the web's engine comparisons are replaced |
 | Before the R2 brief | The Codex checks of 5.3 |
-| R2 | The home check (11.1) **first**; 0114–0117; `runtimes/confine/` with its probe, and Codex inside it; keys (5.1, 5.2, the key screen); the `fetch` wrapper; four providers (4); the text-only loop with places, `started` rows and recovery (3); leaving out old turns (8.2); `redactKeys`; costs, reports and the price job (6); profiles; delete and prune (8.3) |
+| R2 | The home check (11.1) **first**; 0114–0117; `runtimes/confine/` with its probe (Codex stays outside it, decision 198); keys (5.1, 5.2, the key screen); the `fetch` wrapper; four providers (4); the text-only loop with places, `started` rows and recovery (3); leaving out old turns (8.2); `redactKeys`; costs, reports and the price job (6); profiles; delete and prune (8.3) |
 | R3 | `score_approvals`; `score_tools` for tool starts, container ids and local sandbox processes (3.5, 7.3); `mcp_servers`; gate and card (7); Docker and local sandbox; the pinned client and `web_fetch`; MCP over http; hand-offs; leading; changing between Codex and Score (2.3) |
 | R4, R5, R6 | Rewind, compaction, memory, skills and subagents; schedules and tasks; screens |
 | RT.M | The move (11), with the `reset-history` fix |

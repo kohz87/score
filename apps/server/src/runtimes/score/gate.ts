@@ -88,6 +88,7 @@ const UNCHECKED = "Score couldn't check this call, so it didn't run it."
 const REFUSED: Record<Exclude<Seen, 'go' | 'stopped'>, string> = {
   refused: "The person didn't allow this.",
   expired: "Nobody answered within an hour, so this wasn't allowed.",
+  changed: "The agent's settings changed.",
   pending: UNCHECKED,
 }
 /** The question of the table, with what was read for it at that moment. */

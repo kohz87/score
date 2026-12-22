@@ -220,24 +220,20 @@ test('effort is empty or one of the levels', async () => {
 })
 
 // The review of RT.R3-1, finding 1: PATCH answered 200, left the three out and never looked at the password.
-test('sandbox, network and workspace are refused in every request', async () => {
+test('sandbox, network and workspace are refused where they don’t belong, and never left out quietly', async () => {
   await made()
   const before = await profile()
   for (const field of [{ sandbox: 'local' }, { network: true }, { workspace: '/tmp' }]) {
     expect((await create('second', field)).statusCode).toBe(400)
     const change = { name: 'New', ...field }
-    expect(refusal(await patch({ ...change, password: 'wrong' })).slice(0, 2)).toEqual([
-      409,
-      'unsupported',
-    ])
-    expect((await patch(change)).statusCode).toBe('workspace' in field ? 409 : 400)
+    // 403 for the password; the folder is one that no agent may have.
+    expect((await patch({ ...change, password: 'wrong' })).statusCode).toBeGreaterThanOrEqual(400)
+    expect((await patch(change)).statusCode).toBe('workspace' in field ? 422 : 400)
     const text = { text: 'x', baseRevision: 0, ...field }
     expect(
       (await world.request('PUT', '/api/agents/writer/profile/persona', text)).statusCode,
     ).toBe(400)
   }
-  for (const field of [{ sandbox: 'docker' }, { network: false }, { workspace: null }])
-    expect((await patch({ name: 'New', ...field })).statusCode).toBe(409)
   expect(await profile()).toEqual(before)
 })
 

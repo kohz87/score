@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
-import { checkServerInvariants } from './server-invariants-static.mjs'
+import { checkServerInvariants, GUARDED_ROUTES } from './server-invariants-static.mjs'
 
 const roots = []
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })))
@@ -88,4 +88,29 @@ test('local-time calls stay allowed in the three listed files', () => {
 
 test('a root without apps/server/src is skipped', () => {
   expect(checkServerInvariants(mkdtempSync(join(tmpdir(), 'score-inv-empty-')))).toEqual([])
+})
+
+test('a write of an agent, an outside server or a provider names the pairing guard', () => {
+  const at = 'apps/server/src/http/mcp-servers.ts'
+  const guarded = [
+    'const mutation = { onRequest, preHandler: [humanGuard(app.pairing), receipts] }',
+    'app.post(ROOT, mutation, async () => {})',
+    "app.get('/api/x', async () => {})",
+  ].join('\n')
+  const found = (text) => checkServerInvariants(project({ [at]: text }))
+  expect(found(guarded)).toEqual([])
+  for (const planted of [
+    "app.post('/api/x', async () => {})",
+    "app.put('/api/x', { bodyLimit: 5 }, async () => {})",
+    "app.delete('/api/x', read, async () => {})",
+    'const open = { onRequest }\napp.patch(ROOT, open, async () => {})',
+  ])
+    expect(found(`${guarded}\n${planted}`), planted).toEqual([
+      expect.stringContaining('without the pairing guard'),
+    ])
+  const unguarded = 'const preHandler = [receipts]\napp.put(ROOT, { preHandler }, async () => {})'
+  expect(found(unguarded)).toHaveLength(1)
+  expect(found(unguarded.replace('[receipts]', '[humanGuard(app.pairing)]'))).toEqual([])
+  // The real files are there under these names.
+  for (const file of GUARDED_ROUTES) expect(existsSync(file), file).toBe(true)
 })

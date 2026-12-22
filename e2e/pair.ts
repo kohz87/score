@@ -3,13 +3,19 @@ import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } 
 import { join } from 'node:path'
 
 // The dev server prints one single-use pairing link, but specs run in parallel workers. The first
-// caller pairs and saves the session cookie; the others wait for it and reuse it.
-export async function pair(page: Page) {
+// caller pairs and saves the session cookie; the others wait for it and reuse it. `score-agent` is the server of Score's
+// own agents (playwright.config.ts), with a link and a session of its own.
+export async function pair(page: Page, server: 'dev' | 'score-agent' = 'dev') {
   const home = process.env.SCORE_E2E_HOME!
-  const state = join(home, 'paired-session.json')
+  const paired = join(home, server === 'dev' ? 'paired' : `${server}-paired`)
+  const [state, lock, output] = [
+    `${paired}-session.json`,
+    `${paired}.lock`,
+    join(home, `${server}.log`),
+  ]
   let owner = false
   try {
-    closeSync(openSync(join(home, 'paired.lock'), 'wx'))
+    closeSync(openSync(lock, 'wx'))
     owner = true
   } catch {
     // Another worker is pairing.
@@ -21,9 +27,7 @@ export async function pair(page: Page) {
       await expect
         .poll(
           () => {
-            const log = existsSync(join(home, 'dev.log'))
-              ? readFileSync(join(home, 'dev.log'), 'utf8')
-              : ''
+            const log = existsSync(output) ? readFileSync(output, 'utf8') : ''
             token = /\/pair#([\w-]+)/.exec(log)?.[1]
             return token
           },
@@ -35,7 +39,7 @@ export async function pair(page: Page) {
       writeFileSync(state, JSON.stringify(await page.context().cookies()))
     } catch (error) {
       // Let another worker try instead of leaving every spec waiting on a session that never comes.
-      rmSync(join(home, 'paired.lock'), { force: true })
+      rmSync(lock, { force: true })
       throw error
     }
     return

@@ -46,7 +46,7 @@ export const scoreToolCases = [
     'SandboxStatusSchema',
     {
       docker: { ready: false, reason: 'Docker isn’t running.' },
-      local: { ready: true, reason: null },
+      local: { ready: true, reason: null, note: 'Commands run without a memory limit.' },
     },
     { docker: { ready: true, reason: null } },
   ],

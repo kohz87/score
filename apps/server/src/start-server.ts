@@ -226,6 +226,8 @@ export async function startServer(
       environment,
       frozen: () => fenceStore.frozenNotice(),
       onError: (error) => app?.log.error({ err: error }, 'Score agent run failed'),
+      onNote: (text) => app?.log.warn(text),
+      installationId: installationBlock === null ? (resolved?.id ?? null) : null,
     })
     lifecycle.score = score.engine
     lifecycle.priceJob = score.priceJob
@@ -298,10 +300,10 @@ export async function startServer(
       knowledge = undefined
       lifecycle.knowledge = undefined
     }
-    const bridge =
-      liveBridge && knowledge
-        ? { ...liveBridge, knowledge: new KnowledgeAgentApi(knowledge, database) }
-        : liveBridge
+    const notes = knowledge ? { knowledge: new KnowledgeAgentApi(knowledge, database) } : {}
+    const bridge = liveBridge && { ...liveBridge, ...notes }
+    // Nothing is admitted yet, so no turn can miss them.
+    score.tools.connect({ port: composite, orchestrator: executor, ...notes })
     app = buildApp({
       config,
       port: composite,
@@ -334,7 +336,7 @@ export async function startServer(
           ingest,
           port: composite,
           orchestrator: executor,
-          ...(knowledge ? { knowledge: new KnowledgeAgentApi(knowledge, database) } : {}),
+          ...notes,
         },
       )
       lifecycle.bridgeApp = bridgeApp

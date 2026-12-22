@@ -869,6 +869,9 @@ a text-only loop. Done when a Score agent answers in a Direct chat with tokens a
 live check.
 
 **RT.R3 Tools and approvals**. Shell in Docker, files, web, MCP, Score's own tools; one approval ledger; a Score agent leads.
+Done when (proposed, the owner may change it), in fake mode and once live, a Score lead splits a job, a second Score agent runs a
+command and edits a file in Docker, a dangerous command waits for a card, "Don't" and a restart leave it not run, and nothing on
+the way reads a key.
 
 **RT.R4 Session, memory, skills, subagents.** **RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
 

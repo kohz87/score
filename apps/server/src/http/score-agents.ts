@@ -12,11 +12,14 @@ import {
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
+import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents, writeAgentStyle } from '../domain/agents.ts'
+import { closeAgentApprovals } from '../domain/approval-runs.ts'
 import { providerRef } from '../domain/model-provider-ref.ts'
 import { scoreAgentDetails } from '../domain/score-agents/detail.ts'
 import { noSuchAgent, removeAgent } from '../domain/score-agents/lifecycle.ts'
@@ -26,6 +29,7 @@ import {
   patchScoreAgent,
   profileTexts,
   saveProfileText,
+  type ScoreAgentPatch,
   type ScoreAgentRow,
 } from '../domain/score-agents/store.ts'
 import { isIdTaken, isRemovedProfile, runtimeOfAgent } from '../engines/engine-of.ts'
@@ -33,8 +37,12 @@ import { engineLabel } from '../engines/labels.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
+import type { LocalOffer } from '../runtimes/score/sandbox/local-unit.ts'
+import { makeAgentWorkspace } from '../workspace/base.ts'
+import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { textsOutsideReceipts } from './score-agent-receipts.ts'
+import { sessionKey } from './session.ts'
 
 const Params = z.object({ agentId: z.string().min(1).max(64) })
 const SectionParams = Params.extend({ section: ProfileSectionSchema })
@@ -43,9 +51,7 @@ const TEXT_BODY_LIMIT = 6 * PROFILE_TEXT_MAX_BYTES + 1024
 
 const badRequest = (message: string, status = 400) => new HttpError(status, 'bad_request', message)
 const idExists = () => new HttpError(409, 'conflict', 'An agent with this ID already exists.')
-/** The routes accept these fields before anything can use them (contract section 24); RT.R3-15 builds them. */
-const toolSettingsLater = () =>
-  new HttpError(409, 'unsupported', 'Where an agent’s tools run can’t be changed yet.')
+const noFolder = (reason: string) => new HttpError(422, 'workspace_unavailable', reason)
 const textTooLong = () => new HttpError(413, 'too_large', 'This text is longer than 256 KB.')
 
 /** Name and role are shown in one line. SQLite would keep half a surrogate pair as another character. */
@@ -84,24 +90,43 @@ function profileOf(sqlite: DatabaseSync, agent: ScoreAgentRow): AgentProfile {
   })
 }
 
+export interface ScoreAgentRouteDeps {
+  db: ScoreDb
+  ingest: Ingest
+  port: EnginePort
+  clock?: (() => number) | undefined
+  /** Told after an agent is gone, so its engine can let go of what it holds for it. */
+  onRemoved?: ((agentId: string) => void) | undefined
+  /** Asked when a request comes: the server makes it after these routes. */
+  security: () => Pick<SecurityPassword, 'verify'> | undefined
+  /** Which folders an agent may work in, and where a new one is made. */
+  policy: RootPolicy
+  workspaceBase: () => string
+  /** Whether commands can be confined on this computer, by the last test. */
+  localOffer: (network: boolean) => LocalOffer
+}
+
 /** Score agents and their profiles (contract section 23). No turn is run here. */
-export function registerScoreAgentRoutes(
-  app: FastifyInstance,
-  deps: {
-    db: ScoreDb
-    ingest: Ingest
-    port: EnginePort
-    clock?: (() => number) | undefined
-    /** Told after an agent is gone, so its engine can let go of what it holds for it. */
-    onRemoved?: ((agentId: string) => void) | undefined
-  },
-): void {
+export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentRouteDeps): void {
   const { db, ingest, port } = deps
   const clock = deps.clock ?? Date.now
   const now = () => new Date(clock()).toISOString()
   const receipts = requestIdempotency(db, clock)
   const preHandler = [humanGuard(app.pairing), receipts.preHandler]
   const mutation = { preHandler, onSend: receipts.onSend }
+  // Its body can hold the password, a mistyped one too: no receipt may confirm a guess at it.
+  const patchReceipts = requestIdempotency(db, clock, undefined, { secretBody: true })
+  const profileMutation = {
+    preHandler: [humanGuard(app.pairing), patchReceipts.preHandler],
+    onSend: textsOutsideReceipts(
+      patchReceipts.onSend,
+      ({ persona, instructions, ...rest }) => (persona && instructions ? rest : null),
+      (request, body) => ({
+        ...body,
+        ...profileTexts(db.sqlite, Params.parse(request.params).agentId),
+      }),
+    ),
+  }
 
   /** The live Score agent, or the refusal: another engine's agent has no profile here. */
   function scoreAgent(sqlite: DatabaseSync, agentId: string): ScoreAgentRow {
@@ -167,49 +192,76 @@ export function registerScoreAgentRoutes(
     return db.read((sqlite) => profileOf(sqlite, scoreAgent(sqlite, agentId)))
   })
 
-  app.patch(
-    '/api/agents/:agentId/profile',
-    {
-      preHandler,
-      onSend: textsOutsideReceipts(
-        receipts.onSend,
-        ({ persona, instructions, ...rest }) => (persona && instructions ? rest : null),
-        (request, body) => ({
-          ...body,
-          ...profileTexts(db.sqlite, Params.parse(request.params).agentId),
-        }),
-      ),
-    },
-    async (request) => {
-      const { agentId } = Params.parse(request.params)
-      const body = PatchAgentProfileRequestSchema.parse(request.body)
-      const patch = {
-        ...(body.name === undefined ? {} : { name: nameOf(body.name) }),
-        ...(body.role === undefined ? {} : { role: oneLine('role', body.role) }),
-        ...(body.model === undefined ? {} : { model: body.model }),
-        ...(body.effort === undefined ? {} : { effort: body.effort }),
-        ...(body.fallbacks === undefined ? {} : { fallbacks: body.fallbacks }),
-      }
-      const profile = db.tx((sqlite) => {
+  /** Changes the agent in one write. When it now works elsewhere, what waits for the person is closed with it. */
+  async function change(agentId: string, patch: ScoreAgentPatch): Promise<AgentProfile> {
+    let profile: AgentProfile | undefined
+    await ingest.submit({
+      source: 'score-agents',
+      identity: `profile:${randomUUID()}`,
+      apply({ sqlite }) {
         const current = scoreAgent(sqlite, agentId)
-        if ([body.sandbox, body.network, body.workspace].some((value) => value !== undefined))
-          throw toolSettingsLater()
-        assertEffort(body.effort)
-        assertProviders(sqlite, [...(body.model ? [body.model] : []), ...(body.fallbacks ?? [])])
-        if (body.model || body.fallbacks)
-          assertChain([body.model ?? current.model, ...(body.fallbacks ?? current.fallbacks)])
+        assertProviders(sqlite, [...(patch.model ? [patch.model] : []), ...(patch.fallbacks ?? [])])
+        if (patch.model || patch.fallbacks)
+          assertChain([patch.model ?? current.model, ...(patch.fallbacks ?? current.fallbacks)])
+        const next = { ...current, ...patch }
+        const moved = (['sandbox', 'network', 'workspace'] as const).some(
+          (field) => next[field] !== current[field],
+        )
+        if (moved && next.sandbox === 'local') {
+          const offer = deps.localOffer(next.network)
+          if (!offer.ready) throw new HttpError(422, 'sandbox_unavailable', offer.reason)
+        }
         patchScoreAgent(sqlite, agentId, patch, now())
         // A name given through PATCH /api/agents/:id is shown before the profile's; the newest name has to win.
-        if (body.name !== undefined)
+        if (patch.name !== undefined)
           sqlite
             .prepare('UPDATE agent_lifecycle SET display_name = NULL WHERE agent_id = ?')
             .run(agentId)
-        return profileOf(sqlite, getScoreAgent(sqlite, agentId)!)
-      })
-      await publish(agentId)
-      return profile
-    },
-  )
+        profile = profileOf(sqlite, getScoreAgent(sqlite, agentId)!)
+        return moved ? closeAgentApprovals(sqlite, agentId, now()) : []
+      },
+    })
+    await publish(agentId)
+    return profile!
+  }
+
+  app.patch('/api/agents/:agentId/profile', profileMutation, async (request) => {
+    const { agentId } = Params.parse(request.params)
+    const body = PatchAgentProfileRequestSchema.parse(request.body)
+    const patch: ScoreAgentPatch = {
+      ...(body.name === undefined ? {} : { name: nameOf(body.name) }),
+      ...(body.role === undefined ? {} : { role: oneLine('role', body.role) }),
+      ...(body.model === undefined ? {} : { model: body.model }),
+      ...(body.effort === undefined ? {} : { effort: body.effort }),
+      ...(body.fallbacks === undefined ? {} : { fallbacks: body.fallbacks }),
+      ...(body.sandbox === undefined ? {} : { sandbox: body.sandbox }),
+      ...(body.network === undefined ? {} : { network: body.network }),
+      ...(body.workspace === null ? { workspace: null } : {}),
+    }
+    db.read((sqlite) => scoreAgent(sqlite, agentId))
+    assertEffort(body.effort)
+    if (typeof body.workspace === 'string') {
+      const checked = await checkRoot(body.workspace, deps.policy)
+      if (!checked.ok) throw noFolder(checked.reason)
+      patch.workspace = checked.real
+    }
+    // The contract refuses `local` and the network without it.
+    if (body.password !== undefined) {
+      const security = deps.security()
+      if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
+      await security.verify(body.password, sessionKey(request.headers.cookie))
+    }
+    return change(agentId, patch)
+  })
+
+  // "Make a folder": only when the person asks, so an agent has no folder before.
+  app.post('/api/agents/:agentId/profile/workspace', profileMutation, async (request) => {
+    const { agentId } = Params.parse(request.params)
+    z.strictObject({}).parse(request.body ?? {})
+    db.read((sqlite) => scoreAgent(sqlite, agentId))
+    const workspace = await makeAgentWorkspace(deps.workspaceBase(), agentId, deps.policy, 0o700)
+    return change(agentId, { workspace })
+  })
 
   app.put(
     '/api/agents/:agentId/profile/:section',

@@ -7,6 +7,7 @@ import { listProviderRows } from './domain/model-providers.ts'
 import { providerRef } from './domain/model-provider-ref.ts'
 import { createPriceCall } from './domain/prices/cost.ts'
 import { createPriceJob, type PriceJob } from './domain/prices/job.ts'
+import { mcpSecrets } from './domain/mcp-servers/store.ts'
 import { createPriceStore } from './domain/prices/store.ts'
 import { createProviderFor } from './domain/provider-factory.ts'
 import { scoreAgentDetails } from './domain/score-agents/detail.ts'
@@ -17,23 +18,27 @@ import { fakeModeProviders } from './runtimes/score/fake-provider.ts'
 import { runTurn } from './runtimes/score/loop.ts'
 import { createProvider } from './runtimes/score/providers/create.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
+import type { SandboxPrograms } from './start-server-score-sandboxes.ts'
+import { buildScoreTools, type ScoreTools } from './start-server-score-tools.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
 
 /** Score's own runtime as the server holds it: what starts and stops, and what its routes need. */
 export interface ScoreParts {
   engine: ScoreEngine
   keys: ProviderKeys
   provider: ProviderFor
+  tools: Omit<ScoreTools, 'engineTools'>
   /** Undefined in fake mode, which asks nobody for prices. */
   priceJob: PriceJob | undefined
 }
 
-const clock: Clock = {
+const realClock: Clock = {
   now: Date.now,
   sleep: (ms, signal) => wait(ms, undefined, { signal }),
 }
 
 /**
- * Joins the parts of Score's own runtime (RT.R2). It starts nothing: recovery, the price job and every turn come later.
+ * Joins the parts of Score's own runtime (RT.R2, RT.R3). It starts nothing: recovery, the price job and every turn come later.
  * Fake mode never gets `createProvider`, so no request of it can leave this machine (RT-runtime.md 13 #23).
  */
 export function buildScoreParts(deps: {
@@ -44,8 +49,14 @@ export function buildScoreParts(deps: {
   /** Why Score holds all agent work, or null. */
   frozen(this: void): string | null
   onError(this: void, error: unknown): void
+  /** Whose sandboxes these are. Null, or left out: not known, so no command runs. */
+  installationId?: string | null
+  onNote?(this: void, text: string): void
+  /** Tests only: a made-up Docker, computer and time. */
+  programs?: SandboxPrograms
+  clock?: Clock
 }): ScoreParts {
-  const { config, db, ingest, environment, frozen, onError } = deps
+  const { config, db, ingest, environment, frozen, onError, clock = realClock } = deps
   const fake = config.mode === 'fake'
   const sealer = homeSealer(config.home)
   const keys = providerKeys({ sealer: () => sealer, environment })
@@ -57,6 +68,12 @@ export function buildScoreParts(deps: {
     db,
     keys,
     create: fake ? fakeModeProviders() : createProvider,
+  })
+  const { engineTools, ...tools } = buildScoreTools({
+    ...{ fake, db, ingest, clock, onError, home: config.home, policy: rootPolicyFor(config) },
+    ...{ secrets: mcpSecrets(() => sealer), programs: deps.programs },
+    installationId: deps.installationId ?? null,
+    onNote: deps.onNote ?? (() => undefined),
   })
   const prices = createPriceStore(db)
   const labelOf = (id: string) => providerRef(db.sqlite, id)?.label ?? null
@@ -70,7 +87,9 @@ export function buildScoreParts(deps: {
     windowOf: ({ providerId, model }) => prices.windowOf(providerId, model),
     agents: async () => db.read((sqlite) => scoreAgentDetails(sqlite, labelOf)),
     frozen,
+    tools: engineTools,
     onError,
   })
-  return { engine, keys, provider, priceJob: fake ? undefined : createPriceJob({ db, onError }) }
+  const priceJob = fake ? undefined : createPriceJob({ db, onError })
+  return { engine, keys, provider, tools, priceJob }
 }

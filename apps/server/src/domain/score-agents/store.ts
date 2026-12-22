@@ -10,7 +10,7 @@ import { HttpError } from '../../errors.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
 
 // Score's own agents as stored (RT-runtime.md 9): the only SQL on `agent_profiles` and `agent_profile_texts` apart from
-// engines/engine-of.ts. No route changes sandbox, network and workspace yet (RT.R3-15).
+// engines/engine-of.ts.
 
 export interface ScoreAgentRow {
   id: string

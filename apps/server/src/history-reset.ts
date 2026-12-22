@@ -336,6 +336,15 @@ export function resetDatabaseHistory(
            WHERE phase IN ('guardian_evaluating', 'escalated', 'human_pending')`,
         )
         .run(nowIso, nowIso)
+    // What a retired run asked the person: nobody is there to read the answer.
+    if (has('agent_questions'))
+      sqlite
+        .prepare(
+          `UPDATE agent_questions SET status = 'withdrawn', answer = NULL, answered_at = ?, updated_at = ?,
+             delivery = CASE WHEN delivery = 'delivering' THEN 'failed' ELSE delivery END
+           WHERE status = 'pending'`,
+        )
+        .run(nowIso, nowIso)
     if (has('runs')) {
       sqlite
         .prepare(

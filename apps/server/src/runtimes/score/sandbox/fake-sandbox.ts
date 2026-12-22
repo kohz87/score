@@ -1,0 +1,145 @@
+import { createHash } from 'node:crypto'
+import type { FileAnswer, FileRequest } from '../tools/file-request-types.ts'
+import { answerWord } from '../tools/file-request.ts'
+import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import type { Clock } from '../types.ts'
+import type { DockerSandbox } from './docker-run.ts'
+
+// The sandbox of fake mode: a few files in memory for each workspace and answers for a few commands. It starts no process,
+// opens no file and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23).
+
+const START: Readonly<Record<string, string>> = {
+  'README.md': '# Example\n\nA made-up workspace.\n',
+  'build/output.txt': 'Made by an earlier build.\n',
+}
+const NOTHING = Buffer.alloc(0)
+const HITS = 100
+const hashOf = (text: string) => createHash('sha256').update(text).digest('hex')
+
+type Files = Map<string, string>
+
+function answerFor(files: Files, request: FileRequest): FileAnswer {
+  if (request.op === 'search') {
+    const inside = (path: string) =>
+      request.path === '' || path === request.path || path.startsWith(`${request.path}/`)
+    const hits = [...files].flatMap(([path, text]) =>
+      inside(path)
+        ? text
+            .split('\n')
+            .flatMap((line, n) =>
+              line.includes(request.pattern) ? [{ path, line: n + 1, text: line }] : [],
+            )
+        : [],
+    )
+    return { ok: true, op: 'search', hits: hits.slice(0, HITS), more: hits.length > HITS }
+  }
+  const { path } = request
+  const text = files.get(path)
+  if (request.op === 'stat')
+    return {
+      ok: true,
+      op: 'stat',
+      file: text === undefined ? null : { bytes: Buffer.byteLength(text), hash: hashOf(text) },
+    }
+  if (request.op === 'write') {
+    if ((text === undefined ? null : hashOf(text)) !== request.expect)
+      return { ok: false, code: 'changed' }
+    files.set(path, request.text)
+    const bytes = Buffer.byteLength(request.text)
+    return { ok: true, op: 'write', bytes, hash: hashOf(request.text) }
+  }
+  if (text === undefined) return { ok: false, code: 'not_found' }
+  const lines = text.split(/(?<=\n)/)
+  const kept = lines.slice(request.offset - 1, request.offset - 1 + request.limit)
+  return {
+    ok: true,
+    op: 'read',
+    firstLine: request.offset,
+    lastLine: request.offset + kept.length - 1,
+    bytes: Buffer.byteLength(text),
+    hash: hashOf(text),
+    content: Buffer.from(kept.join('')),
+  }
+}
+
+/** As the program of `file-script.ts` writes it. */
+function written(answer: FileAnswer, word: string): Buffer {
+  if (!answer.ok || answer.op !== 'read') return Buffer.from(`${word} ${JSON.stringify(answer)}\n`)
+  const { content, ...head } = answer
+  const line = `${word} ${JSON.stringify({ ...head, length: content.length })}\n`
+  return Buffer.concat([Buffer.from(line), content])
+}
+
+const top = (files: Files) => [...new Set([...files.keys()].map((path) => path.split('/')[0]!))]
+
+function runCommand(files: Files, command: string): { code: number; text: string } {
+  const [name, ...words] = command.trim().split(/\s+/)
+  const target = words.at(-1) ?? ''
+  if (command === 'ls') return { code: 0, text: `${top(files).sort().join('\n')}\n` }
+  if (name === 'echo') return { code: 0, text: `${words.join(' ')}\n` }
+  if (name === 'cat') {
+    const text = files.get(target)
+    return text === undefined
+      ? { code: 1, text: `cat: ${target}: No such file or directory\n` }
+      : { code: 0, text }
+  }
+  if (name === 'rm') {
+    const gone = [...files.keys()].filter((path) => `${path}/`.startsWith(`${target}/`))
+    for (const path of gone) files.delete(path)
+    return { code: 0, text: `Removed ${gone.length} file(s) of ${target}.\n` }
+  }
+  return { code: 127, text: `sh: 1: ${name}: not found (this sandbox is made up)\n` }
+}
+
+export function createFakeSandbox(clock: Clock): DockerSandbox {
+  const workspaces = new Map<string, Files>()
+  const live = new Set<{ runId: string; stop: AbortController; over: Promise<unknown> }>()
+  const filesOf = (folder: string): Files => {
+    const files = workspaces.get(folder) ?? new Map(Object.entries(START))
+    workspaces.set(folder, files)
+    return files
+  }
+  const work = async (request: SandboxRequest, signal: AbortSignal): Promise<SandboxEnd> => {
+    const { place, program, requestId, timeoutMs } = request
+    const cut = { out: NOTHING, err: NOTHING, cut: true } as const
+    if (signal.aborted) return { kind: 'stopped', ...cut }
+    const files = filesOf(place.folder)
+    const exited = (code: number, out: Buffer): SandboxEnd => ({
+      ...{ kind: 'exited', code, out, err: NOTHING, cut: false },
+    })
+    if (program.kind === 'files')
+      return exited(0, written(answerFor(files, program.request), answerWord(requestId)))
+    const sleep = /^sleep (\d{1,6})$/.exec(program.command.trim())
+    if (sleep) {
+      const ms = Number(sleep[1]) * 1000
+      try {
+        await clock.sleep(Math.min(ms, timeoutMs), signal)
+      } catch {
+        return { kind: 'stopped', ...cut }
+      }
+      return ms > timeoutMs ? { kind: 'timeout', ...cut } : exited(0, NOTHING)
+    }
+    const { code, text } = runCommand(files, program.command)
+    return exited(code, Buffer.from(text))
+  }
+  return {
+    async run(request) {
+      const stop = new AbortController()
+      const working = work(request, AbortSignal.any([request.signal, stop.signal]))
+      const entry = { runId: request.runId, stop, over: working }
+      live.add(entry)
+      try {
+        return await working
+      } finally {
+        live.delete(entry)
+      }
+    },
+    async stop(runId) {
+      const running = [...live].filter((entry) => entry.runId === runId)
+      for (const entry of running) entry.stop.abort()
+      await Promise.allSettled(running.map((entry) => entry.over))
+      return 'stopped'
+    },
+    close: () => undefined,
+  }
+}
