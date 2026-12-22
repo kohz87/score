@@ -1562,7 +1562,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   (`review_requested` → the next `completed`/`changes_requested` by event id), attributed to the implementer named on the
   request, not the task's current assignee, minus time already working or waiting on you. An hour of active run with a human
   approval open the whole hour counts as working only. Spend = Hermes session costs (actual, else estimated);
-  null when unknown. `totals.spendUsd` is null when any agent's spend is unknown (never a partial sum).
+  null when unknown. `totals.spendUsd` is the known sum; `totals.spendUnknownRuns` beside it says how many runs have no amount.
   **Coding agents (7.2).** Their spend is the sum of their own runs' `costUsd` in the range: Claude Code reports a cost that is an
   API-price equivalent, so the row says `spendBasis: 'estimated'` (and `totals.spendEstimated`); Codex reports tokens only, so its row
   is `spendUsd: null`, `spendBasis: 'unknown'`, and it is listed in `totals.spendExcluded` and left out of the total (not counted as 0).

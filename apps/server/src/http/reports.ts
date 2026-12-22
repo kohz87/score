@@ -15,10 +15,11 @@ import { computeTrend, trendWindow } from '../domain/reports-trend.ts'
 import { computeJourney, readAgentNotes, readTaskTitles } from '../domain/journey.ts'
 import { reportsToCsv } from '../domain/reports-csv.ts'
 import { speedByAgent } from '../domain/run-speed.ts'
-import { codingSpendInWindow } from '../domain/coding-spend.ts'
+import { mergeSpend, runSpendInWindow } from '../domain/run-spend.ts'
 import { profileSpendInWindow, recordSessionCosts } from '../domain/spend.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
+import { isHermesRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { listCodingAgents } from '../runtimes/coding/store.ts'
 
@@ -90,26 +91,25 @@ export function registerReportRoutes(
         })
       }
     }
-    // Coding agents (PLAN 7.2): spend from their own runs, marked estimated or unknown. An unknown one is left out
-    // of the total (never counted as zero) and listed in `spendExcluded`.
-    const coding = db
-      ? db.read((sqlite) => codingSpendInWindow(sqlite, window.from, window.to))
-      : []
-    // Coding agents are not in Hermes's facts: one without runs spent nothing (an unknown would blank the whole total).
-    const codingAgents = db ? db.read((sqlite) => listCodingAgents(sqlite, true)) : []
-    const codingIds = codingAgents.map((agent) => agent.id)
-    for (const id of codingIds) facts.spendUsd[id] ??= 0
-    for (const item of coding) facts.spendUsd[item.agentId] = item.costUsd ?? 0
-    // The Hermes spend trend knows Hermes agents only.
-    const hermesIds = agentIds.filter((id) => !codingIds.includes(id))
+    // A removed coding agent leaves the numbers (its runs stay in its rooms and history).
+    const removed = new Set(
+      (db ? db.read((sqlite) => listCodingAgents(sqlite, true)) : [])
+        .filter((agent) => agent.removedAt !== null)
+        .map((agent) => agent.id),
+    )
+    // Hermes's own agents: they alone have a spend trend, and one Hermes says nothing about is unknown, not $0.
+    const hermesIds = db
+      ? db.read((sqlite) => agentIds.filter((id) => isHermesRuntime(runtimeOfAgent(sqlite, id))))
+      : agentIds
+    const spendUsd = mergeSpend(
+      { ...Object.fromEntries(hermesIds.map((id) => [id, null])), ...facts.spendUsd },
+      db ? db.read((sqlite) => runSpendInWindow(sqlite, window.from, window.to)) : [],
+      [...agentIds, ...removed],
+    )
     const own: ReturnType<typeof readReportRows> = db
       ? db.read((sqlite) => readReportRows(sqlite, window.from, window.to))
       : { runs: [], approvals: [] }
     const seeded = (await port.reportHistoryRows?.(now, agentIds)) ?? { runs: [], approvals: [] }
-    // A removed coding agent leaves the numbers (its runs stay in its rooms and history).
-    const removed = new Set(
-      codingAgents.filter((agent) => agent.removedAt !== null).map((agent) => agent.id),
-    )
     const rows = {
       runs: [...own.runs, ...seeded.runs].filter((run) => !removed.has(run.agentId)),
       approvals: [...own.approvals, ...seeded.approvals],
@@ -157,25 +157,12 @@ export function registerReportRoutes(
       now,
       ...(tz ? { tz } : {}),
       agentIds,
-      facts,
+      facts: { ...facts, spendUsd },
       ...rows,
       ...(own.attempts ? { attempts: own.attempts } : {}),
     })
-    const codingById = new Map(coding.map((item) => [item.agentId, item]))
-    const excluded = coding.filter((item) => item.costUsd === null).map((item) => item.agentId)
     const report = ReportsSchema.parse({
       ...computed,
-      totals: {
-        ...computed.totals,
-        ...(coding.some((item) => item.costUsd !== null) ? { spendEstimated: true } : {}),
-        ...(excluded.length ? { spendExcluded: excluded } : {}),
-      },
-      byAgent: computed.byAgent.map((row) => {
-        const item = codingById.get(row.agentId)
-        return item
-          ? { ...row, spendUsd: item.costUsd, spendBasis: item.basis, runtime: item.runtime }
-          : row
-      }),
       trend: trendRows,
       speedByAgent: db
         ? db

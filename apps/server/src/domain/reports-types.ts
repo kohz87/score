@@ -1,4 +1,5 @@
 import type { ReportRange } from '@score/contract'
+import type { AgentSpend } from './run-spend.ts'
 
 /** One kanban task as Hermes recorded it (times in epoch ms). */
 export interface KanbanTaskFact {
@@ -19,7 +20,7 @@ export interface KanbanTaskFact {
 /** What Hermes knows that Score's own tables do not (read-only, through the adapter). */
 export interface ReportFacts {
   tasks: KanbanTaskFact[]
-  /** Spend per agent in the window; null when that agent's cost data is unavailable. */
+  /** Hermes's spend per agent in the window; null when that agent's cost data is unavailable. */
   spendUsd: Record<string, number | null>
   /** Prompt-token counts per agent in the window; null/absent = Hermes gives no cache tokens (shown as "—"). */
   cache?: Record<string, CacheTokens | null>
@@ -83,5 +84,6 @@ export interface ReportInput {
   /** Present only with Kanban attempts enabled; absent leaves the report exactly as before. */
   attempts?: ReportAttempt[]
   approvals: ReportApproval[]
-  facts: ReportFacts
+  /** `spendUsd` is the merged spend of every engine (`mergeSpend`); an agent missing from it is unknown, not $0. */
+  facts: Omit<ReportFacts, 'spendUsd'> & { spendUsd: Record<string, AgentSpend> }
 }

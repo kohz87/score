@@ -15,6 +15,7 @@ import {
 } from './reports-metrics.ts'
 import { dayKey, localTimeZone, reportWindow } from './reports-time.ts'
 import type { KanbanTaskFact, ReportApproval, ReportInput, ReportRun } from './reports-types.ts'
+import { UNKNOWN_SPEND } from './run-spend.ts'
 
 /** [start, end] of a run, or of each observed stretch of an attempt (an open one runs to now). */
 function stretchesOf(
@@ -157,13 +158,17 @@ export function computeReports(input: ReportInput): Reports {
   const byAgent = agentIds.map((agentId) => {
     const mine = finished.filter((task) => task.assignee === agentId)
     const mineReviewed = mine.filter(reviewed)
+    const spend = input.facts.spendUsd[agentId] ?? UNKNOWN_SPEND
     return {
       agentId,
       finished: mine.length,
       runs: runs.filter((run) => run.agentId === agentId).length,
       medianSec: median(mine.map(seconds)),
       firstPassRate: rate(mineReviewed.filter(passedFirst).length, mineReviewed.length),
-      spendUsd: money(input.facts.spendUsd[agentId] ?? null),
+      spendUsd: spend.basis === 'unknown' ? null : money(spend.knownUsd),
+      ...(spend.unknownRuns > 0 ? { spendUnknownRuns: spend.unknownRuns } : {}),
+      // Hermes's own spend has no basis on the wire (absent = reported).
+      ...(spend.runtime ? { spendBasis: spend.basis, runtime: spend.runtime } : {}),
       cacheHitRate: cacheHitRate(input.facts.cache?.[agentId]),
     }
   })
@@ -187,16 +192,19 @@ export function computeReports(input: ReportInput): Reports {
         ? `You denied ${denied} of ${asked.length} requests; consider tightening what those agents may try.`
         : null
 
+  const spendUnknownRuns = byAgent.reduce((total, row) => total + (row.spendUnknownRuns ?? 0), 0)
+  const spendExcluded = byAgent.filter((row) => row.spendBasis === 'unknown')
   const doneReviewed = finished.filter(reviewed)
   const totals = {
     tasksFinished: finished.length,
     runs: runs.length,
     firstPassRate: rate(doneReviewed.filter(passedFirst).length, doneReviewed.length),
     medianTaskSec: median(finished.map(seconds)),
-    // One unknown component makes the total unknown: a sum of the known ones would pass as complete.
-    spendUsd: agentIds.some((agentId) => (input.facts.spendUsd[agentId] ?? null) === null)
-      ? null
-      : money(sum(agentIds.map((agentId) => input.facts.spendUsd[agentId] ?? null))),
+    // The sum of the rows; `spendUnknownRuns` beside it says how much is missing, so it never passes as complete.
+    spendUsd: money(sum(byAgent.map((row) => row.spendUsd))),
+    ...(spendUnknownRuns > 0 ? { spendUnknownRuns } : {}),
+    ...(byAgent.some((row) => row.spendBasis === 'estimated') ? { spendEstimated: true } : {}),
+    ...(spendExcluded.length ? { spendExcluded: spendExcluded.map((row) => row.agentId) } : {}),
     cacheHitRate: cacheHitRate({
       read: knownCache.reduce((total, tokens) => total + tokens.read, 0),
       total: knownCache.reduce((total, tokens) => total + tokens.total, 0),

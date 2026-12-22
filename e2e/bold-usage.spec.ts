@@ -123,7 +123,9 @@ test('Download CSV delivers the rows of the chosen range', async ({ page }) => {
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/^score-report-30d-\d{4}-\d{2}-\d{2}\.csv$/)
   const csv = (await readFile((await download.path())!, 'utf8')).trimEnd().split('\r\n')
-  expect(csv[0]).toBe('Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD)')
+  expect(csv[0]).toBe(
+    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost',
+  )
   expect(csv.length).toBeGreaterThan(1)
   const names = csv.slice(1).map((line) => line.split(',')[0])
   expect(names).toContain('builder')

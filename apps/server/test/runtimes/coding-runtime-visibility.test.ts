@@ -27,7 +27,7 @@ test('Reports: Claude Code spend is estimated, Codex without a cost is unknown a
     report.byAgent.map((row: { agentId: string }) => [row.agentId, row]),
   )
   expect(byAgent.coder).toMatchObject({
-    spendUsd: 0.01,
+    spendUsd: 0.0123,
     spendBasis: 'estimated',
     runtime: 'claude-code',
     runs: 1,
@@ -40,6 +40,9 @@ test('Reports: Claude Code spend is estimated, Codex without a cost is unknown a
   })
   expect(report.totals.spendEstimated).toBe(true)
   expect(report.totals.spendExcluded).toEqual(['cx'])
+  expect(byAgent.cx.spendUnknownRuns).toBe(1)
+  expect(byAgent.coder).not.toHaveProperty('spendUnknownRuns')
+  expect(report.totals.spendUnknownRuns).toBe(1)
 })
 
 test('Now sees the coding agent’s runs with their runtime', async () => {
