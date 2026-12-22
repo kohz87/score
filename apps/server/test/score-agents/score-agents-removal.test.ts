@@ -19,10 +19,11 @@ scoreAgentsSuite()
 const AT = '2026-12-22T00:00:00.000Z'
 const accessRows = () => world.env.db.sqlite.prepare('SELECT agent_id FROM mcp_access').all()
 
-test('removing an agent takes its MCP access and team room place, and tells open browsers', async () => {
+test('removing a Score agent takes its MCP access and tells open browsers; it never had a team room place', async () => {
   await makeTeamRoom()
   await made()
-  expect(teamMembers()).toEqual(expect.arrayContaining(['lead', 'writer']))
+  expect(teamMembers()).toContain('lead')
+  expect(teamMembers()).not.toContain('writer')
   const token = await world.request('POST', '/api/agents/writer/mcp/token')
   expect(token.statusCode, token.body).toBe(200)
   const access = new McpAccessStore(world.env.db)

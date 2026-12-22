@@ -72,7 +72,10 @@ test('in any order of reading, removing and writing, a removed agent stays out a
           const live = !removed.has(kind)
           expect(readAgent(sqlite, id(kind)) !== null, `${kind} stored`).toBe(live)
           expect(names.includes(id(kind)), `${kind} named`).toBe(live)
-          expect(teamMembers().includes(id(kind)), `${kind} in the team room`).toBe(live)
+          // A Score agent works in its Direct chat only (RT.R2-9), so it never has a place in the team room.
+          expect(teamMembers().includes(id(kind)), `${kind} in the team room`).toBe(
+            live && kind === 'codex',
+          )
           // Open browsers heard of the removal last.
           if (!live) expect(eventsOf(id(kind))).toHaveLength(removed.get(kind)!)
         }
