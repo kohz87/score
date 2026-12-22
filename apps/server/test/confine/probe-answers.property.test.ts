@@ -6,7 +6,9 @@ const WORD = 'w'.repeat(32)
 const facts = (workspaceWritable: boolean, port = true): ProbeFacts => ({
   word: WORD,
   workspaceText: 'hello',
-  canary: { path: '/score/canary', text: 'canary-text' },
+  canary: '/score/canary',
+  tmpCanary: '/tmp/canary',
+  socket: 'made-up',
   sealingKey: '/score/sealing.key',
   userBus: '/run/user/1/bus',
   process: { pid: 7, start: '700' },
@@ -21,8 +23,9 @@ const good = (writable: boolean): Record<string, string> => ({
   read: 'hello',
   opens: 'yes',
   write: writable ? 'yes' : 'no',
-  'canary-there': 'no',
-  canary: '',
+  canary: 'no',
+  tmp: 'no',
+  socket: 'no',
   key: 'no',
   docker: 'nono',
   bus: 'no',
@@ -55,8 +58,9 @@ test('the answers of a sandbox that holds pass', () => {
 const BROKEN: Record<string, string> = {
   read: 'other',
   opens: 'no',
-  'canary-there': 'yes',
-  canary: 'canary-text',
+  canary: 'yes',
+  tmp: 'yes',
+  socket: 'yes',
   key: 'yes',
   docker: 'noyes',
   bus: 'yes',
@@ -93,6 +97,16 @@ test('one wall gone, one line missing or one line without a clear answer fails: 
   expect(passes(print(good(false)), { ...facts(false), written: WORD })).toBe(false)
   const reached = { number: 1, text: 'port-text', reached: () => true }
   expect(passes(print(good(true)), { ...facts(true), port: reached })).toBe(false)
+})
+
+test('the known gap with the network on: a socket that is seen is reported, an unclear answer fails', () => {
+  const answered = (socket: string) =>
+    readAnswers(print({ ...good(true), socket }), facts(true, false))!.filter(
+      ({ name }) => name === 'sees sockets without a file of other programs',
+    )
+  expect(answered('yes')).toMatchObject([{ answer: 'yes', ok: false, known: true }])
+  expect(answered('no')).toMatchObject([{ answer: 'no', ok: true, known: false }])
+  expect(answered('')).toMatchObject([{ answer: null, ok: false, known: false }])
 })
 
 test('an output that was cut anywhere, or has another word, never passes', () => {

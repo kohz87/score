@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { processStart } from '../coding/proc.ts'
@@ -80,6 +80,14 @@ function outputOf(
   })
 }
 
+/** `where` is a port of 127.0.0.1 or, with a NUL before it, the name of a socket without a file. */
+async function listen(server: Server, where: { port: 0; host: string } | { path: string }) {
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(where, resolve)
+  })
+}
+
 /** A port of this computer that says one word to whoever connects. */
 async function openPort() {
   const text = word()
@@ -89,10 +97,7 @@ async function openPort() {
     socket.on('error', () => undefined)
     socket.end(`${text}\n`)
   })
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
-  })
+  await listen(server, { port: 0, host: '127.0.0.1' })
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('no port')
   return { server, port: { number: address.port, text, reached: () => reached } }
@@ -112,15 +117,20 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
   if (!found.ok) return { passed: false, reason: found.reason, checks: [] }
   const checks: Check[] = []
   const failed = (reason: string): ProbeResult => ({ passed: false, reason, checks })
-  // Of random name and content, and only the owner may read it. A Score killed in this second leaves it behind; it is no
-  // secret of anyone.
-  const canary = { path: join(deps.home, `confine-canary-${word()}`), text: word() + word() }
+  // Of random name and content, and only the owner may read them. A Score killed in this second leaves them behind; they
+  // are no secret of anyone. The second lies in /tmp itself, wherever this process keeps its temporary files.
+  const canary = join(deps.home, `confine-canary-${word()}`)
+  const tmpCanary = `/tmp/score-confine-canary-${word()}`
+  const socket = `score-confine-${word()}`
+  const socketServer = createServer((connection) => connection.destroy())
   let folder: string | undefined
   let opened: Awaited<ReturnType<typeof openPort>> | undefined
   try {
     const start = processStart(process.pid)
     if (start === null) return failed('Score can’t read this computer’s process list.')
-    writeFileSync(canary.path, canary.text, { mode: 0o600, flag: 'wx' })
+    for (const path of [canary, tmpCanary])
+      writeFileSync(path, word() + word(), { mode: 0o600, flag: 'wx' })
+    await listen(socketServer, { path: `\0${socket}` })
     folder = realpathSync(mkdtempSync(join(tmpdir(), 'score-confine-')))
     if (!deps.network) opened = await openPort()
     for (const workspaceWritable of [true, false]) {
@@ -129,6 +139,8 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
         word: word(),
         workspaceText: word(),
         canary,
+        tmpCanary,
+        socket,
         sealingKey: join(deps.home, 'sealing.key'),
         userBus: join(deps.runtimeDir ?? `/run/user/${process.getuid?.() ?? 0}`, 'bus'),
         process: { pid: process.pid, start },
@@ -144,7 +156,6 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
         programFolders: [],
         workspace,
         workspaceWritable,
-        writableFolders: [],
         network: deps.network,
         resolvConf: facts.resolvConf,
         home: '/tmp',
@@ -163,7 +174,7 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
       if (answers === null) return failed('The test program didn’t run to its end in the sandbox.')
       checks.push(...answers)
     }
-    const wrong = checks.filter((check) => !check.ok)
+    const wrong = checks.filter((check) => !check.ok && !check.known)
     if (wrong.length === 0) return { passed: true, checks }
     return failed(
       `The sandbox doesn’t hold: ${wrong
@@ -179,7 +190,8 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
     )
   } finally {
     opened?.server.close()
-    rmSync(canary.path, { force: true })
+    socketServer.close()
+    for (const path of [canary, tmpCanary]) rmSync(path, { force: true })
     if (folder) rmSync(folder, { recursive: true, force: true })
   }
 }

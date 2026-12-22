@@ -135,6 +135,59 @@ test('silence: before the reply, before its first byte, and between two pieces; 
   expect(await run(reply(paced([[0, 1]], true)))).toEqual(['timeout', true])
 })
 
+test('totalMs ends a reply that never falls silent; without it only silence does (NEW)', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.integer({ min: 1, max: 299 }), { minLength: 1, maxLength: 9 }),
+      // Never right at the end of the reply: which of two timers of one moment comes first says nothing.
+      fc.integer({ min: 1, max: 2700 }),
+      async (waits, limit) => {
+        const length = waits.reduce((sum, ms) => sum + ms, 0)
+        fc.pre(limit !== length)
+        const answer = async (totalMs: number | null | undefined) => {
+          let signal: AbortSignal | null | undefined
+          const base: typeof fetch = async (_, init) => {
+            signal = init?.signal
+            return new Response(paced(waits.map((ms) => [ms, 1])))
+          }
+          const go = guardedFetch({ ...RULE, ...(totalMs !== undefined && { totalMs }) }, base)
+          const code = codeOf((async () => (await go(URL_OK)).text())())
+          await vi.advanceTimersByTimeAsync(5000)
+          return [await code, signal?.aborted]
+        }
+        expect(await answer(limit)).toEqual(length > limit ? ['timeout', true] : ['ok', false])
+        expect(await answer(null)).toEqual(['ok', false])
+        expect(await answer(undefined)).toEqual(['ok', false])
+        // No timer is left behind.
+        expect(vi.getTimerCount()).toBe(0)
+      },
+    ),
+    { numRuns: 60 },
+  )
+})
+
+test('totalMs counts from the request, and no way out leaves its timer behind (NEW)', async () => {
+  const total = { ...RULE, totalMs: 500 }
+  const never: typeof fetch = () => new Promise(() => {})
+  const late = codeOf(guardedFetch(total, never)(URL_OK))
+  await vi.advanceTimersByTimeAsync(500)
+  expect(await late).toBe('timeout')
+
+  const open: typeof fetch = async () => new Response(paced([[0, 1]], true))
+  await (await guardedFetch(total, open)(URL_OK)).body!.cancel()
+  await guardedFetch(total, async () => new Response(null))(URL_OK)
+  await codeOf(guardedFetch(total, async () => new Response(null, { status: 302 }))(URL_OK))
+  await codeOf(guardedFetch(total, () => Promise.reject(new Error('x')))(URL_OK))
+  const big: typeof fetch = async () => new Response(bytes(11))
+  expect(await codeOf((await guardedFetch(total, big)(URL_OK)).text())).toBe('too_large')
+  const stop = new AbortController()
+  const stopped = codeOf(guardedFetch(total, never)(URL_OK, { signal: stop.signal }))
+  stop.abort('stop')
+  expect(await stopped).toBe('stop')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
 test('a slow reader is not a silent provider', async () => {
   const two = new ReadableStream<Uint8Array>({
     start(controller) {

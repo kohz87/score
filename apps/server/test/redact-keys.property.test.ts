@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
@@ -46,6 +46,8 @@ describe('text without a key stays byte for byte (13 #31)', () => {
     )
       .split('\n')
       .filter((path) => /\.(?:ts|tsx|css|mjs|py|sh|md)$|scripts\/score$/.test(path))
+      // Deleted and not committed yet: git still lists it.
+      .filter((path) => existsSync(join(root, path)))
     expect(files.length).toBeGreaterThan(1000)
     const changed = files.filter((path) => {
       const text = readFileSync(join(root, path), 'utf8')
@@ -65,6 +67,30 @@ describe('text without a key stays byte for byte (13 #31)', () => {
   ])('%s', (text) => {
     expect(redactKeys(text)).toBe(text)
   })
+})
+
+test('an id after a word that ends in "sk" stays: a UUID, or hex digits only (NEW)', () => {
+  const hex = (length: number) =>
+    fc.string({
+      unit: fc.constantFrom(...'0123456789abcdef'),
+      minLength: length,
+      maxLength: length,
+    })
+  fc.assert(
+    fc.property(
+      fc.constantFrom('task', 'disk', 'RISK', 'my-desk', 'a/mask'),
+      fc.oneof(fc.uuid(), hex(32), hex(40), hex(64)),
+      fc.boolean(),
+      fc.constantFrom('', '.log', '/', ' done', '"'),
+      (word, id, upper, after) => {
+        const text = `${word}-${upper ? id.toUpperCase() : id}${after}`
+        expect(redactKeys(text)).toBe(text)
+        // With no letter before it, it is a key as before (words of letters only aside).
+        if (/\d/.test(id)) expect(redactKeys(`"sk-${id}"`)).toBe('"[redacted]"')
+      },
+    ),
+    { numRuns: 200 },
+  )
 })
 
 describe('a key is gone wherever it is planted', () => {
@@ -107,18 +133,39 @@ describe('a key is gone wherever it is planted', () => {
         fc.constantFrom(...forms),
         fc.constantFrom('', 'RSA ', 'EC ', 'OPENSSH ', 'ENCRYPTED '),
         fc.boolean(),
-        (lines, form, kind, closed) => {
+        // How many times the text was put into JSON, one inside the other.
+        fc.nat({ max: 3 }),
+        (lines, form, kind, closed, wrapped) => {
           const all = [
             pemMarker('BEGIN', kind),
             ...lines,
             ...(closed ? [pemMarker('END', kind)] : []),
           ]
-          const safe = redactKeys(`before\n${form(all)}`)
+          let text = `before\n${form(all)}`
+          for (let i = 0; i < wrapped; i++) text = JSON.stringify(text)
+          const safe = redactKeys(text)
           expect(lines.some((line) => holds(safe, line.replace('==', '')))).toBe(false)
-          expect(safe.startsWith('before\n')).toBe(true)
+          expect(safe.startsWith(text.slice(0, text.indexOf('-----')).replace(/\W+$/, ''))).toBe(
+            true,
+          )
         },
       ),
-      { numRuns: 300 },
+      { numRuns: 600 },
+    )
+  })
+
+  test('a key file inside JSON inside JSON is gone, and the rest of the JSON stays (NEW)', () => {
+    fc.assert(
+      fc.property(keyLines, fc.integer({ min: 1, max: 4 }), (lines, depth) => {
+        const wrap = (key: string) => {
+          let text = key
+          for (let i = 0; i < depth; i++) text = JSON.stringify({ private_key: text, id: 'x' })
+          return text
+        }
+        const pem = [pemMarker('BEGIN'), ...lines, pemMarker('END')].join('\n')
+        expect(redactKeys(wrap(pem)) === wrap('[redacted]')).toBe(true)
+      }),
+      { numRuns: 100 },
     )
   })
 
@@ -150,6 +197,8 @@ describe('a key is gone wherever it is planted', () => {
       `${pemMarker('BEGIN')}${'1:'.repeat(100_000)}`,
       `sk-${'a-'.repeat(100_000)}`,
       `${'A'.repeat(63)}\n`.repeat(4000),
+      `${pemMarker('BEGIN')}${'\\'.repeat(200_000)}`,
+      `${pemMarker('BEGIN')}\\\\`.repeat(4000),
     ]
     const started = performance.now()
     for (const text of near) redactKeys(text)

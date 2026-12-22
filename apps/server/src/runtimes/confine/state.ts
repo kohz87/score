@@ -3,11 +3,6 @@ import { probeConfinement, type ProbeDeps, type ProbeResult } from './probe.ts'
 export interface ConfinementState {
   networkOff: ProbeResult
   networkOn: ProbeResult
-  /**
-   * Whether Codex runs in the sandbox. RT.R2-11 part B sets it, once the owner's three checks have passed
-   * (`scripts/codex-confinement-checks.mjs`). Until then Codex runs as before and the key screen names it.
-   */
-  codexConfined: boolean
 }
 
 const waiting: ProbeResult = {
@@ -15,11 +10,7 @@ const waiting: ProbeResult = {
   reason: 'The sandbox hasn’t been tested yet.',
   checks: [],
 }
-const untested = (): ConfinementState => ({
-  networkOff: waiting,
-  networkOn: waiting,
-  codexConfined: false,
-})
+const untested = (): ConfinementState => ({ networkOff: waiting, networkOn: waiting })
 
 let state = untested()
 let latest = 0

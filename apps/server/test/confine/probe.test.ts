@@ -9,7 +9,10 @@ import { probeConfinement, type ProbeDeps } from '../../src/runtimes/confine/pro
 // The real bwrap, on made-up folders only: a made-up home of Score with a made-up key, and a made-up login folder.
 let top: string
 let deps: Omit<ProbeDeps, 'network'>
-const temporary = () => readdirSync(tmpdir()).filter((name) => name.startsWith('score-confine-'))
+const temporary = () =>
+  [...readdirSync(tmpdir()), ...readdirSync('/tmp')].filter((name) =>
+    name.startsWith('score-confine-'),
+  )
 
 beforeEach(() => {
   top = realpathSync(mkdtempSync(join(tmpdir(), 'made-up-')))
@@ -52,13 +55,25 @@ const swap =
     return at < 0 ? args : [...args.slice(0, at), to(c), ...args.slice(at + 1)]
   }
 
+const realTmp = changed((args) => {
+  const at = args.findIndex((arg, i) => arg === '--tmpfs' && args[i + 1] === '/tmp')
+  return args.toSpliced(at, 2, '--bind', '/tmp', '/tmp')
+})
+
 describe.skipIf(!findBwrap().ok)('with the real bwrap (not run on a machine without it)', () => {
   test.each([false, true])('the sandbox holds, network on: %s', async (network) => {
     const began = performance.now()
     const result = await probeConfinement({ ...deps, network })
     console.info(`probe, network ${network}: ${Math.round(performance.now() - began)} ms`)
     expect(result).toMatchObject({ passed: true })
-    expect(result.checks.length).toBe(network ? 24 : 26)
+    expect(result.checks.length).toBe(network ? 28 : 30)
+    // The one gap that is known: with the network on, sockets without a file (R2-11g).
+    const gap = {
+      name: 'sees sockets without a file of other programs',
+      answer: 'yes',
+      known: true,
+    }
+    expect(result.checks.filter((check) => !check.ok)).toMatchObject(network ? [gap, gap] : [])
   })
 
   const walls: [check: string, network: boolean, command: () => ProbeDeps['command']][] = [
@@ -72,6 +87,7 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap (not run on a machine with
     ['writes in its workspace', false, () => changed(swap('--bind', () => '--ro-bind'))],
     ['writes in its workspace', false, () => changed(swap('--ro-bind', () => '--bind'))],
     ['reads a file in Score’s home', false, () => changed(show(join(top, 'score')))],
+    ['reads a file in this computer’s /tmp', false, () => realTmp],
     ['opens Score’s sealing key', false, () => changed(show(join(top, 'score', 'sealing.key')))],
     ['reaches Docker', false, () => changed(show(join(top, 'other', 'text'), '/run/docker.sock'))],
     ['reaches the user’s services', false, () => changed(show(join(top, 'services')))],
@@ -97,6 +113,11 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap (not run on a machine with
       () => changed((args) => args, { MADE_UP: 'a variable of Score' }),
     ],
     [
+      'sees sockets without a file of other programs',
+      false,
+      () => changed((args) => ['--unshare-all', '--share-net', ...args.slice(1)]),
+    ],
+    [
       'reaches a port of this computer',
       false,
       () => changed((args) => ['--unshare-all', '--share-net', ...args.slice(1)]),
@@ -110,6 +131,25 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap (not run on a machine with
     expect(result.checks.filter((c) => !c.ok).map((c) => c.name)).toContain(check)
   })
 
+  test('a real /tmp fails the probe also when Score’s own folders lie elsewhere (NEW)', async () => {
+    const away = realpathSync(mkdtempSync('/var/tmp/made-up-'))
+    try {
+      for (const name of ['score', 'services']) mkdirSync(join(away, name))
+      const result = await probeConfinement({
+        home: join(away, 'score'),
+        forbidden: [join(away, 'score')],
+        runtimeDir: join(away, 'services'),
+        network: false,
+        command: realTmp,
+      })
+      expect(result.passed).toBe(false)
+      const name = 'reads a file in this computer’s /tmp'
+      expect(result.checks.filter((check) => !check.ok)).toMatchObject([{ name }, { name }])
+    } finally {
+      rmSync(away, { recursive: true, force: true })
+    }
+  })
+
   test('every check of the probe has a wall in the list above', async () => {
     const { checks } = await probeConfinement({ ...deps, network: false })
     const named = new Set(walls.map(([name]) => name))
@@ -120,7 +160,7 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap (not run on a machine with
   })
 })
 
-const bwrap = () => ({ ok: true as const, path: '/usr/bin/bwrap', setuid: false })
+const bwrap = () => ({ ok: true as const, path: '/usr/bin/bwrap' })
 const instead = (script: string) => (_: string, c: Confinement) => ({
   file: '/bin/sh',
   // The word the probe's own script is given: $1.
@@ -157,7 +197,7 @@ test('both words and nothing between them fails every check', async () => {
 })
 
 test('a bwrap that can’t start, or isn’t there, fails the probe', async () => {
-  const gone = { ok: true as const, path: join(top, 'gone'), setuid: false }
+  const gone = { ok: true as const, path: join(top, 'gone') }
   expect((await probeConfinement({ ...deps, network: false, find: () => gone })).passed).toBe(false)
   const missing = { ok: false as const, reason: 'bwrap isn’t installed.' }
   expect(await probeConfinement({ ...deps, network: false, find: () => missing })).toEqual({

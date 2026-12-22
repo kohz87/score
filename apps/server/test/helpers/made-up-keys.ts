@@ -31,10 +31,11 @@ export const KEY_SHAPES: readonly [string, fc.Arbitrary<string>][] = [
 ]
 export const shapedKey = fc.oneof(...KEY_SHAPES.map(([, key]) => key))
 
-/** Anything a provider may use as a key: 16 to 512 visible ASCII characters. */
+/** Anything a provider may use as a key: 16 to 512 visible ASCII characters, and no web address. */
 export const anyKey = fc
   .array(fc.integer({ min: 0x21, max: 0x7e }), { minLength: 16, maxLength: 80 })
   .map((codes) => String.fromCharCode(...codes))
+  .filter((key) => !key.includes('://'))
 
 /** The lines of a private key: full ones, then a last one of any length. */
 export const keyLines = fc
