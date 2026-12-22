@@ -6,6 +6,7 @@ import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
 import type { Expansion, ToolPart } from './message-item-types.ts'
+import type { StepPlace } from './step-model.ts'
 import { isNotProcessedNotice, MODEL_DIDNT_ANSWER } from './stall.ts'
 import type { WorkspaceTarget } from './workspace-link.ts'
 
@@ -39,9 +40,11 @@ export function Part({
   workspaceLinkFor,
   workspacePrepare,
   approvalPointerIds,
+  place,
 }: {
   part: MessagePart
   nested: ToolPart[]
+  place?: StepPlace | undefined
   workspaceLinkFor?: ((target: WorkspaceTarget) => string) | undefined
   workspacePrepare?: ((target: WorkspaceTarget) => Promise<void>) | undefined
   approvalPointerIds?: ReadonlySet<string> | undefined
@@ -86,6 +89,7 @@ export function Part({
           expansion={expansion}
           live={message.streaming}
           nested={nested}
+          place={place}
           agent={
             message.author.kind === 'agent'
               ? agents.find((item) => item.id === (message.author as { agentId: string }).agentId)

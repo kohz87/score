@@ -1,0 +1,61 @@
+import type { MessagePart } from '@score/contract'
+
+// RT.U1-2: pure model for one-line steps. A run of consecutive tool calls reads as one group under one head.
+
+/** Where one drawn tool call sits in its run of consecutive calls. */
+export type StepPlace = { first: boolean; last: boolean; count: number; running: boolean }
+
+const VERBS: ReadonlyArray<readonly [readonly string[], string]> = [
+  [['read', 'read_file', 'view'], 'Read'],
+  [['edit', 'multiedit', 'patch', 'apply_patch'], 'Edit'],
+  [['write', 'write_file'], 'Write'],
+  [['bash', 'shell', 'exec', 'terminal', 'command'], 'Command'],
+  [['grep', 'glob', 'search', 'search_files'], 'Search'],
+  [['websearch', 'web_search', 'webfetch', 'web_fetch', 'fetch'], 'Web'],
+  [['task', 'agent'], 'Agent'],
+]
+
+/** The short verb shown in the 66px column. */
+export function stepVerb(tool: string): string {
+  // Namespaced tools (`mcp__server__read`) are judged by their last segment.
+  const cut = tool.includes('__') ? tool.slice(tool.lastIndexOf('__') + 2) : tool
+  const key = cut.toLowerCase()
+  for (const [names, verb] of VERBS) {
+    if (names.includes(key)) return verb
+  }
+  const words = cut.replace(/[_-]/g, ' ').trim()
+  if (words === '') return 'Step'
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** For each part index that is a drawn tool call: where it sits in its run of consecutive calls. */
+export function stepPlaces(
+  parts: readonly MessagePart[],
+  hidden: ReadonlySet<MessagePart>,
+  live: boolean,
+): ReadonlyMap<number, StepPlace> {
+  const out = new Map<number, StepPlace>()
+  let run: { index: number; running: boolean }[] = []
+
+  const flush = (): void => {
+    if (run.length === 0) return
+    const count = run.length
+    const running = live && run.some((call) => call.running)
+    run.forEach((call, n) => {
+      out.set(call.index, { first: n === 0, last: n === count - 1, count, running })
+    })
+    run = []
+  }
+
+  parts.forEach((part, index) => {
+    // A hidden part neither appears nor breaks a run.
+    if (hidden.has(part)) return
+    if (part.kind === 'tool') {
+      run.push({ index, running: part.status === 'running' })
+      return
+    }
+    flush()
+  })
+  flush()
+  return out
+}
