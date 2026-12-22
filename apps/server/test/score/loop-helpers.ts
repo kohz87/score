@@ -15,6 +15,7 @@ import type {
   TurnEnd,
   TurnSpec,
   TurnStore,
+  TurnTools,
   Usage,
 } from '../../src/runtimes/score/types.ts'
 
@@ -160,6 +161,7 @@ export async function play(
     store?: MemoryStore
     clock?: FakeClock
     provider?: (id: string, fake: ModelProvider) => ModelProvider
+    tools?: TurnTools
   } = {},
 ): Promise<Played> {
   const store = options.store ?? new MemoryStore()
@@ -189,6 +191,7 @@ export async function play(
     store,
     clock,
     provider: (id) => options.provider?.(id, logged) ?? logged,
+    ...(options.tools ? { tools: options.tools } : {}),
   }).then(
     (end) => {
       played.end = end
