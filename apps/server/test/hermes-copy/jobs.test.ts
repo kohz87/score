@@ -112,11 +112,6 @@ function slowTimes(f: Fields, zone: string, from: number, to: number): string[] 
     .map(iso)
 }
 
-function clocksChange(zone: string, at: number): boolean {
-  const around = offsets(zone, at - DAY, at + DAY)
-  return around[0] !== around.at(-1)
-}
-
 function timesOf(job: { schedule: string; timezone: string }, from: number, to: number): string[] {
   const all: string[] = []
   let at = nextTime({ ...job, anchor_at: iso(from) }, new Date(from))
