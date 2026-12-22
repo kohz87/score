@@ -270,8 +270,16 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
 - `apps/web/src/bold/connectors/` — the Connectors page.
-- `apps/web/src/bold/connectors/BoldConnectors.tsx` — the tool servers: list, add, remove (moved from `BoldTools.tsx`).
+- `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: Score's own connectors (or one of them, `?connector=`), then Hermes' tool servers: list, add, remove.
 - `apps/web/src/bold/connectors/BoldConnectors.test.tsx` — tool servers, and what Settings › Tools and triggers keeps.
+- `apps/web/src/bold/connectors/ScoreConnectors.tsx` — Score's own connectors: the cards and "Add your own".
+- `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents.
+- `apps/web/src/bold/connectors/ConnectorForm.tsx` — adding or changing one; token and password leave it after every answer.
+- `apps/web/src/bold/connectors/ConnectorTools.tsx` — what each tool may do.
+- `apps/web/src/bold/connectors/connector-model.ts` — levels, notes and requests (pure).
+- `apps/web/src/bold/connectors/connector-queries.ts` — reads and writes of connectors.
+- `apps/web/src/bold/connectors/connectors.css` — these pages and the agent page's ticks.
+- `apps/web/src/bold/connectors/score-connectors.test.tsx` — adding, ticking, levels, a changed tool, no secret kept.
 - `apps/web/src/bold/BoldShellNotices.tsx` — global fence and Hermes-version notices shown outside Settings.
 - `apps/web/src/bold/shell/rail-items.ts` — the rail's items (view, label, address, group, phone flag) and the group split.
 - `apps/web/src/bold/shell/rail-items.test.ts` — property test: grouping keeps every rail item once, in group order.
@@ -359,6 +367,18 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/assigned/assigned-test-data.ts` — fixtures for the Assigned tests: jobs, tasks, the task snapshot and the assigned answer.
 - `apps/web/src/bold/assigned/assigned-model.test.ts` — the Assigned counts, names, task words and next-run text.
 - `apps/web/src/bold/agent-page/AssignedTile.test.tsx` — the agent page's Assigned line: empty, jobs and recipe steps, task count, links and a failed read.
+- `apps/web/src/bold/agent-page/ScoreSafetySection.tsx` — Safety of a Score agent: its place and its Never rules.
+- `apps/web/src/bold/agent-page/PlaceCard.tsx` — Runs in, Network and Folder in one form with one Save.
+- `apps/web/src/bold/agent-page/place-model.ts` — what changed, whether it needs the password, and the words (pure).
+- `apps/web/src/bold/agent-page/place-queries.ts` — sandbox status, the change of a place, Make a folder.
+- `apps/web/src/bold/agent-page/place.css` — the place form.
+- `apps/web/src/bold/agent-page/place-card.test.tsx` — the place form and Settings › Computer.
+- `apps/web/src/bold/agent-page/AgentConnectorsSection.tsx` — Tools of a Score agent: the connectors it may use.
+- `apps/web/src/bold/agent-page/EngineChange.tsx` — the Engine select and its dialog: blockers, texts, password or model, result.
+- `apps/web/src/bold/agent-page/engine-change-model.ts` — the words and links of that dialog (pure).
+- `apps/web/src/bold/agent-page/engine-change-queries.ts` — preview and change of an engine.
+- `apps/web/src/bold/agent-page/engine-change.css` — that dialog.
+- `apps/web/src/bold/agent-page/engine-change.test.tsx` — blockers, both directions, a blocker that appears meanwhile.
 - `apps/web/src/bold/direct/Welcome.tsx` — the one-to-one welcome with privacy note and starter questions.
 - `apps/web/src/bold/direct/RemovedDirect.tsx` — the one-to-one of an agent that left the team, to read only; `RemovedDirect.test.tsx` opens it by link and from Search.
 - `apps/web/src/bold/direct/NoRoomYet.tsx` — first-chat creation for an agent with no direct room yet.
@@ -848,6 +868,11 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/usage-card.ts` — builds the `/usage` card data of a coding agent (session tokens, context %, quota windows).
 - `apps/web/src/routes/chat/UsageCard.tsx` — the `/usage` card (mock-up 30-quota-usage) with its visually hidden plain-text twin.
 - `apps/web/src/routes/chat/usage-card.test.ts` — tests for the card data.
+- `apps/web/src/routes/chat/ApprovalPlace.tsx` — `ScoreApprovalParts`: what every card of a Score agent's question holds (call, reasons, place, until, answers).
+- `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
+- `apps/web/src/routes/chat/score-approval.css` — that card's look, in the chat and in the shell.
+- `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
+- `apps/web/src/routes/chat/step-end.test.ts` — how a Score agent's step ended: refused, may have finished, never a guessed "ok".
 - `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
@@ -896,6 +921,7 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-violation.ts` — protected-surface scans, glyph-shape comparison and theme-off baseline measurement.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
+- `apps/web/src/themes/sanitise.score-approval.test.ts` — R3-16b: no look names or reaches a part of the card.
 - `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker and the chat's amber cards.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
@@ -1174,6 +1200,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
 - `apps/server/src/http/score-agents.ts` — create, remove, profile, place (sandbox, network, folder) and text routes of Score agents.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
+- `apps/server/src/http/agent-skills.ts` — an agent's skill routes and the Hermes hub search.
+- `apps/server/src/http/agent-memory.ts` — an agent's memory routes.
+- `apps/server/src/http/agent-tab-support.ts` — the guard, receipts and announcement the agent tab routes share.
 - `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
 - `apps/server/src/domain/reports-types.ts` — report fact, input, run, attempt, approval and window types.
@@ -1558,16 +1587,20 @@ likely to be the entry point for a change.
 - `apps/server/test/score/` — tests of Score's own tools: permissions, tool names and host keys.
 - `apps/server/test/score/engine-*.test.ts` — the engine on a real database: turns, money, keys, Stop, recovery; `engine-told-again` (no message is lost after a failed turn), `engine-long-reply` (a reply is shown whole), `engine-history` (only the newest turns are read), `engine-thinking` (signs of life).
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
+- `apps/server/test/score/prompt.property.test.ts` — order and headings of the system text.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
 - `apps/server/test/runtimes/coding-units-runtime-helpers.ts` — shared runtime harness, boot helpers, row readers and seeded recovery fixtures.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
 - `apps/server/test/remote-helpers.ts` — shared remote config, app/pairing setup, cleanup and TLS fixtures for the feature-split remote suites.
+- `apps/server/test/score-memory-skills-migration.test.ts` — the memory and skills tables: rehearsal, and rows the contract reads.
+- `apps/server/test/db-score-work.test.ts` — the migration of Score's tasks and repeating jobs on a used database, and what its tables refuse.
 - `apps/server/test/domain/approvals-helpers.ts` — shared approval app, outbox, pairing, request, decision and signal helpers.
 - `apps/server/test/domain/exchanges-helpers.ts` — shared exchange database setup, room, turn, action and reply helpers.
 - `apps/server/test/domain/exchange-budgets-helpers.ts` — shared exchange-budget harness and paused-review setup.
 - `apps/server/test/domain/reports-helpers.ts` — shared report fixtures: timezone, timestamps, task, run, approval and report input factories.
+- `apps/server/test/domain/score-schedule.property.test.ts` — the contract's schedule of Score's jobs against the server's parser.
 - `apps/server/test/hub/ingest-helpers.ts` — shared ingest test harness: temp database, migrations, ingest setup and teardown, event and observation factories, row readers and second connections.
 - `apps/server/test/triggers/webhooks-helpers.ts` — shared webhook test app, clock, pairing, trigger factory and request/job helpers.
 - `apps/server/test/workflows/http-helpers.ts` — shared workflow HTTP app setup, paired-session request helpers and default definition factory.
@@ -1694,6 +1727,9 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
 - `packages/contract/test/schemas-cases-score-tools.ts` — sandbox, engine change and MCP server cases.
 - `packages/contract/test/schemas-score-tools.test.ts` — sandbox, engine change, MCP server and Score approval schema tests; no answer holds a secret.
+- `packages/contract/test/schemas-agent-tabs.test.ts` — memory and team skill requests.
+- `packages/contract/test/schemas-cases-agent-tabs.ts` — their cases.
+- `packages/contract/test/own-work.test.ts` — tasks and jobs Score keeps: older tabs, older rows, schedules, dependencies.
 
 ## hermes-plugin/score_bridge
 
@@ -1801,7 +1837,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, `score-agent.spec.ts` and `v2-providers.spec.ts` each have a server and home of their own.
+- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (agent, tools, card, settings) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.
 - `e2e/subagents.spec.ts` — subagent limits end to end: `/subagents`, Start a job, voters alone, agent settings, phone.
@@ -1849,9 +1885,16 @@ likely to be the entry point for a change.
 - `e2e/locks.ts` — cross-worker test locks.
 - `e2e/global-teardown.ts` — shared fake-server teardown.
 - `e2e/now-fixture.ts` — deterministic clock fixture.
+- `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.
+- `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
+- `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `apps/web/src/bold/tasks-tabs/` — the Tasks board's header and its styles (the views nav left with Workflows, RT.U1-3).
 - `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the Tasks header: title, action, "needs you" and the page's line.
 - `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the side cards (Before each run, Last runs), the recipes list on the left, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.
 - `apps/web/src/bold/BoldRecipes-step-model.test.tsx` — a step's model and effort: pills, choices, saved into the definition, cleared.
 - `apps/web/src/bold/BoldRecipes-repeats.test.tsx` — the Repeats card (none, set, paused, missed, failed, stop asks first) and the recipes list.
+- `apps/web/src/bold/setting-problem.ts` — one sentence for a refused setting of a Score agent or a connector.
+- `apps/web/src/bold/PasswordField.tsx` — the security password of one form (read, never driven), and its refusal.
+- `apps/web/src/bold/BoldComputer.tsx` — Settings › Computer: whether Docker and the local sandbox are ready.
+- `apps/web/src/bold/bold-settings-computer.css` — that section.
