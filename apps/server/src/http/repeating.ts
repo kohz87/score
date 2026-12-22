@@ -16,12 +16,12 @@ import {
   setRecipeSchedule,
 } from '../domain/recipe-schedules.ts'
 import { repeatingRunner } from '../domain/repeating-runner.ts'
-import { repeatingJob } from '../domain/routine-targets.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
+import { jobView } from './routines.ts'
 
 const WorkflowParams = z.object({ workflowId: z.string().min(1).max(100) })
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
@@ -39,6 +39,8 @@ export function registerRepeatingRoutes(
     db: ScoreDb
     ingest: Ingest
     port: Pick<EnginePort, 'engines' | 'listRoutines' | 'readRoutineOutputs'>
+    /** Starts the turns a tick reserved. */
+    dispatch?: () => void
     clock?: () => number
     every?: number | null
   },
@@ -77,13 +79,13 @@ export function registerRepeatingRoutes(
 
   app.get('/api/agents/:agentId/assigned', async (request) => {
     const { agentId } = AgentParams.parse(request.params)
-    // Unreadable jobs are said as such, never shown as "nothing assigned".
+    // Unreadable jobs are said as such, never shown as "nothing assigned". Only an agent of Hermes has any that can be.
     const listed = await port.listRoutines(agentId).catch(() => {
       throw new HttpError(502, 'hermes_unavailable', 'Couldn’t read this agent’s repeating jobs.')
     })
     return AgentAssignedSchema.parse({
       agentId,
-      repeating: db.read((sqlite) => listed.map((one) => repeatingJob(sqlite, one))),
+      repeating: db.read((sqlite) => listed.map((one) => jobView(sqlite, one))),
       recipeSteps: db.read((sqlite) => recipeStepsOf(sqlite, agentId)),
     })
   })

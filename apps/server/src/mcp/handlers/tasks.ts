@@ -1,10 +1,17 @@
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
+import { roomMembers } from '../../domain/exchanges/actions.ts'
+import { readTaskRow } from '../../domain/score-tasks/rows.ts'
+import { createTask } from '../../domain/score-tasks/store.ts'
 import { projectedTasks, taskSummary } from '../../domain/tasks.ts'
+import { assertTakesTasks } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import { checkText, MAX_LIST } from './limits.ts'
-import type { OwnTool } from './types.ts'
+import { assertMayWrite } from './rights.ts'
+import type { Caller, OwnTool } from './types.ts'
 
 const COMMENT_BYTES = 1500
 const VIA = '[via MCP]'
@@ -32,10 +39,12 @@ const comment: OwnTool<{ taskId: string; text: string }> = {
     taskId: z.string().min(1).max(256),
     text: z.string().min(1).max(1500),
   },
-  async run({ agentId }, { taskId, text: body }, { db, access, port, clock = Date.now }) {
+  async run(caller, { taskId, text: body }, { db, access, port, clock = Date.now }) {
+    const { agentId } = caller
     checkText(body, COMMENT_BYTES)
     const mine = db.read((sqlite) => {
       assertAgentAdmits(sqlite, agentId)
+      if (caller.via === 'engine') caller.assertOpen(sqlite)
       return projectedTasks(sqlite, clock()).some(
         (task) => task.id === taskId && (task.assignee === agentId || task.reviewer === agentId),
       )
@@ -43,11 +52,11 @@ const comment: OwnTool<{ taskId: string; text: string }> = {
     if (!mine) throw new HttpError(404, 'not_found', 'Couldn’t find that task.')
     const release = access.reservePost(agentId, 'tasks.comment')
     try {
-      // Hermes records the comment's author as Score, so the tag names the agent.
+      // Hermes records the comment's author as Score, so the tag says an agent wrote it.
       await port.taskAction({
         taskId,
         action: 'comment',
-        text: `${VIA} ${redact(body)}`,
+        text: caller.via === 'mcp' ? `${VIA} ${redact(body)}` : redact(body),
         author: agentId,
       })
     } catch (error) {
@@ -58,4 +67,128 @@ const comment: OwnTool<{ taskId: string; text: string }> = {
   },
 }
 
+const TITLE_BYTES = 1000
+const BODY_BYTES = 8000
+/** New tasks of one agent in an hour. They are counted among its tasks, so there is nothing to reserve. */
+export const TASKS_PER_HOUR = 20
+const HOUR = 60 * 60 * 1000
+
+const TurnSchema = z.object({
+  roomId: z.string(),
+  role: z.string(),
+  leads: z.literal([0, 1]).transform((value) => value === 1),
+})
+type Turn = z.infer<typeof TurnSchema>
+
+/**
+ * The chat turn the call comes from, and whether its agent leads an open job of its own there. The engine names the run; a
+ * helper's run is no chat turn, so it has none. An MCP client is known by its agent alone: then it is the agent's only open
+ * turn, and none when it has two.
+ */
+function turnOf(sqlite: DatabaseSync, caller: Caller): Turn | null {
+  // RT.R5-7 adds the run to `Caller`. Until then the engine's call can't be told from a helper's.
+  const runId = (caller as { runId?: string }).runId ?? null
+  if (caller.via === 'engine' && runId === null) return null
+  const turns = sqlite
+    .prepare(
+      `SELECT m.room_id AS roomId, r.role, r.role != 'direct' AND r.lead_agent_id IS m.agent_id AND EXISTS (
+           SELECT 1 FROM jobs j WHERE j.id = m.job_id AND j.is_default = 0 AND j.deleted_at IS NULL
+             AND j.state IN ('open', 'working', 'waiting_on_you')) AS leads
+       FROM message_runs m JOIN rooms r ON r.id = m.room_id
+       WHERE m.agent_id = ?1 AND (?2 IS NULL OR m.run_id = ?2) AND m.state = 'active' AND m.purpose IS NULL LIMIT 2`,
+    )
+    .all(caller.agentId, runId)
+  return turns.length === 1 ? TurnSchema.parse(turns[0]) : null
+}
+
+function assertNotTooMany(sqlite: DatabaseSync, agentId: string, now: string): void {
+  const { made } = z
+    .object({ made: z.int() })
+    .parse(
+      sqlite
+        .prepare(
+          "SELECT count(*) AS made FROM score_tasks WHERE origin = 'agent' AND created_by = ? AND created_at > ?",
+        )
+        .get(agentId, new Date(Date.parse(now) - HOUR).toISOString()),
+    )
+  if (made >= TASKS_PER_HOUR)
+    throw new HttpError(
+      429,
+      'rate_limited',
+      `Too many tasks: the limit is ${TASKS_PER_HOUR} new ones per hour.`,
+    )
+}
+
+/** A task tells its agent the title and result of the tasks before it, so only what the maker may know can be one. */
+function assertKnows(sqlite: DatabaseSync, agentId: string, turn: Turn | null, id: string): void {
+  const task = readTaskRow(sqlite, id)
+  const known =
+    task &&
+    (task.assignee === agentId ||
+      (task.origin === 'agent' && task.created_by === agentId) ||
+      (turn !== null && task.room_id === turn.roomId))
+  if (!known) throw new HttpError(400, 'bad_request', 'Couldn’t find a task it should wait for.')
+}
+
+interface NewAgentTask {
+  title: string
+  body?: string | undefined
+  assignee?: string | undefined
+  dependsOn?: string[] | undefined
+}
+const create: OwnTool<NewAgentTask> = {
+  name: 'tasks.create',
+  writes: true,
+  description:
+    'Make a Score task for yourself or for another agent. It waits until the person starts it. Only while you lead a job in a group chat does a task for an agent of that chat start by itself. `dependsOn`: ids of tasks that must be done first.',
+  input: {
+    title: z.string().trim().min(1).max(TITLE_BYTES),
+    body: z.string().max(BODY_BYTES).optional(),
+    assignee: z.string().min(1).max(64).optional(),
+    dependsOn: z.array(z.string().min(1).max(256)).max(20).optional(),
+  },
+  async run(caller, { title, body, assignee, dependsOn = [] }, { ingest }) {
+    const { agentId } = caller
+    checkText(title, TITLE_BYTES)
+    if (body !== undefined) checkText(body, BODY_BYTES)
+    const made: { id: string; key: string; startsByItself: boolean }[] = []
+    await ingest.submit({
+      source: 'task-actions',
+      identity: randomUUID(),
+      apply({ sqlite, now }) {
+        assertMayWrite(sqlite, caller)
+        assertAgentAdmits(sqlite, agentId)
+        assertNotTooMany(sqlite, agentId, now)
+        if (assignee !== undefined) {
+          if (!sqlite.prepare('SELECT 1 FROM agents_proj WHERE id = ?').get(assignee))
+            throw new HttpError(400, 'bad_request', 'Couldn’t find that agent.')
+          assertTakesTasks(sqlite, assignee)
+        }
+        const turn = turnOf(sqlite, caller)
+        for (const id of dependsOn) assertKnows(sqlite, agentId, turn, id)
+        // In the chat only when it can be done there; else it goes to the Direct chat of whoever does it.
+        const here =
+          turn !== null &&
+          (assignee === undefined
+            ? turn.role !== 'direct'
+            : roomMembers(sqlite, turn.roomId).includes(assignee))
+        const wanted = here && turn.leads && assignee !== undefined
+        const { task, drafts } = createTask(
+          sqlite,
+          {
+            ...{ title, body, assignee, dependsOn, createdBy: agentId, origin: 'agent', wanted },
+            ...(here ? { roomId: turn.roomId } : {}),
+          },
+          now,
+        )
+        made.push({ id: task.id, key: task.key, startsByItself: wanted })
+        return drafts
+      },
+    })
+    return made[0]
+  },
+}
+
 export const TASK_TOOLS: readonly OwnTool[] = [list, comment]
+/** Offered from RT.R5-7 on: until Score's tasks are done by somebody, nobody may make one. */
+export const TASK_MAKE_TOOLS: readonly OwnTool[] = [create as OwnTool]

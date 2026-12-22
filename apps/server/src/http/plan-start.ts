@@ -36,7 +36,7 @@ const lockKey = (messageId: string) => `plan-start:${messageId}`
 /**
  * Starting a plan is a durable operation: the steps are written to `plan_start_runs` before the first task is
  * created, and every created task is appended as it is linked. The step keys (`plan:<messageId>:<index>`) make
- * the Hermes writes idempotent, so resuming after a crash never creates a step twice.
+ * the creates idempotent (each task keeps its key), so resuming after a crash never creates a step twice.
  */
 export function createPlanStarter(deps: {
   port: EnginePort
@@ -58,7 +58,7 @@ export function createPlanStarter(deps: {
     const brief = db.read((sqlite) => readBriefRow(sqlite, run.brief_id))
     if (!brief) throw new HttpError(404, 'not_found', 'Couldn’t find that run.')
     for (const step of run.steps.slice(taskIds.length)) {
-      // Pause may land between steps (or while Hermes creates one): no further tasks for a paused brief.
+      // Pause may land between steps (or while one is made): no further tasks for a paused brief.
       if (db.read((sqlite) => readBriefRow(sqlite, run.brief_id))?.paused_at)
         throw new HttpError(
           409,
@@ -218,9 +218,9 @@ export function createPlanStarter(deps: {
           try {
             await execute(run)
           } catch (error) {
-            // Hermes unreachable or a write failed midway: try again on the next pass.
+            // A write failed midway: try again on the next pass.
             if (error instanceof HttpError && error.status >= 400 && error.status < 500)
-              await fail(run, 'Hermes refused a step.')
+              await fail(run, 'A step was refused.')
             else unresolved++
           }
         })
