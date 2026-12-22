@@ -949,6 +949,11 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, and their name table.
 - `apps/server/src/runtimes/score/gate.ts` — asks, waits, looks again, starts; alone calls `allow`.
 - `apps/server/src/runtimes/score/tool-step.ts` — one reply's calls: ask, run, store, in order.
+- `apps/server/src/runtimes/score/team-tools.ts` — joins hand-offs and leading.
+- `apps/server/src/runtimes/score/lead-ready.ts` — why an agent can't lead.
+- `apps/server/src/runtimes/score/tools/hand-off.ts` — the tools for handing work over in a room.
+- `apps/server/src/runtimes/score/tools/lead.ts` — the lead's tools; its capability stays in memory.
+- `apps/server/src/runtimes/score/tools/checked-arguments.ts` — argument checks of these tools.
 - `apps/server/src/runtimes/score/turn-tools.ts` — a turn's tools; `EngineTools`, what RT.R3-15 supplies.
 - `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.

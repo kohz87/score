@@ -10,7 +10,6 @@ const forbiddenFragments = [
   '/v1/runs',
   '/v1/capabilities',
   '/p/{',
-  '.hermes',
   'kanban.db',
   'state.db',
   'hermes kanban',
@@ -30,8 +29,14 @@ const personaPattern = /\u0061keno|\u0066ern|\u006dakima|\u006darin/i
 // Hermes's own environment variables (HERMES_KANBAN_TASK, ...) but not Score's SCORE_HERMES_* settings.
 const hermesEnvPattern = /(?<!SCORE_)HERMES_[A-Z]/
 
+// Hermes's folder, but not a value named `hermes…` that is spread: `...hermesRuns`.
+const hermesFolderPattern = /(?<!\.\.)\.hermes/
+/** The command check knows Hermes's folder as a dangerous target: text of a pattern, never opened. */
+const PATTERNS = 'domain/engine/command-check/patterns-files.ts'
+
 function boundaryViolations(source: string): string[] {
   return [
+    ...(hermesFolderPattern.test(source) ? ['.hermes'] : []),
     ...forbiddenFragments.filter((fragment) => source.includes(fragment)),
     ...(hermesEnvPattern.test(source) ? ['HERMES_*'] : []),
     ...upstreamEvents.filter((event) =>
@@ -51,9 +56,16 @@ test('server modules outside the adapter contain no upstream boundary details', 
   const violations = tsFiles(join(serverRoot, 'src'))
     .filter((path) => !relative(join(serverRoot, 'src'), path).startsWith('hermes/'))
     .flatMap((path) =>
-      boundaryViolations(readFileSync(path, 'utf8')).map((item) => `${path}: ${item}`),
+      boundaryViolations(readFileSync(path, 'utf8'))
+        .filter((item) => !(item === '.hermes' && path.endsWith(PATTERNS)))
+        .map((item) => `${path}: ${item}`),
     )
   expect(violations).toEqual([])
+})
+
+test('a spread value is no folder of Hermes', () => {
+  expect(boundaryViolations('[...hermesRuns.keys()]')).toEqual([])
+  expect(boundaryViolations("join(home, '.hermes')")).toEqual(['.hermes'])
 })
 
 test.each(forbiddenFragments)('boundary scanner catches planted fragment %s', (fragment) => {
