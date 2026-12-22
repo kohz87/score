@@ -8,6 +8,7 @@ import { actionableBriefTasks } from '../../../src/domain/brief-queries.ts'
 import { holdable, recordHolds, type HoldOwner } from '../../../src/domain/holds.ts'
 import { currentOnly, ownershipOf, stampHistoryId } from '../../../src/domain/ownership.ts'
 import { createTask, moveTask, patchTask } from '../../../src/domain/score-tasks/store.ts'
+import { isPaused as isTaskPaused } from '../../../src/domain/score-tasks/task-work.ts'
 import { HttpError } from '../../../src/errors.ts'
 import { createTaskHolds, type TaskHolds } from '../../../src/http/task-holds.ts'
 import { createIngest, type DomainEventDraft, type Ingest } from '../../../src/hub/ingest.ts'
@@ -124,6 +125,9 @@ const op = fc.oneof(
       'begin' as const,
       'finish' as const,
       'complete' as const,
+      'block' as const,
+      'unblock' as const,
+      'archive' as const,
     ),
   }),
   fc.record({ do: fc.constant('assign' as const), i: pick, to: fc.constantFrom('builder', 'reviewer') }), // prettier-ignore
@@ -160,7 +164,10 @@ test.each([
           else if (o.do === 'resume') await resume(o.owner)
           else if (o.do === 'create')
             await submit((sqlite) => {
-              const dependsOn = o.after === null || !ids.length ? [] : [ids[o.after % ids.length]!]
+              // Nothing new can wait for an archived task.
+              const open = ids.filter((id) => statusOf(sqlite, id) !== 'archived')
+              const dependsOn =
+                o.after === null || !open.length ? [] : [open[o.after % open.length]!]
               const { task, drafts } = createTask(
                 sqlite,
                 { ...person, title: 'Task', wanted: o.wanted, assignee: o.assignee, dependsOn },
@@ -179,8 +186,12 @@ test.each([
               try {
                 if (o.do === 'assign')
                   return patchTask(sqlite, id, { assignee: o.to }, at(clock)).drafts
-                const moved = moveTask(sqlite, id, o.move, at(clock), o.move === 'begin' ? { work } : {}) // prettier-ignore
-                if (o.move === 'start') asked.add(id)
+                // "Unblock" on a parked task, as `taskAction` takes it: out of the pause by hand.
+                const byHand = o.move === 'unblock' && statusOf(sqlite, id) === 'scheduled'
+                const move = byHand ? 'unpark' : o.move
+                const moved = moveTask(sqlite, id, move, at(clock), move === 'begin' ? { work } : {}) // prettier-ignore
+                if (byHand) return moved.drafts
+                if (o.move === 'start' || o.move === 'unblock') asked.add(id)
                 return moved.drafts
               } catch (error) {
                 if (error instanceof HttpError) return []
@@ -247,6 +258,39 @@ test.each(['brief', 'agent', 'team'] as const)(
     withFlag(true)
     seedHistory(db.sqlite, { history: 'kh_first', state: 'active' })
     return overLineages(kind)
+  },
+)
+
+// Fixed bug: the hold that had parked it was still there as `held`, so nothing parked the task a second time.
+test.each(['brief', 'agent', 'team'] as const)(
+  'a task that is blocked and unblocked, or taken out by hand, during a pause of a %s is parked again',
+  async (kind) => {
+    const owner = OWNERS.find((candidate) => candidate.kind === kind)!
+    let id = ''
+    await submit((sqlite) => {
+      sqlite
+        .prepare(
+          "INSERT INTO briefs (id, room_id, title, started_at, started_by) VALUES ('b0', 'room', 'B', ?, 'you')",
+        )
+        .run(at(0))
+      const { task, drafts } = createTask(sqlite, { ...person, title: 'T', wanted: true }, at(0))
+      id = task.id
+      linkTasks(sqlite, 'b0', [{ taskId: id, origin: 'plan' }], at(0))
+      return drafts
+    })
+    await pause(owner)
+    for (const moves of [['block', 'unblock'], ['unpark']] as const) {
+      for (const move of moves)
+        await submit((sqlite) => moveTask(sqlite, id, move, at(1), {}).drafts)
+      expect(statusOf(db.sqlite, id)).toBe('ready')
+      // Between the commit and the parking too, nothing starts it.
+      expect(isTaskPaused(db.sqlite, id, 'builder')).toBe(true)
+      expect(await holds.applyPending(isPaused)).toBe(0)
+      expect(statusOf(db.sqlite, id)).toBe('scheduled')
+    }
+    await resume(owner)
+    expect([statusOf(db.sqlite, id), holdsOf(id)]).toEqual(['ready', 0])
+    expect(isTaskPaused(db.sqlite, id, 'builder')).toBe(false)
   },
 )
 

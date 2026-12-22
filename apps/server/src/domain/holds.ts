@@ -39,19 +39,31 @@ export function holdable(sqlite: DatabaseSync, taskId: string, status: string): 
   return PARKABLE.includes(status) || (status === 'scheduled' && anyHold(sqlite, taskId))
 }
 
-/** Records the intent in the caller's transaction (before Hermes is touched). Existing rows keep their state. */
+/**
+ * Records the intent in the caller's transaction (before Hermes is touched). Existing rows keep their state, unless the tasks
+ * are to be parked `again`: a person took them out of the pause (blocked and unblocked them, say), and the hold that parked
+ * them the first time is still there. A hold of another board lineage stays as it is.
+ */
 export function recordHolds(
   sqlite: DatabaseSync,
   owner: HoldOwner,
   taskIds: string[],
   now: string,
+  { again = false } = {},
 ): void {
   const { table, column } = TABLES[owner.kind]
-  const historyId = stampHistoryId(sqlite)
-  for (const taskId of taskIds)
+  for (const taskId of taskIds) {
+    const historyId = stampHistoryId(sqlite, taskId)
+    if (again)
+      sqlite
+        .prepare(
+          `DELETE FROM ${table} WHERE ${column} = ? AND task_id = ? AND state = 'held' AND history_id IS ?`,
+        )
+        .run(owner.id, taskId, historyId)
     sqlite
       .prepare(
         `INSERT OR IGNORE INTO ${table} (${column}, task_id, blocked_at, state, history_id) VALUES (?, ?, ?, 'pending', ?)`,
       )
       .run(owner.id, taskId, now, historyId)
+  }
 }

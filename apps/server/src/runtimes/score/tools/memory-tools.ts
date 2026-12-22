@@ -9,6 +9,7 @@ import { take } from './allowed.ts'
 import { TURN_STOPPED } from './ask-person.ts'
 import { checkedArguments, parametersOf } from './checked-arguments.ts'
 import type { GateFacts } from './gate-rules.ts'
+import { REMEMBER_TOOL } from './names.ts'
 import { ownCaller } from './own-tools.ts'
 import type { ToolResult, ToolRunner } from './types.ts'
 
@@ -30,7 +31,7 @@ const FORGET = z.strictObject({
 })
 const SPECS: readonly OwnTool[] = [
   {
-    name: 'remember',
+    name: REMEMBER_TOOL,
     description:
       'Keeps a short note that you get again in every later chat. Use it for lasting facts: a decision, a preference, how something works here. Not for what only this chat needs, and never for a key or a password. The person sees every note and can delete it.',
     parameters: parametersOf(REMEMBER),

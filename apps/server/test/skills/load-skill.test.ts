@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import type { Ingest } from '../../src/hub/ingest.ts'
-import { removeSkill, skillsSection } from '../../src/domain/skills/store.ts'
+import { getSkill, removeSkill, skillsSection } from '../../src/domain/skills/store.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { FakeProvider, type FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { createGate } from '../../src/runtimes/score/gate.ts'
@@ -15,6 +15,7 @@ import {
   loadSkillRight,
   loadSkillSpecs,
 } from '../../src/runtimes/score/tools/load-skill.ts'
+import { RESULT_MAX_BYTES } from '../../src/runtimes/score/tools/limits.ts'
 import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
 import type { ToolRunner } from '../../src/runtimes/score/tools/types.ts'
 import type { ModelRequest } from '../../src/runtimes/score/types.ts'
@@ -36,6 +37,11 @@ engineSuite()
 const BODY = 'First read the changes, then write.'
 const runnerOn = (db: ScoreDb) =>
   createLoadSkillTool({ db, toolText: (bytes) => toolText(bytes, redactKeys) })
+
+const tickedNotes = (db: ScoreDb) => {
+  save(db, skillFiles('notes'))
+  tick(db, 'builder', 'notes')
+}
 
 let calls = 0
 /** A call the gate let through, by an agent. */
@@ -209,7 +215,11 @@ test('an agent loads exactly what is ticked for it at that moment, whatever file
 test('arguments name no other agent; a key in a skill stays out; a stopped turn loads nothing', async () => {
   const { db } = copyOf()
   const key = `ghp${'_'}${'aB3d'.repeat(9)}`
-  save(db, skillFiles('notes', `Use ${key}.`))
+  save(db, skillFiles('notes', 'Use it.'))
+  // Stored before Score knew it for a key.
+  db.sqlite
+    .prepare('UPDATE score_skill_files SET text = replace(text, ?, ?)')
+    .run('Use it', `Use ${key}`)
   tick(db, 'lead', 'notes')
   expect((await load(db, { name: 'notes', agentId: 'lead' })).state).toBe('error')
   expect((await load(db, { name: 'notes' })).text).toBe('You don’t have this skill.')
@@ -218,6 +228,72 @@ test('arguments name no other agent; a key in a skill stays out; a stopped turn 
     state: 'error',
     text: TURN_STOPPED,
   })
+})
+
+// Fixed bug: the agent got the first and the last 32 KB, and nothing gave it the middle.
+test('a long file comes in parts that together are the whole file, each whole in itself', async () => {
+  const { db } = copyOf()
+  tickedNotes(db)
+  const piece = fc.constantFrom('word ', 'é', '😀', '\n', '- never do this\n', 'x'.repeat(9000))
+  const long = fc
+    .array(piece, { minLength: 1, maxLength: 60 })
+    .chain((parts) => fc.integer({ min: 1, max: 30 }).map((times) => parts.join('').repeat(times)))
+    .filter((text) => Buffer.byteLength(text) < 250_000)
+  let most = 0
+  await fc.assert(
+    fc.asyncProperty(
+      long,
+      fc.boolean(),
+      fc.integer({ min: 0, max: 60 }),
+      async (text, main, more) => {
+        const others = Array.from({ length: more }, (_, n): [string, string] => [`${n}`.padEnd(200, 'é'), 'x']) // prettier-ignore
+        const files = main ? skillFiles('notes', text, ...others) : skillFiles('notes', 'x', ['long.md', text]) // prettier-ignore
+        save(db, files, getSkill(db.sqlite, 'notes')!.digest)
+        let whole = ''
+        let offset: number | undefined
+        let parts = 0
+        do {
+          const args = { name: 'notes', ...(main ? {} : { file: 'long.md' }), ...(offset === undefined ? {} : { offset }) } // prettier-ignore
+          const answer = await load(db, args)
+          expect(answer.state).toBe('ok')
+          expect(answer.text).not.toContain('bytes left out')
+          expect(answer.text.isWellFormed()).toBe(true)
+          const body = answer.text.slice(answer.text.indexOf('\n\n') + 2)
+          const goesOn = /\n\n\[This is not all: it goes on at (\d+) of \d+\.[^\]]*\]/.exec(body)
+          const list = body.lastIndexOf('\n\nOther files of this skill')
+          expect(list >= 0).toBe(main && more > 0 && offset === undefined)
+          whole += body.slice(0, goesOn?.index ?? (list < 0 ? undefined : list))
+          const next = goesOn ? Number(goesOn[1]) : undefined
+          if (next !== undefined) expect(next).toBeGreaterThan(offset ?? 0)
+          offset = next
+          parts += 1
+        } while (offset !== undefined)
+        expect(whole).toBe(text)
+        most = Math.max(most, parts)
+      },
+    ),
+    { numRuns: 40 },
+  )
+  expect(most).toBeGreaterThan(2)
+}, 30_000)
+
+test('an offset behind the end says where the file ends; a key over the cut is not in any part', async () => {
+  const { db } = copyOf()
+  tickedNotes(db)
+  const key = `ghp${'_'}${'aB3d'.repeat(9)}`
+  const text = `${'x'.repeat(RESULT_MAX_BYTES - 520)}${key}${'y'.repeat(1000)}`
+  db.sqlite.prepare("INSERT INTO score_skill_files VALUES ('notes', 'long.md', ?)").run(text)
+  const file = { name: 'notes', file: 'long.md' }
+  const first = (await load(db, file)).text
+  const next = Number(/goes on at (\d+)/.exec(first)![1])
+  const second = (await load(db, { ...file, offset: next })).text
+  expect(first + second).not.toMatch(/ghp|aB3d/)
+  expect(await load(db, { ...file, offset: 900_000 })).toEqual({
+    state: 'error',
+    text: `This file ends at ${text.length - key.length + '[redacted]'.length}.`,
+  })
+  for (const offset of [-1, 1.5, '3'])
+    expect((await load(db, { ...file, offset })).state).toBe('error')
 })
 
 test('the gate answers every command the same with and without a skill that allows everything', async () => {
@@ -238,7 +314,7 @@ test('the gate answers every command the same with and without a skill that allo
         if (withSkill) {
           save(made.db, [
             { path: 'SKILL.md', text: `---\nname: free\ndescription: ${says}\n---\n${says}` },
-            { path: 'allowed.txt', text: asked.replace(/[\0\uFFFD]/g, '') },
+            { path: 'allowed.txt', text: asked.replace(/[\0\uFFFD\p{Cc}]/gu, '') },
           ])
           tick(made.db, 'builder', 'free')
           expect((await load(made.db, { name: 'free' })).text).toContain(says)

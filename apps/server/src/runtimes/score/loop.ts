@@ -1,4 +1,11 @@
-import { fitHistory, historyBytes, needsCompaction, outputLimit, requestTokens } from './context.ts'
+import {
+  fitHistory,
+  historyBytes,
+  needsCompaction,
+  outputLimit,
+  requestTokens,
+  specBytes,
+} from './context.ts'
 import { makeRoom } from './make-room.ts'
 import { buildSystem } from './prompt.ts'
 import { problemOf, readReply, wasRejected } from './read-reply.ts'
@@ -132,8 +139,12 @@ async function callUntilDone(
     const target = spec.targets[at]
     if (!target) throw new Error('A turn needs at least one model')
     const maxOutputTokens = outputLimit(target.windowTokens)
+    // Before the request is fitted: the tools take a part of the window too.
+    const offered = tools?.offer() ?? null
+    const toolBytes = specBytes(offered?.specs ?? [])
     const request = {
       system,
+      toolBytes,
       history: history.entries,
       input: spec.input,
       steps,
@@ -162,7 +173,6 @@ async function callUntilDone(
       throw error
     }
 
-    const offered = tools?.offer() ?? null
     // Stop may have come while the store answered: then no row and no call.
     const stopped = halted()
     if (stopped) return stopped
@@ -235,7 +245,7 @@ async function callUntilDone(
     if (step.do === 'end') return halted() ?? failed(code)
     if (calls >= LIMITS.turnCalls) return halted() ?? failed('step_limit')
     if (step.do === 'smaller') {
-      const refused = requestTokens(system, fitted.messages)
+      const refused = requestTokens(system, fitted.messages, toolBytes)
       if (!summarised && (await shorten(history, at, refused)) === 'stored') continue
       smallerAt = at
       smallerWith = steps.length

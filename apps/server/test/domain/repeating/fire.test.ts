@@ -234,12 +234,20 @@ test('a chat that takes nothing just now: the reason is stored, nothing else is 
     return reason
   }
   expect(why({ hold: 'This is a copy of another home.' })).toBe('This is a copy of another home.')
-  rewindingRooms.add('team')
-  expect(why()).toContain('being rewound')
-  rewindingRooms.clear()
   r.db.sqlite.exec("UPDATE rooms SET archived = 1 WHERE id = 'team'")
-  expect(why()).toBe('This chat is archived.')
+  for (let n = 0; n < 2; n += 1) expect(why()).toBe('This chat is archived.')
   expect(r.job(id).pausedReason).toContain('This chat is archived.')
+})
+
+test('a chat that is being rewound: the run waits for it', () => {
+  const { id } = r.make(hourly)
+  rewindingRooms.add('team')
+  expect(r.next(id)).toMatchObject({ outcome: 'waiting', reason: null })
+  r.settle()
+  expect(r.last(id).outcome).toBe('waiting')
+  rewindingRooms.clear()
+  r.settle()
+  expect(r.last(id).outcome).toBe('started')
 })
 
 test('run now: also when it is off; the schedule stays as it is, and it doesn’t run twice at once', () => {

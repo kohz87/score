@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { WorkKind, WorkRef, WorkTerms } from '../work/kinds.ts'
+import { CHAT_DELETED, type WorkKind, type WorkRef, type WorkTerms } from '../work/kinds.ts'
 import { noteFailure, noteFire, noteStart, ONE_TIME, readFire, readRow } from './rows.ts'
 
 function wanted(
@@ -35,7 +35,7 @@ export const scheduleWork: WorkKind = {
     const fire = { id: call.startedBy, dueAt: call.callId }
     if (why.by === 'person')
       noteFire(sqlite, fire, { outcome: 'skipped', reason: 'You skipped this.' }, now)
-    else if ('dropped' in wanted(sqlite, call))
+    else if (why.reason === CHAT_DELETED || 'dropped' in wanted(sqlite, call))
       noteFire(sqlite, fire, { outcome: 'skipped', reason: why.reason }, now)
     else noteFailure(sqlite, fire, why.reason, now)
     return []

@@ -23,6 +23,7 @@ import {
   teamMembers,
   world,
 } from './score-agents-helpers.ts'
+import { skillFiles } from '../skills/skills-helpers.ts'
 
 // RT.R3-13: the two routes, on a whole server.
 
@@ -93,6 +94,18 @@ test('Codex to Score and back: one agent in every list, its values carried, its 
     ...{ permission: 'workspace-write', instructions: 'Keep it short.', style },
   })
   expect(await listed()).toMatchObject([{ engine: 'codex', runtime: 'codex', style }])
+})
+
+test('a Score agent that was moved to Codex and removed there leaves no tick for a skill behind', async () => {
+  await made('writer')
+  await world.request('PUT', '/api/skills/notes', { files: skillFiles('notes') })
+  await world.request('POST', '/api/agents/writer/skills', { name: 'notes' })
+  const ticks = () => world.env.db.sqlite.prepare('SELECT agent_id FROM score_skill_agents').all()
+  changed(await toCodex('writer'))
+  expect(ticks()).toEqual([{ agent_id: 'writer' }])
+  const removed = await world.request('DELETE', '/api/coding-agents/writer')
+  expect(removed.statusCode, removed.body).toBeLessThan(300)
+  expect(ticks()).toEqual([])
 })
 
 test('the newer value counts, and the answer says from which side', async () => {

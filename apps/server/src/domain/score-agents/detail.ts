@@ -2,6 +2,7 @@ import type { AgentDetail } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { defaultAgentStyle, readAgentStyle } from '../agents.ts'
+import { skillNamesOf } from '../skills/store.ts'
 import { ownPermissions } from '../team-rules.ts'
 import { memoryPage } from './memory.ts'
 import { listScoreAgents, profileTexts } from './store.ts'
@@ -66,7 +67,7 @@ export function scoreAgentDetails(
       reportsTo: null,
       worksIn: null,
       rulesFile: null,
-      skills: [],
+      skills: skillNamesOf(sqlite, agent.id).map((name) => ({ name, enabled: true })),
       memory: memoryPage(sqlite, agent.id, {}).items,
       tools: [],
       helpersMax: null,

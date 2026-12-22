@@ -13,8 +13,22 @@ const isWorking = (sqlite: DatabaseSync, agentId: string): boolean =>
     .prepare("SELECT 1 FROM score_tasks WHERE status = 'running' AND assignee = ? LIMIT 1")
     .get(agentId) !== undefined
 
-export const isPaused = (sqlite: DatabaseSync, agentId: string): boolean =>
-  teamPausedAt(sqlite) !== null || agentPausedAt(sqlite, agentId) !== null
+const inPausedBrief = (sqlite: DatabaseSync, taskId: string): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM brief_tasks b JOIN briefs r ON r.id = b.brief_id
+       WHERE b.task_id = ? AND r.paused_at IS NOT NULL LIMIT 1`,
+    )
+    .get(taskId) !== undefined
+
+/**
+ * Whether the team, the agent or a brief of the task is paused. A pause parks its tasks, but only after the commit that made one
+ * ready (`http/task-holds.ts`), so nothing goes by the state alone.
+ */
+export const isPaused = (sqlite: DatabaseSync, taskId: string, agentId: string): boolean =>
+  teamPausedAt(sqlite) !== null ||
+  agentPausedAt(sqlite, agentId) !== null ||
+  inPausedBrief(sqlite, taskId)
 
 /** A task as work (RT.R5-5): its assignee's, without a cap. Dropped by Score it stays ready, and a later wake asks again. */
 export const taskWork: WorkKind = {
@@ -22,7 +36,7 @@ export const taskWork: WorkKind = {
     const task = readTaskRow(sqlite, startedBy)
     if (task?.status !== 'ready' || task.assignee === null || callOf(task) !== callId)
       return { dropped: 'This task isn’t ready any more.' }
-    if (isPaused(sqlite, task.assignee)) return { dropped: 'Paused from Score.' }
+    if (isPaused(sqlite, startedBy, task.assignee)) return { dropped: 'Paused from Score.' }
     if (isWorking(sqlite, task.assignee)) return { dropped: 'This agent works on another task.' }
     return { agentId: task.assignee, spendCapUsd: null }
   },

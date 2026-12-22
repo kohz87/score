@@ -1076,7 +1076,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/src/runtimes/score/tools/lost-place.ts` — the error that ends a turn which got no place to work again.
 - `apps/server/src/runtimes/score/tools/memory-tools.ts` — `remember` and `forget`.
-- `apps/server/src/runtimes/score/tools/load-skill.ts` — the `load_skill` tool.
+- `apps/server/src/runtimes/score/blank-note.ts` — takes a deleted note's text out of the calls that wrote it.
+- `apps/server/src/runtimes/score/tools/load-skill.ts` — the `load_skill` tool; a long file in parts.
 - `apps/server/src/runtimes/score/rewind.ts` — takes a session back to before a message: marks entries, ends grants.
 - `apps/server/src/runtimes/score/compaction-plan.ts` — what a summary covers, and how the model gets it.
 - `apps/server/src/runtimes/score/compact.ts` — the calls that write a summary.
@@ -1113,6 +1114,7 @@ likely to be the entry point for a change.
 - `apps/server/src/index.ts` — process entry and signal handling.
 - `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets, and finds one that a text stops in the middle of. The plugin's `redact.py` has the same shapes.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
+- `apps/server/src/visible-text.ts` — text without what nobody sees: finds hidden characters, and makes one clean line for a prompt.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
@@ -1599,7 +1601,7 @@ likely to be the entry point for a change.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
-- `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold; a deleted chat.
+- `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold, and every 30 seconds; a deleted chat.
 - `apps/server/test/knowledge/note-repeats.test.ts` — YAML names in a note's top that repeat without end.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
@@ -1623,7 +1625,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
 - `apps/server/test/score/prompt.property.test.ts` — order and headings of the system text.
 - `apps/server/test/score/rewind*.ts` — its tests; `rewind-helpers.ts` writes a chat turn by turn and rewinds as the route does.
-- `apps/server/test/score/memory-tools-helpers.ts` — the engine with memory joined.
+- `apps/server/test/score/memory-tools-helpers.ts` — the engine with memory joined. `blank-note.property.test.ts`: a deleted note's text in the transcript.
 - `apps/server/test/score/compaction*.ts` — their tests; `compaction-helpers.ts` plays long chats.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.

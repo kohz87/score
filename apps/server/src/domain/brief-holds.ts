@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { holdable, recordHolds, type HoldOwner } from './holds.ts'
+import { holdable, PARKABLE, recordHolds, type HoldOwner } from './holds.ts'
 import { currentOnly, ownershipOf } from './ownership.ts'
 import { teamPausedAt } from './team-pause.ts'
 import { projectedDetail, taskStatus } from './brief-queries.ts'
@@ -8,7 +8,8 @@ import { projectedDetail, taskStatus } from './brief-queries.ts'
 /**
  * Pause covers tasks that arrive later: a task linked to a paused brief, assigned to a paused agent, or seen while
  * the team is paused gets a pending hold per paused owner, in the observation's own transaction. The server parks
- * them after the commit (task-holds.ts), and recovery finishes them after a crash.
+ * them after the commit (task-holds.ts), and recovery finishes them after a crash. So does a task that was parked once and
+ * could start again.
  */
 export function recordArrivalHolds(
   sqlite: DatabaseSync,
@@ -43,6 +44,7 @@ export function recordArrivalHolds(
     )
       owners.push({ kind: 'agent', id: detail.assignee })
     if (teamPaused) owners.push({ kind: 'team', id: 'team' })
-    for (const owner of owners) recordHolds(sqlite, owner, [taskId], now)
+    const again = PARKABLE.includes(taskStatus(detail))
+    for (const owner of owners) recordHolds(sqlite, owner, [taskId], now, { again })
   }
 }

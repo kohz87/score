@@ -1,4 +1,9 @@
-import { SkillsResponseSchema, TeamSkillSchema, TeamSkillsResponseSchema } from '@score/contract'
+import {
+  AgentDetailSchema,
+  SkillsResponseSchema,
+  TeamSkillSchema,
+  TeamSkillsResponseSchema,
+} from '@score/contract'
 import { expect, test } from 'vitest'
 import {
   create,
@@ -88,6 +93,45 @@ test('no Hermes is asked about a Score agent’s skills, and nobody else gets th
   await world.request('DELETE', '/api/score-agents/writer')
   expect((await all())[0]!.agents).toEqual([])
   expect((await team()).map(({ id }) => id)).not.toContain('writer')
+})
+
+// Fixed bugs: the agent's page listed no skills, whatever was turned on; and a removed agent's ticks stayed.
+test('an agent’s detail lists its skills, and a removed agent leaves no tick behind', async () => {
+  const listed = async (id: string) =>
+    AgentDetailSchema.parse((await world.request('GET', `/api/agents/${id}`)).json()).skills
+  await made('writer')
+  await made('editor')
+  await put('notes', { files: skillFiles('notes') })
+  expect(await listed('writer')).toEqual([])
+  for (const id of ['writer', 'editor'])
+    await world.request('POST', `/api/agents/${id}/skills`, { name: 'notes' })
+  expect(await listed('writer')).toEqual([{ name: 'notes', enabled: true }])
+  await world.request('PATCH', '/api/agents/writer/skills/notes', { enabled: false })
+  expect(await listed('writer')).toEqual([])
+  await world.request('PATCH', '/api/agents/writer/skills/notes', { enabled: true })
+  expect((await world.request('DELETE', '/api/score-agents/writer')).statusCode).toBe(204)
+  expect(world.env.db.sqlite.prepare('SELECT agent_id FROM score_skill_agents').all()).toEqual([
+    { agent_id: 'editor' },
+  ])
+})
+
+test('a key or a hidden character in a skill is refused and stored nowhere', async () => {
+  const key = `sk-${'aB3dE5gH7jK9'.repeat(4)}`
+  for (const [sent, text, why] of [
+    ['key-1', `Use ${key}`, /^“a\.md” holds what looks like a key or password/],
+    ['key-2', 'Marked\u{E0041} text', /^“a\.md” has characters that can’t be seen/],
+  ] as const) {
+    const answer = await put('notes', { files: skillFiles('notes', 'x', ['a.md', text]) }, sent)
+    expect(refusal(answer)).toEqual([422, expect.any(String), expect.stringMatching(why)])
+    expect(answer.body).not.toContain(key)
+  }
+  const { sqlite } = world.env.db
+  const tables = sqlite.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()
+  for (const { name } of tables as { name: string }[])
+    expect(JSON.stringify(sqlite.prepare(`SELECT * FROM "${name}"`).all()), name).not.toMatch(
+      /aB3dE5|Marked/,
+    )
+  expect(await all()).toEqual([])
 })
 
 test('without a paired browser nothing is written', async () => {

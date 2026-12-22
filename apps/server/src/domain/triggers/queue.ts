@@ -3,7 +3,6 @@ import { TRIGGER_LIMITS, type JobSource } from '@score/contract'
 import { takeCall as takeWork, type TakenCall } from '../work/queue.ts'
 
 // The queue itself serves every kind of work (RT.R5-2, `domain/work/`); a trigger call enters it here.
-export { hasQueued, listQueue, skipQueued, startQueued } from '../work/queue.ts'
 
 /** What a trigger call starts: its job's room, title, source and the lead's (already redacted) opening message. */
 export interface TriggerCall {

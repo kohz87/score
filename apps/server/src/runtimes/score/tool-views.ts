@@ -24,8 +24,13 @@ const PREVIEW_BYTES = 500
 /** Room for the 16 calls of a step between two pieces of thinking, which are shown in the same order. */
 const STEP_WIDTH = 100
 export const thinkingSeq = (step: number): number => step * STEP_WIDTH
-const seqOf = ({ step, call }: ToolView): number => thinkingSeq(step) + call
-const callIdOf = ({ step, call }: ToolView): string => `c${step}_${call}`
+const seqOf = ({ step, call }: Pick<ToolView, 'step' | 'call'>): number => thinkingSeq(step) + call
+const callIdOf = ({ step, call }: Pick<ToolView, 'step' | 'call'>): string => `c${step}_${call}`
+/** Where the step of a call stands in its run, and the name people's messages know it by. */
+export const stepOf = (at: Pick<ToolView, 'step' | 'call'>): { seq: number; callId: string } => ({
+  seq: seqOf(at),
+  callId: callIdOf(at),
+})
 
 /** The names people know from the other agents, so that a reply can say "Ran 2 commands". */
 function shownName(call: CheckedCall): string {

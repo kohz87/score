@@ -42,6 +42,8 @@ export interface WorkTerms {
 }
 
 export type DropReason = { by: 'person' } | { by: 'score'; reason: string }
+/** The reason given when the chat goes and takes its waiting calls along: nothing failed. */
+export const CHAT_DELETED = 'Its chat was deleted.'
 
 /** What a kind of work knows about its own tables. Each runs inside the transaction of the start. */
 export interface WorkKind {

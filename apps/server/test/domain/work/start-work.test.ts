@@ -105,24 +105,55 @@ test('a spending limit in a Direct chat and an agent that isn’t in the chat ar
   expect([count('room_queue'), w.begun.length]).toEqual([0, 1])
 })
 
-test.each(KINDS)(
-  '%s: an archived, rewound, deleted or held chat starts nothing and says why',
-  (kind) => {
-    const before = ['jobs', 'messages', 'message_runs', 'room_queue'].map(count)
-    const call = callOf(kind)
-    w.db.sqlite.exec("UPDATE rooms SET archived = 1 WHERE id = 'team'")
-    expect(() => w.take(call)).toThrow('This chat is archived.')
-    w.db.sqlite.exec("UPDATE rooms SET archived = 0 WHERE id = 'team'")
-    rewindingRooms.add('team')
-    expect(() => w.take(call)).toThrow('This chat is being rewound.')
+test.each(KINDS)('%s: an archived, deleted or held chat starts nothing and says why', (kind) => {
+  const before = ['jobs', 'messages', 'message_runs', 'room_queue'].map(count)
+  const call = callOf(kind)
+  w.db.sqlite.exec("UPDATE rooms SET archived = 1 WHERE id = 'team'")
+  expect(() => w.take(call)).toThrow('This chat is archived.')
+  w.db.sqlite.exec("UPDATE rooms SET archived = 0 WHERE id = 'team'")
+  expect(() => w.take({ ...call, roomId: 'gone' })).toThrow('Couldn’t find that room.')
+  const held = { kinds: w.kinds, hold: 'This is a copy of another home.' }
+  expect(() => takeCall(w.db.sqlite, call, w.tick(), held)).toThrow(held.hold)
+  expect(['jobs', 'messages', 'message_runs', 'room_queue'].map(count)).toEqual(before)
+  expect(w.take(call).started).toBe(true)
+})
+
+// Fixed bug: such a call was refused, and a sender that doesn't send twice lost it.
+test.each(
+  KINDS.flatMap((kind) => ['team', 'dm'].map((room) => [kind, room] as const)).filter(
+    // A trigger's work is a team's.
+    ([kind, room]) => kind !== 'trigger' || room === 'team',
+  ),
+)(
+  '%s: a call that comes while the chat %s is being rewound waits, and starts after it',
+  (kind, room) => {
+    rewindingRooms.add(room)
+    expect(() => startWork(w.db.sqlite, callOf(kind, room), w.tick(), { kinds: w.kinds })).toThrow(
+      'This chat is being rewound.',
+    )
+    expect(w.take(callOf(kind, room)).started).toBe(false)
+    expect([w.waiting(room).length, w.begun.length, w.next(room).started]).toEqual([1, 0, false])
     rewindingRooms.clear()
-    expect(() => w.take({ ...call, roomId: 'gone' })).toThrow('Couldn’t find that room.')
-    const held = { kinds: w.kinds, hold: 'This is a copy of another home.' }
-    expect(() => takeCall(w.db.sqlite, call, w.tick(), held)).toThrow(held.hold)
-    expect(['jobs', 'messages', 'message_runs', 'room_queue'].map(count)).toEqual(before)
-    expect(w.take(call).started).toBe(true)
+    expect(w.next(room).started).toBe(true)
+    expect([w.waiting(room).length, w.begun.length]).toEqual([0, 1])
   },
 )
+
+test('all that waited for the rewind of a Direct chat starts at once, in order, also with a new call', () => {
+  const wait = () => {
+    rewindingRooms.add('dm')
+    for (const id of ['d1', 'd2']) w.take(fire('dm', `${id}-${w.begun.length}`))
+    rewindingRooms.clear()
+  }
+  wait()
+  expect(w.next('dm').started).toBe(true)
+  wait()
+  expect(w.take(fire('dm', 'd3')).started).toBe(true)
+  expect(w.waiting('dm')).toEqual([])
+  expect(w.begun.map(({ key }) => key)).toEqual([
+    ...['rj_1/d1-0', 'rj_1/d2-0', 'rj_1/d1-2', 'rj_1/d2-2', 'rj_1/d3'],
+  ])
+})
 
 test('what waits in a chat that is archived, rewound or held stays there, and starts afterwards', () => {
   const first = w.take(callOf('trigger'))
