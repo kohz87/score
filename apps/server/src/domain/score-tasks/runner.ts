@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { z } from 'zod'
+import { setImmediate } from 'node:timers/promises'
 import type { ScoreDb } from '../../db/index.ts'
 import { capabilitiesOf } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
 import { rewindingRooms } from '../room-rewinding.ts'
-import { freeRoomName, insertRoom, roomChanged } from '../rooms.ts'
-import { startQueued, takeCall } from '../work/queue.ts'
+import { directChat } from '../work/direct-chat.ts'
+import { canStartQueued, startQueued, takeCall } from '../work/queue.ts'
 import { openingRun, workOpen } from './belongs.ts'
 import { REMOVED, settleTask, wasRemoved } from './ending.ts'
-import { openingText } from './opening.ts'
-import { parentsOf, readTaskRow, readyTasks, runningTasks, type TaskRow } from './rows.ts'
+import { needTask, nextReady, readTaskRow, runningIds, type TaskRow } from './rows.ts'
 import { moveTask } from './store.ts'
-import { callOf, isPaused } from './task-work.ts'
+import { callOf, isPaused, isWorking } from './task-work.ts'
+import { openingOf, refreshWaiting, titleOf, waitsIn } from './waiting.ts'
 
 // From ready to a turn in a chat (RT.R5-5). It keeps nothing in memory: what may start and what has ended is read from the
 // tables each time, so a wake too many does nothing, and one that was lost is made up for by the next.
@@ -28,7 +28,6 @@ export interface StartFacts {
   hold: string | null
 }
 
-const TITLE_CHARS = 200
 const NO_TASKS = 'This agent can’t take tasks. Give it to another agent.'
 
 /** What only a person can change, in words; the task is blocked with it. */
@@ -40,140 +39,92 @@ function lastingProblem(sqlite: DatabaseSync, agentId: string, facts: StartFacts
   return facts.mayStart(agentId)
 }
 
-const NameSchema = z.object({ name: z.string() })
-const RoomSchema = z.object({ id: z.string() })
+/** The task's chat; null: it has none, or it was deleted, and the agent's Direct chat takes its place. */
+const chatOf = (sqlite: DatabaseSync, task: TaskRow): string | null =>
+  task.room_id && sqlite.prepare('SELECT 1 FROM rooms WHERE id = ?').get(task.room_id)
+    ? task.room_id
+    : null
 
-/** The task's chat; without one, or when it was deleted, the agent's Direct chat, made on first use. */
-function roomFor(sqlite: DatabaseSync, task: TaskRow, agentId: string, now: string) {
-  if (task.room_id && sqlite.prepare('SELECT 1 FROM rooms WHERE id = ?').get(task.room_id))
-    return { id: task.room_id, drafts: [] as DomainEventDraft[] }
-  const own = sqlite
-    .prepare("SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = ?")
-    .get(agentId)
-  if (own) return { id: RoomSchema.parse(own).id, drafts: [] as DomainEventDraft[] }
-  const { name } = NameSchema.parse(
-    sqlite
-      .prepare(
-        `SELECT coalesce((SELECT display_name FROM agent_lifecycle WHERE agent_id = ?1),
-                         (SELECT name FROM agent_profiles WHERE id = ?1),
-                         (SELECT json_extract(detail, '$.name') FROM agents_proj WHERE id = ?1), ?1) AS name`,
-      )
-      .get(agentId),
-  )
-  const id = randomUUID()
-  insertRoom(
-    sqlite,
-    {
-      ...{ id, name: freeRoomName(sqlite, name), kind: 'direct' },
-      ...{ leadAgentId: agentId, members: [agentId] },
-    },
-    now,
-  )
-  return { id, drafts: roomChanged(sqlite, id, now) }
+interface Step {
+  task: TaskRow
+  agentId: string
+  /** Block it with this. */
+  problem: string | null
+  /** The chat in whose "Next up" its call waits. */
+  waits: string | null
 }
 
-const openingOf = (sqlite: DatabaseSync, task: TaskRow, tools: boolean): string =>
-  openingText({
-    ...{ key: `T-${task.n}`, title: task.title, body: task.body, tools },
-    before: parentsOf(sqlite, task.id).map(({ id, n }) => {
-      const { title, note } = readTaskRow(sqlite, id)!
-      return { key: `T-${n}`, title, note }
-    }),
-  })
-
-const WaitingSchema = z.object({ task: z.string(), room: z.string() })
-const waitingCalls = (sqlite: DatabaseSync) =>
-  new Map(
-    sqlite
-      .prepare(
-        "SELECT trigger_id AS task, room_id AS room FROM room_queue WHERE trigger_id GLOB 'st_*'",
-      )
-      .all()
-      .map((row) => {
-        const { task, room } = WaitingSchema.parse(row)
-        return [task, room] as const
-      }),
-  )
+/** What there is to do for a ready task; null: nothing yet, and a later wake looks again. Reads only. */
+function stepFor(sqlite: DatabaseSync, id: string, facts: StartFacts): Step | null {
+  // Starting the oldest call of a chat may have started this one already.
+  const task = readTaskRow(sqlite, id)
+  if (task?.status !== 'ready' || task.assignee === null) return null
+  const agentId = task.assignee
+  const problem = lastingProblem(sqlite, agentId, facts)
+  if (problem !== null) return { task, agentId, problem, waits: null }
+  if (isWorking(sqlite, agentId) || isPaused(sqlite, id, agentId)) return null
+  if ((lifecycleOf(sqlite, agentId)?.state ?? 'ready') !== 'ready') return null
+  const waits = waitsIn(sqlite, id)
+  if (waits !== null)
+    return canStartQueued(sqlite, waits) ? { task, agentId, problem, waits } : null
+  const chat = chatOf(sqlite, task)
+  return chat !== null && rewindingRooms.has(chat) ? null : { task, agentId, problem, waits }
+}
 
 /**
- * Starts what may start, oldest first, one task per agent. A task whose chat is busy waits in "Next up" and stays `ready`;
- * one that can't start until somebody does something is `blocked` with the reason. In one transaction of the caller, who
- * starts the dispatcher after the commit when `started` isn't empty.
+ * Starts one ready task, or puts it into its chat's "Next up", where it stays `ready`; one that can't start until somebody
+ * does something is `blocked` with the reason. In a transaction of its own.
  */
-export function startReady(
+function startTask(
   sqlite: DatabaseSync,
+  id: string,
   now: string,
   facts: StartFacts,
-): { drafts: DomainEventDraft[]; started: string[] } {
-  if (facts.hold !== null) return { drafts: [], started: [] }
+): DomainEventDraft[] {
+  const step = stepFor(sqlite, id, facts)
+  if (step === null) return []
+  const { task, agentId, problem, waits } = step
+  const block = (text: string) => moveTask(sqlite, id, 'block', now, { text }).drafts
+  if (problem !== null) return block(problem)
+  const tools = facts.hasTools(agentId)
   const drafts: DomainEventDraft[] = []
-  const ready = readyTasks(sqlite).map((task) => task.id)
-  const waiting = waitingCalls(sqlite)
-  const problems = new Map<string, string | null>()
-  const problemOf = (agentId: string) => {
-    if (!problems.has(agentId)) problems.set(agentId, lastingProblem(sqlite, agentId, facts))
-    return problems.get(agentId)!
-  }
-  const workers = () => new Set(runningTasks(sqlite).map((task) => task.assignee))
-  let busy = workers()
-  const block = (id: string, text: string) =>
-    drafts.push(...moveTask(sqlite, id, 'block', now, { text }).drafts)
-
-  for (const id of ready) {
-    // Starting the oldest call of a chat may have started this one already.
-    const task = readTaskRow(sqlite, id)
-    if (task?.status !== 'ready' || task.assignee === null) continue
-    const agentId = task.assignee
-    const problem = problemOf(agentId)
-    if (problem !== null) {
-      block(id, problem)
-      continue
-    }
-    const title = task.title.slice(0, TITLE_CHARS)
-    const waits = waiting.get(id)
-    if (waits !== undefined) {
-      // Edited, or given to another agent, while it waited: it starts as it is now.
-      const opening = openingOf(sqlite, task, facts.hasTools(agentId))
-      sqlite
-        .prepare(
-          'UPDATE room_queue SET title = ?1, opening = ?2 WHERE trigger_id = ?3 AND (title != ?1 OR opening != ?2)',
-        )
-        .run(title, opening, id)
-    }
-    if (busy.has(agentId) || isPaused(sqlite, id, agentId)) continue
-    if ((lifecycleOf(sqlite, agentId)?.state ?? 'ready') !== 'ready') continue
-    const before = drafts.length
+  if (waits !== null) {
+    drafts.push(...refreshWaiting(sqlite, id, now, tools))
     try {
-      if (waits !== undefined) drafts.push(...startQueued(sqlite, waits, now).drafts)
-      else {
-        const room = roomFor(sqlite, task, agentId, now)
-        drafts.push(...room.drafts)
-        if (rewindingRooms.has(room.id)) continue
-        const taken = takeCall(
-          sqlite,
-          {
-            ...{ kind: 'task', startedBy: id, callId: callOf(task), roomId: room.id, agentId },
-            ...{ title, opening: openingOf(sqlite, task, facts.hasTools(agentId)) },
-            source: {
-              ...{ app: 'Tasks', ref: `T-${task.n}`, title, link: null, triggerId: id },
-              missing: [],
-            },
-            spendCapUsd: null,
-          },
-          now,
-        )
-        drafts.push(...taken.drafts)
-      }
+      drafts.push(...startQueued(sqlite, waits, now).drafts)
     } catch (error) {
+      // It stays first in its chat and is tried again.
       if (!(error instanceof HttpError)) throw error
-      // Refused before anything was written. A waiting call stays first in its chat and is tried again.
-      if (waits === undefined) block(id, error.message)
     }
-    if (drafts.length > before) busy = workers()
+    return drafts
   }
-  const started = ready.filter((id) => readTaskRow(sqlite, id)?.status === 'running')
-  return { drafts, started }
+  const roomId = chatOf(sqlite, task) ?? directChat(sqlite, agentId, now, drafts)
+  if (rewindingRooms.has(roomId)) return drafts
+  const title = titleOf(task)
+  try {
+    const call = {
+      ...{ kind: 'task' as const, startedBy: id, callId: callOf(task), roomId, agentId },
+      ...{ title, opening: openingOf(sqlite, task, tools), spendCapUsd: null },
+      source: {
+        ...{ app: 'Tasks', ref: `T-${task.n}`, title, link: null, triggerId: id },
+        missing: [],
+      },
+    }
+    drafts.push(...takeCall(sqlite, call, now).drafts)
+  } catch (error) {
+    // Refused before anything of the call was written.
+    if (!(error instanceof HttpError)) throw error
+    drafts.push(...block(error.message))
+  }
+  return drafts
 }
+
+/** Changes whenever a turn was reserved. */
+const newestTurn = (sqlite: DatabaseSync) =>
+  sqlite.prepare('SELECT max(rowid) AS n FROM message_runs').get()?.['n']
+
+/** After so many tasks everything else that waits in the server gets its turn. */
+const AT_ONCE = 25
 
 export interface TaskRunner {
   /** Ends what is quiet and starts what is ready. Whoever asks while one runs gets another pass after it. */
@@ -198,6 +149,7 @@ export function taskRunner({ db, ingest, facts, dispatch, onError }: TaskRunnerD
   let flight: Promise<void> | undefined
   let again = false
   let closed = false
+  let handled = 0
   const submit = (apply: (sqlite: DatabaseSync, now: string) => DomainEventDraft[]) =>
     ingest.submit({
       source: 'task-actions',
@@ -205,31 +157,46 @@ export function taskRunner({ db, ingest, facts, dispatch, onError }: TaskRunnerD
       apply: ({ sqlite, now }) => apply(sqlite, now),
     })
 
-  async function settle(): Promise<void> {
-    const quiet = db.read((sqlite) =>
-      runningTasks(sqlite).filter(
-        (task) =>
-          !workOpen(sqlite, task) || (task.run_id === null && openingRun(sqlite, task) !== null),
-      ),
-    )
-    for (const { id } of quiet)
+  /** One task after the other, each on its own: one that goes wrong holds up no other. */
+  async function each(ids: string[], work: (id: string) => Promise<void>): Promise<void> {
+    for (const id of ids) {
       try {
-        await submit((sqlite, now) => settleTask(sqlite, id, now))
+        await work(id)
       } catch (error) {
-        // One task that can't be ended holds up no other.
         onError(error)
       }
+      if ((handled += 1) % AT_ONCE === 0) await setImmediate()
+    }
   }
+
+  const settle = () =>
+    each(db.read(runningIds), async (id) => {
+      const quiet = db.read((sqlite) => {
+        const task = needTask(sqlite, id)
+        return (
+          !workOpen(sqlite, task) || (task.run_id === null && openingRun(sqlite, task) !== null)
+        )
+      })
+      if (quiet) await submit((sqlite, now) => settleTask(sqlite, id, now))
+    })
+
   async function start(): Promise<void> {
     const now = facts()
-    if (now.hold !== null || !db.read((sqlite) => readyTasks(sqlite).length)) return
-    let started: string[] = []
-    await submit((sqlite, at) => {
-      const made = startReady(sqlite, at, now)
-      started = made.started
-      return made.drafts
-    })
-    if (started.length) dispatch()
+    if (now.hold !== null) return
+    const before = db.read(newestTurn)
+    const seen = new Set<string>()
+    const broken = new Set<string>()
+    const fresh = () => db.read((sqlite) => nextReady(sqlite, broken)).filter((id) => !seen.has(id))
+    // What was blocked, or went wrong, makes way for the next one of its agent and chat.
+    for (let ids = fresh(); ids.length && !closed; ids = fresh())
+      await each(ids, async (id) => {
+        seen.add(id)
+        if (closed || db.read((sqlite) => stepFor(sqlite, id, now)) === null) return
+        broken.add(id)
+        await submit((sqlite, at) => startTask(sqlite, id, at, now))
+        broken.delete(id)
+      })
+    if (db.read(newestTurn) !== before) dispatch()
   }
   async function passes(): Promise<void> {
     try {

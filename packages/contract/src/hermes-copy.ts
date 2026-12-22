@@ -5,6 +5,7 @@ import { AgentIdSchema } from './types.ts'
 
 // A Hermes agent goes on as a Score or Codex agent (RT.R7; contract section 26). Its texts, notes, skills, jobs and tasks are
 // read from Hermes and written into Score; nothing is ever written to Hermes. A copy never carries a right.
+// Every string that comes from Hermes has had its keys taken out, whatever it is there.
 
 const Digest = z.string().regex(/^[a-f0-9]{64}$/)
 
@@ -34,7 +35,7 @@ export const CopyItemSchema = z
   .object({
     id: z.string().min(1),
     label: z.string(),
-    /** Whole, with keys taken out; null for something that has none. */
+    /** Whole, without its keys; null for something that has none. */
     text: z.string().nullable(),
     bytes: z.int().nonnegative(),
     result: z.enum(['copied', 'changed', 'left']),

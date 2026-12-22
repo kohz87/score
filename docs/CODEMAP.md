@@ -1098,6 +1098,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/` — forward-only numbered SQL migrations.
 - `apps/server/migrations/0125_engine_changes.sql` — where each chat changed engine.
 - `apps/server/migrations/0126_hermes_copies.sql` — engine `hermes` in profiles; moves from Hermes; agents left there.
+- `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
 - `apps/server/scripts/` — server maintenance scripts.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
@@ -1403,15 +1404,15 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/recipe-schedules.ts` — a recipe's schedule: set, list, due fires, missed and failed runs.
 - `apps/server/src/domain/repeating-runner.ts` — each tick: start due recipe runs, post repeating jobs' new results.
 - `apps/server/src/domain/routine-targets.ts` — where a repeating job's results go, and posting each result once.
-- `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone.
+- `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
-- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`.
-- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
-- `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
+- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
+- `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/hermes-copy/` — the copy from Hermes; `types.ts`: what its parts hand each other.
 - `apps/server/src/domain/hermes-copy/plan.ts` — what a move would do, pure; `plan-{texts,notes,skills,items}.ts` are its parts.
 - `apps/server/src/domain/hermes-copy/preview.ts` — reads, plans, digest, what the browser gets.
@@ -1652,7 +1653,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/reports-helpers.ts` — shared report fixtures: timezone, timestamps, task, run, approval and report input factories.
 - `apps/server/test/domain/score-schedule.property.test.ts` — the contract's schedule of Score's jobs against the server's parser.
 - `apps/server/test/domain/work/` — tests of starting, queueing and closing work; `old-queue.ts` is the queue before RT.R5-2.
-- `apps/server/test/domain/repeating/` — their tests; `clock.property.test.ts` has the jumping clocks, crashes and two runners.
+- `apps/server/test/domain/repeating/` — their tests; `clock.property.test.ts` has the jumping clocks, crashes and two runners; `waiting.test.ts` what changes while a run waits.
 - `apps/server/test/hub/ingest-helpers.ts` — shared ingest test harness: temp database, migrations, ingest setup and teardown, event and observation factories, row readers and second connections.
 - `apps/server/test/triggers/webhooks-helpers.ts` — shared webhook test app, clock, pairing, trigger factory and request/job helpers.
 - `apps/server/test/workflows/http-helpers.ts` — shared workflow HTTP app setup, paired-session request helpers and default definition factory.

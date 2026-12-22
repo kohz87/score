@@ -15,7 +15,7 @@ import {
 } from './recipe-schedules.ts'
 import { dueJobs } from './repeating/due.ts'
 import { endedFires, failFire, fireJob, settleFire } from './repeating/fire.ts'
-import { dueRows } from './repeating/rows.ts'
+import { correctJob, dueRows, jobsAhead } from './repeating/rows.ts'
 import { advanceTarget, postOutput, targets } from './routine-targets.ts'
 
 /**
@@ -62,6 +62,11 @@ export function repeatingRunner(deps: {
 
   /** Ends first: a job whose last run has ended is free for its next time, and so is its chat. */
   async function ownJobs(): Promise<void> {
+    if (db.read((sqlite) => jobsAhead(sqlite, now())).length)
+      await write('Correcting the times of repeating jobs', (sqlite) => {
+        for (const job of jobsAhead(sqlite, now())) correctJob(sqlite, job, now())
+        return []
+      })
     for (const fire of db.read(endedFires))
       await write(`Storing how repeating job ${fire.id} ended`, (sqlite) =>
         settleFire(sqlite, fire, now()),

@@ -1,18 +1,10 @@
 import { redactKeys } from '../../redact-keys.ts'
 import { outputLimit } from './context.ts'
 import { SUMMARY_START } from './compaction-plan.ts'
-import { problemOf, readReply, wasRejected } from './read-reply.ts'
+import { bookFailure, problemOf, readReply } from './read-reply.ts'
 import { advance, next, type RetryState } from './retry.ts'
 import { pairTools } from './tool-pairs.ts'
-import {
-  ModelError,
-  type Clock,
-  type Entry,
-  type ModelProvider,
-  type ModelTarget,
-  type TurnErrorCode,
-  type TurnStore,
-} from './types.ts'
+import type { Clock, Entry, ModelProvider, ModelTarget, TurnErrorCode, TurnStore } from './types.ts'
 
 // The agent's own model writes down what the earlier part of a chat was about (RT-runtime.md 8.2). What it reads is quoted, so
 // that an old "ignore the above" is something to read and nothing to follow.
@@ -34,8 +26,8 @@ const MAX_CHARACTERS = 24_000
 const MAX_PIECES = 8
 /** More of one tool result, or of what a tool was given, is cut in the middle. */
 const MAX_TOOL_CHARACTERS = 2000
-/** What a word may take in bytes; more than most do. */
-const WORD_BYTES = 8
+/** What a word may take in characters; more than most do. */
+const WORD_CHARACTERS = 8
 /** A smaller window has no room for a summary of anything. */
 const LEAST_BYTES = 3000
 /** For a model whose window isn't known. */
@@ -180,11 +172,13 @@ export async function compactSession(
     const share = Math.floor(room / pieces.length) - 40
     const parts: string[] = []
     for (const piece of pieces) {
-      const part = await call(Math.min(words, Math.floor(share / WORD_BYTES)), piece)
+      // A letter of another alphabet takes two bytes or three.
+      const wordBytes = (WORD_CHARACTERS * bytesOf(piece)) / piece.length
+      const part = await call(Math.min(words, Math.floor(share / wordBytes)), piece)
       if (!part.ok) return part
-      const head = `Your summary of part ${parts.length + 1}:`
-      const [text = ''] = slices(quoted(part.text), share)
-      parts.push(`${head}\n${text}`)
+      const [text = '', more] = slices(quoted(part.text), share)
+      const cut = more === undefined ? '' : ', cut at its end'
+      parts.push(`Your summary of part ${parts.length + 1}${cut}:\n${text}`)
     }
     made = await call(words, parts.join('\n\n'))
   }
@@ -247,15 +241,9 @@ async function ask(
       await store.endCall(n, { outcome: 'failed', code: null })
       return no('output_limit')
     }
-    const { error, begun } = reply
-    const modelError = error instanceof ModelError ? error : null
-    const code = modelError?.code ?? 'protocol'
-    if (wasRejected(error, begun)) await store.endCall(n, { outcome: 'rejected', code })
-    else if (signal.aborted) await store.endCall(n, { outcome: 'cancelled', code: null })
-    else await store.endCall(n, { outcome: 'failed', code })
+    const { code, answered, retryAfterMs } = await bookFailure(store, n, reply, signal)
     if (signal.aborted) return no('interrupted')
-    const answered = begun || modelError?.answered === true
-    const step = next({ ...state, answered }, code, modelError?.retryAfterMs ?? null)
+    const step = next({ ...state, answered }, code, retryAfterMs)
     if (step.do !== 'again') return no(code)
     try {
       await clock.sleep(step.afterMs, signal)

@@ -8,7 +8,7 @@ import {
 } from './context.ts'
 import { makeRoom } from './make-room.ts'
 import { buildSystem } from './prompt.ts'
-import { problemOf, readReply, wasRejected } from './read-reply.ts'
+import { bookFailure, problemOf, readReply } from './read-reply.ts'
 import { advance, next, type RetryState } from './retry.ts'
 import {
   LIMITS,
@@ -129,13 +129,13 @@ async function callUntilDone(
 
   /** `refused`: the size of the request that the vendor found too long. */
   const shorten = async (
-    { entries, olderTurns }: History,
+    before: History,
     at: number,
     refused: number | null,
   ): Promise<'stored' | 'failed' | 'nothing'> => {
     const target = spec.targets[at]!
     const made = await makeRoom(
-      { history: { entries, olderTurns }, target, refused, signal: halt },
+      { history: before, target, refused, signal: halt },
       { providerFor, store, clock },
     )
     if (made === 'nothing') nothingFor.add(at)
@@ -247,19 +247,13 @@ async function callUntilDone(
       return failed('output_limit')
     }
 
-    const { error, begun, textShown } = reply
-    const modelError = error instanceof ModelError ? error : null
-    if (!modelError && halt.aborted) {
+    if (!(reply.error instanceof ModelError) && halt.aborted) {
       await store.endCall(n, { outcome: spec.signal.aborted ? 'cancelled' : 'failed', code: null })
       return halted() ?? failed('turn_timeout')
     }
-    const code = modelError?.code ?? 'protocol'
-    if (wasRejected(error, begun)) await store.endCall(n, { outcome: 'rejected', code })
-    else if (spec.signal.aborted) await store.endCall(n, { outcome: 'cancelled', code: null })
-    else await store.endCall(n, { outcome: 'failed', code })
-
-    const answered = begun || modelError?.answered === true
-    const step = next({ ...state, textShown, answered }, code, modelError?.retryAfterMs ?? null)
+    const { code, answered, retryAfterMs } = await bookFailure(store, n, reply, spec.signal)
+    const { textShown } = reply
+    const step = next({ ...state, textShown, answered }, code, retryAfterMs)
     if (step.do === 'end') return halted() ?? failed(code)
     if (calls >= kind.turnCalls) return halted() ?? failed('step_limit')
     if (step.do === 'smaller') {

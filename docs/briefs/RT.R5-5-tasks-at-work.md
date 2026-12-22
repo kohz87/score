@@ -11,6 +11,7 @@ export function startReady(sqlite, now, facts: { mayStart(agentId: string): stri
 export function taskRunner(deps): { wake(): Promise<void>; recover(): Promise<void> }
 ```
 - `wake` runs after a task became ready, after a job ended, after a pause ended, and on the 30-second tick as a net under it. No timer of its own.
+- Each task has a transaction of its own, and one that goes wrong holds up no other. Of each agent only the oldest ready task for a chat asks for it.
 - Oldest ready task first; **one running task per agent**, so a plan with ten tasks for one agent is done one after another. Different agents work side by side.
 - `mayStart`: the agent is there, its engine has `tasks`, isn't paused, the installation isn't held. A reason that will pass (paused, busy): the task stays `ready`. A reason that won't (removed, no engine, no key): `blocked` with the sentence.
 - **A task with a row in `room_queue` is skipped.** Else `takeCall` of task 2 with `callId = "<tries + 1>"`. A busy group chat puts the call in "Next up": the task stays `ready` with its old `tries`, shown as "Waits for this chat". `tries` goes up only when the job really starts, at once or from the queue. Counting each attempt would give every wake a new key and a second row; not counting it would hit the queue's UNIQUE key, and its plain `INSERT` throws.
@@ -25,7 +26,8 @@ export function taskRunner(deps): { wake(): Promise<void>; recover(): Promise<vo
 |---|---|
 | `tasks.finish` was called | `finish`, its text is the note |
 | `tasks.block` was called | `blocked`, its text is the note |
-| The turn completed without either | `finish`, the first 500 characters of the reply are the note |
+| The turn completed without either, and the agent was told to use them | `review`, also in a plan: a person looks before the next step starts. The first 500 characters of the reply are the note |
+| The turn completed, and the agent has no such tools | `finish`, the note as above |
 | The turn failed, or the spend cap stopped it | `blocked`, with the run's own sentence |
 | Stopped by the person | `blocked`, "You stopped this." |
 | Interrupted by a restart | `blocked`, "Score restarted while this was running." It is **never** started again by itself |

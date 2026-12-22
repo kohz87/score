@@ -3487,7 +3487,8 @@ change there the person does with a command that is shown.
 - `parts` `{ part, items, failed }`: `role`, `persona`, `instructions`, `model`, `notes`, `skills`, `jobs`, `tasks`, `approvals`, `tools`,
   `channels`, `sessions`. `failed` says why a part couldn't be read; no items and no `failed` means there is nothing.
 - An item `{ id, label, text, bytes, result, why }` is `copied`, `changed` or `left`; `why` is a sentence, and null only for `copied`. Keys are
-  taken out of every `text`.
+  taken out of every string that comes from Hermes: each `text`, `label`, `why` and `failed`, the blockers, the commands, and the `title` in
+  `onTwice`.
 - `blockers` are those of §24, and `hermes_job` (still on in Hermes), `hermes_task` (running there) and `hermes_part` (a part that couldn't
   be read or doesn't fit; `id` is its name). `first` `{ why, command }[]` is what the person does in Hermes.
 - `model` `{ suggested, signIn }`; `signIn` is `key`, `chatgpt` or `other`.

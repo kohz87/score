@@ -203,6 +203,22 @@ const TurnSchema = z.object({
 const SummarySchema = z.object({ parts: PartsSchema, covers_to: z.int() })
 
 /**
+ * Where the newest turn begins that paid for a summary and has none, if that was after the entry `newest`. One that was
+ * stopped, or cut off by a restart, says nothing about the next.
+ */
+function failedSince(sqlite: DatabaseSync, session: SessionKey, newest: number): number | null {
+  const row = sqlite
+    .prepare(
+      `SELECT MIN(e.seq) AS first FROM score_entries e JOIN runs r ON r.id = e.run_id
+       WHERE e.agent_id = ? AND e.session_id = ? AND e.rewound_at IS NULL AND r.status IN ('completed', 'failed')
+         AND EXISTS (SELECT 1 FROM model_calls c WHERE c.run_id = r.id AND c.purpose = 'compact')
+       GROUP BY e.run_id HAVING first > ? AND MAX(e.role = 'summary') = 0 ORDER BY first DESC LIMIT 1`,
+    )
+    .get(session.agentId, session.sessionId, newest)
+  return row === undefined ? null : z.int().parse(row['first'])
+}
+
+/**
  * What the model gets before `runId`'s own entries: the newest live summary, then the newest whole turns after the point it
  * covers that have at most `maxBytes` of text together with it, or all of them. No text older than that is parsed. A turn
  * without a reply is left out: the next input repeats its messages (`lastReply` in domain/exchanges/context.ts), and a request
@@ -241,6 +257,8 @@ export function liveEntries(
     if (first > covered) begins.set(turn_id, first)
     else standsFor += 1
   }
+  const failedAt = failedSince(sqlite, { agentId, sessionId }, newest)
+  const failed = failedAt === null ? {} : { failedAt }
   const summary = found ? [summaryEntry(newest, textOf(parts), standsFor)] : []
 
   const newestFirst: Entry[] = []
@@ -269,9 +287,10 @@ export function liveEntries(
     return {
       entries: [...summary, ...newestFirst.filter(({ turnId }) => !older(turnId)).reverse()],
       olderTurns: [...begins.keys()].filter(older).length,
+      ...failed,
     }
   }
-  return { entries: [...summary, ...newestFirst.reverse()], olderTurns: 0 }
+  return { entries: [...summary, ...newestFirst.reverse()], olderTurns: 0, ...failed }
 }
 
 /** The session a run was started in. Its helpers have others. */

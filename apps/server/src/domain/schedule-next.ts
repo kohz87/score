@@ -4,6 +4,7 @@
 // in an IANA time zone. No dependency: the expressions Score writes are small.
 
 type Field = Set<number>
+const DAY = 86_400_000
 
 function parseField(text: string, min: number, max: number): Field | null {
   const out: Field = new Set()
@@ -31,6 +32,8 @@ export type ParsedSchedule =
       weekdays: Field
       daysSet: boolean
       weekdaysSet: boolean
+      /** The hour is `*` or has a step: it means "all the time", so an hour the clocks repeat counts both times. */
+      everyHour: boolean
     }
 
 export function parseSchedule(text: string): ParsedSchedule | null {
@@ -63,6 +66,7 @@ export function parseSchedule(text: string): ParsedSchedule | null {
     weekdays,
     daysSet: dom !== '*',
     weekdaysSet: dow !== '*',
+    everyHour: /[*/]/.test(h),
   }
 }
 
@@ -102,38 +106,41 @@ function offsetAt(timeZone: string, utcMs: number): number {
 }
 
 /**
- * A wall-clock time in the zone as a UTC moment. A time the clocks skip (spring forward) moves on to the same minutes
- * after the jump; a time that happens twice (fall back) is the first of the two, so it fires once.
+ * The first moment after `after` on that local day at one of these times on the wall, by the offsets before and after a change
+ * of the clocks. A time the clocks skip (spring forward) moves on to the same minutes after the jump; of one that comes twice
+ * (fall back) only the first counts, or both with `everyHour`.
  */
-function zonedToUtc(
+function firstOnDay(
   timeZone: string,
-  y: number,
-  mo: number,
-  d: number,
-  h: number,
-  mi: number,
-): number {
-  const guess = Date.UTC(y, mo - 1, d, h, mi)
-  const before = guess - offsetAt(timeZone, guess - 24 * 3_600_000)
-  const after = guess - offsetAt(timeZone, guess + 24 * 3_600_000)
-  const reads = (at: number) => at + offsetAt(timeZone, at) === guess
-  const real = [...new Set([before, after])].filter(reads).sort((a, b) => a - b)
-  // Neither reading exists: the clocks jumped over it. The earlier offset lands the same minutes after the jump.
-  return real[0] ?? before
+  midnight: number,
+  { hours, minutes, everyHour }: Extract<ParsedSchedule, { kind: 'cron' }>,
+  after: number,
+): number | null {
+  // Wide enough for a change on this day in any zone.
+  const before = offsetAt(timeZone, midnight - DAY)
+  const later = offsetAt(timeZone, midnight + 2 * DAY)
+  let best: number | null = null
+  for (const h of hours)
+    for (const mi of minutes) {
+      const wall = midnight + (h * 60 + mi) * 60_000
+      if (before === later) {
+        if (wall - before > after) return wall - before
+        continue
+      }
+      const readings = [wall - before, wall - later].sort((a, b) => a - b)
+      // Reading a clock is the slow part, so only for a time that could be the answer.
+      if (!readings.some((at) => at > after && (best === null || at < best))) continue
+      const real = readings.filter((at) => at + offsetAt(timeZone, at) === wall)
+      const counted = real.length === 0 ? [wall - before] : everyHour ? real : real.slice(0, 1)
+      for (const at of counted) if (at > after && (best === null || at < best)) best = at
+    }
+  return best
 }
 
-function localDate(
-  timeZone: string,
-  utcMs: number,
-): { y: number; mo: number; d: number; h: number; mi: number } {
-  const local = new Date(utcMs + offsetAt(timeZone, utcMs))
-  return {
-    y: local.getUTCFullYear(),
-    mo: local.getUTCMonth() + 1,
-    d: local.getUTCDate(),
-    h: local.getUTCHours(),
-    mi: local.getUTCMinutes(),
-  }
+/** Midnight of the local day, written as if the zone were UTC. */
+function localMidnight(timeZone: string, utcMs: number): number {
+  const local = utcMs + offsetAt(timeZone, utcMs)
+  return local - (((local % DAY) + DAY) % DAY)
 }
 
 /**
@@ -153,15 +160,13 @@ export function nextFire(
     const steps = Math.max(1, Math.floor((after.getTime() - start) / schedule.ms) + 1)
     return new Date(start + steps * schedule.ms)
   }
-  const start = localDate(timeZone, after.getTime())
+  const start = localMidnight(timeZone, after.getTime())
   // Eight years: long enough for a 29 February schedule; a month check skips most days cheaply.
   for (let day = 0; day < 366 * 8; day += 1) {
-    const date = new Date(Date.UTC(start.y, start.mo - 1, start.d + day))
-    const y = date.getUTCFullYear()
-    const mo = date.getUTCMonth() + 1
-    const d = date.getUTCDate()
-    if (!schedule.months.has(mo)) continue
-    const dayOk = schedule.days.has(d)
+    const midnight = start + day * DAY
+    const date = new Date(midnight)
+    if (!schedule.months.has(date.getUTCMonth() + 1)) continue
+    const dayOk = schedule.days.has(date.getUTCDate())
     const weekdayOk = schedule.weekdays.has(date.getUTCDay())
     const matches =
       schedule.daysSet && schedule.weekdaysSet
@@ -171,14 +176,8 @@ export function nextFire(
           : schedule.weekdaysSet
             ? weekdayOk
             : true
-    if (!matches) continue
-    for (const h of schedule.hours)
-      for (const mi of schedule.minutes) {
-        // Today's times before now can't be next (an hour of slack covers a clock change).
-        if (day === 0 && h * 60 + mi < start.h * 60 + start.mi - 60) continue
-        const at = zonedToUtc(timeZone, y, mo, d, h, mi)
-        if (at > after.getTime()) return new Date(at)
-      }
+    const at = matches ? firstOnDay(timeZone, midnight, schedule, after.getTime()) : null
+    if (at !== null) return new Date(at)
   }
   return null
 }

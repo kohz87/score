@@ -24,8 +24,9 @@ import {
 import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
 import { targetOf } from '../domain/routine-targets.ts'
 import { taskAction } from '../domain/score-tasks/actions.ts'
-import { getTask, listTasks } from '../domain/score-tasks/rows.ts'
+import { getTask, listTasks, readTaskRow } from '../domain/score-tasks/rows.ts'
 import { createTask, patchTask } from '../domain/score-tasks/store.ts'
+import { forgetWaiting, refreshWaiting } from '../domain/score-tasks/waiting.ts'
 import { HttpError } from '../errors.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
@@ -317,7 +318,9 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
         if (change.assignee !== undefined) assertTakesTasks(sqlite, change.assignee)
+        const before = readTaskRow(sqlite, id)?.assignee
         const { task, drafts } = patchTask(sqlite, id, change, now)
+        drafts.push(...(task.assignee === before ? refreshWaiting : forgetWaiting)(sqlite, id, now))
         return { value: task, drafts }
       })
     },
@@ -342,7 +345,10 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
     },
     async patchRoutine(id, req) {
       if (!isScoreJob(id)) return guarded.patchRoutine(id, req)
-      return write((sqlite, now) => ({ value: patchRepeating(sqlite, id, req, now) }))
+      return write((sqlite, now) => {
+        const drafts: DomainEventDraft[] = []
+        return { value: patchRepeating(sqlite, id, req, now, drafts), drafts }
+      })
     },
     async deleteRoutine(id) {
       if (!isScoreJob(id)) return guarded.deleteRoutine(id)

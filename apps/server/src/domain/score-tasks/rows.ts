@@ -51,9 +51,29 @@ export function needTask(sqlite: DatabaseSync, id: string): TaskRow {
 const rowsWhere = (sqlite: DatabaseSync, where: string): TaskRow[] =>
   z.array(TaskRowSchema).parse(sqlite.prepare(`SELECT * FROM score_tasks WHERE ${where}`).all())
 
-/** What may start now, oldest first. */
-export const readyTasks = (sqlite: DatabaseSync): TaskRow[] =>
-  rowsWhere(sqlite, "status = 'ready' ORDER BY created_at, n")
+/**
+ * What may start next, oldest first: of each agent that is free the oldest ready task for each chat, as the ones behind it
+ * have to wait for it anyway. `without`: these make way. Ids only, so that a row nobody can read stops no other.
+ */
+export const nextReady = (sqlite: DatabaseSync, without: Iterable<string>): string[] =>
+  sqlite
+    .prepare(
+      `SELECT id FROM (
+         SELECT id, created_at, n, row_number() OVER (PARTITION BY assignee, room_id ORDER BY created_at, n) AS place
+         FROM score_tasks t WHERE status = 'ready' AND assignee IS NOT NULL
+           AND id NOT IN (SELECT value FROM json_each(?))
+           AND assignee NOT IN (SELECT assignee FROM score_tasks WHERE status = 'running' AND assignee IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM brief_tasks b JOIN briefs r ON r.id = b.brief_id
+             WHERE b.task_id = t.id AND r.paused_at IS NOT NULL)
+       ) WHERE place = 1 ORDER BY created_at, n`,
+    )
+    .all(JSON.stringify([...without]))
+    .map((row) => String(row['id']))
+export const runningIds = (sqlite: DatabaseSync): string[] =>
+  sqlite
+    .prepare("SELECT id FROM score_tasks WHERE status = 'running' ORDER BY n")
+    .all()
+    .map((row) => String(row['id']))
 export const runningTasks = (sqlite: DatabaseSync): TaskRow[] =>
   rowsWhere(sqlite, "status = 'running' ORDER BY n")
 

@@ -1,14 +1,12 @@
-import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { RepeatingFire } from '@score/contract'
 import { z } from 'zod'
 import { capabilitiesOf, isRemovedAgent } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
-import { agentPausedAt, lifecycleOf } from '../agent-lifecycle.ts'
-import { freeRoomName, insertRoom, roomChanged } from '../rooms.ts'
-import { teamPausedAt } from '../team-pause.ts'
+import { lifecycleOf } from '../agent-lifecycle.ts'
 import { closeWork, somethingOpen } from '../work/close-work.ts'
+import { directChat } from '../work/direct-chat.ts'
 import { CHAT_DELETED } from '../work/kinds.ts'
 import { takeCall } from '../work/queue.ts'
 import { dueJobs } from './due.ts'
@@ -19,16 +17,16 @@ import {
   noteCleanEnd,
   noteFailure,
   noteFire,
+  openFires,
   readFire,
   readRow,
-  recentFires,
   STOPPED,
   turnOff,
-  unsettledFires,
   type FireRow,
   type RepeatingRow,
 } from './rows.ts'
 import { openingOf, sourceOf } from './words.ts'
+import { whyNotNow } from './work.ts'
 
 // One time of a repeating job (RT.R5-3): claimed, the schedule moved on and the turn reserved in the caller's one
 // transaction, so a crash leaves nothing or everything. The dispatcher is the caller's to start, after the commit.
@@ -64,7 +62,7 @@ export function fireJob(
   if (!row || row.removed_at !== null) return null
   const due = byHand || !row.enabled ? undefined : dueJobs([row], now)[0]
   if (!byHand && due?.dueAt !== dueAt) return null
-  const fire = { id, dueAt: byHand ? afterLast(sqlite, id, dueAt) : dueAt }
+  const fire = { id, dueAt: byHand ? afterLast(sqlite, id, dueAt, now) : dueAt }
   const claimed = claimFire(sqlite, id, fire.dueAt, byHand, now)
   if (!byHand) moveOn(sqlite, row, dueAt, now)
   if (!claimed) return null
@@ -77,7 +75,7 @@ export function fireJob(
         : 'Score wasn’t running at that time.'
     noteFire(sqlite, fire, { outcome: 'missed', reason, missed: due.missed }, now)
   } else {
-    const skip = whySkip(sqlite, row)
+    const skip = hold ?? whySkip(sqlite, row)
     const never = skip === null ? whyNever(sqlite, row) : null
     if (skip !== null) noteFire(sqlite, fire, { outcome: 'skipped', reason: skip }, now)
     else if (never !== null) {
@@ -92,7 +90,7 @@ export function fireJob(
           ...{ agentId: row.agent_id, spendCapUsd: row.spend_cap_usd },
           ...(row.model ? { model: row.model } : {}),
         }
-        drafts.push(...takeCall(sqlite, call, now, { hold }).drafts)
+        drafts.push(...takeCall(sqlite, call, now).drafts)
       } catch (error) {
         // A refusal, given before anything of the call was written. Anything else undoes the claim too.
         if (!(error instanceof HttpError)) throw error
@@ -119,16 +117,15 @@ export function failFire(
 }
 
 /** Rows stay in the order they were made, also when the clock was set back. */
-function afterLast(sqlite: DatabaseSync, id: string, at: string): string {
-  const last = lastDue(sqlite, id)
+function afterLast(sqlite: DatabaseSync, id: string, at: string, now: string): string {
+  const last = lastDue(sqlite, id, now)
   return last === null || last < at ? at : new Date(Date.parse(last) + 1).toISOString()
 }
 
+/** What passes by itself. It is shown, and is no failure of the job. */
 function whySkip(sqlite: DatabaseSync, { id, agent_id }: RepeatingRow): string | null {
-  if (teamPausedAt(sqlite) !== null || agentPausedAt(sqlite, agent_id) !== null)
-    return 'Paused from Score.'
-  const unfinished = recentFires(sqlite, id).some((fire) => isUnfinished(sqlite, fire))
-  return unfinished ? 'The last run hasn’t finished.' : null
+  const unfinished = () => openFires(sqlite, id).some((fire) => isUnfinished(sqlite, fire))
+  return whyNotNow(sqlite, agent_id) ?? (unfinished() ? 'The last run hasn’t finished.' : null)
 }
 
 /** What doesn't pass by itself: the job is turned off at once. */
@@ -142,27 +139,6 @@ function whyNever(sqlite: DatabaseSync, row: RepeatingRow): string | null {
   return row.room_id === null && row.spend_cap_usd !== null
     ? 'Its chat was deleted, and a spending limit needs a group chat.'
     : null
-}
-
-/** The agent's Direct chat, made on first use as the list of chats does. */
-function directChat(
-  sqlite: DatabaseSync,
-  agentId: string,
-  now: string,
-  drafts: DomainEventDraft[],
-): string {
-  const found = sqlite
-    .prepare("SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = ?")
-    .get(agentId) as { id: string } | undefined
-  if (found) return found.id
-  const id = randomUUID()
-  const named = sqlite
-    .prepare("SELECT json_extract(detail, '$.name') AS name FROM agents_proj WHERE id = ?")
-    .get(agentId) as { name: string } | undefined
-  const name = freeRoomName(sqlite, named?.name ?? agentId)
-  insertRoom(sqlite, { id, name, kind: 'direct', leadAgentId: agentId, members: [agentId] }, now)
-  drafts.push(...roomChanged(sqlite, id, now))
-  return id
 }
 
 const isQueued = (sqlite: DatabaseSync, fire: FireRow): boolean =>
@@ -199,7 +175,7 @@ const isUnfinished = (sqlite: DatabaseSync, fire: FireRow): boolean =>
 
 /** The runs whose end can be stored now, for `settleFire`. */
 export const endedFires = (sqlite: DatabaseSync): { id: string; dueAt: string }[] =>
-  unsettledFires(sqlite)
+  openFires(sqlite)
     .filter((fire) => !isUnfinished(sqlite, fire))
     .map((fire) => ({ id: fire.repeating_id, dueAt: fire.due_at }))
 
@@ -245,7 +221,8 @@ export function settleFire(
   now: string,
 ): DomainEventDraft[] {
   const fire = readFire(sqlite, id, dueAt)
-  if (!fire || fire.settled || isUnfinished(sqlite, fire)) return []
+  const open = fire?.settled_at === null && ['started', 'waiting'].includes(fire.outcome)
+  if (!open || isUnfinished(sqlite, fire)) return []
   if (fire.outcome === 'waiting') {
     noteFire(sqlite, { id, dueAt }, { outcome: 'skipped', reason: CHAT_DELETED }, now)
     return []

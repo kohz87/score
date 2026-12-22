@@ -12,7 +12,7 @@ export interface PlanFacts { entries: readonly Entry[]; tokensOf(entry: Entry): 
 export function coversTo(facts: PlanFacts, keep: { turns: number; tokens: number }): number | null
 ```
 - Kept: the last `keep.turns` whole turns (2 for the automatic one, 1 to 20 by hand) **and** at least 20,000 tokens, or a quarter of the window when that is less. The cut lies between two turns, never inside one, so a call and its result stay together.
-- Null when everything is kept, or when less than 2,000 tokens would be covered.
+- Null when everything is kept, or when less than 2,000 tokens of turns that no summary covers yet would be covered. After a failed summary as much must be said before the next try.
 - An earlier summary counts as an entry and is covered by the next one.
 
 **2. `compact.ts`**

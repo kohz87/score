@@ -74,6 +74,93 @@ test('nothing of ordinary talk in a Direct chat changes a task', async () => {
   expect(talked).toBeGreaterThan(40)
 }, 60_000)
 
+// R5-5e with several agents: tasks in Direct chats and a group chat, hand-offs inside them, and ordinary talk in both.
+test('a turn ends the task it works on when it is that agent’s own, and changes no other', async () => {
+  const seen = { own: 0, handed: 0, talk: 0, teammate: 0 }
+  const agent = fc.constantFrom(...TEAM)
+  const step = fc.oneof(
+    {
+      weight: 2,
+      arbitrary: fc.record({ do: fc.constant('talk' as const), agent, group: fc.boolean() }),
+    },
+    {
+      weight: 4,
+      arbitrary: fc.record({
+        ...{ do: fc.constant('task' as const), agent },
+        room: fc.constantFrom('team', 'other', undefined),
+      }),
+    },
+    {
+      weight: 7,
+      arbitrary: fc.record({
+        ...{ do: fc.constant('turn' as const), i: fc.nat({ max: 7 }), how: ends },
+        says: fc.constantFrom('finish' as const, 'block' as const, null),
+        to: fc.option(agent, { nil: null, freq: 2 }),
+      }),
+    },
+  )
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(step, { minLength: 10, maxLength: 30, size: 'max' }),
+      async (steps) => {
+        const w = taskWorld()
+        try {
+          for (const one of steps) {
+            if (one.do === 'talk')
+              if (one.group) w.h.ask(one.agent, 'Hello?')
+              else w.talk(one.agent)
+            else if (one.do === 'task') w.create({ assignee: one.agent, roomId: one.room })
+            else {
+              w.dispatch()
+              await w.wake()
+              const turns = w.active()
+              const turn = turns[one.i % Math.max(1, turns.length)]
+              if (!turn) continue
+              const row = w.db.sqlite
+                .prepare(
+                  `SELECT m.chain_id, m.job_id, m.room_id, j.is_default FROM message_runs m
+                 LEFT JOIN jobs j ON j.id = m.job_id WHERE m.turn_id = ?`,
+                )
+                .get(turn.turnId)!
+              const before = w.running()
+              const work = before.find((task) =>
+                row['is_default'] === 0
+                  ? task.job_id === row['job_id']
+                  : task.message_id === row['chain_id'],
+              )
+              const mine = work?.assignee === turn.agentId
+              seen[mine ? 'own' : work ? 'teammate' : 'talk'] += 1
+              if (one.says) {
+                const say = () => w.say(turn, one.says!, 'My word.')
+                if (mine) say()
+                else expect(say).toThrow('This isn’t your task.')
+              }
+              const group = row['room_id'] === 'team' || row['room_id'] === 'other'
+              if (work && group && one.to && one.to !== turn.agentId) {
+                w.handOff(turn, one.to)
+                seen.handed += 1
+              } else w.end(turn, one.how, 'So it was.')
+              await w.wake()
+              for (const task of before)
+                if (task.id !== work?.id) expect(w.task(task.id)).toEqual(task)
+              // Quiet: what the agent of the task said last, or how its work ended, and nobody else's word.
+              const now = work && w.task(work.id)
+              if (now && now.status !== 'running' && mine && one.says && one.how !== 'cancelled')
+                expect(now.note).toBe('My word.')
+            }
+            await w.wake()
+          }
+          expect(w.errors).toEqual([])
+        } finally {
+          await w.close()
+        }
+      },
+    ),
+    { numRuns: 60 },
+  )
+  expect(Math.min(...Object.values(seen)), JSON.stringify(seen)).toBeGreaterThan(10)
+}, 60_000)
+
 const op = fc.oneof(
   fc.record({
     do: fc.constant('create' as const),

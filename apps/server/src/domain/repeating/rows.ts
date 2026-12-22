@@ -52,24 +52,33 @@ const FireSchema = z.object({
   job_id: z.string().nullable(),
   message_id: z.string().nullable(),
   by_hand: z.literal([0, 1]).transform((value) => value === 1),
-  /** How it ended is stored, or its chat is gone: `noted_at` was last written when its opening message was. */
-  settled: z.literal([0, 1]).transform((value) => value === 1),
+  /** When its clean end was stored; the other outcomes say themselves that it is over. */
+  settled_at: z.string().nullable(),
 })
-const FIRES = `SELECT f.*, f.outcome NOT IN ('started', 'waiting') OR (f.outcome = 'started' AND NOT EXISTS (
-    SELECT 1 FROM messages m WHERE m.id = f.message_id AND m.created_at = f.noted_at)) AS settled
-  FROM score_fires f WHERE f.repeating_id = ?`
+/** Runs whose end isn't stored yet, whether they have ended or not. */
+const OPEN = "settled_at IS NULL AND outcome IN ('started', 'waiting')"
 export type FireRow = z.infer<typeof FireSchema>
 
 export function readFire(sqlite: DatabaseSync, id: string, dueAt: string): FireRow | null {
-  const row = sqlite.prepare(`${FIRES} AND f.due_at = ?`).get(id, dueAt)
+  const row = sqlite
+    .prepare('SELECT * FROM score_fires WHERE repeating_id = ? AND due_at = ?')
+    .get(id, dueAt)
   return row === undefined ? null : FireSchema.parse(row)
 }
 
+/** What lies further ahead was written while the computer's clock was wrong, and counts for nothing. */
+const believable = (now: string) => new Date(Date.parse(now) + 86_400_000).toISOString()
+
+/** Stored as missed by a clock that was ahead, though the time is still to come. */
+const NOT_YET = "outcome = 'missed' AND due_at > ?1 AND noted_at > ?2"
+
 /** The newest time the job has a row for. */
-export function lastDue(sqlite: DatabaseSync, id: string): string | null {
+export function lastDue(sqlite: DatabaseSync, id: string, now: string): string | null {
   const row = sqlite
-    .prepare('SELECT max(due_at) AS at FROM score_fires WHERE repeating_id = ?')
-    .get(id) as { at: string | null }
+    .prepare(
+      `SELECT max(due_at) AS at FROM score_fires WHERE repeating_id = ?3 AND due_at <= ?2 AND NOT (${NOT_YET})`,
+    )
+    .get(now, believable(now), id) as { at: string | null }
   return row.at
 }
 
@@ -104,7 +113,7 @@ export function noteFire(
     .run(change.outcome, change.reason, change.missed ?? 0, now, fire.id, fire.dueAt)
 }
 
-/** Its work began. `now` is also the time of the opening message, which `settled` compares. */
+/** Its work began. */
 export function noteStart(
   sqlite: DatabaseSync,
   fire: { id: string; dueAt: string },
@@ -119,39 +128,26 @@ export function noteStart(
     .run(made.jobId, made.messageId, now, fire.id, fire.dueAt)
 }
 
-/** A clean end changes only when the row was noted, so that a chat's job somebody reopens later isn't closed again. */
+/** A clean end changes only this, so that a chat's job somebody reopens later isn't closed again. */
 export function noteCleanEnd(
   sqlite: DatabaseSync,
   fire: { id: string; dueAt: string },
   now: string,
 ): void {
   sqlite
-    .prepare(
-      `UPDATE score_fires SET noted_at = CASE noted_at WHEN ?1 THEN ?2 ELSE ?1 END
-       WHERE repeating_id = ?3 AND due_at = ?4`,
-    )
-    .run(now, new Date(Date.parse(now) + 1).toISOString(), fire.id, fire.dueAt)
+    .prepare('UPDATE score_fires SET settled_at = ? WHERE repeating_id = ? AND due_at = ?')
+    .run(now, fire.id, fire.dueAt)
 }
 
-/**
- * The newest runs of a job that started or wait. It has one unfinished run at most, and rows of a later time only say why
- * it didn't run again. Three, not one: a run by hand can overtake a time that is due at that moment.
- */
-export const recentFires = (sqlite: DatabaseSync, id: string): FireRow[] =>
+/** The unsettled runs of a job, or without an id of all, removed jobs too. */
+export const openFires = (sqlite: DatabaseSync, id?: string): FireRow[] =>
   z
     .array(FireSchema)
     .parse(
-      sqlite
-        .prepare(`${FIRES} AND f.outcome IN ('started', 'waiting') ORDER BY f.due_at DESC LIMIT 3`)
-        .all(id),
+      id === undefined
+        ? sqlite.prepare(`SELECT * FROM score_fires WHERE ${OPEN}`).all()
+        : sqlite.prepare(`SELECT * FROM score_fires WHERE ${OPEN} AND repeating_id = ?`).all(id),
     )
-
-/** Every run whose end isn't stored yet, whether it has ended or not; those of removed jobs too. */
-export const unsettledFires = (sqlite: DatabaseSync): FireRow[] =>
-  sqlite
-    .prepare('SELECT id FROM score_repeating ORDER BY id')
-    .all()
-    .flatMap((row) => recentFires(sqlite, String(row['id'])).filter((fire) => !fire.settled))
 
 /** Moves the schedule to the first time after both `dueAt` and now, or turns the job off when there is none. */
 export function moveOn(sqlite: DatabaseSync, row: RepeatingRow, dueAt: string, now: string): void {
@@ -160,6 +156,61 @@ export function moveOn(sqlite: DatabaseSync, row: RepeatingRow, dueAt: string, n
   sqlite
     .prepare('UPDATE score_repeating SET next_run_at = ?, updated_at = ? WHERE id = ?')
     .run(next.toISOString(), now, row.id)
+}
+
+interface Correction {
+  id: string
+  next: string
+  anchor: string
+}
+
+/**
+ * The jobs whose next time was set by a clock that was ahead, and lies later than their schedule says: without a correction
+ * they would be silent until then. Times that were stored as missed don't come again after a small step back.
+ */
+export function jobsAhead(sqlite: DatabaseSync, now: string): Correction[] {
+  const latest = believable(now)
+  const missedUntil = sqlite.prepare(
+    `SELECT max(noted_at) AS at FROM score_fires WHERE repeating_id = ? AND outcome = 'missed' AND noted_at <= ?`,
+  )
+  return sqlite
+    .prepare('SELECT * FROM score_repeating WHERE enabled = 1 AND updated_at > ?')
+    .all(now)
+    .flatMap((found) => {
+      const row = RowSchema.parse(found)
+      const anchor = row.anchor_at > latest ? now : row.anchor_at
+      const missed = missedUntil.get(row.id, latest)?.['at'] as string | null
+      const last = lastDue(sqlite, row.id, now)
+      const after = [now, anchor, last ?? now, missed ?? now].sort().at(-1)!
+      const next = nextTime({ ...row, anchor_at: anchor }, new Date(after))?.toISOString()
+      return next !== undefined && next < row.next_run_at! ? [{ id: row.id, next, anchor }] : []
+    })
+}
+
+/** Times that haven't come weren't missed. The other rows that lie ahead get the present one, in their order: new ones must not sort below them. */
+export function correctJob(
+  sqlite: DatabaseSync,
+  { id, next, anchor }: Correction,
+  now: string,
+): void {
+  sqlite
+    .prepare(`DELETE FROM score_fires WHERE repeating_id = ?3 AND ${NOT_YET}`)
+    .run(now, believable(now), id)
+  const ahead = sqlite
+    .prepare(
+      `SELECT due_at FROM score_fires WHERE repeating_id = ? AND due_at > ? AND outcome != 'waiting' ORDER BY due_at DESC`,
+    )
+    .all(id, believable(now))
+  const move = sqlite.prepare(
+    'UPDATE OR IGNORE score_fires SET due_at = ? WHERE repeating_id = ? AND due_at = ?',
+  )
+  for (const [i, { due_at }] of ahead.entries())
+    move.run(new Date(Date.parse(now) - i).toISOString(), id, due_at!)
+  sqlite
+    .prepare(
+      'UPDATE score_repeating SET next_run_at = ?, anchor_at = ?, updated_at = ? WHERE id = ?',
+    )
+    .run(next, anchor, now, id)
 }
 
 /** `paused_reason` of a job that has had its last time. */

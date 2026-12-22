@@ -307,6 +307,8 @@ export interface MoveFacts {
   author?: string | undefined
   /** Only with `begin`: the job and the opening message that do it. */
   work?: { jobId: string; messageId: string } | undefined
+  /** Only with `finish`: nobody said that it is done, so a person looks first, also at a step of a plan. */
+  unsaid?: boolean | undefined
 }
 
 export function moveTask(
@@ -317,7 +319,7 @@ export function moveTask(
   facts: MoveFacts = {},
 ): TaskWrite {
   const row = needTask(sqlite, id)
-  const to = target(sqlite, row, move)
+  const to = target(sqlite, row, move, facts.unsaid)
   if (to === null) throw conflict(refusal(row.status, move), { hermesStatus: row.status })
   if (STARTS.has(move) && row.assignee === null) throw conflict('Choose who does this task first.')
   if (move === 'start' && to === row.status && row.wanted)
@@ -325,12 +327,18 @@ export function moveTask(
   return writing(sqlite, now, id, (w) => apply(w, row, move, to, facts))
 }
 
-function target(sqlite: DatabaseSync, row: TaskRow, move: TaskMove): TaskRow['status'] | null {
+function target(
+  sqlite: DatabaseSync,
+  row: TaskRow,
+  move: TaskMove,
+  unsaid?: boolean,
+): TaskRow['status'] | null {
   const facts = { open: isOpen(sqlite, row.id), wanted: row.wanted }
   const to = nextState(row.status, move, facts)
   // The next step of a plan waits for this one, not for a person (question 1 of the overview).
   return move === 'finish' &&
     to === 'review' &&
+    !unsaid &&
     row.origin === 'plan' &&
     childrenOf(sqlite, row.id).some((child) => child.status !== 'archived')
     ? nextState(to, 'complete', facts)

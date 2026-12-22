@@ -228,14 +228,24 @@ test('a pause: nothing starts and nothing piles up', () => {
 
 test('a chat that takes nothing just now: the reason is stored, nothing else is written', () => {
   const { id } = r.make(hourly)
-  const why = (options = {}) => {
+  const why = (expected: string, options = {}) => {
     const { outcome, reason, drafts } = r.next(id, options)
-    expect([outcome, drafts.length, r.count('jobs WHERE is_default = 0')]).toEqual(['failed', 0, 0])
+    expect([outcome, drafts.length, r.count('jobs WHERE is_default = 0')]).toEqual([expected, 0, 0])
     return reason
   }
-  expect(why({ hold: 'This is a copy of another home.' })).toBe('This is a copy of another home.')
+  // What passes by itself is no failure of the job, however often it comes (review R45 B, 11).
+  const hold = 'This is a copy of another home.'
+  for (let n = 0; n < 4; n += 1) expect(why('skipped', { hold })).toBe(hold)
+  const lifecycle = (state: string) =>
+    r.db.sqlite
+      .prepare("UPDATE agent_lifecycle SET state = ? WHERE agent_id = 'builder'")
+      .run(state)
+  lifecycle('setting_up')
+  for (let n = 0; n < 4; n += 1) expect(why('skipped')).toBe('This agent isn’t ready yet.')
+  lifecycle('ready')
+  expect(r.job(id)).toMatchObject({ enabled: true, lastFire: { outcome: 'skipped' } })
   r.db.sqlite.exec("UPDATE rooms SET archived = 1 WHERE id = 'team'")
-  for (let n = 0; n < 2; n += 1) expect(why()).toBe('This chat is archived.')
+  for (let n = 0; n < 3; n += 1) expect(why('failed')).toBe('This chat is archived.')
   expect(r.job(id).pausedReason).toContain('This chat is archived.')
 })
 
