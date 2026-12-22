@@ -92,8 +92,8 @@ export const JobSubagentsRequestSchema = z
 export type JobSubagentsRequest = z.infer<typeof JobSubagentsRequestSchema>
 
 /**
- * What Score can do about an agent's subagents, which depends on its program: `limits` (Hermes), `on_off` (Claude Code
- * decides how many at once), `none` (Codex: Score can't turn them off or follow them yet).
+ * What Score can do about an agent's subagents, which depends on its program: `limits` (Hermes and Score agents), `on_off`
+ * (Claude Code decides how many at once), `none` (Codex: Score can't turn them off or follow them yet).
  */
 export const SubagentControlSchema = z.enum(['limits', 'on_off', 'none'])
 
@@ -103,7 +103,7 @@ export const AgentSubagentsSchema = z.object({
   control: SubagentControlSchema,
   enabled: z.boolean(),
   maxConcurrent: Concurrent,
-  /** Hermes only; null elsewhere, or when Hermes couldn't be read. Model null also means the same as the agent's. */
+  /** Model and iterations: Hermes only; null elsewhere, or when Hermes couldn't be read. Model null also means the same as the agent's. */
   model: z.string().nullable(),
   maxIterations: z.int().positive().nullable(),
   /** Null: no limit. */

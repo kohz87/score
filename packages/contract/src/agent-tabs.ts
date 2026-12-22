@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { AgentDetailSchema, AttemptSummarySchema, RunSummarySchema } from './types.ts'
+import {
+  AgentDetailSchema,
+  AgentIdSchema,
+  AttemptSummarySchema,
+  RunSummarySchema,
+} from './types.ts'
 
 // Contract §8: response bodies of the Team tabs (skills, skills hub, memory).
 export const SkillItemSchema = AgentDetailSchema.shape.skills.element
@@ -16,7 +21,7 @@ export const SkillHubResponseSchema = z.object({ items: z.array(HubSkillSchema) 
 export const MemoryPageSchema = z.object({
   items: AgentDetailSchema.shape.memory,
   nextCursor: z.string().nullable(),
-  // false when Hermes offers no way to change single entries; absent means writable.
+  // false when Hermes offers no way to change single entries; absent means writable, as it is for Score agents.
   writable: z.boolean().optional(),
 })
 export type SkillItem = z.infer<typeof SkillItemSchema>
@@ -25,6 +30,67 @@ export type HubSkill = z.infer<typeof HubSkillSchema>
 export type SkillsResponse = z.infer<typeof SkillsResponseSchema>
 export type SkillHubResponse = z.infer<typeof SkillHubResponseSchema>
 export type MemoryPage = z.infer<typeof MemoryPageSchema>
+
+// Contract §8: requests of the skills and memory tabs, the same for every engine.
+const NoNul = (value: string) => !value.includes('\0')
+export const PatchSkillSchema = z.object({ enabled: z.boolean() }).strict()
+export const AddMemorySchema = z
+  .object({
+    text: z
+      .string()
+      .refine(NoNul)
+      .refine((value) => value.trim().length > 0)
+      .refine((value) => value.length <= 2000)
+      // The store splits entries on a section sign line, so one entry may not contain it.
+      .refine((value) => !/(^|\n)\s*§\s*(\n|$)/.test(value)),
+  })
+  .strict()
+export const SkillNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
+export const MemoryIdSchema = z.string().regex(/^[mu]-[0-9a-f]{12}$/)
+export const MemoryQuerySchema = z.object({
+  q: z.string().refine(NoNul).max(200).optional(),
+  cursor: z
+    .string()
+    .regex(/^\d{1,6}$/)
+    .optional(),
+})
+
+// Contract §25: the team's skills for Score agents. An answer has no upper limits: whatever is stored can be read.
+export const TeamSkillNameSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+/** SHA-256 over a skill's sorted paths and texts, in hex. */
+const SkillDigest = z.string().regex(/^[0-9a-f]{64}$/)
+export const TeamSkillSchema = z.object({
+  name: TeamSkillNameSchema,
+  description: z.string().min(1),
+  /** Of all files. A save sends it back as `baseDigest`. */
+  digest: SkillDigest,
+  files: z.array(z.object({ path: z.string().min(1), bytes: z.int().nonnegative() })),
+  /** The agents that may load it. */
+  agents: z.array(AgentIdSchema),
+  updatedAt: z.iso.datetime(),
+})
+export const TeamSkillsResponseSchema = z.object({ items: z.array(TeamSkillSchema) })
+const SkillFilePath = z.string().min(1).max(200).refine(NoNul)
+/** One text file of a skill, as it is sent and read. */
+export const TeamSkillFileSchema = z.object({ path: z.string().min(1), text: z.string() })
+export const PutTeamSkillRequestSchema = z
+  .object({
+    /** All files of the skill: one that is left out is removed. */
+    files: z
+      .array(z.object({ path: SkillFilePath, text: z.string().max(262_144) }).strict())
+      .min(1)
+      .max(64),
+    /** The skill this one replaces; without it the skill has to be new. */
+    baseDigest: SkillDigest.optional(),
+  })
+  .strict()
+export const TeamSkillFileQuerySchema = z.object({ path: SkillFilePath }).strict()
+export const TeamSkillRemovedSchema = z.object({ name: TeamSkillNameSchema })
+export type TeamSkill = z.infer<typeof TeamSkillSchema>
+export type TeamSkillsResponse = z.infer<typeof TeamSkillsResponseSchema>
+export type TeamSkillFile = z.infer<typeof TeamSkillFileSchema>
+export type PutTeamSkillRequest = z.infer<typeof PutTeamSkillRequestSchema>
+export type TeamSkillRemoved = z.infer<typeof TeamSkillRemovedSchema>
 
 // Contract §8: Channels and History tabs.
 export const AgentChannelSchema = z.object({

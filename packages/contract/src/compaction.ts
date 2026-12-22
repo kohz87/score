@@ -24,10 +24,10 @@ export type SessionSize = z.infer<typeof SessionSizeSchema>
 export const CompactFailureReasonSchema = z.enum([
   'bridge_unavailable', // no Score bridge in that agent's running gateway
   'no_answer', // the bridge did not answer in time (the compaction may or may not have happened)
-  'session_busy', // Hermes holds its compression lock for the session, or it is being used
+  'session_busy', // Hermes holds its compression lock for the session, or it is being used (Score agents too)
   'lock_held',
-  'no_session', // Hermes has no readable session for this room and agent
-  'compact_failed', // Hermes refused or failed
+  'no_session', // the agent's engine has no readable session for this room and agent
+  'compact_failed', // the agent's engine refused or failed
 ])
 export type CompactFailureReason = z.infer<typeof CompactFailureReasonSchema>
 
@@ -71,7 +71,10 @@ export const ReadingSourceSchema = z.enum([
 ])
 export type ReadingSource = z.infer<typeof ReadingSourceSchema>
 
-/** The plugin's answer to a `context_breakdown` query (contract §11). */
+/**
+ * The plugin's answer to a `context_breakdown` query (contract §11). For a Score agent the server reads it itself:
+ * `provider_usage_plus_estimate` when the last call reported its usage, else `local_estimate`.
+ */
 export const SessionContextReadingSchema = z.object({
   window: z.int().nonnegative(),
   used: z.int().nonnegative(),

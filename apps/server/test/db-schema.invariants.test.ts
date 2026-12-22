@@ -100,6 +100,10 @@ test('the tables of Score’s own tools are there, and STRICT', () => {
     'mcp_servers',
     'mcp_server_tools',
     'mcp_server_agents',
+    'score_memory',
+    'score_skills',
+    'score_skill_files',
+    'score_skill_agents',
   ])
     expect(strict).toContain(name)
 })

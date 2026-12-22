@@ -1,7 +1,16 @@
 import { z } from 'zod'
-import type { AgentDetail, MemoryItem, MemoryPage } from '@score/contract'
+import type { AgentDetail, MemoryItem, MemoryPage, MemoryQuerySchema } from '@score/contract'
 
-// Request shapes for the Team tabs; the response bodies live in packages/contract (§8).
+// Until R7: these belong to the contract, and the adapter still takes them from here.
+export {
+  AddMemorySchema,
+  MemoryIdSchema,
+  MemoryQuerySchema,
+  PatchSkillSchema,
+  SkillNameSchema,
+} from '@score/contract'
+
+// Request shapes for the Team tabs that only Hermes has; the response bodies live in packages/contract (§8).
 const NoNul = (value: string) => !value.includes('\0')
 const Token = z
   .string()
@@ -10,30 +19,9 @@ const Token = z
 
 export const SetModelSchema = z.object({ model: Token, provider: Token.optional() }).strict()
 export const InstallSkillSchema = z.object({ name: Token }).strict()
-export const PatchSkillSchema = z.object({ enabled: z.boolean() }).strict()
 export const PatchToolSchema = z.object({ enabled: z.boolean() }).strict()
-export const AddMemorySchema = z
-  .object({
-    text: z
-      .string()
-      .refine(NoNul)
-      .refine((value) => value.trim().length > 0)
-      .refine((value) => value.length <= 2000)
-      // The store splits entries on a section sign line, so one entry may not contain it.
-      .refine((value) => !/(^|\n)\s*§\s*(\n|$)/.test(value)),
-  })
-  .strict()
-export const SkillNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
 export const ToolIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/)
-export const MemoryIdSchema = z.string().regex(/^[mu]-[0-9a-f]{12}$/)
 export const HubQuerySchema = z.string().refine(NoNul).max(200)
-export const MemoryQuerySchema = z.object({
-  q: z.string().refine(NoNul).max(200).optional(),
-  cursor: z
-    .string()
-    .regex(/^\d{1,6}$/)
-    .optional(),
-})
 
 export type AgentTool = AgentDetail['tools'][number]
 
