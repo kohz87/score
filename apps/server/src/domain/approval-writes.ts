@@ -60,11 +60,13 @@ export function insertApproval(
     description: redactBounded(values.description, 2048),
     pattern_keys: JSON.stringify(values.pattern_keys ?? []),
     choices: JSON.stringify(values.choices ?? ['once', 'session', 'always', 'deny']),
+    place: values.place ? JSON.stringify(values.place) : null,
   })
   const stored = {
     ...row,
     pattern_keys: JSON.stringify(row.pattern_keys),
     choices: JSON.stringify(row.choices),
+    place: row.place && JSON.stringify(row.place),
   }
   trackApproval(sqlite, row.id, undefined)
   const columns = Object.keys(stored)
@@ -105,6 +107,8 @@ export function recordChoice(
   at: string,
 ): void {
   const row = readApprovalRow(sqlite, id)!
+  // Nobody but the person answers a Score agent, and that answer is stored where its delivery ends (`finishDelivery`).
+  if (row.origin === 'score-agent') return
   const delivery = readDelivery(sqlite, id)
   // Conflicting evidence cannot overwrite a known choice. A verified receipt is reconciled separately.
   if (row.decision_choice && row.decision_choice !== choice) {

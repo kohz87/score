@@ -1,5 +1,4 @@
 import {
-  ApprovalsPageSchema,
   AgentSummarySchema,
   type Approval,
   WatchOverviewSchema,
@@ -11,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { apiFetch } from '../../data/api.ts'
+import { readApprovalsPage } from '../../data/unread-approvals.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import { useStream, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { addMarker, surfaceMarker, upsertFrame } from './watch-model.ts'
@@ -150,7 +150,7 @@ export function pendingApprovalsQuery(agentId: string) {
       for (let page = 0; page < 20; page++) {
         const params = new URLSearchParams({ status: 'pending', agent: agentId })
         if (cursor) params.set('cursor', cursor)
-        const result = ApprovalsPageSchema.parse(await apiFetch(`approvals?${params}`, { signal }))
+        const result = readApprovalsPage(await apiFetch(`approvals?${params}`, { signal }))
         // The first page fixes the snapshot point; later events replay on top of it.
         if (page === 0) asOfSeq = result.asOfSeq
         items.push(...result.items)

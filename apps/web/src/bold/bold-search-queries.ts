@@ -13,6 +13,7 @@ import { useEffect, useMemo } from 'react'
 import { apiFetch } from '../data/api.ts'
 import { useOptionalStream, useStreamQuery, useStreamQueryRefetch } from '../data/query-client.ts'
 import { useDebounced } from '../data/message-search.ts'
+import { withReadable } from '../data/unread-approvals.ts'
 import { nowKey } from '../data/team-pause.ts'
 import { fetchRoutines, routinesKey } from '../routes/team/routine-queries.ts'
 import type { BoldSearchCommand, BoldSearchNote, BoldSearchRoutine } from './bold-search-model.ts'
@@ -173,7 +174,8 @@ export function useBoldCommands() {
 export function useBoldPaused() {
   const held = useQuery({
     queryKey: nowKey,
-    queryFn: async ({ signal }) => NowSnapshotSchema.parse(await apiFetch('now', { signal })),
+    queryFn: async ({ signal }) =>
+      NowSnapshotSchema.parse(withReadable(await apiFetch('now', { signal }), 'focusApproval')),
     enabled: false,
     retry: false,
   })
@@ -181,7 +183,8 @@ export function useBoldPaused() {
     queryKey: ['bold-search', 'paused'],
     enabled: held.data === undefined && !held.isFetching,
     queryFn: async ({ signal }) =>
-      NowSnapshotSchema.parse(await apiFetch('now', { signal })).paused,
+      NowSnapshotSchema.parse(withReadable(await apiFetch('now', { signal }), 'focusApproval'))
+        .paused,
     staleTime: 5_000,
     retry: false,
   })

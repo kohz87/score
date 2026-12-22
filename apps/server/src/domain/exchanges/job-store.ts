@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { EXCHANGE_LIMITS, SUBAGENT_LIMITS, type Job, type JobCreateRequest } from '@score/contract'
+import { SUBAGENT_LIMITS, type Job, type JobCreateRequest } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { HttpError } from '../../errors.ts'
 import { jobEvent } from './job-view.ts'
@@ -60,7 +60,7 @@ export function createJob(
   const id = `job_${randomBytes(12).toString('hex')}`
   sqlite
     .prepare(
-      `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_budget, job_turn_limit, spend_cap_usd,
+      `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_turns_max, turns_max, spend_cap_usd,
                          recipe_kind, recipe_ref, subagents_enabled, subagents_max_concurrent, subagents_max_total,
                          created_at, updated_at)
        VALUES (?, ?, ?, 'job', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -69,8 +69,8 @@ export function createJob(
       id,
       roomId,
       title,
-      options.exchangeBudget ?? EXCHANGE_LIMITS.exchangeBudget,
-      options.jobTurnLimit ?? EXCHANGE_LIMITS.jobTurnLimit,
+      options.exchangeBudget ?? null,
+      options.jobTurnLimit ?? null,
       options.spendCapUsd ?? null,
       options.recipe?.kind ?? null,
       options.recipe?.ref ?? null,

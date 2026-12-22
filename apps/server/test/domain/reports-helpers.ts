@@ -4,6 +4,7 @@ import type {
   ReportInput,
   ReportRun,
 } from '../../src/domain/reports.ts'
+import { mergeSpend } from '../../src/domain/run-spend.ts'
 
 // UTC+2 all year (no DST), so local days are easy to reason about.
 export const tz = 'Etc/GMT-2'
@@ -129,5 +130,5 @@ export const input: ReportInput = {
   agentIds: ['builder', 'designer', 'reviewer'],
   runs,
   approvals,
-  facts: { tasks, spendUsd: { builder: 1.5, designer: null, reviewer: 0.25 } },
+  facts: { tasks, spendUsd: mergeSpend({ builder: 1.5, designer: null, reviewer: 0.25 }, [], []) },
 }

@@ -15,6 +15,8 @@ Conventions
 - Errors: HTTP 4xx/5xx with `{ "error": { "code": string, "message": string, "details"?: unknown } }`.
   Common codes: `bad_request`, `not_found`, `conflict`, `not_paired`, `hermes_unavailable`, `hermes_unsupported`,
   `feature_disabled` (compatibility gate), `forbidden`, `https_required` (426, plain HTTP in remote mode).
+- `GET /api/health` gives the server's `contract` number. A tab built for a lower one offers a reload. An approval a tab can't read is
+  skipped and counted, never the reason to drop the others; the tab says so and offers the same reload.
 - Snapshot endpoints (marked **S**) return `asOfSeq: number`, read in the same transaction as the data. Each
   cached query keeps its own `asOfSeq` and applies only stream events with `seq > asOfSeq` (resync rules in §2).
 - Lists are cursor-paginated: `?limit=50&cursor=<opaque>` → `{ items: T[], nextCursor: string | null }`.
@@ -92,7 +94,7 @@ type Ref =
 type ApprovalChoice = 'once' | 'session' | 'always' | 'deny'
 type Approval = {
   id: string /* Score operation id */
-  origin: 'score-run' | 'gateway' | 'kanban'
+  origin: 'score-run' | 'gateway' | 'kanban' | 'score-agent' /* score-agent: a tool of Score's own agent (§24) */
   phase:
     | 'guardian_evaluating'
     | 'escalated'
@@ -111,7 +113,9 @@ type Approval = {
   command: string /* redacted (two layers) */
   cwd: string | null
   description: string /* why it was flagged / which rule */
-  choices: ApprovalChoice[] /* kanban: ['once','always','deny'] */
+  choices: ApprovalChoice[] /* kanban: ['once','always','deny']; score-agent: never 'always' */
+  sandbox?: { kind: 'docker' | 'local' | null; network: boolean; folder: string | null } /* score-agent: where it would run; kind null: not known */
+  grant?: string | null /* score-agent: what 'session' would cover, in words; without it 'session' isn't offered */
   createdAt: string
   expiresAt: string | null
   decision: {
@@ -218,7 +222,7 @@ type MessagePart =
 type Message = {
   id: string
   roomId: string
-  author: { kind: 'you' } | { kind: 'agent'; agentId: AgentId }
+  author: { kind: 'you' } | { kind: 'agent'; agentId: AgentId; name?: string } // `name`: only in message reads, when a Score or coding agent was removed (it is in no list of agents)
   to: AgentId[]
   parts: MessagePart[]
   createdAt: string
@@ -713,7 +717,10 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   without one); unaddressed into a job with a live exchange it is a step in and starts nothing. The addressed agent
   becomes the job's holder. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
 'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
-  - **H** `PATCH /api/jobs/:jobId { title (1–200) }` → `Job`; **H** `POST /api/jobs/:jobId/close` → `Job` (`state:
+  - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
+    (decision 197; the room's own thread too): the turns agents may start **from now on** before the job pauses; `null`
+    takes every turn limit off, its exchanges' too. What had paused at a turn limit and may go on goes on at once.
+    `409 conflict` for a closed job; **H** `POST /api/jobs/:jobId/close` → `Job` (`state:
 closed`, it leaves the room's job lists); **H** `POST /api/jobs/:jobId/reopen` → `Job` (`state: open`); **H** `DELETE
 /api/jobs/:jobId` → `204` (soft: the job and its messages leave every read — room reads, unread counts, search,
     exports, agents' context — and the job lists; emits `job.deleted { id; roomId }`); **H** `POST
@@ -723,8 +730,8 @@ closed`, it leaves the room's job lists); **H** `POST /api/jobs/:jobId/reopen` �
     `409`, into a deleted one `404`. Idempotent: closing a closed job or deleting a deleted one changes nothing.
   - **S** `GET /api/rooms/:roomId/jobs` → `{ asOfSeq; items: Job[] }` (open jobs, the default first; `?closed=include`
     adds the closed ones, for the job menu's "Closed jobs", decision 121).
-  - **H** `POST /api/rooms/:roomId/jobs` `{ title (1–200); exchangeBudget? (1–100, default 8); jobTurnLimit? (1–1000,
-default 40); spendCapUsd? (> 0, ≤ 10000; default none); recipe?: { kind: 'orchestration'|'workflow'; ref } }` →
+  - **H** `POST /api/rooms/:roomId/jobs` `{ title (1–200); exchangeBudget? (1–100); jobTurnLimit? (1–1000), both
+default to no limit (decision 197); spendCapUsd? (> 0, ≤ 10000; default none); recipe?: { kind: 'orchestration'|'workflow'; ref } }` →
     `201 Job` (the limits and `recipe` from Start a job, PLAN 11.10c: `recipe` names the orchestration or workflow run
     the job belongs to; Score stores the link and doesn't start anything from it); its agents get sessions of their own
     (`score-<room>-<job>-<agent>`). Emits `job.upserted`. `409 conflict` for a room on `mentions` (since 11.11 only an
@@ -743,24 +750,28 @@ title }` (`JobRunningDetails`, the running one). Rooms that already held several
     `409 conflict` for the room's own thread. Idempotent.
   - The team room can't be deleted, renamed, archived or given members (`409 conflict`); its members follow the team's
     agents at every start, and its lead is set with `PATCH /api/rooms/:roomId { leadAgentId }`.
-  - **S** `GET /api/jobs/:jobId/exchanges` → `{ asOfSeq; items: Exchange[] }` (oldest first).
+  - **S** `GET /api/jobs/:jobId/exchanges` → `{ asOfSeq; items: Exchange[] }` (oldest first): every open one and the
+    newest 500 (`EXCHANGE_LIMITS.listed`).
   - **`Job.needsYou?: boolean`** (3.30.1): a decision waits on the person in this job — an exchange paused for them
     (`paused_budget` / `waiting_on_you` with a pause), or a report-back that asks for an OK or wasn't confirmed. The
     server always sends it; readers treat absent as false. `state: 'waiting_on_you'` alone only says it is the person's
     turn (the agents are done), and the UI calls that "Your turn", not "Needs you". An exchange change re-sends its
     job's `job.upserted`, so `needsYou` stays current.
   - `Job { id; roomId; title; state: 'open'|'working'|'waiting_on_you'|'done'|'closed'; holderAgentId; isDefault;
-exchangeBudget (8); jobTurnLimit (40); spendCapUsd: number | null; recipe: { kind; ref } | null; createdAt;
+exchangeBudget: number | null; jobTurnLimit: number | null (null = no limit, the default); turnsUsed?: number | null
+(what counts toward `jobTurnLimit`; null without one); spendCapUsd: number | null; recipe: { kind; ref } | null; createdAt;
 updatedAt }`; `Exchange { id; jobId; roomId; kind:
 'handoff'|'ask'|'review'; parentId; from; to; state: 'live'|'waiting_on_agent'|'waiting_on_you'|'paused_budget'|
-'done'|'stopped'; round; turnsUsed; budget; outcome: 'approved'|'answered'|'handed_off'|'no_decision'|null;
+'done'|'stopped'; round; turnsUsed; budget: number | null; outcome: 'approved'|'answered'|'handed_off'|'no_decision'|null;
 endedReason; pause: { reason; options; droppedAgents? /* 3.5.0: turns dropped while it waited on you */ } | null; queuedBehind: { agentId; since } | null; createdAt; updatedAt }`.
-  - **Budgets and pauses** (PLAN 11.1c, docs/briefs/11.1c-budgets.md). Before an exchange gets its next turn: its turns
-    started + queued < `budget` (8), the job's agent-started turns (any turn an agent's action or answer queued, in an
-    exchange or not) < `jobTurnLimit` (40), and with a spend cap
+  - **Budgets and pauses** (PLAN 11.1c, docs/briefs/11.1c-budgets.md). There is no limit on turns
+    by default (decision 197); what follows holds for the limits a person set. Before an exchange gets its next turn: its
+    turns started + queued < `budget`, the job's agent-started turns (any turn an agent's action or answer queued, in an
+    exchange or not) < `jobTurnLimit`, and with a spend cap
     settled cost + 0.50 per running turn < cap and no run of unknown cost since the last "continue". Otherwise the turn is
     held and the exchange stops with `pause.reason`: `exchange_budget` | `job_limit` (`paused_budget`; options
-    `more_turns`, `lead_decides` (not when the room lead is in the exchange or already decided once), `step_in`, `stop`),
+    `more_turns`, `lead_decides` (not when the room lead is in the exchange or already decided once), `step_in`, `stop`; when that limit is gone, `continue`,
+    `step_in`, `stop`),
     `spend_cap` (`more_spend`, `step_in`, `stop`), `cost_unknown` (`continue`, `step_in`, `stop`), `turn_failed` |
     `unreachable` (`waiting_on_you`; `retry`, `reassign` (only for the turn of the agent it was opened to), `stop`),
     `asker_gone` (`retry`, `answer_to_lead`, `stop`), `no_decision` (`ask_again`, `send_back`, `close`),
@@ -774,11 +785,11 @@ endedReason; pause: { reason; options; droppedAgents? /* 3.5.0: turns dropped wh
 'send_back'; note }` · `{ option }` for the rest) → `{ ok: true }`; `409 conflict` when the exchange doesn't offer that
     option now. `step_in` stores the person's text in the job and sends the held turn on with it (that turn is not the
     agents' spend); `lead_decides` gives the room lead one turn whose only allowed actions are `extend {turns ≤ the
-job's exchange budget, note}` and `stop_exchange {note}` (tools `score_extend`, `score_stop_exchange`; once per
+job's exchange budget, else 20, note}` and `stop_exchange {note}` (tools `score_extend`, `score_stop_exchange`; once per
     exchange); `stop` stops the exchange and its open questions (queued turns end, running ones are stopped).
-  - **H** `POST /api/jobs/:jobId/stop` → `{ ok: true }`: every open exchange of the job stops, queued turns end and running
-    ones are stopped.
-  - **New screens (PLAN 11.2a, docs/briefs/11.2-contract.md).** `Job` also carries `unread`, `activeAgents` (busy in
+  - **H** `POST /api/jobs/:jobId/stop` → `{ ok: true }`: every open exchange of the job stops, queued turns end and every
+    running one is stopped; a turn that still completes routes nothing on.
+  - **New screens (PLAN 11.2a, docs/briefs/11.2-contract.md).** `Job` also carries `unread` (counted up to 1000), `activeAgents` (busy in
     this job), `lastMessageAt`, `messageCount` and `summary` (the job's summary, else its first line ≤ 160 chars,
     redacted); `job.upserted` follows every stored message, finished turn and read.
     `GET /api/rooms/:roomId/messages?jobId=` lists one job; **without `jobId` it lists the room's default job only** (what
@@ -1500,8 +1511,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       medianTaskSec: number | null
       spendUsd: number | null
       spendEstimated?: boolean /* 7.2: includes a coding agent's API-price equivalent */
-      spendExcluded?: AgentId[] /* 7.2: coding agents whose CLI gave no cost; left out, never counted as 0 */
+      spendExcluded?: AgentId[] /* 7.2: agents of another engine than Hermes without any amount; left out, never counted as 0 */
       spendUnknownRuns?: number /* RT.R2: runs that may have cost something nobody could say; not in spendUsd */
+      spendOpenRuns?: number /* RT.R2: runs still open without an amount so far; not in spendUsd */
       cacheHitRate: number | null /* 5.29: over the agents that report cache tokens */
     }
     byDay: {
@@ -1523,9 +1535,10 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       medianSec: number | null
       firstPassRate: number | null /* null = n/a, reviews */
       spendUsd: number | null
-      spendBasis?: CostKind /* 7.2: coding agents only (absent = Hermes, reported) */
+      spendBasis?: CostKind /* 7.2: agents of every engine but Hermes (absent = Hermes, or no run in the range) */
       spendUnknownRuns?: number /* RT.R2 */
-      runtime?: Runtime /* 7.2 */
+      spendOpenRuns?: number /* RT.R2 */
+      runtime?: Runtime /* 7.2: the agent's own engine; absent as spendBasis is */
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
@@ -1552,7 +1565,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   observed ends at its observation boundary. Attempts without a known agent are counted only in `unattributed` (`runs` started in the range,
   `workingSec` = merged proven intervals), never in `totals`, `byAgent`, `trend` or spend. Copies from an earlier history of the same source
   are counted once. Session spend is unchanged and stays per session. The CSV has the same per-agent `Runs` and, when `unattributed`
-  exists, a last row `Unattributed` with its run count.
+  exists, a last row `Unknown agent` with its run count. Its columns: Agent, Finished, Runs, Median time (min), First-time pass (%),
+  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and, last, `Runs still open without a cost`
+  (`spendOpenRuns`).
   Definitions (from Hermes Kanban history, read-only): a task is finished when `completed_at` falls in the range (day
   buckets in the server's time zone); task time = created → completed; reviewed = had `review_requested`, first pass =
   reviewed and never `changes_requested` (null when nothing was reviewed). Time split per agent (integer %, sum 100):
@@ -1561,12 +1576,24 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   minus time already working; waiting on another agent = waiting for dependencies (created → `promoted`) and in review
   (`review_requested` → the next `completed`/`changes_requested` by event id), attributed to the implementer named on the
   request, not the task's current assignee, minus time already working or waiting on you. An hour of active run with a human
-  approval open the whole hour counts as working only. Spend = Hermes session costs (actual, else estimated);
-  null when unknown. `totals.spendUsd` is null when any agent's spend is unknown (never a partial sum).
-  **Coding agents (7.2).** Their spend is the sum of their own runs' `costUsd` in the range: Claude Code reports a cost that is an
-  API-price equivalent, so the row says `spendBasis: 'estimated'` (and `totals.spendEstimated`); Codex reports tokens only, so its row
-  is `spendUsd: null`, `spendBasis: 'unknown'`, and it is listed in `totals.spendExcluded` and left out of the total (not counted as 0).
-  An agent with no run in the range has no `spendBasis`. The 30-day `trend` spend covers Hermes sessions only.
+  approval open the whole hour counts as working only. Spend of a Hermes agent = its
+  session costs (actual, else estimated); null when unknown. Spend of every other agent = below. `totals.spendUsd` is the sum of
+  the known amounts, null when no agent has one (also without agents). It may be partial, and then the numbers beside it say so,
+  per agent and in the totals:
+  - `spendUnknownRuns`: runs that ended without an amount. Hermes gives no number, so a Hermes agent's unknown spend counts as one,
+    which stands for any number of runs. An id with Hermes runs in the range that Hermes gives no figure for (its profile is gone)
+    counts those runs. A stored run of a runtime this version doesn't know counts as one, whatever amount is on it.
+  - `spendOpenRuns`: runs still open (queued, running or waiting) without an amount so far. They are not unknown.
+  - Both are left out when 0. With no known amount and either of them, the agent's `spendUsd` is null, never 0.
+
+  **Coding and Score agents (7.2, RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
+  `estimated` when any amount is an API-price equivalent (Claude Code; also `totals.spendEstimated`), `reported` when all amounts
+  are what was charged, and `unknown` when no run has an amount: `spendUsd` is then null and the agent is listed in
+  `totals.spendExcluded` and left out of the total (not counted as 0). Codex often reports tokens only, but a Codex row carries an
+  amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
+  A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
+  When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+  The 30-day `trend` spend covers Hermes sessions only.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
@@ -2192,6 +2219,7 @@ url; command; postsThisHour; postLimitPerHour }`. `available: false` (and `url`/
 - **H** `POST /api/agents/:agentId/mcp/token` → `{ token; access: McpAccess }`: creates or rotates (the old token stops
   working at once); the only response that carries the token (`Cache-Control: no-store`).
 - **H** `DELETE /api/agents/:agentId/mcp/token` → `McpAccess` (revokes).
+- All of these answer `404 not_found` for a Score or coding agent that was removed.
 - **H** `POST /api/agents/:agentId/mcp/reload` → `McpReloadResult` `{ agentId; scope: 'profile' | 'gateway' }` (3.7.9,
   decision 140): restarts the agent's gateway so its Hermes reconnects MCP and lists Score's tools again (`hermes -p
 <agent> gateway restart`: a named profile restarts alone inside the shared gateway; `default` restarts the whole
@@ -3277,24 +3305,26 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
   address changes while a key is being saved: `409 conflict`. While the key comes from the environment, address and key can't be
   changed here: `409 key_from_environment`.
 - `422 bad_address` for an address Score doesn't call. Without a security password service: `501 unsupported`.
-- `ProviderModel` `{ model, label, contextTokens: number | null }`. `ModelChoice` `{ providerId, model }`.
+- `ProviderModel` `{ model, label, contextTokens: number | null }`. `ModelChoice` `{ providerId, model }`. A model name has 1 to 200
+  characters on one line: no control character, line break or half a surrogate pair.
 
 **Score agents and their profiles**
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
-| `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id |
+| `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id; its messages carry its name (`Message.author.name`) |
 | `GET /api/agents/:id/profile` | | | `AgentProfile` |
-| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks`; `effort: null` is the model's own) | `AgentProfile` |
+| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
 | `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
 
 - `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace }`. `sandbox`,
-  `network` and `workspace` are read-only in RT.R2: a request that names one is refused. At most 3 `fallbacks`.
+  `network` and `workspace` say where its tools run (§24). At most 3 `fallbacks`.
 - The profile routes are for Score agents. For another engine's agent: `409 unsupported`.
 - `422 provider_missing` for a provider that doesn't exist or was removed. A provider without a key is allowed.
 - A text may have 262,144 bytes of UTF-8 (`413 too_large` above); from 32,768 the screen warns. A save names the revision it was
   written on (0: never saved); an older one is `409 conflict` with the current text and revision in `details`, and changes nothing.
+- `name` and `role` are one line; half a surrogate pair in them is `400 bad_request`, and so are a NUL or half a pair in a text.
 - A text never changes a setting.
 
 **Prices** (USD per million tokens)
@@ -3313,3 +3343,58 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 - Unknown cost is never a number: a run's `costUsd` is null with `costKind: 'unknown'`, and Reports counts it in
   `spendUnknownRuns`. A cost source may be `score` wherever unknown cost is accepted (§14, §15).
 - `ENGINE_CAPABILITIES[engine].ownProviders` is true for `score` only: its models are listed here, not by `/api/models`.
+
+## 24. Tools of Score agents (RT.R3; schemas in `packages/contract/src/sandbox.ts`, `agent-profiles.ts`, `engine-change.ts` and `mcp-servers.ts`; design docs/design/RT-runtime.md 2.3, 7 and 12.2)
+
+The routes below are added by the tasks of RT.R3; until then they answer `404`.
+
+**Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
+always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
+completely never becomes an approval.
+
+**Where tools run**
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason } }`; `reason` is a sentence, and null while `ready` |
+| `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'` and for `network: true` | `sandbox`, `network`, `workspace` | `AgentProfile` |
+
+- `sandbox` is `docker` (a new container for each command) or `local` (a sandbox on this computer). `network` is off at first.
+  `workspace: null`: no shell and no file tools.
+- A request with `sandbox: 'local'` or `network: true` and no `password` is `400 bad_request`, also when nothing would change.
+- **Until RT.R3-15 the route refuses the three fields with `409 unsupported`.** It never leaves one out quietly.
+
+**Changing the engine** (Codex and Score; a Hermes agent answers `422`)
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/agents/:id/engine?to=score\|codex` | | | `EngineChangePreview` |
+| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password? }` | `EngineChanged`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
+
+- `EngineChangePreview` `{ from, to, blockers, instructions }`. A blocker `{ kind, id, label }` is what the new engine can't do or what
+  isn't finished: `room`, `lead`, `schedule`, `workflow` or `run`. While there is one, the change is refused.
+- `instructions` `{ text, bytes, limit }`: the one text Codex would get; null when the change isn't to Codex.
+- `EngineChanged` `{ engine, reset, taken }`. `reset` lists what went back to its strict start: `network`, `sandbox`, `grants`,
+  `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
+  `role`, `workspace` and `instructions` that the two sides had differently. The value that lost isn't kept.
+
+**Outside MCP servers** (over http only; Hermes' own are at `/api/tool-servers`)
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/mcp-servers` | | | `{ items: McpServer[] }` |
+| `POST /api/mcp-servers` | paired browser, Idempotency-Key; the security password with a `secret` or `local: true` | `CreateMcpServerRequest` `{ id, label, url, local, auth, headerName?, secret?, password? }` | `201` `McpServer` |
+| `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password with a `url`, a `secret` or `local: true` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
+| `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
+| `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
+| `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
+| `PUT /api/mcp-servers/:id/tools/:name` | paired browser, Idempotency-Key; the security password for `run` | `PutMcpToolLevelRequest` `{ level, digest, password? }` | `McpTool`; `409 conflict` with the tool in `details` when it isn't the one with this `digest` |
+
+- `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,
+  only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- A request that needs the password and has none is `400 bad_request`, also when nothing would change. `local: true` opens addresses
+  inside this computer and its network, so it needs the password in both requests.
+- The secret goes only to the address it was given for: another origin deletes it, sets `auth` to `none` and every tool to `ask`.
+- `McpTool` `{ name, description, digest, level, changed, gone, saysReadOnly }`. `level`: `run` (without asking), `ask` (every tool at
+  first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true
+  until the person chooses again. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.

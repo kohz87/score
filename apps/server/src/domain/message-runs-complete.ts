@@ -46,6 +46,8 @@ export function completeRunMessage(
     error,
     reply,
     exitReason,
+    notice,
+    mayBeCut = false,
   }: {
     output?: string | null
     handoffs?: boolean
@@ -58,6 +60,10 @@ export function completeRunMessage(
      * rest of what was streamed (commentary, earlier messages). `null` = there is none, so nothing is parsed.
      */
     reply?: string | null
+    /** Score's own words under the reply, whatever the status; they take the place of the sentence made from `error`. */
+    notice?: string
+    /** See `flushHeld`: Score's own agents, whose transcript leaves out the same. */
+    mayBeCut?: boolean
   } = {},
 ): DomainEventDraft[] {
   const value = sqlite.prepare('SELECT * FROM message_runs WHERE run_id = ?').get(runId)
@@ -68,7 +74,7 @@ export function completeRunMessage(
   const handoffs = wantHandoffs && !mapping.orchestration_attempt_id
   // Nothing can extend the held text any more.
   const lostHeld = readPending(mapping.pending).lost
-  const drafts: DomainEventDraft[] = flushHeld(sqlite, mapping, now)
+  const drafts: DomainEventDraft[] = flushHeld(sqlite, mapping, now, { mayBeCut })
   const message = messageFromRow(
     sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(mapping.message_id),
   )
@@ -106,8 +112,8 @@ export function completeRunMessage(
     part.kind === 'text' ? { ...part, text: redact(part.text) } : part,
   )
   // A run that did not complete would otherwise end as an empty or truncated bubble with no explanation.
-  if (status !== 'completed')
-    message.parts.push({ kind: 'text', text: failureNotice(status, error, exitReason) })
+  if (notice !== undefined || status !== 'completed')
+    message.parts.push({ kind: 'text', text: notice ?? failureNotice(status, error, exitReason) })
   if (mapping.purpose === 'summary')
     return [...drafts, ...finishSummaryRun(sqlite, mapping, message, status, now)]
   const tools = z

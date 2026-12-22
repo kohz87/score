@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "not_found_error",
+    "message": "model: made-up-model"
+  },
+  "request_id": "req-1"
+}

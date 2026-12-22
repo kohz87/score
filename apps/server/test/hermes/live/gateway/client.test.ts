@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { GatewayClient, HermesHttpError } from '../../../../src/hermes/live/gateway.ts'
 import { setup } from './helpers.ts'
+import { loopbackFetch } from '../../../helpers/loopback-fetch.ts'
 
 let env: ReturnType<typeof setup>
 beforeEach(() => {
@@ -179,6 +180,7 @@ test('real HTTP transport enforces bearer and idempotency and streams a fixture'
       scoreHome: env.home,
       db: env.db,
       baseUrl: `http://127.0.0.1:${address.port}`,
+      fetch: loopbackFetch,
     })
     const { runId } = await client.startRun(
       { profile: 'builder', input: 'TCP fixture' },

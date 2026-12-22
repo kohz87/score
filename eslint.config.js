@@ -11,6 +11,21 @@ const sizeExceptionSources = sizeExceptions
   .map((entry) => entry.path)
   .filter((path) => /^(?:apps|packages|scripts|e2e)\//.test(path) && /\.(?:ts|tsx|mjs)$/.test(path))
 
+// Later blocks replace `no-restricted-imports` of earlier ones, so each block repeats every pattern that holds there.
+const NO_HERMES = {
+  regex: '(^|/)hermes(?:$|/(?!index\\.ts$))',
+  message: 'Use the Hermes adapter entry (hermes/index.ts).',
+}
+const NO_AI_SDK = {
+  regex: '^@ai-sdk/',
+  message:
+    'Only apps/server/src/runtimes/score/providers/ knows the providers (RT-runtime.md 4.2).',
+}
+const NO_AI = {
+  regex: '^ai(?:$|/)',
+  message: "Score doesn't use the `ai` package (RT-runtime.md 4.2).",
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -26,6 +41,7 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx,js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
+    rules: { 'no-restricted-imports': ['error', { patterns: [NO_AI_SDK, NO_AI] }] },
   },
   {
     files: [
@@ -57,18 +73,30 @@ export default tseslint.config(
     files: ['apps/server/src/**/*.ts'],
     ignores: ['apps/server/src/hermes/**'],
     rules: {
-      'no-restricted-imports': [
+      'no-restricted-imports': ['error', { patterns: [NO_HERMES, NO_AI_SDK, NO_AI] }],
+    },
+  },
+  {
+    // The rule above doesn't see `import()`.
+    files: ['apps/server/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
         'error',
         {
-          patterns: [
-            {
-              regex: '(^|/)hermes(?:$|/(?!index\\.ts$))',
-              message: 'Use the Hermes adapter entry (hermes/index.ts).',
-            },
-          ],
+          selector: 'ImportExpression[source.value=/^(?:@ai-sdk\\u002F|ai(?:$|\\u002F))/]',
+          message: 'Import the provider packages by name, in runtimes/score/providers/ only.',
         },
       ],
     },
+  },
+  {
+    files: ['apps/server/src/runtimes/score/providers/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [NO_HERMES, NO_AI] }] },
+  },
+  {
+    // Their tests show what the bare packages do.
+    files: ['apps/server/test/score/providers/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [NO_AI] }] },
   },
   {
     // The front end may only talk to the server through the API contract.
@@ -82,6 +110,8 @@ export default tseslint.config(
               group: ['@score/server', '**/apps/server/**'],
               message: 'Use the API contract (@score/contract) instead.',
             },
+            NO_AI_SDK,
+            NO_AI,
           ],
         },
       ],

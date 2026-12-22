@@ -58,6 +58,23 @@ test('no answer has a place for a password or a whole key', () => {
   }
 })
 
+test('a model name is one line of whole characters', () => {
+  for (const name of ['m', 'org/Model-1.5:free', 'modèle 😀'])
+    expect(ok(contract.ModelNameSchema, name), name).toBe(true)
+  for (const name of [
+    '',
+    'a\0b',
+    'a\nb',
+    'a\r',
+    'a\u0085b',
+    'a\u2028b',
+    'a\u2029b',
+    'a\ud83d',
+    '\ude00a',
+  ])
+    expect(ok(contract.ModelNameSchema, name), JSON.stringify(name)).toBe(false)
+})
+
 test('a patch changes at least one thing; a password or an undefined field is none', () => {
   const provider = contract.PatchModelProviderRequestSchema
   expect(ok(provider, {})).toBe(false)
@@ -67,9 +84,8 @@ test('a patch changes at least one thing; a password or an undefined field is no
   const profile = contract.PatchAgentProfileRequestSchema
   expect(ok(profile, { name: undefined })).toBe(false)
   expect(ok(profile, { fallbacks: [] })).toBe(true)
-  // Read-only until agents have tools (RT.R3).
-  for (const field of [{ sandbox: 'local' }, { network: true }, { workspace: '/tmp' }])
-    expect(ok(profile, { name: 'Builder', ...field })).toBe(false)
+  // Where its tools run is in `schemas-score-tools.test.ts`.
+  expect(ok(profile, { sandbox: 'none' })).toBe(false)
   const four = Array.from({ length: 4 }, () => valid('ModelChoiceSchema'))
   expect(ok(profile, { fallbacks: four })).toBe(false)
 })

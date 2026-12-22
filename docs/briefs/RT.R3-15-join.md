@@ -13,7 +13,7 @@ Order at the end: no new turns, abort, stop sandboxes (at most 10 s), then the d
 **3. `http/sandbox-status.ts`**: `GET /api/settings/sandbox`: whether Docker and local are ready, with the plain reason. Reasons only; no path, image list or version of the machine beyond the image's name.
 
 ## Part B: edits
-1. `domain/score-agents/store.ts` and its route: `sandbox`, `network`, `workspace` can be changed.
+1. `domain/score-agents/store.ts` and its route: `sandbox`, `network`, `workspace` can be changed. Until then the route answers `409 unsupported` for each of them; that refusal (`toolSettingsLater`) and its test change here.
    - `workspace`: `checkRoot` with the root policy; null means no shell and no file tools. A new agent gets a folder of its own under the workspace base (R1b), made with mode 0700, only when its person asks for one ("Make a folder").
    - `sandbox: 'local'` and `network: true` need the security password. Every change of the three ends the agent's grants in the same transaction, and applies from the next call: a running command keeps its old place; a waiting card doesn't, its digest no longer fits and it is closed with "The agent's settings changed."
 2. `app.ts` and the route files: the routes of 12, 13 and the status. All behind the pairing guard; the static check of routes (`scripts/server-invariants-static.mjs`) is extended.
@@ -23,7 +23,7 @@ Order at the end: no new turns, abort, stop sandboxes (at most 10 s), then the d
 6. `history-reset.ts`: check that it ends Score runs with an open sandbox or card correctly; fix here if not, with its bug row.
 
 ## Tests
-- **The one-gate check, static** (`scripts/tool-gate-static.test.mjs`): runners are created only in `buildScoreTools`; `allow` is imported by `gate.ts` alone; `createDockerSandbox`, `createLocalSandbox`, `pinnedRequest` and `mcp-client` have no caller besides those listed, each with a reason; nothing under `runtimes/score/` imports `node:child_process`, `node:net`, `node:http`, `node:https` or `node:dns` but the listed files. Plant a violation of each kind in a copy: the test fails for each.
+- **The one-gate check, static** (`scripts/tool-gate-static.test.mjs`; since the review of task 1 it also refuses handing `allow` on, and a `take` that may not run first): runners are created only in `buildScoreTools`; `allow` is imported by `gate.ts` alone; `createDockerSandbox`, `createLocalSandbox`, `pinnedRequest` and `mcp-client` have no caller besides those listed, each with a reason; nothing under `runtimes/score/` imports `node:child_process`, `node:net`, `node:http`, `node:https` or `node:dns` but the listed files. Plant a violation of each kind in a copy: the test fails for each.
 - **Start-up, property:** a database left at a random moment of a turn with tools, then a start: order as above, nothing runs that wasn't running, no card is left open, everything unknown is called unknown.
 - Fake mode with network, process and DNS functions that throw: the server starts and a whole turn with tools works.
 - Extend R2's key search (13 #15) to every route and table of R3, with keys planted as MCP secret, in a file, in command output and in a web page.

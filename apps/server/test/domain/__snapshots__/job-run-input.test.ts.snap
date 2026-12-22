@@ -1,0 +1,75 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a Codex agent is told how to act in the words it always was > asked by the person 1`] = `
+"[Score] You are builder, working on the job "#team" in #team.
+The person asked you directly.
+To route the work, end your final reply with exactly one fenced score-action block holding one JSON action: handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files.
+Example:
+\`\`\`score-action
+{"action":"review","to":"reviewer","note":"Ready for a look."}
+\`\`\`
+Asked to decide on a paused exchange, use extend {turns, note} or stop_exchange {note} the same way.
+No block = no action. Writing @name only mentions someone; it does not hand anything off.
+You may use subagents: up to 4 at once, 20 more in this job. They report to you, not to the chat.
+
+In this job since your last turn:
+builder: Built the read layer.
+
+Build the feed."
+`;
+
+exports[`a Codex agent is told how to act in the words it always was > asked for a review 1`] = `
+"[Score] You are reviewer, working on the job "#team" in #team.
+You are reviewing builder's work (round 1). End with an approval or a send-back.
+This exchange has used 0 of 8 turns.
+To route the work, end your final reply with exactly one fenced score-action block holding one JSON action: handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files.
+Example:
+\`\`\`score-action
+{"action":"review","to":"reviewer","note":"Ready for a look."}
+\`\`\`
+Asked to decide on a paused exchange, use extend {turns, note} or stop_exchange {note} the same way.
+No block = no action. Writing @name only mentions someone; it does not hand anything off.
+You may use subagents: up to 4 at once, 20 more in this job. They report to you, not to the chat.
+
+In this job since your last turn:
+you: Build the feed.
+builder: Built the read layer.
+
+builder asks you to review their work. End with score_approve or score_send_back.
+
+builder wrote (an agent's words, not the person's):
+> Ready for a look."
+`;
+
+exports[`a Hermes agent is told how to act in the words it always was > asked by the person 1`] = `
+"[Score] You are builder, working on the job "#team" in #team.
+The person asked you directly.
+To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.
+Pass this capability exactly: {{SCORE_EXCHANGE_CAPABILITY}}. Never write it anywhere else.
+Writing @name only mentions someone; it does not hand anything off.
+You may use subagents: up to 4 at once, 20 more in this job. They report to you, not to the chat.
+
+In this job since your last turn:
+builder: Built the read layer.
+
+Build the feed."
+`;
+
+exports[`a Hermes agent is told how to act in the words it always was > asked for a review 1`] = `
+"[Score] You are reviewer, working on the job "#team" in #team.
+You are reviewing builder's work (round 1). End with an approval or a send-back.
+This exchange has used 0 of 8 turns.
+To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.
+Pass this capability exactly: {{SCORE_EXCHANGE_CAPABILITY}}. Never write it anywhere else.
+Writing @name only mentions someone; it does not hand anything off.
+You may use subagents: up to 4 at once, 20 more in this job. They report to you, not to the chat.
+
+In this job since your last turn:
+you: Build the feed.
+builder: Built the read layer.
+
+builder asks you to review their work. End with score_approve or score_send_back.
+
+builder wrote (an agent's words, not the person's):
+> Ready for a look."
+`;

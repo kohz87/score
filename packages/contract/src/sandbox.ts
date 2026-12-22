@@ -1,0 +1,26 @@
+import { z } from 'zod'
+
+// Where the tools of a Score agent run (RT-runtime.md 7; contract section 24). It imports nothing, so `types.ts` can use it.
+
+/** A new container for each command, or a sandbox on this computer. */
+export const SandboxKindSchema = z.enum(['docker', 'local'])
+export type SandboxKind = z.infer<typeof SandboxKindSchema>
+
+/** Where a call that waits for a person would run. `kind` null: not known, so nobody can approve it. */
+export const ApprovalPlaceSchema = z.object({
+  kind: SandboxKindSchema.nullable(),
+  network: z.boolean(),
+  folder: z.string().nullable(),
+})
+export type ApprovalPlace = z.infer<typeof ApprovalPlaceSchema>
+
+/** `reason` is a sentence for the person, and null while it is ready. */
+const ReadySchema = z.object({ ready: z.boolean(), reason: z.string().nullable() })
+export const SandboxStatusSchema = z.object({ docker: ReadySchema, local: ReadySchema })
+export type SandboxStatus = z.infer<typeof SandboxStatusSchema>
+
+/** What an approval has only for `score-agent`. Without `grant` (what `session` would cover, in words) `session` isn't offered. */
+export const SCORE_AGENT_APPROVAL_FIELDS = {
+  sandbox: ApprovalPlaceSchema.optional(),
+  grant: z.string().nullable().optional(),
+}

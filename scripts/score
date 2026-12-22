@@ -403,6 +403,9 @@ service_env_content() {
     case "$name" in
       SCORE_HOME | SCORE_SYSTEMD_USER_DIR | SCORE_CONFIG_DIR | SCORE_SYSTEMCTL | SCORE_LOGINCTL) ;;
       SCORE_RUN_AS | SCORE_NO_SERVICE_PROMPT) ;;
+      # An API key never goes into a plain text file, and accepting a home is for one start by hand. Names only, to stderr:
+      # stdout is the file's content.
+      SCORE_KEY_* | SCORE_V2_ACCEPT_HOME) echo "Not saved for the service: $name" >&2 ;;
       SCORE_*) names+=("$name") ;;
     esac
   done < <(compgen -e | LC_ALL=C sort)

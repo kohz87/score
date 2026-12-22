@@ -7,6 +7,7 @@ import {
   type SseFrame,
 } from '../../../src/hermes/live/index.ts'
 import { fromText, installSseHooks, wireEvent } from './sse-client-helpers.ts'
+import { loopbackFetch } from '../../helpers/loopback-fetch.ts'
 
 installSseHooks()
 
@@ -353,6 +354,7 @@ describe('resumable SSE', () => {
           connectSse({
             url: `http://127.0.0.1:${address.port}/p/builder/v1/runs/example/events`,
             lastEventId,
+            fetch: loopbackFetch,
           }),
         onEvent,
         onTruncated: vi.fn(),

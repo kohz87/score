@@ -4,10 +4,12 @@ import { XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
 import { agentText } from '../message-text.ts'
+import { HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
 import { crossContext } from './sharing.ts'
 import { exchangeRow, jobRow } from './store.ts'
+import { turnsLine } from './turn-limits.ts'
 
 // What an agent's turn in an exchanges room is given (docs/briefs/11.0-bold.md §5): a short Score preamble (the job,
 // its role in this exchange, how to act, the capability), this job's messages since its last turn in the job, then
@@ -16,6 +18,8 @@ import { exchangeRow, jobRow } from './store.ts'
 
 const CONTEXT_BYTES = 8192
 const FRESH_TAIL = 10
+/** Messages left out are counted up to this many. */
+const LEFT_OUT_MAX = 1000
 
 const speaker = (message: ReturnType<typeof messageFromRow>) =>
   message.author.kind === 'you' ? 'you' : message.author.agentId
@@ -66,77 +70,109 @@ function howToAct(coding: boolean, capability: boolean): string {
     .join('\n')
 }
 
-/** Newest-first lines kept while they fit, returned oldest first, with a note of how many were left out. */
-function fit(lines: string[]): string[] {
+/** Lines given newest first, kept while they fit, returned oldest first. No line after the last that fits is read. */
+function fit(newestFirst: Iterable<string>): string[] {
   const kept: string[] = []
   let size = 0
-  for (const line of lines.toReversed()) {
+  for (const line of newestFirst) {
     const bounded = redactBounded(line, CONTEXT_BYTES)
     if (size + bounded.length > CONTEXT_BYTES && kept.length) break
     kept.unshift(bounded)
     size += bounded.length + 1
   }
-  const dropped = lines.length - kept.length
-  return dropped ? [`(${dropped} earlier messages left out)`, ...kept] : kept
+  return kept
 }
 
-/** The job's messages since this agent's last turn in the job, or a fresh session's view of it. */
-function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): string[] {
-  const last = sqlite
+const leftOut = (kept: string[], dropped: number, more = false) =>
+  dropped > 0
+    ? [`(${more ? 'more than ' : ''}${dropped} earlier messages left out)`, ...kept]
+    : kept
+
+const lineOf = (message: ReturnType<typeof messageFromRow>) =>
+  `${speaker(message)}: ${textOf(message)}`
+
+function* lines(rows: Iterable<unknown>): Generator<string> {
+  for (const row of rows) yield lineOf(messageFromRow(row))
+}
+
+/** The end of this agent's last finished turn in the job: its newest reply among its last few turns. */
+function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
+  return sqlite
     .prepare(
-      `SELECT m.created_at, m.id FROM message_runs mr JOIN messages m ON m.id = mr.message_id
-       WHERE mr.job_id = ? AND mr.agent_id = ? AND mr.turn_id != ? AND mr.state = 'completed' AND mr.purpose IS NULL
+      `SELECT m.created_at, m.id FROM messages m WHERE m.id IN (
+         SELECT message_id FROM message_runs INDEXED BY message_runs_job
+         WHERE job_id = ? AND agent_id = ? AND turn_id != ? AND state = 'completed' AND purpose IS NULL
+         ORDER BY rowid DESC LIMIT 20)
        ORDER BY m.created_at DESC, m.id DESC LIMIT 1`,
     )
     .get(jobId, turn.agent_id, turn.turn_id) as { created_at: string; id: string } | undefined
+}
+
+/**
+ * The job's messages since this agent's last turn in the job, or a fresh session's view of it: the newest that fit.
+ * Only those are read, not the whole conversation.
+ */
+function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): string[] {
+  const last = lastReply(sqlite, turn, jobId)
   // A turn the person started carries their message as its instruction; a hand-over keeps the other agent's reply.
   const repeated = turn.hop === 0 ? turn.parent_message_id : ''
-  const visible = `room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0 AND id != ?
-    AND NOT EXISTS (SELECT 1 FROM json_each(messages.parts) WHERE json_extract(value, '$.kind') = 'summary')`
-  if (last)
-    return sqlite
-      .prepare(
-        `SELECT * FROM messages WHERE ${visible} AND (created_at, id) > (?, ?) ORDER BY created_at, id`,
-      )
-      .all(turn.room_id, jobId, repeated, last.created_at, last.id)
-      .map(messageFromRow)
-      .map((message) => `${speaker(message)}: ${textOf(message)}`)
+  // `+`: read along the job's own index, so another job's messages in the room are never gone through.
+  const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0 AND id != ?
+    AND NOT (${HAS_SUMMARY})`
+  const args = [turn.room_id, jobId, repeated]
+  const NEWEST = 'ORDER BY created_at DESC, id DESC'
+  if (last) {
+    const since = `FROM messages WHERE ${visible} AND (created_at, id) > (?, ?)`
+    const sinceArgs = [...args, last.created_at, last.id]
+    const kept = fit(lines(sqlite.prepare(`SELECT * ${since} ${NEWEST}`).iterate(...sinceArgs)))
+    const { n } = sqlite
+      .prepare(`SELECT count(*) AS n FROM (SELECT 1 ${since} LIMIT ?)`)
+      .get(...sinceArgs, kept.length + LEFT_OUT_MAX + 1) as { n: number }
+    const dropped = n - kept.length
+    return leftOut(kept, Math.min(dropped, LEFT_OUT_MAX), dropped > LEFT_OUT_MAX)
+  }
   // A fresh session in this job: its summary when there is a usable one, else its first message and the latest ones.
   const summarised = summaryContext(sqlite, turn.room_id, jobId, repeated)
-  if (summarised) return [summarised]
-  const rows = sqlite
-    .prepare(`SELECT * FROM messages WHERE ${visible} ORDER BY created_at, id`)
-    .all(turn.room_id, jobId, repeated)
-    .map(messageFromRow)
-  const picked = rows.length > FRESH_TAIL + 1 ? [rows[0]!, ...rows.slice(-FRESH_TAIL)] : rows
-  return picked.map((message) => `${speaker(message)}: ${textOf(message)}`)
+  if (summarised) return fit([summarised])
+  const newest = sqlite
+    .prepare(`SELECT * FROM messages WHERE ${visible} ${NEWEST} LIMIT ?`)
+    .all(...args, FRESH_TAIL + 2)
+  if (newest.length > FRESH_TAIL + 1)
+    newest.splice(
+      FRESH_TAIL,
+      2,
+      sqlite
+        .prepare(`SELECT * FROM messages WHERE ${visible} ORDER BY created_at, id LIMIT 1`)
+        .get(...args)!,
+    )
+  const kept = fit(lines(newest))
+  return leftOut(kept, newest.length - kept.length)
 }
 
 /**
  * The admission input of a turn in an exchanges room. `capability`: the turn may act through the bridge tools (a
  * Hermes agent), so the input carries the placeholder the dispatcher fills in; coding agents act with a block.
+ * `actions: false`: an agent that can only answer is told nothing about routing work or subagents.
  */
 export function jobRunInput(
   sqlite: DatabaseSync,
   turn: MessageRun,
-  { coding }: { coding: boolean },
+  { coding, actions = true }: { coding: boolean; actions?: boolean },
 ): string {
   const job = turn.job_id ? jobRow(sqlite, turn.job_id) : null
   if (!job) return turn.input
-  const exchange = turn.exchange_id ? exchangeRow(sqlite, turn.exchange_id) : null
   const room = sqlite.prepare('SELECT name FROM rooms WHERE id = ?').get(turn.room_id) as {
     name: string
   }
   const preamble = [
     `[Score] You are ${turn.agent_id}, working on the job "${redact(job.title)}" in ${redact(room.name)}.`,
     role(sqlite, turn),
-    exchange ? `This exchange has used ${exchange.turns_used} of ${exchange.budget} turns.` : '',
-    howToAct(coding, !coding),
-    subagentRule(sqlite, turn.agent_id, job.id),
+    turnsLine(sqlite, turn.exchange_id),
+    ...(actions ? [howToAct(coding, !coding), subagentRule(sqlite, turn.agent_id, job.id)] : []),
   ]
     .filter(Boolean)
     .join('\n')
-  const messages = fit(jobMessages(sqlite, turn, job.id))
+  const messages = jobMessages(sqlite, turn, job.id)
   const cross = crossContext(sqlite, turn.room_id, turn.parent_message_id)
   return [
     preamble,

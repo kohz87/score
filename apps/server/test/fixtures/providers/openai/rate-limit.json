@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Rate limit reached",
+    "type": "tokens",
+    "param": null,
+    "code": "rate_limit_exceeded"
+  }
+}

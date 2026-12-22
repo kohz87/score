@@ -41,7 +41,7 @@ export function updateExchange(
       | 'pause_reason'
       | 'held'
       | 'decider_turn_id'
-      | 'budget'
+      | 'turns_max'
       | 'lead_extended'
     >
   >,
@@ -77,11 +77,12 @@ export function openExchange(
   const job = jobRow(sqlite, req.jobId)
   if (!job) throw new Error(`job ${req.jobId} not found`)
   const id = `xch_${randomBytes(12).toString('hex')}`
+  // `budget` is the old column, which can't say "no limit": nothing reads it (0118).
   sqlite
     .prepare(
-      `INSERT INTO exchanges (id, job_id, kind, parent_id, from_agent_id, to_agent_id, state, budget, opened_by_turn_id,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'live', ?, ?, ?, ?)`,
+      `INSERT INTO exchanges (id, job_id, kind, parent_id, from_agent_id, to_agent_id, state, budget, turns_max,
+         opened_by_turn_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'live', 1, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -90,7 +91,7 @@ export function openExchange(
       req.parentId,
       req.from,
       req.to,
-      job.exchange_budget,
+      job.exchange_turns_max,
       req.turnId,
       now,
       now,

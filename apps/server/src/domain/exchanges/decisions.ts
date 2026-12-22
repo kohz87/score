@@ -7,19 +7,23 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { allowMoreSubagents } from '../subagents.ts'
 import { failMessageRun, reserveMessageRun } from '../message-runs.ts'
+import { joinsRooms, NO_HANDOFFS } from '../room-agents.ts'
 import { storeMessage } from '../rooms.ts'
 import { roomMembers } from './actions.ts'
-import { z } from 'zod'
-import { stopExchanges, stopTurns, TurnToStopSchema } from './apply.ts'
+import { stopExchanges } from './apply.ts'
+import { stopDecider, stopJobTurns } from './exchange-stops.ts'
 import { heldTurn, hold, release } from './budget.ts'
 import {
   exchangeRow,
   jobRow,
   latestMessage,
+  OPEN_EXCHANGE,
   pauseOptions,
   updateExchange,
   updateJob,
+  type ExchangeRow,
 } from './store.ts'
+import { leadExtensionMax, raiseTurnLimit } from './turn-limits.ts'
 
 // The person's answer to a paused or stuck exchange (docs/briefs/11.1c-budgets.md). Only the options the exchange
 // offers right now are accepted. Running turns to stop are returned for the caller to stop through the port.
@@ -27,6 +31,31 @@ import {
 export interface Decided {
   drafts: DomainEventDraft[]
   running: { agentId: string; runId: string }[]
+}
+
+/** The agent this choice gives a turn to, or null. */
+function takerOf(
+  sqlite: DatabaseSync,
+  exchange: ExchangeRow,
+  decision: ExchangeDecisionRequest,
+  lead: string | null,
+): string | null {
+  switch (decision.option) {
+    case 'stop':
+    case 'close':
+      return null
+    case 'reassign':
+      return decision.to
+    case 'lead_decides':
+    case 'answer_to_lead':
+      return lead
+    case 'send_back':
+      return exchange.from_agent_id
+    case 'ask_again':
+      return exchange.pause_reason === 'no_decision' ? exchange.to_agent_id : exchange.from_agent_id
+    default:
+      return heldTurn(sqlite, exchange.id)?.agentId ?? null
+  }
 }
 
 export function decideExchange(
@@ -39,29 +68,20 @@ export function decideExchange(
   if (!exchange) throw new HttpError(404, 'not_found', 'Couldn’t find that exchange.')
   // A closed or deleted job takes no decisions: reopen it (or undo the delete) first.
   assertJobOpen(sqlite, exchange.job_id)
-  if (!pauseOptions(sqlite, exchange).includes(decision.option))
-    throw new HttpError(409, 'conflict', 'That choice isn’t open for this exchange right now.')
   const job = jobRow(sqlite, exchange.job_id)!
-  // The person decided while the lead was still deciding: the lead's turn stops (it could no longer act anyway).
-  const deciding = exchange.decider_turn_id
-    ? z
-        .array(TurnToStopSchema)
-        .parse(
-          sqlite
-            .prepare(
-              "SELECT turn_id, state, run_id, agent_id FROM message_runs WHERE turn_id = ? AND state IN ('pending', 'active')",
-            )
-            .all(exchange.decider_turn_id),
-        )
-    : []
-  const leadRunning = stopTurns(sqlite, deciding, now)
-  if (exchange.decider_turn_id) updateExchange(sqlite, exchange.id, { decider_turn_id: null }, now)
-  const done = (drafts: DomainEventDraft[]): Decided => ({ drafts, running: leadRunning })
   const lead = (
     sqlite.prepare('SELECT lead_agent_id FROM rooms WHERE id = ?').get(job.room_id) as {
       lead_agent_id: string | null
     }
   ).lead_agent_id
+  const taker = takerOf(sqlite, exchange, decision, lead)
+  if (taker !== null && !joinsRooms(sqlite, taker))
+    throw new HttpError(422, 'unsupported_agent', NO_HANDOFFS(taker))
+  if (!pauseOptions(sqlite, exchange).includes(decision.option))
+    throw new HttpError(409, 'conflict', 'That choice isn’t open for this exchange right now.')
+  // The person decided while the lead was still deciding: the lead's turn stops (it could no longer act anyway).
+  const leadRunning = stopDecider(sqlite, exchange, now)
+  const done = (drafts: DomainEventDraft[]): Decided => ({ drafts, running: leadRunning })
   const turn = (agentId: string, input: string) =>
     reserveMessageRun(
       sqlite,
@@ -81,11 +101,7 @@ export function decideExchange(
 
   switch (decision.option) {
     case 'more_turns': {
-      if (exchange.pause_reason === 'job_limit')
-        sqlite
-          .prepare('UPDATE jobs SET job_turn_limit = job_turn_limit + ? WHERE id = ?')
-          .run(decision.turns, job.id)
-      else updateExchange(sqlite, exchange.id, { budget: exchange.budget + decision.turns }, now)
+      raiseTurnLimit(sqlite, exchange, decision.turns, now)
       // Raising one limit doesn't lift the others: the turn is checked again (and held again if another one bites).
       return done(release(sqlite, exchange.id, now, { check: true }))
     }
@@ -122,12 +138,7 @@ export function decideExchange(
         },
         now,
       )
-      if (exchange.pause_reason === 'job_limit')
-        sqlite
-          .prepare('UPDATE jobs SET job_turn_limit = job_turn_limit + 1 WHERE id = ?')
-          .run(job.id)
-      else if (exchange.pause_reason === 'exchange_budget')
-        updateExchange(sqlite, exchange.id, { budget: exchange.budget + 1 }, now)
+      raiseTurnLimit(sqlite, exchange, 1, now)
       return done([
         ...drafts,
         ...release(sqlite, exchange.id, now, {
@@ -139,13 +150,13 @@ export function decideExchange(
       if (!lead) throw new HttpError(409, 'conflict', 'This room has no lead.')
       const reasonWords =
         exchange.pause_reason === 'job_limit'
-          ? `the job used its ${job.job_turn_limit} turns`
-          : `they used ${exchange.turns_used} of ${exchange.budget} turns`
+          ? `the job used its ${job.turns_max} turns`
+          : `they used ${exchange.turns_used} of ${exchange.turns_max} turns`
       const id = turn(
         lead,
         [
           `As the lead, decide on a paused exchange: ${exchange.from_agent_id} and ${exchange.to_agent_id} (${exchange.kind}, round ${exchange.round}) stopped because ${reasonWords} without finishing.`,
-          `Read the job above, then call score_extend {turns (at most ${job.exchange_budget}), note} to let them go on, or score_stop_exchange {note} to stop it. You can do this once for this exchange; next time the person decides.`,
+          `Read the job above, then call score_extend {turns (at most ${leadExtensionMax(job)}), note} to let them go on, or score_stop_exchange {note} to stop it. You can do this once for this exchange; next time the person decides.`,
         ].join('\n'),
       )
       // The lead's turn is not part of the exchange's spend.
@@ -294,7 +305,7 @@ export function endJob(sqlite: DatabaseSync, jobId: string, now: string): Decide
 export function stopJob(sqlite: DatabaseSync, jobId: string, now: string): Decided {
   if (!jobRow(sqlite, jobId)) throw new HttpError(404, 'not_found', 'Couldn’t find that job.')
   const open = sqlite
-    .prepare("SELECT id FROM exchanges WHERE job_id = ? AND state NOT IN ('done', 'stopped')")
+    .prepare(`SELECT id FROM exchanges WHERE job_id = ? AND ${OPEN_EXCHANGE}`)
     .all(jobId) as { id: string }[]
   const stopped = stopExchanges(
     sqlite,
@@ -302,20 +313,13 @@ export function stopJob(sqlite: DatabaseSync, jobId: string, now: string): Decid
     'stopped by you',
     now,
   )
-  // Turns the person started in the job stop too.
-  const running = sqlite
-    .prepare(
-      "SELECT agent_id, run_id FROM message_runs WHERE job_id = ? AND state = 'active' AND run_id IS NOT NULL AND exchange_id IS NULL",
-    )
-    .all(jobId) as { agent_id: string; run_id: string }[]
-  sqlite
-    .prepare("UPDATE message_runs SET state = 'failed' WHERE job_id = ? AND state = 'pending'")
-    .run(jobId)
+  // Then every other turn of the job: those the person started, answers back to them, an approval's last word.
+  const rest = stopJobTurns(sqlite, jobId, now)
   return {
     drafts: [...stopped.drafts, ...updateJob(sqlite, jobId, { state: 'waiting_on_you' }, now)],
     running: [
       ...stopped.running,
-      ...running.map((row) => ({ agentId: row.agent_id, runId: row.run_id })),
+      ...rest.filter((run) => !stopped.running.some((other) => other.runId === run.runId)),
     ],
   }
 }

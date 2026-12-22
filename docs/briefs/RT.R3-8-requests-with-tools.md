@@ -7,7 +7,7 @@ Read `RT.R3-0-overview.md` first, then RT-runtime 3.5, 4.2, 8.1, 8.2. **Goal:** 
 
 ## Part A: new files
 
-**1. `tool-specs.ts`**: `toolSpecs(facts): { specs: ToolSpec[]; table: NameTable }`. Fixed descriptions and JSON schemas of the built-in tools (from the zod schemas of `tools/check-call.ts`, by one function, so the two can't differ); Score's own (10) and MCP tools (12) are added by the caller. Only tools the agent can use now are listed: no shell and no file tools without a workspace or with a sandbox that isn't ready; no `web_fetch` when the team turned it off. The order is fixed, so a vendor's prompt cache can work.
+**1. `tool-specs.ts`**: `toolSpecs(facts): { specs: ToolSpec[]; table: NameTable }`. Fixed descriptions and JSON schemas of the built-in tools (from the zod schemas of `tools/check-call.ts`, by one function, so the two can't differ); Score's own (10) and MCP tools (12) are added by the caller, each with its address and digest of that moment, which `table` keeps. The gate must get **this** table with the calls that answer this request, never a newer one. Only tools the agent can use now are listed: no shell and no file tools without a workspace or with a sandbox that isn't ready; no `web_fetch` when the team turned it off. The order is fixed, so a vendor's prompt cache can work.
 An MCP description is somebody else's text: at most 1024 characters, control characters out, and it starts with "From the server <label>:". Together at most 128 tools and 256 KB; over that the last MCP tools are left out and the run's log names them.
 
 **2. `tool-pairs.ts`**, pure: `pairTools(entries): Message[]`, used by the builder for **every** request:

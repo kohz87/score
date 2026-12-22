@@ -92,7 +92,11 @@ export type PutModelKeyRequest = z.infer<typeof PutModelKeyRequestSchema>
 export const DeleteModelKeyRequestSchema = z.strictObject({ password: Password })
 export type DeleteModelKeyRequest = z.infer<typeof DeleteModelKeyRequestSchema>
 
-export const ModelNameSchema = z.string().min(1).max(200)
+/** One line of whole characters: no control character or line break, no half of a surrogate pair. */
+export const ModelNameSchema = z
+  .string()
+  .max(200)
+  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}\p{Cs}]+$/u)
 export const ProviderModelSchema = z.object({
   model: ModelNameSchema,
   label: z.string(),

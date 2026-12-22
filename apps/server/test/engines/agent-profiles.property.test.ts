@@ -13,6 +13,7 @@ import {
   engineOf,
   engineOfRuntime,
   isIdTaken,
+  isRemovedAgent,
   isRemovedProfile,
   runtimeOfAgent,
 } from '../../src/engines/engine-of.ts'
@@ -116,6 +117,7 @@ test('one engine an agent: a live profile, else a live coding row, else who hold
         expect(engineOf(db.sqlite, id)).toBe(engine)
         expect(capabilitiesOf(db.sqlite, id)).toBe(engine && ENGINE_CAPABILITIES[engine])
         expect(isIdTaken(db.sqlite, id)).toBe(Boolean(stored.profile ?? stored.coding))
+        expect(isRemovedAgent(db.sqlite, id)).toBe(isRemoved(stored))
       })
     }),
     { numRuns: 300 },

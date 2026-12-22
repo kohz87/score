@@ -1,0 +1,187 @@
+import {
+  ModelChoiceSchema,
+  type ModelChoice,
+  type ProfileSection,
+  type ProfileText,
+} from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import { HttpError } from '../../errors.ts'
+
+// Score's own agents as stored (RT-runtime.md 9): the only SQL on `agent_profiles` and `agent_profile_texts` apart from
+// engines/engine-of.ts. Sandbox, network and workspace have no writer: RT.R2 only answers them.
+
+export interface ScoreAgentRow {
+  id: string
+  name: string
+  role: string
+  model: ModelChoice
+  effort: string | null
+  fallbacks: ModelChoice[]
+  sandbox: 'docker' | 'local'
+  network: boolean
+  workspace: string | null
+  createdAt: string
+  updatedAt: string
+}
+export type NewScoreAgent = Pick<
+  ScoreAgentRow,
+  'id' | 'name' | 'role' | 'model' | 'effort' | 'fallbacks'
+>
+export type ScoreAgentPatch = Partial<Omit<NewScoreAgent, 'id'>>
+
+const RowSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    role: z.string(),
+    provider_id: z.string(),
+    model: z.string(),
+    effort: z.string().nullable(),
+    fallbacks: z.string(),
+    sandbox: z.enum(['docker', 'local']),
+    network: z.literal([0, 1]),
+    workspace: z.string().nullable(),
+    created_at: z.string(),
+    updated_at: z.string(),
+  })
+  .transform((row): ScoreAgentRow => ({
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    model: { providerId: row.provider_id, model: row.model },
+    effort: row.effort,
+    fallbacks: z.array(ModelChoiceSchema).parse(JSON.parse(row.fallbacks)),
+    sandbox: row.sandbox,
+    network: row.network === 1,
+    workspace: row.workspace,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }))
+const LIVE = "SELECT * FROM agent_profiles WHERE engine = 'score' AND removed_at IS NULL"
+
+export function getScoreAgent(sqlite: DatabaseSync, id: string): ScoreAgentRow | null {
+  const row = sqlite.prepare(`${LIVE} AND id = ?`).get(id)
+  return row === undefined ? null : RowSchema.parse(row)
+}
+
+export const listScoreAgents = (sqlite: DatabaseSync): ScoreAgentRow[] =>
+  sqlite
+    .prepare(`${LIVE} ORDER BY id`)
+    .all()
+    .map((row) => RowSchema.parse(row))
+
+export function insertScoreAgent(sqlite: DatabaseSync, agent: NewScoreAgent, now: string): void {
+  sqlite
+    .prepare(
+      `INSERT INTO agent_profiles (id, name, role, engine, provider_id, model, effort, fallbacks, created_at, updated_at)
+       VALUES (?, ?, ?, 'score', ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      agent.id,
+      agent.name,
+      agent.role,
+      agent.model.providerId,
+      agent.model.model,
+      agent.effort,
+      JSON.stringify(agent.fallbacks),
+      now,
+      now,
+    )
+}
+
+/** Changes the given fields of a live agent; does nothing when there is none. */
+export function patchScoreAgent(
+  sqlite: DatabaseSync,
+  id: string,
+  patch: ScoreAgentPatch,
+  now: string,
+): void {
+  const current = getScoreAgent(sqlite, id)
+  if (!current) return
+  const next = { ...current, ...patch }
+  sqlite
+    .prepare(
+      `UPDATE agent_profiles SET name = ?, role = ?, provider_id = ?, model = ?, effort = ?, fallbacks = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .run(
+      next.name,
+      next.role,
+      next.model.providerId,
+      next.model.model,
+      next.effort,
+      JSON.stringify(next.fallbacks),
+      now,
+      id,
+    )
+}
+
+const TextRowSchema = z.object({
+  section: z.enum(['persona', 'instructions']),
+  text: z.string(),
+  revision: z.int().positive(),
+})
+
+export function profileTexts(
+  sqlite: DatabaseSync,
+  id: string,
+): Record<ProfileSection, ProfileText> {
+  const texts = {
+    persona: { text: '', revision: 0 },
+    instructions: { text: '', revision: 0 },
+  }
+  for (const value of sqlite
+    .prepare('SELECT section, text, revision FROM agent_profile_texts WHERE agent_id = ?')
+    .all(id)) {
+    const { section, text, revision } = TextRowSchema.parse(value)
+    texts[section] = { text, revision }
+  }
+  return texts
+}
+
+/**
+ * Saves a text over the revision its author read and gives the new one. One statement compares and writes, so no save can
+ * land between the two.
+ */
+export function saveProfileText(
+  sqlite: DatabaseSync,
+  id: string,
+  section: ProfileSection,
+  text: string,
+  baseRevision: number,
+  now: string,
+): number {
+  const { changes } =
+    baseRevision === 0
+      ? sqlite
+          .prepare(
+            `INSERT INTO agent_profile_texts (agent_id, section, revision, text, updated_at) VALUES (?, ?, 1, ?, ?)
+             ON CONFLICT (agent_id, section) DO NOTHING`,
+          )
+          .run(id, section, text, now)
+      : sqlite
+          .prepare(
+            `UPDATE agent_profile_texts SET revision = revision + 1, text = ?, updated_at = ?
+             WHERE agent_id = ? AND section = ? AND revision = ?`,
+          )
+          .run(text, now, id, section, baseRevision)
+  if (Number(changes) === 0)
+    throw new HttpError(
+      409,
+      'conflict',
+      'This text was changed somewhere else. Reload to see the newest version.',
+      profileTexts(sqlite, id)[section],
+    )
+  return baseRevision + 1
+}
+
+/** The row and the texts stay: the id is taken for good and old messages keep their author. */
+export function removeScoreAgent(sqlite: DatabaseSync, id: string, now: string): void {
+  sqlite
+    .prepare(
+      `UPDATE agent_profiles SET removed_at = ?, updated_at = ?
+       WHERE id = ? AND engine = 'score' AND removed_at IS NULL`,
+    )
+    .run(now, now, id)
+}

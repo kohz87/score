@@ -1,12 +1,20 @@
 import { CreateModelProviderRequestSchema, ModelProviderIdSchema } from '@score/contract'
 import fc from 'fast-check'
-import { cpSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { migrate } from '../src/db/index.ts'
 import { providerRef } from '../src/domain/model-provider-ref.ts'
-import { dir, migrationDir, open } from './db-helpers.ts'
+import {
+  chainTo,
+  insertRow,
+  migrationDir,
+  migrationFile,
+  open,
+  takesRow,
+  type Row,
+} from './db-helpers.ts'
 import { storeAgent, storeRun } from './engines/engines-helpers.ts'
 
 // RT.R2-1: migrations 0114 to 0117 (RT-runtime.md 12.1), and what their CHECKs hold (13 #19).
@@ -33,13 +41,9 @@ const schemaOf = (sqlite: DatabaseSync) =>
   )
 
 test('0114 to 0117 change no row and no table of a used database', () => {
-  const old = join(dir, 'old')
-  mkdirSync(old)
-  const files = readdirSync(migrationDir).filter((name) => name.endsWith('.sql'))
-  for (const name of files) if (name < '0114') cpSync(join(migrationDir, name), join(old, name))
   const db = open()
   const { sqlite } = db
-  migrate(db, old)
+  migrate(db, chainTo('model_prices', 'before'))
   sqlite
     .prepare(
       `INSERT INTO rooms (id, name, kind, members, created_at, updated_at)
@@ -61,7 +65,8 @@ test('0114 to 0117 change no row and no table of a used database', () => {
   expect(
     [rows.rooms, rows.jobs, rows.coding_agents, rows.runs].map((list) => list!.length),
   ).toEqual([1, 2, 2, 2])
-  migrate(db, migrationDir)
+  // Later migrations have their own rehearsals: `score_approvals` rebuilds a table.
+  migrate(db, chainTo('score_transcripts', 'with'))
   expect(rowsOf(sqlite)).toMatchObject(rows)
   for (const [name, list] of Object.entries(rows)) expect(rowsOf(sqlite)[name]).toEqual(list)
   expect(schemaOf(sqlite)).toMatchObject(schema)
@@ -75,12 +80,17 @@ test('the design holds the same SQL as the files, but for their first comment', 
     'utf8',
   )
   const section = design.slice(design.indexOf('### 12.1 SQL'))
-  const names = readdirSync(migrationDir).filter((name) => name >= '0114' && name < '0118')
+  const names = readdirSync(migrationDir).filter(
+    (name) => name >= migrationFile('model_prices') && name <= migrationFile('score_transcripts'),
+  )
   expect(names).toHaveLength(4)
+  names.push(...['score_approvals', 'score_tools', 'mcp_servers'].map(migrationFile))
   for (const name of names) {
-    const after = section.slice(section.indexOf(`\`${name}\``))
-    const shown = /```sql\n([\s\S]*?)```/.exec(after)![1]
-    const file = readFileSync(join(migrationDir, name), 'utf8').replace(/^(?:--.*\n)+/, '')
+    const heading = section.indexOf(`\`${name}\``)
+    expect(heading, name).toBeGreaterThan(0)
+    const uncommented = (sql: string) => sql.replace(/^(?:--.*\n)+/, '')
+    const shown = uncommented(/```sql\n([\s\S]*?)```/.exec(section.slice(heading))![1]!)
+    const file = uncommented(readFileSync(join(migrationDir, name), 'utf8'))
     expect(shown, name).toBe(file)
   }
 })
@@ -93,28 +103,8 @@ describe('on a new database', () => {
     sqlite = db.sqlite
   })
 
-  type Row = Record<string, string | number | null>
-  const insert = (table: string, row: Row) =>
-    sqlite
-      .prepare(
-        `INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row)
-          .map(() => '?')
-          .join(', ')})`,
-      )
-      .run(...Object.values(row))
-  /** Whether the database takes the row; it is not kept. A refusal must be a rule's, not a mistake of the test. */
-  const takes = (table: string, row: Row): boolean => {
-    sqlite.exec('SAVEPOINT try')
-    try {
-      insert(table, row)
-      return true
-    } catch (error) {
-      expect(String(error)).toMatch(/constraint failed/)
-      return false
-    } finally {
-      sqlite.exec('ROLLBACK TO try; RELEASE try')
-    }
-  }
+  const insert = (table: string, row: Row) => insertRow(sqlite, table, row)
+  const takes = (table: string, row: Row) => takesRow(sqlite, table, row)
   const provider: Row = {
     id: 'example',
     kind: 'openai-compatible',

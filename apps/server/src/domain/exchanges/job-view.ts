@@ -4,23 +4,16 @@ import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redact } from '../../redact.ts'
 import { reportBackOf } from '../triggers/report-back.ts'
+import { HAS_SUMMARY, lastMessageAt, unreadOf } from '../message-reads.ts'
 import { jobRow } from './row-reads.ts'
 import type { JobRow } from './row-schemas.ts'
+import { turnsCounted } from './turn-limits.ts'
 
 /** What lists show about a job besides its row (PLAN 11.2): unread, who is busy, last activity, a one-line summary. */
 export function jobFromRow(sqlite: DatabaseSync, row: JobRow): Job {
-  const counts = sqlite
-    .prepare(
-      `SELECT count(*) AS n, MAX(m.created_at) AS last,
-         SUM(m.author_kind = 'agent' AND (r.job_id IS NULL
-           OR (m.created_at, m.id) > (r.last_read_message_created_at, r.last_read_message_id))) AS unread
-       FROM messages m LEFT JOIN job_reads r ON r.job_id = m.job_id
-       WHERE m.job_id = ? AND m.deleted_at IS NULL`,
-    )
-    .get(row.id) as { n: number; last: string | null; unread: number | null }
   const busy = sqlite
     .prepare(
-      "SELECT DISTINCT agent_id FROM message_runs WHERE job_id = ? AND state = 'active' AND purpose IS NULL ORDER BY agent_id",
+      "SELECT DISTINCT agent_id FROM message_runs INDEXED BY message_runs_job_state WHERE job_id = ? AND state = 'active' AND purpose IS NULL ORDER BY agent_id",
     )
     .all(row.id) as { agent_id: string }[]
   const reportBack = row.source === null ? null : reportBackOf(sqlite, row.id)
@@ -31,8 +24,9 @@ export function jobFromRow(sqlite: DatabaseSync, row: JobRow): Job {
     state: row.state,
     holderAgentId: row.holder_agent_id,
     isDefault: row.is_default === 1,
-    exchangeBudget: row.exchange_budget,
-    jobTurnLimit: row.job_turn_limit,
+    exchangeBudget: row.exchange_turns_max,
+    jobTurnLimit: row.turns_max,
+    turnsUsed: row.turns_max === null ? null : turnsCounted(sqlite, row, row.turns_max),
     spendCapUsd: row.spend_cap_usd,
     subagents: {
       enabled: row.subagents_enabled === 1,
@@ -42,10 +36,10 @@ export function jobFromRow(sqlite: DatabaseSync, row: JobRow): Job {
     },
     recipe:
       row.recipe_kind && row.recipe_ref ? { kind: row.recipe_kind, ref: row.recipe_ref } : null,
-    unread: counts.unread ?? 0,
+    unread: unreadOf(sqlite, row.id),
     activeAgents: busy.map((agent) => agent.agent_id),
-    lastMessageAt: counts.last,
-    messageCount: counts.n,
+    lastMessageAt: lastMessageAt(sqlite, row.id),
+    messageCount: row.message_count,
     summary: jobSummaryLine(sqlite, row),
     source: row.source === null ? null : JobSourceSchema.parse(JSON.parse(row.source)),
     reportBack,
@@ -68,15 +62,16 @@ export function jobFromRow(sqlite: DatabaseSync, row: JobRow): Job {
 const SUMMARY_LINE = 160
 /** The job's summary (its newest visible one), else the first line of its first message, redacted and bounded. */
 function jobSummaryLine(sqlite: DatabaseSync, row: JobRow): string | null {
-  // A cheap text match first, so a job without summaries never has every message's parts parsed.
-  const isSummary = `parts LIKE '%"kind":"summary"%' AND EXISTS (SELECT 1 FROM json_each(messages.parts)
+  // Only the few messages with a summary are looked at (their index), never the whole conversation.
+  const isSummary = `${HAS_SUMMARY} AND EXISTS (SELECT 1 FROM json_each(messages.parts)
        WHERE json_extract(value, '$.kind') = 'summary' AND COALESCE(json_extract(value, '$.stale'), 0) = 0)`
   const visible = 'job_id = ? AND deleted_at IS NULL AND streaming = 0'
   const found = (sqlite
     .prepare(
-      `SELECT parts FROM messages WHERE ${visible} AND ${isSummary} ORDER BY created_at DESC, id DESC LIMIT 1`,
+      `SELECT parts FROM messages INDEXED BY messages_summaries
+         WHERE room_id = ? AND ${visible} AND ${isSummary} ORDER BY created_at DESC, id DESC LIMIT 1`,
     )
-    .get(row.id) ??
+    .get(row.room_id, row.id) ??
     sqlite
       .prepare(`SELECT parts FROM messages WHERE ${visible} ORDER BY created_at, id LIMIT 1`)
       .get(row.id)) as { parts: string } | undefined

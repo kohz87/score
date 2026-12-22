@@ -24,6 +24,7 @@ import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { syncTeamRoomMembers } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
+import { isIdTaken } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { driverFor } from '../runtimes/coding/drivers.ts'
@@ -128,7 +129,7 @@ export function registerCodingAgentRoutes(
     const body = CodingAgentCreateSchema.parse(request.body)
     const driver = driverFor(body.runtime)
     const taken =
-      getCodingAgent(db.sqlite, body.id, true) !== null ||
+      isIdTaken(db.sqlite, body.id) ||
       lifecycleOf(db.sqlite, body.id) !== null ||
       (await port.engines.listAgents()).some((agent) => agent.id === body.id)
     if (taken || body.id === 'default')
@@ -147,9 +148,9 @@ export function registerCodingAgentRoutes(
     const workspace = await workspaceFor(body.id, body.workspace)
     const createdAt = new Date(clock()).toISOString()
     db.tx((sqlite) => {
-      // A Hermes agent may have taken the id while this request waited. A removed one's row counts too: it would mark this
-      // agent Removed, and its turns would wait forever.
-      if (lifecycleOf(sqlite, body.id))
+      // Another agent may have taken the id while this request waited. A removed Hermes one's row counts too: it would mark
+      // this agent Removed, and its turns would wait forever.
+      if (isIdTaken(sqlite, body.id) || lifecycleOf(sqlite, body.id))
         throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
       insertCodingAgent(sqlite, {
         id: body.id,

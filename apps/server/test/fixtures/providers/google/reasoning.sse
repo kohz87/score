@@ -1,0 +1,8 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"A greeting ","thought":true}]},"index":0}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":0,"thoughtsTokenCount":5,"totalTokenCount":25},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"fits.","thought":true}]},"index":0}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":0,"thoughtsTokenCount":9,"totalTokenCount":29},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Good "}]},"index":0}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":2,"thoughtsTokenCount":9,"totalTokenCount":31},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"morning ☀."}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":6,"thoughtsTokenCount":9,"totalTokenCount":35},"modelVersion":"made-up-model","responseId":"made-up-1"}
+

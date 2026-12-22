@@ -19,7 +19,7 @@ import { reduceMessages, type MessagePageData } from '../../routes/chat/queries.
 import { fetchCompleteJobs, fetchCompleteTeamRoom } from '../bold-job-reads.ts'
 import { dropCachedJobFromSearch } from '../bold-search-queries.ts'
 import { withChangedSubagents } from '../subagents/job-subagent-cache.ts'
-import { isEveryoneRoom } from './room-model.ts'
+import { isEveryoneRoom, withExchange } from './room-model.ts'
 
 /** The job read model as it now ships: `job.upserted` carries every field the tabs need. */
 export type JobRead = Job
@@ -368,9 +368,7 @@ export function jobExchangesQuery(jobId: string) {
     reduce(data, event) {
       if (event.type !== 'exchange.upserted' || event.data.jobId !== jobId) return data
       const exchange = ExchangeSchema.parse(event.data)
-      return [...data.filter((item) => item.id !== exchange.id), exchange].sort((a, b) =>
-        a.createdAt.localeCompare(b.createdAt),
-      )
+      return withExchange(data, exchange)
     },
   })
 }
@@ -399,9 +397,7 @@ export function roomExchangesQuery(jobIds: string[]) {
     reduce(data, event) {
       if (event.type !== 'exchange.upserted' || !ids.includes(event.data.jobId)) return data
       const exchange = ExchangeSchema.parse(event.data)
-      return [...data.filter((item) => item.id !== exchange.id), exchange].sort(
-        (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-      )
+      return withExchange(data, exchange)
     },
   })
 }

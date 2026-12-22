@@ -5,14 +5,14 @@ Read `RT.R3-0-overview.md` first, then RT-runtime 7.1 and 7.2. **Goal:** one fun
 
 ## Part A: new files. There is no part B
 
-**1. `check-call.ts`**: `checkCall(name, args, table): { ok: true; call: CheckedCall } | { ok: false; text: string }`. zod `strictObject` per tool; unknown fields are refused. Limits from `limits.ts`: command 1 to 32 KB, path 1 to 4096 bytes, no NUL anywhere, timeout 1 s to 600 s (default 120 s), text of a write up to 256 KB. The error text names the field and the rule, never the value.
+**1. `check-call.ts`**: `checkCall(name, args, table): { ok: true; call: CheckedCall } | { ok: false; text: string }`. zod `strictObject` per tool; unknown fields are refused. For an MCP tool, `serverId`, `origin` and `toolDigest` come from the table of **the request the call answers**, never from the database: they say what the model was shown. Limits from `limits.ts`: command 1 to 32 KB, path 1 to 4096 bytes, no NUL anywhere, timeout 1 s to 600 s (default 120 s), text of a write up to 256 KB. The error text names the field and the rule, never the value.
 
 **2. `digest.ts`**
 ```ts
 export function canonicalJson(value: unknown): string // keys sorted by code unit; only null, boolean, finite number, string, array, plain object
 export function callDigest(call: CheckedCall, place: Place): string // 64 hex characters, SHA-256
 ```
-The digest covers tool, **all** arguments (server address of an MCP tool included), folder, sandbox and network. Anything `canonicalJson` can't write (undefined, a date, NaN, a lone surrogate, `__proto__` as a key) throws: the gate answers "error", never a digest of less than the call. The text starts with `score-tool:v1` and a line break, so a later format can't collide.
+The digest covers tool, **all** arguments (server address and `toolDigest` of an MCP tool included), folder, sandbox and network. Anything `canonicalJson` can't write (undefined, a date, NaN, a lone surrogate, `__proto__` as a key) throws: the gate answers "error", never a digest of less than the call. The text starts with `score-tool:v1` and a line break, so a later format can't collide.
 
 **3. `card.ts`**
 ```ts
@@ -63,13 +63,13 @@ First match wins, exactly the table of 7.2:
 - A match with several keys needs all of them allowed; a grant covers exactly the sorted set that was shown.
 - **Never rules** are globs over a command. `*` and `?`, against the whole command and against each entry of task 3's `parts`, without regard to case. How Hermes matches them exactly is **(unverified)**: the lead compares it with the source file of task 3. Until then the wider match wins, since these rules only ever block.
 - The host is `hostKeyOf` of task 1, the same function that `web_fetch` uses.
-- `grantKey` is the SHA-256 of canonical JSON of: kind (`digest`, `keys`, `host`, `mcp`), its value (host with scheme and port; server id, address and tool), folder, sandbox, network. A change of any place field gives another key, so an old grant can't match.
+- `grantKey` is the SHA-256 of canonical JSON of: kind (`digest`, `keys`, `host`, `mcp`), its value (host with scheme and port; server id, address, tool and `toolDigest`), folder, sandbox, network. A change of any place field gives another key, so an old grant can't match; nor can one for a tool its server has redefined.
 
 ## Tests (`apps/server/test/score/gate-rules*.test.ts`)
 - **Exhaustive (13 #12):** every kind × mode × sandbox × network × each fact in each value: compared with a table written out in the test, not computed. No `ask` without a shown call, no `run` with a missing fact, no `always` anywhere.
 - **Property:** a stricter fact (a Never more, a go-ahead less, a grant less, `run` to `ask`) never turns block, error or ask into run.
 - **Property (13 #32):** random commands with random secrets of each known shape and the name rule, glued to shell syntax: when `shownCompletely` says ok, putting the hidden parts back gives the real command, and no hidden part holds shell syntax. Bytes 2047 to 2049 with characters of 1 to 4 bytes.
-- **Property:** `callDigest` is equal exactly when the calls are equal: random nested arguments, shuffled keys, one changed character, `"1"` against `1`, each place field.
+- **Property:** `callDigest` is equal exactly when the calls are equal: random nested arguments, shuffled keys, one changed character, `"1"` against `1`, each place field, another `toolDigest`. The same for `grantKey`.
 - Report the time of `decide` with a 32 KB command.
 
 ## Invariants

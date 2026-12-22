@@ -2,6 +2,7 @@ import type { Job, Room } from '@score/contract'
 import { useMemo, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
+import { useUnreadApprovals } from '../../data/unread-approvals.ts'
 import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
@@ -18,7 +19,7 @@ export type NeedsEverywhere = {
   total: number
   /** Every source has answered. */
   ready: boolean
-  /** A source failed, so the total may be short. */
+  /** A source failed, or this tab can't read an approval, so the total may be short. */
   incomplete: boolean
   teamId: string | null
   fenced: boolean
@@ -51,6 +52,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const orchestrations = useStreamQuery(orchestrationsQuery)
   const workflows = useStreamQuery(workflowRunsQuery)
   const fence = useFence()
+  const unread = useUnreadApprovals()
 
   // From the list of team rooms, which is empty (not an error) until Score has a team room.
   const teamId = teamRooms.data?.find(isEveryoneRoom)?.id ?? null
@@ -133,7 +135,10 @@ export function useNeedsEverywhere(): NeedsEverywhere {
     ready: jobsKnown && !fence.isPending && reads.every((read) => read.status === 'success'),
     // A chat with no jobs after the read finished is a failed read, not an empty chat.
     incomplete:
-      fence.isError || reads.some((read) => read.status === 'error') || (jobsSettled && !jobsKnown),
+      fence.isError ||
+      unread > 0 ||
+      reads.some((read) => read.status === 'error') ||
+      (jobsSettled && !jobsKnown),
     teamId,
     fenced,
     jobsByRoom,

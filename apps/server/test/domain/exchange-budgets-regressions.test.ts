@@ -10,7 +10,7 @@ test('a turn held on the author’s side resumes the review where it was (waitin
   h.ask('builder', 'Build it.')
   h.turn('builder', { action: 'review', to: 'reviewer', note: 'Ready.' })
   const review = h.exchanges()[0]!
-  h.db.sqlite.prepare('UPDATE exchanges SET budget = 1 WHERE id = ?').run(review.id)
+  h.db.sqlite.prepare('UPDATE exchanges SET turns_max = 1 WHERE id = ?').run(review.id)
   h.turn('reviewer', { action: 'send_back', note: 'Fix the cursor.' })
   expect(h.exchanges()[0]).toMatchObject({ state: 'paused_budget', round: 2 })
   h.decide(review.id, { option: 'more_turns', turns: 4 })
@@ -80,7 +80,7 @@ test('a turn that completes after Stop routes nothing', () => {
 })
 
 test('an answer back to a turn the person started counts against the job limit and is held on the question', () => {
-  h.db.sqlite.prepare('UPDATE jobs SET job_turn_limit = 1 WHERE id = ?').run(h.job())
+  h.db.sqlite.prepare('UPDATE jobs SET turns_max = 1 WHERE id = ?').run(h.job())
   h.ask('builder', 'Build it.')
   h.turn('builder', { action: 'ask', to: 'designer', question: 'Colour?' })
   h.turn('designer', undefined, 'Coral.')
@@ -93,7 +93,7 @@ test('an answer back to a turn the person started counts against the job limit a
 
 test('more turns on one limit still respects the others: held again with the other reason', () => {
   const review = reviewUntilPaused()
-  h.db.sqlite.prepare('UPDATE jobs SET job_turn_limit = 8 WHERE id = ?').run(h.job())
+  h.db.sqlite.prepare('UPDATE jobs SET turns_max = 8 WHERE id = ?').run(h.job())
   h.decide(review.id, { option: 'more_turns', turns: 4 })
   expect(h.exchanges()[0]).toMatchObject({ budget: 12, state: 'paused_budget' })
   expect(h.exchanges()[0]!.pause!.reason).toBe('job_limit')

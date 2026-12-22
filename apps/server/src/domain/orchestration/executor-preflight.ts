@@ -26,7 +26,7 @@ export const preflightMethods = {
     this: OrchestratorRuntime,
     leadAgentId: string,
     allowedAgents: string[],
-    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime' | 'engine'>[],
     maxConcurrentSteps?: number,
   ): Promise<Preflight> {
     return (await this.preflightWith(leadAgentId, allowedAgents, agents, maxConcurrentSteps))
@@ -38,7 +38,7 @@ export const preflightMethods = {
     this: OrchestratorRuntime,
     leadAgentId: string,
     allowedAgents: string[],
-    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime' | 'engine'>[],
     // F2 #2: the quota check reserves unsent coding inventory for the concurrency the request asks for.
     maxConcurrentSteps: number = ORCH_DEFAULTS.maxConcurrentSteps,
   ): Promise<{ preflight: Preflight; reports: Map<string, WorkerReport> }> {

@@ -1,27 +1,8 @@
-import { isCodingRuntime } from '../../engines/engine-of.ts'
-import type { AgentSummary, WorkerReadiness } from '@score/contract'
+import { engineOfRuntime, isCodingRuntime } from '../../engines/engine-of.ts'
+import { ENGINE_CAPABILITIES, type AgentSummary, type WorkerReadiness } from '@score/contract'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
 import { HttpError } from '../../errors.ts'
 import type { QuotaSource } from './quota-guard.ts'
-
-/**
- * Orchestrations and workflows run Hermes agents only until PLAN 7.7 adds coding agents as workers: the executor still
- * starts every step through Hermes, so a coding agent's step would fail there. This is the one place that says so;
- * lifting the limit means deleting the call sites' use of it.
- */
-export function assertHermesOnly(
-  ids: readonly string[],
-  agents: readonly Pick<AgentSummary, 'id' | 'runtime'>[],
-): void {
-  const byId = new Map(agents.map((agent) => [agent.id, agent]))
-  const coding = [...new Set(ids)].filter((id) => isCodingRuntime(byId.get(id)?.runtime))
-  if (coding.length === 0) return
-  throw new HttpError(
-    422,
-    'unsupported_agent',
-    `Coding agents can’t take orchestration or workflow steps yet (${coding.join(', ')}). Choose Hermes agents instead.`,
-  )
-}
 
 /** What the guard needs to know about coding agents; supplied by the composition root, absent where there is no coding runtime. */
 export interface CodingWorkerFacts {
@@ -62,14 +43,28 @@ export const forbiddenPermissionError = (agentIds: readonly string[]): HttpError
 export const WORKER_RUNTIMES: readonly string[] = ['claude-code', 'codex']
 
 /**
- * The orchestration guard (7.7b §1): the lead is always a Hermes agent; step agents may also be Claude Code or Codex
- * workers with a `read-only` or `workspace-write` permission, on a host that runs coding turns as units. Workflows keep
- * `assertHermesOnly` until 7.7c.
+ * Whether the agent's engine can't do this yet (RT-runtime.md 2.5). Coding agents have rules and sentences of their own. A
+ * missing engine is read from the runtime; one this version doesn't run can do nothing. An agent that isn't on the team is
+ * the preflight's to refuse.
+ */
+export const engineLacks = (
+  agent: Pick<AgentSummary, 'runtime' | 'engine'> | undefined,
+  what: 'lead' | 'worker',
+): boolean => {
+  if (agent === undefined || isCodingRuntime(agent.runtime)) return false
+  const engine = agent.engine ?? engineOfRuntime(agent.runtime)
+  return engine === null || !ENGINE_CAPABILITIES[engine][what]
+}
+
+/**
+ * The orchestration guard (7.7b §1): the lead is never a coding agent, and its engine can lead; step agents may be Claude
+ * Code or Codex workers with a `read-only` or `workspace-write` permission, on a host that runs coding turns as units, or
+ * agents whose engine can take steps.
  */
 export function assertOrchestrationWorkers(
   leadId: string,
   workerIds: readonly string[],
-  agents: readonly Pick<AgentSummary, 'id' | 'runtime'>[],
+  agents: readonly Pick<AgentSummary, 'id' | 'runtime' | 'engine'>[],
   facts: CodingWorkerFacts | undefined,
 ): void {
   const byId = new Map(agents.map((agent) => [agent.id, agent]))
@@ -79,6 +74,11 @@ export function assertOrchestrationWorkers(
       'unsupported_agent',
       `${leadId} is a coding agent. The lead of an orchestration has to be a Hermes agent.`,
     )
+  if (engineLacks(byId.get(leadId), 'lead'))
+    throw new HttpError(422, 'unsupported_agent', `${leadId} can’t lead a job yet.`)
+  const unable = [...new Set(workerIds)].filter((id) => engineLacks(byId.get(id), 'worker'))
+  if (unable.length > 0)
+    throw new HttpError(422, 'unsupported_agent', `${unable.join(', ')} can’t take job steps yet.`)
   const coding = [...new Set(workerIds)].filter((id) => isCodingRuntime(byId.get(id)?.runtime))
   if (coding.length === 0) return
   const unsupported = coding.filter(

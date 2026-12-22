@@ -15,9 +15,8 @@ export const EXCHANGE_LIMITS = {
   commentBytes: 1000,
   commentsPerAction: 20,
   replyBytes: 8000,
-  /** Default turns per exchange and per job (brief §4.5; decision 113). */
-  exchangeBudget: 8,
-  jobTurnLimit: 40,
+  /** Finished exchanges a job's list goes back to; every open one is always in it. */
+  listed: 500,
   /** Nested `ask` depth below a top-level exchange. */
   askDepth: 2,
   /** "Give N more turns" (11.1c). */
@@ -173,15 +172,18 @@ export const JobSchema = z.object({
   holderAgentId: AgentIdSchema.nullable(),
   /** The room's own thread (every room has one; older rooms have only it). */
   isDefault: z.boolean(),
-  exchangeBudget: z.int().positive(),
-  jobTurnLimit: z.int().positive(),
+  /** Turn limits a person chose, per exchange and for the job; null = no limit, the default (decision 197). */
+  exchangeBudget: z.int().positive().nullable(),
+  jobTurnLimit: z.int().positive().nullable(),
+  /** Turns agents started that count toward `jobTurnLimit`; null without one. Optional for older servers. */
+  turnsUsed: z.int().nonnegative().nullable().optional(),
   /** 11.10c: the job's spend cap in USD; null = none. */
   spendCapUsd: z.number().positive().nullable(),
   /** Decision 173: its subagent limits. Optional for readers of older servers; the server always sends it. */
   subagents: JobSubagentsSchema.optional(),
   /** 11.10c: the orchestration or workflow run this job came from; null for a free-form job. */
   recipe: JobRecipeSchema.nullable(),
-  /** PLAN 11.2: agent messages in the job the person hasn't read. */
+  /** PLAN 11.2: agent messages in the job the person hasn't read, counted up to 1000. */
   unread: z.int().nonnegative(),
   /** Agents busy in this job now (answering, or waiting on an approval). */
   activeAgents: z.array(AgentIdSchema),
@@ -259,7 +261,8 @@ export const ExchangeSchema = z.object({
   /** Review rounds: each `send_back` starts the next one. */
   round: z.int().positive(),
   turnsUsed: z.int().nonnegative(),
-  budget: z.int().positive(),
+  /** The turns it may use before it pauses; null = no limit. */
+  budget: z.int().positive().nullable(),
   /** `approved` (review), `answered` (ask), `handed_off`, `no_decision` (a reviewer ended without a verdict). */
   outcome: z.enum(['approved', 'answered', 'handed_off', 'no_decision']).nullable(),
   /** Plain words for a stopped or stuck exchange ("the turn failed", "stopped by you"). */
@@ -308,11 +311,21 @@ export const ExchangeDecisionRequestSchema = z.discriminatedUnion('option', [
 ])
 export type ExchangeDecisionRequest = z.infer<typeof ExchangeDecisionRequestSchema>
 
-/** `PATCH /api/jobs/:jobId` (decision 121): a named job's title; the room's own thread follows the room's name. */
-export const JobRenameRequestSchema = z
-  .object({ title: z.string().trim().min(1).max(200) })
+/**
+ * `PATCH /api/jobs/:jobId`: a named job's title (decision 121; the room's own thread follows the room's name), and its
+ * turn limit (decision 197): the turns agents may start from now on, or null to take every turn limit off.
+ */
+export const JobChangeRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    jobTurnLimit: z.int().min(1).max(1000).nullable().optional(),
+  })
   .strict()
-export type JobRenameRequest = z.infer<typeof JobRenameRequestSchema>
+  .refine(
+    (value) => value.title !== undefined || value.jobTurnLimit !== undefined,
+    'Nothing to change',
+  )
+export type JobChangeRequest = z.infer<typeof JobChangeRequestSchema>
 
 /** `job.deleted`: a named job was deleted (soft, undoable); its messages leave every read with it. */
 export const JobDeletedSchema = z.object({ id: z.string().min(1), roomId: z.string().min(1) })
@@ -325,7 +338,7 @@ export const JobsResponseSchema = z.object({
 export const JobCreateRequestSchema = z
   .object({
     title: z.string().trim().min(1).max(200),
-    /** Start-a-job limits (11.10c); omitted = the defaults (8 turns per exchange, 40 per job, no spend cap). */
+    /** Start-a-job limits (11.10c); omitted = no limit (decision 197) and no spend cap. */
     exchangeBudget: z.int().min(1).max(100).optional(),
     jobTurnLimit: z.int().min(1).max(1000).optional(),
     spendCapUsd: z.number().positive().max(10_000).optional(),

@@ -4,7 +4,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { markStaleSummaries } from '../summary-stale.ts'
 import { readRoom, roomChanged, roomRow } from '../rooms.ts'
-import { assertNoActiveJob, jobEvent, jobRow, type JobRow } from './store.ts'
+import { assertNoActiveJob, jobEvent, jobRow, OPEN_EXCHANGE, type JobRow } from './store.ts'
 
 // A job's own lifecycle from the job menu (decision 121, D6): rename, close and reopen, delete and undo.
 
@@ -39,7 +39,7 @@ function busy(sqlite: DatabaseSync, jobId: string): boolean {
     sqlite
       .prepare(
         `SELECT 1 FROM message_runs WHERE job_id = ? AND purpose IS NULL AND state IN ('pending', 'active')
-         UNION ALL SELECT 1 FROM exchanges WHERE job_id = ? AND state NOT IN ('done', 'stopped') LIMIT 1`,
+         UNION ALL SELECT 1 FROM exchanges WHERE job_id = ? AND ${OPEN_EXCHANGE} LIMIT 1`,
       )
       .get(jobId, jobId),
   )

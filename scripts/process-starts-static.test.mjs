@@ -25,6 +25,7 @@ const STARTS = {
   'runtimes/coding/supervisor-run.mjs': 'a supervised turn, with the program in its launch spec',
   'runtimes/coding/supervisor-watchdog.mjs': 'systemctl, to watch and stop a unit',
   'runtimes/coding/unit-systemd-types.ts': 'systemctl and systemd-run',
+  'runtimes/confine/probe.ts': 'bwrap, to test that the sandbox hides what it must',
   'tls-names.ts': 'asks for this computer’s network names',
   'workspace/git.ts': 'git in an agent’s workspace',
 }
@@ -75,9 +76,9 @@ const NAME = /['"`/](?:claude|agy|codex)(?:\.exe)?['"`]/g
 const NAMED = {
   'domain/orchestration/executor-preflight.ts': [1, 'the codex runtime id, in a type'],
   'domain/orchestration/executor-workflow-preflight.ts': [1, 'the codex runtime id, in a type'],
-  'domain/orchestration/views.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'domain/orchestration/views.ts': [1, 'the codex runtime id, in types and a comparison'],
   'domain/orchestration/supported-agents.ts': [1, 'the codex runtime id: who may take steps'],
-  'domain/workflows/views-summary.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'domain/workflows/views-summary.ts': [1, 'the codex runtime id, in types and a comparison'],
   'engines/coding-engine.ts': [1, 'the codex engine’s name'],
   'engines/registry.ts': [1, 'the codex engine’s name'],
   'runtimes/coding/antigravity.ts': [1, 'the Antigravity driver declares its program'],

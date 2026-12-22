@@ -10,7 +10,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { Ingest } from '../hub/ingest.ts'
 import { AgentDetailSchema, type AgentDetail } from '@score/contract'
-import { engineOf } from '../engines/engine-of.ts'
+import { engineOf, isRemovedAgent } from '../engines/engine-of.ts'
 import { withInheritance } from './team-rules.ts'
 import { applyLifecycle } from './agent-lifecycle.ts'
 import { getCodingAgent, isCodingAgent } from '../runtimes/coding/store.ts'
@@ -99,6 +99,8 @@ export async function reconcileAgents(
     identity: randomUUID(),
     apply({ sqlite, now }) {
       const events = agents.flatMap((detail) => {
+        // The list may be older than the removal: writing it would bring the agent back for good.
+        if (isRemovedAgent(sqlite, detail.id)) return []
         const agent = applyLifecycle(
           sqlite,
           AgentDetailSchema.parse({

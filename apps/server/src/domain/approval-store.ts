@@ -1,5 +1,10 @@
 import { isSubagentSession } from './subagent-rows.ts'
-import { ApprovalChoiceSchema, ApprovalSchema, type Approval } from '@score/contract'
+import {
+  ApprovalChoiceSchema,
+  ApprovalPlaceSchema,
+  ApprovalSchema,
+  type Approval,
+} from '@score/contract'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
@@ -11,7 +16,7 @@ export const ApprovalRowSchema = z.object({
   id: z.string(),
   origin: ApprovalSchema.shape.origin,
   stage: z.enum(['guardian', 'human']),
-  target_kind: z.enum(['run_request', 'gateway_request', 'transport', 'none']),
+  target_kind: z.enum(['run_request', 'gateway_request', 'transport', 'none', 'score_tool']),
   visible: z.int().min(0).max(1),
   profile: z.string(),
   session_key: z.string(),
@@ -49,6 +54,13 @@ export const ApprovalRowSchema = z.object({
   expires_at: z.iso.datetime().nullable(),
   updated_at: z.iso.datetime(),
   version: z.int().nonnegative(),
+  /** Of a Score agent's approval only: where the call was asked to run, and what "session" covers. */
+  place: z
+    .string()
+    .transform((value) => ApprovalPlaceSchema.parse(JSON.parse(value)))
+    .nullable()
+    .default(null),
+  grant_text: z.string().nullable().default(null),
 })
 export type ApprovalRow = z.infer<typeof ApprovalRowSchema>
 export const DeliveryRowSchema = z.object({
@@ -84,6 +96,13 @@ export function readDelivery(sqlite: DatabaseSync, approvalId: string): Delivery
     .prepare('SELECT * FROM approval_deliveries WHERE approval_id = ?')
     .get(approvalId)
   return value === undefined ? undefined : DeliveryRowSchema.parse(value)
+}
+
+/** A Score approval that ended without an answer takes none any more; the database refuses one too (0118). */
+export function closedUnanswered(
+  row: Pick<ApprovalRow, 'origin' | 'closed_reason' | 'decision_choice'>,
+): boolean {
+  return row.origin === 'score-agent' && row.closed_reason !== null && row.decision_choice === null
 }
 
 export function deriveApproval(
@@ -244,6 +263,8 @@ export function approvalView(
     cwd: null,
     description: row.description,
     choices: row.choices,
+    // As it was asked, never the agent's settings of now.
+    ...(row.place ? { sandbox: row.place, grant: row.grant_text } : {}),
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     decision:

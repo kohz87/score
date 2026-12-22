@@ -7,6 +7,7 @@ import { useStream, useStreamQuery } from '../../data/query-client.ts'
 import { agentsQuery, approvalsQuery } from './queries.ts'
 import { agentDisplayName } from '../../bold/bold-agents.ts'
 import { newId } from '../../data/ids.ts'
+import { readApproval } from '../../data/unread-approvals.ts'
 import { approvalChip } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
 import { pairingProblem } from '../../bold/bold-errors.ts'
@@ -56,9 +57,9 @@ function useApprovalById(approvalId: string, enabled: boolean) {
   return useQuery({
     queryKey: approvalKey(approvalId),
     queryFn: async ({ signal }) =>
-      ApprovalSchema.parse(
-        await apiFetch(`approvals/${encodeURIComponent(approvalId)}`, { signal }),
-      ),
+      // `unread`: this tab is older than the server and can't show it.
+      readApproval(await apiFetch(`approvals/${encodeURIComponent(approvalId)}`, { signal })) ??
+      ('unread' as const),
     enabled,
     retry: false,
   })
@@ -102,7 +103,8 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
   const listed = data?.find((item) => item.id === approvalId)
   const byId = useApprovalById(approvalId, status === 'success' && !listed)
   const agents = useStreamQuery(agentsQuery).data ?? []
-  const known = listed ?? byId.data
+  const unread = !listed && byId.data === 'unread'
+  const known = listed ?? (byId.data === 'unread' ? undefined : byId.data)
   // The POST response is fresher than the list until the stream catches up.
   const approval = posted && (!known || known.delivery === 'none') ? posted : known
   const card = useRef<HTMLDivElement>(null)
@@ -121,9 +123,11 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
         <span>
           {loading
             ? 'Loading approval…'
-            : status === 'error' || (byId.isError && !notFound)
-              ? 'Couldn’t load this approval.'
-              : 'This approval is no longer available.'}
+            : unread
+              ? 'This approval can’t be shown here. Reload to see it.'
+              : status === 'error' || (byId.isError && !notFound)
+                ? 'Couldn’t load this approval.'
+                : 'This approval is no longer available.'}
         </span>
       </div>
     )

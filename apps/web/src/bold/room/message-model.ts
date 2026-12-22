@@ -20,9 +20,9 @@ export function isCardPointer(message: Message, approvalPointerIds?: ReadonlySet
 
 export function authorName(message: Message, agents: AgentSummary[]) {
   if (message.author.kind === 'you') return 'You'
-  const id = message.author.agentId
+  const { agentId: id, name } = message.author
   const agent = agents.find((item) => item.id === id)
-  return agent ? agentDisplayName(agent) : id
+  return agent ? agentDisplayName(agent) : (name ?? id)
 }
 
 export function atOrAfter(message: Message, anchor: Message) {

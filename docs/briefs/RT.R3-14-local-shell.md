@@ -9,7 +9,7 @@ Read `RT.R3-0-overview.md` first, then RT-runtime 5.3, 7.4 and `RT.R2-11-confine
 1. **The probe passed** for this network setting (`confinementState()`), else `unavailable`. Read at every command: a probe that hasn't run yet is "not passed".
 2. `checkRoot(place.folder)` now, then `confinementProblem`.
 3. `confinedCommand` of R2-11 with program `/bin/sh -c <command>`, or the file script of 5; workspace writable and, when it exists and is a real folder, `.git/hooks` read-only; no writable folders besides; network as the place says. The environment is `PATH=/usr/bin:/bin`, `HOME=/tmp`, `LANG`. Nothing of Score's.
-4. The start is held back until it is on record: start a helper that waits for one byte on a pipe, store pid and process start time (`made`, committed), check that the run is still open, then send the byte. A closed pipe ends the helper without running anything. The helper is in the same process group; `--die-with-parent` ends all when Score dies.
+4. The start is held back until it is on record: start a helper that waits for one byte on a pipe, store pid and process start time (`made`, committed, with the request's `runId` and `agentId`), check that the run is still open, then send the byte. A closed pipe ends the helper without running anything. The helper is in the same process group; `--die-with-parent` ends all when Score dies.
 5. Output, input, limits, time and Stop as in task 4. Stop: signal the group, then by pidfd (`runtimes/coding/pidfd-signal.ts`), and `gone` only when the process with that pid **and** start time is no more.
 
 **A file script needs a program inside:** the script of task 5 runs with Node, which isn't under `/usr` here. Its folder is bound read-only by name, for file requests only, after `confinementProblem` has checked it.
@@ -24,7 +24,7 @@ Read `RT.R3-0-overview.md` first, then RT-runtime 5.3, 7.4 and `RT.R2-11-confine
 3. `scripts/process-starts-static.test.mjs`: no new file that starts processes: the starter of task 4 is used.
 
 **The setting** (`sandbox: 'local'`, in 15's profile route) needs the security password, and the probe at that moment: 422 "This computer can't confine commands, so they can only run in Docker." Changing it ends grants (7). The gate asks for **every** new command in `local`, also harmless ones (7.2 row 6): this task changes nothing there.
-Text for the setting, used by 16: "Commands use this computer's own programs. They can't see your home folder, your keys or your logins. With the network on they can reach every program on this computer." The last sentence only with the network on.
+Text for the setting, used by 16: "Commands use this computer's own programs. They can't see your home folder, your keys or your logins. With the network on they can reach every program on this computer that listens on a port or on a socket without a file, often the desktop too: a command could then type into your windows." The last sentence only with the network on. (Those sockets belong to the network, so the walls can't hide them: invariant R2-11g. The probe reports this gap in its checks with `known: true` and passes.)
 
 ## Tests (`apps/server/test/score/local*.test.ts`)
 - With a made-up bwrap: **property** as 4's: a crash, Stop or run end at every step: nothing runs before its row is committed, nothing is left after the clean-up, a foreign process with a reused pid is never signalled.

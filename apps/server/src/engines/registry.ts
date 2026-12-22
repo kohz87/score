@@ -1,5 +1,6 @@
 import type { AgentDetail, AgentSummary, Engine, SessionContextReading } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
+import { joinsRooms } from '../domain/room-agents.ts'
 import type { StopOutcome } from '../domain/engine/stop-outcome.ts'
 import { HttpError } from '../errors.ts'
 import type { HermesPort } from '../hermes/index.ts'
@@ -117,6 +118,7 @@ export function enginePort(options: {
   const guarded = guardHermes(next.raw, {
     isHermes: (id) => next.db === undefined || engineOf(next.db.sqlite, id) === 'hermes',
     engineName: (id) => engineLabel(next.db ? runtimeOfAgent(next.db.sqlite, id) : 'hermes'),
+    joinsRooms: (id) => next.db === undefined || joinsRooms(next.db.sqlite, id),
   })
   const surface = next.layer ? next.layer(guarded) : guarded
   const engines = registry(next, surface)

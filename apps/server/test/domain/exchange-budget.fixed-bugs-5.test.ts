@@ -35,7 +35,7 @@ function addJob(cap: number | null, turnLimit = 1000): string {
   const id = `job-${counter++}`
   db.sqlite
     .prepare(
-      `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_budget, job_turn_limit, spend_cap_usd, created_at, updated_at)
+      `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_turns_max, turns_max, spend_cap_usd, created_at, updated_at)
        VALUES (?, 'room-1', 'A job', 'job', 8, ?, ?, 'now', 'now')`,
     )
     .run(id, turnLimit, cap)

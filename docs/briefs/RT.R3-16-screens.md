@@ -11,7 +11,7 @@ The existing card, one component for chat, Needs you and rooms. **No new surface
 | Head | "<agent> needs you · Command" (or Web page, Connector), as in the prototype |
 | The call | `approval.command`, whole, in the mono font, wrapped, never shortened, no "show more" that hides a part; over 12 lines it scrolls **inside** with its end marked, and the buttons stay in view |
 | Why | `approval.description`: every reason, as a list when there are several |
-| Where | "In Docker · network off · ~/score-work/site", "On this computer · network on · …". Always there for `score-agent`; a missing `sandbox` shows "Score doesn't know where this would run" and **no** Approve button |
+| Where | "In Docker · network off · ~/score-work/site", "On this computer · network on · …". Always there for `score-agent`; it comes from the approval, as it was asked, not from the agent's settings of now; a missing `sandbox` shows "Score doesn't know where this would run" and **no** Approve button |
 | Time | "Waits until 14:32" |
 | Buttons | Approve (`once`), Always for this job (`session`), Don't (`deny`) |
 
@@ -26,9 +26,9 @@ The existing card, one component for chat, Needs you and rooms. **No new surface
 1. **An agent's page** (`bold/agents/…`, as R2-13 left it): "Runs in" Docker or this computer (only when ready; else its reason), "Network" with the sentence of design 7.3 or 14, "Folder" with the workspace picker, "Make a folder". `local` and network on ask for the security password. Below: Connectors ticked for this agent, and its Never rules. What a change resets is said **before** saving: "Questions you allowed for this job will be asked again."
 2. **Settings, Rules:** "Smart works like Ask me for agents that run on Score." Force-push and deleting a repository: "always ask" (as question 3 was decided). The prototype's "First time in a job" isn't drawn; it is not built.
 3. **Settings, Computer:** Docker, image and local sandbox, each "ready" or the server's reason with what to do. No switch that does nothing: the prototype's "Run them in a sandbox" becomes a line of text, because Score agents never run without one.
-4. **Connectors:** Score's own list beside Hermes' own, each headed by who uses it. Add by address (name, address, "It is on my own network", token), Test, tools with Runs without asking, Asks first, Off, and agents ticked. A changed tool shows "Changed since you allowed it: asks again". Not drawn: Local command, Sign in, the registry (12's gaps).
-5. **Engine change** (13): the engine select on the agent's page opens a dialog with the preview: what blocks, each with a link to its place; the one text Codex would get, with its size; what is reset. The button is there only without blockers.
-6. **Steps in the chat and in Watch:** tool calls of a Score agent in today's step rows; a refused one says "not allowed", an unknown one "may have finished", never a green tick.
+4. **Connectors:** Score's own list beside Hermes' own, each headed by who uses it. Add by address (name, address, "It is on my own network", token; a token, a changed address and "my own network" ask for the security password), Test, tools with Runs without asking, Asks first, Off, and agents ticked. A changed tool shows "Changed since you allowed it: asks again". Not drawn: Local command, Sign in, the registry (12's gaps).
+5. **Engine change** (13): the engine select on the agent's page opens a dialog with the preview: what blocks, each with a link to its place; the one text Codex would get, with its size. After it, the answer: what was reset (`reset`), and which side's name, role, folder or text counts now (`taken`); say before the change that a text that loses isn't kept. The button is there only without blockers.
+6. **Steps in the chat and in Watch:** tool calls of a Score agent in today's step rows; a refused one says "not allowed", an `unknown` one "may have finished", never a green tick.
 
 Rules for all: contract endpoints only; `ENGINE_CAPABILITIES` instead of engine names; theme tokens only; every state drawn: loading, empty, error, not paired; nothing below 44px to touch at 390px. New files for new parts; nothing grows past 450 lines.
 

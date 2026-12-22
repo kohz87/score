@@ -196,6 +196,12 @@ export function registerRoomCatalogueRoutes(app: FastifyInstance, deps: RoomRout
           body.leadAgentId !== row.lead_agent_id
         )
           throw new HttpError(409, 'conflict', 'A direct room belongs to its agent.')
+        // Members added before this was refused may stay or go.
+        if (
+          row.kind === 'direct' &&
+          body.members?.some((id) => id !== row.lead_agent_id && !before.members.includes(id))
+        )
+          throw new HttpError(409, 'conflict', 'Nobody can be added to a Direct chat.')
         if (row.role === 'team' && row.team_everyone === 0) {
           const members: string[] = body.members
             ? [...new Set(body.members)]

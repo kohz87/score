@@ -2,6 +2,7 @@ import type { RoomDeletePlan } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { deleteScoreRowsOfRoom } from '../runtimes/score/transcript.ts'
 import { releaseMessageMedia, releaseShareMedia } from './media-refs.ts'
 import { isHeld, ownerOfRoom } from './orchestration/ownership.ts'
 import { pruneOrchestrationRows } from './orchestration/prune.ts'
@@ -177,6 +178,7 @@ export function deleteRoom(
   ])
     sqlite.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(roomId)
   sqlite.prepare('DELETE FROM agent_questions WHERE room_id = ?').run(roomId)
+  deleteScoreRowsOfRoom(sqlite, roomId)
   for (const table of [
     'job_sessions',
     'job_reads',
