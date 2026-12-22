@@ -483,6 +483,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/chats-conversation.css` — topic divider, system line, composer palette, context bar, side tabs and top-bar links.
 - `apps/web/src/bold/chats/chats-topic.css` — This topic, context details, Graph tab, phone chat menu and phone topic targets.
 - `apps/web/src/bold/chats/chats-files.css` — Info files rows and the viewer sheet.
+- `apps/web/src/bold/chats/chats-v2.css` — RT.U1-4 chat list (236px), room head, chips, the one 820px column shared by stream and message box, and phone and 1180px media rules.
+- `apps/web/src/bold/chats/ChatSelect.tsx` — the chat picker shown where the list is hidden: Rooms and Direct option groups, labels with needs you or unread.
+- `apps/web/src/bold/chats/ChatSelect.test.tsx` — picker labels, groups, selection, pick callback, and a property test that every chat is an option once.
+- `apps/web/src/bold/chats/AgentChips.tsx` — the agents in a chat as links to their pages, with state text; unknown members skipped.
+- `apps/web/src/bold/chats/AgentChips.test.tsx` — agent chips: order, links, skipped members, working border colour, empty group.
+- `apps/web/src/bold/chats/RoomHead.tsx` — room head layout: kicker, title, badge, picker, chips, menu and the side panel button.
+- `apps/web/src/bold/chats/RoomHead.test.tsx` — room head slots, title colour, and the panel button's expanded, control and click states.
 - `apps/web/src/bold/chats/MembersInfo.tsx` — Chat info › Members: the member list with effort tags; opens by itself, and its header counts agents set differently here.
 - `apps/web/src/bold/jobmap/JobMap.tsx` — job-map public entry, loaded-data graph view and live-job wrapper.
 - `apps/web/src/bold/jobmap/WorkerBox.tsx` — worker layer node with its coding program, recent step chips and advisor asks.
