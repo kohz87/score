@@ -1,0 +1,242 @@
+import type { PersonPriceRequest, PriceStatus } from '@score/contract'
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+import type { ScoreDb } from '../../db/index.ts'
+import { presetOf } from '../../runtimes/score/presets.ts'
+import { providerRef, type ModelProviderRef } from '../model-provider-ref.ts'
+import type { AcceptedPrices, AcceptedRow } from './accept.ts'
+import type { PriceRow } from './parse.ts'
+
+export type PriceListSource = 'models.dev' | 'bundled'
+const STALE_MS = 7 * 24 * 60 * 60_000
+
+const UPDATE_DAILY = 'prices.updateDaily'
+/** When the list in use was last found good, also when it hadn't changed: its age counts from here. */
+const CHECKED_AT = 'prices.checkedAt'
+const LAST_PROBLEM = 'prices.lastProblem'
+
+const VersionSchema = z.object({
+  id: z.int(),
+  source: z.enum(['models.dev', 'bundled']),
+  sha256: z.string(),
+  fetched_at: z.string(),
+})
+const Usd = z.number().min(0)
+const RowSchema = z
+  .object({
+    version_id: z.int(),
+    provider: z.string(),
+    model: z.string(),
+    input_usd: Usd,
+    output_usd: Usd,
+    cache_read_usd: Usd.nullable(),
+    cache_write_usd: Usd.nullable(),
+    tier_above_tokens: z.int().nullable(),
+    context_tokens: z.int().nullable(),
+    held: z.int(),
+  })
+  .transform((row) => ({
+    version: row.version_id,
+    held: row.held === 1,
+    row: {
+      provider: row.provider,
+      model: row.model,
+      inputUsd: row.input_usd,
+      outputUsd: row.output_usd,
+      cacheReadUsd: row.cache_read_usd,
+      cacheWriteUsd: row.cache_write_usd,
+      tierAboveTokens: row.tier_above_tokens,
+      contextTokens: row.context_tokens,
+    } satisfies PriceRow,
+  }))
+
+/** The provider's name in the price list. Null for an address a person typed: list prices are the vendor's own. */
+export const priceListOf = (provider: ModelProviderRef): string | null =>
+  presetOf(provider.kind, provider.origin)?.priceList ?? null
+
+export type PriceStore = ReturnType<typeof createPriceStore>
+
+/**
+ * The only SQL on `price_versions` and `model_prices`. Versions are added and never changed, so the price a past call names
+ * stays what it was. Reads open no transaction: they also run inside one.
+ */
+export function createPriceStore(db: ScoreDb) {
+  const { sqlite } = db
+
+  const readMeta = (key: string): string | null => {
+    const row = sqlite.prepare('SELECT value FROM meta WHERE key = ?').get(key)
+    return row === undefined ? null : z.object({ value: z.string() }).parse(row).value
+  }
+  const writeMeta = (key: string, value: string | null): void => {
+    if (value === null) sqlite.prepare('DELETE FROM meta WHERE key = ?').run(key)
+    else
+      sqlite
+        .prepare(
+          'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        )
+        .run(key, value)
+  }
+
+  const newestList = () => {
+    const row = sqlite
+      .prepare(
+        `SELECT id, source, sha256, fetched_at FROM price_versions
+         WHERE source != 'person' AND state = 'accepted' ORDER BY id DESC LIMIT 1`,
+      )
+      .get()
+    return row === undefined ? null : VersionSchema.parse(row)
+  }
+
+  const addVersion = (source: string, sha256: string, at: string, reason: string | null): number =>
+    Number(
+      sqlite
+        .prepare(
+          'INSERT INTO price_versions (source, sha256, fetched_at, state, reason) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(source, sha256, at, reason === null ? 'accepted' : 'rejected', reason).lastInsertRowid,
+    )
+
+  const addRows = (version: number, rows: AcceptedRow[]): void => {
+    const insert = sqlite.prepare(
+      `INSERT INTO model_prices (version_id, provider, model, input_usd, output_usd, cache_read_usd,
+         cache_write_usd, tier_above_tokens, context_tokens, held) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const row of rows)
+      insert.run(
+        version,
+        row.provider,
+        row.model,
+        row.inputUsd,
+        row.outputUsd,
+        row.cacheReadUsd,
+        row.cacheWriteUsd,
+        row.tierAboveTokens,
+        row.contextTokens,
+        row.held ? 1 : 0,
+      )
+  }
+
+  const personRow = (providerId: string, model: string) => {
+    const row = sqlite
+      .prepare(
+        `SELECT p.* FROM price_versions v JOIN model_prices p ON p.version_id = v.id
+         WHERE v.source = 'person' AND v.state = 'accepted' AND p.provider = ? AND p.model = ?
+         ORDER BY v.id DESC LIMIT 1`,
+      )
+      .get(providerId, model)
+    return row === undefined ? null : RowSchema.parse(row)
+  }
+  const listRow = (listName: string, model: string) => {
+    const list = newestList()
+    if (!list) return null
+    const row = sqlite
+      .prepare('SELECT * FROM model_prices WHERE version_id = ? AND provider = ? AND model = ?')
+      .get(list.id, listName, model)
+    return row === undefined ? null : RowSchema.parse(row)
+  }
+
+  return {
+    /** A judged list. A refused one is kept as a version with its reason and no prices; an unchanged one adds nothing. */
+    saveList(source: PriceListSource, text: string, judged: AcceptedPrices, at: string): void {
+      const sha256 = hash(text)
+      db.tx(() => {
+        if (!judged.ok) {
+          addVersion(source, sha256, at, judged.reason)
+          return writeMeta(LAST_PROBLEM, judged.reason)
+        }
+        if (newestList()?.sha256 !== sha256)
+          addRows(addVersion(source, sha256, at, null), judged.rows)
+        writeMeta(CHECKED_AT, at)
+        writeMeta(LAST_PROBLEM, null)
+      })
+    },
+
+    /** The prices of the list in use, held ones included; null when there is none. */
+    listInUse(): PriceRow[] | null {
+      const list = newestList()
+      if (!list) return null
+      return sqlite
+        .prepare('SELECT * FROM model_prices WHERE version_id = ?')
+        .all(list.id)
+        .map((row) => RowSchema.parse(row).row)
+    },
+
+    savePersonPrice(providerId: string, body: PersonPriceRequest, at: string): void {
+      const { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } = body
+      const prices = { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }
+      const sha256 = hash(JSON.stringify({ provider: providerId, ...prices }))
+      const unlisted = { tierAboveTokens: null, contextTokens: null, held: false }
+      db.tx(() =>
+        addRows(addVersion('person', sha256, at, null), [
+          { provider: providerId, ...prices, ...unlisted },
+        ]),
+      )
+    },
+
+    /** The newest price a person entered for each model of this provider, by model name. */
+    personPrices(providerId: string): PersonPriceRequest[] {
+      const newest = new Map<string, PersonPriceRequest>()
+      const rows = sqlite
+        .prepare(
+          `SELECT p.* FROM price_versions v JOIN model_prices p ON p.version_id = v.id
+           WHERE v.source = 'person' AND v.state = 'accepted' AND p.provider = ? ORDER BY v.id DESC`,
+        )
+        .all(providerId)
+      for (const value of rows) {
+        const { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } =
+          RowSchema.parse(value).row
+        if (!newest.has(model))
+          newest.set(model, { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd })
+      }
+      return [...newest.values()].sort((a, b) => (a.model < b.model ? -1 : 1))
+    },
+
+    /** The person's own price first, then the list in use. A model the newest list lacks has no price, whatever older ones say. */
+    currentPrice(
+      providerId: string,
+      listName: string | null,
+      model: string,
+    ): { row: PriceRow; version: number } | null {
+      const found =
+        personRow(providerId, model) ?? (listName === null ? null : listRow(listName, model))
+      return found && { row: found.row, version: found.version }
+    },
+
+    /** How many tokens the model takes, from the list and by provider id; null when it isn't known. */
+    windowOf(providerId: string, model: string): number | null {
+      const provider = providerRef(sqlite, providerId)
+      const listName = provider && priceListOf(provider)
+      return listName ? (listRow(listName, model)?.row.contextTokens ?? null) : null
+    },
+
+    priceStatus(now: number): PriceStatus {
+      const list = newestList()
+      const fetchedAt = list && (readMeta(CHECKED_AT) ?? list.fetched_at)
+      const held = list
+        ? sqlite
+            .prepare('SELECT count(*) AS n FROM model_prices WHERE version_id = ? AND held = 1')
+            .get(list.id)
+        : { n: 0 }
+      return {
+        updateDaily: this.updateDaily(),
+        source: list?.source ?? 'none',
+        fetchedAt,
+        // Without a list there is no date to count from: `fetchedAt: null` says it.
+        stale: fetchedAt !== null && now - Date.parse(fetchedAt) > STALE_MS,
+        held: z.object({ n: z.int() }).parse(held).n,
+        lastProblem: readMeta(LAST_PROBLEM),
+      }
+    },
+
+    updateDaily: (): boolean => readMeta(UPDATE_DAILY) !== 'false',
+    setUpdateDaily: (on: boolean): void => writeMeta(UPDATE_DAILY, String(on)),
+    checkedAt: (): number | null => {
+      const at = readMeta(CHECKED_AT)
+      return at === null ? null : Date.parse(at)
+    },
+    /** One of Score's own sentences, for a check that brought no list to judge. */
+    noteProblem: (reason: string): void => writeMeta(LAST_PROBLEM, reason),
+  }
+}
+
+const hash = (text: string): string => createHash('sha256').update(text).digest('hex')
