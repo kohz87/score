@@ -168,7 +168,7 @@ test('every refusal changes nothing', async () => {
   }
   // Reading the team stores the Hermes agents.
   expect((await team()).map((agent) => agent.id)).toContain('lead')
-  const HERMES = [422, 'unsupported_agent', 'An agent that runs on Hermes can’t be changed yet.']
+  const HERMES = [422, 'unsupported_agent', 'Look at what would be copied first.']
   await unchanged(toScore('lead'), HERMES)
   await unchanged(preview('lead', 'codex'), HERMES)
   await unchanged(toScore('nobody'), [404, 'not_found', 'Couldn’t find that agent.'])
@@ -280,6 +280,26 @@ test.each(['score', 'codex'] as const)(
       world.env.db.sqlite.prepare(`SELECT id FROM ${table} WHERE removed_at IS NULL`).all()
     expect([live('agent_profiles'), live('coding_agents')]).toEqual([[], []])
     expect((await create('coder')).statusCode).toBe(409)
+  },
+)
+
+test.each(['score', 'codex'] as const)(
+  'one that was moved from Hermes and is removed on %s is noted, so that no list of Hermes brings it back',
+  async (last) => {
+    expect((await createCoder('coder', 'Coder')).statusCode).toBe(201)
+    if (last === 'score') changed(await toScore('coder'))
+    const { sqlite } = world.env.db
+    insertRow(sqlite, 'hermes_copies', {
+      ...{ id: 'copy', agent_id: 'coder', to_engine: last, moved_at: new Date().toISOString() },
+      sources: '[]',
+      taken: JSON.stringify({ notes: [], skills: [], jobs: [], tasks: [] }),
+    })
+    const path = last === 'score' ? 'score-agents' : 'coding-agents'
+    expect((await world.request('DELETE', `/api/${path}/coder`)).statusCode).toBe(204)
+    expect(sqlite.prepare('SELECT agent_id, name FROM hermes_left').all()).toEqual([
+      { agent_id: 'coder', name: 'Coder' },
+    ])
+    expect(() => world.port.engines.engineFor('coder')).toThrow('was removed')
   },
 )
 

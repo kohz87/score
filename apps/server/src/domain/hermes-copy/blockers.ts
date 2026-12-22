@@ -1,6 +1,6 @@
 import type { CopyBlocker, HermesCommand, HermesCopyTarget } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
-import { isHermesRuntime, runtimeOfAgent } from '../../engines/engine-of.ts'
+import { isHermesRuntime, isLeftInHermes, runtimeOfAgent } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import { readAgentNames } from '../agents.ts'
 import { blockersOf, shownBlockers } from '../engine-change/blockers.ts'
@@ -9,18 +9,16 @@ import type { HermesJob, HermesSource } from './types.ts'
 
 // What Score's own database says about a move from Hermes, and what the person does in Hermes (RT.R7-3). Nothing here writes.
 
-const leftInHermes = (sqlite: DatabaseSync, agentId: string): boolean =>
-  sqlite.prepare('SELECT 1 FROM hermes_left WHERE agent_id = ?').get(agentId) !== undefined
-
 /** The agent is one of the team and runs on Hermes, or why it can't be moved. */
 export function assertOnHermes(sqlite: DatabaseSync, agentId: string): void {
-  if (!readAgentNames(sqlite).some(({ id }) => id === agentId)) throw noSuchAgent()
-  if (leftInHermes(sqlite, agentId))
+  // Asked first: the list of the team has no such agent.
+  if (isLeftInHermes(sqlite, agentId))
     throw new HttpError(
       422,
       'unsupported_agent',
       'This agent was left in Hermes. Take it back first.',
     )
+  if (!readAgentNames(sqlite).some(({ id }) => id === agentId)) throw noSuchAgent()
   if (!isHermesRuntime(runtimeOfAgent(sqlite, agentId)))
     throw new HttpError(422, 'unsupported_agent', 'This agent doesn’t run on Hermes.')
 }
@@ -31,17 +29,19 @@ export const othersOnHermes = (sqlite: DatabaseSync, agentId: string): string[] 
     .map(({ id }) => id)
     .filter(
       (id) =>
-        id !== agentId && isHermesRuntime(runtimeOfAgent(sqlite, id)) && !leftInHermes(sqlite, id),
+        id !== agentId &&
+        isHermesRuntime(runtimeOfAgent(sqlite, id)) &&
+        !isLeftInHermes(sqlite, id),
     )
 
 /**
  * Everything of Score's own that stands in the way: that of every change of engine, and what only an agent on Hermes has. The
- * move asks again in its transaction.
+ * move asks again in its transaction. `none`: the agent is to be left in Hermes.
  */
 export function ownBlockers(
   sqlite: DatabaseSync,
   agentId: string,
-  to: HermesCopyTarget,
+  to: HermesCopyTarget | 'none',
 ): CopyBlocker[] {
   const has = (sql: string) => sqlite.prepare(sql).get(agentId) !== undefined
   const only: CopyBlocker[] = []
@@ -72,6 +72,26 @@ export const pauseCommand = (agentId: string, jobId: string): string | null =>
   PROFILE.test(agentId) && JOB.test(jobId) ? `hermes -p ${agentId} cron pause ${jobId}` : null
 const stopCommand = (agentId: string): string | null =>
   PROFILE.test(agentId) ? `hermes -p ${agentId} gateway stop` : null
+
+/** After the way back: the opposite of each command above. `jobs`: the ones that were copied, by their ids there. */
+export function commandsBack(
+  agentId: string,
+  jobs: readonly { id: string; title: string }[],
+): HermesCommand[] {
+  if (!PROFILE.test(agentId)) return []
+  return [
+    ...jobs
+      .filter(({ id }) => JOB.test(id))
+      .map(({ id, title }) => ({
+        why: `Turn “${title}” on again in Hermes, if you paused it for the move.`,
+        command: `hermes -p ${agentId} cron resume ${id}`,
+      })),
+    {
+      why: 'Start its gateway in Hermes again, if you stopped it.',
+      command: `hermes -p ${agentId} gateway start`,
+    },
+  ]
+}
 
 type Gateway = Awaited<ReturnType<HermesSource['extras']>>['gateway']
 const SHARED = 'default'

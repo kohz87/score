@@ -71,6 +71,26 @@ export function isLiveJob(sqlite: DatabaseSync, id: string): boolean {
   return row !== null && row.removed_at === null
 }
 
+/** The jobs of this agent in Hermes that these jobs of Score are copies of, by their ids there. */
+export function originalJobs(
+  sqlite: DatabaseSync,
+  agentId: string,
+  copies: readonly string[],
+): { id: string; title: string }[] {
+  const wanted = new Set(copies)
+  const own = `${agentId}:`
+  return sqlite
+    .prepare(NOTES)
+    .all()
+    .map(asNote)
+    .filter(({ part, scoreId }) => part === 'job' && wanted.has(scoreId))
+    .filter(({ hermesId }) => hermesId.startsWith(own))
+    .map(({ hermesId, scoreId }) => ({
+      id: hermesId.slice(own.length),
+      title: readRow(sqlite, scoreId)?.title ?? hermesId.slice(own.length),
+    }))
+}
+
 /** The id of a job as the list of Hermes' jobs has it: unique only together with its agent. */
 export const listedJobId = (agentId: string, id: string): string =>
   id.includes(':') ? id : `${agentId}:${id}`

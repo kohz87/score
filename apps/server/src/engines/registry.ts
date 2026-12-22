@@ -1,5 +1,6 @@
 import type { AgentDetail, AgentSummary, Engine, SessionContextReading } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
+import { leftInHermes } from '../domain/agent-lifecycle.ts'
 import { joinsRooms } from '../domain/room-agents.ts'
 import type { StopOutcome } from '../domain/engine/stop-outcome.ts'
 import { HttpError } from '../errors.ts'
@@ -13,6 +14,7 @@ import {
   engineOfRuntime,
   hasLeftCoding,
   isCodingRuntime,
+  isLeftInHermes,
   isRemovedProfile,
   runtimeOfAgent,
 } from './engine-of.ts'
@@ -122,7 +124,8 @@ export function enginePort(options: {
   )
     return options.port as EnginePort
   const guarded = guardHermes(next.raw, {
-    isHermes: (id) => next.db === undefined || engineOf(next.db.sqlite, id) === 'hermes',
+    isHermes: (id) => inHermes(next.db, id),
+    left: (id) => (next.db && isLeftInHermes(next.db.sqlite, id) ? leftInHermes() : null),
     engineName: (id) => engineLabel(next.db ? runtimeOfAgent(next.db.sqlite, id) : 'hermes'),
     joinsRooms: (id) => next.db === undefined || joinsRooms(next.db.sqlite, id),
   })
@@ -138,6 +141,10 @@ export function enginePort(options: {
   parts.set(port, next)
   return port
 }
+
+/** An agent of the team that Hermes runs. One that was left there is none: no call may reach its profile. */
+const inHermes = (db: ScoreDb | undefined, id: string): boolean =>
+  db === undefined || (engineOf(db.sqlite, id) === 'hermes' && !isLeftInHermes(db.sqlite, id))
 
 function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): EngineRegistry {
   const ofHermes = hermesEngine(raw, hermes)
@@ -165,6 +172,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
       ({ id }) => db === undefined || !hasLeftCoding(db.sqlite, id),
     )
 
+  // Hermes' list can be one that was read before an agent moved or was left there, so it is looked through again here.
   return {
     engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId)),
     engineFor(agentId) {
@@ -176,6 +184,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
         const message = 'This agent was removed, so it can’t take new work.'
         throw new HttpError(422, 'agent_removed', message, { notice: message })
       }
+      if (db && isLeftInHermes(db.sqlite, agentId)) throw leftInHermes()
       const reason = offReason(agentId)
       if (reason) {
         const label = engineLabel(runtimeOf(agentId))
@@ -197,10 +206,9 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
     offReason,
     hasPlace: (agentId) => runtimeOf(agentId) !== 'score' || (score?.hasPlace(agentId) ?? true),
     async listAgents() {
-      const own = (await hermes.listAgents()).map((agent) => ({
-        ...agent,
-        engine: 'hermes' as const,
-      }))
+      const own = (await hermes.listAgents())
+        .filter(({ id }) => inHermes(db, id))
+        .map((agent) => ({ ...agent, engine: 'hermes' as const }))
       return [
         ...own,
         ...(await codingAgents()).map(summaryOf),
@@ -208,10 +216,9 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
       ]
     },
     async listAgentDetails() {
-      const own = (await ofHermes.agents()).map((agent) => ({
-        ...agent,
-        engine: 'hermes' as const,
-      }))
+      const own = (await ofHermes.agents())
+        .filter(({ id }) => inHermes(db, id))
+        .map((agent) => ({ ...agent, engine: 'hermes' as const }))
       return [
         ...own,
         ...(await codingAgents()).map((agent) => ({

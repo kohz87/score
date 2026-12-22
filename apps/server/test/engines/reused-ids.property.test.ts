@@ -1,8 +1,12 @@
 import { OfferedCodingRuntimeSchema, type AgentDetail } from '@score/contract'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import fc from 'fast-check'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterAll, beforeEach, expect, test, vi } from 'vitest'
 import { readAgent, storeAgent as project } from '../../src/domain/agents.ts'
+import { noteRemoved } from '../../src/domain/hermes-copy/leave.ts'
 import { removeProfile } from '../../src/domain/engine-change/profile-rows.ts'
 import {
   addNote,
@@ -18,8 +22,10 @@ import {
   skillNamesOf,
 } from '../../src/domain/skills/store.ts'
 import { engineOf, isIdTaken } from '../../src/engines/engine-of.ts'
+import { createIngest } from '../../src/hub/ingest.ts'
 import { getCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import '../helpers/fast-check-seed.ts'
+import { movesOver } from '../hermes-copy/move-helpers.ts'
 import {
   db,
   makeRoom,
@@ -69,6 +75,8 @@ const detail = (id: string, runtime?: string): AgentDetail => ({
 })
 
 const ID = 'builder'
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'score-reused-')))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
 const SKILL = {
   ...{ name: 'notes', description: 'Notes', digest: 'a'.repeat(64) },
   files: [{ path: 'SKILL.md', text: 'x' }],
@@ -92,6 +100,7 @@ const OPS = [
   'hermes setup stopped', // the same, and it needs attention
   'outside hermes profile', // made in Hermes: only its projection
   'change engine', // RT.R3-13: between Codex and Score, back and forth
+  'move or go back', // RT.R7-4: from Hermes to Score, and back from any other engine
 ] as const
 
 test('any order of create, remove and create again: one engine serves the id, the last one that took it', async () => {
@@ -102,14 +111,23 @@ test('any order of create, remove and create again: one engine serves the id, th
       sqlite.exec(
         `DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;
          DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;
-         DELETE FROM score_memory; DELETE FROM score_skills;`,
+         DELETE FROM score_memory; DELETE FROM score_skills;
+         DELETE FROM hermes_copies; DELETE FROM hermes_left;`,
       )
+      const moves = movesOver({ db: world, ingest: createIngest(world) }, root)
       // Brings the provider of a changed agent.
       storeProfile(world, 'provider-only', 'score', true)
       putSkill(sqlite, SKILL, undefined, NOW)
-      let codingRow = false
+      /** The program of its coding row, which stays for good. */
+      let codingRow: string | null = null
+      /** That row is of an agent removed before this one. */
+      let othersRow = false
       let live: string | null = null
       let owner = 'hermes'
+      /** Its row still says that the Hermes agent before it was removed: the team doesn’t show it. */
+      let hidden = false
+      /** `was`: it went back. Either way its profile is Score's for good. */
+      let moved: 'open' | 'was' | null = null
       /** How many agents had the id before this one. */
       let agents = 0
       /** The last of them that was given a skill. */
@@ -117,12 +135,31 @@ test('any order of create, remove and create again: one engine serves the id, th
       for (const op of ops) {
         if (op === 'rename') {
           // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
-          if (live !== null) lifecycle(sqlite, 'ready', null)
+          if (live === null) continue
+          lifecycle(sqlite, 'ready', null)
+          hidden = false
+        } else if (op === 'move or go back') {
+          if (live === 'hermes' && hidden) {
+            await expect(moves.move(ID)).rejects.toMatchObject({ status: 404 })
+          } else if (live === 'hermes') {
+            await moves.move(ID)
+            live = owner = 'score'
+            moved = 'open'
+          } else if (live !== null && moved === 'open') {
+            moves.back(ID)
+            live = owner = 'hermes'
+            moved = 'was'
+          }
         } else if (op === 'change engine') {
           if (live !== 'codex' && live !== 'score') continue
           const next: 'codex' | 'score' = live === 'codex' ? 'score' : 'codex'
+          if (next === 'codex' && othersRow) {
+            expect(() => changeNow(world, ID, next)).toThrow('belongs to an agent that was removed')
+            continue
+          }
           changeNow(world, ID, next)
           live = owner = next
+          if (next === 'codex') codingRow = next
           // RT.R4-5: a Score agent keeps notes, also while Codex runs it for a time.
           if (live === 'score') {
             addNote(
@@ -135,14 +172,16 @@ test('any order of create, remove and create again: one engine serves the id, th
           }
         } else if (op === 'remove') {
           if (live === null) continue
+          noteRemoved(sqlite, ID, NOW)
           if (live === 'score') {
             removeScoreAgent(sqlite, ID, NOW)
             removeCodingAgent(sqlite, ID, NOW)
             sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
-            // Its first row was Codex': nobody runs a removed agent, so only the name of the engine differs.
-            owner = 'codex'
+            // If its first row was a program's: nobody runs a removed agent, so only the name of the engine differs.
+            owner = codingRow ?? 'score'
           } else if (live === 'hermes') {
             lifecycle(sqlite, 'removed', randomUUID())
+            hidden = true
             if (readAgent(sqlite, ID)) project(sqlite, detail(ID))
           } else {
             removeCodingAgent(sqlite, ID, NOW)
@@ -152,23 +191,27 @@ test('any order of create, remove and create again: one engine serves the id, th
           removeAllNotes(sqlite, ID)
           removeAllTicks(sqlite, ID)
           live = null
+          othersRow = codingRow !== null
           agents += 1
         } else if (live !== null) continue
+        // The profile of an agent that was moved keeps the id for good, wherever it was removed.
+        else if (moved !== null) continue
         else if (op.startsWith('add ')) {
           // A coding row keeps its id for good; 3.x already refused a second one.
-          if (codingRow) continue
-          codingRow = true
-          live = owner = op.slice(4)
+          if (codingRow !== null) continue
+          live = owner = codingRow = op.slice(4)
           storeAgent(world, ID, live)
           project(sqlite, detail(ID, live))
         } else {
           live = owner = 'hermes'
-          if (op !== 'outside hermes profile')
+          if (op !== 'outside hermes profile') {
             lifecycle(
               sqlite,
               op === 'hermes setup stopped' ? 'needs_attention' : 'ready',
               randomUUID(),
             )
+            hidden = false
+          }
           // Score's own setup writes the projection with the lifecycle row, in one transaction.
           project(sqlite, detail(ID))
         }
@@ -187,7 +230,7 @@ test('any order of create, remove and create again: one engine serves the id, th
       const port = registryOver(world, hermes.port, coding.coding, score.score)
       const engine = ['hermes', 'codex', 'score'].includes(owner) ? owner : null
       expect(engineOf(sqlite, ID)).toBe(engine)
-      expect(isIdTaken(sqlite, ID)).toBe(codingRow)
+      expect(isIdTaken(sqlite, ID)).toBe(codingRow !== null || moved !== null)
       const shown = (await port.engines.listAgentDetails()).filter((agent) => agent.id === ID)
       expect(shown).toHaveLength(live !== null || owner === 'hermes' ? 1 : 0)
       hermes.calls.length = coding.calls.length = score.calls.length = 0
@@ -212,6 +255,11 @@ test('any order of create, remove and create again: one engine serves the id, th
         [['add codex', 'rename', 'remove']],
         [['add codex', 'change engine', 'remove']],
         [['add codex', 'change engine', 'change engine', 'remove', 'make hermes profile']],
+        [['make hermes profile', 'move or go back', 'remove']],
+        [['outside hermes profile', 'move or go back', 'change engine', 'remove']],
+        [['outside hermes profile', 'move or go back', 'move or go back', 'remove']],
+        [['add claude-code', 'remove', 'make hermes profile', 'move or go back', 'remove']],
+        [['add codex', 'remove', 'make hermes profile', 'move or go back', 'move or go back']],
       ],
     },
   )

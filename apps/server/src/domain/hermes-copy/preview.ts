@@ -1,7 +1,9 @@
 import {
   CopyPartSchema,
+  CopyTextSchema,
   HermesCopyPreviewSchema,
   type CopyPart,
+  type CopyText,
   type HermesCopyPreview,
   type HermesCopyTarget,
 } from '@score/contract'
@@ -23,6 +25,7 @@ import {
 } from './blockers.ts'
 import { hashOf } from './plan-items.ts'
 import { inOrder, planCopy, type CopyPlan, type Found, type Have, type Read } from './plan.ts'
+import type { PlannedTexts } from './plan-texts.ts'
 import { STANDARD_SOULS } from './standard-texts.ts'
 import type { CopySources, HermesSource } from './types.ts'
 
@@ -118,12 +121,11 @@ function sourcesOf(found: Found): CopySources {
 const LastMove = z.object({ moved_at: z.string(), sources: z.string() })
 const RoleRow = z.object({ role: z.string() })
 
-/** For an agent that moved before and went back: its texts in Score that a person changed since, where the plan has others. */
-function changedInScore(
-  sqlite: DatabaseSync,
-  agentId: string,
-  plan: CopyPlan,
-): HermesCopyPreview['changedInScore'] {
+/**
+ * The agent's texts in Score that a person changed since its last move. A role has no time of its own, so it is compared with
+ * what the move read; a long one was cut then, and is always among them.
+ */
+export function changedSinceMove(sqlite: DatabaseSync, agentId: string): CopyText[] {
   const last = sqlite
     .prepare(
       'SELECT moved_at, sources FROM hermes_copies WHERE agent_id = ? ORDER BY moved_at DESC, rowid DESC LIMIT 1',
@@ -134,24 +136,43 @@ function changedInScore(
     .get(agentId)
   if (last === undefined || profile === undefined) return []
   const { moved_at, sources } = LastMove.parse(last)
-  const changed: HermesCopyPreview['changedInScore'] = []
-  const { role } = RoleRow.parse(profile)
-  // A role has no time of its own. A long one was cut at the move, so it is offered whenever it differs.
   const before = z
     .array(z.object({ part: z.string(), digest: z.string() }))
     .parse(JSON.parse(sources))
     .find(({ part }) => part === 'role')?.digest
-  if (role !== plan.profile.role && hashOf(spelled(role)) !== before)
-    changed.push({ part: 'role', text: redactKeys(role) })
   const since = sqlite
     .prepare('SELECT section FROM agent_profile_texts WHERE agent_id = ? AND updated_at > ?')
     .all(agentId, moved_at)
     .map((row) => z.object({ section: z.string() }).parse(row).section)
-  const texts = profileTexts(sqlite, agentId)
-  for (const part of ['persona', 'instructions'] as const)
-    if (since.includes(part) && texts[part].text !== plan.profile[part])
-      changed.push({ part, text: redactKeys(texts[part].text) })
-  return changed
+  return CopyTextSchema.options.filter((part) =>
+    part === 'role'
+      ? hashOf(spelled(RoleRow.parse(profile).role)) !== before
+      : since.includes(part),
+  )
+}
+
+/** The three texts of the profile in Score. */
+export function ownTexts(sqlite: DatabaseSync, agentId: string): PlannedTexts | null {
+  const profile = sqlite
+    .prepare('SELECT role FROM agent_profiles WHERE id = ? AND removed_at IS NULL')
+    .get(agentId)
+  if (profile === undefined) return null
+  const { persona, instructions } = profileTexts(sqlite, agentId)
+  const { role } = RoleRow.parse(profile)
+  return { role, persona: persona.text, instructions: instructions.text }
+}
+
+/** For an agent that moved before and went back: those of its changed texts where the plan has others. */
+function changedInScore(
+  sqlite: DatabaseSync,
+  agentId: string,
+  plan: CopyPlan,
+): HermesCopyPreview['changedInScore'] {
+  const own = ownTexts(sqlite, agentId)
+  if (own === null) return []
+  return changedSinceMove(sqlite, agentId)
+    .filter((part) => own[part] !== plan.profile[part])
+    .map((part) => ({ part, text: redactKeys(own[part]) }))
 }
 
 /** What goes to the browser at once. The texts a person reads first come first. */
@@ -178,15 +199,20 @@ function shownParts(plan: CopyPlan, whole: CopyPart | undefined): HermesCopyPrev
   }))
 }
 
-/** Reads Hermes and then, in one go, Score: nothing is waited for between the questions to the database. */
-export async function lookAtCopy(
+/** What was read outside the database. It stays as it is while Score's side is asked, once or again. */
+export interface CopyRead {
+  found: Found
+  codexModels: readonly string[] | null
+  /** Of the profile `default`, when its gateway may be stopped after this move. */
+  shared: 'on' | 'off' | 'unknown' | null
+}
+
+export async function readCopy(
   source: HermesSource,
   sqlite: DatabaseSync,
   agentId: string,
-  to: HermesCopyTarget,
-  around: CopyAround,
-  whole?: CopyPart,
-): Promise<CopyLook> {
+  around: Pick<CopyAround, 'codexModels'>,
+): Promise<CopyRead> {
   assertOnHermes(sqlite, agentId)
   const [found, codexModels, shared] = await Promise.all([
     readAll(source, agentId),
@@ -199,8 +225,19 @@ export async function lookAtCopy(
         )
       : null,
   ])
-  assertOnHermes(sqlite, agentId)
+  return { found, codexModels, shared }
+}
 
+/** The plan for what was read, with Score as it is now. The move asks it in its transaction, so both see the same. */
+export function judgeCopy(
+  { found, codexModels, shared }: CopyRead,
+  sqlite: DatabaseSync,
+  agentId: string,
+  to: HermesCopyTarget,
+  around: Omit<CopyAround, 'codexModels'>,
+  whole?: CopyPart,
+): CopyLook {
+  assertOnHermes(sqlite, agentId)
   const plan = planCopy(found, to, {
     ...{ agentId, codexModels, mapJob: around.mapJob, mapTask: around.mapTask },
     providers: listProviderRows(sqlite).map((row) => ({
@@ -240,6 +277,19 @@ export async function lookAtCopy(
     model: { suggested: profile.model, signIn },
   })
   return { plan, sources, preview }
+}
+
+/** Reads Hermes and then, in one go, Score: nothing is waited for between the questions to the database. */
+export async function lookAtCopy(
+  source: HermesSource,
+  sqlite: DatabaseSync,
+  agentId: string,
+  to: HermesCopyTarget,
+  around: CopyAround,
+  whole?: CopyPart,
+): Promise<CopyLook> {
+  const read = await readCopy(source, sqlite, agentId, around)
+  return judgeCopy(read, sqlite, agentId, to, around, whole)
 }
 
 export const previewCopy = async (

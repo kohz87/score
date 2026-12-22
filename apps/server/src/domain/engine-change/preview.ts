@@ -24,7 +24,7 @@ import { oneText, profileSide } from './profile-rows.ts'
 /** Hermes is left by a copy only, and the way back there is its own transaction (RT.R7-4). */
 export type ChangeableEngine = OwnEngine
 
-/** The engine a request names, unless the agent can't go there: nobody can go back to Hermes yet. */
+/** The engine a request names, unless it is Hermes: the way back is `returnToHermes` (hermes-copy/back.ts). */
 export function changeableTo(to: EngineChangePreview['to']): ChangeableEngine {
   if (isOwnEngine(to)) return to
   throw new HttpError(422, 'unsupported_agent', 'This agent can’t go back to Hermes.')
@@ -42,11 +42,8 @@ export function changeableFrom(
   const runtime = runtimeOfAgent(sqlite, agentId)
   if (isHermesRuntime(runtime)) {
     if (!readAgent(sqlite, agentId)) throw noSuchAgent()
-    throw new HttpError(
-      422,
-      'unsupported_agent',
-      'An agent that runs on Hermes can’t be changed yet.',
-    )
+    // Its texts, notes and jobs are in Hermes: without a copy it would start empty.
+    throw new HttpError(422, 'unsupported_agent', 'Look at what would be copied first.')
   }
   const from = engineOf(sqlite, agentId)
   if (!from || !isOwnEngine(from))
