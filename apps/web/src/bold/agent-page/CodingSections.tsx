@@ -14,6 +14,8 @@ import { CodingPersonality } from '../../routes/team/CodingPersonality.tsx'
 import { AgentQuota } from '../../routes/team/QuotaMeters.tsx'
 import { turnedOffReason } from '../../routes/team/turned-off.ts'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
+import { EngineChange } from './EngineChange.tsx'
+import { agentEngine } from './engine-sections.ts'
 import { SectionGap } from './SectionGap.tsx'
 import { ToolsSection } from './ToolsSection.tsx'
 import { WorkSection } from './WorkSection.tsx'
@@ -76,6 +78,12 @@ export function CodingSections({
               coding={coding}
               onChanged={changed}
             />
+            {agentEngine(agent) === 'codex' && (
+              <div className="bold-engine-row">
+                <span className="bold-model-label">Engine</span>
+                <EngineChange agent={agent} from="codex" />
+              </div>
+            )}
             <ModelChatsCard agentId={agent.id} own={agent.model?.id} />
             <EffortChatsCard agentId={agent.id} />
             <SubagentsCard agent={agent} />

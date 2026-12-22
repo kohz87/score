@@ -122,3 +122,11 @@ test('Apply team rules re-applies the baseline to a drifted agent', async () => 
     expect(calls.some((call) => call.path === '/api/settings/rules/apply/builder')).toBe(true),
   )
 })
+
+test('the page says what differs for agents on Score’s own engine (RT.R3-16)', async () => {
+  mount('/settings/rules')
+  const note = await screen.findByRole('note', { name: 'Agents on Score’s own engine' })
+  expect(note.textContent).toMatch(/“Guardian first” works like “Always ask me”/)
+  expect(note.textContent).toMatch(/A forced Git push and deleting a repository always ask/)
+  expect(note.textContent).toMatch(/doesn’t see a name that sits in a variable/)
+})

@@ -101,4 +101,60 @@
       min-height: 44px !important;
     }
   }
+  /* RT.R3-16: a Score agent's question. Its call is always readable whole: at most twelve lines that scroll, in the order
+     they were sent, never cut or squeezed to nothing; and its lines keep a size and the card's own ink. */
+  html[data-look='custom'] .score-approval-call[data-protected] {
+    max-height: 266px !important;
+    min-height: 40px !important;
+    overflow: hidden auto !important;
+  }
+  html[data-look='custom'] [data-protected] .score-approval-call[data-protected] > code {
+    display: block !important;
+    font-family: var(--font-m) !important;
+    font-size: 13px !important;
+    line-height: 1.55 !important;
+    color: inherit !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    unicode-bidi: bidi-override !important;
+  }
+  html[data-look='custom']
+    :is(
+      .score-approval-why,
+      .score-approval-place,
+      .score-approval-until,
+      .score-approval-grant
+    )[data-protected] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    font-size: 14px !important;
+    color: inherit !important;
+  }
+  /* The contrast fallback puts a panel under protected blocks without a fill; under these buttons it would hide the text
+     that is coloured for the card (found by e2e/score-card.spec.ts). */
+  html[data-look='custom'] .score-approval-answers[data-protected] {
+    background-color: transparent !important;
+  }
+  html[data-look='custom'] ul.score-approval-why[data-protected] {
+    display: block !important;
+  }
+  html[data-look='custom'] ul.score-approval-why[data-protected] > li {
+    display: list-item !important;
+  }
+  /* The same trusted pair as the needs-you card, where the question stands in a message or beside a screen. */
+  html[data-look='custom'] [data-ui='bold'] .score-approval[data-protected] {
+    background-color: #ececf1 !important;
+    color: #12131a !important;
+    border-color: #12131a !important;
+    --need-title: #12131a;
+    --need-sub: #3a3d45;
+    --need-code-bg: #ffffff;
+    --need-btn: #12131a;
+    --need-btn-ink: #ffffff;
+    --need-btn-line: #12131a;
+    --need-quiet-line: #12131a;
+    --need-line: #12131a;
+    --ink: #12131a;
+  }
 }

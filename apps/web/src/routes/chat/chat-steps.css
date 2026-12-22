@@ -106,14 +106,19 @@
   color: var(--ink2, var(--chat-secondary));
 }
 
-/* Only "Failed" is shown; "Done" and "Running" are read out, the mark already shows them. */
+/* A Score agent's step that nobody can vouch for, and one that wasn't allowed: said in words, never a green tick. */
+:is(.chat-tool--unknown, .chat-tool--refused) > summary :is(.chat-step-mark, .chat-tool-status) {
+  color: var(--warn, var(--agent-saffron-text));
+}
+
+/* Only an end that isn't "done" is shown; "Done" and "Running" are read out, the mark already shows them. */
 .chat-tool-status {
   flex: none;
   font-size: 12px;
   font-weight: 600;
 }
 
-.chat-step:not(.chat-tool--error) > summary .chat-tool-status {
+.chat-step:is(.chat-tool--ok, .chat-tool--running) > summary .chat-tool-status {
   position: absolute;
   width: 1px;
   height: 1px;

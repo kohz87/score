@@ -1,11 +1,19 @@
 import type { AgentSummary } from '@score/contract'
 import { useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { subagentLine, subagentReport } from '../../components/subagent.ts'
 import type { Expansion, ToolPart } from './message-item-types.ts'
-import { stepVerb, type StepPlace } from './step-model.ts'
+import { stepEnd, stepVerb, type StepPlace } from './step-model.ts'
 
-const STATUS_LABEL = { running: 'Running', ok: 'Done', error: 'Failed' } as const
+const STATUS_LABEL = {
+  running: 'Running',
+  ok: 'Done',
+  error: 'Failed',
+  unknown: 'May have finished',
+  refused: 'Not allowed',
+} as const
+const MARK = { ok: '✓', error: '✕', unknown: '?', refused: '✕' } as const
 
 export function ToolCard({
   part,
@@ -31,8 +39,7 @@ export function ToolCard({
     setSeen(expansion.version)
     setOpen(expansion.open)
   }
-  // A tool that never reported back in a finished reply is not "running" any more.
-  const status = part.status === 'running' && !live ? 'ok' : part.status
+  const status = stepEnd(part, live, agent !== undefined && agentCan(agent, 'ownProviders'))
   const sub = part.subagent
   const taskLine = sub && part.args
   return (
@@ -43,13 +50,7 @@ export function ToolCard({
     >
       <summary title={part.tool}>
         <span className="chat-step-mark" aria-hidden>
-          {status === 'running' ? (
-            <span className="chat-step-spin" />
-          ) : status === 'error' ? (
-            '✕'
-          ) : (
-            '✓'
-          )}
+          {status === 'running' ? <span className="chat-step-spin" /> : MARK[status]}
         </span>
         <span className="chat-step-verb">{stepVerb(part.tool)}</span>
         {sub && (

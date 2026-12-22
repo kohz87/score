@@ -57,6 +57,24 @@ const sameDraft = (a: Draft, b: Draft) =>
 // Same normalisation as the server: one line, single spaces.
 const normalise = (glob: string) => glob.trim().replace(/\s+/g, ' ')
 
+/** What the same rules mean for an agent on Score's own engine (RT-runtime.md 7.2). */
+function ScoreAgentRules() {
+  return (
+    <div className="rules-note" role="note" aria-label="Agents on Score’s own engine">
+      <p>
+        <strong>Agents on Score’s own engine:</strong> “Guardian first” works like “Always ask me”,
+        because Score has no guardian. A forced Git push and deleting a repository always ask,
+        whatever is set here.
+      </p>
+      <p>
+        A Never rule doesn’t see a name that sits in a variable, like <code>$X publish</code>, or in
+        text that another command reads. When Score can’t read a command and there is a Never rule,
+        the command is refused.
+      </p>
+    </div>
+  )
+}
+
 export function RulesSection({
   agents,
   heading = 'Rules and approvals',
@@ -184,6 +202,7 @@ export function RulesSection({
               When nobody is watching (routines and one-off runs), a command that would ask you is
               blocked instead.
             </p>
+            <ScoreAgentRules />
           </fieldset>
 
           <div className="rules-columns">

@@ -1,0 +1,101 @@
+import {
+  CreateMcpServerRequestSchema,
+  PatchMcpServerRequestSchema,
+  type CreateMcpServerRequest,
+  type McpServer,
+  type McpTool,
+  type McpToolLevel,
+  type PatchMcpServerRequest,
+} from '@score/contract'
+import { idFromName } from '../providers/providers-model.ts'
+
+// Score's own connectors as the page says them (RT.R3-16, prototype V.connectors). No text here calls a tool safe: a level
+// says whether a person is asked, nothing more.
+
+export const LEVELS: Readonly<Record<McpToolLevel, string>> = {
+  run: 'Runs without asking',
+  ask: 'Asks first',
+  off: 'Off',
+}
+
+export const toolsLine = (tools: readonly McpTool[]) => {
+  const here = tools.filter((tool) => !tool.gone)
+  if (here.length === 0) return 'No tools listed yet'
+  const changed = here.filter((tool) => tool.changed).length
+  const count = `${here.length} ${here.length === 1 ? 'tool' : 'tools'}`
+  return changed > 0 ? `${count} · ${changed} changed` : count
+}
+/** What stands under a tool's name besides its description. */
+export function toolNote(tool: McpTool): string | null {
+  if (tool.gone) return 'The server no longer lists it.'
+  if (tool.changed) return 'Changed since you allowed it: asks again'
+  if (tool.saysReadOnly === null) return null
+  return tool.saysReadOnly
+    ? 'The server says it only reads. Score can’t check that.'
+    : 'The server says it can change things.'
+}
+
+export type ConnectorDraft = { name: string; url: string; local: boolean; token: string }
+export const draftOf = (server?: McpServer): ConnectorDraft => ({
+  name: server?.label ?? '',
+  url: server?.url ?? '',
+  local: server?.local ?? false,
+  token: '',
+})
+
+const originOf = (url: string) => {
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+/** Another origin deletes the stored token and sets every tool to "Asks first", so the form says it before Save. */
+export const losesToken = (server: McpServer, draft: ConnectorDraft) =>
+  originOf(draft.url.trim()) !== originOf(server.url)
+
+const needs = (draft: ConnectorDraft) => draft.token !== '' || draft.local
+export const createNeedsPassword = needs
+
+/** Null while something is missing; the server says the rest. */
+export function createRequest(
+  draft: ConnectorDraft,
+  password: string,
+): CreateMcpServerRequest | null {
+  const label = draft.name.trim()
+  const parsed = CreateMcpServerRequestSchema.safeParse({
+    id: idFromName(label),
+    label,
+    url: draft.url.trim(),
+    local: draft.local,
+    auth: draft.token === '' ? 'none' : 'bearer',
+    ...(draft.token === '' ? {} : { secret: draft.token }),
+    ...(needs(draft) ? { password } : {}),
+  })
+  return parsed.success ? parsed.data : null
+}
+
+/** Only what changed. A token keeps the way the server takes it; the first one is a bearer token. */
+export function connectorChange(server: McpServer, draft: ConnectorDraft): PatchMcpServerRequest {
+  const label = draft.name.trim()
+  const url = draft.url.trim()
+  return {
+    ...(label === server.label ? {} : { label }),
+    ...(url === server.url ? {} : { url }),
+    ...(draft.local === server.local ? {} : { local: draft.local }),
+    ...(draft.token === ''
+      ? {}
+      : server.auth === 'header' && !losesToken(server, draft)
+        ? { secret: draft.token }
+        : { auth: 'bearer' as const, secret: draft.token }),
+  }
+}
+export const changeNeedsPassword = (change: PatchMcpServerRequest) =>
+  change.url !== undefined || change.secret !== undefined || change.local === true
+export function changeRequest(
+  change: PatchMcpServerRequest,
+  password: string,
+): PatchMcpServerRequest | null {
+  const body = changeNeedsPassword(change) ? { ...change, password } : change
+  return PatchMcpServerRequestSchema.safeParse(body).data ?? null
+}

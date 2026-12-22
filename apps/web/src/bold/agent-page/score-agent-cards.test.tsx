@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { button, field, provider, refusal, serve } from '../providers/providers-test-utils.tsx'
 import { disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
+import { coderDetail } from '../bold-team-fixtures.ts'
 import { profileQuery } from './profile-queries.ts'
 import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
 import { ScoreProfileCard } from './ScoreProfileCard.tsx'
@@ -51,7 +52,12 @@ function open(
   })
   function Page() {
     const { data } = useQuery(profileQuery('helper'))
-    return data ? <Card profile={data} /> : null
+    if (!data) return null
+    return Card === RunsOnScoreCard ? (
+      <RunsOnScoreCard profile={data} agent={{ ...coderDetail, id: 'helper' }} />
+    ) : (
+      <ScoreProfileCard profile={data} />
+    )
   }
   renderInRoom(<Page />)
   return server

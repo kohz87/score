@@ -1,6 +1,7 @@
 import {
   CHAT_EFFORT_LEVELS,
   ModelChoiceSchema,
+  type AgentDetail,
   type AgentProfile,
   type ModelChoice,
   type ModelProvider,
@@ -9,6 +10,7 @@ import {
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useModelProviders } from '../providers/provider-queries.ts'
+import { EngineChange } from './EngineChange.tsx'
 import { KeyMissing, ModelPicker } from './ModelPicker.tsx'
 import { ModelRow } from './ModelRow.tsx'
 import { profileProblem, useProfilePatch } from './profile-queries.ts'
@@ -19,11 +21,13 @@ const nameOf = (choice: ModelChoice, providers: readonly ModelProvider[]) =>
 
 type Row = 'model' | 'effort' | 'fallback'
 
-/** What a Score agent runs on (prototype V.team, "Runs on"): the engine as text, its model, effort and up to three fallbacks. */
+/** What a Score agent runs on (prototype V.team, "Runs on"): its engine, its model, effort and up to three fallbacks. */
 export function RunsOnScoreCard({
+  agent,
   profile,
   initialOpen,
 }: {
+  agent: AgentDetail
   profile: AgentProfile
   initialOpen?: string | undefined
 }) {
@@ -57,7 +61,7 @@ export function RunsOnScoreCard({
         <div className="bold-model-row">
           <span className="bold-model-label">Engine</span>
           <span className="bold-model-value">
-            <b>Score runtime</b> <span className="muted">· API key</span>
+            <EngineChange agent={agent} from="score" />
             <span className="small muted bold-model-note">
               Uses an API key from <Link to="/b/settings/connections">Settings, Connections</Link>.
             </span>

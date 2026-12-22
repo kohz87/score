@@ -1,8 +1,10 @@
 import type { AgentDetail } from '@score/contract'
+import { AgentConnectorsSection } from './AgentConnectorsSection.tsx'
 import { personaWords } from './persona-model.ts'
 import { useProfile } from './profile-queries.ts'
 import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
 import { ScoreProfileCard } from './ScoreProfileCard.tsx'
+import { ScoreSafetySection } from './ScoreSafetySection.tsx'
 import { SectionGap } from './SectionGap.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
@@ -47,7 +49,7 @@ export function ScoreSections({
       <section className="bold-agent-section" id="agent-model" aria-labelledby="agent-model-title">
         <h2 id="agent-model-title">Runs on</h2>
         {profile.data ? (
-          <RunsOnScoreCard profile={profile.data} initialOpen={initialOpen} />
+          <RunsOnScoreCard agent={agent} profile={profile.data} initialOpen={initialOpen} />
         ) : (
           <p className="bold-agent-gap">
             <b>{agent.model?.label ?? 'Model unavailable'}</b>
@@ -56,8 +58,8 @@ export function ScoreSections({
           </p>
         )}
       </section>
-      <SectionGap agent={agent} section="agent-safety" />
-      <SectionGap agent={agent} section="agent-section-tools" />
+      <ScoreSafetySection agent={agent} profile={profile.data} initialOpen={initialOpen} />
+      <AgentConnectorsSection agent={agent} />
       <SectionGap agent={agent} section="agent-memory-skills" />
       <WorkSection
         agent={agent}

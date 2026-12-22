@@ -81,7 +81,13 @@ function fixtures() {
   const ref = (roomId: string) => ({ kind: 'room', roomId })
   const approvals = [
     { ...approval, id: 'two-rooms', refs: [ref('crew'), ref('release')] },
-    { ...approval, id: 'no-room' },
+    // RT.R3-16: a Score agent's question is drawn and counted like any other.
+    {
+      ...approval,
+      id: 'no-room',
+      origin: 'score-agent',
+      sandbox: { kind: 'docker', network: false, folder: '/home/you/app' },
+    },
   ]
   const question = {
     id: 'q-1',

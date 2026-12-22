@@ -43,6 +43,7 @@ function mount(page = <BoldConnectors />) {
       )
     if (init?.method === 'DELETE' && url.pathname === '/api/settings/tool-servers/notes')
       return Promise.resolve(new Response(null, { status: 204 }))
+    if (url.pathname === '/api/mcp-servers') return Promise.resolve(Response.json({ items: [] }))
     if (url.pathname === '/api/triggers') return Promise.resolve(Response.json({ items: [] }))
     return Promise.resolve(
       Response.json({ error: { code: 'not_found', message: 'No' } }, { status: 404 }),

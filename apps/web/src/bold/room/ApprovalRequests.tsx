@@ -6,6 +6,8 @@ import {
   useApprovalDecision,
   whereToAnswer,
 } from '../../routes/chat/ApprovalCard.tsx'
+import { ScoreApprovalParts } from '../../routes/chat/ApprovalPlace.tsx'
+import { approvalKind, isScoreApproval } from '../../routes/chat/score-approval-model.ts'
 import { agentDisplayName, agentNameColor } from '../bold-agents.ts'
 import { PinCard } from './PinCards.tsx'
 import { approvalInRoom } from './room-model.ts'
@@ -22,7 +24,12 @@ function ApprovalRequestCard({
   message?: string
   agents: AgentSummary[]
 }) {
-  const { posted, busy, error, decide: submit } = useApprovalDecision(approval.id)
+  const {
+    posted,
+    busy,
+    error,
+    decide: submit,
+  } = useApprovalDecision(approval.id, isScoreApproval(approval))
   const [more, setMore] = useState(false)
   const moreButton = useRef<HTMLButtonElement>(null)
   const menuId = useId()
@@ -58,6 +65,35 @@ function ApprovalRequestCard({
   async function decide(choice: ApprovalChoice) {
     setMore(false)
     await submit(choice)
+  }
+
+  if (isScoreApproval(current)) {
+    const name = agent ? agentDisplayName(agent) : current.agentId
+    return (
+      <PinCard
+        pinKey={`approval:${current.id}`}
+        since={current.createdAt}
+        label={`${name}, ${approvalKind(current)}`}
+        variant="approval"
+        anchor={{ message, job: job?.id }}
+      >
+        <ScoreApprovalParts
+          approval={current}
+          agentName={name}
+          head={
+            <div className="bold-request-head">
+              {agent && <AgentGlyph agent={agent} size="xs" decorative mood="needs" />}
+              <b>{name} needs you</b>
+              <span>· {approvalKind(current)}</span>
+              {job && <span className="bold-request-job">{job.title}</span>}
+            </div>
+          }
+          busy={busy}
+          error={error}
+          decide={submit}
+        />
+      </PinCard>
+    )
   }
 
   return (

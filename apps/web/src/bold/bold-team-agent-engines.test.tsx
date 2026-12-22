@@ -42,15 +42,17 @@ test('a Score agent’s page shows what it is, one line for each section it lack
   ).toBeDefined()
   expect(screen.queryByText(/no longer available/)).toBeNull()
   expect(screen.queryByRole('link', { name: 'Its screen' })).toBeNull()
-  for (const [id, line] of [
-    ['agent-safety', /nothing to ask you about/],
-    ['agent-section-tools', /don’t have tools yet/],
-    ['agent-memory-skills', /don’t have memory or skills/],
-  ] as const) {
-    const section = document.getElementById(id)!
-    expect(within(section).getByText(line)).toBeDefined()
-    expect(section.querySelector('button, a, input, select, textarea')).toBeNull()
-  }
+  const memory = document.getElementById('agent-memory-skills')!
+  expect(within(memory).getByText(/don’t have memory or skills/)).toBeDefined()
+  expect(memory.querySelector('button, a, input, select, textarea')).toBeNull()
+  // RT.R3-16: it runs commands and has tools now, so the lines that said it can't are gone.
+  expect(screen.queryByText(/nothing to ask you about|don’t have tools yet/)).toBeNull()
+  expect(
+    within(document.getElementById('agent-safety')!).getByText(/Where its commands run/),
+  ).toBeDefined()
+  expect(
+    within(document.getElementById('agent-section-tools')!).getByText(/the connectors ticked here/),
+  ).toBeDefined()
 })
 
 test('removing a Score agent asks its own route, not the coding agents’', async () => {

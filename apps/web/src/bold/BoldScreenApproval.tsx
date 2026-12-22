@@ -1,6 +1,8 @@
 import type { AgentSummary, Approval, Job, Message } from '@score/contract'
 import { Link } from 'react-router'
 import { useApprovalDecision } from '../routes/chat/ApprovalCard.tsx'
+import { ScoreApprovalParts } from '../routes/chat/ApprovalPlace.tsx'
+import { isScoreApproval } from '../routes/chat/score-approval-model.ts'
 import { clock } from '../routes/watch/watch-model.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { boldJobLink } from './bold-links.ts'
@@ -22,13 +24,33 @@ function ApprovalBar({
   jobs: Job[]
   messages: Message[]
 }) {
-  const { busy, error, posted, decide } = useApprovalDecision(approval.id)
+  const { busy, error, posted, decide } = useApprovalDecision(
+    approval.id,
+    isScoreApproval(approval),
+  )
   const answered = posted !== null && posted.status !== 'pending'
   const current = posted ?? approval
   const sending = current.delivery === 'intent' || current.delivery === 'delivering'
   const retrying = current.actionable && current.delivery === 'failed'
   const disabled = busy || answered || sending
   const jobId = approvalJobId(current, jobs, messages)
+  if (isScoreApproval(current))
+    return (
+      <div
+        className="watch-approval bold-screen-approval score-approval"
+        role="group"
+        aria-label="Approval needed"
+        data-protected="flex"
+      >
+        <ScoreApprovalParts
+          approval={current}
+          agentName={agentDisplayName(agent)}
+          busy={busy}
+          error={error}
+          decide={decide}
+        />
+      </div>
+    )
   return (
     <div
       className="watch-approval bold-screen-approval"
