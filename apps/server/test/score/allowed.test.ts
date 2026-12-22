@@ -8,6 +8,7 @@ const mcp = () => ({
   serverId: 'example',
   origin: 'https://tools.example',
   name: 'search',
+  toolDigest: 'b'.repeat(64),
   args: { query: 'one', nested: { list: [1, 2, { deep: 'x' }] } },
 })
 const facts = (call: CheckedCall = mcp()) => ({
@@ -15,6 +16,8 @@ const facts = (call: CheckedCall = mcp()) => ({
   place: place(),
   digest: 'a'.repeat(64),
   requestId: 'run-1:1:1',
+  runId: 'run-1',
+  agentId: 'builder',
 })
 
 test('a permission gives its call once', () => {
@@ -64,6 +67,8 @@ test('what runs is the copy: neither the caller nor a runner can change it', () 
   given.place.network = true
   given.place.folder = '/'
   expect(allowed.place).toEqual(place())
+  // A runner knows whose run it is without taking the request id apart.
+  expect(allowed).toMatchObject({ runId: 'run-1', agentId: 'builder' })
   expect(() => Object.assign(allowed, { call })).toThrow(TypeError)
   expect(() => Object.assign(allowed.place, { network: true })).toThrow(TypeError)
   const taken = take(allowed) as ReturnType<typeof mcp>
@@ -79,6 +84,14 @@ test('a call that holds anything but plain data gets no permission', () => {
   circle.self = circle
   const taken = take(allow(facts({ tool: 'own', name: 'example', args: circle })))
   expect(Object.isFrozen((taken as { args: object }).args)).toBe(true)
+})
+
+test('a call of an MCP tool names the tool the model was shown', () => {
+  const { toolDigest, ...old } = mcp()
+  // @ts-expect-error without the digest a changed tool would look like the one that was allowed
+  const call: CheckedCall = old
+  expect(call).not.toHaveProperty('toolDigest')
+  expect(take(allow(facts()))).toHaveProperty('toolDigest', toolDigest)
 })
 
 test('a switch over the kind of tool needs no default', () => {

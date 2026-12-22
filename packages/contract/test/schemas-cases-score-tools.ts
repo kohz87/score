@@ -60,6 +60,15 @@ export const scoreToolCases = [
     { engine: 'codex', confirm: true, password: 'example' },
     { engine: 'codex', confirm: false },
   ],
+  [
+    'EngineChangedSchema',
+    {
+      engine: 'score',
+      reset: ['network', 'sandbox', 'grants'],
+      taken: [{ field: 'instructions', from: 'codex' }],
+    },
+    { engine: 'score', reset: ['network'], taken: [{ field: 'persona', from: 'codex' }] },
+  ],
   ['McpServerIdSchema', 'example-2', 'example_2'],
   ['McpAuthSchema', 'bearer', 'basic'],
   ['McpToolLevelSchema', 'run', 'always'],

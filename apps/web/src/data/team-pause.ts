@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { apiFetch } from './api.ts'
 import { newId } from './ids.ts'
 import { useStream } from './query-client.ts'
+import { withReadable } from './unread-approvals.ts'
 
 export const nowKey = ['now', 'score'] as const
 const REFRESH_MS = 30_000
@@ -39,7 +40,8 @@ export function useNow() {
   }, [stream, queryClient])
   return useQuery({
     queryKey: nowKey,
-    queryFn: async ({ signal }) => NowSnapshotSchema.parse(await apiFetch('now', { signal })),
+    queryFn: async ({ signal }) =>
+      NowSnapshotSchema.parse(withReadable(await apiFetch('now', { signal }), 'focusApproval')),
     // Moves the now line even when nothing happens.
     refetchInterval: REFRESH_MS,
     retry: false,

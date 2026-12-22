@@ -372,14 +372,14 @@ Score agents use today's approvals table, route, card and events, with origin `s
 | Card | The existing `data-protected` card, plus sandbox, network and folder. No new surface. "Can only be answered in Hermes" (`apps/web/src/routes/chat/ApprovalCard.tsx:25-30`) is not said of Score's own |
 | Rules | `http/rules.ts:137-153,234-245` stores a rule first and pushes it only to Hermes agents |
 
-**Exact target.** `session_key` is the run id and `request_id` is `<runId>:<step>:<call>`. `command_digest` is SHA-256 over canonical JSON of tool, full arguments, folder, sandbox and network.
+**Exact target.** `session_key` is the run id and `request_id` is `<runId>:<step>:<call>`. `command_digest` is SHA-256 over canonical JSON of tool, full arguments, folder, sandbox and network. For a tool of an MCP server that includes the server's address and the digest of the tool as the model was shown it, and so does the key of a grant. The row also keeps the place and what `session` covers, in words, so the card shows what was asked and not the agent's settings of now.
 
 **What can't be shown can't be approved.** The card shows redacted text of at most 2 KB (`domain/approval-writes.ts:59`), while the digest covers everything. So a call never becomes a card when it doesn't fit completely, or when a part the redactor hides holds `$(`, a backtick, `|`, `;`, `&`, `<`, `>` or a line break. The model gets an error and must write the call another way.
 
 **A tool starts only after the decision is committed:**
 1. The gate inserts the row and waits. The person decides; the outbox delivers. The engine answers `applied` only if a gate waits for that exact request and digest, else `not_pending`.
-2. `finishDelivery` commits (`domain/approval-outbox.ts:21-53`), and that event wakes the gate.
-3. The gate **reads the row again**: `once` or `session`, by `you`, with the digest it computes again from the call it is about to run. Anything else is "not allowed".
+2. `finishDelivery` commits (`domain/approval-outbox.ts:21-53`), and that event wakes the gate. A row that closed first stays closed: the answer becomes `not_pending`.
+3. The gate **reads the row again**: not closed, `once` or `session`, by `you`, with the digest it computes again from the call it is about to run. Anything else is "not allowed".
 4. The gate commits the start of the tool, then runs it.
 
 The decision and the start use `durableTx` (`db/database.ts:12-24`), so a power cut can't lose them. A crash before step 4 leaves a tool that didn't run. **A crash after it leaves a tool whose effect may have happened**; its result says that this is unknown.
@@ -400,7 +400,7 @@ First match wins.
 
 - `smart` is today's default (`domain/team-rules.ts:8`); in Hermes a guardian judges first. **Score has no such judge, so `smart` behaves as `manual`**, and Settings says so.
 - **The card offers once, session and deny, never always.** One agent may only be stricter than the team (`http/rules.ts:224-225`); "always" on a card would loosen it. Lasting rules are made in Settings.
-- `session` stores a grant for the key shown on the card: the exact digest of a local command, the category of a dangerous match, the host, or the MCP tool with its server's address. The key includes the workspace. A grant ends when the job closes, the session is rewound past it, or the agent's sandbox, network, workspace or engine changes.
+- `session` stores a grant for the key shown on the card: the exact digest of a local command, the category of a dangerous match, the host, or the MCP tool with its server's address and its digest. The key includes the workspace. A grant ends when the job closes, the session is rewound past it, or the agent's sandbox, network, workspace or engine changes.
 - **Score has no detector of dangerous commands.** `hermes/pattern-keys.ts:1-4` holds only names; the patterns are in Hermes (`tools/approval_detection.py`, MIT). R3 ports the always-blocked and dangerous patterns with their normalising step, a notice, and a list of test commands with Hermes' answers. A command too complex to parse counts as a match.
 - The detector is a help, not a wall. The wall is the sandbox, which is why local commands ask even without a match.
 
@@ -650,7 +650,7 @@ CREATE TABLE model_calls (
 ) STRICT, WITHOUT ROWID;
 ```
 
-`0118_score_approvals.sql` rebuilds `approvals`, because SQLite can't change a CHECK (pattern: `0088`). It keeps every column of `0005` and `0040:13` in order and all eight indexes in their latest form (`0040:19-26` replaced those of `0006`). The table has no trigger today; this adds the first, which a later rebuild must recreate. The trigger also holds what was asked (RT.R3-1): with only the choice fixed, a decided row could take the digest of another call, or another origin and then another choice. `target_kind` in `ApprovalRowSchema` (`domain/approval-store.ts:14`) gains the new value.
+`0118_score_approvals.sql` rebuilds `approvals`, because SQLite can't change a CHECK (pattern: `0088`). It keeps every column of `0005` and `0040:13` in order and all eight indexes in their latest form (`0040:19-26` replaced those of `0006`). The table has no trigger today; this adds the first, which a later rebuild must recreate. The trigger also holds what was asked (RT.R3-1): with only the choice fixed, a decided row could take the digest of another call, or another origin and then another choice. It also refuses a first choice on a row that has ended, which would have read as approved (review of RT.R3-1). `place` and `grant_text` are new and empty in older rows, so the copy names its columns. `target_kind` in `ApprovalRowSchema` (`domain/approval-store.ts:14`) gains the new value.
 ```sql
 -- migrate: foreign_keys=off
 CREATE TABLE approvals_new (
@@ -672,11 +672,28 @@ CREATE TABLE approvals_new (
   status TEXT NOT NULL CHECK (status IN ('pending','approved','denied','expired','withdrawn','unknown')),
   blocking TEXT, created_at TEXT NOT NULL, expires_at TEXT, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0,
   kanban_history_id TEXT,
+  place TEXT, grant_text TEXT, -- score-agent: where the call runs ({kind, network, folder}), and what "session" covers, in words
+  CHECK (place IS NULL OR (json_valid(place) AND json_extract(place, '$.kind') IS NOT NULL
+    AND json_extract(place, '$.kind') IN ('docker','local')
+    AND json_type(place, '$.network') IS NOT NULL AND json_type(place, '$.network') IN ('true','false')
+    AND json_type(place, '$.folder') IS 'text')),
   CHECK ((origin = 'score-agent') = (target_kind = 'score_tool')),
   CHECK (origin != 'score-agent' OR (run_id IS NOT NULL AND request_id IS NOT NULL AND command_digest IS NOT NULL
-    AND expires_at IS NOT NULL AND (decision_choice IS NULL OR decision_choice != 'always')))
+    AND expires_at IS NOT NULL AND place IS NOT NULL AND grant_text IS NOT NULL AND (decision_choice IS NULL OR decision_choice != 'always')))
 ) STRICT;
-INSERT INTO approvals_new SELECT * FROM approvals;
+INSERT INTO approvals_new (
+  id, origin, stage, target_kind, visible, profile, session_key, run_id, request_id, transport_request_id,
+  producer_id, producer_incarnation, gate_id, tool_call_id, turn_id, hook_session_id, surface, coalesced, linked_to,
+  kanban_task_id, kanban_run_id, command, command_digest, description, pattern_keys, choices, guardian_verdict,
+  decision_choice, decision_by, decided_at, closed_reason, closed_at, tool_outcome, phase, status, blocking,
+  created_at, expires_at, updated_at, version, kanban_history_id
+) SELECT
+  id, origin, stage, target_kind, visible, profile, session_key, run_id, request_id, transport_request_id,
+  producer_id, producer_incarnation, gate_id, tool_call_id, turn_id, hook_session_id, surface, coalesced, linked_to,
+  kanban_task_id, kanban_run_id, command, command_digest, description, pattern_keys, choices, guardian_verdict,
+  decision_choice, decision_by, decided_at, closed_reason, closed_at, tool_outcome, phase, status, blocking,
+  created_at, expires_at, updated_at, version, kanban_history_id
+FROM approvals;
 DROP TABLE approvals;
 ALTER TABLE approvals_new RENAME TO approvals;
 CREATE UNIQUE INDEX approvals_request ON approvals(profile, session_key, request_id) WHERE request_id IS NOT NULL;
@@ -692,14 +709,17 @@ CREATE UNIQUE INDEX approvals_kanban_denial_no_run ON approvals(
   kanban_task_id, COALESCE(kanban_history_id, ''), command_digest
 ) WHERE origin = 'kanban' AND kanban_run_id IS NULL;
 CREATE TRIGGER approvals_score_decided_once BEFORE UPDATE OF
-  decision_choice, decision_by, origin, profile, session_key, run_id, request_id, command, command_digest ON approvals
-WHEN OLD.origin = 'score-agent' AND OLD.decision_choice IS NOT NULL
+  decision_choice, decision_by, closed_reason, origin, profile, session_key, run_id, request_id, command, command_digest,
+  place, grant_text ON approvals
+WHEN OLD.origin = 'score-agent' AND (OLD.decision_choice IS NOT NULL OR OLD.closed_reason IS NOT NULL)
   AND (NEW.decision_choice IS NOT OLD.decision_choice OR NEW.decision_by IS NOT OLD.decision_by
+    OR (OLD.closed_reason IS NOT NULL AND NEW.closed_reason IS NOT OLD.closed_reason)
     OR NEW.origin IS NOT OLD.origin OR NEW.profile IS NOT OLD.profile OR NEW.session_key IS NOT OLD.session_key
     OR NEW.run_id IS NOT OLD.run_id OR NEW.request_id IS NOT OLD.request_id
-    OR NEW.command IS NOT OLD.command OR NEW.command_digest IS NOT OLD.command_digest)
+    OR NEW.command IS NOT OLD.command OR NEW.command_digest IS NOT OLD.command_digest
+    OR NEW.place IS NOT OLD.place OR NEW.grant_text IS NOT OLD.grant_text)
 BEGIN
-  SELECT RAISE(ABORT, 'a decided approval cannot change');
+  SELECT RAISE(ABORT, 'a decided approval cannot change, nor a closed one');
 END;
 CREATE TABLE score_grants ( -- "session" decisions
   approval_id TEXT PRIMARY KEY REFERENCES approvals(id),
@@ -796,9 +816,7 @@ export const AgentProfileSchema = z.object({ // Score agents; Codex and Hermes a
   sandbox: z.enum(['docker', 'local']), network: z.boolean(), workspace: z.string().nullable(),
 })
 export const PutProfileTextRequestSchema = z.strictObject({ text: z.string(), baseRevision: z.int().nonnegative() })
-export const EngineChangePreviewSchema = z.object({ // R3; a change is refused while `blockers` isn't empty
-  blockers: z.array(z.object({ kind: z.enum(['room', 'lead', 'schedule', 'workflow', 'run']), id: z.string(), label: z.string() })),
-})
+// Changing the engine: `packages/contract/src/engine-change.ts`
 export const PriceStatusSchema = z.object({
   updateDaily: z.boolean(), source: z.string(), fetchedAt: z.iso.datetime(), stale: z.boolean(),
   held: z.int().nonnegative(), lastProblem: z.string().nullable(),

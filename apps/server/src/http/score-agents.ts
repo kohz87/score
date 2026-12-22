@@ -43,6 +43,9 @@ const TEXT_BODY_LIMIT = 6 * PROFILE_TEXT_MAX_BYTES + 1024
 
 const badRequest = (message: string, status = 400) => new HttpError(status, 'bad_request', message)
 const idExists = () => new HttpError(409, 'conflict', 'An agent with this ID already exists.')
+/** The routes accept these fields before anything can use them (contract section 24); RT.R3-15 builds them. */
+const toolSettingsLater = () =>
+  new HttpError(409, 'unsupported', 'Where an agent’s tools run can’t be changed yet.')
 const textTooLong = () => new HttpError(413, 'too_large', 'This text is longer than 256 KB.')
 
 /** Name and role are shown in one line. SQLite would keep half a surrogate pair as another character. */
@@ -189,6 +192,8 @@ export function registerScoreAgentRoutes(
       }
       const profile = db.tx((sqlite) => {
         const current = scoreAgent(sqlite, agentId)
+        if ([body.sandbox, body.network, body.workspace].some((value) => value !== undefined))
+          throw toolSettingsLater()
         assertEffort(body.effort)
         assertProviders(sqlite, [...(body.model ? [body.model] : []), ...(body.fallbacks ?? [])])
         if (body.model || body.fallbacks)

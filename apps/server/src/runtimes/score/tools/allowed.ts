@@ -12,8 +12,10 @@ export interface Allowed {
   readonly place: Place
   readonly digest: string
   readonly requestId: string
+  readonly runId: string
+  readonly agentId: string
 }
-export type AllowedFacts = Pick<Allowed, 'call' | 'place' | 'digest' | 'requestId'>
+export type AllowedFacts = Omit<Allowed, typeof permission>
 
 const unused = new WeakSet<object>()
 
@@ -29,8 +31,9 @@ function freezePlain(value: unknown, seen = new Set<object>()): void {
 }
 
 /** Makes a permission for a copy of the call: what runs is the copy, never the caller's object. */
-export function allow({ call, place, digest, requestId }: AllowedFacts): Allowed {
-  const copy = structuredClone({ call, place, digest, requestId })
+export function allow(facts: AllowedFacts): Allowed {
+  const { call, place, digest, requestId, runId, agentId } = facts
+  const copy = structuredClone({ call, place, digest, requestId, runId, agentId })
   freezePlain(copy)
   unused.add(copy)
   return copy as Allowed

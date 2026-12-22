@@ -33,6 +33,8 @@ const PHASES = [
 ]
 const STATUSES = ['pending', 'approved', 'denied', 'expired', 'withdrawn', 'unknown']
 
+const PLACE = '{"kind":"docker","network":false,"folder":"/work/example"}'
+
 const plain = (id: string, change: Row = {}): Row => ({
   id,
   origin: 'gateway',
@@ -59,20 +61,32 @@ const score = (id: string, change: Row = {}): Row =>
     request_id: `run:1:${id}`,
     command_digest: 'a'.repeat(64),
     expires_at: AT,
+    place: PLACE,
+    grant_text: 'This command, in this chat',
     ...change,
   })
+
+const ADDED = ['place', 'grant_text']
 
 /** Everything a rebuild could lose: rows with their column order, columns, indexes, and what points at the table. */
 function stateOf(sqlite: DatabaseSync) {
   const all = (sql: string) => sqlite.prepare(sql).all()
+  // The two columns the rebuild adds come last and are empty in an older row; they are left out of the comparison.
+  const columns = all('PRAGMA table_xinfo(approvals)')
+  const added = columns.filter(({ name }) => ADDED.includes(String(name)))
+  if (added.length) expect(columns.slice(-2)).toEqual(added)
+  const older = (row: Record<string, unknown>) => {
+    for (const name of added.map((column) => String(column.name))) expect(row[name]).toBeNull()
+    return Object.fromEntries(Object.entries(row).filter(([name]) => !ADDED.includes(name)))
+  }
   return {
     // As text, so that the order of the columns counts.
-    approvals: all('SELECT * FROM approvals ORDER BY id').map((row) => JSON.stringify(row)),
+    approvals: all('SELECT * FROM approvals ORDER BY id').map((row) => JSON.stringify(older(row))),
     order: all('SELECT id FROM approvals ORDER BY rowid'),
     deliveries: all('SELECT * FROM approval_deliveries ORDER BY id').map((row) =>
       JSON.stringify(row),
     ),
-    columns: all('PRAGMA table_xinfo(approvals)'),
+    columns: columns.filter((column) => !added.includes(column)),
     indexes: all(
       "SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'approvals' ORDER BY name",
     ),
@@ -260,8 +274,15 @@ describe('after the migration', () => {
       }
   })
 
-  test('it has a run, a request, a digest and an end, and never “always”', () => {
-    for (const field of ['run_id', 'request_id', 'command_digest', 'expires_at']) {
+  test('it has a run, a request, a digest, an end, a place and a grant, and never “always”', () => {
+    for (const field of [
+      'run_id',
+      'request_id',
+      'command_digest',
+      'expires_at',
+      'place',
+      'grant_text',
+    ]) {
       expect(takes(score('a', { [field]: null })), field).toBe(false)
       expect(takes(plain('a', { [field]: null })), field).toBe(true)
     }
@@ -283,6 +304,8 @@ describe('after the migration', () => {
     request_id: 'other',
     command: 'rm -r build',
     command_digest: 'b'.repeat(64),
+    place: PLACE.replace('false', 'true'),
+    grant_text: 'Every command',
   }
 
   test('once decided, neither the decision nor what was asked can change', () => {
@@ -319,14 +342,40 @@ describe('after the migration', () => {
     }
   })
 
-  // The trigger looks at the choice only, so a row that ended without one is still open to it. That is why the gate also
-  // reads `status` and whether the run is open (RT.R3-7).
-  test('an expired approval without a choice can still get one, so the gate must read its status', () => {
-    insertRow(sqlite, 'approvals', score('a', { phase: 'expired', status: 'expired' }))
-    update('a', { decision_choice: 'once', decision_by: 'you' })
-    expect(sqlite.prepare('SELECT status, decision_choice FROM approvals').get()).toEqual({
-      status: 'expired',
-      decision_choice: 'once',
-    })
+  // The review of RT.R3-1, finding 2: a late answer made an expired row read "approved".
+  test('once ended without an answer, it never gets one, and stays ended', () => {
+    const ended = { closed_reason: 'expired', closed_at: AT, phase: 'expired', status: 'expired' }
+    insertRow(sqlite, 'approvals', score('a', ended))
+    const before = sqlite.prepare('SELECT * FROM approvals').get()
+    for (const choice of ['once', 'session', 'deny'])
+      expect(() => update('a', { decision_choice: choice, decision_by: 'you' })).toThrow('closed')
+    for (const [field, value] of Object.entries(asked))
+      expect(() => update('a', { [field]: value }), field).toThrow('closed')
+    for (const closed_reason of [null, 'run_ended'])
+      expect(() => update('a', { closed_reason })).toThrow('closed')
+    expect(() => update('a', { origin: 'gateway', target_kind: 'none' })).toThrow('closed')
+    expect(sqlite.prepare('SELECT * FROM approvals').get()).toEqual(before)
+    // Hermes can still tell of an answer after its own row was closed.
+    insertRow(sqlite, 'approvals', plain('b', ended))
+    update('b', { decision_choice: 'once', decision_by: 'elsewhere' })
+  })
+
+  test('a stored place is one the code can read', () => {
+    for (const place of [
+      '',
+      'docker',
+      '5',
+      'null',
+      '[]',
+      '{}',
+      PLACE.replace('docker', 'host'),
+      PLACE.replace('"docker"', 'null'),
+      PLACE.replace('false', '0'),
+      PLACE.replace('false', 'null'),
+      PLACE.replace('"/work/example"', 'null'),
+      PLACE.replace('"/work/example"', '5'),
+    ])
+      expect(takes(score('a', { place })), place).toBe(false)
+    expect(takes(score('a', { place: PLACE.replace('docker', 'local') }))).toBe(true)
   })
 })

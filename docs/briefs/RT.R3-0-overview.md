@@ -2,6 +2,7 @@
 
 **Goal (PLAN RT.R3):** a Score agent runs commands in Docker, works with files, reads the web, uses outside MCP tools and Score's own, asks through the one approval ledger, works in rooms and can lead.
 **Read first:** `docs/design/RT-runtime.md` 2.3, 3, 5.3, 5.4, 7, 8, 12, 13; AGENTS.md; CLAUDE.md; DECISIONS 189-196; `RT.R2-0-overview.md`. "13 #n" is a row of the design's section 13; "row n" is a row of `docs/invariants/v2-runtime.md`.
+**Two types that are easy to mix up:** `AskedCall` (`runtimes/score/tools/types.ts`) is what the gate is asked about, with run, step and request id; `ToolCall` (`runtimes/score/types.ts`) is what a provider's reply holds.
 **One gate:** no tool runs without an `Allowed` (task 1), and only the gate (task 7) makes one. A brief that seems to need another way in is wrong: stop and say so.
 
 ## Tasks
@@ -36,7 +37,7 @@ A path appears once. `docs/CODEMAP.md`, the two ledgers and the counts in `scrip
 
 | File (under `apps/server/src/` unless it says more) | Task |
 |---|---|
-| `packages/contract/src/{types,agent-profiles,http}.ts`, `docs/API-CONTRACT.md`, migrations | 1 |
+| `packages/contract/src/{types,agent-profiles,http}.ts`, `docs/API-CONTRACT.md`, migrations (but the one of 13) | 1 |
 | `hermes/pattern-keys.ts` (moved), `hermes/index.ts`, `hermes/approvals.ts`, `domain/team-rules.ts`, `THIRD_PARTY_NOTICES.md` | 3 |
 | `domain/approval-{store,writes,outbox,runs}.ts`, `http/approvals.ts`, `http/rules.ts`, `domain/room-delete.ts`, `domain/orchestration/prune.ts` | 7 |
 | `runtimes/score/providers/*`, `runtimes/score/{context,prompt}.ts` | 8 |
@@ -46,13 +47,13 @@ A path appears once. `docs/CODEMAP.md`, the two ledgers and the counts in `scrip
 | `domain/key-readers.ts`, `runtimes/confine/args.ts` | 14 |
 | `start-server*.ts`, `app*.ts`, `domain/score-agents/store.ts`, `history-reset.ts`, `docs/SETUP.md` | 15 |
 
-**Close to 450 lines:** `approval-outbox.ts` (410; 7 adds at most 10), `mcp/tools.ts` (406; 10 splits it), `routing-dispatch.ts` (421 before R2-9; 11 only removes), `start-server.ts` (402 before R2-12).
+**Close to 450 lines:** `approval-outbox.ts` (413; 7 adds at most 10), `mcp/tools.ts` (406; 10 splits it), `routing-dispatch.ts` (421 before R2-9; 11 only removes), `start-server.ts` (402 before R2-12).
 
 ## Contradictions and gaps, and what these briefs do
 1. **PLAN has no "Done when" for R3.** Proposed: *in fake mode and once live, a Score lead splits a job, a second Score agent runs a command and edits a file in Docker, a dangerous command waits for a card, "Don't" and a restart leave it not run, and nothing on the way reads a key.* The owner may change it.
 2. **The delivery call carries no digest** (`approval-outbox.ts`, `deliverDecision`), although 7.1 says the engine compares it. The engine reads the row by id and compares there.
 3. **`durableTx` and `ingest`:** decisions are written through `ingest.submit`, which isn't durable at a power cut. Step 4 of 7.1 (the start) is one `durableTx`; syncing the log there also makes every earlier commit durable, the decision included. So only that one is needed.
-4. **An expired or closed row has no choice,** so the trigger of 0118 alone would let one be decided later. The gate also needs status `approved` and an open run. Task 1 tests the pair.
+4. **An expired or closed row has no choice,** so the first trigger of 0118 let one be decided later, and a late answer even made it read `approved`. Now the trigger refuses a first choice on a closed row, and the outbox calls such an answer `not_pending`. The gate still needs status `approved`, no `closed_reason` and an open run.
 5. **"Once" is used once:** the design has no rule for it. `score_tool_runs.approval_id` is unique for single approvals (0119).
 6. **`insertApproval` redacts and cuts silently** and offers "always" by default. The gate checks first and passes its own choices; task 7 makes a cut impossible for this origin.
 7. **`http/rules.ts` asks Hermes about every agent.** Task 7 stores first and pushes only to Hermes agents.

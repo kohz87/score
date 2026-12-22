@@ -9,6 +9,7 @@ export type SandboxProgram =
 export interface SandboxRequest {
   requestId: string
   runId: string
+  agentId: string
   place: Place
   program: SandboxProgram
   timeoutMs: number

@@ -292,6 +292,13 @@ test('an unknown approval says so', async () => {
   await screen.findByText('This approval is no longer available.')
 })
 
+test('an approval this tab is too old to read says how to see it', async () => {
+  older = [{ ...base, id: 'old1', origin: 'later' as Approval['origin'] }]
+  renderCard('old1')
+  await screen.findByText('This approval can’t be shown here. Reload to see it.')
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+})
+
 test('an approval outside the list is read by id and follows approval.updated', async () => {
   older = [{ ...base, id: 'old1', title: 'May I delete the cache?' }]
   renderCard('old1')

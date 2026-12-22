@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, expect, test } from 'vitest'
+import type { ToolResult } from '../src/runtimes/score/tools/types.ts'
 import { insertRow, takesRow, type Row } from './db-helpers.ts'
 import { migrated, NOW, storeRun } from './engines/engines-helpers.ts'
 
@@ -20,6 +21,8 @@ const approval = (id: string): Row => ({
   request_id: `run:1:${id}`,
   command_digest: 'a'.repeat(64),
   expires_at: NOW,
+  place: '{"kind":"docker","network":false,"folder":"/work/example"}',
+  grant_text: 'This command, in this chat',
   surface: 'score',
   command: 'ls',
   description: 'List files',
@@ -88,6 +91,13 @@ test('a start has an end exactly when its state says so', () => {
         takes('score_tool_runs', started(1, { state, ended_at })),
         `${state} ${ended_at}`,
       ).toBe(state !== 'stopped' && (state === 'started') === (ended_at === null))
+})
+
+test('every way a tool can end has a state the table takes', () => {
+  // A `Record`, so a way that is added or renamed doesn't compile until it is listed here.
+  const ends: Record<ToolResult['state'], true> = { ok: true, error: true, unknown: true }
+  for (const state of Object.keys(ends))
+    expect(takes('score_tool_runs', started(1, { state, ended_at: NOW })), state).toBe(true)
 })
 
 test('a session has at most one live grant for a key, for an approval that exists', () => {
