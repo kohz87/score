@@ -109,7 +109,7 @@ export async function openInfoSection(scope: Page | Locator, title: string | Reg
 export async function showInfo(page: Page) {
   const panel = page.getByRole('complementary', { name: 'Side panel' })
   await expect(page.locator('.bold-room-head').first()).toBeVisible()
-  if (page.viewportSize()!.width <= 900 && !(await panel.isVisible()))
+  if (!(await panel.isVisible()))
     await page.getByRole('button', { name: 'Results', exact: true }).click()
   await panel.getByRole('tab', { name: 'Info' }).click()
   return panel

@@ -93,3 +93,13 @@ test('a key the handler uses is prevented; one it leaves alone is not', () => {
   expect(onKey).toHaveBeenLastCalledWith('a', false)
   expect(other.defaultPrevented).toBe(false)
 })
+
+test('a key held with Alt, Ctrl or Meta is the browser’s, not the separator’s', () => {
+  const { separator, onKey } = setup({ onKey: () => true })
+  for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+    const event = createEvent.keyDown(separator, { key: 'ArrowLeft', ...held })
+    fireEvent(separator, event)
+    expect(event.defaultPrevented).toBe(false)
+  }
+  expect(onKey).not.toHaveBeenCalled()
+})

@@ -50,6 +50,8 @@ export function PanelResizer({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // Alt+Left is the browser's Back, and the other two have meanings of their own.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     if (onKey(event.key, event.shiftKey)) event.preventDefault()
   }
 

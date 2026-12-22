@@ -37,6 +37,8 @@ export function PanelTabs({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    // Alt+Left is the browser's Back, and the other two have meanings of their own.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const last = tabs.length - 1
     switch (event.key) {
       case 'ArrowLeft':

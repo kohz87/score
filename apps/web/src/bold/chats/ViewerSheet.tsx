@@ -12,9 +12,17 @@ import { viewerClosedSearch } from './files-model.ts'
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/** Where focus goes without a row to return to: the panel's current tab, or with the panel out of sight its button. */
+function focusWithoutRow(): HTMLElement | null {
+  const tab = document.querySelector<HTMLElement>('#bold-side-panel [role="tab"][tabindex="0"]')
+  return tab && !tab.closest('[hidden]')
+    ? tab
+    : document.querySelector<HTMLElement>('.bold-room-panel-toggle')
+}
+
 /**
  * The viewer sheet (3.25.0): the Workbench viewer (a file or draft, its comments, screens and the approval bar on an
- * agent's screen) as a wide sheet over the conversation column; a phone's is full screen. Escape and the close button
+ * agent's screen) as a wide sheet over the conversation column, or full screen (`phone`) where the side panel is a sheet itself. Escape and the close button
  * return focus to the row that opened it. Everything inside is the Workbench itself, so its protected surfaces stay.
  */
 export function ViewerSheet({
@@ -26,7 +34,7 @@ export function ViewerSheet({
   agents: AgentSummary[]
   phone: boolean
   fallbackJob?: JobFace | undefined
-  /** Phone: the cue also closes the Info sheet the viewer was opened from, so the card it goes to isn't covered. */
+  /** Where the panel is a sheet: the cue also closes the Info sheet the viewer was opened from, so the card it goes to isn't covered. */
   onBackToChat?: () => void
 }) {
   const [params, setParams] = useSearchParams()
@@ -37,7 +45,7 @@ export function ViewerSheet({
   const close = () => {
     setParams(viewerClosedSearch(paramsRef.current), { replace: true })
     // The sheet unmounts (and the siblings it made inert are live again) a few frames later: retry until the row has focus.
-    focusOpenedRowSoon(() => document.getElementById('chat-info-files')?.focus())
+    focusOpenedRowSoon(focusWithoutRow)
   }
   // A needs-you card that waits in this chat is under the sheet: the bar says so and takes the person back to it.
   const [needing, setNeeding] = useState(0)
@@ -154,7 +162,7 @@ export function ViewerSheet({
         <button
           ref={closeRef}
           type="button"
-          className="icon-btn sm"
+          className="icon-btn sm bold-viewer-close"
           aria-label="Close the viewer"
           onClick={close}
         >

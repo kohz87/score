@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import {
   clampPanel,
   endsFull,
+  panelFits,
   panelKey,
   panelMax,
   PANEL_DEFAULT,
@@ -17,8 +18,9 @@ const RUNS = { numRuns: 200 }
 
 // Main areas wide enough for the rules to hold: no list, or the list beside it.
 const wideEnough = fc.oneof(
-  fc.record({ main: fc.integer({ min: 825, max: 3000 }), list: fc.constant(0) }),
-  fc.record({ main: fc.integer({ min: 1105, max: 3000 }), list: fc.constant(236) }),
+  fc.record({ main: fc.integer({ min: 946, max: 3000 }), list: fc.constant(0) }),
+  fc.record({ main: fc.integer({ min: 1182, max: 3000 }), list: fc.constant(236) }),
+  fc.record({ main: fc.integer({ min: 1226, max: 3000 }), list: fc.constant(280) }),
 )
 
 const anyWidth = fc.oneof(fc.integer({ min: -2000, max: 4000 }), fc.double())
@@ -69,9 +71,10 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-test('panelMax: the prototype rule and the room floor, in plain numbers', () => {
-  expect(panelMax(1440, 236)).toBe(878)
-  expect(panelMax(1440, 0)).toBe(1020)
+test('panelMax: what the list and a 640px chat column leave, in plain numbers', () => {
+  expect(ROOM_MIN).toBe(640)
+  expect(panelMax(1440, 236)).toBe(558)
+  expect(panelMax(1440, 0)).toBe(794)
   // A small main area still allows the minimum width.
   expect(panelMax(400, 236)).toBe(PANEL_MIN)
 })
@@ -91,6 +94,26 @@ test('property: clampPanel stays within the minimum and the maximum and leaves t
       expect(clamped).toBeLessThanOrEqual(panelMax(main, list))
       expect(main - list - RESIZER - clamped).toBeGreaterThanOrEqual(ROOM_MIN)
     }),
+    RUNS,
+  )
+})
+
+test('property: the panel fits exactly when its minimum leaves the room its own', () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 0, max: 3000 }),
+      fc.integer({ min: 0, max: 400 }),
+      anyWidth,
+      (main, list, width) => {
+        const fits = panelFits(main, list)
+        expect(fits).toBe(main - list - RESIZER - PANEL_MIN >= ROOM_MIN)
+        // Beside the chat is drawn only when it fits: then no width can push the column under its minimum.
+        if (fits)
+          expect(main - list - RESIZER - clampPanel(width, main, list)).toBeGreaterThanOrEqual(
+            ROOM_MIN,
+          )
+      },
+    ),
     RUNS,
   )
 })
@@ -127,7 +150,7 @@ test('panelKey: arrows move by 16px (64px with Shift), Home and End go to the en
   expect(panelKey('ArrowLeft', true, 460, 1440, 236)).toBe(524)
   expect(panelKey('ArrowRight', true, 460, 1440, 236)).toBe(396)
   expect(panelKey('Home', false, 460, 1440, 236)).toBe(PANEL_MIN)
-  expect(panelKey('End', false, 460, 1440, 236)).toBe(878)
+  expect(panelKey('End', false, 460, 1440, 236)).toBe(558)
   expect(panelKey('Enter', false, 700, 1440, 236)).toBe(PANEL_DEFAULT)
   expect(panelKey('Tab', false, 460, 1440, 236)).toBeNull()
 })
@@ -140,6 +163,20 @@ test('endsFull: the same address never ends full screen', () => {
     }),
     RUNS,
   )
+})
+
+test('endsFull: the same address asked for again, and a bare one newly gone to, end it', () => {
+  fc.assert(
+    fc.property(pairs, fc.boolean(), (params, pushed) => {
+      const a = address('/b', params)
+      expect(endsFull({ ...a, key: 'k1' }, { ...a, key: 'k2' }, pushed)).toBe(true)
+      expect(endsFull({ ...a, key: 'k1' }, { ...a, key: 'k1' }, pushed)).toBe(false)
+      if (a.search) expect(endsFull(a, address('/b', []), true)).toBe(true)
+    }),
+    RUNS,
+  )
+  // An edit of the address in place (a link's `?jobs=1` taken off once read) is no such request.
+  expect(endsFull(address('/b', [['jobs', '1']]), address('/b', []))).toBe(false)
 })
 
 test('endsFull: a change of path or of a chat parameter always ends it', () => {

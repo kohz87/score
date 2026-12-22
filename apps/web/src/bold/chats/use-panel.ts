@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
+import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import type { SideMode } from '../bold-room-types.ts'
 import {
   clampPanel,
   endsFull,
   PANEL_DEFAULT,
+  panelFits,
   panelKey,
   panelMax,
   readPanelWidth,
@@ -19,18 +20,20 @@ const RAIL_WIDTH = 76
 /** The main area and the chat list as they are on screen, so the panel's limits follow the window. */
 function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean) {
   const [size, setSize] = useState({ main: 0, list: 0 })
-  useEffect(() => {
+  // Before the first paint: the widths decide between a panel beside the chat and one over it.
+  useLayoutEffect(() => {
     const grid = gridRef.current
     if (!grid || typeof ResizeObserver !== 'function') return
     const list = noList ? null : grid.querySelector<HTMLElement>('.bold-chat-list')
-    const observer = new ResizeObserver(() =>
+    const measure = () =>
       setSize((current) => {
         const main = grid.clientWidth
         // A list hidden by full screen measures 0: its width from before still counts.
         const width = list?.offsetWidth || current.list
         return current.main === main && current.list === width ? current : { main, list: width }
-      }),
-    )
+      })
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(grid)
     if (list) observer.observe(list)
     return () => observer.disconnect()
@@ -43,26 +46,30 @@ function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean)
 
 /**
  * The side panel's mode, tab and width. The width is kept per device; the mode never is. Full screen ends by itself
- * when the address moves to another conversation or a view that lies over it (panel-model `endsFull`).
+ * when the address moves to another conversation or a view that lies over it (panel-model `endsFull`). The panel is a
+ * sheet over the chat at the narrow widths, and wherever it and a readable chat column don't both fit.
  */
 export function usePanel({
-  sheet,
+  narrow,
   noList,
   gridRef,
   setSheetOpen,
 }: {
-  sheet: boolean
+  /** The window is at a width where the panel is always a sheet. */
+  narrow: boolean
   noList: boolean
   gridRef: RefObject<HTMLDivElement | null>
   setSheetOpen: (open: boolean) => void
 }) {
   const location = useLocation()
+  const pushed = useNavigationType() === 'PUSH'
   const [params] = useSearchParams()
   const [mode, setMode] = useState<PanelMode>('open')
   const [tab, setTab] = useState<SideMode>('results')
   const [wanted, setWanted] = useState(readPanelWidth)
   const { main, list } = useMainSize(gridRef, noList)
   const width = clampPanel(wanted, main, list)
+  const sheet = narrow || !panelFits(main, list)
 
   /** Brings a hidden panel back; full screen stays as it is. */
   const show = useCallback(
@@ -70,9 +77,17 @@ export function usePanel({
     [],
   )
 
+  // Another room or agent starts on its own Results: the tab, and an Elsewhere session with it, belonged to the last one.
+  const workRequest = params.get('work')
+  const chat = `${params.get('with') ?? ''} ${params.get('room') ?? ''}`
+  const [seenChat, setSeenChat] = useState(chat)
+  if (chat !== seenChat) {
+    setSeenChat(chat)
+    setTab(workRequest === 'graph' ? 'graph' : 'results')
+  }
+
   // `?work=graph` opens the Graph tab; every other `?work=` (results, or a viewer address) opens Results, where the
   // viewer's rows are, so closing it can give focus back to one.
-  const workRequest = params.get('work')
   const [seenWork, setSeenWork] = useState<string | null>(null)
   if (workRequest !== seenWork) {
     setSeenWork(workRequest)
@@ -83,9 +98,13 @@ export function usePanel({
   }
 
   const [seenAddress, setSeenAddress] = useState(location)
-  if (seenAddress.pathname !== location.pathname || seenAddress.search !== location.search) {
+  if (
+    seenAddress.key !== location.key ||
+    seenAddress.pathname !== location.pathname ||
+    seenAddress.search !== location.search
+  ) {
     setSeenAddress(location)
-    if (mode === 'full' && endsFull(seenAddress, location)) setMode('open')
+    if (mode === 'full' && endsFull(seenAddress, location, pushed)) setMode('open')
   }
   // A viewer already open behind full screen: nothing in the address would change to end it.
   const leaveFull = useCallback(
@@ -147,6 +166,7 @@ export function usePanel({
   )
 
   return {
+    sheet,
     mode,
     setMode,
     show,

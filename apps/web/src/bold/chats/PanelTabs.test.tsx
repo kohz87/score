@@ -87,3 +87,12 @@ test('the sheet has only Close, which is the close ref', () => {
   fireEvent.click(close)
   expect(props.onClose).toHaveBeenCalledTimes(1)
 })
+
+test('an arrow held with Alt, Ctrl or Meta picks no tab and stays the browser’s', () => {
+  const props = setup({ active: 'activity' })
+  const activity = screen.getByRole('tab', { name: /Activity/ })
+  for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }])
+    // fireEvent answers false when the default was prevented.
+    expect(fireEvent.keyDown(activity, { key: 'ArrowLeft', ...held })).toBe(true)
+  expect(props.onPick).not.toHaveBeenCalled()
+})

@@ -80,8 +80,8 @@ const pages: { name: string; path: string; ready: Ready }[] = [
  * close it, so the room underneath is what gets measured. */
 async function closeSheet(page: Page) {
   const toggle = page.getByRole('button', { name: 'Results', exact: true })
-  // Beside the chat (above 900px) the head has no panel button: there is no sheet to close.
-  if (page.viewportSize()!.width > 900) return
+  // Beside the chat the head has no panel button: there is no sheet to close.
+  if (page.viewportSize()!.width > 900 && !(await toggle.isVisible())) return
   if ((await toggle.getAttribute('aria-expanded')) === 'true') await page.keyboard.press('Escape')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 }

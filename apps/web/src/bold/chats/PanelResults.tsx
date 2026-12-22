@@ -28,7 +28,7 @@ export function PanelResults({
 }) {
   return (
     <div
-      className="sidebody bold-chat-info"
+      className="sidebody"
       onClickCapture={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-files-row]')) onOpenRow()
       }}

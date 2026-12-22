@@ -27,7 +27,7 @@ async function dragTo(page: Page, wide: number) {
   await page.mouse.up()
 }
 
-/** A long conversation with one waiting approval near its end. */
+/** A long conversation with one waiting approval near its end, and twelve steps for the Activity count. */
 function messages() {
   return Array.from({ length: 30 }, (_, index) => ({
     id: `m-${index}`,
@@ -38,7 +38,12 @@ function messages() {
     parts:
       index === 27
         ? [{ kind: 'approval', approvalId: 'approval-package' }]
-        : [{ kind: 'text', text: `Update ${index}. ${'More words to take room. '.repeat(5)}` }],
+        : [
+            { kind: 'text', text: `Update ${index}. ${'More words to take room. '.repeat(5)}` },
+            ...(index < 12
+              ? [{ kind: 'tool', tool: 'bash', args: 'pnpm test', result: null, status: 'ok' }]
+              : []),
+          ],
     createdAt: at(index + 1),
     streaming: false,
     refs: [],
@@ -87,7 +92,7 @@ for (const scheme of ['dark', 'light'] as const) {
 
     for (const [wide, list] of [
       [1440, true],
-      [1000, false],
+      [1100, false],
     ] as const) {
       test(`${wide}px: drag, keys and double-click set a width that is kept; full screen covers and ends`, async ({
         page,
@@ -96,24 +101,39 @@ for (const scheme of ['dark', 'light'] as const) {
         await openRoom(page)
         const chats = page.getByRole('complementary', { name: 'Chats', exact: true })
         await expect(chats).toHaveCount(list ? 1 : 0)
-        expect(await width(page)).toBe(460)
+        // The default, or the widest that leaves the chat column its 640px.
+        const most = Number(await separator(page).getAttribute('aria-valuemax'))
+        const usual = Math.min(460, most)
+        expect(await width(page)).toBe(usual)
 
-        await dragTo(page, 400)
-        await expect.poll(() => width(page)).toBe(400)
+        await dragTo(page, 340)
+        await expect.poll(() => width(page)).toBe(340)
         await page.reload()
-        await expect.poll(() => width(page)).toBe(400)
+        await expect.poll(() => width(page)).toBe(340)
         await separator(page).dblclick()
-        await expect.poll(() => width(page)).toBe(460)
+        await expect.poll(() => width(page)).toBe(usual)
         await separator(page).focus()
         await page.keyboard.press('ArrowRight')
-        await expect.poll(() => width(page)).toBe(444)
+        await expect.poll(() => width(page)).toBe(usual - 16)
         await page.keyboard.press('Home')
         await expect.poll(() => width(page)).toBe(300)
+        // The narrowest panel still has each tab on one line.
+        const activity = panel(page).getByRole('tab', { name: 'Activity 12' })
+        expect(
+          await activity.evaluate((tab) => {
+            const words = document.createRange()
+            words.selectNodeContents(tab)
+            const bottoms = [...words.getClientRects()].map((r) => r.bottom)
+            return Math.max(...bottoms) - Math.min(...bottoms)
+          }),
+        ).toBeLessThan(8)
         await page.keyboard.press('End')
-        const most = Number(await separator(page).getAttribute('aria-valuemax'))
         await expect.poll(() => width(page)).toBe(most)
-        // The room never gets narrower than its own minimum.
-        expect((await page.locator('.roomcol').boundingBox())!.width).toBeGreaterThanOrEqual(319)
+        // The room never gets narrower than its own minimum, by key or by drag.
+        const room = async () => (await page.locator('.roomcol').boundingBox())!.width
+        expect(await room()).toBeGreaterThanOrEqual(639.5)
+        await dragTo(page, wide)
+        expect(await room()).toBeGreaterThanOrEqual(639.5)
         await page.keyboard.press('Enter')
 
         const composer = page.getByRole('combobox', { name: /^Message/ })
@@ -155,8 +175,41 @@ for (const scheme of ['dark', 'light'] as const) {
         await expect(page.locator('.roomcol')).toHaveCount(0)
         await rail.getByRole('button', { name: /^Chats/ }).click()
         await expect(page.locator('.roomcol')).toBeVisible()
+
+        // So does Chats itself, though it goes to the address the person is on: the waiting card is there to answer.
+        await expect(page.getByRole('article', { name: /May I install a package/ })).toBeAttached()
+        await full(page).click()
+        await expect(page.locator('.roomcol')).toBeHidden()
+        const address = page.url()
+        await rail.getByRole('button', { name: /^Chats/ }).click()
+        await expect(page.locator('.roomcol')).toBeVisible()
+        expect(page.url()).toBe(address)
+        expect(await card(page)).toEqual(before)
       })
     }
+
+    test('the chat column is never under 640px: without room for both, the panel opens over it', async ({
+      page,
+    }) => {
+      await openRoom(page)
+      for (const wide of [901, 1000, 1181, 1240, 1300, 1440, 2300]) {
+        await page.setViewportSize({ width: wide, height: 800 })
+        const opener = page.getByRole('button', { name: 'Results', exact: true })
+        // One or the other, never neither: the separator beside the chat, or the head's button for the sheet.
+        await expect(separator(page).or(opener)).toHaveCount(1)
+        const room = (await page.locator('.roomcol').boundingBox())!.width
+        expect(room, `${wide}px`).toBeGreaterThanOrEqual(639.5)
+        if (wide <= 1000) await expect(opener).toBeVisible()
+        if (wide >= 1440) await expect(separator(page)).toBeVisible()
+        if (!(await opener.isVisible())) continue
+        await opener.click()
+        await expect(panel(page)).toHaveAttribute('aria-modal', 'true')
+        await expect(page.locator('.roomcol')).toHaveAttribute('inert', '')
+        await page.keyboard.press('Escape')
+        await expect(panel(page)).toBeHidden()
+        await expect(opener).toBeFocused()
+      }
+    })
 
     test('1440px: picking another chat and browser Back end full screen', async ({ page }) => {
       await pair(page)
@@ -226,4 +279,60 @@ test('below 900px full screen becomes the sheet', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
   await expect(page.locator('.roomcol')).toBeVisible()
+})
+
+for (const wide of [800, 1000])
+  test(`${wide}px: a file opens over the Results sheet, and closing it goes back to its row`, async ({
+    page,
+  }) => {
+    await pair(page)
+    await page.setViewportSize({ width: wide, height: 900 })
+    const team = (await (await page.request.get('/api/team-room')).json()) as {
+      jobs: { id: string; title: string }[]
+    }
+    const job = team.jobs.find((item) => item.title === 'Activity feed')!
+    await page.goto(`/b?job=${job.id}`)
+    await page.getByRole('button', { name: 'Results', exact: true }).click()
+    const row = panel(page).locator('[data-files-row="code:api/events.py"]')
+    await row.click()
+    const viewer = page.getByRole('dialog', { name: 'Workbench viewer' })
+    const close = viewer.getByRole('button', { name: 'Close the viewer' })
+    await expect(close).toBeFocused()
+    // Nothing lies over it: a real click lands.
+    await close.click()
+    await expect(viewer).toHaveCount(0)
+    await expect(row).toBeFocused()
+  })
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 1440, height: 900 } })
+
+  test('the separator takes a finger over 44px and covers no control of the chat or the panel', async ({
+    page,
+  }) => {
+    await openRoom(page)
+    await card(page)
+    const box = (await separator(page).boundingBox())!
+    const found = await page.evaluate(
+      ({ x, y }) => {
+        const handle = document.querySelector('.bold-panel-resizer')!
+        const at = (px: number, py: number) => document.elementFromPoint(px, py) === handle
+        const reach = Array.from({ length: 80 }, (_, i) => x - 40 + i).filter((px) => at(px, y))
+        const covered = [
+          ...document.querySelectorAll(
+            '.roomcol :is(a, button, input, textarea, select), #bold-side-panel :is(a, button)',
+          ),
+        ].filter((control) => {
+          const r = control.getBoundingClientRect()
+          if (!r.width || r.top < 0 || r.bottom > innerHeight) return false
+          const middle = r.top + r.height / 2
+          return at(r.left + 1, middle) || at(r.right - 1, middle)
+        })
+        return { reach: reach.length, covered: covered.map((el) => el.outerHTML.slice(0, 120)) }
+      },
+      { x: box.x, y: box.y + box.height / 2 },
+    )
+    expect(found.reach).toBeGreaterThanOrEqual(44)
+    expect(found.covered).toEqual([])
+  })
 })

@@ -1,48 +1,82 @@
-/* 3.25.0: Info's Files and results rows: icon, name, who made it and when. */
+/* The Results tab's files and results: a light card each (the prototype's paper: a result is a light object, in both
+   looks). RT.U1-8 scale, written plain as in chats-panel.css. */
+[data-ui='bold'] .bold-panel-files {
+  --paper: #f4f2ee;
+  --paper-ink: #1d1f24;
+  --paper-sub: #5f646d;
+  --paper-line: #c9ccd3;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  position: relative;
+}
+
+[data-ui='bold'] .bold-panel-files > :is(.bold-files-list, .bold-panel-card) {
+  width: 100%;
+}
+
 [data-ui='bold'] .bold-files-list {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
 }
 
 [data-ui='bold'] .bold-files-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  column-gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
   align-items: center;
-  padding: 6px 8px;
-  border-radius: 12px;
-  color: var(--ink);
+  padding: 16px 24px;
+  border-radius: calc(14px * var(--bold-r, 1));
+  background: var(--paper);
+  color: var(--paper-ink);
   text-decoration: none;
-  font-size: 14px;
 }
 
-[data-ui='bold'] .bold-files-row:hover {
-  background: var(--field);
-}
-
-[data-ui='bold'] .bold-files-icon {
-  grid-row: 1 / span 2;
-  display: inline-flex;
-  color: var(--muted);
+[data-ui='bold'] .bold-files-row:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: 2px;
 }
 
 [data-ui='bold'] .bold-files-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-files-meta {
-  grid-column: 2;
+  grid-row: 2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--paper-sub);
+}
+
+[data-ui='bold'] .bold-files-open {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  padding: 4px 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-files-row:hover .bold-files-open {
+  border-color: var(--paper-ink);
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-files-row {
+    padding: 16px;
+  }
 }
 
 /* The viewer sheet (3.25.0): the Workbench over the conversation column; a phone's is full screen. */

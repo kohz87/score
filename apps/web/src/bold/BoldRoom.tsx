@@ -9,7 +9,7 @@ import { BoldRoomChatColumn } from './BoldRoomChatColumn.tsx'
 import { BoldRoomSidePanel } from './BoldRoomSidePanel.tsx'
 import { PanelResizer } from './chats/PanelResizer.tsx'
 import type { PanelTab } from './chats/PanelTabs.tsx'
-import { PANEL_MIN } from './chats/panel-model.ts'
+import { PANEL_MIN, type PanelMode } from './chats/panel-model.ts'
 import { usePanel } from './chats/use-panel.ts'
 import { forgetBroughtOutsideSessions } from './room/BoldElsewhere.tsx'
 import { roomJobsQuery } from './room/room-queries.ts'
@@ -27,17 +27,17 @@ import { isEveryoneRoom } from './room/room-model.ts'
 export function BoldRoom() {
   const agentsState = useStreamQuery(agentsQuery)
   const agents = agentsState.data ?? []
-  // Three widths (bold-shell-model): the phone's job-at-a-time layout, the side panel as a sheet, and no chat list.
+  // Three widths (bold-shell-model): the phone's job-at-a-time layout, the side panel always a sheet, and no chat list.
   const phone = useMediaQuery(PHONE)
-  const sheet = useMediaQuery(SHEET)
+  const narrow = useMediaQuery(SHEET)
   const noList = useMediaQuery(NO_LIST)
   const { sheetOpen, setSheetOpen } = useOutletContext<BoldSheetState>()
   const location = useLocation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const gridRef = useRef<HTMLDivElement>(null)
-  const panel = usePanel({ sheet, noList, gridRef, setSheetOpen })
-  const { tab, setTab, show } = panel
+  const panel = usePanel({ narrow, noList, gridRef, setSheetOpen })
+  const { sheet, tab, setTab, show } = panel
   const chatLists = useChatLists()
   const [elsewhere, setElsewhere] = useState<OutsideSession | null>(null)
   const [deletedNotice, setDeletedNotice] = useState<string | null>(null)
@@ -209,8 +209,22 @@ export function BoldRoom() {
     panel: headPanel,
   }
 
+  // Hiding the panel leaves focus on the way back to it. An open viewer keeps the head inert, so then it takes the focus.
+  const setMode = (next: PanelMode) => {
+    panel.setMode(next)
+    if (next !== 'hidden') return
+    focusSoon(() =>
+      viewerOpen
+        ? gridRef.current?.querySelector<HTMLElement>('.bold-viewer-close')
+        : phoneOpenRef.current,
+    )
+  }
+
   return (
-    <div ref={gridRef} className={`roomgrid bold-chats${panel.full ? ' bold-panel-full' : ''}`}>
+    <div
+      ref={gridRef}
+      className={`roomgrid bold-chats${panel.full ? ' bold-panel-full' : ''}${sheet ? ' bold-panel-over' : ''}`}
+    >
       {!noList && (
         <ChatList
           lists={chatLists}
@@ -230,6 +244,7 @@ export function BoldRoom() {
         agents={agents}
         agentsPending={agentsState.status === 'pending'}
         phone={phone}
+        sheet={sheet}
         covered={sheet && sheetOpen}
         hidden={panel.full}
         head={head}
@@ -277,10 +292,7 @@ export function BoldRoom() {
         topicsLanding={topicsLanding}
         elsewhere={elsewhere}
         onPick={(next: PanelTab) => setTab(next)}
-        onMode={(next) => {
-          panel.setMode(next)
-          if (next === 'hidden') focusSoon(() => phoneOpenRef.current)
-        }}
+        onMode={setMode}
         onOpenRow={panel.leaveFull}
         onCloseSheet={closeSheet}
         onNavigate={() => setSheetOpen(false)}

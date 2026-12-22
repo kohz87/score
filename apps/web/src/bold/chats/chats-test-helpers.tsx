@@ -87,6 +87,8 @@ beforeEach(() => {
   chatsState.width = 1440
   chatsState.archived = false
   window.localStorage.clear()
+  // Room for the list, the chat column and the panel side by side; jsdom's own 1024px has not.
+  vi.stubGlobal('innerWidth', 1440)
   vi.stubGlobal(
     'matchMedia',
     (query: string) =>

@@ -190,7 +190,7 @@ for (const size of sizes) {
 
 // Asking for the phone's side sheet at a desktop width used to set the flag that makes the rail inert, with no sheet to
 // close: every rail item, Settings included, stopped answering until a reload.
-for (const width of [1440, 1000] as const) {
+for (const width of [1440, 1100] as const) {
   test.describe(`room at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } })
 
@@ -214,8 +214,8 @@ for (const width of [1440, 1000] as const) {
   })
 }
 
-// 601–860px: the rail is drawn and the room still uses its phone layout.
-for (const width of [601, 700, 860] as const) {
+// The rail is drawn and the side panel is a sheet: 601–860px, and 1000px, where a 640px chat column leaves it no room.
+for (const width of [601, 700, 860, 1000] as const) {
   test.describe(`room at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } })
 

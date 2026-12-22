@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 /** The sections the person can fold in Info (3.27.1), by kind; a direct chat's Workspace is the same kind as a group's. */
 export type InfoSectionKind =
   | 'members'
   | 'workspace'
   | 'topic'
-  | 'files'
   | 'topics'
   | 'open-jobs'
   | 'agent'
@@ -20,7 +19,6 @@ const DEFAULT_OPEN: Record<InfoSectionKind, boolean> = {
   members: false,
   workspace: false,
   topic: true,
-  files: true,
   topics: false,
   'open-jobs': true,
   agent: false,
@@ -55,7 +53,7 @@ function saveOpen(kind: InfoSectionKind, open: boolean): void {
  * One foldable Info section: the heading is the toggle (aria-expanded / aria-controls) and shows a short summary while
  * folded. `needsYou` is a decision inside: the section opens by itself when one arrives, and while folded again by the
  * person the heading carries a protected badge, so a fold never hides a decision (AGENTS.md design rules).
- * `forceOpen` changes (a `?jobs=1` / `?work=results` landing) also open it.
+ * `forceOpen` changes (a `?jobs=1` landing) also open it.
  */
 export function InfoSection({
   kind,
@@ -65,7 +63,6 @@ export function InfoSection({
   needsYou = false,
   opensWhen = false,
   forceOpen = 0,
-  headingRef,
   testId,
   className,
   children,
@@ -80,7 +77,6 @@ export function InfoSection({
   opensWhen?: boolean
   /** A counter: each increase opens the section and (the caller scrolls) lands on it. */
   forceOpen?: number
-  headingRef?: Ref<HTMLHeadingElement>
   testId?: string
   className?: string
   children: ReactNode
@@ -118,7 +114,7 @@ export function InfoSection({
       data-testid={testId}
       data-open={open ? 'true' : 'false'}
     >
-      <h2 id={headingId} ref={headingRef} className="bold-chat-kicker bold-info-head" tabIndex={-1}>
+      <h2 id={headingId} className="bold-chat-kicker bold-info-head" tabIndex={-1}>
         <button
           type="button"
           className="bold-info-toggle"

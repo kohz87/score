@@ -22,7 +22,7 @@ export function ActivityTab({ messages, agents, older }: ActivityTabProps) {
   return (
     <div className="sidebody bold-activity">
       <section className="bold-panel-card" aria-label="Activity">
-        <h3 className="bold-activity-title">Every step in this chat</h3>
+        <h3>Every step in this chat</h3>
         {rows.length === 0 ? (
           <p className="bold-activity-empty">No steps yet.</p>
         ) : (

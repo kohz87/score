@@ -205,7 +205,8 @@ const barLines = (page: Page) =>
     }
   })
 
-for (const width of [1000, 1200, 1440]) {
+// 1040 and 1440: the panel is beside the chat (at 1040 the column has its least, 640px); at the others it is a sheet.
+for (const width of [1000, 1040, 1200, 1440]) {
   test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
     page,
   }) => {
@@ -241,7 +242,8 @@ for (const width of [1000, 1200, 1440]) {
     await expect(bar.getByText('/compress')).toBeVisible()
     await expect(bar.getByRole('button', { name: 'Subagents: up to 4' })).toBeVisible()
     await expect(bar.locator('.bold-effort-choice')).toBeVisible()
-    await expect(page.locator('.bold-sidecol')).toBeVisible()
+    const beside = width === 1040 || width === 1440
+    await expect(page.locator('.bold-sidecol')).toBeVisible({ visible: beside })
     await expect.poll(async () => (await barLines(page)).spread).toBeLessThanOrEqual(3)
     expect((await barLines(page)).over).toBeLessThanOrEqual(1)
     // Who it goes to is still there to read.
