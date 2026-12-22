@@ -67,11 +67,11 @@ test('with one team room the share menu shows no team choice', async () => {
   expect(within(menu).queryByRole('combobox')).toBeNull()
 })
 
-test('with two team rooms the share menu says "Share to a team" and lists the chosen team’s jobs', async () => {
+test('with two team rooms the share menu says "Share to a room" and lists the chosen team’s jobs', async () => {
   const posts = stub([newer, older], twoTeams)
   renderDirect()
   fireEvent.click((await screen.findAllByRole('button', { name: /^Share message from/ })).at(-1)!)
-  const menu = await screen.findByRole('dialog', { name: 'Share to a team' })
+  const menu = await screen.findByRole('dialog', { name: 'Share to a room' })
   await within(menu).findByRole('button', { name: /Release notes 2\.4/ })
   fireEvent.change(within(menu).getByRole('combobox'), { target: { value: 'room-docs' } })
   fireEvent.click(await within(menu).findByRole('button', { name: /Docs sweep/ }))

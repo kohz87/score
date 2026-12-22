@@ -84,7 +84,7 @@ test('add a coding agent, give it work in a room, stop one turn, see it in Usage
       await card.getByRole('button', { name: 'Save' }).click()
       await expect(async () => {
         await page.reload()
-        await expect(page.getByRole('region', { name: 'Model' })).toContainText('retired-model-1')
+        await expect(page.getByRole('region', { name: 'Runs on' })).toContainText('retired-model-1')
       }).toPass({ timeout: 15_000 })
 
       // The team room, an @mention, a streamed reply with tool cards.

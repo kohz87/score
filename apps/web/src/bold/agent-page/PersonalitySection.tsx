@@ -3,7 +3,7 @@ import type { AgentDetail } from '@score/contract'
 import { AgentFiles } from '../../routes/team/AgentFiles.tsx'
 import type { AgentFileName } from '../../routes/team/file-queries.ts'
 
-/** Personality (mock-up 26): one section, its heading and the two files as toggles on one row. SOUL.md / AGENTS.md. */
+/** Persona (mock-up 26, RT.U1-7): one section, its heading and the two texts, Persona and Instructions, on one row. */
 export function PersonalitySection({ agent }: { agent: AgentDetail }) {
   const [file, setFile] = useState<AgentFileName>('SOUL.md')
   return (

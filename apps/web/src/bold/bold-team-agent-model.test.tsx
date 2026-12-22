@@ -74,7 +74,7 @@ function withJobs(options: { routines?: typeof jobs; pin?: number; chats?: objec
 }
 
 async function startChange(model: string) {
-  const section = await screen.findByRole('region', { name: 'Model' })
+  const section = await screen.findByRole('region', { name: 'Runs on' })
   fireEvent.click(within(section).getByRole('button', { name: 'Change the model' }))
   const form = within(section).getByRole('form', { name: 'Change model' })
   fireEvent.change(within(form).getByRole('combobox'), { target: { value: model } })
@@ -99,24 +99,24 @@ test('the Model row says chats may set their own with /model, counts the jobs th
     ],
   })
   open('/b/agents/builder')
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   expect(await within(model).findByText(/unless it sets its own with \/model/)).toBeDefined()
-  expect(await within(model).findByText(/2 repeating jobs follow it/)).toBeDefined()
+  expect(await within(model).findByText(/2 scheduled jobs follow it/)).toBeDefined()
   fireEvent.click(await within(model).findByRole('button', { name: 'Set differently in 1 chat' }))
   const card = await screen.findByLabelText('Chats that override model')
   expect(within(card).getByText('deep')).toBeDefined()
   expect(within(card).getByRole('link', { name: 'Ship it' })).toBeDefined()
 })
 
-test('the Work line names the repeating jobs and opens them in Tasks; their models are set there', async () => {
+test('the Work line names the scheduled jobs and opens them in Workflows; their models are set there', async () => {
   withJobs()
   open('/b/agents/builder')
   const work = await screen.findByRole('region', { name: 'Work' })
   expect(
     await within(work).findByText('Morning summary · Dependency check · Weekly report'),
   ).toBeDefined()
-  expect(within(work).getByRole('link', { name: 'Open in Tasks' }).getAttribute('href')).toBe(
-    '/b/tasks/repeating?agent=builder',
+  expect(within(work).getByRole('link', { name: 'Open schedules' }).getAttribute('href')).toBe(
+    '/b/workflows/scheduled?agent=builder',
   )
   // The card with its per-job model lines left the agent page (decision 183): Tasks › Repeating shows them.
   expect(within(work).queryByRole('button', { name: 'Manage repeating jobs' })).toBeNull()

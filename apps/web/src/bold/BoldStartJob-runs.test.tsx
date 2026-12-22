@@ -187,7 +187,7 @@ test('3.23.0: a run asked for in a direct chat is refused in the checklist', asy
   )
   openWith({ roomId: 'direct-1' })
   const dialog = await startDialog()
-  expect(await within(dialog).findByText('Runs start in a group chat.')).toBeDefined()
+  expect(await within(dialog).findByText('Runs start in a room.')).toBeDefined()
   expect(
     within(dialog).getByRole('button', { name: 'Start the job' }).hasAttribute('disabled'),
   ).toBe(true)

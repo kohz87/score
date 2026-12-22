@@ -29,18 +29,18 @@ export function subagentsRequestFor({
 }: {
   on: boolean
   at: number
-  total: number
+  /** Null: the person set none, so none is sent. */
+  total: number | null
   ceiling: Pick<AgentSubagents, 'control' | 'maxConcurrent'> | undefined
 }): JobSubagentsRequest | undefined {
   if (!on) return { enabled: false }
   if (!ceiling) return undefined
   if (ceiling.control === 'none') return { enabled: false }
-  // Claude Code decides how many run at once, so the job's own count is the only figure it has.
-  if (ceiling.control === 'on_off') return { enabled: true, maxConcurrent: null, maxTotal: total }
   return {
     enabled: true,
-    maxConcurrent: Math.min(at, ceiling.maxConcurrent),
-    maxTotal: total,
+    // Claude Code decides how many run at once, so the job's own count is the only figure it has.
+    maxConcurrent: ceiling.control === 'on_off' ? null : Math.min(at, ceiling.maxConcurrent),
+    ...(total === null ? {} : { maxTotal: total }),
   }
 }
 
@@ -70,9 +70,10 @@ export function deriveSubagentChoice({
     at ?? subagentDefaultAt(ceiling),
     ceiling?.maxConcurrent ?? SUBAGENT_LIMITS.maxConcurrent,
   )
-  const totalNumber = Number(total)
+  const totalNumber = total.trim() === '' ? null : Number(total)
   const totalValid =
-    Number.isInteger(totalNumber) && totalNumber >= 1 && totalNumber <= SUBAGENT_LIMITS.maxTotal
+    totalNumber === null ||
+    (Number.isInteger(totalNumber) && totalNumber >= 1 && totalNumber <= SUBAGENT_LIMITS.maxTotal)
   const counted = startsNow && on && ceiling?.control !== 'none'
   const problem = loading
     ? 'Still reading the lead’s subagent settings.'

@@ -27,11 +27,13 @@ test('Personality card: role line and rendered instructions; Edit opens the edit
   expect(screen.getByRole('heading', { name: 'Style' })).toBeDefined()
   expect(screen.getByText('brief').tagName).toBe('STRONG')
   fireEvent.click(screen.getByRole('button', { name: 'Edit personality' }))
-  const text = screen.getByLabelText('Personality and instructions') as HTMLTextAreaElement
+  const text = screen.getByRole('textbox', {
+    name: 'Personality and instructions',
+  }) as HTMLTextAreaElement
   expect(text.value).toContain('Be **brief**.')
   fireEvent.change(text, { target: { value: 'changed' } })
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(screen.queryByLabelText('Personality and instructions')).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Personality and instructions' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Style' })).toBeDefined()
 })
 
@@ -47,7 +49,7 @@ test('Personality editor: Save sends the role, the text and the etag it started 
   const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
   // Nothing changed yet.
   expect(save.disabled).toBe(true)
-  fireEvent.change(screen.getByLabelText('Personality and instructions'), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Personality and instructions' }), {
     target: { value: 'Be bold.' },
   })
   fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Lead builder' } })
@@ -93,7 +95,7 @@ test('Personality editor: a stale save says so in plain words, and Overwrite wit
   const changed = vi.fn()
   renderPersonality(changed)
   fireEvent.click(screen.getByRole('button', { name: 'Edit personality' }))
-  fireEvent.change(screen.getByLabelText('Personality and instructions'), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Personality and instructions' }), {
     target: { value: 'Mine.' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -129,7 +131,7 @@ async function renderOverviewWithRefresh() {
     </QueryClientProvider>,
   )
   fireEvent.click(await screen.findByRole('button', { name: 'Edit personality' }))
-  fireEvent.change(screen.getByLabelText('Personality and instructions'), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Personality and instructions' }), {
     target: { value: 'My unsaved draft.' },
   })
   // Someone else saves newer instructions, then this page's coding-agent query refreshes.
@@ -140,15 +142,16 @@ async function renderOverviewWithRefresh() {
 
 test('K3 X6: a refresh of the coding-agent query keeps the personality draft and offers the conflict choices', async () => {
   await renderOverviewWithRefresh()
-  const field = (await screen.findByLabelText(
-    'Personality and instructions',
-  )) as HTMLTextAreaElement
+  const field = (await screen.findByRole('textbox', {
+    name: 'Personality and instructions',
+  })) as HTMLTextAreaElement
   expect(field.value).toBe('My unsaved draft.')
   expect(await screen.findByText('These instructions changed while you were editing')).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Reload theirs' }))
-  expect((screen.getByLabelText('Personality and instructions') as HTMLTextAreaElement).value).toBe(
-    'Their newer text.',
-  )
+  expect(
+    (screen.getByRole('textbox', { name: 'Personality and instructions' }) as HTMLTextAreaElement)
+      .value,
+  ).toBe('Their newer text.')
   expect(screen.queryByText('These instructions changed while you were editing')).toBeNull()
 })
 

@@ -86,7 +86,7 @@ export function ChatInfo({
   if (!room)
     return (
       <div className="sidebody bold-chat-info">
-        <p className="bold-chat-note">Open a group chat to see who is in it.</p>
+        <p className="bold-chat-note">Open a room to see who is in it.</p>
       </div>
     )
   const workspace = room.workspaceId

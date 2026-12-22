@@ -59,9 +59,9 @@ test('the section menu lists the sections, ends with Remove, and jumps to each o
   const links = within(menu)
     .getAllByRole('link')
     .map((link) => link.textContent)
-  expect(links).toEqual(['Personality', 'Model', 'Safety', 'Tools', 'Memory and skills', 'Work'])
+  expect(links).toEqual(['Persona', 'Runs on', 'Safety', 'Tools', 'Memory and skills', 'Work'])
   expect(within(menu).getByRole('button', { name: 'Remove builder' })).toBeDefined()
-  expect(within(menu).getByRole('link', { name: 'Personality' }).getAttribute('aria-current')).toBe(
+  expect(within(menu).getByRole('link', { name: 'Persona' }).getAttribute('aria-current')).toBe(
     'true',
   )
   scroll.mockClear()
@@ -69,7 +69,7 @@ test('the section menu lists the sections, ends with Remove, and jumps to each o
   expect(within(menu).getByRole('link', { name: 'Safety' }).getAttribute('aria-current')).toBe(
     'true',
   )
-  expect(within(menu).getByRole('link', { name: 'Personality' }).getAttribute('aria-current')).toBe(
+  expect(within(menu).getByRole('link', { name: 'Persona' }).getAttribute('aria-current')).toBe(
     null,
   )
   expect(scroll).toHaveBeenCalledTimes(1)
@@ -113,7 +113,7 @@ test('the ⋯ menu also offers Remove, and Escape closes it', async () => {
 test('the Model section has a summary row for each setting, and each button opens that row’s form in place', async () => {
   withModelReads()
   open('/b/agents/builder')
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   expect(await within(model).findByText('fast, deep', { exact: false })).toBeDefined()
   expect(within(model).getByText(/Falls back to demo\/safe/)).toBeDefined()
   expect(within(model).getByText(/Speech to text: Automatic/)).toBeDefined()
@@ -183,7 +183,7 @@ test('the Model row for fallbacks names the chain by model, as the form does', a
       : base(input, init),
   )
   open('/b/agents/builder')
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   expect(await within(model).findByText('Falls back to solar-mini4:free, then safe')).toBeDefined()
   expect(within(model).getByRole('button', { name: 'Edit fallback models' })).toBeDefined()
 })
@@ -204,7 +204,7 @@ test('a row whose Hermes settings could not be read says so instead of opening a
       : base(input, init),
   )
   open('/b/agents/builder')
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   fireEvent.click(within(model).getByRole('button', { name: 'Change default effort' }))
   const form = document.getElementById('agent-model-effort-form')!
   expect(await within(form).findByRole('alert')).toBeDefined()
@@ -257,14 +257,21 @@ test('Plugins is a summary with Manage plugins', async () => {
   expect(await within(tools).findByText('No plugins installed.')).toBeDefined()
 })
 
-test('a coding agent gets the same menu without memory and skills, and one Remove', async () => {
+test('a coding agent gets the same menu, one line for the memory and skills it lacks, and one Remove', async () => {
   open('/b/agents/coder')
   const menu = await screen.findByRole('navigation', { name: 'Sections' })
   expect(
     within(menu)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Personality', 'Model', 'Safety', 'Tools', 'Work'])
+  ).toEqual([
+    'Personality and instructions',
+    'Runs on',
+    'Safety',
+    'Tools',
+    'Memory and skills',
+    'Work',
+  ])
   expect(within(menu).getByRole('button', { name: 'Remove coder' })).toBeDefined()
   // The old Danger zone card is gone: one remove flow.
   expect(screen.queryByRole('heading', { name: 'Danger zone' })).toBeNull()
@@ -272,7 +279,11 @@ test('a coding agent gets the same menu without memory and skills, and one Remov
   expect(screen.getByRole('heading', { name: 'Access' })).toBeDefined()
   for (const id of ['personality', 'model', 'safety', 'section-tools', 'work'])
     expect(document.getElementById(`agent-${id}`)).not.toBeNull()
-  expect(document.getElementById('agent-memory-skills')).toBeNull()
+  const memory = document.getElementById('agent-memory-skills')!
+  expect(
+    within(memory).getByText('Codex agents don’t have memory or skills in Score.'),
+  ).toBeDefined()
+  expect(memory.querySelector('button, a, input, select, textarea')).toBeNull()
 })
 
 test('on a phone the section menu is a row of 44px chips that scrolls sideways inside itself', () => {

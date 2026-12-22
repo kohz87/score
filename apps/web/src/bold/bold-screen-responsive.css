@@ -7,6 +7,11 @@
     align-items: flex-start;
   }
 
+  /* The way back, the "/" and the look share one centre line; only the title may grow downward. */
+  [data-ui='bold'] .bold-screen-head > :is(.link, .bold-screen-slash, .agent-glyph) {
+    align-self: center;
+  }
+
   [data-ui='bold'] .bold-screen-actions {
     width: 100%;
     margin-left: 0;

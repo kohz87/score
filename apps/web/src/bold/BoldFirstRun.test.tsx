@@ -417,14 +417,14 @@ test('unmatched recipe roles stay empty and name the step the person must fill',
   const lead = (await screen.findByRole('combobox', { name: /Who leads/ })) as HTMLSelectElement
   await waitFor(() => expect(lead.disabled).toBe(false))
   expect(
-    await screen.findAllByText('You pick the agent for build it in the recipe editor'),
+    await screen.findAllByText('You pick the agent for build it in the workflow editor'),
   ).toHaveLength(1)
-  expect(screen.getByText('You pick the agent for review it in the recipe editor')).toBeDefined()
+  expect(screen.getByText('You pick the agent for review it in the workflow editor')).toBeDefined()
   expect(
-    screen.getByText('You pick the agent for review the draft in the recipe editor'),
+    screen.getByText('You pick the agent for review the draft in the workflow editor'),
   ).toBeDefined()
   expect(
-    screen.getByText('You pick the agent for draw the image in the recipe editor'),
+    screen.getByText('You pick the agent for draw the image in the workflow editor'),
   ).toBeDefined()
-  expect(screen.queryByText('You pick the agent for research in the recipe editor')).toBeNull()
+  expect(screen.queryByText('You pick the agent for research in the workflow editor')).toBeNull()
 })

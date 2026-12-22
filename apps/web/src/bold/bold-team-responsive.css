@@ -33,13 +33,18 @@
     font-size: 19px;
   }
 
-  [data-ui='bold'] .bold-agentcard-state {
+  [data-ui='bold'] .bold-agentcard-tags {
     grid-column: 2;
     grid-row: 2;
-    font-size: 0.87em;
   }
 
-  [data-ui='bold'] .bold-agentcard-engine,
+  /* One line for each agent: its state. The rest is one tap away on its page. */
+  [data-ui='bold'] .bold-agentcard-state {
+    padding: 0;
+    background: none;
+  }
+
+  [data-ui='bold'] :is(.bold-agentcard-engine, .bold-agentcard-model, .bold-agentcard-figures),
   [data-ui='bold'] .bold-glimpse {
     display: none;
   }

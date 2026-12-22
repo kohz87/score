@@ -24,7 +24,9 @@ export function BoldScreenHeader({
         <Link className="link" to="/b">
           Team room
         </Link>
-        <span className="muted">/</span>
+        <span className="muted bold-screen-slash" aria-hidden>
+          /
+        </span>
         <AgentGlyph agent={agent} size="lg" decorative mood={agentMood(agent)} />
         <div className="bold-screen-title">
           <h1 id="bold-screen-title">{agentDisplayName(agent)}’s screen</h1>

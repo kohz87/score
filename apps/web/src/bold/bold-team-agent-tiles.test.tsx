@@ -92,20 +92,21 @@ test('Work: Recent runs lists the last two runs in one line each, and All runs o
   expect(document.getElementById('agent-history')).not.toBeNull()
 })
 
-test('Personality is one section: its heading and both file toggles on one row, with no card inside', async () => {
+test('Persona is one section: its heading and both text toggles on one row, with no card inside', async () => {
   open('/b/agents/builder')
-  const heading = await screen.findByRole('heading', { name: 'Personality', level: 2 })
+  const heading = await screen.findByRole('heading', { name: 'Persona', level: 2 })
   const row = heading.parentElement!
   expect(row.classList.contains('bold-agent-files-head')).toBe(true)
-  const toggles = within(row).getByRole('group', { name: 'File to edit' })
-  const soul = within(toggles).getByRole('button', { name: 'Who it is · SOUL.md' })
+  const toggles = within(row).getByRole('group', { name: 'Text to edit' })
+  const soul = within(toggles).getByRole('button', { name: 'Persona' })
   expect(soul.getAttribute('aria-pressed')).toBe('true')
-  fireEvent.click(within(toggles).getByRole('button', { name: 'Operating rules · AGENTS.md' }))
+  fireEvent.click(within(toggles).getByRole('button', { name: 'Instructions' }))
   expect(
-    within(toggles)
-      .getByRole('button', { name: 'Operating rules · AGENTS.md' })
-      .getAttribute('aria-pressed'),
+    within(toggles).getByRole('button', { name: 'Instructions' }).getAttribute('aria-pressed'),
   ).toBe('true')
+  expect(screen.getByText('AGENTS.md').parentElement!.textContent).toBe(
+    'How it works and what it reports · AGENTS.md',
+  )
   expect(document.querySelector('#agent-personality .card')).toBeNull()
   expect(document.querySelector('#agent-personality .team-card')).toBeNull()
 })
@@ -116,7 +117,7 @@ test('a link to a summary’s card (#agent-channels) opens that card in place', 
   expect(document.getElementById('agent-channels')).not.toBeNull()
 })
 
-test('on a phone the Personality toggles scroll sideways inside their row and never wrap a label', () => {
+test('on a phone the Persona toggles scroll sideways inside their row and never wrap a label', () => {
   const toggles = agentPageCss.slice(
     agentPageCss.indexOf('.bold-agent-files-toggles {'),
     agentPageCss.indexOf('}', agentPageCss.indexOf('.bold-agent-files-toggles {')),

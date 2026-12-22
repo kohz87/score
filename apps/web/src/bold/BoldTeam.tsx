@@ -7,7 +7,9 @@ import { StreamContext, useStreamQuery } from '../data/query-client.ts'
 import { useMediaQuery } from '../data/use-media.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { useNow, useTeamPause } from '../data/team-pause.ts'
+import { useWeekReport } from '../routes/reports/reports-queries.ts'
 import { useWatchOverview } from '../routes/watch/watch-queries.ts'
+import { agentFigures, type AgentFigure } from './agent-figures.ts'
 import {
   agentDisplayName,
   agentMood,
@@ -17,6 +19,7 @@ import {
 } from './bold-agents.ts'
 import { pairingProblem } from './bold-errors.ts'
 import { BoldAddAgent } from './BoldAddAgent.tsx'
+import { allTasksQuery } from './room/task-queries.ts'
 import { SubagentSetupCard } from './SubagentSetupCard.tsx'
 import './bold-team.css'
 
@@ -70,9 +73,11 @@ function ScreenGlimpse({
 function AgentCard({
   agent,
   watch,
+  figures,
 }: {
   agent: AgentSummary
   watch: WatchOverviewItem | undefined
+  figures: AgentFigure[]
 }) {
   const working = agent.status === 'working' && watch?.live === true
   return (
@@ -91,10 +96,23 @@ function AgentCard({
         <Link to={`/b/agents/${encodeURIComponent(agent.id)}`}>{agentDisplayName(agent)}</Link>
         <span className="small muted">{agent.role || 'No role set'}</span>
       </div>
-      <span className="bold-agentcard-state" style={{ color: stateColor(agent) }}>
-        {stateLine(agent)}
-      </span>
-      <span className="bold-agentcard-engine small muted">{engineLine(agent)}</span>
+      <div className="bold-agentcard-tags">
+        <span className="bold-agentcard-state" style={{ color: stateColor(agent) }}>
+          {stateLine(agent)}
+        </span>
+        <span className="bold-agentcard-engine">{engineLine(agent)}</span>
+      </div>
+      {agent.model && <span className="bold-agentcard-model">{agent.model.label}</span>}
+      {figures.length > 0 && (
+        <dl className="bold-agentcard-figures">
+          {figures.map((figure) => (
+            <div key={figure.label}>
+              <dt>{figure.label}</dt>
+              <dd>{figure.value.toLocaleString('en-GB')}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="bold-agentcard-actions">
         {canTalkTo(agent) && (
           <Link className="btn sm primary" to={`/b?with=${encodeURIComponent(agent.id)}`}>
@@ -115,6 +133,8 @@ export function BoldTeam() {
   const agents = useStreamQuery(agentsQuery)
   const context = useContext(StreamContext)
   const watch = useWatchOverview()
+  const tasks = useStreamQuery(allTasksQuery)
+  const week = useWeekReport()
   const now = useNow()
   const pause = useTeamPause()
   const visible = agents.data?.filter((agent) => agent.lifecycle?.state !== 'removed') ?? []
@@ -153,7 +173,12 @@ export function BoldTeam() {
     body = (
       <div className="grid4 bold-team-grid">
         {visible.map((agent) => (
-          <AgentCard key={agent.id} agent={agent} watch={watchByAgent.get(agent.id)} />
+          <AgentCard
+            key={agent.id}
+            agent={agent}
+            watch={watchByAgent.get(agent.id)}
+            figures={agentFigures(agent, tasks.data?.tasks, week.data?.byAgent)}
+          />
         ))}
       </div>
     )

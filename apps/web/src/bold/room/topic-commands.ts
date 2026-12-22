@@ -61,8 +61,8 @@ export const TOPIC_COMMANDS: SlashCommand[] = [
   { name: 'remove', usage: '/remove @agent', description: 'Take someone out of this chat' },
   {
     name: 'run',
-    usage: '/run [recipe]',
-    description: 'Start a run in this chat (lead decides, or a saved recipe by name)',
+    usage: '/run [workflow]',
+    description: 'Start a run in this chat (lead decides, or a saved workflow by name)',
   },
   {
     name: 'workspace',
@@ -318,7 +318,7 @@ export async function runTopicCommand(
       })
     } else if (name === 'run') {
       // A direct chat holds no run: runs belong to a group chat (a team or a chat of several agents).
-      if (room.kind === 'direct') throw new Error('Runs start in a group chat.')
+      if (room.kind === 'direct') throw new Error('Runs start in a room.')
       if (!ctx.startRun) throw new Error('Start a job isn’t available here.')
       const recipeName = args.trim()
       const options: StartJobOptions = { roomId: room.id, ...(recipeName ? { recipeName } : {}) }

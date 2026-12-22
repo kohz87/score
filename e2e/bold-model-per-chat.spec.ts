@@ -121,7 +121,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
   const made = (await routine.json()) as { id: string }
   try {
     await page.goto('/b/agents/builder')
-    const model = page.getByRole('region', { name: 'Model' })
+    const model = page.getByRole('region', { name: 'Runs on' })
     await expect(model.getByText(/unless it sets its own with \/model/)).toBeVisible()
     await model.getByRole('button', { name: 'Change the model' }).click()
     const form = model.getByRole('form', { name: 'Change model' })

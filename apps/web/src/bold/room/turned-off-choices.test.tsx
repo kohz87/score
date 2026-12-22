@@ -59,7 +59,7 @@ const stub = () =>
 const offered = (role: string) =>
   screen.queryAllByRole(role as 'checkbox').map((item) => item.getAttribute('value'))
 
-test('New team doesn’t offer it', async () => {
+test('New room doesn’t offer it', async () => {
   stub()
   renderInRoom(<NewTeamDialog onClose={vi.fn()} onCreated={vi.fn()} />)
   await waitFor(() => expect(offered('checkbox')).toEqual(agents.map((agent) => agent.id)))

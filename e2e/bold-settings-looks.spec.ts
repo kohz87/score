@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { pair } from './pair.ts'
 
 // Every bold Settings section in both looks: classic sections embedded in the bold shell (Rules, Notifications,
@@ -20,8 +20,8 @@ const sections = [
 type Offender = { text: string; tag: string; ratio: number }
 
 /** Every visible text-bearing element of the section: its text colour against what is really behind it. */
-async function offenders(page: Page): Promise<Offender[]> {
-  return page.locator('.setmain').evaluate((root) => {
+async function offenders(main: Locator): Promise<Offender[]> {
+  return main.evaluate((root) => {
     const parse = (value: string) => (value.match(/[\d.]+/g) ?? []).map(Number)
     const channel = (v: number) => {
       const c = v / 255
@@ -92,7 +92,8 @@ for (const { look, device } of cases) {
         await page.addInitScript((value) => localStorage.setItem('score.theme', value), look)
         await page.goto(`/b/settings/${section}`)
         await expect(page.locator('[data-ui="bold"]')).toHaveAttribute('data-look', look)
-        const main = page.locator('.setmain')
+        // Usage is the Reports page since RT.U1-6; the old address leads there.
+        const main = page.locator(section === 'usage' ? '.bold-reports' : '.setmain')
         await expect(main.locator('h2, h3').first()).toBeVisible({ timeout: 20_000 })
         await expect(page.getByText(/^Loading/)).toHaveCount(0, { timeout: 20_000 })
         // The section's own content, not just its heading, before anything is measured.
@@ -101,7 +102,7 @@ for (const { look, device } of cases) {
           .toBeGreaterThan(150)
         await page.evaluate(() => document.fonts.ready)
         await page.waitForTimeout(800)
-        expect(await offenders(page)).toEqual([])
+        expect(await offenders(main)).toEqual([])
         if (section === 'rules' && look === device)
           await expect(main).toHaveScreenshot(`settings-rules-${look}-${device}.png`, {
             animations: 'disabled',

@@ -62,7 +62,7 @@ for (const viewport of sizes) {
       })
       const info = await openTopicInfo(page, /Activity feed plan/, true)
       await expect(info).toContainText('Activity feed plan')
-      const card = page.getByRole('region', { name: 'Recipe run' })
+      const card = page.getByRole('region', { name: 'Workflow run' })
       await expect(card).toContainText('Orchestration')
       await expect(card).toContainText('Activity feed plan')
       await expect(card).toContainText('2 of 4 steps done')

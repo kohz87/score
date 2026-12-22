@@ -19,6 +19,9 @@ import { AgentEditPanel } from './agent-page/AgentEditPanel.tsx'
 import { AgentHeader } from './agent-page/AgentHeader.tsx'
 import { AgentSectionMenu } from './agent-page/AgentSectionMenu.tsx'
 import { hashTarget, scrollToTarget } from './agent-page/agent-sections.ts'
+import { agentCan } from './agent-page/engine-sections.ts'
+import { personaWords } from './agent-page/persona-model.ts'
+import { ScoreSections } from './agent-page/ScoreSections.tsx'
 import { CodingSections } from './agent-page/CodingSections.tsx'
 import { MemorySection } from './agent-page/MemorySection.tsx'
 import { ModelSection } from './agent-page/ModelSection.tsx'
@@ -109,6 +112,8 @@ function AgentProfile({ agentId }: { agentId: string }) {
         : detail.data.model,
   }
   const coding = Boolean(agent.runtime && agent.runtime !== 'hermes')
+  // Its profile is Score's own: neither Hermes' operations nor the coding agents' routes know it.
+  const own = agentCan(agent, 'ownProviders')
   const turnedOff = turnedOffIds.has(agent.id)
   const paused = agent.status === 'paused'
   // The server can commit a pause and still answer with an error. While that error shows, the button repeats the
@@ -176,6 +181,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
           agentId={agent.id}
           name={agentDisplayName(agent)}
           coding={coding}
+          own={own}
           onClose={() => {
             setRemoving(false)
             window.setTimeout(() => document.getElementById('agent-remove-open')?.focus(), 0)
@@ -199,7 +205,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
 
       <div className="bold-agent-body">
         <AgentSectionMenu
-          coding={coding}
+          personaLabel={personaWords(agent).title}
           turnedOff={turnedOff}
           name={agentDisplayName(agent)}
           canRemove={canRemove}
@@ -207,7 +213,14 @@ function AgentProfile({ agentId }: { agentId: string }) {
           onRemove={openRemove}
         />
         <div className="bold-agent-sections">
-          {coding ? (
+          {own ? (
+            <ScoreSections
+              agent={agent}
+              files={files}
+              onCloseFiles={closeFiles}
+              initialOpen={target?.open}
+            />
+          ) : coding ? (
             <CodingSections
               agent={agent}
               files={files}

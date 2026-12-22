@@ -13,11 +13,12 @@ import {
 } from './file-queries.ts'
 import { newId } from '../../data/ids.ts'
 
-// The page's Personality section (mock-up 26): one heading, and the two files as toggles on the same row.
+// The page's Persona section (mock-up 26, RT.U1-7): one heading, and the two texts as toggles on the same row. The line
+// under them says what the text is for and which file holds it.
 const labels = {
-  'SOUL.md': { toggle: 'Who it is' },
-  'AGENTS.md': { toggle: 'Operating rules' },
-} satisfies Record<AgentFileName, { toggle: string }>
+  'SOUL.md': { toggle: 'Persona', hint: 'Who it is and how it talks' },
+  'AGENTS.md': { toggle: 'Instructions', hint: 'How it works and what it reports' },
+} satisfies Record<AgentFileName, { toggle: string; hint: string }>
 
 function DiffView({ diff, label }: { diff: string; label: string }) {
   if (!diff) return <p className="team-muted-strong">No changes.</p>
@@ -69,11 +70,11 @@ export function AgentFiles({
   return (
     <div className="bold-agent-files">
       <div className="bold-agent-files-head">
-        <h2 id="team-files-heading">Personality</h2>
+        <h2 id="team-files-heading">Persona</h2>
         <div
           className="team-segment bold-agent-files-toggles"
           role="group"
-          aria-label="File to edit"
+          aria-label="Text to edit"
         >
           {(['SOUL.md', 'AGENTS.md'] as const).map((name) => (
             <button
@@ -82,12 +83,15 @@ export function AgentFiles({
               aria-pressed={file === name}
               onClick={() => onFile(name)}
             >
-              {labels[name].toggle} · {name}
+              {labels[name].toggle}
               {dirty(name) && ' (unsaved)'}
             </button>
           ))}
         </div>
       </div>
+      <p className="small muted bold-agent-files-hint">
+        {labels[file].hint} · <code>{file}</code>
+      </p>
       <FileEditor
         key={file}
         agentId={agent.id}

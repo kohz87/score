@@ -250,7 +250,7 @@ test.describe('the seeded fake team', () => {
   })
 })
 
-// A second team room changes what the app offers (the switcher, "Starts jobs in", "Share to a team"), so these run after
+// A second team room changes what the app offers (the switcher, "Starts jobs in", "Share to a room"), so these run after
 // every picture of the one-team app.
 test.describe('with a second team', () => {
   test.beforeEach(async ({ page }) => {
@@ -277,7 +277,7 @@ test.describe('with a second team', () => {
     await openBold(page, `/b?room=${team.id}`)
     await expect(page.locator('.roomtitle')).toContainText('Docs crew')
     await page.locator('.roomtitle').click()
-    await expect(page.getByRole('option', { name: /New team…/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /New room…/ })).toBeVisible()
     await shot(page, 'team-switcher')
   })
 
@@ -285,8 +285,8 @@ test.describe('with a second team', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openBold(page)
     await page.locator('.roomtitle').click()
-    await page.getByRole('option', { name: /New team…/ }).click()
-    const dialog = page.getByRole('dialog', { name: 'New team' })
+    await page.getByRole('option', { name: /New room…/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'New room' })
     await expect(dialog).toBeVisible()
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Design crew')
     await dialog.getByRole('checkbox', { name: 'designer' }).check()

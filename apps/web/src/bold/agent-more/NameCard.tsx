@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { AgentDetail } from '@score/contract'
+import { agentCan } from '../agent-page/engine-sections.ts'
 import { Fail, MoreCard, problem } from './MoreCard.tsx'
 import { useSaveAgentDetails } from './agent-more-queries.ts'
 
 export function NameCard({ agent }: { agent: AgentDetail }) {
   const [name, setName] = useState(agent.name)
   const [role, setRole] = useState(agent.role)
-  const save = useSaveAgentDetails(agent.id)
+  const save = useSaveAgentDetails(agent)
   return (
     <MoreCard id="agent-details" title="Name and role">
       <form
@@ -37,7 +38,7 @@ export function NameCard({ agent }: { agent: AgentDetail }) {
           id={`role-${agent.id}`}
           className="field"
           required
-          maxLength={2000}
+          maxLength={agentCan(agent, 'ownProviders') ? 200 : 2000}
           value={role}
           onChange={(event) => {
             setRole(event.target.value)

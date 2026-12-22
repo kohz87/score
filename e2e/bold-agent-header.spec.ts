@@ -28,6 +28,14 @@ for (const size of [
 ]) {
   test(`the agent page header's text lines up at ${size.name}`, async ({ page }) => {
     await pair(page)
+    // With the terminal offered the ⋯ menu holds a link and a button; the screen's link stands in the head.
+    await page.route('**/api/session/security', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), terminal: true, terminalUnavailable: null },
+      })
+    })
     await page.setViewportSize({ width: size.width, height: size.height })
     await page.goto('/b/agents/builder')
     await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()

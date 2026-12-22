@@ -63,11 +63,11 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
 
   await page.goto('/b/agents/builder#agent-routines')
   await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
-  // The agent page's Work shows the job as Assigned (read-only); Open in Tasks goes to Repeating, where it is managed.
+  // The agent page's Work shows the job as Assigned (read-only); Open schedules goes to Workflows › Scheduled, where it is managed.
   const assigned = page.locator('.bold-assigned-tile')
   await expect(assigned).toContainText('Build check')
-  await expect(assigned.getByRole('link', { name: 'Start a repeating job' })).toBeVisible()
-  await assigned.getByRole('link', { name: 'Open in Tasks' }).click()
+  await expect(assigned.getByRole('link', { name: 'New schedule' })).toBeVisible()
+  await assigned.getByRole('link', { name: 'Open schedules' }).click()
   await expect(page).toHaveURL(/\/b\/workflows\/scheduled\?agent=builder/)
   const row = page.getByRole('row', { name: /Build check/ })
   await expect(row).toContainText('Every 2 hours')

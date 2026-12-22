@@ -9,7 +9,7 @@ const cliStates = {
   untested_version: 'Newer than tested',
 } as const
 
-/** The right-hand column of the Personality card: what runs this agent and where. */
+/** The right-hand column of the Personality and instructions card: what runs this agent and where. */
 export function CodingFacts({ coding }: { coding: CodingAgent }) {
   return (
     <dl className="team-facts team-facts-stacked">

@@ -21,7 +21,7 @@ const subagents = (dialog: HTMLElement) =>
 beforeEach(beginStartJobTest)
 afterEach(endStartJobTest)
 
-test('on, up to the lead’s limit, a total of 20: the default is sent with a lead-decides run’s topic', async () => {
+test('on, up to the lead’s limit, no total: the default is sent with a lead-decides run’s topic', async () => {
   open('/b?start=job')
   const dialog = await startDialog()
   expect(
@@ -32,11 +32,13 @@ test('on, up to the lead’s limit, a total of 20: the default is sent with a le
   )
   expect(
     (subagents(dialog).getByLabelText('Total subagents in this job') as HTMLInputElement).value,
-  ).toBe('20')
+  ).toBe('')
   fireEvent.click(await fillLeadJob(dialog))
   await waitFor(() => expect(state.orchestrationBodies).toHaveLength(1))
-  expect(state.orchestrationBodies[0]!.topic).toMatchObject({
-    subagents: { enabled: true, maxConcurrent: 4, maxTotal: 20 },
+  // Decision 197: a job has no limit unless a person sets one.
+  expect(state.orchestrationBodies[0]!.topic).toHaveProperty('subagents', {
+    enabled: true,
+    maxConcurrent: 4,
   })
 })
 
@@ -64,6 +66,20 @@ test('a lower count and a total go into the request', async () => {
   })
 })
 
+test('an emptied total sends none again', async () => {
+  open('/b?start=job')
+  const dialog = await startDialog()
+  const total = subagents(dialog).getByLabelText('Total subagents in this job')
+  expect(total.getAttribute('placeholder')).toBe('No limit')
+  fireEvent.change(total, { target: { value: '7' } })
+  expect(subagents(dialog).getByText('then the job pauses and asks you')).toBeDefined()
+  fireEvent.change(total, { target: { value: ' ' } })
+  expect(subagents(dialog).queryByText('then the job pauses and asks you')).toBeNull()
+  fireEvent.click(await fillLeadJob(dialog))
+  await waitFor(() => expect(state.orchestrationBodies).toHaveLength(1))
+  expect(state.orchestrationBodies[0]!.topic).not.toHaveProperty('subagents.maxTotal')
+})
+
 test('an invalid total blocks Start with the reason', async () => {
   open('/b?start=job')
   const dialog = await startDialog()
@@ -88,8 +104,9 @@ test('Claude Code (on_off): Off and On only, and On sends no count', async () =>
   fireEvent.click(subagents(dialog).getByRole('radio', { name: 'On' }))
   fireEvent.click(await fillLeadJob(dialog))
   await waitFor(() => expect(state.orchestrationBodies).toHaveLength(1))
-  expect(state.orchestrationBodies[0]!.topic).toMatchObject({
-    subagents: { enabled: true, maxConcurrent: null, maxTotal: 20 },
+  expect(state.orchestrationBodies[0]!.topic).toHaveProperty('subagents', {
+    enabled: true,
+    maxConcurrent: null,
   })
 })
 
@@ -126,9 +143,7 @@ test('a plain job sends its subagents in the room call', async () => {
   await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false))
   fireEvent.click(start)
   await waitFor(() => expect(state.roomJobPosts).toHaveLength(1))
-  expect(state.roomJobPosts[0]).toMatchObject({
-    subagents: { enabled: true, maxConcurrent: 4, maxTotal: 20 },
-  })
+  expect(state.roomJobPosts[0]).toHaveProperty('subagents', { enabled: true, maxConcurrent: 4 })
 })
 
 test('a saved recipe run sends its subagents in its topic', async () => {
@@ -141,8 +156,9 @@ test('a saved recipe run sends its subagents in its topic', async () => {
   await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false))
   fireEvent.click(start)
   await waitFor(() => expect(state.workflowRunBodies).toHaveLength(1))
-  expect(state.workflowRunBodies[0]).toMatchObject({
-    topic: { subagents: { enabled: true, maxConcurrent: 4, maxTotal: 20 } },
+  expect(state.workflowRunBodies[0]).toHaveProperty('topic.subagents', {
+    enabled: true,
+    maxConcurrent: 4,
   })
 })
 

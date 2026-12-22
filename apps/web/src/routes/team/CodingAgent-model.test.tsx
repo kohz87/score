@@ -53,7 +53,7 @@ test('the Model card offers Effort: Claude Code lists five levels, Codex the cho
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    const model = await screen.findByRole('region', { name: 'Model' })
+    const model = await screen.findByRole('region', { name: 'Runs on' })
     expect(model.textContent).toContain('Effort: high')
     fireEvent.click(within(model).getByRole('button', { name: 'Change model' }))
     const select = (await within(model).findByRole('combobox', {
@@ -105,7 +105,7 @@ test('Codex: choosing a model that does not list the current effort resets it to
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   fireEvent.click(within(model).getByRole('button', { name: 'Change model' }))
   const effort = (await within(model).findByRole('combobox', {
     name: 'Effort',
@@ -152,7 +152,7 @@ test('3.14.1: a Claude Code agent picks its own advisor: only stronger models, o
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   expect(model.textContent).toContain('Advisor: Off')
   fireEvent.click(within(model).getByRole('button', { name: 'Change model' }))
   const advisor = (await within(model).findByRole('combobox', {
@@ -175,6 +175,6 @@ test('3.14.1: a Claude Code agent picks its own advisor: only stronger models, o
   expect(patches[0]).toMatchObject({ advisorModel: 'opus' })
   // The card remounts with the saved agent.
   await waitFor(() =>
-    expect(screen.getByRole('region', { name: 'Model' }).textContent).toContain('Advisor: Opus'),
+    expect(screen.getByRole('region', { name: 'Runs on' }).textContent).toContain('Advisor: Opus'),
   )
 })

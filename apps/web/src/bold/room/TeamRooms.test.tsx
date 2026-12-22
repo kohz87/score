@@ -71,7 +71,7 @@ function title(current: Room, onSelectRoom: (room: Room) => void = () => undefin
   )
 }
 
-test('the switcher lists the first team room, then the teams, then New team…', async () => {
+test('the switcher lists the first team room, then the teams, then New room…', async () => {
   stub([everyone, chosen])
   title(everyone)
   await openOtherRooms()
@@ -80,7 +80,7 @@ test('the switcher lists the first team room, then the teams, then New team…',
   const names = within(list)
     .getAllByRole('option')
     .map((option) => option.querySelector('b')?.textContent)
-  expect(names.slice(0, 3)).toEqual(['Team room', 'Review crew', 'New team…'])
+  expect(names.slice(0, 3)).toEqual(['Team room', 'Review crew', 'New room…'])
   expect(within(list).getAllByText('Review crew')).toHaveLength(1)
 })
 
@@ -93,15 +93,15 @@ test('choosing a team selects that room', async () => {
   expect(onSelectRoom).toHaveBeenCalledWith(expect.objectContaining({ id: 'team-2' }))
 })
 
-test('New team… makes a team from the checked agents and a lead among them, then opens it', async () => {
+test('New room… makes a team from the checked agents and a lead among them, then opens it', async () => {
   const calls = stub([everyone])
   const onSelectRoom = vi.fn()
   title(everyone, onSelectRoom)
   await openOtherRooms()
-  fireEvent.click(await screen.findByRole('option', { name: /New team…/ }))
-  const dialog = await screen.findByRole('dialog', { name: 'New team' })
+  fireEvent.click(await screen.findByRole('option', { name: /New room…/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'New room' })
   expect(dialog.getAttribute('data-protected')).toBe('any')
-  const create = within(dialog).getByRole('button', { name: 'Create team' })
+  const create = within(dialog).getByRole('button', { name: 'Create room' })
   expect(create.hasAttribute('disabled')).toBe(true)
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), {
     target: { value: 'Review crew' },
@@ -127,7 +127,7 @@ test('New team… makes a team from the checked agents and a lead among them, th
   })
 })
 
-test('New team shows the server’s refusal inline and stays open', async () => {
+test('New room shows the server’s refusal inline and stays open', async () => {
   vi.stubGlobal(
     'fetch',
     mockFetch((url, init) => {
@@ -140,7 +140,7 @@ test('New team shows the server’s refusal inline and stays open', async () => 
   )
   const onCreated = vi.fn()
   renderInRoom(<NewTeamDialog onClose={() => undefined} onCreated={onCreated} />)
-  const dialog = await screen.findByRole('dialog', { name: 'New team' })
+  const dialog = await screen.findByRole('dialog', { name: 'New room' })
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), {
     target: { value: 'Review crew' },
   })
@@ -149,7 +149,7 @@ test('New team shows the server’s refusal inline and stays open', async () => 
   fireEvent.change(within(dialog).getByRole('combobox', { name: 'Lead' }), {
     target: { value: 'lead' },
   })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Create team' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create room' }))
   expect((await within(dialog).findByRole('alert')).textContent).toContain('already has that name')
   expect(onCreated).not.toHaveBeenCalled()
 })

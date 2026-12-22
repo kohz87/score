@@ -25,7 +25,8 @@
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 var(--s4);
+  padding: var(--s2) var(--s4);
+  line-height: 1.35;
   border: 0;
   border-radius: var(--r-in);
   background: transparent;
@@ -142,6 +143,21 @@
   overflow-wrap: anywhere;
 }
 
+/* A section an engine lacks, and a Score agent's facts: plain words in the section's place. */
+[data-ui='bold'] .bold-agent-gap {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-agent-files-hint {
+  margin: 0 0 var(--s3);
+}
+
 /* Tools (mock-up 26): Can use on the left; Plugins, Reachable on and Score access as one line each on the right. */
 [data-ui='bold'] .bold-agent-tools {
   display: grid;
@@ -201,7 +217,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Personality: the heading and the two file toggles on one row. */
+/* Persona: the heading and the two texts' toggles on one row. */
 [data-ui='bold'] .bold-agent-files-head {
   display: flex;
   align-items: center;

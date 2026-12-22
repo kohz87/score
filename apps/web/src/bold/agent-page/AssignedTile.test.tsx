@@ -38,7 +38,7 @@ test('nothing assigned says so, and counts nothing', async () => {
   expect(screen.getByText('Nothing assigned.')).toBeDefined()
 })
 
-test('repeating jobs and recipe steps are listed by name and counted together', async () => {
+test('scheduled jobs and workflow steps are listed by name and counted together', async () => {
   stub(
     assignedFixture({
       repeating: [
@@ -52,7 +52,7 @@ test('repeating jobs and recipe steps are listed by name and counted together', 
   )
   renderTile()
   expect(await screen.findByRole('heading', { name: 'Assigned', level: 3 })).toBeDefined()
-  expect(screen.getByText('3 repeating jobs')).toBeDefined()
+  expect(screen.getByText('3 scheduled jobs')).toBeDefined()
   expect(
     screen.getByText('Morning summary · Dependency check · Release notes (Draft)'),
   ).toBeDefined()
@@ -73,19 +73,19 @@ test('open tasks count, done ones and other agents’ do not', async () => {
 test.each([
   [0, 0, 'Nothing assigned.'],
   [0, 1, '1 task'],
-  [1, 0, '1 repeating job'],
-  [2, 3, '2 repeating jobs · 3 tasks'],
+  [1, 0, '1 scheduled job'],
+  [2, 3, '2 scheduled jobs · 3 tasks'],
 ])('%i repeating and %i tasks read “%s”', (repeating, tasks, words) => {
   expect(assignedWords({ repeating, tasks })).toBe(words)
 })
 
-test('Open in Tasks and Start a repeating job link into Tasks', async () => {
+test('Open schedules and New schedule link into Workflows › Scheduled', async () => {
   stub(assignedFixture())
   renderTile()
-  const open = await screen.findByRole('link', { name: 'Open in Tasks' })
-  expect(open.getAttribute('href')).toBe('/b/tasks/repeating?agent=builder')
-  expect(screen.getByRole('link', { name: 'Start a repeating job' }).getAttribute('href')).toBe(
-    '/b/tasks/repeating?new=1&agent=builder',
+  const open = await screen.findByRole('link', { name: 'Open schedules' })
+  expect(open.getAttribute('href')).toBe('/b/workflows/scheduled?agent=builder')
+  expect(screen.getByRole('link', { name: 'New schedule' }).getAttribute('href')).toBe(
+    '/b/workflows/scheduled?new=1&agent=builder',
   )
 })
 
@@ -93,5 +93,5 @@ test('a failed read says it could not load, and does not invent counts', async (
   stub('error')
   renderTile()
   expect(await screen.findByText('Couldn’t load what’s assigned.')).toBeDefined()
-  expect(screen.queryByRole('link', { name: 'Open in Tasks' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open schedules' })).toBeNull()
 })

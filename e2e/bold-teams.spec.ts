@@ -38,16 +38,16 @@ test('make a team, start a job in it, rename and delete it; the first team room 
   })
   expect(refused.ok()).toBe(false)
 
-  // New team…: builder + reviewer, led by reviewer.
+  // New room…: builder + reviewer, led by reviewer.
   await openRoomPicker(page)
-  await page.getByRole('option', { name: /New team…/ }).click()
-  const dialog = page.getByRole('dialog', { name: 'New team' })
+  await page.getByRole('option', { name: /New room…/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New room' })
   await expect(dialog).toHaveAttribute('data-protected', 'any')
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name)
   await dialog.getByRole('checkbox', { name: 'builder' }).check()
   await dialog.getByRole('checkbox', { name: 'reviewer' }).check()
   await dialog.getByRole('combobox', { name: 'Lead' }).selectOption({ label: 'reviewer' })
-  await dialog.getByRole('button', { name: 'Create team' }).click()
+  await dialog.getByRole('button', { name: 'Create room' }).click()
   await expect(dialog).toBeHidden()
   await expect(page).toHaveURL(/\/b\?room=/)
   await expect(page.locator('.roomtitle')).toContainText(name)

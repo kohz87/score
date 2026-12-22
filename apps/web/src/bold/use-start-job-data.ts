@@ -106,7 +106,7 @@ export function useStartJobData(
     chatPick !== null
       ? null
       : askedDirect
-        ? 'Runs start in a group chat.'
+        ? 'Runs start in a room.'
         : askedArchived
           ? 'This chat is archived; unarchive it to start a run here.'
           : askedMissing

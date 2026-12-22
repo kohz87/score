@@ -17,7 +17,7 @@ export async function makeTeam(page: Page, tag: string, members = ['lead', 'buil
 
 /**
  * Keeps the page's team list to the teams a test owns (plus the seeded team room). Other specs add teams to the shared
- * server at any moment, and two or more teams change what the share and hand-off menus show ("Share to a team", a team
+ * server at any moment, and two or more teams change what the share and hand-off menus show ("Share to a room", a team
  * select). Both the list read and the live room.upserted events that would add a team afterwards are filtered; the server
  * and everything else stay real.
  */

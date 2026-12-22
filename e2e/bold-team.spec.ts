@@ -61,7 +61,7 @@ for (const viewport of sizes) {
     await open.click()
     await expect(page).toHaveURL('/b/agents/builder')
     await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Personality', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Persona', level: 2 })).toBeVisible()
     // The Safety tile states where it runs in one line; its full card opens in place.
     const where = page.getByRole('region', { name: 'Where it works' })
     await expect(where.getByText(/This machine, as you · Not separated/)).toBeVisible()
@@ -69,8 +69,7 @@ for (const viewport of sizes) {
       'href',
       '/b?with=builder',
     )
-    await page.getByRole('button', { name: 'More actions' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Look at its screen' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Its screen' })).toHaveAttribute(
       'href',
       '/b/screen/builder',
     )
@@ -102,7 +101,7 @@ for (const viewport of sizes) {
     for (const title of ['Looks', 'Name and role'])
       await expect(page.getByRole('heading', { name: title, level: 3 })).toBeVisible()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
-    // No classic Team editor is left in the sections below Personality.
+    // No classic Team editor is left in the sections below Persona.
     await expect(
       page.locator('#agent-section-tools, #agent-work, #agent-memory-skills').locator('.team-card'),
     ).toHaveCount(0)

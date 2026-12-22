@@ -5,7 +5,7 @@ import { EffortSelect } from '../../components/model-settings/EffortSelect.tsx'
 import { ModelPicker, useCodingModels } from './ModelPicker.tsx'
 import { useCodingPatch } from './coding-agent-queries.ts'
 
-/** The model, large like a Hermes agent's Model card; "Change model" opens the picker right here. */
+/** The model, large like a Hermes agent's Runs on section; "Change model" opens the picker right here. */
 export function CodingModelCard({
   coding,
   onChanged,
@@ -16,7 +16,7 @@ export function CodingModelCard({
   const [editing, setEditing] = useState(false)
   return (
     <section className="team-card" aria-labelledby="coding-model" data-protected="block">
-      <h2 id="coding-model">Model</h2>
+      <h2 id="coding-model">Runs on</h2>
       {editing ? (
         // The drafts live in the editor, so Cancel and a saved change unmount them: nothing stale is kept.
         <ModelEditor coding={coding} onChanged={onChanged} onClose={() => setEditing(false)} />

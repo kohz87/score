@@ -72,6 +72,16 @@ export function customRangeError(from: string, to: string, today = viewerToday()
 const fetchReport = async (spec: ReportSpec, signal?: AbortSignal) =>
   ReportsSchema.parse(await apiFetch(`reports?${specQuery(spec)}${zoneParam()}`, { signal }))
 
+/** The last 7 days once, for figures beside something else: no refresh on events and no other range warmed up. */
+export function useWeekReport() {
+  return useQuery({
+    queryKey: reportsKey({ range: '7d' }),
+    queryFn: ({ signal }) => fetchReport({ range: '7d' }, signal),
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
 export function useReports(spec: ReportSpec) {
   const stream = useStream()
   const queryClient = useQueryClient()

@@ -10,7 +10,7 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
 
 /**
  * The Subagents choice (SA.3, mock-up 24): Off, or up to N at once (the lead's own limit caps it), and the job's total,
- * after which the job pauses and asks. A program Score can't govern says so instead of offering a limit.
+ * after which the job pauses and asks (empty = no limit, decision 197). A program Score can't govern says so instead of offering a limit.
  */
 export function SubagentFields({ view }: { view: StartJobView }) {
   const lead = view.leadAgent?.name ?? 'The lead'
@@ -119,13 +119,16 @@ export function SubagentFields({ view }: { view: StartJobView }) {
             inputMode="numeric"
             aria-label="Total subagents in this job"
             aria-invalid={!view.subagentsTotalValid}
+            placeholder="No limit"
             value={view.subagentsTotal}
             onChange={(event) => {
               view.setSubagentsTotal(event.target.value)
               view.touch()
             }}
           />
-          <span className="small muted">then the job pauses and asks you</span>
+          <span className="small muted">
+            {view.subagentsTotal.trim() ? 'then the job pauses and asks you' : 'unless you set one'}
+          </span>
         </label>
       )}
       {view.subagentsProblem && (

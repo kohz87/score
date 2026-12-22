@@ -166,12 +166,6 @@
   color: var(--ink);
 }
 
-[data-ui='bold'] .bold-recipes-graph .wf-canvas__viewport {
-  max-height: 540px;
-  background: var(--deep);
-  border-radius: var(--r-in);
-}
-
 [data-ui='bold'] .bold-recipes-graph .orch-node--edit {
   cursor: pointer;
 }

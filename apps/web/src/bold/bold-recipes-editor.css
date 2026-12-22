@@ -309,8 +309,7 @@
   padding: 0 var(--s4);
 }
 
-[data-ui='bold'] .bold-rp-aside button.orch-danger,
-[data-ui='bold'] .bold-rp-aside button.wf-danger {
+[data-ui='bold'] .bold-rp-aside button.orch-danger {
   background: transparent;
   color: var(--bad);
   box-shadow: inset 0 0 0 1.5px var(--bad);

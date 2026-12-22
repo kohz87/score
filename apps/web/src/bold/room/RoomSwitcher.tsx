@@ -226,7 +226,7 @@ export function RoomSwitcher({
           >
             <PlusIcon />
             <span className="menu-copy">
-              <b>New team…</b>
+              <b>New room…</b>
               <span className="small muted">Pick the agents and a lead</span>
             </span>
           </button>
