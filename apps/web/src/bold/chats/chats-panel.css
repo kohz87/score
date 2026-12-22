@@ -1,0 +1,343 @@
+/* The room's side panel: the separator that resizes it, its tab row, its cards and the Results and Activity lists.
+   RT.U1-8 scale: every spacing value here is written plain (4, 8, 12, 16, 20, 24) for the lead to swap for the tokens. */
+
+[data-ui='bold'] .bold-panel-resizer {
+  flex: 0 0 6px;
+  width: 6px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--line2);
+}
+
+[data-ui='bold'] .bold-panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 36px;
+  margin: -18px 0 0 -2px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+[data-ui='bold'] .bold-panel-resizer:hover,
+[data-ui='bold'] .bold-panel-resizer.drag,
+[data-ui='bold'] .bold-panel-resizer:focus-visible {
+  background: #7c6cf2;
+  outline: none;
+}
+
+/* A finger needs more than 6px: 44px in all, over the chat column's empty edge and the panel's own side room (20px at
+   least and 24px), where no control sits. */
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-panel-resizer {
+    z-index: 1;
+  }
+
+  [data-ui='bold'] .bold-panel-resizer::before {
+    content: '';
+    position: absolute;
+    inset: 0 -24px 0 -14px;
+  }
+}
+
+/* 64px in all, so its line meets no other: the head beside it has its own height. */
+[data-ui='bold'] .bold-panel-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-panel-tablist {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[data-ui='bold'] .bold-panel-tab {
+  flex: none;
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-panel-tab:hover {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-panel-tab[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-panel-tab:focus-visible,
+[data-ui='bold'] .bold-panel-tool:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .bold-panel-tab-count {
+  margin-left: 4px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+[data-ui='bold'] .bold-panel-tools {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+[data-ui='bold'] .bold-panel-tool {
+  border: 0;
+  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-panel-tool:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* The panel's own ground, edge to edge, and one scrolling body under the tabs. */
+[data-ui='bold'] .roomgrid.bold-chats .side {
+  background: var(--deep);
+}
+
+[data-ui='bold'] .bold-panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .bold-panel-body > .sidebody {
+  padding: 24px;
+  gap: 20px;
+}
+
+/* Full screen keeps a readable measure, in the middle, like the shell's own pages. */
+[data-ui='bold'] .bold-panel-full .bold-panel-body > .sidebody > * {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+
+[data-ui='bold'] .bold-panel-card {
+  flex: none;
+  box-sizing: border-box;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: calc(14px * var(--bold-r, 1));
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-panel-card.bold-chat-note {
+  margin: 0;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-panel-card h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Quiet buttons: outlines, never a second filled one. */
+[data-ui='bold'] .bold-panel-body .btn.sm:not([data-protected] *, [data-protected]) {
+  min-height: 40px;
+  padding: 0 16px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-panel-body .btn.sm:not([data-protected] *, [data-protected]):hover {
+  background: var(--field);
+}
+
+/* No capitals and no heavy weights in what the tabs borrow from elsewhere (the job's card, its graph's log). */
+[data-ui='bold'] .bold-panel-body :is(.bold-topic-graph-log h3, .bold-thread-eyebrow) {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+}
+
+/* Agents and steps: lines in a card, a hairline between them. */
+[data-ui='bold'] .bold-panel-agents,
+[data-ui='bold'] .bold-activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-panel-agents li,
+[data-ui='bold'] .bold-activity-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-panel-agents li {
+  min-height: 40px;
+  padding: 8px 0;
+}
+
+[data-ui='bold'] .bold-activity-row {
+  padding: 12px 0;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-panel-agents li:last-child,
+[data-ui='bold'] .bold-activity-row:last-child {
+  padding-bottom: 0;
+}
+
+[data-ui='bold'] .bold-panel-agent-name,
+[data-ui='bold'] .bold-activity-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-panel-agent-state {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-panel-agents a {
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-activity-verb {
+  flex: 0 0 66px;
+  font-family: var(--font-m);
+}
+
+[data-ui='bold'] .bold-activity-target {
+  color: var(--muted);
+}
+
+/* A step that worked is quiet; one still running or failed is the one to see. */
+[data-ui='bold'] .bold-activity-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--faint);
+}
+
+[data-ui='bold'] .bold-activity-row.is-running .bold-activity-mark {
+  background: #7c6cf2;
+}
+
+[data-ui='bold'] .bold-activity-row.is-error .bold-activity-mark {
+  background: #d93a4a;
+}
+
+[data-ui='bold'] .bold-activity-empty,
+[data-ui='bold'] .bold-activity-older {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-activity-older {
+  margin-top: 16px;
+}
+
+/* Over the chat: at 900px and below the whole window (bold-responsive.css), wider a sheet at the right with the chat
+   dimmed beside it, wherever the chat column would fall under its 640px (panel-model.ts `panelFits`). */
+@media (min-width: 901px) {
+  [data-ui='bold'] .bold-panel-over > .bold-sidecol.open {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    justify-content: flex-end;
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  [data-ui='bold'] .bold-panel-over > .bold-sidecol > .side {
+    flex: none;
+    width: 560px;
+    max-width: 100%;
+  }
+}
+
+/* Nothing resizes at the widths where the panel is always a sheet. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-panel-resizer {
+    display: none;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats > .bold-sidecol.open {
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats .side {
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-panel-tabs {
+    padding: 8px 16px;
+  }
+
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 12px;
+  }
+
+  [data-ui='bold'] .bold-panel-body > .sidebody,
+  [data-ui='bold'] .bold-panel-card {
+    padding: 16px;
+  }
+}
+
+/* A hidden list, room column or separator is not drawn, whatever its own display says. */
+[data-ui='bold'] .bold-chat-list[hidden],
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol[hidden],
+[data-ui='bold'] .bold-panel-resizer[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  [data-ui='bold'] .bold-panel-tab,
+  [data-ui='bold'] .bold-panel-tool,
+  [data-ui='bold']
+    .bold-panel-body
+    .bold-chat-info
+    .btn.sm:not([data-protected] *, [data-protected]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

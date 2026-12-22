@@ -1,22 +1,50 @@
-/* 3.27.1: every Info section folds. The heading is the toggle; its body keeps the section's own column layout. */
+/* The Info tab: a card for each section. 3.27.1: every section folds; its heading is the toggle, the whole width of the
+   card, and the body keeps the section's own column layout. RT.U1-8 scale, written plain as in chats-panel.css. */
+[data-ui='bold'] .bold-chat-info > section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: calc(14px * var(--bold-r, 1));
+  background: var(--panel);
+}
+
+/* The toggle is 40px high: it takes its room from the card's own. */
+[data-ui='bold'] .bold-chat-info > section:has(> .bold-info-head) {
+  gap: 4px;
+  padding-block: 12px;
+}
+
+[data-ui='bold'] .bold-chat-info > section:has(> .bold-info-body:not([hidden])) {
+  padding-bottom: 20px;
+}
+
 [data-ui='bold'] .bold-chat-info .bold-info-head {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
 }
 
 [data-ui='bold'] .bold-info-toggle {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 2px 0;
+  min-height: 40px;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -27,24 +55,64 @@
   border-radius: 6px;
 }
 
+/* First in the markup, last on screen. */
+[data-ui='bold'] .bold-info-caret {
+  order: 1;
+  margin-left: auto;
+  color: var(--muted);
+}
+
 [data-ui='bold'] .bold-info-summary {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 [data-ui='bold'] .bold-info-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: stretch;
+  gap: 12px;
 }
 
 [data-ui='bold'] .bold-info-body[hidden] {
   display: none;
+}
+
+[data-ui='bold'] .bold-info-body > .btn {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .bold-info-body > :is(p, div, ul) {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-info-body :is(.bold-topic-title, .bold-subagents-info-link) {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-chat-info .bold-chat-knowledge {
+  align-self: flex-start;
+  font-size: 14px;
+  color: var(--ink2);
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .bold-info-body .bold-subagents-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-ui='bold'] .bold-chat-info > section :is(.bold-effort-button, .bold-effort-back) {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 [data-ui='bold'] .bold-info-needs {
@@ -61,27 +129,9 @@
 
 [data-ui='bold'] .bold-chat-info code {
   font-family: var(--font-m);
+  font-size: 13px;
   color: var(--ink2);
-}
-
-/* The Info tab: sections with small-caps headings, members with their role text, topics with a state mark. */
-[data-ui='bold'] .bold-chat-info {
-  gap: 16px;
-}
-
-[data-ui='bold'] .bold-chat-info section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-[data-ui='bold'] .bold-chat-info .bold-chat-kicker {
-  margin: 0;
-  font-size: 13px;
-}
-
-[data-ui='bold'] .bold-chat-info code {
-  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 [data-ui='bold'] .bold-chat-members,
@@ -91,7 +141,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 [data-ui='bold'] .bold-chat-members li {
@@ -139,4 +189,17 @@
 /* The side column can be closed from the header's Chat info button. A plain `hidden` loses to `display: flex`. */
 [data-ui='bold'] .bold-sidecol[hidden] {
   display: none;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-chat-info > section {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  [data-ui='bold'] .bold-info-toggle,
+  [data-ui='bold'] .bold-chat-info > section :is(.bold-effort-button, .bold-effort-back) {
+    min-height: 44px;
+  }
 }

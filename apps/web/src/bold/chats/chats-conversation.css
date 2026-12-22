@@ -133,29 +133,3 @@
 [data-ui='bold'] .bold-context-track {
   display: none;
 }
-
-/* Info | Results as pill tabs (board 18's Info | Graph). */
-[data-ui='bold'] .bold-side-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--panel);
-}
-
-[data-ui='bold'] .bold-side-tabs button {
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-side-tabs button.on {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}

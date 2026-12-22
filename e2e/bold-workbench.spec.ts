@@ -170,7 +170,7 @@ for (const size of sizes) {
       const openInfo = async (path: string) => {
         await page.goto(path)
         await expect(page.locator('[data-ui="bold"]')).toBeVisible()
-        if (phone) await page.getByRole('button', { name: 'Chat info' }).click()
+        if (phone) await page.getByRole('button', { name: 'Results', exact: true }).click()
         const panel = page.getByRole('complementary', { name: 'Side panel' })
         await expect(panel).toBeVisible()
         const files = panel.getByTestId('files-results')

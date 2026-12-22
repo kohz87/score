@@ -37,7 +37,7 @@ export function DirectEffortBlock({ agent, roomId }: { agent: AgentSummary; room
           : `up to ${ceiling.maxConcurrent}`
   return (
     <section className="bold-effort-this-chat" aria-label="This chat">
-      <div className="bold-effort-this-title">THIS CHAT</div>
+      <div className="bold-effort-this-title">This chat</div>
       <div className="bold-effort-row">
         <span>Model</span>
         <span className="bold-effort-row-value">

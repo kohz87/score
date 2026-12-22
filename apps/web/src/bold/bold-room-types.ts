@@ -1,1 +1,3 @@
-export type SideMode = 'info' | 'elsewhere' | 'graph'
+import type { PanelTab } from './chats/PanelTabs.tsx'
+
+export type SideMode = PanelTab | 'elsewhere'

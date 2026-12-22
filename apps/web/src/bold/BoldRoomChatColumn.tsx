@@ -12,7 +12,9 @@ export function BoldRoomChatColumn({
   agents,
   agentsPending,
   phone,
+  sheet,
   covered,
+  hidden,
   head,
   viewerOpen,
   currentJob,
@@ -27,8 +29,12 @@ export function BoldRoomChatColumn({
   agents: AgentSummary[]
   agentsPending: boolean
   phone: boolean
+  /** The side panel is a sheet, at any width: the viewer then opens over it, not under it in the column. */
+  sheet: boolean
   /** The side sheet lies over the conversation. */
   covered: boolean
+  /** Full screen: the column stays mounted, so drafts, half-made decisions and the scroll place survive. */
+  hidden: boolean
   head: HeadSlots
   viewerOpen: boolean
   currentJob: Job | undefined
@@ -38,13 +44,14 @@ export function BoldRoomChatColumn({
   onShowGraph: (jobId: string) => void
   onCloseViewer: () => void
 }) {
-  // The phone viewer sits after the section, not inside it: the section is inert while the side sheet is open (review P1).
+  // Over a sheet the viewer sits after the section, not inside it: the section is inert while the sheet is open (review P1).
   return (
     <>
       <section
         className="roomcol"
         aria-label={directAgent ? `Chat with ${agentDisplayName(directAgent)}` : 'Team room'}
         inert={covered}
+        hidden={hidden}
       >
         {directMode ? (
           directAgent ? (
@@ -83,7 +90,7 @@ export function BoldRoomChatColumn({
           />
         )}
         {viewerOpen &&
-          !phone &&
+          !sheet &&
           (directMode ? (
             directAgent && (
               <DirectViewerSheet agents={agents} agentId={directAgent.id} phone={false} />
@@ -93,7 +100,7 @@ export function BoldRoomChatColumn({
           ))}
       </section>
       {viewerOpen &&
-        phone &&
+        sheet &&
         (directMode ? (
           directAgent && (
             <DirectViewerSheet

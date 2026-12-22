@@ -12,7 +12,7 @@ import {
   versionItems,
   versions,
 } from './bold-room-fixture-data.ts'
-import { openInfoSection } from './bold-chat-helpers.ts'
+import { openInfoSection, showInfo } from './bold-chat-helpers.ts'
 import { pair } from './pair.ts'
 
 type Json = Record<string, unknown>
@@ -326,9 +326,12 @@ export async function openBoldRoomWith(
   return state
 }
 
-/** Opens the chat's Info on its Topics: a desktop's side panel already shows it, a phone's sheet opens from `?jobs=1`. */
+/** Opens the chat's Info on its Topics: the panel's Info tab beside the chat; a phone's sheet opens from `?jobs=1`. */
 export async function openTopicsOnPhone(page: Page) {
-  if ((page.viewportSize()?.width ?? 1440) > 860) return
+  if ((page.viewportSize()?.width ?? 1440) > 860) {
+    await showInfo(page)
+    return
+  }
   // 3.24.0: the All topics screen is gone; an old `?jobs=1` link opens the chat with Info on Past jobs (3.28.0).
   const url = new URL(page.url())
   url.searchParams.set('jobs', '1')
@@ -339,7 +342,7 @@ export async function openTopicsOnPhone(page: Page) {
 /** Makes a topic current: the phone picks it in Info › Topics (the sheet closes), the desktop in its side panel. */
 export async function openBoldJob(page: Page, title: RegExp) {
   const phone = (page.viewportSize()?.width ?? 1440) <= 860
-  if (phone) await openTopicsOnPhone(page)
+  await openTopicsOnPhone(page)
   // 3.28.0: finished jobs are under Past jobs, and a legacy room's active ones under Open jobs (only there). Both start
   // folded; a person opens each by its heading toggle (a `?jobs=1` landing already has Past jobs).
   await openInfoSection(page, 'Past jobs')

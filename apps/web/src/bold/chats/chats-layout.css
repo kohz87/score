@@ -8,8 +8,7 @@
   align-items: stretch;
 }
 
-[data-ui='bold'] .roomgrid.bold-chats > .roomcol,
-[data-ui='bold'] .roomgrid.bold-wide-panel:not(.bold-panel-shut) > .roomcol {
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol {
   flex: 999 1 320px;
   max-width: none;
   min-width: 0;
@@ -17,35 +16,18 @@
 }
 
 @media (min-width: 901px) {
+  /* The width is the person's own (use-panel.ts sets it inline); full screen takes what is left of the row. */
   [data-ui='bold'] .roomgrid.bold-chats > .bold-sidecol {
-    flex: 0 0 300px;
-    width: 300px;
+    flex: 0 0 auto;
   }
 
-  /* The Graph tab is a little wider than Info (420px from 1280px, 340px below) so the run's nodes read. */
-  [data-ui='bold'] .roomgrid.bold-chats.bold-graph-open > .bold-sidecol {
-    flex: 0 0 340px;
-    width: 340px;
-  }
-
-  @media (min-width: 1280px) {
-    [data-ui='bold'] .roomgrid.bold-chats.bold-graph-open > .bold-sidecol {
-      flex: 0 0 420px;
-      width: 420px;
-    }
-  }
-
-  /* The Workbench and Elsewhere widen the panel only while chosen. */
-  [data-ui='bold'] .roomgrid.bold-wide-panel:not(.bold-panel-shut) > .bold-sidecol {
-    flex: 0 0 480px;
-    width: 480px;
+  [data-ui='bold'] .roomgrid.bold-chats.bold-panel-full > .bold-sidecol {
+    flex: 1 1 auto;
   }
 
   [data-ui='bold'] .roomgrid.bold-chats .side {
     border-radius: 0;
     box-shadow: none;
-    background: transparent;
-    border-left: 1px solid var(--line);
     min-height: 0;
   }
 }

@@ -158,25 +158,6 @@
   gap: 0;
 }
 
-/* The panel beside the chat gives way before the column (640px inside its sides) gets narrower, down to 272px. */
-@media (min-width: 901px) {
-  [data-ui='bold'] .roomgrid.bold-chats > .roomcol {
-    min-width: min(calc(640px + 2 * var(--col-x)), calc(100% - 272px));
-  }
-
-  [data-ui='bold'] .roomgrid.bold-chats > .bold-sidecol {
-    flex-shrink: 1;
-    min-width: 0;
-  }
-}
-
-/* From 1181 the list stands beside them too, so its width comes off first: the panel keeps its 272px. */
-@media (min-width: 1181px) {
-  [data-ui='bold'] .roomgrid.bold-chats > .roomcol {
-    min-width: min(calc(640px + 2 * var(--col-x)), calc(100% - var(--list-w) - 272px));
-  }
-}
-
 [data-ui='bold']
   .roomgrid.bold-chats
   > .roomcol

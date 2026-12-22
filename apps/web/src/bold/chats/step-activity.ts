@@ -1,0 +1,34 @@
+import type { Message } from '@score/contract'
+import { stepVerb } from '../../routes/chat/step-model.ts'
+
+export type ActivityRow = {
+  key: string
+  agentId: string | null
+  verb: string
+  target: string
+  status: 'running' | 'ok' | 'error'
+}
+
+/**
+ * Every tool call of the messages, in message then part order. A call still marked running in a message that is no
+ * longer streaming has finished, so it reads ok.
+ */
+export function activityRows(messages: readonly Message[]): ActivityRow[] {
+  const rows: ActivityRow[] = []
+  for (const message of messages) {
+    const agentId = message.author.kind === 'agent' ? message.author.agentId : null
+    message.parts.forEach((part, index) => {
+      if (part.kind !== 'tool') return
+      const status = part.status === 'running' && !message.streaming ? 'ok' : part.status
+      // The part index is a number after the last colon, so the key is unique whenever message ids are.
+      rows.push({
+        key: `${message.id}:${index}`,
+        agentId,
+        verb: stepVerb(part.tool),
+        target: part.args,
+        status,
+      })
+    })
+  }
+  return rows
+}

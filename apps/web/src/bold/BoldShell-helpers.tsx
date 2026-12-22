@@ -112,6 +112,8 @@ beforeEach(() => {
         removeEventListener() {},
       }) as unknown as MediaQueryList,
   )
+  // A desktop window: jsdom's own 1024px has no room for the list, the chat column and the panel side by side.
+  vi.stubGlobal('innerWidth', 1440)
   vi.stubGlobal('fetch', vi.fn(shellFetch))
 })
 
