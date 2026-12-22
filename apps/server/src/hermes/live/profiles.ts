@@ -97,6 +97,13 @@ function metadata(text: string): z.infer<typeof MetadataSchema> {
   }
   return MetadataSchema.parse(values)
 }
+/** The name at the top of a SKILL.md, else the folder's. */
+export function declaredName(text: string, fallback: string): string {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
+  const raw = front && /^name:[ \t]*(.+?)[ \t]*$/m.exec(front)?.[1]
+  const value = raw ? raw.replace(/^(["'])(.*)\1$/, '$2') : ''
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value) ? value : fallback
+}
 /**
  * Hermes matches `skills.disabled` against the name a skill declares in its front matter (the directory name
  * only when it declares none), so that is the identity Score must list and persist.
@@ -106,11 +113,8 @@ function declaredSkillName(skillFile: string, fallback: string): string {
     const fd = fs.openSync(skillFile, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
     try {
       const buffer = Buffer.alloc(4000)
-      const text = buffer.subarray(0, fs.readSync(fd, buffer, 0, buffer.length, 0)).toString('utf8')
-      const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
-      const raw = front && /^name:[ \t]*(.+?)[ \t]*$/m.exec(front)?.[1]
-      const value = raw ? raw.replace(/^(["'])(.*)\1$/, '$2') : ''
-      return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value) ? value : fallback
+      const length = fs.readSync(fd, buffer, 0, buffer.length, 0)
+      return declaredName(buffer.subarray(0, length).toString('utf8'), fallback)
     } finally {
       fs.closeSync(fd)
     }

@@ -20,7 +20,7 @@ const JobIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
 export const RoutineIdSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9_-]{0,63}:[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
-const JobSchema = z
+export const JobSchema = z
   .object({
     id: JobIdSchema,
     name: z.string().nullish(),
@@ -37,7 +37,7 @@ const JobSchema = z
   })
   .passthrough()
 const JobsFileSchema = z.union([z.object({ jobs: z.array(z.unknown()) }), z.array(z.unknown())])
-type Job = z.infer<typeof JobSchema>
+export type Job = z.infer<typeof JobSchema>
 
 function directory(path: string): boolean {
   try {
@@ -53,7 +53,8 @@ export function profileHome(hermesHome: string, profile: string): string | null 
   const path = join(parent, ProfileNameSchema.parse(profile))
   return directory(parent) && directory(path) ? path : null
 }
-function readJobs(home: string): Job[] {
+/** The rows as Hermes wrote them, unchecked; none when it has no file. */
+export function readJobRows(home: string): unknown[] {
   const path = join(home, 'cron', 'jobs.json')
   let text: string
   try {
@@ -76,16 +77,18 @@ function readJobs(home: string): Job[] {
     const parsed = JobsFileSchema.parse(
       JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text),
     )
-    const entries = Array.isArray(parsed) ? parsed : parsed.jobs
-    return entries.flatMap((entry) => {
-      const job = JobSchema.safeParse(entry)
-      return job.success ? [job.data] : []
-    })
+    return Array.isArray(parsed) ? parsed : parsed.jobs
   } catch {
     throw new HttpError(502, 'hermes_unavailable', 'Couldn’t read the routines from Hermes.')
   }
 }
-function scheduleText(job: Job): string {
+function readJobs(home: string): Job[] {
+  return readJobRows(home).flatMap((entry) => {
+    const job = JobSchema.safeParse(entry)
+    return job.success ? [job.data] : []
+  })
+}
+export function scheduleText(job: Job): string {
   if (job.schedule_display) return job.schedule_display
   const nested = z
     .object({ display: z.string().optional(), expr: z.string().optional() })
