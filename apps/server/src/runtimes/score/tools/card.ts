@@ -1,0 +1,204 @@
+import { hostKeyOf } from './host-key.ts'
+import { CARD_MAX_BYTES } from './limits.ts'
+import type { CheckedCall, Place } from './types.ts'
+
+// What a person sees of a call before they allow it. What can't be shown whole can't be allowed (RT-runtime.md 7.1).
+
+export interface CardText {
+  title: string
+  command: string
+  description: string
+  /** What "for this session" covers. */
+  grant: string
+}
+
+export type Shown =
+  { ok: true; text: string } | { ok: false; why: 'too_long' | 'hidden_syntax' | 'hidden_text' }
+
+const HIDDEN =
+  'Part of this call would be hidden from the person who approves it. Keep secrets and shell syntax apart, then call again.'
+/** What the model is told when its call can't be shown. */
+export const NOT_SHOWN_TEXT: Record<Extract<Shown, { ok: false }>['why'], string> = {
+  too_long:
+    'This call is too long to show a person. Write it to a file in the workspace or split it, then call again.',
+  hidden_syntax: HIDDEN,
+  hidden_text: HIDDEN,
+}
+
+// Controls, everything without a look of its own (bidirectional, zero-width, fillers, unassigned) and spaces that only look
+// like one. Line breaks and tabs stay: they are how a command is laid out.
+const UNSEEN = /(?![\n\t ])[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Z}\p{DI}\u2800]/gu
+
+/** Writes what can't be seen as `\u{…}`. A `\u{` that was typed gets its backslash written out, so no two texts look the same. */
+export function escapeUnseen(text: string): string {
+  return text
+    .replaceAll('\\u{', '\\u{5c}u{')
+    .replace(UNSEEN, (char) => `\\u{${char.codePointAt(0)!.toString(16)}}`)
+}
+
+/** The whole call as it is, nothing escaped or redacted: this is what goes into `shownCompletely`. */
+export function callText(call: CheckedCall): string {
+  switch (call.tool) {
+    case 'shell':
+      return call.command
+    case 'web_fetch':
+      return call.url
+    case 'mcp': {
+      const { serverId, origin, name, args } = call
+      return JSON.stringify(
+        { server: serverId, address: origin, tool: name, arguments: args },
+        null,
+        2,
+      )
+    }
+    case 'read_file':
+    case 'search_files':
+    case 'write_file':
+    case 'edit_file':
+    case 'own':
+      return JSON.stringify(call, null, 2)
+  }
+}
+
+function titleOf(call: CheckedCall, place: Place): string {
+  switch (call.tool) {
+    case 'shell':
+      return place.sandbox === 'docker'
+        ? 'Run a command in the sandbox'
+        : 'Run a command on this computer'
+    case 'web_fetch':
+      return 'Open a web page'
+    case 'mcp':
+      return 'Use a tool of an outside server'
+    case 'read_file':
+      return 'Read a file'
+    case 'search_files':
+      return 'Search the files'
+    case 'write_file':
+      return 'Write a file'
+    case 'edit_file':
+      return 'Change a file'
+    case 'own':
+      return "Use one of Score's tools"
+  }
+}
+
+function covered(call: CheckedCall, place: Place, reason: string): string {
+  switch (call.tool) {
+    case 'shell':
+      return place.sandbox === 'docker'
+        ? `Every command that is stopped for exactly the same reasons. ${reason}`
+        : 'Exactly this command'
+    case 'web_fetch':
+      return `Every page of ${hostKeyOf(call.url) ?? 'no address'}`
+    case 'mcp':
+      return `The tool ${call.name} of the server ${call.serverId} at ${call.origin}, with any arguments, until the tool changes`
+    case 'read_file':
+    case 'search_files':
+    case 'write_file':
+    case 'edit_file':
+    case 'own':
+      return 'Exactly this call'
+  }
+}
+
+/**
+ * `command` is escaped but not redacted. The row and the card get the text of `shownCompletely(callText(call), …)` instead,
+ * which is this one with its secrets hidden.
+ */
+export function cardText(call: CheckedCall, place: Place, reason: string): CardText {
+  const where = `${place.sandbox === 'docker' ? 'in the sandbox' : 'on this computer'}, network ${place.network ? 'on' : 'off'}, folder ${place.folder}`
+  const limit =
+    call.tool === 'shell' ? ` It is stopped after ${call.timeoutMs / 1000} seconds.` : ''
+  return {
+    title: titleOf(call, place),
+    command: escapeUnseen(callText(call)),
+    description: escapeUnseen(`${reason}${limit}`),
+    grant: escapeUnseen(`${covered(call, place, reason)} (${where})`),
+  }
+}
+
+const MARK = '[redacted]'
+// `\u{` too: somebody could hand over a text that was escaped already.
+const SYNTAX = /\$\(|[`|;&<>\n]|\\u\{/
+/** Quotes inside quotes, and texts with rules of their own: the walk below can't follow these. */
+const NESTED = /<<|\$[('{]|`/
+
+/** Where the hidden parts are in the real text; null when that can't be said in exactly one way. */
+function hiddenParts(real: string, redacted: string): [number, number][] | null {
+  if (real.includes(MARK)) return null
+  const parts = redacted.split(MARK)
+  const first = parts.shift()!
+  const last = parts.pop()
+  if (last === undefined) return first === real ? [] : null
+  const end = real.length - last.length
+  if (first.length > end || !real.startsWith(first) || !real.endsWith(last)) return null
+  // Each part as early as it can be, then each as late: only one way when both agree.
+  const early: number[] = []
+  let at = first.length
+  for (const part of parts) {
+    const found = real.indexOf(part, at)
+    if (found < 0 || found + part.length > end) return null
+    early.push(found)
+    at = found + part.length
+  }
+  let until = end
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const found = real.lastIndexOf(parts[i]!, until - parts[i]!.length)
+    if (found !== early[i]) return null
+    until = found
+  }
+  const hidden: [number, number][] = []
+  let start = first.length
+  parts.forEach((part, i) => {
+    hidden.push([start, early[i]!])
+    start = early[i]! + part.length
+  })
+  hidden.push([start, end])
+  return hidden
+}
+
+/** Whether a blank between two words of the command is in one of the parts: then it hides a word, not only a value. */
+function hidesWords(real: string, hidden: readonly [number, number][]): boolean {
+  const blanks = hidden.some(([start, end]) => /\s/.test(real.slice(start, end)))
+  if (!blanks) return false
+  if (NESTED.test(real)) return true
+  const isHidden = (at: number) => hidden.some(([start, end]) => at >= start && at < end)
+  let quote = ''
+  for (let i = 0; i < real.length; i += 1) {
+    const char = real[i]!
+    if (char === '\\' && quote !== "'") i += 1
+    else if (quote) quote = char === quote ? '' : quote
+    else if (char === '"' || char === "'") quote = char
+    else if (char === '#' && (i === 0 || /[\s;&|()]/.test(real[i - 1]!))) {
+      // A comment: its quotes open nothing.
+      const line = real.indexOf('\n', i)
+      if (line < 0) return hidden.some(([, end]) => end > i)
+      i = line - 1
+    } else if (/\s/.test(char) && isHidden(i)) return true
+  }
+  return false
+}
+
+/**
+ * The text for the card, when a person sees the whole call in it: short enough, and what the redactor hid is only values. When
+ * in doubt it is refused. `real` is `callText`, not escaped yet.
+ */
+export function shownCompletely(real: string, redact: (text: string) => string): Shown {
+  const redacted = redact(real)
+  const text = escapeUnseen(redacted)
+  // Measured as `redactBounded` cuts, so what passes is stored whole.
+  if (Buffer.byteLength(text) > CARD_MAX_BYTES) return { ok: false, why: 'too_long' }
+  const hidden = hiddenParts(real, redacted)
+  // The row's own redacting must find nothing more in the escaped text.
+  if (!hidden || redact(text) !== text) return { ok: false, why: 'hidden_text' }
+  const syntax = hidden.some(([start, end]) => {
+    if (start === end) return false
+    const part = real.slice(start, end)
+    // One character more on both sides: `$(` may be cut by the edge.
+    const around = real.slice(Math.max(0, start - 1), end + 1)
+    return SYNTAX.test(part) || around.includes('$(') || escapeUnseen(part) !== part
+  })
+  if (syntax || hidesWords(real, hidden)) return { ok: false, why: 'hidden_syntax' }
+  return { ok: true, text }
+}

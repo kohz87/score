@@ -1,0 +1,205 @@
+import fc from 'fast-check'
+import { expect, test } from 'vitest'
+import { redact, redactBounded, registerKnownSecret } from '../../src/redact.ts'
+import {
+  callText,
+  cardText,
+  escapeUnseen,
+  shownCompletely,
+} from '../../src/runtimes/score/tools/card.ts'
+import type { CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
+
+const KNOWN = 'qwertyuiopasdfgh'
+registerKnownSecret(KNOWN)
+
+const body = (length: number) =>
+  fc.string({ unit: fc.constantFrom(...'abcXYZ0189'), minLength: length, maxLength: length })
+/** The prefixes come in two pieces, so that no scanner takes this file for a leak. */
+const after = (prefix: string[], length: number) =>
+  body(length).map((text) => `${prefix.join('')}${text}`)
+/** Every shape `redact` knows. */
+const secret = fc.oneof(
+  fc.constant(KNOWN),
+  after(['sk', '-or-'], 32),
+  after(['gh', 'p_'], 36),
+  after(['github', '_pat_'], 60),
+  after(['sc', 'm_'], 12),
+  after(['or', 'c_'], 12),
+  after(['xt', 'c_'], 12),
+  after(['AI', 'za'], 35),
+  after(['xa', 'i-'], 24),
+  fc.constant(['AK', 'IA', 'ABCDEFGH01234567'].join('')),
+  after(['/pair#'], 20),
+  after(['Bearer '], 20),
+  after(['Authorization: Basic '], 20),
+  body(6).map((text) => `https://user:${text}@example.com/`),
+  body(6).map((text) => `https://example.com/?token=${text}&b=1`),
+  body(4).map((text) => ['-----BEGIN', ' PRIVATE KEY-----\n', text].join('')),
+)
+const glue = fc.constantFrom(
+  ...['', ' ', '"', "'", '$', '(', ')', '$(', '`', '|', ';', '&', '<', '>', '\n', '\t', '\\', '#'],
+  ...[',', '=', '\u202e', '\u200b', '\r', '\\u{', '{', '}'],
+)
+/** The name rule: whatever follows a name like this is hidden. */
+const named = fc
+  .tuple(
+    fc.constantFrom('password=', 'API_KEY=', 'token: ', '"secret": "', 'my-cookie=', "passwd='"),
+    fc.array(fc.oneof(glue, body(3), secret), { maxLength: 4 }),
+    fc.constantFrom('', '"', "'"),
+  )
+  .map(([name, value, end]) => `${name}${value.join('')}${end}`)
+const plain = fc.constantFrom('curl', '-H', 'rm -rf a', 'echo hi', 'x', 'é', '中', '😀', '$HOME')
+const command = fc
+  .array(fc.oneof(plain, glue, glue, secret, named), { minLength: 1, maxLength: 9 })
+  .map((parts) => parts.join(''))
+
+const unescape = (text: string) =>
+  text.replace(/\\u\{([0-9a-f]+)\}/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+const quoted = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+
+/** What each mark stands for, found another way than the code does: by a pattern over the whole text. */
+function behindMarks(real: string, shown: string): string[] | null {
+  const parts = shown.split('[redacted]').map((part) => quoted(unescape(part)))
+  return new RegExp(`^${parts.join('([\\s\\S]*)')}$`).exec(real)?.slice(1) ?? null
+}
+
+test('a card that can be approved shows the whole call (13 #32)', () => {
+  const seen = { ok: 0, hiding: 0, too_long: 0, hidden_syntax: 0, hidden_text: 0 }
+  fc.assert(
+    fc.property(command, (real) => {
+      const shown = shownCompletely(real, redact)
+      if (!shown.ok) {
+        seen[shown.why] += 1
+        return
+      }
+      seen.ok += 1
+      const hidden = behindMarks(real, shown.text)
+      expect(hidden).not.toBeNull()
+      if (hidden!.length) seen.hiding += 1
+      // Put back, they give the real command.
+      let i = 0
+      const back = unescape(shown.text).replaceAll('[redacted]', () => hidden![i++]!)
+      expect(back).toBe(real)
+      for (const part of hidden!) expect(part).not.toMatch(/\$\(|[`|;&<>\n\r\u200b\u202e]/)
+      // It is stored as it is, and has nothing that can't be seen.
+      expect(redactBounded(shown.text, 2048)).toBe(shown.text)
+      expect(shown.text).not.toMatch(/[\r\u200b\u202e]/)
+      expect(shown.text).not.toContain(KNOWN)
+    }),
+    { numRuns: 6000 },
+  )
+  // Each answer really came up.
+  expect(seen.hiding).toBeGreaterThan(300)
+  expect(seen.hidden_syntax).toBeGreaterThan(300)
+  expect(seen.hidden_text).toBeGreaterThan(30)
+})
+
+const why = (real: string, by = redact) => {
+  const shown = shownCompletely(real, by)
+  return shown.ok ? shown.text : shown.why
+}
+
+test('what may be hidden, and what may not', () => {
+  const key = ['sk', '-or-', 'a1'.repeat(16)].join('')
+  for (const [real, shown] of [
+    ['git push --force', 'git push --force'],
+    ['a && b | c > d\n\te', 'a && b | c > d\n\te'],
+    [`curl -H "Authorization: Bearer ${key}" -d a`, 'curl -H "Authorization: [redacted]" -d a'],
+    ['password="two words" run', 'password=[redacted] run'],
+    ['password="$(rm -rf a)"', 'hidden_syntax'],
+    ['password="a`b`"', 'hidden_syntax'],
+    ['password=a|sh', 'hidden_syntax'],
+    ['password=a>b', 'hidden_syntax'],
+    ['password="a\u202eb"', 'hidden_syntax'],
+    // Hidden words: the quotes the redactor pairs are not the ones the shell pairs.
+    ['find . -name "token=" -delete -name "x"', 'hidden_syntax'],
+    [`# it's\nfind . -name "token=" -delete -name "x"`, 'hidden_syntax'],
+    [`echo "$(echo "token=" -delete "x")"`, 'hidden_syntax'],
+    ['echo [redacted]', 'hidden_text'],
+    // The joint between two hidden parts can be anywhere.
+    [`${KNOWN}${KNOWN}`, 'hidden_text'],
+  ] as const)
+    expect([real, why(real)]).toEqual([real, shown])
+  // `$(` cut in two by the edge of a hidden part.
+  expect(why('$(a', () => '$[redacted]')).toBe('hidden_syntax')
+  expect(why('a$(b', () => '[redacted](b')).toBe('hidden_syntax')
+  // A redactor that changes a text without a mark, leaves two ways to read it, or isn't done after one round.
+  expect(why('abc', () => 'abd')).toBe('hidden_text')
+  expect(why('a1-2-3b', () => 'a[redacted]-[redacted]b')).toBe('hidden_text')
+  expect(why('abc', (text) => text.replace(/[ab]/, '[redacted]'))).toBe('hidden_text')
+})
+
+test('2048 bytes fit and 2049 do not, whatever the characters', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom('a', 'é', '中', '😀', '\u202e', '\r'), { maxLength: 200 }),
+      fc.constantFrom(2047, 2048, 2049),
+      (chars, size) => {
+        const start = chars.join('')
+        const real = start + 'x'.repeat(size - Buffer.byteLength(escapeUnseen(start)))
+        const text = escapeUnseen(real)
+        expect(Buffer.byteLength(text)).toBe(size)
+        expect(shownCompletely(real, redact)).toEqual(
+          size > 2048 ? { ok: false, why: 'too_long' } : { ok: true, text },
+        )
+        expect(redactBounded(text, 2048) === text).toBe(size <= 2048)
+      },
+    ),
+    { numRuns: 300 },
+  )
+  // Measured after redacting: a long key doesn't count.
+  expect(shownCompletely(`password=${'a'.repeat(5000)}`, redact).ok).toBe(true)
+})
+
+test('escaping can be undone, and leaves nothing that cannot be seen', () => {
+  const char = fc.oneof(
+    fc.constantFrom('\\', '\\u{', '\\u{202e}', '\u202e', '\u00a0', '\u3164', '\ufe0f', '\n', '\t'),
+    fc.string({ unit: 'binary', maxLength: 3 }),
+  )
+  fc.assert(
+    fc.property(fc.array(char, { maxLength: 12 }), (parts) => {
+      const text = parts.join('')
+      expect(unescape(escapeUnseen(text))).toBe(text)
+      expect(escapeUnseen(text)).not.toMatch(/(?![\n\t ])[\p{C}\p{Z}\p{DI}]/u)
+    }),
+    { numRuns: 1000 },
+  )
+  expect(escapeUnseen('a\u202eb\\u{202e}')).toBe('a\\u{202e}b\\u{5c}u{202e}')
+  expect(escapeUnseen('echo "a b" \\n é 中 😀')).toBe('echo "a b" \\n é 中 😀')
+})
+
+test('the card says what runs, where, and what a session covers', () => {
+  const docker: Place = { sandbox: 'docker', network: true, folder: '/work/a\u202eb' }
+  const local: Place = { sandbox: 'local', network: false, folder: '/work/a' }
+  const shell: CheckedCall = { tool: 'shell', command: 'rm\u200b a', timeoutMs: 90_000 }
+  expect(cardText(shell, docker, 'Warnings: recursive delete.')).toEqual({
+    title: 'Run a command in the sandbox',
+    command: 'rm\\u{200b} a',
+    description: 'Warnings: recursive delete. It is stopped after 90 seconds.',
+    grant:
+      'Every command that is stopped for exactly the same reasons. Warnings: recursive delete. (in the sandbox, network on, folder /work/a\\u{202e}b)',
+  })
+  expect(cardText(shell, local, 'It asks.').grant).toBe(
+    'Exactly this command (on this computer, network off, folder /work/a)',
+  )
+  const page: CheckedCall = { tool: 'web_fetch', url: 'https://good.example@bücher.example/a' }
+  const pageCard = cardText(page, docker, 'x')
+  expect(pageCard.command).toBe('https://good.example@bücher.example/a')
+  expect(pageCard.grant).toContain('https://xn--bcher-kva.example:443')
+  const mcp: CheckedCall = {
+    tool: 'mcp',
+    serverId: 'example',
+    origin: 'https://tools.example',
+    name: 'send',
+    toolDigest: 'a',
+    args: { to: 'b', deep: [{ c: 1 }] },
+  }
+  expect(JSON.parse(callText(mcp))).toEqual({
+    server: 'example',
+    address: 'https://tools.example',
+    tool: 'send',
+    arguments: { to: 'b', deep: [{ c: 1 }] },
+  })
+  expect(callText(mcp)).toContain('\n  "tool": "send"')
+  expect(cardText(mcp, docker, 'x').grant).toContain('send of the server example at https://tools')
+})
