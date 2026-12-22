@@ -15,7 +15,7 @@ Read `RT.R5-0-overview.md` first, then `docs/design/v2/README.md` and the protot
 ## Part B: Scheduled (`bold/repeating/*`)
 - One list of repeating jobs and recipe schedules, as in `schedView`: switch, name, kind ("Prompt" or "Workflow"), what, when, next time, "to <chat>", Run now, Edit.
 - New here: `lastFire`: "Ran Monday 09:00 · open", "Missed 2 times while Score was off", "Skipped: the last run hasn't finished", and a job that Score turned off: the reason, and the switch to turn it on.
-- The editor (`RepeatingFields.tsx`): the schedule words of today (`schedule-words.ts`); "Once, on…" (question 2); "Spend at most $… each time"; the chat, with the hint for a Direct chat: "The agent remembers earlier runs in this chat." Results always go to a chat for Score's jobs, so "nowhere" isn't offered for them.
+- The editor (`RepeatingFields.tsx`): the schedule words of today (`schedule-words.ts`); "Once, on…" (question 2); "Spend at most $… each time", empty at first (no cap unless the person sets one) and not offered for a Direct chat; the chat, with the hint for a Direct chat: "The agent remembers earlier runs in this chat." Results always go to a chat for Score's jobs, so "nowhere" isn't offered for them.
 - Times are shown in the job's own time zone, with its name when it isn't the browser's.
 - **Hermes' old jobs** carry the mark "Hermes", can be turned off, deleted and "Moved to Score": a dialog that says what happens (a copy, turned off; the old one stays), then both rows. No text, no copy: when `descriptionComplete` is false the dialog asks for the text.
 

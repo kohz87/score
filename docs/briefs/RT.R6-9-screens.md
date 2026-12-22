@@ -14,7 +14,7 @@ Read `RT.R6-0-overview.md` first, then `docs/design/v2/README.md` and the protot
 
 ## Part B: elsewhere
 1. **An agent's page:** the switch "Screen and browser", with: "It works in a browser of its own, without your files and sign-ins. It asks before it opens a site, and once before it clicks or types there." Turning it off says what ends.
-2. **The card** (`routes/chat/ApprovalCard.tsx`, R3-16's form): kind "Browser"; the place line "In its browser" or "**In the shared browser, with your sign-ins**"; the grant's own words beside "Always for this job". A small live picture may stand **below** the text, never instead of it, and never above the buttons where it could move them.
+2. **The card** (`routes/chat/ApprovalCard.tsx`, R3-16's form): kind "Browser"; the place line "In its browser" or "**In the shared browser, with your sign-ins**", from the place stored with the approval (`desk`, `shared-desk`), never from the text or the agent's settings of now; the grant's own words beside "Always for this job". A small live picture may stand **below** the text, never instead of it, and never above the buttons where it could move them.
 3. **Settings, Computer:** the line "Screens" with ready or the reason, how many are on, and "What the screens reached" (hosts, from the proxy's list).
 4. The **steps in a chat**: `browser_*` rows like other tools; the picture opens large on click.
 5. Where agents that could read the shared browser's folder are known (task 7), its page names them, as "Add key" does for keys.

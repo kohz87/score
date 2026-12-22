@@ -15,16 +15,16 @@
 ## Tasks
 | Task | Owns | Who | Size | Review, and why | Starts after |
 |---|---|---|---|---|---|
-| 1 Foundation | Contract, migration | Lead | 1.5 h | full: migration | R3-15 (R4 isn't needed) |
-| 2 Starting work | One function that starts a job in a chat, and the queue | Agent | 1 h | full: used by triggers | 1 |
-| 3 Repeating jobs | Store, due fires, runner | Agent | 2 h | full: starts paid work alone | 2 |
-| 4 Tasks store | Rows, states, order, projection | Agent | 2 h | full: stored data | 1 |
-| 5 Tasks at work | A ready task becomes a turn and ends | Agent | 2 h | full: starts paid work alone | 2, 4 |
+| 1 Foundation | Contract, migration | Lead | 1.5 h | full: migration | **now**, before R3-15 (R4 isn't needed) |
+| 2 Starting work | One function that starts a job in a chat, and the queue | Agent | 1 h | full: used by triggers | 1; may start before R3-15 |
+| 3 Repeating jobs | Store, due fires, runner | Agent | 2 h | full: starts paid work alone | 2 and **R3-15** |
+| 4 Tasks store | Rows, states, order, projection | Agent | 2 h | full: stored data | 1; may start before R3-15 |
+| 5 Tasks at work | A ready task becomes a turn and ends | Agent | 2 h | full: starts paid work alone | 2, 4 and **R3-15** |
 | 6 The way in | Port, routes, agent tools, pauses, removal | Agent | 1.5 h | full: rights | 3, 4 |
 | 7 Join | Wiring, start-up, fake mode, e2e, live check | Lead | 1.5 h | full: all of it | 2-6 |
 | 8 Screens | Tasks and Scheduled as in the prototype | Agent | 1.5 h | light | 7 |
 
-**Side by side:** 2 and 4 after 1; then 3 and 5; 6 beside the end of 5.
+**Before R3-15:** 1, then 2 and 4 side by side: they use none of R3's unfinished code. **After it:** 3 and 5 side by side; 6 beside the end of 5.
 **Critical path:** 1, 2, 3, 6, 7, 8: about 9 h. 1, 4, 5, 7, 8 is half an hour shorter, so 4 starts together with 2.
 **Reviews, one per batch, by a fresh Opus 5.6 session after the fixes:** A = 1-3; B = 4-6; C = 7, 8.
 R5 can run beside R4: they share only `packages/contract/src/engines.ts`, `engine.ts`' neighbours and `own-tools.ts`, which are the joins' files. The joins land one after the other.
@@ -40,7 +40,7 @@ A path appears once. `docs/CODEMAP.md`, the two ledgers and the counts in the st
 | `domain/tasks.ts`, `domain/ownership.ts` | 4 |
 | `domain/approval-store.ts` (the task's ref only) | 5 |
 | `engines/registry.ts`, `engines/guard.ts`, `http/{tasks,routines,repeating,task-holds,plan-start}.ts`, `mcp/handlers/tasks.ts`, `domain/profiles.ts` | 6 |
-| `packages/contract/src/engines.ts`, `runtimes/score/tools/own-tools.ts`, `runtimes/score/fake-provider.ts`, `start-server*.ts`, `app-task-parking.ts`, `app-routes-work.ts` | 7 |
+| `packages/contract/src/engines.ts`, `runtimes/score/tools/own-tools.ts`, `runtimes/score/fake-provider.ts`, `start-server*.ts`, `app-task-parking.ts`, `app-routes-work.ts`, `history-reset.ts`, `domain/room-delete.ts` | 7 |
 
 Not touched: `domain/schedule-next.ts`, `domain/recipe-schedules.ts`, `domain/holds.ts`, `domain/brief-*.ts`, `http/{agent-pause,team-pause,agent-history}.ts`. They read `task_projections`, and Score's tasks are in it.
 **Reused:** `parseSchedule`, `nextFire`, the 30-second tick, `GRACE_MS`, the queue "Next up", `createJob`, `storeMessage`, `reserveMessageRun`, `projectTask`, the pause holds, idempotency receipts, all of `bold/repeating/` and `BoldTasks*`.
@@ -53,14 +53,14 @@ Not touched: `domain/schedule-next.ts`, `domain/recipe-schedules.ts`, `domain/ho
 4. **Hermes' poller deletes projections** it no longer finds on its board, where `incarnation` isn't null (`hermes/live/tasks.ts:236-270`). Score's rows have `incarnation` null and are safe; 4 tests that.
 5. **Board lineage** (`history_id`) would make Score's tasks "inert" when kanban attempts are on. 4 makes the rule: a Score task belongs to no board and is always current.
 6. **Hermes takes more schedule forms** than Score: `30m` once, a single date (`RoutineScheduleSchema`; `cron/jobs.py`). Score takes five-field cron and `every N m/h/d`. A one-time job is new in Score: question 2.
-7. **A group chat runs one job at a time** (decision 164). A fire or task that finds its chat busy waits in "Next up", as a trigger does.
+7. **A group chat runs one job at a time** (decision 164). A fire or task that finds its chat busy waits in "Next up", as a trigger does. A finished job stays `waiting_on_you`, which counts as running (`domain/exchanges/job-store.ts`, `activeJob`), and only a trigger can close its job by itself today: so 2 gives the jobs of schedules and tasks an end of their own.
 8. **Codex** has neither tasks nor schedules (design 2.5). That stays; room work and workflow steps are open to it.
 9. **Capability `tasks` and `schedules` of Hermes agents stay on:** Score does their new tasks with room turns. So R7 has less to move.
 
 ## Open questions for the owner (default used if unanswered)
 1. **Who marks a task done?** Recommended: the agent says "finished" and the task waits in Needs you until a person presses Done. A task made by a plan with later steps goes on at once, because the next step depends on it.
 2. **One-time jobs ("Monday at 09:00, once")?** Recommended: yes, small: `at` with a date; the prototype's chat offers it.
-3. **Default spend cap per fire and per task?** Recommended: the triggers' own (`TRIGGER_LIMITS.jobSpendCapUsd`), changeable per job, because nobody watches.
+3. **Decided by the lead: no default spend cap** for repeating jobs or tasks. A cap exists only when a person sets one (decision 197); under a cap, a call of unknown price would pause the job. The triggers' own cap stays as it is.
 4. **A chat for a job without one:** recommended the agent's Direct chat.
 
 ## Rules (all RT.R5 briefs)

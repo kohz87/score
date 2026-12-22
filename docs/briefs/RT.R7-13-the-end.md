@@ -12,10 +12,10 @@ Read `RT.R7-0-overview.md` first. **Written by the lead. Size 1.5 h, without the
 ## Part B: the release on the owner's computer, with the owner present
 Order; stop at the first line that isn't as written:
 1. The four ticks of the gate are in TASKLOG. `GET /api/settings/hermes-left` of the **running** version says none.
-2. A backup of Score's home, by the way in `docs/SETUP.md`; its size and check sum are noted. A start of the new build **on a copy** of it, with its own journal, vault and ports and all agent work held (design 11.1): old chats, runs and reports read well, nothing is started.
-3. Pause the team, wait until nothing runs, stop Score.
+2. Pause the team, wait until nothing runs, stop Score. **Before the backup:** what is written after it is lost on the way back.
+3. A backup of Score's home, by the way in `docs/SETUP.md`; its size and check sum are noted. A start of the new build **on a copy** of it, with its own journal, vault and ports and all agent work held (design 11.1): old chats, runs and reports read well, nothing is started. Score stays stopped meanwhile.
 4. Install the new build, start, look: every agent, one turn on Score, one on Codex, a card, a repeating job run by hand, a screen, a report over old Hermes runs.
-5. Something is wrong: stop, the build of `v2-last-with-hermes`, the backup, start. What was done in between is lost, and is said so before.
+5. Something is wrong: stop, the build of `v2-last-with-hermes`, the backup by `scripts/score restore <backup-folder>` (SETUP: files copied back by hand aren't noticed, and old work could start again), start, lift the hold after a look. What was done since step 4 is lost, and is said so before.
 
 ## Part C: the step in `~/.hermes`, by the owner (question 5)
 Score's plugin is still in each profile. It would go on sending to an address that answers 404, and it keeps waiting events in Score's folder (`hermes-plugin/score_bridge/spool.py`). So it is switched off, **per profile, one at a time**:
@@ -23,7 +23,7 @@ Score's plugin is still in each profile. It would go on sending to an address th
 | Command | Undone by |
 |---|---|
 | `hermes -p <id> plugins disable score-bridge` | `hermes -p <id> plugins enable score-bridge` |
-| `hermes -p <id> gateway restart`, only where a gateway should go on without Score | - |
+| `hermes -p <id> gateway restart`, only where a gateway should go on without Score. For `default` it can restart the gateway of every agent: once, at the end | - |
 | Score as a tool server in a profile, if it was added there: `hermes -p <id> mcp list`, then `hermes -p <id> mcp remove <name>` | adding it again |
 
 - All of these commands are in Hermes' source; none was tried here; what a disabled plugin leaves behind, and whether a running gateway needs the restart, is **(unverified)**: try it first on the profile that matters least.
@@ -32,13 +32,13 @@ Score's plugin is still in each profile. It would go on sending to an address th
 - The old folder of 3.x, too: only when the owner says so.
 
 ## Tests
-The full check has the machine to itself. The rehearsal of B2. The static checks of 10-12 are part of `pnpm check`.
+The full check has the machine to itself. The rehearsal of B3. The static checks of 10-12 are part of `pnpm check`.
 
 ## Phase gate
 One Opus 5.6 review of 10-13 against the tag, then the owner runs Gemini's whole-repo review. The prompt asks first for: a rule that went with the code; a place where "no value" used to mean Hermes; a page or route without its other half.
 
 ## Invariants
-`R7-13a`: Score's home from before the release opens in the new version with the same counts of chats, messages, runs, jobs and approvals (measured in B2, noted with the numbers; PROPERTY-TESTED on made-up homes in 11).
+`R7-13a`: Score's home from before the release opens in the new version with the same counts of chats, messages, runs, jobs and approvals (measured in B3, noted with the numbers; PROPERTY-TESTED on made-up homes in 11).
 
 ## Bugs that could come back
 A restore that starts old work again (design 11.1, "confirm-copy leaves a restore marker"); two servers with one identity.

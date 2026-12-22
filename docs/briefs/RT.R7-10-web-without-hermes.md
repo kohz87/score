@@ -26,7 +26,7 @@ Proof per deleted file: a search that shows no importer left.
 5. `routes/watch` and `bold/BoldScreens`: the text for "Hermes' terminal sandbox" (`sandboxed`) goes; the screens stay as they are (R6-9).
 6. "Add agent": Score and Codex only. The first start leads to "Models and keys" and "Add agent".
 
-**Old agents that never moved** (retired, or a profile that was only listed): the person sees them as removed agents are seen today, by name in old chats and in reports, in no list. Use what a removed agent has already; no new state.
+**Old agents that never moved** (left in Hermes, or a profile that was only listed): the person sees them as removed agents are seen today, by name in old chats and in reports, in no list. Use what a removed agent has already; the name comes from `hermes_left`, else from the projection or the id. No new state. "Remove agent" for a Hermes agent goes with its page.
 
 ## Step 3: e2e
 36 spec files name Hermes. Specs of removed pages go (`bold-hermes-updates.spec.ts`, `hermes-check.spec.ts`, `agent-channels-history.spec.ts`, the Hermes parts of `sign-in`, `settings`, `profile-import`), each listed with the page it tested. In the others only the helper's names change. Screenshot files that no spec loads go, with the search that shows it. The README's pictures are made again by the lead in fake mode.

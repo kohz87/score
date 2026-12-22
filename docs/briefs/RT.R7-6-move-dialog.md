@@ -16,9 +16,9 @@ After it: "lead now runs on Score", with what is left to do: "Turn on its 3 repe
 
 **2. `BackToHermes.tsx`**: shown on the agent's page while an open move exists. What Hermes doesn't know, what gets turned off, the commands for afterwards.
 
-**3. `HermesLeft.tsx`**, a card on Settings › Connections: agents still on Hermes, each with "Move", the last move, the end of the waiting time, and the warning about jobs that are on in both places.
+**3. `HermesLeft.tsx`**, a card on Settings › Connections: agents still on Hermes, each with "Move" and **"Leave in Hermes"** (a dialog: "designer leaves Score's team. Its chats stay here. Nothing changes in Hermes: its profile, jobs and gateway go on."), those left there with "Take back", the last move, the end of the waiting time, and the warning about jobs that are on in both places.
 
-**4. `move-queries.ts`**: preview, move, back, `hermes-left`; a new idempotency key per attempt, the same one for a repeated send.
+**4. `move-queries.ts`**: preview, move, back, leave, take back, `hermes-left`; a new idempotency key per attempt, the same one for a repeated send.
 
 ## Part B: edits
 The agent page's part "Runs on" (R3-16) gets "Move to Score" for an agent whose engine isn't in `ownProviders` and which the server offers a copy for: asked by the preview route, **not** by comparing the word `hermes`. The Connections page gets the card. Name both files in the report.
@@ -26,6 +26,7 @@ The agent page's part "Runs on" (R3-16) gets "Move to Score" for an agent whose 
 ## Rules for all of it
 - 409 `copy_changed`: the dialog reads anew, keeps the ticks of items that are still the same, and marks what changed. It never moves by itself.
 - Nothing is ticked that the preview says stays. Notes and tasks are ticked at first, skills aren't (question 4), jobs are ("they come turned off").
+- "Remove agent" on a Hermes agent deletes its profile. While this card exists its dialog says so first and offers "Leave in Hermes" beside it.
 - Texts of the agent are shown as text, not as markdown, in a box that scrolls.
 - Theme tokens only; every state drawn: loading (it can take 10 s: say what is being read), a part that failed, empty, error, not paired; 44px at 390px; focus stays in the dialog and goes back to the button.
 - `data-protected` on the reset list, on "stays in Hermes" and on the commands, with `styles/protected.css` and its test: a theme must not hide what a person agrees to.
@@ -36,6 +37,7 @@ The agent page's part "Runs on" (R3-16) gets "Move to Score" for an agent whose 
 - **Property:** for random previews, everything with the result `left` or `changed` is on the screen in step 2 without opening anything, at least by its label and reason.
 - Ticks after `copy_changed`; a double click; closing in the middle of the move and opening again.
 - A command shows and copies exactly the server's text.
+- "Leave in Hermes" and "Take back" send only their own request, never a removal.
 - The hostile look of the protected tests can't hide the three protected parts.
 - e2e in fake mode, `e2e/v2-move-from-hermes.spec.ts`: move `lead`, talk to it in its old chat, go back; by keyboard, and once at 390px. Goes with task 10.
 

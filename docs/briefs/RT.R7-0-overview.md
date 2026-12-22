@@ -3,7 +3,7 @@
 **Goal (PLAN RT.R7):** each Hermes agent goes on as a Score (or Codex) agent with its name, chats, rooms, instructions, notes, skills and jobs; then Score has no Hermes code left. Hermes itself stays installed and complete on the computer.
 **Read first:** `docs/design/RT-runtime.md` 2.3, 5.3, 9, 11.4; AGENTS.md; CLAUDE.md; DECISIONS 171, 188-198; `RT.R3-13-engine-change.md`; `RT.R4-0-overview.md`, `RT.R5-0-overview.md`.
 **Words:** _copy_: an agent's texts and jobs are read from Hermes and written into Score. _Way back_: undoing it. _The waiting time_: the days between the last agent moved and the first line removed.
-**The one rule:** the product **never writes to Hermes** for this. What has to change there (pausing jobs, stopping a gateway) the person does with a command that Score shows. So nothing of R7 can damage an agent in Hermes.
+**The one rule:** the product **never writes to Hermes** for this. What has to change there (pausing jobs, stopping a gateway) the person does with a command that Score shows. So nothing of R7 can damage an agent in Hermes. **"Remove agent" isn't used on a Hermes agent:** it runs `hermes profile delete`. An agent that doesn't move gets "Leave in Hermes" (4), which writes only in Score.
 
 ## What the person sees when it is done
 - On a Hermes agent's page: "Move to Score". A preview shows each text, note, skill, job and task, what is left behind and why, and what to do in Hermes first.
@@ -16,7 +16,7 @@
 | 1 Foundation | Migration, contract, types | Lead | 1.5 h | full: stored data | R6, **RT.M** |
 | 2 Reader | Reads Hermes for the copy, and can't write | Agent | 1.5 h | full: secrets | 1 |
 | 3 Preview | What would be copied, dropped, blocked | Agent | 1.5 h | full: it decides what is lost | 1 |
-| 4 Move and back | One transaction each way | Agent | 2 h | full: rights, stored data | 3 |
+| 4 Move and back | One transaction each way; "Leave in Hermes" | Agent | 2 h | full: rights, stored data | 3 |
 | 5 Jobs and tasks | Copies of both, turned off | Agent | 1.5 h | full: could run twice | 1 |
 | 6 Move dialog | The screens | Agent | 1.5 h | light | 3 |
 | 7 Join and rehearsal | Wiring, the copy of Hermes, the runbook | Lead | 2 h | full: all of it | 2-6 |
@@ -32,7 +32,7 @@
 **Critical path:** 1, 3, 4, 7 (about 7 h), the owner's moves and the waiting time, then 10, 11, 12, 13 (about 7 h).
 **Reviews, one per batch, by a fresh Opus 5.6 session after the fixes:** A = 1-7; B = 8, 9; C = 10-13 with the phase gate and Gemini's whole-repo review.
 
-**The gate before 10, all four, ticked by the owner in TASKLOG:** (1) no agent in Score is on Hermes; (2) the waiting time is over without "Back to Hermes"; (3) the owner no longer needs 3.x (11.4: its way back ends here); (4) a backup of Score's home exists and a restore of it was tried.
+**The gate before 10, all four, ticked by the owner in TASKLOG:** (1) every Hermes agent has moved or was left in Hermes (4), none was removed for it; (2) the waiting time is over without "Back to Hermes"; (3) the owner no longer needs 3.x (11.4: its way back ends here); (4) a backup of Score's home exists and a restore of it was tried.
 
 ## Three ways back
 | Until | What | How |
@@ -47,7 +47,7 @@
 | File (under `apps/server/src/` unless it says more) | Task |
 |---|---|
 | the migration, `packages/contract/src/{engine-change,agent-profiles}.ts`, `docs/API-CONTRACT.md`, `engines/engine-of.ts` | 1 |
-| `domain/engine-change/{preview,apply}.ts` | 4 |
+| `domain/engine-change/{preview,apply}.ts`, `domain/agent-lifecycle.ts`, `domain/score-agents/lifecycle.ts`, `engines/registry.ts` (the list) | 4 |
 | `http/agent-engine.ts`, `app-bridge.ts` and `start-server*.ts` (wiring of the copy) | 7 |
 | `hermes/fake/*`, `start-server.ts` and `start-server-state.ts` (fake mode) | 8, after 7 for the last two |
 
@@ -66,9 +66,9 @@
 10. **`RuntimeSchema` keeps `hermes`** ("the list only grows"); `EngineSchema` loses it.
 
 ## Open questions for the owner (default used if unanswered)
-1. **Do you use an agent over Telegram or another messenger?** Recommended: if yes, leave that profile in Hermes, by itself, outside Score. If no, nothing is lost.
+1. **Do you use an agent over Telegram or another messenger?** Recommended: if yes, "Leave in Hermes": the profile goes on there by itself, outside Score. If no, nothing is lost.
 2. **How long to wait after the last move?** Recommended: 14 days, with every kind of work done at least once.
-3. **Which agents move, to what, and which retire?** Recommended: decide on the list in the runbook; a model with ChatGPT sign-in becomes Codex, which can't lead (198); all others need an API key.
+3. **Which agents move, to what, and which are left in Hermes?** Recommended: decide on the list in the runbook; a model with ChatGPT sign-in becomes Codex, which can't lead (198); all others need an API key.
 4. **Copy notes and skills?** Recommended: notes yes, one tick each; only the skills the person ticks.
 5. **After the end, take Score's plugin out of Hermes?** Recommended: disable it (one command per profile), and delete no profile. Uninstalling Hermes isn't part of R7.
 

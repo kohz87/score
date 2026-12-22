@@ -1,6 +1,6 @@
 # RT.R5-1 - Foundation: contract and one migration
 
-Read `RT.R5-0-overview.md` first, then API contract sections 7 and 22. **Written by the lead. Size 1.5 h. Review: full** (migration). Paths are under `apps/server/src/`.
+Read `RT.R5-0-overview.md` first, then API contract sections 7 and 22. **Written by the lead. Size 1.5 h. Review: full** (migration). May start before R3-15. Paths are under `apps/server/src/`.
 
 ## Part A: the migration (next free number when it lands; planned 0124, or 0123 if R4 isn't in yet)
 `score_tasks_and_repeating.sql`:
@@ -11,7 +11,7 @@ CREATE TABLE score_repeating (
   schedule TEXT NOT NULL, timezone TEXT NOT NULL,        -- five-field cron, 'every N…', or 'at <UTC time>' (question 2)
   room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL,  -- NULL: the agent's Direct chat
   model TEXT CHECK (model IS NULL OR json_valid(model)), -- NULL: the agent's own model
-  spend_cap_usd REAL CHECK (spend_cap_usd > 0),
+  spend_cap_usd REAL CHECK (spend_cap_usd > 0),         -- NULL: no cap; only a person sets one
   enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)), paused_reason TEXT, -- why Score turned it off itself
   anchor_at TEXT NOT NULL, next_run_at TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT,
@@ -23,7 +23,8 @@ CREATE INDEX score_repeating_room ON score_repeating(room_id) WHERE room_id IS N
 CREATE TABLE score_fires ( -- one row per time a job was due or run by hand
   repeating_id TEXT NOT NULL REFERENCES score_repeating(id), due_at TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('started', 'waiting', 'missed', 'skipped', 'failed')),
-  missed INTEGER NOT NULL DEFAULT 0 CHECK (missed >= 0), job_id TEXT, reason TEXT, noted_at TEXT NOT NULL,
+  missed INTEGER NOT NULL DEFAULT 0 CHECK (missed >= 0), job_id TEXT, message_id TEXT, reason TEXT,
+  by_hand INTEGER NOT NULL DEFAULT 0 CHECK (by_hand IN (0, 1)), noted_at TEXT NOT NULL, -- by_hand: "Run now"
   PRIMARY KEY (repeating_id, due_at)
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE score_tasks (
@@ -32,10 +33,12 @@ CREATE TABLE score_tasks (
   status TEXT NOT NULL CHECK (status IN ('todo', 'ready', 'scheduled', 'running', 'review', 'blocked', 'done', 'archived')),
   assignee TEXT, room_id TEXT, created_by TEXT NOT NULL,
   origin TEXT NOT NULL CHECK (origin IN ('person', 'agent', 'plan', 'hermes')), origin_key TEXT UNIQUE, -- a create sent twice
-  job_id TEXT, run_id TEXT, tries INTEGER NOT NULL DEFAULT 0, note TEXT,
+  wanted INTEGER NOT NULL DEFAULT 0 CHECK (wanted IN (0, 1)), -- somebody started it; it may still wait for others
+  job_id TEXT, message_id TEXT, run_id TEXT, tries INTEGER NOT NULL DEFAULT 0, note TEXT, revision INTEGER NOT NULL DEFAULT 1,
+  answer TEXT CHECK (answer IS NULL OR json_valid(answer)), -- what tasks.finish or tasks.block said, until the work is quiet
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, completed_at TEXT,
   CHECK ((status = 'done') = (completed_at IS NOT NULL) OR status = 'archived'),
-  CHECK (status != 'running' OR (assignee IS NOT NULL AND job_id IS NOT NULL))
+  CHECK (status != 'running' OR (assignee IS NOT NULL AND job_id IS NOT NULL AND message_id IS NOT NULL)), CHECK (status NOT IN ('ready', 'running') OR wanted = 1)
 ) STRICT;
 CREATE INDEX score_tasks_ready ON score_tasks(created_at) WHERE status = 'ready';
 CREATE INDEX score_tasks_job ON score_tasks(job_id) WHERE job_id IS NOT NULL;
@@ -50,8 +53,9 @@ CREATE TABLE score_task_activity (
 ) STRICT, WITHOUT ROWID;
 ```
 - `origin` holds `hermes` from the start, so that R7 needs no rebuild.
-- `job_id`, `run_id` and `score_tasks.room_id` have no foreign key: deleting a chat must not delete the record that a task was done. A static or database test lists them, as for `model_calls.run_id`.
-- `room_queue` (0107) has `trigger_id` and `webhook_id` for its two names of a call. They fit unchanged: `rj_…` with the due time, `st_…` with the try number. **No rebuild**; task 2 says what the columns mean now.
+- `message_id` is the opening message, which is the `chain_id` of every turn that follows from it (`message_runs`). In a Direct chat it is the only thing that tells this work from ordinary talk: `job_id` is the chat's default job there, and `run_id` is empty until the turn starts.
+- `job_id`, `message_id`, `run_id` and `score_tasks.room_id` have no foreign key: deleting a chat must not delete the record that a task was done. A static or database test lists them, as for `model_calls.run_id`.
+- `room_queue` (0107) has `trigger_id` and `webhook_id` for its two names of a call. They fit unchanged: `rj_…` with the due time, `st_…` with `tries + 1`. **No rebuild**; task 2 says what the columns mean now.
 **Rehearsal:** whole chain on an empty and a used database, `foreign_key_check` empty, one bad row per CHECK, and the check on `score_tasks`' `done` rule by an exhaustive test over status and time.
 
 ## Part B: contract (doc first, then `packages/contract`)
@@ -66,14 +70,10 @@ CREATE TABLE score_task_activity (
 The rehearsal; schema cases; an older tab reads the new answers (optional fields only); `db-schema.invariants.test.ts` and `db-constraints.invariants.test.ts` extended.
 
 ## Invariants
-`R5-1a`: a running task has an agent and a job (PROVEN (database)). `R5-1b`: a turned-on job has a next time (PROVEN (database)). `R5-1c`: one due time of a job has one row (PROVEN (database): the key). `R5-1d`: a create sent twice with one key makes one task (PROVEN (database)).
+`R5-1a`: a running task has an agent, a job and an opening message, and nothing is ready that nobody started (PROVEN (database)). `R5-1b`: a turned-on job has a next time (PROVEN (database)). `R5-1c`: one due time of a job has one row (PROVEN (database): the key). `R5-1d`: a create sent twice with one key makes one task (PROVEN (database)).
 
-## Bugs that could come back
-A CHECK that lacks a later value (`fixed-bugs-4` #81); a value the code can't read (`docs/bugs/v2.md` row 31); a reference that blocks deleting a chat (adversarial review 8).
+**Bugs that could come back:** a CHECK that lacks a later value (`fixed-bugs-4` #81); a value the code can't read (`docs/bugs/v2.md` row 31); a reference that blocks deleting a chat (adversarial review 8).
 
-## Out of scope
-Any behaviour.
-
-**Done when** 2 and 4 compile against it.
+**Out of scope:** any behaviour. **Done when** 2 and 4 compile against it.
 
 **Rules:** the block at the end of `RT.R5-0-overview.md`, word for word.

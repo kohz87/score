@@ -7,6 +7,7 @@ Read `RT.R4-0-overview.md` first. **Written by the lead. Size 2 h. Review: full.
    - `rewindSession`: refused with `rewind_failed` while a turn of this session is in `admitting` or `active`; else `rewindScoreSession` in one `ingest.submit`. A dry run only reads.
    - `compactSession`, `sessionContext`: task 4's functions.
    - Stop, close and recovery already work by run id; add `endRunningSubagentsOf` to `finish.ts` and `recovery.ts`.
+   - `finish.ts` reads by `run_id` alone in two places: `replyOf`, and the user entry whose session gets a stopped turn's text. Both name the **parent's** agent and session (task 3), or a stopped turn's text could land in a helper's transcript. Search for every other read of `score_entries` by run and list it.
    - An engine change (R3-13): a rewind to before the change is refused by its rule. Test it once with a real summary on the other side.
 2. **`runtimes/score/tools/own-tools.ts`**: the engine-only list `[remember, forget, load_skill, delegate]` beside the shared one of R3-10, chosen by facts: is it a helper, was the job started from outside, has the agent any skill, are helpers on. A tool that isn't offered is unknown at the gate too: **one function gives both answers.**
 3. **`admission.ts`**: `SystemTexts` gets `skills`, `memory`, `helpers`, read once in the admission's own read.
@@ -17,7 +18,7 @@ Read `RT.R4-0-overview.md` first. **Written by the lead. Size 2 h. Review: full.
 8. The capability comments in `engines.ts` ("R4 rewind, …") and the plain lines "not available yet" for these five on the web: removed, with a search as proof.
 
 ## Tests
-- `apps/server/test/score/r4-join.test.ts`, the real engine with `FakeProvider`: a long chat with a summary, a rewind across it, a note, a skill, two helpers with one card, Stop. Then a restart at a random point of that story (**property**, modest runs): the start-up order of R3-15 holds and the next turn's request is right.
+- `apps/server/test/score/r4-join.test.ts`, the real engine with `FakeProvider`: a long chat with a summary, a rewind across it, a note, a skill, two helpers with one card, Stop (the text so far is stored in the parent's session). Then a restart at a random point of that story (**property**, modest runs): the start-up order of R3-15 holds and the next turn's request is right.
 - **Property, 13 #21 and #22 together** at engine level, not only at function level.
 - The list of tools: every combination of the four facts, compared with what the gate says to a call of each tool.
 - Extend: `reused-ids.property.test.ts` (notes, ticks), `stored-engines.property.test.ts`, `domain/room-delete` tests (helpers' sessions), the key search 13 #15 (notes, skills, summaries, helpers' answers), the static route check (the four routes of 6).
