@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { defaultAgentStyle, readAgentStyle } from '../agents.ts'
 import { ownPermissions } from '../team-rules.ts'
+import { memoryPage } from './memory.ts'
 import { listScoreAgents, profileTexts } from './store.ts'
 
 const EXCERPT_CHARACTERS = 280
@@ -66,7 +67,7 @@ export function scoreAgentDetails(
       worksIn: null,
       rulesFile: null,
       skills: [],
-      memory: [],
+      memory: memoryPage(sqlite, agent.id, {}).items,
       tools: [],
       helpersMax: null,
       routines: [],
