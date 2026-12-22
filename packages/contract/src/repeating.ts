@@ -6,9 +6,8 @@ import { RoutineSummarySchema } from './routines.ts'
 
 /**
  * Decision 183 (contract section 22): Tasks › Repeating and Tasks › Recipes. Repeating jobs are standalone, like
- * workspaces: one list across agents, each assigned to an agent (a Hermes cron job in that agent's profile) or to a
- * recipe (a schedule Score itself runs). A schedule is what Hermes' scheduler takes: a 5-field cron expression or
- * `every <n><m|h|d>`, in an IANA time zone.
+ * workspaces: one list across agents, each assigned to an agent (kept by Score since RT.R5, or an older Hermes cron job
+ * in that agent's profile) or to a recipe (a schedule Score itself runs).
  */
 
 /** An agent's job takes whatever Hermes' scheduler takes (cron, `every 2h`, `30m`, a time), on one line. */
@@ -25,14 +24,62 @@ export const ScheduleTextSchema = z
   .min(1)
   .max(100)
   .regex(/^(?:every \d{1,4}[mhd]|[0-9*,\-/]+ [0-9*,\-/]+ [0-9*,\-/]+ [0-9*,\-/]+ [0-9*,\-/]+)$/)
+
+/** The sentence of the 400 for a schedule Score doesn't take: it shows the three forms. */
+export const SCORE_SCHEDULE_HELP =
+  'Write the schedule like “0 9 * * 1”, “every 2h” or, for once, “at 2027-01-04T01:00:00.000Z”.'
+
+const CRON_RANGES = [
+  [0, 59],
+  [0, 23],
+  [1, 31],
+  [1, 12],
+  [0, 7],
+] as const
+
+function isCronField(field: string, min: number, max: number): boolean {
+  return field.split(',').every((part) => {
+    const match = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part)
+    if (!match) return false
+    const [, first, last, step] = match
+    const from = first === undefined ? min : Number(first)
+    const to = last === undefined ? from : Number(last)
+    return from >= min && to <= max && from <= to && (step === undefined || Number(step) >= 1)
+  })
+}
+
+/** Exactly the lines the server's `parseSchedule` reads (a server test compares the two), and `at <UTC time>`. */
+function isScoreSchedule(text: string): boolean {
+  if (/[\r\n]/.test(text)) return false
+  if (text.startsWith('at ')) return z.iso.datetime().safeParse(text.slice(3)).success
+  const every = /^every (\d{1,4})[mhd]$/.exec(text)
+  if (every) return Number(every[1]) >= 1
+  const fields = text.split(/\s+/)
+  return (
+    fields.length === CRON_RANGES.length &&
+    CRON_RANGES.every(([min, max], index) => isCronField(fields[index]!, min, max))
+  )
+}
+
+/**
+ * RT.R5: the schedule of a job Score keeps: five-field cron, `every <n><m|h|d>`, or `at <UTC time>` for once. Whether it
+ * ever comes, and comes too often, is the server's to say.
+ */
+export const ScoreScheduleSchema = z
+  .string()
+  .trim()
+  .min(1, SCORE_SCHEDULE_HELP)
+  .max(100, SCORE_SCHEDULE_HELP)
+  .refine(isScoreSchedule, SCORE_SCHEDULE_HELP)
+
 export const TimeZoneSchema = z
   .string()
   .min(1)
   .max(64)
   .regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$|^UTC$/)
 
-/** Where a repeating job's result goes: a Score chat (the job's output is posted there as the agent's message), or
- * nowhere (it stays in the agent's runs). */
+/** Where a repeating job's result goes. Score's own job works in that chat. A Hermes job's output is posted there as the
+ * agent's message, or with null stays in the agent's runs. */
 export const DeliverToSchema = z
   .object({ roomId: z.string().min(1), roomName: z.string() })
   .nullable()
@@ -48,7 +95,7 @@ export type PinnedModel = z.infer<typeof PinnedModelSchema>
 /** One agent's repeating job, as the list across agents shows it. */
 export const RepeatingJobSchema = RoutineSummarySchema.extend({
   agentId: AgentIdSchema,
-  /** Hermes's next fire time, when it says. */
+  /** The next time it is due, when that is known. */
   nextRunAt: z.iso.datetime().nullable(),
   provider: z.string().nullable(),
   deliverTo: DeliverToSchema,
@@ -70,9 +117,9 @@ export const CreateRepeatingJobSchema = z
       .trim()
       .min(1)
       .max(200)
-      .regex(/^[^\r\n]+$/),
+      .regex(/^[^\r\n\0]+$/),
     schedule: RoutineScheduleSchema,
-    // An argument to the Hermes CLI: never a NUL.
+    // An argument to the Hermes CLI, and SQLite counts a text only up to a NUL: never one here or in the title.
     prompt: z
       .string()
       .trim()
@@ -82,11 +129,14 @@ export const CreateRepeatingJobSchema = z
     timezone: TimeZoneSchema.optional(),
     model: PinnedModelSchema.nullish(),
     deliverTo: z.string().min(1).nullish(),
+    /** RT.R5: what one run may spend; only for a job Score keeps, in a group chat. Absent or null: no cap. */
+    spendCapUsd: z.number().positive().max(10_000).nullish(),
   })
   .strict()
 export type CreateRepeatingJob = z.infer<typeof CreateRepeatingJobSchema>
 
-/** `PATCH /api/routines/:id`: any of these; `model: null` unpins (follows the agent), `deliverTo: null` sends nowhere. */
+/** `PATCH /api/routines/:id`: any of these; `model: null` unpins (follows the agent), `deliverTo: null` sends nowhere,
+ * `spendCapUsd: null` takes the cap away. */
 export const PatchRepeatingJobSchema = z
   .object({
     enabled: z.boolean().optional(),
@@ -96,6 +146,7 @@ export const PatchRepeatingJobSchema = z
     timezone: TimeZoneSchema.optional(),
     model: PinnedModelSchema.nullable().optional(),
     deliverTo: z.string().min(1).nullable().optional(),
+    spendCapUsd: z.number().positive().max(10_000).nullable().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Say what to change.')

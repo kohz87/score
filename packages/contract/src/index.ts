@@ -9,7 +9,7 @@ export * from './agent-tabs.ts'
 export * from './briefs.ts'
 export * from './profiles.ts'
 
-export const CONTRACT_VERSION = 2
+export const CONTRACT_VERSION = 3
 export * from './watch.ts'
 export * from './workspace.ts'
 export * from './workspaces.ts'

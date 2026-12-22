@@ -14,6 +14,22 @@ const job = {
   provider: null,
   deliverTo: { roomId: 'r', roomName: 'Team room' },
 }
+// RT.R5: a job Score keeps.
+const fire = {
+  at: '2026-12-22T09:00:00.000Z',
+  outcome: 'missed',
+  reason: 'Missed 2 times while Score was off.',
+  jobId: null,
+}
+const ownJob = {
+  ...job,
+  id: 'rj_1',
+  by: 'score',
+  lastFire: fire,
+  pausedReason: null,
+  timezone: 'Asia/Singapore',
+  spendCapUsd: 0.5,
+}
 const schedule = {
   workflowId: 'wf-1',
   recipeName: 'Release notes',
@@ -29,6 +45,9 @@ const schedule = {
 export const repeatingCases = [
   ['ScheduleTextSchema', 'every 2h', 'every two hours'],
   ['RoutineScheduleSchema', '30m', ''],
+  ['ScoreScheduleSchema', 'at 2027-01-04T01:00:00.000Z', '30m'],
+  ['WorkKeeperSchema', 'score', 'codex'],
+  ['RepeatingFireSchema', fire, { ...fire, outcome: 'late' }],
   ['TimeZoneSchema', 'America/Argentina/Buenos_Aires', 'Mars/Base One'],
   ['DeliverToSchema', null, { roomId: '' }],
   [
@@ -37,7 +56,7 @@ export const repeatingCases = [
     { model: 'two words', provider: null },
   ],
   ['RepeatingJobSchema', job, { ...job, agentId: undefined }],
-  ['RepeatingJobsResponseSchema', { items: [job], unreadable: ['lead'] }, { items: [job] }],
+  ['RepeatingJobsResponseSchema', { items: [job, ownJob], unreadable: ['lead'] }, { items: [job] }],
   [
     'CreateRepeatingJobSchema',
     {
@@ -46,10 +65,15 @@ export const repeatingCases = [
       prompt: 'Sum up.',
       timezone: 'UTC',
       deliverTo: 'r',
+      spendCapUsd: 0.5,
     },
     { title: 'Morning', schedule: 'on\ntwo lines', prompt: 'Sum up.' },
   ],
-  ['PatchRepeatingJobSchema', { model: null, deliverTo: null }, { extra: 1 }],
+  [
+    'PatchRepeatingJobSchema',
+    { model: null, deliverTo: null, spendCapUsd: null },
+    { spendCapUsd: 0 },
+  ],
   ['MoveRepeatingJobSchema', { agentId: 'reviewer' }, { agentId: 'reviewer', extra: 1 }],
   ['MovedRepeatingJobSchema', { job, leftBehind: null }, { job }],
   [

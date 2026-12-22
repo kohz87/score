@@ -1,7 +1,7 @@
 import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
-import { RoutineSummarySchema } from './routines.ts'
+import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 
 export const AgentIdSchema = z.string().min(1)
@@ -185,6 +185,7 @@ export const TaskSummarySchema = z.object({
   key: z.string(),
   title: z.string(),
   column: TaskColumnSchema,
+  /** The status word, whoever keeps the task: todo, ready, scheduled, running, review, blocked, done, archived, … */
   hermesStatus: z.string(),
   assignee: AgentIdSchema.nullable(),
   reviewer: AgentIdSchema.nullable(),
@@ -199,6 +200,8 @@ export const TaskSummarySchema = z.object({
   elapsedSec: z.int().nonnegative().nullable(),
   note: z.string().nullable(),
   updatedAt: z.iso.datetime(),
+  /** RT.R5: who keeps the task; absent means Hermes. */
+  by: WorkKeeperSchema.optional(),
 })
 export type TaskSummary = z.infer<typeof TaskSummarySchema>
 
@@ -225,14 +228,12 @@ export const TaskDetailSchema = TaskSummarySchema.extend({
   dependsOn: z.array(z.string().min(1)),
   blocks: z.array(z.string().min(1)),
   runIds: z.array(z.string().min(1)),
-  /** Kanban's own completion time; absent on older projections and in the fake adapter. */
+  /** When it was done: always sent for a task Score keeps; absent on older Hermes projections and in the fake adapter. */
   completedAt: z.iso.datetime().nullable().optional(),
   /** The newest brief Score linked this task to; Flow opens that run. Absent when none (or unknown). */
   briefId: z.string().min(1).nullable().optional(),
-  /**
-   * Legacy numeric run links that Kanban attempts could not map back to an attempt (5.17a-1, only with attempts
-   * enabled): `legacyId` is the old id, `reason` says why it stayed unresolved. Absent when attempts are off.
-   */
+  /** Legacy numeric run links that Kanban attempts could not map back to an attempt (5.17a-1, only with attempts
+   * enabled): `legacyId` is the old id, `reason` says why it stayed unresolved. Absent when attempts are off. */
   unresolvedRunLinks: z
     .array(z.object({ legacyId: z.string().min(1), reason: z.string() }))
     .optional(),

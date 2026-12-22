@@ -103,6 +103,7 @@ export const exchangeCases = [
     { secret: 's' },
   ],
   ['TriggersResponseSchema', { items: [] }, { items: [{}] }],
+  ['JobSourceKindSchema', 'schedule', 'workflow'],
   [
     'JobSourceSchema',
     { app: 'Tickets', ref: 'TCK-1', title: null, link: null, triggerId: 'trg_1', missing: [] },

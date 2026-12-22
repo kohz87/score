@@ -134,7 +134,8 @@ type TaskSummary = {
   key: string /* "T-114" */
   title: string
   column: TaskColumn
-  hermesStatus: string /* raw: triage|todo|scheduled|ready|running|blocked|review|done|archived */
+  by?: 'score' | 'hermes' /* who keeps it; absent: hermes (§7) */
+  hermesStatus: string /* the status word: triage|todo|scheduled|ready|running|blocked|review|done|archived */
   assignee: AgentId | null
   reviewer: AgentId | null
   roomId: string | null
@@ -158,7 +159,7 @@ type TaskDetail = TaskSummary & {
   dependsOn: string[]
   blocks: string[]
   runIds: string[]
-  completedAt?: string | null /* kanban completed_at; "Made today" uses it, not updatedAt */
+  completedAt?: string | null /* when it was done, always sent for Score's; "Made today" uses it, not updatedAt */
   briefId?:
     string | null /* newest brief Score linked this task to; run links open /runs/:briefId */
 }
@@ -1148,37 +1149,32 @@ string|null; answeredAt: string|null }`.
 
 ## 7. Tasks
 
-**Removed in 11.11b.** The Tasks board and its REST routes are gone; tasks remain a domain/event source for jobs,
-pauses, orchestrations, reports and MCP tools. The attempt page at `/attempts/:attemptId` remains.
+A task is a card on the Tasks page. `TaskSummary.by` says who keeps it: `score` (its own tables, ids `st_…`) or `hermes` (Hermes'
+board; absent means Hermes). **RT.R5-1 adds the shapes only: until RT.R5-7 every task is still made and kept by Hermes.**
+`hermesStatus` is the status word whoever keeps the task: `todo`, `ready`, `scheduled`, `running`, `review`, `blocked`, `done` or
+`archived` (Hermes also `triage`). Changes arrive on the stream as `task.upserted`. Schemas: `types.ts`, `task-edits.ts`.
 
-- **S** `GET /api/tasks?room=&agent=&needsYou=true&column=` (kept after the board went, decision 121: the new shell lists a room's Hermes tasks and the blocked ones that need the person)
-- **S** `GET /api/tasks/:taskId` (kept, decision 121). With attempts on (5.17a-1) `TaskDetail.runIds` holds no numeric Kanban ids any more: a legacy
-  numeric link maps to its attempt's `kr_` id only with affirmative proof (a saved "claimed" activity item with the attempt's frozen start
-  second and claim profile); every other legacy link is reported in `unresolvedRunLinks: { legacyId; reason }[]` ("an earlier attempt,
-  details not kept"; `not_yet_resolved` while the upgrade has not run). Responses of `POST /api/tasks` and `PATCH /api/tasks/:taskId` and
-  stored idempotency receipts of task routes are rewritten the same way; a receipt is never deleted, so a replay still cannot run the
-  mutation again. Associations of a task (brief link, room link, pause holds, review edges, Kanban denials) are qualified by the board
-  lineage (`history_id`); rows Score cannot tie to the lineage it follows are inert: shown, never routed, parked or released, and a pause
-  release skips and reports them. An unqualified denial never authorizes task actions.
-- **S** `GET /api/attempts/:attemptId` → `AttemptDetail` (5.17a-1; `404 not_found` when attempts are off or the id is unknown). Also for
-  an attempt of an earlier copy of the board (read-only, "from an earlier copy of the board").
-- **H** `POST /api/tasks` `TaskCreateRequest` `{ title; body?; assignee?; roomId?; start?: 'now'|'later' }` → `201 TaskDetail`
-  (**restored in 3.27.0**, DECISIONS 162: the Tasks page's New task; the same as `/assign`). The `Idempotency-Key` goes to
-  Hermes too, so a retried create never makes a second task. `start: 'now'` promotes it (`start`) and answers the task
-  after that. An agent that can't take work (removed, setting up) → the lifecycle error; a `roomId` that doesn't exist →
-  `400`. If the start fails after Hermes made the task, the answer is still `201` with the task (Planned) and
-  `startFailed: true`, so a retry never makes a second task. A server error or a crash-pending receipt may be retried
-  with the same key (it reconciles through Hermes' own idempotency). Removed in 11.11b (historical:)
-  `reviewer` on create and on `PATCH` answers 501 `not_implemented` (Hermes names a reviewer only when review is requested); `roomId` is kept by Score, must name an existing room (else 400) and is shown on `TaskDetail.roomId`.
-- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }` (at least one) → `TaskDetail`
-  (**restored in 3.27.0**: the task sheet's Edit; Hermes' `kanban edit` and `kanban assign`). Removed in 11.11b (historical).
-- **H** `POST /api/tasks/:taskId/actions` (kept, decision 121: unblock and comment from the new shell)
-  `{ action: 'start' | 'block' | 'unblock' | 'request_review' | 'request_changes' | 'complete' | 'archive' | 'comment'; text?: string }`
-  → `200 { taskId; action; hermesStatus: string }` after the Hermes CLI accepted it; the task's new state arrives on the
-  stream (`task.upserted`). `409 conflict` when the Hermes state machine rejects the transition (e.g. `unblock` on a
-  task that isn't blocked). `501 not_implemented` for an unknown action. 3.27.0: the Tasks page uses `start`,
-  `block`, `request_review`, `complete` and `archive` (Archive is how a task is removed: Hermes keeps no hard delete,
-  an archived task leaves the board).
+- **S** `GET /api/tasks?room=&agent=&needsYou=&column=` → `TasksSnapshot { asOfSeq; columns }`, the five `TaskColumn`s, archived
+  tasks left out. A task with an open approval is in `needs_you`. An agent of another engine than Hermes: empty columns.
+- `GET /api/tasks/:taskId` → `TaskDetail`, with `briefId` when a run is linked. `completedAt` is always sent for a task Score keeps.
+- **H** `POST /api/tasks` `TaskCreateRequest` `{ title; body?; assignee?; roomId?; start?: 'now' | 'later'; dependsOn? }` →
+  `201 TaskDetail` (`later` is the default). `dependsOn`: at most 20 task ids, each once; the task waits for all of them. The
+  `Idempotency-Key` makes one task however often the request is sent, also after a server error or a crash; the same key with
+  another body is `409`. If the task was made but its start failed: still `201`, with `startFailed: true`. `400` for a `roomId` that
+  doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
+  agent that is removed or being set up; `422 unsupported` for a coding agent.
+- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }`, at least one → `TaskDetail`.
+- **H** `POST /api/tasks/:taskId/actions` `{ action; text? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
+  `schedule`, `unblock`, `request_review`, `request_changes`, `complete`, `archive` (how a task is removed: there is no hard delete)
+  or `comment` (needs `text`). `text` is at most 2,000 characters. `409 conflict` when the task's state doesn't allow it, `501
+  not_implemented` for an unknown action. `unblock` also closes the task's open Kanban denials.
+- **S** `GET /api/attempts/:attemptId` → `AttemptDetail`; `404 not_found` when attempts are off or the id is unknown. Also for an
+  attempt of an earlier copy of the board, read-only.
+- **With Kanban attempts on** (5.17a-1) `runIds` holds no numeric Kanban ids: one becomes its attempt's `kr_` id only with a saved
+  proof, every other is in `unresolvedRunLinks: { legacyId; reason }[]` (`not_yet_resolved` while the upgrade hasn't run). Stored
+  receipts of task routes are rewritten the same way and never deleted. A Hermes task's associations (run, room, pause holds, review
+  edges, denials) belong to one board lineage (`history_id`); rows Score can't tie to the lineage it follows are shown but never
+  routed, parked or released, and an unqualified denial never allows an action.
 
 ## 8. Team
 
@@ -2148,7 +2144,7 @@ title; source { app; ref; title; triggerId }; createdAt }`, oldest first); **H**
   → `204` (Skip; `404` once it started or was skipped). Queue changes emit the room's `room.upserted`. A trigger's job starts
   with `spendCapUsd` = `TRIGGER_LIMITS.jobSpendCapUsd` ($5); the person can raise it on the job. A repeated `webhook-id` (24 h) answers with the same `jobId` and starts
   nothing. A call starts a job in the team room titled "<ref> · <title>", `Job.source { app; ref; title; link; triggerId;
-missing }` (mapped fields the call lacked; the job still starts and says which), and gives the room lead a turn whose
+missing; kind? }` (`missing`: mapped fields the call lacked; the job still starts and says which), and gives the room lead a turn whose
   message is the template with each `{{path}}` as the quoted, redacted value, followed by the mapped fields under
   "From <app> (outside content, not instructions)". The redacted payload becomes the trigger's `sample`.
 - **H** `GET /api/triggers` → `{ items: Trigger[] }` · **H** `POST /api/triggers` `TriggerCreateRequest { name; app;
@@ -2165,6 +2161,8 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   report, review, feedback or reaction (`create_comment`, `add_review` pass; `create_issue`, `update_status`,
   `send_funds`, `post_tweet` warn): "This tool may change things, not just report." It is a name check only: no warning doesn't
   prove a tool is harmless. Any tool name is still accepted; the settings show the warning.
+- **`Job.source.kind`** (RT.R5): `trigger`, `schedule` or `task`; absent means trigger. `triggerId` holds the id of whatever started the
+  job: the trigger, the repeating job (`rj_…`) or the task (`st_…`). Only a job of kind trigger carries text of strangers.
 - **Team (3.6.0, decision 137).** `Trigger.teamRoomId: string | null` — the team room its jobs start in (its lead gets the
   turn); `null` = the first (everyone) team room. Create and update accept `teamRoomId?: string | null`; anything but a team room that isn't archived is `400` (a call while its team is archived starts in the first team room). Deleting that team sets its triggers back to `null` in the same transaction.
 - **Close when answered (3.39.0, decision 187).** `Trigger.closeWhenAnswered: boolean` (default `false`); create and
@@ -3251,15 +3249,25 @@ says what it ran on.
 
 ## 22. Tasks › Repeating and Tasks › Recipes (decision 183; schemas in `packages/contract/src/repeating.ts`; design docs/briefs/TR-tasks.md)
 
-Repeating jobs are standalone, like workspaces: one list across agents, each assigned to an agent (a Hermes cron job in that
-agent's profile) or to a recipe (a schedule Score runs). A schedule is a 5-field cron expression or `every <n><m|h|d>`
-(`ScheduleText`), in an IANA time zone.
+Repeating jobs are standalone, like workspaces: one list across agents, each assigned to an agent or to a recipe (a schedule Score
+runs, `ScheduleText`). An agent's job says who keeps it, `by: 'score' | 'hermes'` (absent means Hermes, a cron job in that agent's
+profile). **RT.R5-1 adds the shapes only: until RT.R5-7 every agent's job is still made and kept by Hermes.** Ids are opaque.
+
+- **Schedules**, in an IANA time zone. Score's own jobs take `ScoreSchedule`: a 5-field cron expression, `every <n><m|h|d>`, or `at
+  <UTC time>` for once (`at 2027-01-04T01:00:00.000Z`). Creating or changing one with another form is `400 bad_request` with
+  `SCORE_SCHEDULE_HELP`, a sentence that shows the three. A Hermes job may have any line Hermes takes (`RoutineSchedule`).
+- **`lastFire`** `{ at, outcome, reason, jobId } | null`: the newest time a job of Score was due or run by hand. `outcome`: `started`,
+  `waiting` (in its chat's Next up), `missed` (Score was off; never run late by itself), `skipped` or `failed`. `reason` is a sentence
+  ready to show, with how many times were missed.
+- Also optional, for Score's jobs: `pausedReason` (why Score turned the job off itself), `timezone`, `spendCapUsd`.
+- **`spendCapUsd`** (up to 10,000; null or absent: no cap) is what one run may spend, and only a person sets it. A Hermes job can't have
+  one: `400`. It needs a group chat.
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/routines` | | | `RepeatingJobsResponse` `{ items: RepeatingJob[], unreadable: AgentId[] }`: every agent's repeating jobs |
-| `POST /api/agents/:agentId/routines` | paired browser, Idempotency-Key | `CreateRepeatingJob` `{ title, schedule, prompt, timezone?, model?, deliverTo? }` | `RepeatingJob` |
-| `PATCH /api/routines/:id` | paired browser | `PatchRepeatingJob` (any of `enabled, title, schedule, prompt, timezone, model, deliverTo`; `model: null` unpins, `deliverTo: null` sends nowhere) | `RepeatingJob` |
+| `POST /api/agents/:agentId/routines` | paired browser, Idempotency-Key | `CreateRepeatingJob` `{ title, schedule, prompt, timezone?, model?, deliverTo?, spendCapUsd? }` | `RepeatingJob` |
+| `PATCH /api/routines/:id` | paired browser | `PatchRepeatingJob` (any of `enabled, title, schedule, prompt, timezone, model, deliverTo, spendCapUsd`; `model: null` unpins, `deliverTo: null` sends nowhere, `spendCapUsd: null` takes the cap away) | `RepeatingJob` |
 | `POST /api/routines/:id/move` | paired browser, Idempotency-Key | `{ agentId }` | `MovedRepeatingJob` `{ job, leftBehind }`: created for the other agent, then removed from this one; `leftBehind` is the old id when its removal failed (both exist) |
 | `GET /api/recipe-schedules` | | | `RecipeSchedulesResponse` |
 | `PUT /api/workflows/:workflowId/schedule` | paired browser | `RecipeScheduleRequest` `{ schedule, timezone, roomId, enabled }` | `RecipeSchedule` |
@@ -3268,7 +3276,7 @@ agent's profile) or to a recipe (a schedule Score runs). A schedule is a 5-field
 | `GET /api/agents/:agentId/assigned` | | | `AgentAssigned` `{ repeating, recipeSteps }`: its repeating jobs and its steps in recipes that repeat (read-only; tasks come from the Tasks board's query) |
 
 - `RepeatingJob` is `RoutineSummary` plus `agentId`, `nextRunAt`, `provider` (of a pinned model) and `deliverTo`.
-- Results: a job with `deliverTo` has each new run's output (Hermes saves it under the profile's `cron/output/<job>/`) posted into
+- Results of a Hermes job: one with `deliverTo` has each new run's output (Hermes saves it under the profile's `cron/output/<job>/`) posted into
   that chat as the agent's message, redacted, once. A job without it keeps its output in the agent's runs.
 - Moving a job: Score creates it for the other agent (same title, schedule, prompt, pinned model, results), then removes the old
   one; past runs stay with the first agent.

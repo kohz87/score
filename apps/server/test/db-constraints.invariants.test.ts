@@ -159,6 +159,23 @@ test('an approval comes from one of four origins and shows one of two stages', (
   )
 })
 
+test('Score’s own work: no turned-on job without a next time, no running task without its work, one row per due time', () => {
+  const job = `INSERT INTO score_repeating (id, agent_id, title, prompt, schedule, timezone, enabled, anchor_at, next_run_at,
+    created_at, updated_at) VALUES (?, 'builder', 'Sum up', 'Sum up.', 'every 2h', 'UTC', 1, ?, ?, ?, ?)`
+  refused(job, 'rj_1', T, null, T, T)
+  db.sqlite.prepare(job).run('rj_1', T, T, T, T)
+  const fire =
+    "INSERT INTO score_fires (repeating_id, due_at, outcome, noted_at) VALUES ('rj_1', ?, ?, ?)"
+  db.sqlite.prepare(fire).run(T, 'started', T)
+  refused(fire, T, 'missed', T)
+  const task = `INSERT INTO score_tasks (id, n, title, status, assignee, job_id, message_id, wanted, created_by, origin,
+    origin_key, created_at, updated_at) VALUES (?, ?, 'Write', ?, ?, ?, ?, ?, 'you', 'person', 'key', ?, ?)`
+  refused(task, 'st_1', 1, 'running', 'builder', null, null, 1, T, T)
+  refused(task, 'st_1', 1, 'ready', 'builder', null, null, 0, T, T)
+  db.sqlite.prepare(task).run('st_1', 1, 'running', 'builder', 'job', 'message', 1, T, T)
+  refused(task, 'st_2', 2, 'todo', null, null, null, 0, T, T)
+})
+
 test('the approval statuses, origins and phases the database accepts are exactly those the contract can send', () => {
   const sql = (
     db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = 'approvals'").get() as {

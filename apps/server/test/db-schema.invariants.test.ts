@@ -104,6 +104,20 @@ test('the tables of Score’s own tools are there, and STRICT', () => {
     expect(strict).toContain(name)
 })
 
+test('the tables of Score’s own tasks and repeating jobs are there, and STRICT', () => {
+  const strict = realTables()
+    .filter((table) => table.strict === 1)
+    .map((table) => table.name)
+  for (const name of [
+    'score_repeating',
+    'score_fires',
+    'score_tasks',
+    'score_task_links',
+    'score_task_activity',
+  ])
+    expect(strict).toContain(name)
+})
+
 // OPEN: knowledge_links (migration 0030) is a plain STRICT list of links with no key.
 test('every ordinary table has a primary key, except knowledge_links', () => {
   const without = realTables()
