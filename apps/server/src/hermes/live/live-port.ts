@@ -3,7 +3,8 @@ import type { ScoreDb } from '../../db/index.ts'
 import type { HermesPort, ObservationSink } from '../port.ts'
 import { AcceptedBuilds } from './accepted-builds.ts'
 import { LiveAgentTabs } from './agent-tabs.ts'
-import { BotScreens } from './bot-screen.ts'
+import { BotScreens } from '../../desks/view/screens.ts'
+import { hermesScreenSource } from './bot-screen-source.ts'
 import { BotTakeovers } from './bot-takeover.ts'
 import { cachingRunner } from './config-cache.ts'
 import { createLiveConfigService } from './config.ts'
@@ -86,7 +87,7 @@ const LivePortCore = class LivePort {
     }
   }
   private readonly botScreens = new BotScreens({
-    profileHome: this.botProfileHome,
+    source: hermesScreenSource(this.botProfileHome),
     onLost: (agentId, control) => this.botTakeovers?.lost(agentId, control),
   })
   // 3.17.0: taking over a Bot Desktop through Hermes' lease, via Score's plugin in the profile's gateway.

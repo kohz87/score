@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { RfbSession } from '../../src/hermes/live/bot-screen-protocol.ts'
-import { MAX_SIDE } from '../../src/hermes/live/bot-screen-types.ts'
+import { RfbSession } from '../../../src/desks/view/rfb-session.ts'
+import { MAX_SIDE } from '../../../src/desks/view/types.ts'
 
 // Fixed-bugs-5 (3.3.0 review, b705fa75): the RFB reader holds a bounded amount of unparsed input. More than one raw
 // full frame at the size cap plus 1 MiB closes the session instead of buffering without limit.

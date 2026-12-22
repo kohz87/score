@@ -4,13 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import {
-  BotScreens,
-  encodePng,
-  keyEvent,
-  leaseHolder,
-  pointerEvent,
-} from '../../src/hermes/live/bot-screen.ts'
+import { encodePng } from '../../../src/desks/view/png.ts'
+import { keyEvent, pointerEvent } from '../../../src/desks/view/rfb-session.ts'
+import { BotScreens } from '../../../src/desks/view/screens.ts'
+import { leaseHolder } from '../../../src/hermes/live/bot-screen-lease.ts'
+import { hermesScreenSource } from '../../../src/hermes/live/bot-screen-source.ts'
 
 // A stand-in for Hermes' Xvnc on a real Unix socket: RFB 3.8, security None, Raw rectangles. It records every byte
 // Score writes so the test can prove the client only ever sends the three read-only message types.
@@ -154,7 +152,9 @@ function clientMessageTypes(received: Buffer[]): number[] {
 }
 
 function screens() {
-  return new BotScreens({ profileHome: (id) => (id === 'builder' ? home : null) })
+  return new BotScreens({
+    source: hermesScreenSource((id) => (id === 'builder' ? home : null)),
+  })
 }
 
 function pngPixels(png: Buffer) {
@@ -336,7 +336,7 @@ test('input goes out only while Hermes’ lease names the takeover, and only its
   const fake = await fakeXvnc(100, 50)
   const lost: string[] = []
   const bot = new BotScreens({
-    profileHome: (id) => (id === 'builder' ? home : null),
+    source: hermesScreenSource((id) => (id === 'builder' ? home : null)),
     onLost: (_agent, held) => lost.push(held.takeoverId),
   })
   try {

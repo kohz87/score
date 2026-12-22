@@ -59,6 +59,18 @@ test.each([
   expect(check(project({ [RUNTIME]: text })).join()).toMatch(/must not use hermes/)
 })
 
+test('desks/ is refused hermes/ too, even as a type', () => {
+  for (const text of [
+    "import { readLease } from '../../hermes/live/bot-screen-lease.ts'\n",
+    "import type { HermesPort } from '../../hermes/index.ts'\n",
+  ])
+    expect(check(project({ [`${SRC}desks/view/x.ts`]: text })).join()).toMatch(
+      /desks\/view\/x\.ts imports .*desks\/ must not use hermes/,
+    )
+  // The folder is skipped when it is missing: a rename must not switch the check off unnoticed.
+  expect(existsSync(join(process.cwd(), SRC, 'desks/view/screens.ts'))).toBe(true)
+})
+
 test('the neutral folder is refused hermes/, directly or through another file', () => {
   const direct = { [`${SRC}domain/engine/c.ts`]: "import '../../hermes/index.ts'\n" }
   expect(check(project(direct)).join()).toMatch(/is neutral/)
