@@ -85,6 +85,11 @@ test('S2-006: the admitted model reaches the CLI and the run row, even if the de
       status: string
     }
   expect(row()).toMatchObject({ model: 'model-b', status: 'queued' })
+  // Stop only once the first CLI has started: a turn stopped before that is never launched (S2-007), so on a busy
+  // machine its arguments would be missing below.
+  await vi.waitFor(() => expect(calls().some((call) => call.args.includes('model-a'))).toBe(true), {
+    timeout: 20_000,
+  })
   await coding.stopRun({ agentId: 'coder', runId: runs()[0]!.id })
   await vi.waitFor(() => expect(row().status).toBe('completed'), { timeout: 20_000 })
   const argv = calls().map((call) => call.args)
