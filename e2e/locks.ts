@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from '@playwright/test'
 
@@ -21,7 +21,19 @@ export async function acquireLock(name: LockName): Promise<() => void> {
   for (;;) {
     try {
       mkdirSync(dir)
-      return () => rmSync(dir, { recursive: true, force: true })
+      // A holder that is alive keeps the lock fresh, however long its test runs on a busy machine.
+      const beat = setInterval(() => {
+        try {
+          utimesSync(dir, new Date(), new Date())
+        } catch {
+          // Released meanwhile.
+        }
+      }, STALE_MS / 6)
+      beat.unref()
+      return () => {
+        clearInterval(beat)
+        rmSync(dir, { recursive: true, force: true })
+      }
     } catch {
       let age: number
       try {

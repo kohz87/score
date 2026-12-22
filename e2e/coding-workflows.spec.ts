@@ -38,15 +38,23 @@ async function withCodingAgents(page: Page) {
     const template = body.items[0]!
     body.items.push(
       ...[
-        { id: 'coder-a', runtime: 'codex', shape: 'hexagon', color: '#19C39A' },
-        { id: 'coder-b', runtime: 'claude-code', shape: 'triangle', color: '#FFB61E' },
-        { id: 'coder-c', runtime: 'antigravity', shape: 'diamond', color: '#6B4EFF' },
+        { id: 'coder-a', runtime: 'codex', engine: 'codex', shape: 'hexagon', color: '#19C39A' },
+        // As the server lists them: a program Score no longer offers has no engine.
+        {
+          id: 'coder-b',
+          runtime: 'claude-code',
+          engine: null,
+          shape: 'triangle',
+          color: '#FFB61E',
+        },
+        { id: 'coder-c', runtime: 'antigravity', engine: null, shape: 'diamond', color: '#6B4EFF' },
       ].map((agent) => ({
         ...template,
         id: agent.id,
         name: agent.id,
         role: 'Coding agent',
         runtime: agent.runtime,
+        engine: agent.engine,
         style: { color: agent.color, shape: agent.shape },
         status: 'idle',
         activity: null,

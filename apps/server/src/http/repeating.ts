@@ -19,6 +19,7 @@ import { repeatingRunner } from '../domain/repeating-runner.ts'
 import { repeatingJob } from '../domain/routine-targets.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { HttpError } from '../errors.ts'
+import { capabilitiesOf } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -78,9 +79,16 @@ export function registerRepeatingRoutes(
   app.get('/api/agents/:agentId/assigned', async (request) => {
     const { agentId } = AgentParams.parse(request.params)
     // Unreadable jobs are said as such, never shown as "nothing assigned".
-    const listed = await port.listRoutines(agentId).catch(() => {
-      throw new HttpError(502, 'hermes_unavailable', 'Couldn’t read this agent’s repeating jobs.')
-    })
+    // An engine without schedules has none to read; asking Hermes about its agent is refused.
+    const listed = !db.read((sqlite) => capabilitiesOf(sqlite, agentId))?.schedules
+      ? []
+      : await port.listRoutines(agentId).catch(() => {
+          throw new HttpError(
+            502,
+            'hermes_unavailable',
+            'Couldn’t read this agent’s repeating jobs.',
+          )
+        })
     return AgentAssignedSchema.parse({
       agentId,
       repeating: db.read((sqlite) => listed.map((one) => repeatingJob(sqlite, one))),

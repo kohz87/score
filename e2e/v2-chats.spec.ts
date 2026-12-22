@@ -84,7 +84,8 @@ const ringed = (page: Page) =>
   })
 
 async function tabTo(page: Page, name: string) {
-  for (let i = 0; i < 40; i += 1) {
+  // The chat list, with a stop for every room other specs made on this server, comes first.
+  for (let i = 0; i < 200; i += 1) {
     await page.keyboard.press('Tab')
     const label = await page.evaluate(
       () =>

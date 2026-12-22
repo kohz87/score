@@ -3,6 +3,7 @@ import { openBoldRoomWith } from './bold-room-fixtures.ts'
 import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
 import { boldThemeIds, wearBuiltin } from './themes-bold-fixtures.ts'
+import { visualFixtures, visualHello } from './visual-fixtures.ts'
 
 // PLAN 11.9d: baselines of the new shell under each built-in theme (Score and the six that ship): Room, Team and
 // Settings, in dark, light and at phone width. Room reads a fixed fixture (the fake team room moves over time); Team and
@@ -70,6 +71,29 @@ async function exampleTeam(page: Page) {
   })
 }
 
+/**
+ * The Agents page with nothing on it that another spec can move: no live events (an agent that starts to work changes its
+ * card), no tasks, and the figures of the recorded week.
+ */
+async function stillTeam(page: Page) {
+  await exampleTeam(page)
+  await page.route('**/api/stream**', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: `event: stream.hello\ndata: ${JSON.stringify(visualHello)}\n\n`,
+    }),
+  )
+  await page.route('**/api/tasks', (route) => route.fulfill({ json: visualFixtures['/api/tasks'] }))
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({ json: visualFixtures['/api/reports?range=7d'] }),
+  )
+  // A glimpse of a screen depends on what an agent did last. None here.
+  await page.route('**/api/watch/overview*', (route) => route.fulfill({ json: { items: [] } }))
+}
+
+// A read that is still on its way when a picture is done is no failure.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+
 for (const id of boldThemeIds) {
   for (const variant of variants) {
     const mode = variant === 'dark' ? 'dark' : 'light'
@@ -119,11 +143,7 @@ for (const id of boldThemeIds) {
       test('Team', async ({ page }) => {
         await pair(page)
         await wearBuiltin(page, id, mode)
-        await exampleTeam(page)
-        // Other specs run agents on the shared fake: whether a card has a screen glimpse depends on that. None here.
-        await page.route('**/api/watch/overview*', (route) =>
-          route.fulfill({ json: { items: [] } }),
-        )
+        await stillTeam(page)
         await withLock('roster', async () => {
           await page.goto('/b/agents')
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -132,7 +152,8 @@ for (const id of boldThemeIds) {
             fullPage: true,
             animations: 'disabled',
             maxDiffPixelRatio: 0.005,
-            mask: [page.locator('.bold-agentcard-state'), page.locator('.bold-glimpse')],
+            // The count of what waits is the shared server's own.
+            mask: [page.locator('.bold-nav-count'), page.locator('.bold-tab-count')],
           })
         })
       })

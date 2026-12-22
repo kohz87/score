@@ -40,7 +40,10 @@ test('fallback chain, aliases, speech models and the chosen-models list', async 
   const speech = panel.getByRole('form', { name: 'Speech models' })
   await speech.locator('select').nth(1).selectOption('openai')
   await speech.getByLabel('Voice').fill('nova')
+  const voiceSaved = page.waitForResponse((response) => response.request().method() !== 'GET')
   await speech.getByRole('button', { name: 'Save speech models' }).click()
+  // A reload before the answer would cut the save off.
+  expect((await voiceSaved).ok()).toBe(true)
   await page.reload()
   await page.locator('#agent-model').getByRole('button', { name: 'Edit voice' }).click()
   await expect(page.locator('#agent-model').getByLabel('Voice', { exact: true })).toHaveValue(
@@ -55,7 +58,14 @@ test('fallback chain, aliases, speech models and the chosen-models list', async 
       const chosen = page.getByRole('group', { name: 'Chosen models' })
       await chosen.getByLabel('Search models').fill('local-gpt-mini')
       await chosen.getByRole('checkbox', { name: /local-gpt-mini/ }).check()
+      // The line under it already counts the unsaved choice: only the server's answer says it is saved.
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/settings/model-visibility') &&
+          response.request().method() === 'PUT',
+      )
       await chosen.getByRole('button', { name: 'Save chosen models' }).click()
+      expect((await saved).ok()).toBe(true)
       await expect(chosen.getByText('1 chosen. Pickers list only these.')).toBeVisible()
       await page.goto('/b/agents/designer')
       await page.locator('#agent-model').getByRole('button', { name: 'Change the model' }).click()

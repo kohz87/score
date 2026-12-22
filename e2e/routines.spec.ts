@@ -77,6 +77,8 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   await edit()
   await panel.getByRole('button', { name: 'Pause' }).click()
   await expect(row).toContainText('Paused')
+  // The panel closes once the pause is saved; opened before that, it would close under the next click.
+  await expect(panel).toHaveCount(0)
   await edit()
   await panel.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('On')

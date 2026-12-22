@@ -13,6 +13,7 @@ import {
   waitsUntil,
 } from './score-approval-model.ts'
 import './score-approval.css'
+import '../../bold/bold-score-approval.css'
 
 /** The whole call. One that doesn't fit scrolls inside the card, and then says where it ends and takes the keyboard. */
 function WholeCall({ command }: { command: string }) {

@@ -9,7 +9,7 @@ It runs on your machine, keeps its own data in `~/.score`, and talks to Hermes t
 API. It never reads your Hermes credential files and never writes Hermes databases. Codex can join the team as a coding
 agent.
 
-![Score's team room: job tabs, a card that needs you, the conversation and the Results panel](docs/screenshots/team-room.png)
+![Score's team room: the chat list, a card that needs you, the conversation and the Results panel](docs/screenshots/team-room.png)
 
 (The screenshots show the built-in demo team: `lead`, `builder`, `reviewer`, `designer`. `pnpm screenshots` regenerates
 them.) The full walk-through is the [user guide](docs/USER-GUIDE.md).
@@ -18,14 +18,14 @@ them.) The full walk-through is the [user guide](docs/USER-GUIDE.md).
 
 ### The team room and more teams
 
-Each **job** is a tab with its own conversation. Cards pinned above it ask for your decision, and the side panel shows
-the **Results** (what changed, drafts, a live preview), the **Workbench**, the **Library** and **Runs**. **Team room ▾**
-switches between teams: make another with **New team…**, choose its agents and a lead, and jobs, hand-offs and runs work
-there the same way.
+Each **job** is a topic in the room's conversation. Cards in it ask for your decision, and the side panel shows the
+**Results** (what changed, drafts, a live preview), the **Activity** and the chat's **Info**. The list on the left
+switches between rooms and direct chats: make another room with **+**, choose its agents and a lead, and jobs, hand-offs
+and runs work there the same way.
 
-![The Team room menu with a second team, an older room and the agents' own chats outside Score](docs/screenshots/team-switcher.png)
+![The chat list with a second room, and the direct chats under it](docs/screenshots/team-switcher.png)
 
-![The New team dialog: a name, members and a lead](docs/screenshots/new-team.png)
+![The New room dialog: a name, members and a lead](docs/screenshots/new-team.png)
 
 ### Start a job
 
@@ -35,17 +35,15 @@ before it starts, and you confirm that it controls the work it starts.
 
 ![The Start a job dialog](docs/screenshots/start-job.png)
 
-### Runs and recipes
+### Runs and workflows
 
-A running job shows under **Runs**: spend against its cap, every step with its result, and gates that wait for you. The
-**Graph** tab draws the same run. A **recipe** is a saved set of steps, with gates and branches, drawn as a graph or
-edited as text, previewed without running anything and saved in versions.
+A run shows under **Workflows › Runs**: its graph, its log, and the gates that wait for you. A **workflow** is a saved
+set of steps, with gates and branches, drawn as a graph or edited as text, previewed without running anything and saved
+in versions.
 
-![A run in the Runs panel: spend and limits, an approval gate and the steps so far](docs/screenshots/run-steps.png)
+![A run: its steps as a graph, with an approval gate that waits, and its log](docs/screenshots/run.png)
 
-![The same run as a graph](docs/screenshots/run-graph.png)
-
-![The Recipes editor](docs/screenshots/recipes.png)
+![The Workflow editor](docs/screenshots/recipes.png)
 
 ### Needs you and questions
 
@@ -58,7 +56,7 @@ a card says what and lets you decide. No theme can hide, cover or relabel these 
 
 ### One-to-ones
 
-Click an agent at the top to talk to it privately. **Share to the team room** (or **Share to a team**) posts an answer
+Pick an agent under **Direct** to talk to it privately. **Share to the team room** (or **Share to a team**) posts an answer
 into a job, **Bring into a new chat** continues it elsewhere, and **Try another** asks again and keeps every version.
 
 ![A one-to-one with lead](docs/screenshots/one-to-one.png)
@@ -87,7 +85,7 @@ command). **Usage** shows what got done and what it cost.
 
 ![Search and commands](docs/screenshots/search.png)
 
-![Settings, Usage](docs/screenshots/usage.png)
+![Reports](docs/screenshots/usage.png)
 
 ### Triggers, Look and the Customizer
 

@@ -1,6 +1,6 @@
 import { PROFILE_IMPORT_MAX_BYTES, type AgentStyle, type RunsOn } from '@score/contract'
 import type { WorksOnChoice } from './bold-add-agent.ts'
-import { DIRECT_ONLY } from './direct-only.ts'
+import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 
 export type From = 'new' | 'import' | 'coding' | 'score'
 
@@ -24,11 +24,18 @@ export type Runs = {
   sshKey: string
 }
 
+/** Score's own engine, as an agent of it would name it. */
+export const SCORE_ENGINE = { runtime: 'score', engine: 'score' } as const
+
 export const fromLabels: { value: From; label: string; note?: string }[] = [
   { value: 'new', label: 'New agent' },
   { value: 'import', label: 'Bring in a Hermes profile' },
   { value: 'coding', label: 'A coding tool' },
-  { value: 'score', label: 'Score runtime', note: DIRECT_ONLY },
+  {
+    value: 'score',
+    label: 'Score runtime',
+    ...(isDirectOnly(SCORE_ENGINE) && { note: DIRECT_ONLY }),
+  },
 ]
 
 export const worksOnLabels: { value: WorksOnChoice['backend']; label: string }[] = [

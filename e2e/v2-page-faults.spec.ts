@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { approval } from './bold-needs-you-helpers.ts'
+import { openBoldRoomWith } from './bold-room-fixtures.ts'
 import { pair } from './pair.ts'
 
 // RT.U1-9 second round: what the lead saw in the pictures, measured (docs/bugs/v2.md).
@@ -151,4 +153,59 @@ test.describe('phone', () => {
     for (const link of await head.locator('.bold-agent-state a').all())
       expect(await link.evaluate((el) => getComputedStyle(el).display)).toBe('inline')
   })
+})
+
+// The + menu's spec found it: with four cards waiting, an empty room on a phone drew its message box under the tab bar,
+// and on a desktop below the window.
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+])
+  test(`${size.width}px: many waiting cards in an empty room leave the message box in view`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size)
+    await openBoldRoomWith(page, {
+      jobs: [],
+      exchanges: [],
+      approvals: [1, 2, 3, 4].map((n) => approval(`approval-${n}`, `May I do step ${n}?`)),
+      handle: (request) =>
+        request.path === '/api/rooms/team-room/messages'
+          ? { body: { asOfSeq: 12, items: [], nextCursor: null, jobId: null } }
+          : undefined,
+    })
+    await expect(page.getByRole('article', { name: /May I do step 4/ })).toBeAttached()
+    const box = page.locator('.chat-composer-box--room')
+    await expect(box).toBeInViewport({ ratio: 1 })
+    if (size.width === 390) {
+      const tabs = (await page.locator('.bold-tabbar').boundingBox())!
+      const own = (await box.boundingBox())!
+      expect(own.y + own.height).toBeLessThanOrEqual(tabs.y)
+    }
+    // Every card can still be reached and answered: the last one scrolls into view, whole and on top.
+    const allow = page
+      .getByRole('article', { name: /May I do step 4/ })
+      .getByRole('button', { name: 'Allow', exact: true })
+    await allow.scrollIntoViewIfNeeded()
+    await expect(allow).toBeInViewport({ ratio: 1 })
+    await allow.click({ trial: true })
+    await expect(box).toBeInViewport({ ratio: 1 })
+  })
+
+test('390px: the focus ring of a chat’s title stays off the line above it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openBoldRoomWith(page, {})
+  const title = page.locator('.bold-room-head h1.roomtitle')
+  await expect(title).toBeFocused()
+  const ring = await title.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+    const above = document.querySelector('.bold-room-kicker')!.getBoundingClientRect()
+    return {
+      drawn: el.matches(':focus-visible') && style.outlineStyle !== 'none',
+      gap: el.getBoundingClientRect().top - reach - above.bottom,
+    }
+  })
+  expect(ring.drawn).toBe(true)
+  expect(ring.gap).toBeGreaterThanOrEqual(0)
 })

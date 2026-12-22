@@ -18,6 +18,18 @@ async function openSettled(page: Page) {
   await expect
     .poll(() => stream.evaluate((el) => el.scrollHeight > el.clientHeight), { timeout: 15_000 })
     .toBe(true)
+  // The room's jobs load one after another: older messages still arriving above would move the reader rightly.
+  await expect
+    .poll(
+      async () => {
+        const height = () => stream.evaluate((el) => el.scrollHeight)
+        const before = await height()
+        await page.waitForTimeout(400)
+        return (await height()) === before
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
 }
 
 test('the opened room settles with the thread at its end', async ({ page }) => {

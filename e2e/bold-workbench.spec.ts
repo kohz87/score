@@ -286,13 +286,18 @@ for (const size of sizes) {
         type: 'job.deleted',
         data: { id: job.id, roomId: 'team-room' },
       }
-      await page.route('**/api/stream**', (route) =>
-        route.fulfill({
+      // The delete arrives once the sheet is open, as it does for a person: not in the page's first moments.
+      let opened = () => {}
+      const sheetOpen = new Promise<void>((resolve) => (opened = resolve))
+      await page.route('**/api/stream**', async (route) => {
+        await sheetOpen
+        await route.fulfill({
           contentType: 'text/event-stream',
           body: `${hello}event: job.deleted\nid: 48\ndata: ${JSON.stringify(deleted)}\n\n`,
-        }),
-      )
+        })
+      })
       await openPanel(page, size, `/b?job=${encodeURIComponent(job.id)}&work=workbench`)
+      opened()
       await expect(page).toHaveURL(/\/b$/)
       await expect(
         page.getByRole('status').filter({ hasText: 'That job was deleted.' }),

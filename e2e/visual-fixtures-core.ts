@@ -2,6 +2,7 @@ import {
   AgentDetailSchema,
   AgentsSnapshotSchema,
   CommandsResponseSchema,
+  CONTRACT_VERSION,
   NowSnapshotSchema,
   RoomsSnapshotSchema,
 } from '../packages/contract/src/index.ts'
@@ -34,9 +35,15 @@ export const visualFixturesCore: Record<string, unknown> = {
   },
   [`/api/reports/journey?from=${journeyFixture.from}&to=${journeyFixture.to}`]: journeyFixture,
   '/api/approvals/fixture-approval': focusApproval,
+  // Read when the app opens, to say when the server is newer than the tab (pwa/newer-server.ts).
+  '/api/health': { ok: true, contract: CONTRACT_VERSION },
   '/api/settings/currency': { code: 'USD', rate: 1 },
   '/api/subagent-setup': { agents: [] },
   '/api/settings/model-visibility': { items: [] },
+  '/api/tasks': {
+    asOfSeq: 1,
+    columns: { planned: [], working: [], in_review: [], needs_you: [], done: [] },
+  },
   '/api/agents/lead/model-settings': {
     fallbacks: [],
     fallbacksEditable: true,

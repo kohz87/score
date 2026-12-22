@@ -67,7 +67,7 @@ export function StartJobLead({ view }: { view: StartJobView }) {
   return (
     <>
       <div className="row wrap start-lead">
-        {view.leadIsCoding && view.hermesAgents.length > 0 ? (
+        {view.leadIsCoding && view.planners.length > 0 ? (
           <label className="start-planner">
             <span className="lab">Who plans it</span>
             <select
@@ -77,7 +77,7 @@ export function StartJobLead({ view }: { view: StartJobView }) {
                 view.touch()
               }}
             >
-              {view.hermesAgents.map((agent) => (
+              {view.planners.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
                 </option>
@@ -94,7 +94,7 @@ export function StartJobLead({ view }: { view: StartJobView }) {
         )}
         <span className="small muted">
           {view.leadIsCoding
-            ? `${view.roomLeadName} leads this room, but a coding agent can’t plan a “lead decides” job yet: a Hermes agent plans it.`
+            ? `${view.roomLeadName} leads this room, but a coding agent can’t plan a “lead decides” job yet: another agent plans it.`
             : 'The lead decides the steps and hands them out.'}
         </span>
       </div>

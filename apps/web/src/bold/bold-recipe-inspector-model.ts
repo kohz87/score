@@ -1,6 +1,4 @@
-import type { AgentSummary, BranchCondition } from '@score/contract'
-
-const AGENT_KINDS = new Set(['hermes', 'claude-code', 'codex'])
+import type { BranchCondition } from '@score/contract'
 
 export type ConditionKey =
   | 'verdict:passed'
@@ -21,8 +19,4 @@ export function conditionFrom(key: ConditionKey, current: BranchCondition): Bran
   if (key === 'outcome:succeeded') return { kind: 'outcome', is: 'succeeded' }
   if (key === 'outcome:failed') return { kind: 'outcome', is: 'failed' }
   return { kind: 'output_contains', text: current.kind === 'output_contains' ? current.text : '' }
-}
-
-export function refusalsFor(runtime: AgentSummary['runtime']): boolean {
-  return runtime !== undefined && runtime !== null && !AGENT_KINDS.has(runtime)
 }

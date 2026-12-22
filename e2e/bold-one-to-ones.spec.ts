@@ -282,7 +282,11 @@ for (const { name, viewport } of sizes) {
       await clickAction(seeded.reply, SHARE)
       const menu = page.getByRole('dialog', { name: 'Share to the team room' })
       await expect(menu).toHaveAttribute('data-protected', 'block')
+      const answered = page.waitForResponse((response) =>
+        /\/api\/messages\/[^/]+\/share$/.test(response.url()),
+      )
       await menu.getByRole('button', { name: new RegExp(jobTitle) }).click()
+      expect((await answered).ok()).toBe(true)
       // The confirmation sits in the message's hover row: the menu's job buttons are not under the message, so point at it again.
       await seeded.reply.hover()
       await expect(

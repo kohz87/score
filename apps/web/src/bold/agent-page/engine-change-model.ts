@@ -1,6 +1,12 @@
-import type { CodingPermission, EngineChanged, EngineChangePreview } from '@score/contract'
+import type {
+  AgentSummary,
+  CodingPermission,
+  EngineChanged,
+  EngineChangePreview,
+} from '@score/contract'
 import { boldOneToOneLink, boldRunLink } from '../bold-links.ts'
 import type { ChangeableEngine } from './engine-change-queries.ts'
+import { agentEngine } from './engine-sections.ts'
 
 export const ENGINE_NAME: Readonly<Record<ChangeableEngine, string>> = {
   score: 'Score runtime',
@@ -9,6 +15,14 @@ export const ENGINE_NAME: Readonly<Record<ChangeableEngine, string>> = {
 }
 /** What the select offers. The way back to Hermes is an action of its own. */
 export const OFFERED: readonly ChangeableEngine[] = ['score', 'codex']
+
+/** The engine an agent can change from, or null: its engine is one of the two that can be changed between. */
+export function changeableEngine(
+  agent: Pick<AgentSummary, 'engine' | 'runtime'>,
+): ChangeableEngine | null {
+  const engine = agentEngine(agent)
+  return OFFERED.find((name) => name === engine) ?? null
+}
 
 type Blocker = EngineChangePreview['blockers'][number]
 /** What each blocker is. */

@@ -1,7 +1,7 @@
 import type { AgentSummary, TaskDetail, TaskPatchRequest } from '@score/contract'
 import { useId, useState } from 'react'
 import { agentDisplayName, canTalkTo } from './bold-agents.ts'
-import { directOnlyNote, isDirectOnly } from './direct-only.ts'
+import { taskRefusal } from './direct-only.ts'
 import { patchTask, useTaskRefresh } from './room/task-queries.ts'
 import { failureText } from './bold-task-edit-model.ts'
 
@@ -93,9 +93,9 @@ export function TaskEditForm({
       >
         {!detail.assignee && <option value="">Nobody yet</option>}
         {choices.map((agent) => (
-          <option key={agent.id} value={agent.id} disabled={isDirectOnly(agent)}>
+          <option key={agent.id} value={agent.id} disabled={taskRefusal(agent) !== null}>
             {agentDisplayName(agent)}
-            {directOnlyNote(agent)}
+            {taskRefusal(agent) && ` · ${taskRefusal(agent)}`}
           </option>
         ))}
       </select>

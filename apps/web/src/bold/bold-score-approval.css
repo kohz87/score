@@ -1,0 +1,36 @@
+/* The card of a Score agent's question (routes/chat/score-approval.css) in the shell: it wears the needs-you card's look also where it stands in a message or beside a screen. */
+[data-ui='bold'] .score-approval {
+  background: var(--need-bg);
+  color: var(--ink);
+  border: 1px solid var(--need-line);
+  border-radius: calc(12px * var(--bold-r, 1));
+}
+
+[data-ui='bold'] .score-approval.chat-approval--done {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+[data-ui='bold'] .score-approval-answers > button.btn {
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--need-btn);
+  color: var(--need-btn-ink);
+  box-shadow: inset 0 0 0 1px var(--need-btn-line);
+}
+
+[data-ui='bold'] .score-approval-answers > button.btn.ghost {
+  font-weight: 500;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+}
+
+/* A finger needs 44px. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .score-approval-answers > button.btn.btn {
+    min-height: 44px;
+  }
+}

@@ -10,7 +10,7 @@ import { agentsQuery } from '../../routes/chat/queries.ts'
 import { roomNameProblem } from '../../routes/chat/room-actions.ts'
 import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import { agentDisplayName } from '../bold-agents.ts'
-import { DIRECT_ONLY, isDirectOnly } from '../direct-only.ts'
+import { canPlanJobs, DIRECT_ONLY, isDirectOnly } from '../direct-only.ts'
 import { setRoomWorkspace, useSharedWorkspaces, workspacesKey } from '../workspaces-queries.ts'
 import { teamNameProblem } from './TeamDialogs.tsx'
 
@@ -18,12 +18,12 @@ const NO_AGENTS: AgentSummary[] = []
 
 /**
  * 3.1.0: who leads the team room — unaddressed messages and "lead decides" jobs go to the lead. Any agent that can take
- * work may lead (3.7.5); a coding lead's "lead decides" jobs are planned by a Hermes agent chosen in Start a job.
+ * work may lead (3.7.5); a coding lead's "lead decides" jobs are planned by another agent chosen in Start a job.
  */
 export function TeamLeadDialog({ room, onClose }: { room: Room; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const all = useStreamQuery(agentsQuery).data ?? NO_AGENTS
-  // 3.7.5: coding agents lead rooms too (since 2.0.1); only "lead decides" planning needs a Hermes agent.
+  // 3.7.5: coding agents lead rooms too (since 2.0.1); only "lead decides" planning needs an engine that can lead.
   const turnedOff = useTurnedOffAgents(all)
   const options = all.filter(
     (agent) => (!agent.lifecycle || agent.lifecycle.state === 'ready') && !turnedOff.has(agent.id),
@@ -36,6 +36,7 @@ export function TeamLeadDialog({ room, onClose }: { room: Room; onClose: () => v
     dialog.current?.showModal?.()
   }, [])
   const changed = chosen !== '' && chosen !== room.leadAgentId
+  const lead = options.find((agent) => agent.id === chosen)
   async function save() {
     if (!changed || busy) return
     setBusy(true)
@@ -97,13 +98,12 @@ export function TeamLeadDialog({ room, onClose }: { room: Room; onClose: () => v
         ))}
         {options.length === 0 && <p className="small muted">No agent can lead right now.</p>}
       </div>
-      {options.find((agent) => agent.id === chosen)?.runtime &&
-        options.find((agent) => agent.id === chosen)?.runtime !== 'hermes' && (
-          <p className="small muted">
-            A coding agent leads the room’s messages and hand-offs. A “lead decides” job is planned
-            by a Hermes agent you pick when you start it.
-          </p>
-        )}
+      {lead && !canPlanJobs(lead) && (
+        <p className="small muted">
+          A coding agent leads the room’s messages and hand-offs. A “lead decides” job is planned by
+          another agent you pick when you start it.
+        </p>
+      )}
       {error && (
         <p className="chat-rewind-warning" role="alert">
           {error}
