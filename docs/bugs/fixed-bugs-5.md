@@ -218,9 +218,9 @@ None: all new tests pass.
 | 1 | Removing an agent whose setup stopped retired it before abandoning the stopped setup | c661a01a | apps/server/test/http/profiles.test.ts (added in that commit) |
 | 2 | A late Retry/Confirm save on an abandoned setup went through; a setup whose last step Score lost track of was abandoned instead of confirmed | 36c39b37 | apps/server/test/http/profiles.test.ts |
 | 3 | The failure path's save threw an unhandled rejection on an already completed operation | 4f800e9f | not testable: no test in the commit; needs a profile-operation race (open) |
-| 4 | Bot Screen polls arriving during the first connect got a 0x0 frame (did not wait for the first frame) | b705fa75 | apps/server/test/hermes/bot-screen.test.ts |
-| 5 | A symlinked or foreign-owned bot-desktop folder was followed | b705fa75 | apps/server/test/hermes/bot-screen.test.ts (symlink case) |
-| 6 | RFB reader buffered unparsed input without bound | b705fa75 | NEW apps/server/test/hermes/bot-screen-buffer.fixed-bugs-5.test.ts |
+| 4 | Bot Screen polls arriving during the first connect got a 0x0 frame (did not wait for the first frame) | b705fa75 | apps/server/test/desks/view/bot-screen.test.ts |
+| 5 | A symlinked or foreign-owned bot-desktop folder was followed | b705fa75 | apps/server/test/desks/view/bot-screen.test.ts (symlink case) |
+| 6 | RFB reader buffered unparsed input without bound | b705fa75 | NEW apps/server/test/desks/view/bot-screen-buffer.fixed-bugs-5.test.ts |
 | 7 | A frame asked for after its session was swept threw instead of answering off | 8aab6e2d | not testable: race between status read and sweep, needs an injection point |
 | 8 | Bot-screen routes checked the Hermes roster instead of Score's projection | 69ed3913, 0ac78910 | apps/server/test (route test fixed in 0ac78910) |
 | 9 | hold() dropped an earlier held turn when a second hold came; a hold without a turn erased the held one | 86bdd2a2, 8942a97d | apps/server/test/domain/exchange-budgets-regressions.test.ts; NEW apps/server/test/domain/exchange-hold.fixed-bugs-5.test.ts (random hold sequences) |
@@ -265,7 +265,7 @@ None: all new tests pass on today's code.
 | apps/web/src/routes/team/use-agent-delete.fixed-bugs-5.test.ts | use-agent-delete.ts `typedMatches`: compare `typed === agentId` (drop trim/toLowerCase) |
 | apps/web/src/routes/chat/queries.fixed-bugs-5.test.ts | queries.ts agentsQuery reducer: back to `[...data.filter((a) => a.id !== event.data.id), event.data]` |
 | same | bold-agents.ts `canTalkTo`: return `true` (or `onTeam`: return `true`) |
-| apps/server/test/hermes/bot-screen-buffer.fixed-bugs-5.test.ts | hermes/live/bot-screen-protocol.ts `receive`: delete the `available > MAX_SIDE*MAX_SIDE*4 + (1<<20)` block |
+| apps/server/test/desks/view/bot-screen-buffer.fixed-bugs-5.test.ts | desks/view/rfb-session.ts `receive`: delete the `available > MAX_SIDE*MAX_SIDE*4 + (1<<20)` block |
 | apps/server/test/hermes/live-port-stops.fixed-bugs-5.test.ts | hermes/live/live-port-runs.ts: delete the `for (const [runId, at] of this.stopAsked) ... delete` loop |
 | apps/server/test/hermes/live/foreign-owned.fixed-bugs-5.test.ts | profile-management-files.ts `foreignOwnedMessage`: drop `.replace(/'/g, ...)` or the control-char filter / `.slice(0, 120)`; `foreignOwned`: drop `entries.length > 0 &&` |
 | apps/server/test/http/team-rooms.fixed-bugs-5.test.ts | domain/room-delete.ts `deleteRoom`: remove `'coding_pending_terminals'` from the per-job delete list |

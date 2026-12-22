@@ -342,3 +342,6 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R3-13a | A change never widens what an agent may do | `apps/server/src/domain/engine-change/apply.ts` | PROPERTY-TESTED | `apps/server/test/engines/engine-change-rights.property.test.ts` |
 | R3-13b | Every stored reference to an agent is known to the preview. A new column with an unrecognisable name in a listed table isn't seen | `apps/server/src/domain/engine-change/blockers.ts` | PROVEN (static check) | `apps/server/test/engines/engine-change-references.test.ts` |
 | R3-13c | A chat never sends one engine's session to another | `apps/server/src/domain/engine-change/points.ts` | PROPERTY-TESTED | `apps/server/test/engines/engine-change.property.test.ts` |
+| R6-2a | The viewer knows no engine: nothing under `desks/` refers to `hermes/` (limits as in row 5) | `apps/server/src/desks/view/screens.ts` | PROVEN (static check) | `scripts/engine-boundary.mjs`, `scripts/engine-boundary.test.mjs` |
+| R6-2b | A lease that can't be read counts as held by a person, for every source | `apps/server/src/desks/view/screens.ts` | PROPERTY-TESTED | `apps/server/test/desks/view/screens-source.test.ts` |
+| R6-2c | The pictures don't depend on where the stream is cut | `apps/server/src/desks/view/rfb-session.ts` | PROPERTY-TESTED | `apps/server/test/desks/view/rfb-session.property.test.ts` |

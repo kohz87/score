@@ -1410,12 +1410,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/live/gateway-redaction.ts` — gateway payload and streamed-frame redaction.
 - `apps/server/src/hermes/live/gateway-schemas.ts` — gateway request and response schemas, run statuses and constants.
 - `apps/server/src/hermes/live/sqlite.ts` — read-only Hermes SQLite access.
-- `apps/server/src/hermes/live/bot-screen.ts` — public Bot Screen facade and its existing re-exports.
-- `apps/server/src/hermes/live/bot-screen-types.ts` — Bot Screen states, frame/status and takeover types, options and limits.
-- `apps/server/src/hermes/live/bot-screen-protocol.ts` — RFB 3.8 wire messages, parser and one live screen session.
-- `apps/server/src/hermes/live/bot-screen-png.ts` — RGBX framebuffer to PNG encoding.
 - `apps/server/src/hermes/live/bot-screen-lease.ts` — Hermes lease and sandbox marker reads.
-- `apps/server/src/hermes/live/bot-screen-screens.ts` — per-profile screen registry, frame serving and takeover input.
 - `apps/server/src/hermes/live/settings.ts` — public provider and connection settings facade.
 - `apps/server/src/hermes/live/settings-catalog.ts` — provider and connection constants, schemas and pure helpers.
 - `apps/server/src/hermes/live/settings-gateway.ts` — gateway runtime platform state and messaging rows.
@@ -1438,6 +1433,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/live/updates-job.ts` — update job lifecycle: status, check, start, run steps and test message.
 - `apps/server/src/hermes/live/updates-parse.ts` — check/plan output parsing and display helpers.
 - `apps/server/src/hermes/live/updates-types.ts` — update dependencies, limits, terminal states and test message.
+- `apps/server/src/hermes/live/bot-screen-source.ts` — where Hermes' screen is and who holds it.
 - `apps/server/src/hermes/fake/fake-port.ts` — public fake Hermes adapter entry.
 - `apps/server/src/hermes/fake/fake-port-fixtures.ts` — deterministic fake scheduler, memory ids and skill hub.
 - `apps/server/src/hermes/fake/fake-port-demo.ts` — demo question and reply phrase hooks.
@@ -1553,6 +1549,11 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
 - `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
+- `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
+- `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.
+- `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
+- `apps/server/src/desks/view/png.ts` — RGBX to PNG.
+- `apps/server/src/desks/view/screens.ts` — screen registry, safety checks, frames, takeover input.
 
 ## apps/server/test
 
@@ -1655,6 +1656,7 @@ likely to be the entry point for a change.
 
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
+- `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
 
 ## packages/contract/src
 
