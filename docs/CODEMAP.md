@@ -1087,6 +1087,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/sub-agents/` — helpers inside a turn: `helpers.ts` (joins them to the engine), `delegate.ts` (the tool), `child-turn.ts` (one helper), `child-gate.ts` (its cards), `child-store.ts` (its session), `child-places.ts` (8 places, the turn's clock).
 - `apps/server/src/runtimes/score/compact-run.ts` — a summary a person asked for: its run, its limit, its end.
 - `apps/server/src/runtimes/score/session-context.ts` — the context meter of a Score session.
+- `apps/server/src/runtimes/score/session-calls.ts` — what a person does with a whole session: rewind, Compact, the meter.
 - `apps/server/test/score/own-tools-keys.property.test.ts` — keys and cut notes in Score's own tools; `apps/server/test/score/tools-loop-ask.test.ts` — a question inside a real turn; `apps/server/test/score/sandbox-next-command.test.ts` — after a command that could not be ended.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
@@ -1409,6 +1410,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
+- `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
@@ -1419,6 +1421,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/hermes-copy/blockers.ts` — Score's own blockers and the commands for Hermes.
 - `apps/server/src/domain/hermes-copy/standard-texts.ts` — hashes of Hermes' own `SOUL.md` texts.
 - `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original.
+- `apps/server/src/domain/hermes-copy/apply.ts` — the move; `around.ts` jobs and tasks for preview and move; `folder.ts` its folder; `moved-rows.ts` its rows.
+- `apps/server/src/domain/hermes-copy/back.ts` — the way back; `leave.ts` leaving, taking back, noting a removal.
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.
 - `apps/server/src/hermes/live/live-port-runs.ts` — runs: follow, start, stop, rewind, compact, session context.
 - `apps/server/src/hermes/live/live-port-tasks.ts` — tasks, questions, outside sessions, report-back facts and costs.
@@ -1639,6 +1643,8 @@ likely to be the entry point for a change.
 - `apps/server/test/score/rewind*.ts` — its tests; `rewind-helpers.ts` writes a chat turn by turn and rewinds as the route does.
 - `apps/server/test/score/memory-tools-helpers.ts` — the engine with memory joined. `blank-note.property.test.ts`: a deleted note's text in the transcript.
 - `apps/server/test/score/compaction*.ts` — their tests; `compaction-helpers.ts` plays long chats.
+- `apps/server/test/score/sub-agent-limits.test.ts`, `sub-agent-limits.property.test.ts` — the limits, cards and counts of helpers.
+- `apps/server/test/score/r4-join.test.ts` — RT.R4 through the routes of a whole server in fake mode; `join-chats.property.test.ts` — chats with summaries and rewinds against a chat that never had them, and a crash; `join-offered.property.test.ts` — offered tools against the gate; `join-fixes.test.ts` — what was wrong at the join.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
@@ -1951,6 +1957,7 @@ likely to be the entry point for a change.
 - `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
+- `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `apps/web/src/bold/tasks-tabs/` — the Tasks board's header and its styles (the views nav left with Workflows, RT.U1-3).
 - `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the Tasks header: title, action, "needs you" and the page's line.
 - `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the side cards (Before each run, Last runs), the recipes list on the left, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
@@ -1962,3 +1969,4 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/PasswordField.tsx` — the security password of one form (read, never driven), and its refusal.
 - `apps/web/src/bold/BoldComputer.tsx` — Settings › Computer: whether Docker and the local sandbox are ready.
 - `apps/web/src/bold/bold-settings-computer.css` — that section.
+- `apps/web/src/bold/move-from-hermes/` — moving an agent from Hermes: `MoveDialog.tsx` (four steps; `MoveWhere`, `MoveParts`, `MoveFirst`, `MoveLast`), `BackToHermes.tsx`, `HermesLeft.tsx` (Settings card), `LeaveInHermes.tsx`, `move-model.ts` (ticks, changes, request), `move-queries.ts` (requests, keys).
