@@ -12,7 +12,10 @@ export interface DockerTarget {
   image: { name: string; digest: string }
   /** The workspace, as a real path. */
   folder: string
-  /** Only when `<folder>/.git/hooks` is a real folder: Docker would follow a link (`workspace-hooks.ts`). */
+  /**
+   * An empty read-only folder over `<folder>/.git/hooks`. Only when that is a real folder, or Docker would make it. Nothing
+   * of this computer is shown there: a second mount of the workspace could be swapped for a link before the start.
+   */
   hooksReadOnly: boolean
   network: boolean
   uid: number
@@ -20,6 +23,7 @@ export interface DockerTarget {
 }
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const NAME = /^score-[0-9a-f]{8}-t-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const CONTAINER_ID = /^[0-9a-f]{64}$/
 const DIGEST = /^sha256:[0-9a-f]{64}$/
 const IMAGE_NAME = /^[a-z0-9]+(?:[._/:-]+[A-Za-z0-9]+)*$/
@@ -51,22 +55,32 @@ export function imageRef(image: DockerTarget['image']): string {
   return `${image.name}@${image.digest}`
 }
 
-/** `program` begins with a full path: the image's own start script would look for a bare name in the workspace first. */
+/** The name a container has before anybody knows its id. */
+export function containerName(installationId: string, sandboxId: string): string {
+  checked(isInstallationId(installationId), 'the installation id')
+  checked(UUID.test(sandboxId), 'the sandbox id')
+  return `score-${installation8(installationId)}-t-${sandboxId}`
+}
+
+/**
+ * `program` begins with a full path and is the container's entry point: the image's own start script would look for a bare
+ * name in the workspace, and would run a missing program as a file for Node.
+ */
 export function createArgs(t: DockerTarget, program: readonly string[]): string[] {
-  checked(isInstallationId(t.installationId), 'the installation id')
-  checked(UUID.test(t.sandboxId), 'the sandbox id')
+  const name = containerName(t.installationId, t.sandboxId)
   const problem = folderProblem(t.folder)
   checked(problem === null, problem ?? '')
   for (const id of [t.uid, t.gid]) checked(Number.isSafeInteger(id) && id >= 0, 'the user')
   checked(t.uid !== 0, 'Score runs as root')
-  checked(program[0]?.startsWith('/') === true, 'the program isn’t a full path')
+  const [entry, ...rest] = program
+  checked(entry?.startsWith('/') === true, 'the program isn’t a full path')
   checked(!program.some((part) => part.includes('\0')), 'the program has a NUL character')
   const image = imageRef(t.image)
   return [
     'create',
     '-i',
     ...['--pull', 'never'],
-    ...['--name', `score-${installation8(t.installationId)}-t-${t.sandboxId}`],
+    ...['--name', name],
     ...['--label', `${LABEL}=${t.installationId}`],
     ...['--network', t.network ? 'bridge' : 'none'],
     '--read-only',
@@ -78,13 +92,14 @@ export function createArgs(t: DockerTarget, program: readonly string[]): string[
     ...['--pids-limit', '512'],
     ...['--memory', '2g'],
     ...['--cpus', '2'],
+    // Docker would write all output to this computer's disk, without a limit.
+    ...['--log-driver', 'none'],
     ...['--mount', `type=bind,src=${t.folder},dst=/workspace`],
-    ...(t.hooksReadOnly
-      ? ['--mount', `type=bind,src=${t.folder}/.git/hooks,dst=/workspace/.git/hooks,readonly`]
-      : []),
+    ...(t.hooksReadOnly ? ['--tmpfs', '/workspace/.git/hooks:ro'] : []),
     ...['--workdir', '/workspace'],
+    ...['--entrypoint', entry],
     image,
-    ...program,
+    ...rest,
   ]
 }
 
@@ -101,6 +116,12 @@ export const startArgs = (containerId: string): string[] => [
 ]
 
 export const killArgs = (containerId: string): string[] => ['rm', '--force', container(containerId)]
+
+/** The same for one whose id Docker never told. `name`: from `containerName`. */
+export function killNamedArgs(name: string): string[] {
+  checked(NAME.test(name), 'not a container name')
+  return ['rm', '--force', name]
+}
 
 /** When it was started, its state and its exit code: what Docker itself says of the program. */
 export const stateArgs = (containerId: string): string[] => [

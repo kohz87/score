@@ -372,6 +372,9 @@ process.stdin.on('end', () => {
 })
 `
 
+/** The image's own Node, by its full path: a bare name could be a file of the workspace. */
+export const IMAGE_NODE = '/usr/local/bin/node'
+
 /** Node's arguments. The module kind is named, so that nothing in the workspace can choose it. */
 export const FILE_PROGRAM_ARGS: readonly string[] = ['--input-type=commonjs', '-e', FILE_SCRIPT]
 
@@ -381,7 +384,7 @@ export function fileProgram(
   requestId: string,
 ): { program: readonly string[]; stdin: Buffer } {
   return {
-    program: ['node', ...FILE_PROGRAM_ARGS],
+    program: [IMAGE_NODE, ...FILE_PROGRAM_ARGS],
     stdin: encodeRequest(request, answerWord(requestId), WORKSPACE),
   }
 }

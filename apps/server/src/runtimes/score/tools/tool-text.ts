@@ -15,16 +15,28 @@ export function toolText(
   redactKeys: (text: string) => string,
   output: { cut: boolean } = { cut: false },
 ): string {
+  return cutText(bytes, redactKeys, output).text
+}
+
+/** The same. `whole`: nothing was left out but keys. */
+export function cutText(
+  bytes: Buffer,
+  redactKeys: (text: string) => string,
+  output: { cut: boolean } = { cut: false },
+): { text: string; whole: boolean } {
   const whole = output.cut ? bytes.subarray(0, Math.max(0, bytes.length - TORN_BYTES)) : bytes
   const lost = bytes.length - whole.length
   const text = redactKeys(whole.toString('utf8'))
   const kept = Buffer.from(text)
   if (kept.length <= RESULT_MAX_BYTES)
-    return output.cut ? `${text}\n[… at least ${lost} bytes left out …]` : text
+    return output.cut
+      ? { text: `${text}\n[… at least ${lost} bytes left out …]`, whole: false }
+      : { text, whole: true }
   let head = HALF
   while (continues(kept[head])) head -= 1
   let tail = kept.length - HALF
   while (continues(kept[tail])) tail += 1
   const left = `${output.cut ? 'at least ' : ''}${tail - head + lost} bytes left out`
-  return `${kept.toString('utf8', 0, head)}\n[… ${left} …]\n${kept.toString('utf8', tail)}`
+  const [start, end] = [kept.toString('utf8', 0, head), kept.toString('utf8', tail)]
+  return { text: `${start}\n[… ${left} …]\n${end}`, whole: false }
 }

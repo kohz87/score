@@ -93,7 +93,7 @@ test('no request changes the program, and every request gets a framed answer (R3
   fc.assert(
     fc.property(request, (one) => {
       const { program, stdin } = fileProgram(one, 'run-1:1:1')
-      expect(program).toEqual(['node', '--input-type=commonjs', '-e', FILE_SCRIPT])
+      expect(program).toEqual(['/usr/local/bin/node', '--input-type=commonjs', '-e', FILE_SCRIPT])
       // Production always names the sandbox's own folder.
       const head: unknown = JSON.parse(stdin.toString('utf8', 0, stdin.indexOf(0x0a)))
       expect(head).toMatchObject({ root: '/workspace', word: WORD })
@@ -122,7 +122,7 @@ test('half a request writes nothing', async () => {
     root,
   )
   const { out } = await runProgram(whole.subarray(0, -3))
-  expect(decodeAnswer(out, WORD, 'write')).toBe('failed')
+  expect(decodeAnswer(out, WORD, 'write')).toEqual({ ok: false, code: 'failed' })
   expect(existsSync(join(root, 'a'))).toBe(false)
 })
 
@@ -152,7 +152,6 @@ test('a search skips the names the workspace page hides, and only those', async 
   const search = { op: 'search', pattern: 'needle', path: '' } as const
   const { out } = await runProgram(encodeRequest(search, WORD, root))
   const answer = decodeAnswer(out, WORD, 'search')
-  if (answer === null || answer === 'failed' || !answer.ok || answer.op !== 'search')
-    throw new Error('No answer')
+  if (answer === null || !answer.ok || answer.op !== 'search') throw new Error('No answer')
   expect(answer.hits.map((hit) => hit.path).sort()).toEqual([...open].sort())
 })

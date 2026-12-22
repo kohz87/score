@@ -16,10 +16,13 @@ export interface SandboxRequest {
   signal: AbortSignal
 }
 
-/** `cut`: there was more output than was kept. `unavailable`: nothing ran, and it never runs anywhere else instead. */
+/**
+ * `cut`: there was more output than was kept, or may have been: a program that was ended can stop in the middle of a key.
+ * Hand it on to `toolText`. `unavailable`: nothing ran, and it never runs anywhere else instead.
+ */
 export type SandboxEnd =
   | { kind: 'exited'; code: number; out: Buffer; err: Buffer; cut: boolean }
-  | { kind: 'timeout' | 'stopped'; out: Buffer; err: Buffer }
+  | { kind: 'timeout' | 'stopped'; out: Buffer; err: Buffer; cut: true }
   | { kind: 'unavailable' }
 
 export interface Sandbox {

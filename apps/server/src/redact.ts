@@ -22,8 +22,12 @@ function credentialKey(key: string): boolean {
 // Exact secrets Score itself holds (profile gateway keys): no pattern recognises an unlabeled random key, so every
 // redaction also replaces these verbatim. Volatile (process memory only); registered when a key is read.
 const knownSecrets = new Set<string>()
-/** A run of 16+ letters and digits with a digit in it: the random body of a key, never a hyphenated word. */
-const KEY_BODY = /(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}/
+/**
+ * Whether it holds a run of 16+ letters and digits with a digit in it: the random body of a key, never a hyphenated word.
+ * Run by run: one pattern for both would read a long run without a digit again from each of its characters.
+ */
+export const hasKeyBody = (text: string): boolean =>
+  text.match(/[A-Za-z0-9]{16,}/g)?.some((run) => /\d/.test(run)) ?? false
 
 export function registerKnownSecret(secret: string): void {
   if (secret.length >= 16) knownSecrets.add(secret)
@@ -102,7 +106,7 @@ export function redact(text: string): string {
       .replace(/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}/g, '[redacted]')
       // A key glued to text before it (`xsk-…`, `my_ghp_…`): with no boundary only full-length key shapes count. An sk-
       // key also needs a run of 16+ letters and digits holding a digit, which hyphenated words (`risk-assessment-…`) lack.
-      .replace(/sk-[A-Za-z0-9_-]{32,}/g, (match) => (KEY_BODY.test(match) ? '[redacted]' : match))
+      .replace(/sk-[A-Za-z0-9_-]{32,}/g, (match) => (hasKeyBody(match) ? '[redacted]' : match))
       .replace(/ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}/g, '[redacted]')
       .replace(
         /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/gi,

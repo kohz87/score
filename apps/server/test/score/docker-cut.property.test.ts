@@ -134,6 +134,8 @@ test('a run says only what is true, and in the end nothing of it is left', async
       }
       expect(rows.open()).toEqual([])
       expect(running()).toEqual([])
+      // Also none that was made without an answer (R3-4g).
+      expect(docker.containers.size).toBe(0)
       expect(unstored).toEqual([])
     }),
     { numRuns: 200 },

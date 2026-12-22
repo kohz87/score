@@ -1,9 +1,11 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
+  containerName,
   createArgs,
   folderProblem,
   killArgs,
+  killNamedArgs,
   listArgs,
   startArgs,
   stateArgs,
@@ -57,15 +59,13 @@ test('the options are the fixed list, and the command is one argument after the 
         '--network', t.network ? 'bridge' : 'none',
         '--read-only', '--tmpfs', '/tmp:size=512m', '--env', 'HOME=/tmp', '--cap-drop', 'ALL',
         '--security-opt', 'no-new-privileges', '--user', `${t.uid}:${t.gid}`,
-        '--pids-limit', '512', '--memory', '2g', '--cpus', '2',
+        '--pids-limit', '512', '--memory', '2g', '--cpus', '2', '--log-driver', 'none',
         '--mount', `type=bind,src=${t.folder},dst=/workspace`,
-        ...(t.hooksReadOnly
-          ? ['--mount', `type=bind,src=${t.folder}/.git/hooks,dst=/workspace/.git/hooks,readonly`]
-          : []),
-        '--workdir', '/workspace', `${t.image.name}@${t.image.digest}`, '/bin/sh', '-c',
+        ...(t.hooksReadOnly ? ['--tmpfs', '/workspace/.git/hooks:ro'] : []),
+        '--workdir', '/workspace', '--entrypoint', '/bin/sh', `${t.image.name}@${t.image.digest}`, '-c',
       ]
       expect(args).toEqual([...fixed, text])
-      const options = args.slice(0, fixed.length - 3)
+      const options = args.slice(0, fixed.length - 2)
       expect(options.filter((arg) => arg === '--env')).toHaveLength(1)
       for (const never of ['host', '--privileged', '--volume', '-v', '-e'])
         expect(options).not.toContain(never)
@@ -144,10 +144,14 @@ test('root, odd ids, an image without a digest and a bare program are refused', 
     expect(() => createArgs(good, program)).toThrow(TypeError)
 })
 
-test('a container is named by its whole id only', () => {
+test('a container is named by its whole id, or by the whole name Score gave it', () => {
   const id = 'c'.repeat(64)
   expect(startArgs(id)).toEqual(['start', '--attach', '--interactive', id])
   expect(killArgs(id)).toEqual(['rm', '--force', id])
+  const name = containerName('0'.repeat(16), '00000000-0000-4000-8000-000000000000')
+  expect(killNamedArgs(name)).toEqual(['rm', '--force', name])
+  for (const wrong of ['', 'score', '--all', `${name}\n`, `${name} x`, id])
+    expect(() => killNamedArgs(wrong)).toThrow(TypeError)
   expect(listArgs('0'.repeat(16)).join(' ')).toBe(
     `ps -aq --no-trunc --filter label=score.installation=${'0'.repeat(16)}`,
   )

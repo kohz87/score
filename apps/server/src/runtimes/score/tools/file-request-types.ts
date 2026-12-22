@@ -44,3 +44,5 @@ export type FileErrorCode =
   /** The new text holds more `[redacted]` marks than the file. */
   | 'redacted'
   | 'denied'
+  /** The program says itself that it did nothing: a full disk, say. */
+  | 'failed'

@@ -1,7 +1,9 @@
 import { lookup } from 'node:dns/promises'
 import { connect as connectTcp } from 'node:net'
+import { networkInterfaces } from 'node:os'
 import type { Duplex } from 'node:stream'
 import { connect as connectTls } from 'node:tls'
+import type { OwnAddress } from './address.ts'
 import { PinnedError } from './pinned-error.ts'
 
 // How the pinned client reaches the network. It decides nothing: which address is allowed is judged in `pinned-client.ts`.
@@ -19,6 +21,8 @@ export type ConnectTo = (
 export type SecureOn = (socket: Duplex, name: string, signal: AbortSignal) => Promise<Duplex>
 
 export interface PinnedDeps {
+  /** The addresses this computer has at this moment. */
+  ownAddresses: () => readonly OwnAddress[]
   lookup: LookupAll
   connect: ConnectTo
   secure: SecureOn
@@ -27,6 +31,14 @@ export interface PinnedDeps {
 const closed = () => new Error('Closed')
 
 export const NODE_DEPS: PinnedDeps = {
+  ownAddresses: () =>
+    Object.values(networkInterfaces())
+      .flatMap((all) => all ?? [])
+      // Without a readable size, only the address itself is known.
+      .map(({ address, cidr, family }) => ({
+        address,
+        prefix: cidr ? Number(cidr.split('/')[1]) : family === 'IPv4' ? 32 : 128,
+      })),
   lookup: (name) => lookup(name, { all: true, order: 'verbatim' }),
   connect: ({ address, port }, signal) =>
     new Promise((resolve, reject) => {

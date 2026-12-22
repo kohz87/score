@@ -14,9 +14,11 @@ import {
   findDocker,
   startProcess,
 } from '../../src/runtimes/score/sandbox/start-process.ts'
+import { fileProgram } from '../../src/runtimes/score/tools/file-script.ts'
 import type { SandboxRequest } from '../../src/runtimes/score/tools/sandbox.ts'
 import { MadeUpClock, MadeUpDocker, MadeUpRows, serverOn, shell } from './docker-made-up.ts'
 import { realClock } from './engine-helpers.ts'
+import { filesIn } from './files-helpers.ts'
 
 // The real Docker, for the lead: SCORE_REAL_DOCKER=1. It uses temporary folders and an installation id of its own, needs
 // the image on this computer, and pulls nothing.
@@ -111,6 +113,15 @@ process.stdin.on('data', (part) => hash.update(part)).on('end', () => console.lo
       )
       expect(out).toBe('refused\nhi\n')
       expect(statSync(join(folder, 'made')).uid).toBe(process.getuid!())
+    })
+
+    test('the file tools work in the image, with the program Score really sends', async () => {
+      const sandbox = createDockerSandbox({ ...server().deps, fileProgram })
+      const files = filesIn(folder, sandbox)
+      expect(await files.write('sub/a.txt', 'one two\n')).toMatchObject({ state: 'ok' })
+      expect(await files.edit('sub/a.txt', 'two', 'three')).toMatchObject({ state: 'ok' })
+      expect((await files.read('sub/a.txt')).text).toContain('\none three\n')
+      expect((await files.search('three')).text).toBe('sub/a.txt:1: one three')
     })
 
     test('the network is there only when it was asked for', async () => {

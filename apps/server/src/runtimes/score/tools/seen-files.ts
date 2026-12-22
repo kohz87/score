@@ -1,4 +1,4 @@
-/** Which files a run has read, and their hash then: a file is only replaced by somebody who knows what is in it. */
+/** Which files a run has read as a whole, and their hash then: a file is only replaced by somebody who knows what is in it. */
 export interface SeenFiles {
   get(runId: string, path: string): string | null
   set(runId: string, path: string, hash: string): void

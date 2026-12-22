@@ -1,4 +1,4 @@
-import { withoutKnownSecrets } from './redact.ts'
+import { hasKeyBody, withoutKnownSecrets } from './redact.ts'
 
 // What Score's own agents read and what their transcript keeps is the real text, minus keys (RT-runtime.md 8.1). `redact`
 // also hides any value after a name such as `token`, which is right for chat and logs but would turn `const token = next()`
@@ -6,13 +6,11 @@ import { withoutKnownSecrets } from './redact.ts'
 
 const REDACTED = '[redacted]'
 
-/** A run of 16+ letters and digits with a digit in it, as in `redact.ts`. */
-const LONG_RUN = /(?=[A-Za-z]*\d)[A-Za-z0-9]{16,}/
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 
 /** Whether the text after `sk-` is random. Words with hyphens are not, also with a year or a version among them. */
 function randomBody(body: string): boolean {
-  if (LONG_RUN.test(body) || UUID.test(body)) return true
+  if (hasKeyBody(body) || UUID.test(body)) return true
   // Base64url with a `-` or `_` in every run: both cases, and digits in the middle of letters more than once.
   return /[a-z]/.test(body) && /[A-Z]/.test(body) && (body.match(/\d[A-Za-z]/g)?.length ?? 0) >= 2
 }
@@ -45,7 +43,9 @@ const END_HERE = new RegExp(END.source, 'y')
  * also escaped, with one more round of backslashes for each JSON text the key was put into.
  */
 const BETWEEN = /(?:\\+[nrt"'`]|[\s"'`,+>|]|\d{1,7}(?:[\t→]|\\+t|[:|] ?)|-(?=[^-]|-----END))*/y
-const HEADER = /(?:Proc-Type|DEK-Info|Version|Comment|Hash): ?[^\r\n\\"']*/y
+const HEADER = /(?:Proc-Type|DEK-Info|Version|Comment|Hash): ?/y
+/** Also the next marker: without it, many of them on one line would each read the line to its end. */
+const HEADER_END = /[\r\n\\"']|-----(?:BEGIN|END) /g
 const RUN = /[A-Za-z0-9+/]+={0,2}/y
 /** Every line of a key but its last has 64 characters or more. No word is this long. */
 const FULL_LINE = 40
@@ -58,13 +58,20 @@ function at(pattern: RegExp, text: string, from: number): number {
   return pattern.test(text) ? pattern.lastIndex : -1
 }
 
+function endOfHeader(text: string, from: number): number {
+  const value = at(HEADER, text, from)
+  if (value < 0) return -1
+  HEADER_END.lastIndex = value
+  return HEADER_END.exec(text)?.index ?? text.length
+}
+
 /** Where the key that begins before `from` ends, or -1 when no key text follows (only the marker is mentioned). */
 function endOfKey(text: string, from: number): number {
   let end = -1
   let position = from
   for (;;) {
     const next = at(BETWEEN, text, position)
-    const header = at(HEADER, text, next)
+    const header = endOfHeader(text, next)
     if (header >= 0) {
       position = header
       continue
@@ -84,22 +91,28 @@ function endOfKey(text: string, from: number): number {
 }
 
 /** Where the lines of key text right before an END marker start: the tail of a key file has no BEGIN. */
-function startOfTail(text: string, marker: number): number {
-  let start = marker
-  let position = marker
+function startOfTail(whole: string, marker: number): number {
+  if (marker === 0) return 0
+  // No line of a key holds a `-`, so nothing before the last one counts. With many markers on one line, each would read the
+  // line from its start.
+  const from = whole.lastIndexOf('-', marker - 1) + 1
+  const text = whole.slice(from, marker)
+  let start = text.length
+  let position = start
   let full = false
   while (position > 0) {
     const lineEnd = text[position - 1] === '\n' ? position - 1 : position
     const lineStart = text.lastIndexOf('\n', lineEnd - 1) + 1
     const line = text.slice(lineStart, lineEnd).trim()
+    if (lineStart === 0 && from > 0) break
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(line)) break
     // Only the last line of a key is short, and the first one when the text starts in the middle of it.
-    if (line.length < FULL_LINE && start !== marker && lineStart > 0) break
+    if (line.length < FULL_LINE && start !== text.length && lineStart > 0) break
     full ||= line.length >= FULL_LINE
     start = lineStart
     position = lineStart
   }
-  return full ? start : marker
+  return full ? from + start : marker
 }
 
 function withoutPrivateKeys(text: string): string {

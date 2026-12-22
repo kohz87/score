@@ -22,6 +22,8 @@ beforeEach(() => {
 const put = (path: string, text: string | Buffer) => writeFileSync(join(root, path), text)
 const get = (path: string) => readFileSync(join(root, path), 'utf8')
 const error = (text: string) => ({ state: 'error', text })
+const READ_FIRST =
+  'Read this file first, all of it. If it is too long for one read, change it with edit_file.'
 const PRIVATE_KEY = [
   '-----BEGIN PRIVATE KEY-----',
   ...Array.from({ length: 6 }, (_, i) => `Mz${i}k`.repeat(16)),
@@ -119,7 +121,7 @@ test('write: a new file, only what was read, and only while it is unchanged', as
   expect((await files.write('a/b/new.txt', 'two')).state).toBe('ok')
   put('old.txt', 'old')
   chmodSync(join(root, 'old.txt'), 0o750)
-  expect(await files.write('old.txt', 'new')).toEqual(error('Read this file first.'))
+  expect(await files.write('old.txt', 'new')).toEqual(error(READ_FIRST))
   await files.read('old.txt')
   put('old.txt', 'changed by a command')
   expect(await files.write('old.txt', 'new')).toEqual(error(FILE_WORDS.changed))
@@ -127,7 +129,7 @@ test('write: a new file, only what was read, and only while it is unchanged', as
   expect((await files.write('old.txt', 'new')).state).toBe('ok')
   expect([get('old.txt'), statSync(join(root, 'old.txt')).mode & 0o777]).toEqual(['new', 0o750])
   // What one run read, another one hasn't.
-  expect(await filesIn(root).write('old.txt', 'x')).toEqual(error('Read this file first.'))
+  expect(await filesIn(root).write('old.txt', 'x')).toEqual(error(READ_FIRST))
   expect(readdirSync(root).sort()).toEqual(['a', 'old.txt'])
 })
 
@@ -160,7 +162,7 @@ test('edit: exactly one place, the rest byte for byte', async () => {
   })
   expect(get('a.txt')).toBe(after)
   // An edit isn't a reading.
-  expect(await files.write('a.txt', 'x')).toEqual(error('Read this file first.'))
+  expect(await files.write('a.txt', 'x')).toEqual(error(READ_FIRST))
   const latin = Buffer.from([0x61, 0xe9, 0x62])
   put('latin', latin)
   expect(await files.edit('latin', 'a', 'x')).toEqual(error(FILE_WORDS.binary))

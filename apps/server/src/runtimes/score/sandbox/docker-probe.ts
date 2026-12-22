@@ -2,7 +2,14 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createArgs, imageArgs, isContainerId, startArgs, versionArgs } from './docker-args.ts'
+import {
+  containerName,
+  createArgs,
+  imageArgs,
+  isContainerId,
+  startArgs,
+  versionArgs,
+} from './docker-args.ts'
 import { askDocker, isRemote, type DockerClient } from './docker-client.ts'
 import type { DockerDeps } from './docker-run.ts'
 import { createRemover } from './removal.ts'
@@ -92,6 +99,7 @@ async function wallsHold(
   const hidden = join(deps.home, `docker-canary-${word}`)
   // It has no row: rows belong to a run. Its label is enough for the next start to find it.
   const remover = createRemover(deps, () => undefined)
+  const sandboxId = randomUUID()
   let folder: string | undefined
   try {
     writeFileSync(hidden, word, { mode: 0o600, flag: 'wx' })
@@ -100,7 +108,7 @@ async function wallsHold(
     const args = createArgs(
       {
         installationId: deps.installationId,
-        sandboxId: randomUUID(),
+        sandboxId,
         image,
         folder,
         hooksReadOnly: false,
@@ -111,7 +119,10 @@ async function wallsHold(
     )
     const made = await askDocker(deps, args, PROGRAM_MS)
     const containerId = made?.out.trim() ?? ''
-    if (made?.code !== 0 || !isContainerId(containerId)) return false
+    if (made?.code !== 0 || !isContainerId(containerId)) {
+      remover.removeNamed(containerName(deps.installationId, sandboxId))
+      return false
+    }
     const said = await askDocker(deps, startArgs(containerId), PROGRAM_MS)
     const removed = await remover.remove({ id: null, runId: null, containerId })
     return (
