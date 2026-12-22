@@ -1,5 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import {
+  orchestrationEvents,
+  orchestrationSnapshot,
+} from '../../../../../e2e/orchestration-fixtures.ts'
 import { workflowFixtures } from '../../../../../e2e/workflow-fixtures.ts'
 import { agents, open } from '../BoldShell-helpers.tsx'
 import { shellFetch } from '../BoldShell-fetch.ts'
@@ -7,8 +11,8 @@ import { runSummary } from '../BoldShell-run-fixtures.ts'
 import { approval } from '../room/RoomRequests-helpers.tsx'
 import { makeJob } from '../room/room-test-utils.tsx'
 
-// RT.U1-6: one waiting item of every kind. The badge says exactly what the page shows: cards, plus a line for a run
-// that belongs to no chat.
+// RT.U1-6: one waiting item of every kind. The badge says exactly what the page shows: cards, those of a run that
+// belongs to no chat included.
 
 const room = (id: string, name: string, over: object = {}) => ({
   id,
@@ -35,13 +39,14 @@ const direct = room('dm-builder', 'builder', {
 
 const at = '2026-10-24T09:00:00.000Z'
 const jobs: Record<string, object[]> = {
-  crew: [makeJob({ id: 'job-crew', roomId: 'crew', title: 'Review the parser' })],
+  crew: [makeJob({ id: 'job-crew', roomId: 'crew', title: 'Review the parser', needsYou: true })],
   release: [
     makeJob({
       id: 'job-report',
       roomId: 'release',
       title: 'Notes',
       state: 'waiting_on_you',
+      needsYou: true,
       source: {
         app: 'tickets',
         ref: 'T-1',
@@ -62,6 +67,11 @@ const jobs: Record<string, object[]> = {
 }
 
 const list = (items: unknown[]) => Response.json({ asOfSeq: 1, items, nextCursor: null })
+const asks = { needsYou: [{ kind: 'paused', reason: 'person' }], status: 'paused' }
+const orphanDetail = () => ({
+  ...orchestrationSnapshot,
+  orchestration: { ...orchestrationSnapshot.orchestration, id: runSummary.id, ...asks },
+})
 
 function fixtures() {
   const base = workflowFixtures['/api/workflow-runs/wfrun-1'] as { run: object }
@@ -166,6 +176,9 @@ function fixtures() {
         }),
       )
     if (path === 'workflow-runs') return reply(list([workflow]))
+    if (path === `orchestrations/${runSummary.id}`) return reply(Response.json(orphanDetail()))
+    if (path === `orchestrations/${runSummary.id}/events`)
+      return reply(Response.json(orchestrationEvents))
     if (path === 'workflow-runs/wf-run')
       return reply(Response.json({ ...base, run: { ...base.run, ...workflow } }))
     if (path === 'workflow-runs/wf-run/events')
@@ -197,7 +210,7 @@ function fixtures() {
   })
 }
 
-const cards = () => document.querySelectorAll('[data-pin-key], .bold-needs-run').length
+const cards = () => document.querySelectorAll('[data-pin-key]').length
 const badge = () => document.querySelector('.bold-nav-count')?.textContent
 
 test('the badge equals the cards on the page, and answering one lowers both', async () => {
@@ -209,7 +222,11 @@ test('the badge equals the cards on the page, and answering one lowers both', as
     section.getAttribute('aria-label'),
   )
   // The default room first, then the chats in the list's order (groups by activity and name, then directs).
-  expect(sections).toEqual(['Team room', 'Release', 'Review crew', 'builder'])
+  expect(sections).toEqual(['Team room', 'Release', 'Review crew', 'builder', 'Nightly check'])
+  // A run on no chat is answered here, with its own card.
+  expect(
+    document.querySelector('[aria-label="Nightly check"] [data-pin-key^="run:orch-1:"]'),
+  ).not.toBeNull()
   // The fence has its own card here, so the shell's own notice stays away.
   expect(document.querySelectorAll('[data-pin-key="global-fence"]')).toHaveLength(1)
   expect(document.querySelector('.bold-fence-notice')).toBeNull()
@@ -228,7 +245,7 @@ test('the badge equals the cards on the page, and answering one lowers both', as
   await waitFor(() => expect(document.activeElement?.closest('[data-pin-key]')).not.toBeNull())
 })
 
-test('a card whose own read fails is still counted, and the page says it is missing', async () => {
+test('a card whose own read fails is still counted, and its chat says how many are missing', async () => {
   const served = fixtures()
   vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
     String(input).includes('/api/workflow-runs/wf-run')
@@ -236,11 +253,113 @@ test('a card whose own read fails is still counted, and the page says it is miss
       : served(input),
   )
   open('/b/needs-you')
-  expect(
-    await screen.findByText(/Some items aren’t shown here yet/, {}, { timeout: 5000 }),
-  ).toBeDefined()
+  const note = await screen.findByText('1 more waiting in this chat', {}, { timeout: 5000 })
+  expect(note.closest('.bold-needs-section')?.getAttribute('aria-label')).toBe('Release')
   expect(badge()).toBe('9')
   expect(cards()).toBe(8)
+})
+
+test('a failed read with items waiting is said on the page and by the badge in the same words', async () => {
+  const served = fixtures()
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+    String(input).includes('/api/questions')
+      ? Promise.resolve(new Response('no', { status: 500 }))
+      : served(input),
+  )
+  open('/b/needs-you')
+  expect(await screen.findByText('Couldn’t check everything. There may be more.')).toBeDefined()
+  expect(
+    await screen.findByRole(
+      'button',
+      { name: 'Needs you, at least 8 waiting, couldn’t check everything' },
+      { timeout: 5000 },
+    ),
+  ).toBeDefined()
+})
+
+test('a stopped run whose job is closed still shows its card, with a way to the run', async () => {
+  const served = fixtures()
+  const closed = jobs.release!.map((job) =>
+    (job as { id: string }).id === 'job-run' ? { ...job, state: 'closed' } : job,
+  )
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+    new URL(String(input), 'http://x').pathname === '/api/rooms/release/jobs'
+      ? Promise.resolve(list(closed))
+      : served(input),
+  )
+  open('/b/needs-you')
+  await waitFor(() => expect(cards()).toBe(9), { timeout: 5000 })
+  expect(badge()).toBe('9')
+  const section = document.querySelector<HTMLElement>('[aria-label="Release"]')!
+  expect(section.querySelector('[data-pin-key^="workflow:wf-run:"]')).not.toBeNull()
+  expect(within(section).getByRole('link', { name: 'Open the run' }).getAttribute('href')).toBe(
+    '/b?run=brief-wf',
+  )
+})
+
+test('an asking run still shows when the chats can’t be read', async () => {
+  const served = fixtures()
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+    new URL(String(input), 'http://x').pathname === '/api/rooms'
+      ? Promise.resolve(new Response('no', { status: 500 }))
+      : served(input),
+  )
+  open('/b/needs-you')
+  await waitFor(
+    () => expect(document.querySelector('[data-pin-key^="run:orch-1:"]')).not.toBeNull(),
+    { timeout: 5000 },
+  )
+  expect(screen.getByText('Couldn’t check everything. There may be more.')).toBeDefined()
+})
+
+test('with no team room yet, what loaded still shows and counts, with no “couldn’t check”', async () => {
+  const served = fixtures()
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    const path = new URL(String(input), 'http://x').pathname
+    if (path === '/api/team-room')
+      return Promise.resolve(
+        Response.json({ error: { code: 'not_ready', message: 'Not yet.' } }, { status: 404 }),
+      )
+    if (path === '/api/team-rooms') return Promise.resolve(list([]))
+    return served(input)
+  })
+  open('/b/needs-you')
+  // The crew team is gone with the list, and with it the exchange paused in it.
+  await waitFor(() => expect(cards()).toBe(8), { timeout: 5000 })
+  expect(badge()).toBe('8')
+  expect(screen.queryByText(/Couldn’t check everything/)).toBeNull()
+  expect(
+    document.querySelector('[aria-label="No chat yet"] [data-pin-key="approval:no-room"]'),
+  ).not.toBeNull()
+})
+
+test('a chat the list leaves out is still read, and only waiting jobs have their exchanges read', async () => {
+  const served = fixtures()
+  const archived = room('old', 'Old crew', { role: undefined, archived: true })
+  const report = { ...(jobs.release![0] as object), id: 'job-old', roomId: 'old' }
+  const fetch = vi.fn((input: RequestInfo | URL) => {
+    const path = new URL(String(input), 'http://x').pathname
+    if (path === '/api/rooms')
+      return Promise.resolve(
+        Response.json({ asOfSeq: 1, rooms: [release, archived], directs: [direct], projects: [] }),
+      )
+    if (path === '/api/rooms/old/jobs') return Promise.resolve(list([report]))
+    return served(input)
+  })
+  vi.stubGlobal('fetch', fetch)
+  open('/b/needs-you')
+  await waitFor(() => expect(badge()).toBe('10'), { timeout: 5000 })
+  await waitFor(() => expect(cards()).toBe(10), { timeout: 5000 })
+  expect(
+    document.querySelector('[aria-label="Old crew"] [data-pin-key="report-back:job-old"]'),
+  ).not.toBeNull()
+  const read = fetch.mock.calls.flatMap(([input]) => {
+    const found = /\/api\/jobs\/([^/]+)\/exchanges/.exec(String(input))
+    return found ? [found[1]] : []
+  })
+  // `job-run` is live but waits on no exchange and no report-back.
+  expect(read).not.toContain('job-run')
+  expect(read).toContain('job-crew')
 })
 
 test('nothing waiting says so, and no badge is drawn', async () => {
@@ -257,6 +376,7 @@ test('a failed read never claims that nothing waits', async () => {
   )
   open('/b/needs-you')
   expect(await screen.findByText('Couldn’t check everything. There may be more.')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Needs you, couldn’t check everything' })).toBeDefined()
   expect(screen.queryByText('Nothing waiting.')).toBeNull()
   expect(badge()).toBe('!')
 })

@@ -1,4 +1,4 @@
-import type { Job } from '@score/contract'
+import type { Job, Room } from '@score/contract'
 import { useMemo, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
@@ -6,15 +6,15 @@ import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queri
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
-import { roomExchangesQuery, teamRoomQuery, teamRoomsQuery } from '../room/room-queries.ts'
-import { allTasksQuery } from '../room/task-queries.ts'
-import { needsSections, type NeedsSection } from './needs-model.ts'
-import { orphanRuns, runNeedsCounter, type OrphanRun } from './needs-runs.ts'
+import { isEveryoneRoom } from '../room/room-model.ts'
+import { roomExchangesQuery, teamRoomsQuery } from '../room/room-queries.ts'
+import { needsSections, waitingJob, type NeedsSection } from './needs-model.ts'
+import { askingRuns } from './needs-runs.ts'
+import { needsTasksQuery } from './needs-tasks-query.ts'
 
 export type NeedsEverywhere = {
   sections: NeedsSection[]
-  orphans: OrphanRun[]
-  /** Cards and run lines, plus the fence: what the badge says and what the page shows. */
+  /** Cards, plus the fence: what the badge says and what the page shows. */
   total: number
   /** Every source has answered. */
   ready: boolean
@@ -22,7 +22,7 @@ export type NeedsEverywhere = {
   incomplete: boolean
   teamId: string | null
   fenced: boolean
-  /** Every listed chat's jobs, closed ones too. */
+  /** Every read chat's jobs, closed ones too. */
   jobsByRoom: Record<string, Job[]>
 }
 
@@ -33,99 +33,109 @@ function useKept<T>(value: T | undefined): T | undefined {
   return value ?? kept
 }
 
+function useJobsOf(roomIds: readonly string[]) {
+  const key = [...roomIds].sort().join('\u0000')
+  const definition = useMemo(() => chatJobsQuery(key ? key.split('\u0000') : []), [key])
+  return useStreamQuery(definition)
+}
+
 /** Everything waiting on the person, from every chat and run: the Needs you page and its badge read this one hook. */
 export function useNeedsEverywhere(): NeedsEverywhere {
   const lists = useChatLists()
-  const team = useStreamQuery(teamRoomQuery(null))
   const rooms = useStreamQuery(roomsQuery)
   const teamRooms = useStreamQuery(teamRoomsQuery)
   const agents = useStreamQuery(agentsQuery)
   const approvals = useStreamQuery(approvalsQuery)
   const questions = useStreamQuery(questionsQuery)
-  const tasks = useStreamQuery(allTasksQuery)
+  const tasks = useStreamQuery(needsTasksQuery)
   const orchestrations = useStreamQuery(orchestrationsQuery)
   const workflows = useStreamQuery(workflowRunsQuery)
   const fence = useFence()
 
-  const teamId = team.data?.room.id ?? null
+  // From the list of team rooms, which is empty (not an error) until Score has a team room.
+  const teamId = teamRooms.data?.find(isEveryoneRoom)?.id ?? null
   const roomIds = [...lists.groups, ...lists.directs].flatMap((entry) =>
     entry.room ? [entry.room.id] : [],
   )
-  const jobsByRoom: Record<string, Job[]> = lists.jobsByRoom
   // The list's own jobs read (same key, so one registration), for its status: a failed reread keeps the old jobs.
-  const roomKey = roomIds.join('\u0000')
-  const jobsDefinition = useMemo(
-    () => chatJobsQuery(roomKey ? roomKey.split('\u0000') : []),
-    [roomKey],
-  )
-  const jobsRead = useStreamQuery(jobsDefinition)
-  const jobsKnown = lists.ready && lists.jobsSettled && roomIds.every((id) => id in jobsByRoom)
-  const live = roomIds
-    .flatMap((id) => jobsByRoom[id] ?? [])
-    .filter((job) => job.state === 'working' || job.state === 'waiting_on_you')
+  const listed = useJobsOf(roomIds)
+  // Chats the list leaves out (archived, imported, a direct with an agent that isn't ready) can still hold a waiting
+  // job. A room on @mentions never does: only its one default job, with no exchange, report-back or recipe.
+  const holdsJobs = (room: Room) => room.kind === 'direct' || room.routing !== 'mentions'
+  const others = lists.ready
+    ? [
+        ...new Set(
+          [
+            ...(teamRooms.data ?? []),
+            ...(rooms.data?.rooms ?? []).filter(holdsJobs),
+            ...(rooms.data?.directs ?? []),
+          ].map((room) => room.id),
+        ),
+      ].filter((id) => !roomIds.includes(id))
+    : []
+  const unlisted = useJobsOf(others)
+  const unlistedData = useKept(unlisted.data)
+  const jobsByRoom: Record<string, Job[]> = { ...unlistedData, ...lists.jobsByRoom }
+  const jobsSettled = lists.ready && lists.jobsSettled && unlisted.status !== 'pending'
+  const jobsKnown = jobsSettled && [...roomIds, ...others].every((id) => id in jobsByRoom)
+  // Until the jobs are first read a run's chat isn't known. Later rereads keep the runs where they are.
+  const [hasSettled, setHasSettled] = useState(false)
+  if (jobsSettled && !hasSettled) setHasSettled(true)
+
+  const waiting = Object.values(jobsByRoom)
+    .flat()
+    .filter(waitingJob)
     .map((job) => job.id)
     .sort()
     .join('\u0000')
-  const exchanges = useStreamQuery(roomExchangesQuery(live ? live.split('\u0000') : []))
+  const exchanges = useStreamQuery(roomExchangesQuery(waiting ? waiting.split('\u0000') : []))
   const exchangeData = useKept(exchanges.data)
-  const orphansNow = useKept(
-    useStable(
-      jobsKnown ? orphanRuns(orchestrations.data ?? [], workflows.data ?? [], jobsByRoom) : null,
-    ),
-  )
+
+  // With the chats unreadable the jobs never settle: asking runs show on their own rather than not at all.
+  const listFailed = [rooms, teamRooms, agents].some((read) => read.status === 'error')
 
   const fenced = fence.data?.fenced === true
+  // Before the rooms are known an item that names none has no home yet, and would be drawn twice over.
   const { sections, total } =
-    teamId === null
-      ? { sections: [], total: 0 }
+    teamRooms.data === undefined && teamRooms.status === 'pending'
+      ? { sections: [], total: fenced ? 1 : 0 }
       : needsSections({
           teamId,
           roomIds,
           approvals: approvals.data ?? [],
           questions: questions.data ?? [],
-          tasks: tasks.data?.tasks ?? [],
+          tasks: tasks.data ?? [],
           jobsByRoom,
           exchanges: exchangeData ?? [],
-          runNeedsOf: runNeedsCounter(orchestrations.data ?? [], workflows.data ?? []),
+          runs:
+            jobsSettled || hasSettled || listFailed
+              ? askingRuns(orchestrations.data ?? [], workflows.data ?? [])
+              : [],
           fenced,
         })
-  const orphans = teamId === null ? [] : (orphansNow ?? [])
 
   const reads = [
-    team,
     rooms,
     teamRooms,
     agents,
     approvals,
     questions,
     tasks,
-    jobsRead,
+    listed,
+    unlisted,
     exchanges,
     orchestrations,
     workflows,
   ]
   return {
     sections,
-    orphans,
-    total: total + orphans.length,
+    total,
     ready: jobsKnown && !fence.isPending && reads.every((read) => read.status === 'success'),
-    // A listed chat with no jobs after the read finished is a failed read, not an empty chat.
+    // A chat with no jobs after the read finished is a failed read, not an empty chat.
     incomplete:
-      fence.isError ||
-      reads.some((read) => read.status === 'error') ||
-      (lists.ready && lists.jobsSettled && !jobsKnown),
+      fence.isError || reads.some((read) => read.status === 'error') || (jobsSettled && !jobsKnown),
     teamId,
     fenced,
     jobsByRoom,
   }
-}
-
-/** The same value while its content is the same, so `useKept` doesn't set state on every render. */
-function useStable<T>(value: T | null): T | undefined {
-  const [held, setHeld] = useState<{ key: string; value: T } | undefined>(undefined)
-  if (value === null) return undefined
-  const key = JSON.stringify(value)
-  if (held?.key === key) return held.value
-  setHeld({ key, value })
-  return value
 }

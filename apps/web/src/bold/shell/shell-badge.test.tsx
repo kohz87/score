@@ -39,6 +39,8 @@ test('a needs-you badge is missing only when nothing waits and every read finish
       const badge = needsBadge(count, incomplete)
       expect(badge === null).toBe(count === 0 && !incomplete)
       expect(needsName(count, incomplete) === 'Needs you').toBe(badge === null)
+      // The name says the page's words exactly when a read failed, items waiting or not.
+      expect(needsName(count, incomplete).includes('couldn’t check everything')).toBe(incomplete)
       if (count > 0)
         expect(badge).toBe(`${Math.min(count, 99)}${incomplete || count > 99 ? '+' : ''}`)
       else if (incomplete) expect(badge).toBe('!')

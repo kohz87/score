@@ -106,7 +106,7 @@ function TaskActionForm({
   )
 }
 
-function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: AgentSummary[] }) {
+export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: AgentSummary[] }) {
   const [action, setAction] = useState<Action | null>(null)
   const cardKey = `task:${task.id}`
   return (

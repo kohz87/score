@@ -242,12 +242,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the route outlet.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/needs/` — the Needs you page: everything waiting from every chat and run, and the badge that counts it.
-- `apps/web/src/bold/needs/BoldNeedsYou.tsx` — the page: the fence card, each chat's cards (the room's own components), a line per run of no chat.
-- `apps/web/src/bold/needs/needs-model.ts` — pure: one home for every waiting item, the sections and the total.
-- `apps/web/src/bold/needs/needs-runs.ts` — pure: how many cards a job's run asks for, and the runs that belong to no chat.
+- `apps/web/src/bold/needs/BoldNeedsYou.tsx` — the page: the fence card, a section per chat (the room's own card components) and per run of no chat.
+- `apps/web/src/bold/needs/needs-model.ts` — pure: one home and one card key for every waiting item, the sections and the total.
+- `apps/web/src/bold/needs/needs-runs.ts` — pure: the runs that ask for an answer, with their card keys.
+- `apps/web/src/bold/needs/needs-tasks-query.ts` — only the tasks that wait on the person.
 - `apps/web/src/bold/needs/use-needs-everywhere.ts` — the reads behind the page and the rail badge; says when the total may be short.
 - `apps/web/src/bold/needs/use-needs-announce.ts` — the page's two live regions and the focus hand-off when a card goes.
-- `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the run line.
+- `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the line over a run of no chat.
 - `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
 - `apps/web/src/bold/connectors/` — the Connectors page.

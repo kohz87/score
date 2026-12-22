@@ -7,6 +7,7 @@ import {
   RESULT_LIMIT,
   type BoldSearchInput,
 } from './bold-search-model.ts'
+import { RAIL_ITEMS } from './shell/rail-items.ts'
 
 const agent = (id: string, role = ''): AgentSummary => ({
   id,
@@ -279,4 +280,14 @@ test('a removed or not-ready agent is never offered as Message <agent> (3.5.1)',
   expect(titles('')).toContain('Message builder')
   expect(titles('').join(' ')).not.toMatch(/Message (gone|fresh)/)
   expect(titles('@').join(' ')).not.toMatch(/Message (gone|fresh)/)
+})
+
+test('every rail page is found by its name once typed, Reports by “usage” too', () => {
+  const pages = (query: string) =>
+    flattenBoldSearch(buildBoldSearchGroups(input({ query }))).flatMap((result) =>
+      result.kind === 'page' ? [result.to] : [],
+    )
+  for (const item of RAIL_ITEMS) expect(pages(item.label)).toContain(item.to)
+  expect(pages('usage')).toEqual(['/b/reports'])
+  expect(pages('')).toEqual([])
 })

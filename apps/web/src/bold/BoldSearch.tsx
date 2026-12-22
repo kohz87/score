@@ -169,6 +169,9 @@ export function BoldSearch({
       case 'setting':
         finish(boldSettingsSectionLink(result.sectionId))
         break
+      case 'page':
+        finish(result.to)
+        break
       case 'command':
         finish(boldCommandLink(result.name))
         break

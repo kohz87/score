@@ -297,7 +297,7 @@ test.describe('with a second team', () => {
 
   test('a trigger that starts jobs in a team', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await openBold(page, '/b/connectors')
+    await openBold(page, '/b/settings/tools')
     await page.getByRole('button', { name: 'New trigger' }).click()
     const dialog = page.getByRole('dialog', { name: 'New trigger' })
     await expect(dialog.getByLabel('Starts jobs in')).toBeVisible()

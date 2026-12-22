@@ -1,56 +1,44 @@
 import type { Job, OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
 import { orchestrationNeedEntries, workflowNeedEntries } from '../room/run-safety-entries.ts'
 
-export type OrphanRun = { id: string; briefId: string; name: string }
-
-/** How many cards the run behind a job asks for, the same count the room's strip makes. */
-export function runNeedsCounter(
-  orchestrations: readonly OrchestrationSummary[],
-  workflows: readonly WorkflowRunSummary[],
-): (job: Job) => number {
-  return (job) => {
-    if (job.recipe?.kind === 'orchestration') {
-      const run = orchestrations.find((item) => item.id === job.recipe?.ref)
-      return run ? orchestrationNeedEntries(run).length : 0
-    }
-    if (job.recipe?.kind === 'workflow') {
-      const run = workflows.find((item) => item.id === job.recipe?.ref)
-      return run ? workflowNeedEntries(run).length : 0
-    }
-    return 0
-  }
+export type AskingRun = {
+  id: string
+  kind: 'orchestration' | 'workflow'
+  briefId: string
+  name: string
+  /** One per card the run asks for, in the keys the room's run cards register (RunPin). */
+  keys: string[]
 }
 
-/**
- * Runs that ask for an answer but that no listed chat's job (closed ones included) points to: each is one line on the
- * Needs you page and counts once. A run in both lists is the workflow run.
- */
-export function orphanRuns(
+/** Every run that asks for an answer, once. A run in both lists is the workflow run. */
+export function askingRuns(
   orchestrations: readonly OrchestrationSummary[],
   workflows: readonly WorkflowRunSummary[],
-  jobsByRoom: Readonly<Record<string, readonly Job[]>>,
-): OrphanRun[] {
-  const linked = new Set(
-    Object.values(jobsByRoom)
-      .flat()
-      .map((job) => job.recipe?.ref),
-  )
-  const runs = new Map<string, OrphanRun & { needs: number }>()
+): AskingRun[] {
+  const runs = new Map<string, AskingRun>()
   for (const run of orchestrations)
     runs.set(run.id, {
       id: run.id,
+      kind: 'orchestration',
       briefId: run.briefId,
       name: run.title,
-      needs: orchestrationNeedEntries(run).length,
+      keys: orchestrationNeedEntries(run).map((entry) => `run:${run.id}:${entry.key}`),
     })
   for (const run of workflows)
     runs.set(run.id, {
       id: run.id,
+      kind: 'workflow',
       briefId: run.briefId,
       name: run.workflowName,
-      needs: workflowNeedEntries(run).length,
+      keys: workflowNeedEntries(run).map((entry) => `workflow:${run.id}:${entry.key}`),
     })
-  return [...runs.values()]
-    .filter((run) => run.needs > 0 && !linked.has(run.id))
-    .map(({ id, briefId, name }) => ({ id, briefId, name }))
+  return [...runs.values()].filter((run) => run.keys.length > 0)
+}
+
+/**
+ * What the room's run cards read from a job: its id and the run it links to. Stopping a job closes it at once while its
+ * run may still ask, and a run may be on no chat at all, so the page hands the cards one of these per run.
+ */
+export function runJob(run: AskingRun, jobId: string): Job {
+  return { id: jobId, recipe: { kind: run.kind, ref: run.id } } as Job
 }

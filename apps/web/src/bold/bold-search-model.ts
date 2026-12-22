@@ -6,6 +6,7 @@ import type {
   RoutineSummary,
 } from '@score/contract'
 import { agentDisplayName, canTalkTo } from './bold-agents.ts'
+import { RAIL_ITEMS } from './shell/rail-items.ts'
 
 export type BoldSearchCommand = { name: string; usage: string; description: string }
 
@@ -57,6 +58,7 @@ export type BoldSearchResult =
     })
   | (ResultBase & { kind: 'action'; action: BoldSearchAction })
   | (ResultBase & { kind: 'setting'; sectionId: string })
+  | (ResultBase & { kind: 'page'; to: string })
   | (ResultBase & { kind: 'command'; name: string })
   | (ResultBase & {
       kind: 'routine'
@@ -92,6 +94,9 @@ export type BoldSearchInput = {
 }
 
 export const RESULT_LIMIT = 30
+
+/** Other words a rail page is looked for by. */
+const PAGE_WORDS: Record<string, string> = { reports: 'usage' }
 
 const stateLabel: Record<Job['state'], string> = {
   open: 'open',
@@ -310,7 +315,21 @@ export function buildBoldSearchGroups(input: BoldSearchInput): BoldSearchGroup[]
   ]
   const actions = candidates.filter((result) => matches(query, result.title))
 
+  // The rail's pages, only once something is typed: the opening list stays as it was. First, so the limit never cuts them.
+  const pages: BoldSearchResult[] = query
+    ? RAIL_ITEMS.filter((item) => matches(query, item.label, PAGE_WORDS[item.view])).map(
+        (item) => ({
+          kind: 'page',
+          id: `page:${item.view}`,
+          title: item.label,
+          hint: null,
+          to: item.to,
+        }),
+      )
+    : []
+
   const groups: BoldSearchGroup[] = [
+    { key: 'pages', label: 'Go to', items: pages },
     { key: 'jobs', label: 'Jobs', items: jobs },
     { key: 'routines', label: 'Routines', items: routines },
     { key: 'chats', label: 'One-to-one chats', items: chats },

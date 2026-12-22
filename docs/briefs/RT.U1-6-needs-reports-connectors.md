@@ -5,6 +5,19 @@ chat, and its count is the badge. After task 3; side by side with task 5.
 **Prototype:** `work.js` `V['needs-you']`; `setup.js` for reports and connectors; `style.css` lines 73–75, 90–95. States: two items waiting
 in two chats; nothing waiting; Reports on 7 days; Connectors with one server that needs sign-in.
 
+## Corrected after review (2026-12-22)
+The review found the model below wrong in places; these rules replace what Part A and B say.
+- Every item the server says waits shows exactly once, can be answered on the page, and is counted once. The model returns each
+  section's card keys (`approval:`, `question:`, `task:`, `report-back:`, `exchange:`, `run:`/`workflow:`) and the badge counts them.
+- A closed job's report-back and exchange ask nothing; its run's asks still count and draw. A run lives on an open job's chat, else a
+  closed one's, else in a section of its own with its real cards (`RunSafetyRequests`) and "Open the run". Not just a line.
+- An exchange counts when its job is not closed and has `needsYou` (any state), and exchanges are read only for those jobs.
+- No team room is not a failure: the team id comes from the team-room list, and an item naming no chat sits under "No chat yet".
+- Chats the list leaves out are read too (not rooms on @mentions). Only `tasks?needsYou=true` is read.
+- A task only its pending approval holds up is that approval: one card. The page draws task cards with `BlockedTaskCard`
+  (exported from `room/RoomTasks.tsx`), not `RoomTaskRequests`.
+- A section whose cards lag shows "N more waiting in this chat". A failed read says "couldn’t check everything" on page and badge.
+
 ## Part A: new files (Haiku; complete as written)
 
 `apps/web/src/bold/needs/needs-model.ts`, pure. It gives every waiting item one home, so nothing shows twice:
@@ -74,8 +87,9 @@ gap 10px, margin-bottom 6px, 13px; lede 14px `var(--muted)`, margin 4px 0 20px. 
 ## Tests
 
 - Properties (fast-check): for any input, every waiting item is in exactly one section; the overall total equals the sum of the
-  sections plus the fence; an item naming two rooms, no room or an unlisted room still has one home; closed jobs add nothing.
-- Component: for one fixture of every kind, the number of `[data-pin-key]` cards on the page (plus lines for runs without a chat) equals
+  sections plus the fence; an item naming two rooms, no room or an unlisted room still has one home; a closed job adds only its
+  run's cards.
+- Component: for one fixture of every kind, the number of `[data-pin-key]` cards on the page (those of runs without a chat included) equals
   the badge, and answering one lowers both.
 - E2E `e2e/v2-needs-you.spec.ts` at 1440, 1000 and 390px, dark and light: approvals in two rooms and a question in a direct chat all
   show; answering here clears the card in the chat; the card's markup and computed style equal the ones in the room, except the job name an approval takes from its message; keyboard only;
