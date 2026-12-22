@@ -1,7 +1,7 @@
 import type { MessagePart } from '@score/contract'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { stepPlaces, stepVerb } from './step-model.ts'
+import { cutRunHead, STEP_CAP, stepPlaces, stepVerb } from './step-model.ts'
 
 type ToolStatus = 'running' | 'ok' | 'error'
 
@@ -185,4 +185,35 @@ describe('stepPlaces properties', () => {
       { numRuns: 150 },
     )
   })
+})
+
+// Mostly calls, so both sides of the cap come up.
+const cappedArb = fc
+  .array(
+    fc.tuple(
+      fc.oneof(
+        { weight: 9, arbitrary: fc.constant(null).map(() => tool('read')) },
+        { weight: 1, arbitrary: fc.constant(null).map((): MessagePart => ({ ...thinking })) },
+      ),
+      fc.boolean(),
+    ),
+    { minLength: 20, maxLength: 45, size: 'max' },
+  )
+  .map((rows) => ({
+    parts: rows.map(([part]) => part),
+    hidden: new Set(rows.filter(([, hide]) => hide).map(([part]) => part)),
+    live: false,
+  }))
+
+test('property: from the cap on, counting hidden calls, the cut run is the last drawn one', () => {
+  fc.assert(
+    fc.property(cappedArb, (c) => {
+      const all = c.parts.filter((part) => part.kind === 'tool').length
+      const last = expectedRuns(c).at(-1)?.[0] ?? null
+      expect(cutRunHead(c.parts, stepPlaces(c.parts, c.hidden, false))).toBe(
+        all < STEP_CAP ? null : last,
+      )
+    }),
+    { numRuns: 150 },
+  )
 })

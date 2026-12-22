@@ -11,7 +11,7 @@ import { StopReply } from './MessageStopReply.tsx'
 import type { Expansion, ToolPart } from './message-item-types.ts'
 import { speedLine } from './speed-format.ts'
 import { StepHead } from './StepHead.tsx'
-import { stepPlaces } from './step-model.ts'
+import { cutRunHead, stepPlaces } from './step-model.ts'
 import type { WorkspaceTarget } from './workspace-link.ts'
 
 export function MessageItem({
@@ -73,6 +73,7 @@ export function MessageItem({
     return { children, hidden: new Set(tools.filter((tool) => !top.includes(tool))) }
   })()
   const places = stepPlaces(message.parts, nesting.hidden, message.streaming)
+  const cutHead = cutRunHead(message.parts, places)
   const stepColor = shownGlyph?.style.color
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
   const status = useStatusLine(author.kind === 'agent' ? author.agentId : null, {
@@ -146,6 +147,8 @@ export function MessageItem({
                     name={shownName}
                     color={stepColor ? agentTextColor(stepColor) : 'inherit'}
                     place={place}
+                    cut={index === cutHead}
+                    live={message.streaming}
                   />
                 )}
                 <Part

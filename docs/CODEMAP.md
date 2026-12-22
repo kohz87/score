@@ -580,6 +580,8 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/StepHead.tsx` — the head drawn once above a run of steps (agent, working or done, count).
 - `apps/web/src/routes/chat/chat-steps.css` — one-line step rows, the coloured rail, the detail panel and the spinner (classic and bold).
 - `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
+- `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
+- `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/MessageActions.tsx` — finished-message action row, retry and rewind controls.
 - `apps/web/src/routes/chat/MessageStopReply.tsx` — streaming stop control and stalled-reply line.

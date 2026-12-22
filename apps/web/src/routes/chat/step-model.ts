@@ -5,6 +5,23 @@ import type { MessagePart } from '@score/contract'
 /** Where one drawn tool call sits in its run of consecutive calls. */
 export type StepPlace = { first: boolean; last: boolean; count: number; running: boolean }
 
+/** The server sends at most this many calls of a reply (`MAX_TOOL_CARDS`); any later ones are left out. */
+export const STEP_CAP = 30
+
+/**
+ * The part index of the head of the run that calls may be missing from, or null when the reply is under the cap. The cap
+ * counts every call, nested ones too, and cuts the tail, so it is the last drawn run.
+ */
+export function cutRunHead(
+  parts: readonly MessagePart[],
+  places: ReadonlyMap<number, StepPlace>,
+): number | null {
+  if (parts.filter((part) => part.kind === 'tool').length < STEP_CAP) return null
+  let head: number | null = null
+  for (const [index, place] of places) if (place.first) head = index
+  return head
+}
+
 const VERBS: ReadonlyArray<readonly [readonly string[], string]> = [
   [['read', 'read_file', 'view'], 'Read'],
   [['edit', 'multiedit', 'patch', 'apply_patch'], 'Edit'],

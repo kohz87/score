@@ -101,6 +101,32 @@ for (const width of [1440, 1000, 390])
             return style.getPropertyValue('--chat-card-border') === style.getPropertyValue('--line')
           }),
         ).toBe(true)
+        // A custom look or a pack keeps the card border its own token sets; Score's own pack follows the shell's line.
+        const borders = await steps.first().evaluate((el) => {
+          const root = document.documentElement
+          const parts = el.closest<HTMLElement>('.chat-message-parts')!
+          const kept = ['data-look', 'data-pack'].map(
+            (name) => [name, root.getAttribute(name)] as const,
+          )
+          const set = (name: string, value: string | null) =>
+            value === null ? root.removeAttribute(name) : root.setAttribute(name, value)
+          parts.style.setProperty('--chat-card-border', 'rgb(1, 2, 3)')
+          const seen = (look: string | null, pack: string | null) => {
+            set('data-look', look)
+            set('data-pack', pack)
+            return getComputedStyle(el).getPropertyValue('--chat-card-border') === 'rgb(1, 2, 3)'
+          }
+          const result = [
+            seen(null, null),
+            seen(null, 'score'),
+            seen('custom', null),
+            seen(null, 'night'),
+          ]
+          parts.style.removeProperty('--chat-card-border')
+          for (const [name, value] of kept) set(name, value)
+          return result
+        })
+        expect(borders).toEqual([false, false, true, true])
         await expect(steps.nth(1).getByText('Failed')).toBeVisible()
 
         // The rail is unbroken: each row starts where the one above it ends.

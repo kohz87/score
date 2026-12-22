@@ -64,7 +64,8 @@ export function ToolCard({
                 sub.status === 'running' && !live ? { ...sub, status: 'done' } : sub,
                 nested.length,
               )
-            : part.args}
+            : // Codex sends MCP calls with no arguments: the full name is then the only thing that tells them apart.
+              part.args || part.tool}
         </span>
         <span className="chat-tool-status">{STATUS_LABEL[status]}</span>
         <span className="chat-step-chevron" aria-hidden />
