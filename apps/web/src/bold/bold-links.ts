@@ -19,9 +19,9 @@ export function boldMessageLink(jobId: string, messageId: string): string {
   return boldQuery({ job: jobId, message: messageId })
 }
 
-/** 11.7 one-to-ones: open an agent's chat. */
-export function boldChatLink(agentId: string, chatId: string): string {
-  return boldQuery({ with: agentId, chat: chatId })
+/** 11.7 one-to-ones: open an agent's chat, at one message when a search found it. */
+export function boldChatLink(agentId: string, chatId: string, messageId?: string): string {
+  return boldQuery({ with: agentId, chat: chatId, ...(messageId ? { message: messageId } : {}) })
 }
 
 /** 11.7 "Take it aside": a new one-to-one whose first message refers to the team-room job. */

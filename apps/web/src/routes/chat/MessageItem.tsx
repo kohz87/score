@@ -18,6 +18,7 @@ export function MessageItem({
   message,
   agents,
   readOnly = false,
+  locked = false,
   bold = false,
   importedLabel,
   versionControl,
@@ -33,6 +34,8 @@ export function MessageItem({
   workspacePrepare?: (target: WorkspaceTarget) => Promise<void>
   /** A message of a previous version (PLAN 5.33): greyed, no actions. */
   readOnly?: boolean
+  /** In a chat that can only be read (its agent left): looks as usual, offers no change. */
+  locked?: boolean
   /** The bold shell's presentation (PLAN 11.7): a shared part is labelled with the agent it came from. */
   bold?: boolean
   /** Where an imported copy came from ("Telegram"); such messages cannot be edited or retried. */
@@ -166,7 +169,7 @@ export function MessageItem({
                   message={message}
                   expansion={expansion}
                   authorName={name}
-                  readOnly={readOnly}
+                  readOnly={readOnly || locked}
                   bold={bold}
                 />
               </Fragment>
@@ -190,10 +193,10 @@ export function MessageItem({
             see the new version
           </button>
         )}
-        {(versionControl || (!readOnly && showActions)) && (
+        {(versionControl || (!readOnly && !locked && showActions)) && (
           <div className="chat-message-foot">
             {versionControl}
-            {!readOnly && showActions && (
+            {!readOnly && !locked && showActions && (
               <MessageActions message={message} name={name} agents={agents} imported={imported} />
             )}
           </div>

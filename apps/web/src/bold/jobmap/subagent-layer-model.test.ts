@@ -16,7 +16,9 @@ const row = (id: string, patch: Partial<SubagentRow> = {}): SubagentRow => ({
   ...patch,
 })
 
-const job = (subagents: { maxConcurrent: number | null; maxTotal: number; used: number } | null) =>
+const job = (
+  subagents: { maxConcurrent: number | null; maxTotal: number | null; used: number } | null,
+) =>
   ({
     subagents: subagents && { enabled: true, ...subagents },
   }) as Parameters<typeof buildSubagentLayer>[0]

@@ -2,6 +2,7 @@ import {
   ORCH_ACKNOWLEDGEMENT_TEXT,
   ORCH_CAPACITY,
   ORCH_DEFAULTS,
+  ORCH_LIMITS,
   type OrchestrationCreate,
   type Preflight,
 } from '@score/contract'
@@ -46,11 +47,13 @@ export const insertMethods = {
       )
     // 3.14–3.16 (review): helper work and consults are steps too; the storage and coding reserves are sized for them.
     const steps = effectiveSteps(body)
+    // Without a limit (decision 197) the largest number is stored: it only sizes the storage reserve.
+    const leadTurns = body.maxLeadTurns ?? ORCH_LIMITS.maxLeadTurns
     const concurrent = body.maxConcurrentSteps + (body.helpers?.maxConcurrent ?? 0)
     const reserve =
       reserveFor(
         steps,
-        body.maxLeadTurns,
+        leadTurns,
         reports.size > 0 ? codingItemsFor(steps, body.codingSteps ?? ORCH_DEFAULTS.codingSteps) : 0,
         reports.size > 0 ? codingUnsentBytes(steps, concurrent) : 0,
       ) + (body.check ? CHECK_RESERVE_BYTES : 0)
@@ -102,8 +105,8 @@ export const insertMethods = {
         `INSERT INTO orchestrations (id, title, goal, lead_agent_id, lead_incarnation, allowed_agents, room_id, brief_id, gate_policy,
            budget_usd, deadline_at, max_steps, max_lead_turns, max_concurrent_steps, lead_turn_estimate_usd, step_estimate_usd,
            status, acknowledgement, preflight, reserve_bytes, stored_bytes, created_at, updated_at, coding_steps, accepted_unknown_cost,
-           coding_reserve_bytes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           coding_reserve_bytes, lead_turns_chosen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -118,7 +121,7 @@ export const insertMethods = {
         body.budgetUsd ?? null,
         body.deadlineAt ?? null,
         body.maxSteps,
-        body.maxLeadTurns,
+        leadTurns,
         body.maxConcurrentSteps,
         body.leadTurnEstimateUsd,
         body.stepEstimateUsd,
@@ -138,6 +141,7 @@ export const insertMethods = {
                 body.maxConcurrentSteps + (body.helpers?.maxConcurrent ?? 0),
               )
           : 0,
+        Number(body.maxLeadTurns !== null),
       )
     if (body.quotaFloorPercent !== undefined)
       sqlite

@@ -47,6 +47,7 @@ export function RoomMessageStream({
   systemLines = [],
   messageExtras,
   onShowGraph,
+  readOnly = false,
 }: {
   roomId: string
   jobs: Job[]
@@ -64,6 +65,8 @@ export function RoomMessageStream({
   systemLines?: SystemLine[]
   /** 3.23.0: a topic that holds a run shows its card after the divider; Show graph opens the side panel's Graph tab. */
   onShowGraph?: (jobId: string) => void
+  /** The chat of an agent that left the team: nothing in it can be changed or answered. */
+  readOnly?: boolean
   /**
    * Extra buttons and rows on a message (a one-to-one adds Share to the team room). `lastReply` marks the newest
    * finished reply of an agent in the conversation.
@@ -271,6 +274,7 @@ export function RoomMessageStream({
               pinBusy={pinBusy === message.id}
               onTogglePin={() => void togglePin(message.id)}
               extraActions={extras?.actions}
+              readOnly={readOnly}
             >
               {extras?.below}
               {/* 3.24.0: a needs-you card for this message (or the end of its topic) is drawn right after it. */}
@@ -407,7 +411,9 @@ export function RoomMessageStream({
         !showDeleted &&
         // A topic with a run card is not empty (3.23.0): its card shows even before its first message.
         !(onShowGraph && jobs.some((job) => job.recipe)) && (
-          <p className="bold-stream-empty">Nothing here yet. Write below to start.</p>
+          <p className="bold-stream-empty">
+            {readOnly ? 'No messages in this chat.' : 'Nothing here yet. Write below to start.'}
+          </p>
         )}
       {nodes}
       <NeedsSlot id={slotIds.end} />

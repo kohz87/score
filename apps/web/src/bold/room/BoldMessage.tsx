@@ -148,6 +148,7 @@ export function BoldMessage({
   replyGroup,
   onEdit,
   extraActions,
+  readOnly = false,
   children,
 }: {
   message: Message
@@ -170,6 +171,8 @@ export function BoldMessage({
   onEdit?: () => void
   /** Extra buttons at the end of the action row (a one-to-one's Share to the team room). */
   extraActions?: ReactNode
+  /** The chat of an agent that left: only Copy and Save to Library stay. */
+  readOnly?: boolean
   /** Extra rows that belong to the message (the one-to-one's share menu). */
   children?: ReactNode
 }) {
@@ -289,6 +292,7 @@ export function BoldMessage({
         message={message}
         agents={agents}
         bold={bold}
+        locked={readOnly}
         workspaceLinkFor={workspaceLinkFor}
         workspacePrepare={prepareWorkspaceLink}
         approvalPointerIds={approvalPointerIds}
@@ -304,7 +308,7 @@ export function BoldMessage({
       )}
       {finished && (
         <div className="bold-acts" role="group" aria-label={`Actions for message from ${author}`}>
-          {mine && !imported && !message.editedBy && (
+          {mine && !imported && !readOnly && !message.editedBy && (
             <button
               type="button"
               className="bold-act"
@@ -337,7 +341,7 @@ export function BoldMessage({
               Save to Library
             </button>
           )}
-          {!mine && !imported && canRetry && (
+          {!mine && !imported && !readOnly && canRetry && (
             <button
               type="button"
               className="bold-act"
@@ -348,7 +352,7 @@ export function BoldMessage({
               {retry === 'idle' ? (failed ? 'Retry reply' : 'Try another') : 'Asking'}
             </button>
           )}
-          {!imported && (
+          {!imported && !readOnly && (
             <button
               type="button"
               className="bold-act"
@@ -360,7 +364,7 @@ export function BoldMessage({
               {pinned ? 'Unpin' : 'Pin'}
             </button>
           )}
-          {!imported && (
+          {!imported && !readOnly && (
             <button
               type="button"
               className="bold-act"

@@ -5,6 +5,7 @@ import {
   KnowledgeTreeSchema,
   MessageSearchResponseSchema,
   NowSnapshotSchema,
+  RemovedChatsResponseSchema,
   type AgentSummary,
   type Job,
 } from '@score/contract'
@@ -16,6 +17,7 @@ import { useDebounced } from '../data/message-search.ts'
 import { withReadable } from '../data/unread-approvals.ts'
 import { nowKey } from '../data/team-pause.ts'
 import { fetchRoutines, routinesKey } from '../routes/team/routine-queries.ts'
+import { onTeam } from './bold-agents.ts'
 import type { BoldSearchCommand, BoldSearchNote, BoldSearchRoutine } from './bold-search-model.ts'
 import { teamRoomQuery } from './room/room-queries.ts'
 
@@ -68,9 +70,21 @@ export function useBoldTeamRoom({ fresh = false }: { fresh?: boolean } = {}) {
   }
 }
 
+/** The one-to-ones of agents that left the team: in no list, but Search finds them and a link opens them, read-only. */
+export function useRemovedChats() {
+  return useQuery({
+    // No agent id has a space, so this key is never a team's.
+    queryKey: [...BOLD_SEARCH_DIRECTS_KEY, 'removed chats'],
+    queryFn: async ({ signal }) =>
+      RemovedChatsResponseSchema.parse(await apiFetch('removed-chats', { signal })).items,
+    staleTime: 5_000,
+    retry: false,
+  })
+}
+
 /** Every agent's one-to-one chats; one failing agent must not blank the other agents' results. */
 export function useBoldDirectChats(agents: readonly AgentSummary[]) {
-  const ids = agents.map((agent) => agent.id)
+  const ids = agents.filter(onTeam).map((agent) => agent.id)
   useBoldSearchJobDeletions()
   return useQuery({
     queryKey: [...BOLD_SEARCH_DIRECTS_KEY, ...ids],

@@ -27,13 +27,16 @@ export function RunStatus({
       {run.endReason && <span>{run.endReason}</span>}
       <span className="orch-muted">
         Lead turn <LiveCount value={run.leadTurnsUsed} />
-        {run.untilStopped ? ' (until you stop it)' : ` of ${run.maxLeadTurns}`},{' '}
+        {run.untilStopped ? ' (until you stop it)' : ofTurns(run.maxLeadTurns)},{' '}
         <LiveCount value={counts.succeeded} /> of {counts.total} steps done
       </span>
       <RunSpend budget={run.budget} />
     </div>
   )
 }
+
+/** " of 8", or nothing without a limit on the lead's turns (decision 197). */
+export const ofTurns = (limit: number | null): string => (limit === null ? '' : ` of ${limit}`)
 
 const spendFormat = (value: number) => usd(value)
 /** Spend so far, counting up as it grows. Shown only once something has been reported: unknown is not zero. */

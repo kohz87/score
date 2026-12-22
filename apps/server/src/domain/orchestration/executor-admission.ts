@@ -37,6 +37,7 @@ import {
   gatesOf,
   inquiriesOf,
   leadOf,
+  leadTurnLimit,
   listOrchs,
   readOrch,
   stepsOf,
@@ -104,7 +105,8 @@ export const admissionMethods = {
       const incarnation = life?.incarnation_id ?? 'untracked'
       if (incarnation !== lead.incarnation || !agentAdmits(sqlite, lead.agentId))
         return this.pauseFor(ctx, o, 'agent_unavailable')
-      if (o.until_stopped !== 1 && o.lead_turns_used >= o.max_lead_turns)
+      const turnLimit = leadTurnLimit(o)
+      if (turnLimit !== null && o.lead_turns_used >= turnLimit)
         return this.pauseFor(ctx, o, 'turns_exhausted')
       if (o.consecutive_lead_failures >= 2) return this.pauseFor(ctx, o, 'lead_failing')
       if (!canReserve(view, o.lead_turn_estimate_usd)) return this.pauseFor(ctx, o, 'budget')

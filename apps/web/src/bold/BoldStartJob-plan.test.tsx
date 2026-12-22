@@ -145,18 +145,42 @@ test('3.27.0: lead decides keeps going until stopped by default, sends untilStop
   expect(state.orchestrationBodies[0]).toMatchObject({ untilStopped: true, budgetUsd: 7 })
 })
 
-test('3.27.0: turning "Keep going until I stop it" off restores the turn limit and sends no untilStopped', async () => {
+test('3.27.0: turning "Keep going until I stop it" off offers a turn limit, empty: none is sent', async () => {
   open('/b?start=job')
   const dialog = await startDialog()
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Keep going until I stop it' }))
-  expect(within(dialog).getByText('Turns per back-and-forth')).toBeDefined()
+  const turns = within(dialog).getByLabelText(/Turns per back-and-forth/) as HTMLInputElement
+  expect([turns.value, turns.placeholder]).toEqual(['', 'No limit'])
   const cap = within(dialog).getByLabelText(/Spend cap/) as HTMLInputElement
   expect(cap.required).toBe(false)
   fireEvent.change(cap, { target: { value: '0' } })
   fireEvent.click(await fillLeadJob(dialog))
   await waitFor(() => expect(state.orchestrationBodies).toHaveLength(1))
   expect(state.orchestrationBodies[0]).not.toHaveProperty('untilStopped')
-  expect(state.orchestrationBodies[0]).toMatchObject({ maxLeadTurns: 8 })
+  // Decision 197: nobody set a limit, so neither the run nor its job gets one.
+  expect(state.orchestrationBodies[0]).toMatchObject({ maxLeadTurns: null })
+  expect(state.orchestrationBodies[0]!.topic).not.toHaveProperty('exchangeBudget')
+})
+
+test('decision 197: the turns a person sets are sent, and a wrong number blocks Start with the reason', async () => {
+  open('/b?start=job')
+  const dialog = await startDialog()
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Keep going until I stop it' }))
+  const start = (await fillLeadJob(dialog)) as HTMLButtonElement
+  const turns = within(dialog).getByLabelText(/Turns per back-and-forth/)
+  for (const wrong of ['0', '41', '2.5', 'x']) {
+    fireEvent.change(turns, { target: { value: wrong } })
+    expect(within(dialog).getByText(/must be a whole number from 1 to 40/)).toBeDefined()
+    expect(start.disabled).toBe(true)
+  }
+  fireEvent.change(turns, { target: { value: '8' } })
+  await waitFor(() => expect(start.disabled).toBe(false))
+  fireEvent.click(start)
+  await waitFor(() => expect(state.orchestrationBodies).toHaveLength(1))
+  expect(state.orchestrationBodies[0]).toMatchObject({
+    maxLeadTurns: 8,
+    topic: { exchangeBudget: 8 },
+  })
 })
 
 test('no advisor means no advisorAgentId in the body (3.14)', async () => {

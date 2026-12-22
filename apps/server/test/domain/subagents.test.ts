@@ -20,6 +20,7 @@ import {
   startRoomThreadCount,
   setCeiling,
   subagentSessionsOf,
+  subagentRule,
   subagentTotalReached,
 } from '../../src/domain/subagents.ts'
 
@@ -62,11 +63,11 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-test('a new job is on, at the agent’s limit, with a total of 20', () => {
+test('a new job is on, at the agent’s limit, with no limit in total (decision 197)', () => {
   expect(effectiveLimits(db.sqlite, 'lead', 'job-1')).toEqual({
     enabled: true,
     maxConcurrent: 4,
-    maxTotal: 20,
+    maxTotal: null,
     used: 0,
   })
 })
@@ -99,8 +100,8 @@ test('a ceiling keeps what it isn’t changing, and survives Apply’s row', () 
   expect(ceilingOf(db.sqlite, 'lead')).toEqual({ enabled: false, maxConcurrent: 2 })
 })
 
-test('with no job the agent’s ceiling and the default total apply', () => {
-  expect(effectiveLimits(db.sqlite, 'lead', null)).toMatchObject({ maxTotal: 20, used: 0 })
+test('with no job the agent’s ceiling applies, and no total', () => {
+  expect(effectiveLimits(db.sqlite, 'lead', null)).toMatchObject({ maxTotal: null, used: 0 })
 })
 
 test('an unknown job is refused', () => {
@@ -121,7 +122,7 @@ test('a use counts against the job, and tells the room', () => {
       data: {
         jobId: 'job-1',
         roomId: 'room-1',
-        subagents: { enabled: true, maxConcurrent: null, maxTotal: 20, used: 1 },
+        subagents: { enabled: true, maxConcurrent: null, maxTotal: null, used: 1 },
       },
     },
   ])
@@ -177,7 +178,7 @@ test('allowing more starts from where the job stands when it passed its total', 
   expect(job().subagents_max_total).toBe(9)
 })
 
-test('a run’s limits are the job it was started as', () => {
+test('a run’s limits are the job it was started as, and only a total a person set stops it', () => {
   db.tx((sqlite) =>
     sqlite
       .prepare(
@@ -186,8 +187,23 @@ test('a run’s limits are the job it was started as', () => {
       .run(),
   )
   expect(runJobScope(db.sqlite, 'orc-1')).toEqual({ jobId: 'job-1' })
+  // NEW-2: 20 used, and nobody set a total.
+  expect(runSubagentTotalReached(db.sqlite, 'orc-1')).toBe(false)
+  db.tx((sqlite) => allowMoreSubagents(sqlite, 'job-1', 10))
+  expect(effectiveLimits(db.sqlite, 'lead', 'job-1').maxTotal).toBeNull()
+  db.tx((sqlite) => changeJobSubagents(sqlite, 'job-1', { maxTotal: 20 }))
   expect(runSubagentTotalReached(db.sqlite, 'orc-1')).toBe(true)
+  db.tx((sqlite) => changeJobSubagents(sqlite, 'job-1', { maxTotal: null }))
+  expect(runSubagentTotalReached(db.sqlite, 'orc-1')).toBe(false)
   expect(runJobScope(db.sqlite, 'orc-other')).toEqual({})
+})
+
+test('an agent is told a number only when a person set a total', () => {
+  expect(subagentRule(db.sqlite, 'lead', 'job-1')).toBe(
+    'You may use subagents: up to 4 at once. They report to you, not to the chat.',
+  )
+  db.tx((sqlite) => changeJobSubagents(sqlite, 'job-1', { maxTotal: 3 }))
+  expect(subagentRule(db.sqlite, 'lead', 'job-1')).toContain('up to 4 at once, 3 more in this job.')
 })
 
 test('a session seen as background stays so', () => {

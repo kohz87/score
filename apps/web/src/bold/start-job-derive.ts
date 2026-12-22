@@ -150,6 +150,15 @@ export function deriveStartJobModel(
   const isLead = nowOnce && recipe.kind === 'lead'
   const isPlain = nowOnce && recipe.kind === 'none'
   const untilStopped = isLead && state.untilStoppedChoice
+  // The one number is both the turns of an exchange and the lead's own; a field that isn't shown never blocks.
+  const turnsNumber = state.turns.trim() === '' ? null : Number(state.turns)
+  const turnsProblem =
+    isLead &&
+    !untilStopped &&
+    turnsNumber !== null &&
+    !textIn(state.turns, 1, ORCH_LIMITS.maxLeadTurns, true)
+      ? `Turns per back-and-forth must be a whole number from 1 to ${ORCH_LIMITS.maxLeadTurns}`
+      : null
   const capProblem =
     untilStopped && cap <= 0
       ? 'Set a spend cap. A run that keeps going until you stop it needs one, so it can’t run up a bill.'
@@ -297,6 +306,7 @@ export function deriveStartJobModel(
     reachCovered &&
     (!isSavedRecipe || optionProblems.length === 0) &&
     capProblem === null &&
+    turnsProblem === null &&
     subagents.subagentsProblem === null &&
     (!isLead || (checkProblem === null && votersProblem === null && launchesProblem === null)) &&
     missingInputs.length === 0 &&
@@ -371,6 +381,8 @@ export function deriveStartJobModel(
     isPlain,
     untilStopped,
     capProblem,
+    turnsNumber,
+    turnsProblem,
     isSavedRecipe,
     showWhat: !isSavedRecipe,
     showRecipe: nowOnce,

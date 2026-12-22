@@ -46,7 +46,6 @@ export const ORCH_CAPACITY = {
 
 export const ORCH_DEFAULTS = {
   maxSteps: 12,
-  maxLeadTurns: 20,
   maxConcurrentSteps: 2,
   leadTurnEstimateUsd: 0.25,
   stepEstimateUsd: 0.5,
@@ -314,7 +313,8 @@ export const OrchestrationCreateSchema = z
     budgetUsd: z.number().positive().max(10_000).optional(),
     deadlineAt: z.iso.datetime().optional(),
     maxSteps: z.int().min(1).max(ORCH_LIMITS.maxSteps).default(ORCH_DEFAULTS.maxSteps),
-    maxLeadTurns: z.int().min(1).max(ORCH_LIMITS.maxLeadTurns).default(ORCH_DEFAULTS.maxLeadTurns),
+    /** Null (the default, decision 197): no limit on the lead's turns. */
+    maxLeadTurns: z.int().min(1).max(ORCH_LIMITS.maxLeadTurns).nullable().default(null),
     maxConcurrentSteps: z
       .int()
       .min(1)
@@ -410,7 +410,7 @@ export const PreflightSchema = z.object({
   acknowledgementText: z.literal(ORCH_ACKNOWLEDGEMENT_TEXT),
   defaults: z.object({
     maxSteps: z.int(),
-    maxLeadTurns: z.int(),
+    maxLeadTurns: z.int().nullable(),
     maxConcurrentSteps: z.int(),
     leadTurnEstimateUsd: z.number(),
     stepEstimateUsd: z.number(),
@@ -592,7 +592,8 @@ export const OrchestrationSummarySchema = z.object({
     failed: z.int().nonnegative(),
   }),
   leadTurnsUsed: z.int().nonnegative(),
-  maxLeadTurns: z.int().positive(),
+  /** Null: no limit (decision 197). */
+  maxLeadTurns: z.int().positive().nullable(),
   /** 3.27.0: no step or lead-turn cap (the spend cap and Stop end it). */
   untilStopped: z.boolean().default(false),
   needsYou: z.array(NeedsYouSchema),

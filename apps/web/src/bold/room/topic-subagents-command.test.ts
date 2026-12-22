@@ -80,6 +80,14 @@ test('the bare command shows the job’s state, with its use', async () => {
   expect(puts()).toEqual([])
 })
 
+test('without a total it says there is no limit (decision 197)', async () => {
+  const free = makeJob({ ...feed, subagents: limits({ maxTotal: null }) })
+  await runTopicCommand('subagents', '', context({ jobs: [free], current: free }))
+  expect(said).toEqual([
+    'Subagents are set to at most 2 for this job (3 used in this job, no limit in total).',
+  ])
+})
+
 test('/subagents off sends enabled false for the current job and says so', async () => {
   await runTopicCommand('subagents', 'off', context())
   expect(puts()).toEqual([

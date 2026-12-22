@@ -4,10 +4,12 @@ import { RoomHead } from './chats/RoomHead.tsx'
 import type { HeadSlots } from './chats/room-head-slots.ts'
 import { DirectViewerSheet, ViewerSheet } from './chats/ViewerSheet.tsx'
 import { DirectChat } from './direct/DirectChat.tsx'
+import { RemovedDirect } from './direct/RemovedDirect.tsx'
 import { BoldTeamRoom } from './room/BoldTeamRoom.tsx'
 
 export function BoldRoomChatColumn({
   directMode,
+  directId,
   directAgent,
   agents,
   agentsPending,
@@ -25,6 +27,8 @@ export function BoldRoomChatColumn({
   onCloseViewer,
 }: {
   directMode: boolean
+  /** The agent the address names, on the team or not. */
+  directId: string | null
   directAgent: AgentSummary | undefined
   agents: AgentSummary[]
   agentsPending: boolean
@@ -62,9 +66,9 @@ export function BoldRoomChatColumn({
               head={head}
               onChatInfo={onChatInfo}
             />
-          ) : (
+          ) : agentsPending ? (
             <>
-              {/* No agent to show: the head still carries the picker, so another chat can be opened. */}
+              {/* No agent to show yet: the head still carries the picker, so another chat can be opened. */}
               <RoomHead
                 kicker="Direct chat"
                 title="Chats"
@@ -74,9 +78,11 @@ export function BoldRoomChatColumn({
                 panel={null}
               />
               <p className="bold-stream-note bold-dm-status" role="status">
-                {agentsPending ? 'Opening your chats…' : 'That agent isn’t on your team any more.'}
+                Opening your chats…
               </p>
             </>
+          ) : (
+            <RemovedDirect key={directId} agentId={directId ?? ''} head={head} />
           )
         ) : (
           <BoldTeamRoom

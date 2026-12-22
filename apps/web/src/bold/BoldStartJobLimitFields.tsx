@@ -31,22 +31,29 @@ export function LimitsFields({ view }: { view: StartJobView }) {
       {view.isPlain && <PlainTurnLimit view={view} />}
       {!view.isSavedRecipe && !view.isPlain && !view.untilStopped && (
         <>
-          <label htmlFor="start-turns" className="row small">
-            <span className="grow">Turns per back-and-forth</span>
-            <b>{view.turns}</b>
+          <label className="bold-subagent-total">
+            <span>Turns per back-and-forth</span>
+            <input
+              id="start-turns"
+              className="field"
+              inputMode="numeric"
+              aria-invalid={view.turnsProblem !== null}
+              placeholder="No limit"
+              value={view.turns}
+              onChange={(event) => {
+                view.setTurns(event.target.value)
+                view.touch()
+              }}
+            />
+            <span className="small muted">
+              {view.turns.trim() ? 'then the job pauses and asks you' : 'unless you set one'}
+            </span>
           </label>
-          <input
-            id="start-turns"
-            type="range"
-            min={2}
-            max={20}
-            value={view.turns}
-            onChange={(event) => {
-              view.setTurns(Number(event.target.value))
-              view.touch()
-            }}
-            style={{ accentColor: 'var(--ink)' }}
-          />
+          {view.turnsProblem && (
+            <span className="small" role="alert">
+              {view.turnsProblem}
+            </span>
+          )}
         </>
       )}
       <label htmlFor="start-cap" className="row small">

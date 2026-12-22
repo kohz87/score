@@ -169,7 +169,7 @@ export const preflightMethods = {
       acknowledgementText: ORCH_ACKNOWLEDGEMENT_TEXT,
       defaults: {
         maxSteps: 12,
-        maxLeadTurns: 20,
+        maxLeadTurns: null,
         maxConcurrentSteps: 2,
         leadTurnEstimateUsd: 0.25,
         stepEstimateUsd: 0.5,

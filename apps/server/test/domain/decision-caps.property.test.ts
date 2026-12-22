@@ -1,6 +1,8 @@
 import type { ExchangeDecisionRequest } from '@score/contract'
 import fc from 'fast-check'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { setJobSubagents } from '../../src/domain/exchanges/job-limits.ts'
+import { jobFromRow, jobRow } from '../../src/domain/exchanges/store.ts'
 import { createJob } from '../../src/domain/exchanges/job-store.ts'
 import { addSubagentUse, changeJobSubagents } from '../../src/domain/subagents.ts'
 import { exchangeHarness, type Harness } from './exchange-harness.ts'
@@ -90,8 +92,10 @@ test('an answer whose lead is away too waits with its card, and still ends the e
   expect(h.exchanges()[0]).toMatchObject({ state: 'done', outcome: 'answered' })
 })
 
-test('helpers pause a talk only at a total a person set: never at the default, however many there were', () => {
-  const total = fc.option(fc.integer({ min: 1, max: 60 }), { nil: undefined })
+test('helpers pause a talk only at a total a person set, 20 too; without one never, and taken off it goes on', () => {
+  const number = fc.oneof(fc.constant(20), fc.integer({ min: 1, max: 60 }))
+  // undefined: nobody touched it. null: a person chose no limit.
+  const total = fc.option(fc.option(number, { nil: null }), { nil: undefined })
   fc.assert(
     fc.property(total, total, fc.integer({ min: 0, max: 80 }), (atStart, later, used) => {
       h.close()
@@ -100,20 +104,29 @@ test('helpers pause a talk only at a total a person set: never at the default, h
       h.ask('builder', 'Build it.')
       sqlite.prepare("UPDATE rooms SET role = 'team' WHERE id = 'team'").run()
       const made = createJob(sqlite, 'team', 'Named', h.tick(), {
-        // The form sends its total along, also when nobody touched it.
-        subagents: { enabled: true, maxTotal: atStart ?? 20 },
+        subagents: { enabled: true, ...(atStart === undefined ? {} : { maxTotal: atStart }) },
       })
       sqlite.prepare('UPDATE message_runs SET job_id = ?').run(made.job.id)
       sqlite.prepare('UPDATE messages SET job_id = ?').run(made.job.id)
       if (later !== undefined) changeJobSubagents(sqlite, made.job.id, { maxTotal: later })
       for (let n = 0; n < used; n++) addSubagentUse(sqlite, made.job.id)
       h.turn('builder', { action: 'handoff', to: 'designer', note: 'Draw it.' })
-      const chosen = later ?? (atStart === 20 ? undefined : atStart)
-      const pauses = chosen !== undefined && used >= chosen
+      const chosen = (later === undefined ? atStart : later) ?? null
+      expect(jobFromRow(sqlite, jobRow(sqlite, made.job.id)!).subagents).toMatchObject({
+        maxTotal: chosen,
+        used,
+      })
+      const pauses = chosen !== null && used >= chosen
       expect(h.pending()).toHaveLength(pauses ? 0 : 1)
       expect(
         sqlite.prepare("SELECT 1 FROM exchanges WHERE pause_reason = 'subagent_total'").all(),
       ).toHaveLength(pauses ? 1 : 0)
+      if (!pauses) return
+      // Raised but still reached, it waits on; taken off, the same turn goes on.
+      setJobSubagents(sqlite, made.job.id, { maxTotal: used }, h.tick())
+      expect(h.pending()).toHaveLength(0)
+      setJobSubagents(sqlite, made.job.id, { maxTotal: null }, h.tick())
+      expect(h.pending()).toMatchObject([{ agent_id: 'designer' }])
     }),
     { numRuns: 60 },
   )

@@ -99,6 +99,9 @@ for (const viewport of sizes) {
       await expect(chip).toBeVisible()
       await expect(chip).toHaveText('2 need you ↑')
       await expect(chip).toHaveAttribute('data-protected', 'inline-flex')
+      // NEW-5: big enough for a finger on a phone.
+      if (viewport.width <= 900)
+        expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expect(chip).toHaveAccessibleName(/2 cards need you, above/)
       await expect(approvalCard).not.toBeInViewport()
 

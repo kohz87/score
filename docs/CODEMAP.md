@@ -134,6 +134,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/subagents/SubagentStatusCard.tsx` — the chat's "Subagents · N of M done" card: rows, Details link, phone collapse.
 - `apps/web/src/bold/subagents/SubagentControl.tsx` — the `/subagents` choices and the context bar's subagent button.
 - `apps/web/src/bold/subagents/SubagentsInfo.tsx` — the side panel's SUBAGENTS section.
+- `apps/web/src/bold/subagents/SubagentTotal.tsx` — the side panel's total for a job: set, change or clear it ("No limit").
 - `apps/web/src/bold/subagents/job-subagent-cache.ts` — applies `subagents.changed` to the cached jobs.
 - `apps/web/src/bold/subagents/subagents.css` — subagent card, control and side-panel styles.
 - `apps/web/src/bold/choice-menu.ts` — the choice-menu behaviour shared by the subagent and effort controls: arrow keys, Home/End, outside click, Escape, focus on the checked choice.
@@ -271,6 +272,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/needs-badge.ts` — the Needs you count and the button name that explains it.
 - `apps/web/src/bold/shell/shell-badge.test.tsx` — the Needs you badge on the phone bar and the rail, and its property test.
 - `e2e/v2-needs-you.spec.ts` — Needs you at 1440/1000/390px, dark and light: all waiting items, the room's card, keyboard answers.
+- `e2e/removed-agent-chat.spec.ts` — the chat of an agent that left: read-only from a link and from Search.
 - `e2e/v2-reports.spec.ts` — the old Reports and Usage addresses, query and #hash kept.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
@@ -347,6 +349,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/assigned/assigned-model.test.ts` — the Assigned counts, names, task words and next-run text.
 - `apps/web/src/bold/agent-page/AssignedTile.test.tsx` — the agent page's Assigned line: empty, jobs and recipe steps, task count, links and a failed read.
 - `apps/web/src/bold/direct/Welcome.tsx` — the one-to-one welcome with privacy note and starter questions.
+- `apps/web/src/bold/direct/RemovedDirect.tsx` — the one-to-one of an agent that left the team, to read only; `RemovedDirect.test.tsx` opens it by link and from Search.
 - `apps/web/src/bold/direct/NoRoomYet.tsx` — first-chat creation for an agent with no direct room yet.
 - `apps/web/src/bold/direct/LoadedDirect.tsx` — the loaded one-to-one surface: stream, sharing, composer and chat menus.
 - `apps/web/src/bold/direct/use-direct-topic-commands.ts` — the one-to-one slash-command palette and its `/new` handler.
@@ -1160,6 +1163,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/rooms-write.ts` — room names, inserts, agent retirement and room-update events.
 - `apps/server/src/domain/rooms-events.ts` — changed-room detection and ingest-driven room updates.
 - `apps/server/src/domain/rooms-messages.ts` — message row mapping (with the name of a removed author) and store, update, delete and clear lifecycle.
+- `apps/server/src/domain/removed-chats.ts` — the one-to-ones of agents that left the team: the list Search and links read, and the refusal of new messages there.
 - `apps/server/src/domain/rooms-pages.ts` — message cursors, pages, unread-job reads and mark-read updates.
 - `apps/server/src/domain/watch-frames.ts` — public Watch frame facade for the split domain modules.
 - `apps/server/src/domain/watch-types.ts` — frame, tool input, watch info and replay page types.
@@ -1508,6 +1512,7 @@ likely to be the entry point for a change.
 - `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
+- `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.

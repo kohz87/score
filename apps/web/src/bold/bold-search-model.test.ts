@@ -103,6 +103,21 @@ test('groups jobs, one-to-ones, Library and actions in the prototype order', () 
   expect(groups[3]?.items.map((item) => item.title)).toContain('Settings: Look')
 })
 
+test('a chat of an agent that left says so, and a message in it opens that chat', () => {
+  const groups = buildBoldSearchGroups(
+    input({
+      query: 'cursor',
+      directChats: [{ agentId: 'old-1', name: 'reviewer', chats: [job('c9', 'Cursor notes')] }],
+      messages: [{ ...message(), jobId: 'c9' }],
+    }),
+  )
+  const of = (key: string) => groups.find((group) => group.key === key)?.items
+  expect(of('chats')).toMatchObject([
+    { agentId: 'old-1', chatId: 'c9', hint: 'with reviewer, no longer on the team' },
+  ])
+  expect(of('messages')).toMatchObject([{ jobId: 'c9', chatAgentId: 'old-1' }])
+})
+
 test('a query adds messages in the Messages group and keeps them with their job', () => {
   const groups = buildBoldSearchGroups(
     input({ query: 'cursor', teamJobs: [job('j1', 'Cursor activity feed')] }),

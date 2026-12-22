@@ -17,8 +17,8 @@ export function useStartJobState(options: StartJobOptions | undefined, refs: Sta
   const [recipe, setRecipe] = useState<RecipeChoice>({ kind: 'lead' })
   const [when, setWhen] = useState<When>('once')
   const [ask, setAsk] = useState<Ask>('risky')
-  const [turns, setTurns] = useState(8)
-  // Decision 197: a plain job has no turn limit and no spend cap until the person sets one.
+  // Decision 197: no job has a turn limit (and a plain one no spend cap) until the person sets one. Raw text; empty = none.
+  const [turns, setTurns] = useState('')
   const [turnLimit, setTurnLimit] = useState<number | null>(null)
   const [capChoice, setCap] = useState<number | null>(null)
   const cap = capChoice ?? (recipe.kind === 'none' ? 0 : 5)

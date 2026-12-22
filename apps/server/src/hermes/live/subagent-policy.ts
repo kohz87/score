@@ -12,9 +12,12 @@ export interface SubagentPolicy {
   inline: boolean
   enabled: boolean
   maxConcurrent: number
+  /** A job without a limit gets `NO_LIMIT`: the plugin refuses a file without a number, so an older one keeps working. */
   maxTotal: number
   used: number
 }
+
+const NO_LIMIT = Number.MAX_SAFE_INTEGER
 
 /** Steps for each subagent, as in the approved mock-up (Hermes' own default is 250). */
 export const DEFAULT_MAX_ITERATIONS = 50
@@ -75,5 +78,6 @@ export function subagentPolicyFor(
   jobId: string | null,
   inline: boolean,
 ): SubagentPolicy {
-  return { v: 1, inline, ...effectiveLimits(sqlite, profile, jobId) }
+  const limits = effectiveLimits(sqlite, profile, jobId)
+  return { v: 1, inline, ...limits, maxTotal: limits.maxTotal ?? NO_LIMIT }
 }

@@ -236,7 +236,10 @@ export async function runTopicCommand(
         return
       }
       const ceiling = agentSub?.control === 'limits' ? agentSub.maxConcurrent : null
-      const used = `${limits.used} of ${limits.maxTotal} used in this job`
+      const used =
+        limits.maxTotal === null
+          ? `${limits.used} used in this job, no limit in total`
+          : `${limits.used} of ${limits.maxTotal} used in this job`
       const state = !limits.enabled
         ? 'Subagents are off for this job.'
         : limits.maxConcurrent === null

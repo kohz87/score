@@ -56,7 +56,7 @@ export function NewOrchestrationDialog({
   const [budget, setBudget] = useState('')
   const [deadline, setDeadline] = useState('')
   const [maxSteps, setMaxSteps] = useState<number>(ORCH_DEFAULTS.maxSteps)
-  const [maxTurns, setMaxTurns] = useState<number>(ORCH_DEFAULTS.maxLeadTurns)
+  const [maxTurns, setMaxTurns] = useState('')
   const [leadEstimate, setLeadEstimate] = useState<number>(ORCH_DEFAULTS.leadTurnEstimateUsd)
   const [stepEstimate, setStepEstimate] = useState<number>(ORCH_DEFAULTS.stepEstimateUsd)
   const [ack, setAck] = useState(false)
@@ -102,7 +102,7 @@ export function NewOrchestrationDialog({
         ...(budget !== '' && Number(budget) > 0 ? { budgetUsd: Number(budget) } : {}),
         ...(deadline !== '' ? { deadlineAt: new Date(deadline).toISOString() } : {}),
         maxSteps,
-        maxLeadTurns: maxTurns,
+        maxLeadTurns: maxTurns === '' ? null : Number(maxTurns),
         maxConcurrentSteps: ORCH_DEFAULTS.maxConcurrentSteps,
         leadTurnEstimateUsd: leadEstimate,
         stepEstimateUsd: stepEstimate,
@@ -275,8 +275,9 @@ export function NewOrchestrationDialog({
                   type="number"
                   min={1}
                   max={ORCH_LIMITS.maxLeadTurns}
+                  placeholder="No limit"
                   value={maxTurns}
-                  onChange={(event) => setMaxTurns(Number(event.target.value))}
+                  onChange={(event) => setMaxTurns(event.target.value)}
                 />
               </label>
               <label className="orch-field">

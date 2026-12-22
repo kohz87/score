@@ -55,3 +55,13 @@ test('with a job given, only that job’s cards are waiting cards', () => {
     }),
   )
 })
+
+test('"2 need you" is 44px high for a finger, its row too, and no look makes it lower', () => {
+  const read = (path: string) => readFileSync(`${__dirname}/${path}`, 'utf8').replace(/\s+/g, ' ')
+  const phone = read('bold-room-responsive.css').split('@media (max-width: 900px) {')[1]!
+  expect(phone).toMatch(/\.bold-needs-chip-row \{ height: 44px; \}/)
+  expect(phone).toMatch(/\.bold-needs-jump \{ min-height: 44px; \}/)
+  expect(read('../../styles/protected-setup.css')).toMatch(
+    /@media \(max-width: 900px\) \{ html\[data-look='custom'\] \.bold-needs-jump\[data-protected\] \{ min-height: 44px !important; \}/,
+  )
+})

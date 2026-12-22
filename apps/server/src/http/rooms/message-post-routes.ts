@@ -12,6 +12,7 @@ import { reserveMessageRun } from '../../domain/message-runs.ts'
 import { resolveAlias } from '../../domain/model-aliases.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { PLAN_FIRST_ADDENDUM } from '../../domain/plan.ts'
+import { assertChatOpen, teamIds } from '../../domain/removed-chats.ts'
 import { turnRefusal } from '../../domain/room-agents.ts'
 import { messageFromRow, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
 import { routeMessage, modelCommand } from '../../domain/routing.ts'
@@ -44,7 +45,9 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
     // A closed or deleted job takes no new messages from the person (decision 121): reopen or undo first.
     if (jobId) db.read((sqlite) => assertJobOpen(sqlite, jobId))
     const to = [...new Set(body.to ?? original?.to ?? [])]
-    const known = (await agents()).map((agent) => agent.id)
+    const listed = await agents()
+    const known = listed.map((agent) => agent.id)
+    db.read((sqlite) => assertChatOpen(sqlite, roomId, teamIds(listed)))
     if (to.some((id) => !known.includes(id)))
       throw new HttpError(400, 'bad_request', 'Couldn’t find that agent.')
     const attached = await resolveAttachments(body.attachments ?? [], media, workspaces, known)
