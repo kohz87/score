@@ -1,0 +1,41 @@
+import { expect, type Page } from '@playwright/test'
+import { composerOf, makeDirectChat, messageWith } from './bold-chat-helpers.ts'
+import { pair } from './pair.ts'
+
+// A Score agent that runs commands, on the fake server of Score's own agents (playwright.config.ts).
+const web = { 'x-score-client': 'web' }
+
+async function post(page: Page, url: string, data: object) {
+  const response = await page.request.post(url, { headers: web, data })
+  expect(response.ok(), `${url}: ${await response.text()}`).toBe(true)
+}
+/** A new agent with a folder. Resolves with its ID. */
+export async function makeWorker(page: Page): Promise<string> {
+  await pair(page, 'score-agent')
+  const id = `worker-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+  await post(page, '/api/model-providers', {
+    ...{ id: `${id}-models`, kind: 'openai-compatible', label: 'Made-up models' },
+    ...{ baseUrl: 'http://127.0.0.1:9/v1', local: true, pricing: 'none' },
+  })
+  await post(page, '/api/score-agents', {
+    ...{ id, name: `Worker ${id.slice(-4)}`, role: 'Runs commands' },
+    style: { color: '#19C39A', shape: 'hexagon' },
+    model: { providerId: `${id}-models`, model: 'fake-large' },
+  })
+  await post(page, `/api/agents/${id}/profile/workspace`, {})
+  return id
+}
+/** The same, and its open chat. */
+export async function openWorker(page: Page): Promise<string> {
+  const id = await makeWorker(page)
+  const chat = await makeDirectChat(page, id, 'First words')
+  await page.goto(`/b?with=${id}&chat=${chat.id}`)
+  await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
+  return id
+}
+export async function send(page: Page, text: string) {
+  await composerOf(page).fill(text)
+  // On a phone Enter makes a new line.
+  await page.getByRole('button', { name: /^Send/ }).first().click()
+  await expect(messageWith(page, text)).toBeVisible()
+}

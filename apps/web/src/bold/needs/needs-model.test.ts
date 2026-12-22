@@ -15,6 +15,8 @@ const approval = (id: string, rooms: string[], open = true): Approval =>
     delivery: 'intent',
     decision: null,
     status: open ? 'pending' : 'decided',
+    // RT.R3-16: a Score agent's question waits for the person like any other; every second one here is one.
+    origin: Number(id.slice(1)) % 2 === 0 ? 'score-agent' : 'gateway',
     refs: rooms.map((roomId) => ({ kind: 'room', roomId })),
   }) as unknown as Approval
 

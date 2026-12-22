@@ -4,6 +4,20 @@
 export const protectedClasses = [
   // Approval and decision cards: tool approvals, gates, limits, unknown cost, coding reach
   'chat-approval',
+  // RT.R3-16: a Score agent's question: the whole call, why it asks, where it would run, the answers and what they cover
+  'score-approval',
+  'score-approval-call',
+  'score-approval-why',
+  'score-approval-place',
+  'score-approval-until',
+  'score-approval-answers',
+  'score-approval-grant',
+  // RT.R3-16: where an agent works, a tool server's password and tools, and changing an agent's engine
+  'bold-place-form',
+  'bold-place-warning',
+  'bold-connector-form',
+  'bold-connector-tools',
+  'bold-engine-change',
   'orch-decision',
   'orch-needs',
   'orch-fence',

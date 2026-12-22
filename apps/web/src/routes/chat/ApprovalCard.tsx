@@ -8,9 +8,11 @@ import { agentsQuery, approvalsQuery } from './queries.ts'
 import { agentDisplayName } from '../../bold/bold-agents.ts'
 import { newId } from '../../data/ids.ts'
 import { readApproval } from '../../data/unread-approvals.ts'
-import { approvalChip } from '../../live/resolved.ts'
+import { approvalChip, TOO_LATE } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
 import { pairingProblem } from '../../bold/bold-errors.ts'
+import { ScoreApprovalParts } from './ApprovalPlace.tsx'
+import { isScoreApproval } from './score-approval-model.ts'
 
 function idempotencyKey() {
   return newId()
@@ -24,6 +26,8 @@ export function approvalOutcome(approval: Approval): string | null {
 
 /** Where a pending approval outside Score must be answered (the bold room shows the same note). */
 export function whereToAnswer(approval: Approval) {
+  // A Score agent's question is answered on its card; one that is over says why.
+  if (isScoreApproval(approval)) return null
   if (approval.origin === 'kanban')
     return <p className="chat-approval-note">Answer this in Hermes where the task was created.</p>
   if (approval.origin === 'gateway')
@@ -65,8 +69,14 @@ function useApprovalById(approvalId: string, enabled: boolean) {
   })
 }
 
+/** Refused because it is over, not because another answer is on its way: the refusal holds the approval as it is now. */
+function tooLate(refused: ApiError): string | null {
+  const now = ApprovalSchema.safeParse(refused.details).data
+  return now && now.decision === null && now.status !== 'pending' ? TOO_LATE : null
+}
+
 // The one decision path for every approval card (Chat and Now): POST once with an idempotency key.
-export function useApprovalDecision(approvalId: string) {
+export function useApprovalDecision(approvalId: string, ofScore = false) {
   const [posted, setPosted] = useState<Approval | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -86,6 +96,9 @@ export function useApprovalDecision(approvalId: string) {
     } catch (caught) {
       setError(
         pairingProblem(caught) ??
+          (ofScore && caught instanceof ApiError && caught.status === 409
+            ? tooLate(caught)
+            : null) ??
           (caught instanceof ApiError ? caught.message : 'Couldn’t send your answer. Try again.'),
       )
       return null
@@ -98,13 +111,18 @@ export function useApprovalDecision(approvalId: string) {
 
 export function ApprovalCard({ approvalId }: { approvalId: string }) {
   const { data, status } = useStreamQuery(approvalsQuery)
-  const { posted, busy, error, decide: submit } = useApprovalDecision(approvalId)
-  const [more, setMore] = useState(false)
   const listed = data?.find((item) => item.id === approvalId)
+  const [more, setMore] = useState(false)
   const byId = useApprovalById(approvalId, status === 'success' && !listed)
   const agents = useStreamQuery(agentsQuery).data ?? []
   const unread = !listed && byId.data === 'unread'
   const known = listed ?? (byId.data === 'unread' ? undefined : byId.data)
+  const {
+    posted,
+    busy,
+    error,
+    decide: submit,
+  } = useApprovalDecision(approvalId, known !== undefined && isScoreApproval(known))
   // The POST response is fresher than the list until the stream catches up.
   const approval = posted && (!known || known.delivery === 'none') ? posted : known
   const card = useRef<HTMLDivElement>(null)
@@ -141,6 +159,24 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
     await submit(choice)
   }
   const showButtons = approval.actionable && (outcome === null || retrying)
+  if (isScoreApproval(approval))
+    return (
+      <div
+        ref={card}
+        data-protected="flex"
+        className={`chat-approval score-approval${showButtons || busy ? '' : ' chat-approval--done'}`}
+        role="group"
+        aria-label={`Approval: ${approval.title}`}
+      >
+        <ScoreApprovalParts
+          approval={approval}
+          agentName={displayName(agents, approval.agentId)}
+          busy={busy}
+          error={error}
+          decide={submit}
+        />
+      </div>
+    )
   return (
     <div
       ref={card}

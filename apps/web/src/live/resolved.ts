@@ -18,8 +18,46 @@ export const YOUR_CHOICE: Record<ApprovalChoice, string> = {
 
 const toneOf = (choice: ApprovalChoice): ChipTone => (choice === 'deny' ? 'no' : 'ok')
 
+/** What the person answered a Score agent. Never "approved": the server says that the answer counted, not that the tool ran. */
+const SCORE_ANSWER: Record<ApprovalChoice, string> = {
+  once: 'You allowed this once',
+  session: 'You allowed this for the job',
+  always: 'You allowed this',
+  deny: 'You didn’t allow this',
+}
+export const TOO_LATE = 'This was no longer waiting, so nothing was run.'
+const HOUR_MS = 3_600_000
+
+/** The end of a Score agent's question. Why one was closed isn't in the contract, so every cause there is stands here. */
+function scoreChip(approval: Approval): Chip | null {
+  const { decision, delivery, status } = approval
+  if (delivery === 'intent' || delivery === 'delivering') return null
+  const neutral = (text: string): Chip => ({ tone: 'neutral', text, at: decision?.at ?? null })
+  if (delivery === 'not_pending') return neutral(TOO_LATE)
+  if (delivery === 'unknown') return neutral('Score doesn’t know whether your answer arrived.')
+  if (delivery === 'failed') return null
+  if (decision)
+    return decision.by === 'you'
+      ? { tone: toneOf(decision.choice), text: SCORE_ANSWER[decision.choice], at: decision.at }
+      : neutral('This was answered somewhere else.')
+  if (status === 'expired') {
+    const waited = Date.parse(approval.expiresAt ?? '') - Date.parse(approval.createdAt)
+    return neutral(
+      Math.abs(waited - HOUR_MS) < 60_000
+        ? 'Nobody answered within an hour.'
+        : 'Nobody answered in time.',
+    )
+  }
+  if (status === 'withdrawn')
+    return neutral(
+      'This ended without an answer: the agent was stopped, its settings changed or Score restarted.',
+    )
+  return status === 'pending' ? null : neutral('This is no longer waiting.')
+}
+
 /** The chip of an approval that has an outcome, or null while it is still open (or being delivered). */
 export function approvalChip(approval: Approval): Chip | null {
+  if (approval.origin === 'score-agent') return scoreChip(approval)
   const { decision } = approval
   if (approval.delivery === 'not_pending')
     return { tone: 'neutral', text: 'Answered elsewhere', at: decision?.at ?? null }

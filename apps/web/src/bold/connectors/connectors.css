@@ -1,0 +1,206 @@
+/* Connectors of Score's own agents (RT.R3-16), from the prototype's V.connectors. The forms and the list of tools are
+   protected surfaces: styles/protected.css keeps them whole under every custom look. */
+[data-ui='bold'] :is(.bold-score-connectors, .bold-hermes-connectors) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-card);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-hermes-connectors {
+  margin-top: var(--s6);
+}
+
+[data-ui='bold'] :is(.bold-score-connectors, .bold-hermes-connectors) h2 {
+  margin: 0;
+  font-family: var(--font-d);
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+[data-ui='bold'] :is(.bold-score-connectors, .bold-connector-form, .bold-connector-run) p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-connector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .bold-connector-head h1 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-connector-back {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .bold-connector-address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-connector-address > * {
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-connector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: var(--gap-card);
+}
+
+[data-ui='bold'] .bold-connector-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-connector-card:hover {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-connector-card-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-connector-card-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-height: 24px;
+  align-items: center;
+}
+
+[data-ui='bold'] .bold-connector-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-connector-form > label:not(.check),
+[data-ui='bold'] .bold-password-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 560px;
+}
+
+[data-ui='bold'] .bold-password-field {
+  max-width: 420px;
+}
+
+[data-ui='bold'] :is(.bold-connector-form, .bold-password-field) .lab {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-connector-two {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--gap-card);
+  align-items: start;
+}
+
+[data-ui='bold'] .bold-connector-tool-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-connector-tool-list > li {
+  padding-block: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-connector-tool-list > li:first-child {
+  border-top: 0;
+}
+
+[data-ui='bold'] .bold-connector-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .bold-connector-tool-text {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-connector-tool-level {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+  flex: 0 0 auto;
+}
+
+[data-ui='bold'] .bold-connector-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin-top: var(--s4);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-in);
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-connector-run .field {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-connector-ticks {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--s3);
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .bold-connector-ticks .check > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-connector-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-ui='bold'] :is(.bold-connector-head, .bold-connector-form, .bold-connector-tools) .btn,
+  [data-ui='bold'] .bold-connector-back,
+  [data-ui='bold'] :is(.bold-connector-form, .bold-connector-tools) .field {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-connector-tool-level {
+    flex: 1 1 100%;
+  }
+}

@@ -1,0 +1,80 @@
+/* Changing an agent's engine (RT.R3-16). A decision, so the dialog is a protected surface. */
+[data-ui='bold'] .bold-engine-select {
+  max-width: 260px;
+}
+
+[data-ui='bold'] .bold-engine-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .bold-engine-change {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--s6);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-engine-change::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+[data-ui='bold'] .bold-engine-change > form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-engine-change h2 {
+  margin: 0 0 var(--s2);
+  font-family: var(--font-d);
+  font-size: 20px;
+}
+
+[data-ui='bold'] .bold-engine-change :is(p, ul) {
+  margin: 0;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-engine-change > ul {
+  margin-block: var(--s4);
+}
+
+[data-ui='bold'] .bold-engine-change ul {
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-engine-change pre {
+  max-height: 240px;
+  margin: var(--s2) 0 0;
+  padding: var(--s3) var(--s4);
+  overflow: auto;
+  border-radius: var(--r-in);
+  background: var(--field);
+  font: inherit;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-engine-change :is(.btn, .field, select),
+  [data-ui='bold'] .bold-engine-select {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-engine-change {
+    padding: var(--s5) var(--card-x);
+  }
+}

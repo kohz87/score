@@ -1,0 +1,155 @@
+import type { AgentSummary, McpServer } from '@score/contract'
+import { useState } from 'react'
+import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { agentDisplayName } from '../bold-agents.ts'
+import { focusSoon, RemoveConfirm } from '../RemoveConfirm.tsx'
+import { settingProblem } from '../setting-problem.ts'
+import { toolsLine } from './connector-model.ts'
+import {
+  useConnectorAgents,
+  useKeepConnector,
+  useRemoveConnector,
+  useTestConnector,
+} from './connector-queries.ts'
+import { ConnectorForm } from './ConnectorForm.tsx'
+import { ConnectorTools } from './ConnectorTools.tsx'
+
+const GONE = 'This connector is gone. It was removed somewhere else.'
+
+/** One connector of Score's own agents (prototype V.connectors, one selected): its address, tools and agents. */
+export function ConnectorPage({
+  server,
+  agents,
+  onBack,
+}: {
+  server: McpServer
+  /** Those that can use it: agents on Score's own engine. Null: not read yet. */
+  agents: AgentSummary[] | null
+  onBack: () => void
+}) {
+  const [open, setOpen] = useState<'change' | 'remove' | null>(null)
+  const [notice, setNotice] = useState('')
+  const keep = useKeepConnector()
+  const test = useTestConnector()
+  const tick = useConnectorAgents()
+  const remove = useRemoveConnector()
+  const toggle = (what: 'change' | 'remove') => {
+    remove.reset()
+    setNotice('')
+    setOpen(open === what ? null : what)
+  }
+  return (
+    <>
+      <button type="button" className="btn sm ghost bold-connector-back" onClick={onBack}>
+        ← Connectors
+      </button>
+      <div className="bold-connector-head">
+        <h1>{server.label}</h1>
+        <div className="row wrap">
+          <button
+            type="button"
+            className="btn"
+            disabled={test.isPending}
+            onClick={() => {
+              setNotice('')
+              test.mutate(server.id, {
+                onSuccess: (now) => setNotice(`It answered. ${toolsLine(now.tools)}.`),
+              })
+            }}
+          >
+            {test.isPending ? 'Testing…' : 'Test'}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            id="connector-change"
+            aria-expanded={open === 'change'}
+            onClick={() => toggle('change')}
+          >
+            Change
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            id="connector-remove"
+            aria-expanded={open === 'remove'}
+            onClick={() => toggle('remove')}
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+      <p className="bold-connector-address">
+        <code>{server.url}</code>
+        <span className="muted">
+          {server.local ? 'On your own network · ' : ''}
+          {server.hasSecret ? 'Token stored' : 'No token'}
+        </span>
+      </p>
+      {notice && <p role="status">{notice}</p>}
+      {test.isError && <p role="alert">{settingProblem(test.error, GONE).text}</p>}
+      {open === 'change' && (
+        <ConnectorForm
+          server={server}
+          onDone={(now) => {
+            keep(now)
+            setOpen(null)
+            setNotice('Saved. Press Test to read its tools again.')
+            focusSoon('connector-change')
+          }}
+          onClose={() => {
+            setOpen(null)
+            focusSoon('connector-change')
+          }}
+        />
+      )}
+      {open === 'remove' && (
+        <RemoveConfirm
+          what={server.label}
+          text={`Removes ${server.label}, its token and its tools from Score’s own agents. Its ID can’t be used again.`}
+          pending={remove.isPending}
+          error={remove.error}
+          onCancel={() => {
+            setOpen(null)
+            focusSoon('connector-remove')
+          }}
+          onRemove={() => remove.mutate(server.id, { onSuccess: onBack })}
+        />
+      )}
+      <div className="bold-connector-two">
+        <ConnectorTools server={server} />
+        <section className="card" aria-labelledby="connector-agents-title">
+          <h3 id="connector-agents-title">Which agents may use it</h3>
+          {agents?.length === 0 && (
+            <p className="muted">No agent runs on Score’s own engine yet.</p>
+          )}
+          <div className="bold-connector-ticks">
+            {agents?.map((agent) => (
+              <label key={agent.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={server.agentIds.includes(agent.id)}
+                  disabled={tick.isPending}
+                  onChange={(event) =>
+                    tick.mutate({
+                      id: server.id,
+                      agentIds: event.target.checked
+                        ? [...server.agentIds, agent.id]
+                        : server.agentIds.filter((id) => id !== agent.id),
+                    })
+                  }
+                />
+                <AgentGlyph agent={agent} size="xs" decorative />
+                {agentDisplayName(agent)}
+              </label>
+            ))}
+          </div>
+          {tick.isError && <p role="alert">{settingProblem(tick.error, GONE).text}</p>}
+          <p className="small muted">
+            Workflows use the connectors of the agent running each step.
+          </p>
+        </section>
+      </div>
+    </>
+  )
+}

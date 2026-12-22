@@ -56,6 +56,10 @@
   font-size: 13px;
   color: var(--rules-muted);
 }
+
+.rules-note p + p {
+  margin-top: 10px;
+}
 .rules-columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

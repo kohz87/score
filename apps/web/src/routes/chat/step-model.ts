@@ -22,6 +22,32 @@ export function cutRunHead(
   return head
 }
 
+export type StepEnd = 'running' | 'ok' | 'error' | 'unknown' | 'refused'
+
+/** The server's words for a tool that was cut off (`TOOL_CUT` and `MAYBE_RAN` in runtimes/score), and for one it refused. */
+const MAYBE_FINISHED = /whether this finished is unknown/i
+const REFUSED: readonly string[] = [
+  "The person didn't allow this.",
+  "Nobody answered within an hour, so this wasn't allowed.",
+  "This is on the team's Never list.",
+  'Score never runs this command.',
+]
+
+/**
+ * How a step ended, as far as anybody knows. `own`: a Score agent's step. Nobody may read "done" there until the server
+ * said so: one that never reported back may have finished. A program's step without a report counts as done, as before.
+ */
+export function stepEnd(
+  { status, result }: Extract<MessagePart, { kind: 'tool' }>,
+  live: boolean,
+  own: boolean,
+): StepEnd {
+  if (status === 'running') return live ? 'running' : own ? 'unknown' : 'ok'
+  if (!own || status === 'ok') return status
+  if (MAYBE_FINISHED.test(result ?? '')) return 'unknown'
+  return REFUSED.includes(result ?? '') ? 'refused' : 'error'
+}
+
 const VERBS: ReadonlyArray<readonly [readonly string[], string]> = [
   [['read', 'read_file', 'view'], 'Read'],
   [['edit', 'multiedit', 'patch', 'apply_patch'], 'Edit'],

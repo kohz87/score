@@ -36,6 +36,8 @@ import './agent-page/agent-head.css'
 import './agent-page/agent-page.css'
 import './agent-page/score-agent.css'
 import './agent-page/coding-page.css'
+import './agent-page/place.css'
+import './connectors/connectors.css'
 
 /** One agent on the bold shell (mock-up 26): the header, a section menu, and one column of sections. */
 export function BoldAgentPage() {

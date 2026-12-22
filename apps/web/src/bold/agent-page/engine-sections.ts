@@ -36,12 +36,13 @@ export function sectionGap(agent: EngineOf, section: AgentSectionId): string | n
     case 'agent-work':
       return null
     case 'agent-safety':
-      // A program with a plan of its own has an access level instead of approvals.
-      return can.approvals || can.quota
+      // A program with a plan of its own has an access level instead of approvals; an agent whose models are Score's own
+      // has a profile that says where its commands run.
+      return can.approvals || can.quota || can.ownProviders
         ? null
-        : `${who} don’t run commands or change files yet, so there is nothing to ask you about.`
+        : `${who} don’t run commands or change files, so there is nothing to ask you about.`
     case 'agent-section-tools':
-      return can.approvals || can.quota ? null : `${who} don’t have tools yet.`
+      return can.approvals || can.quota || can.ownProviders ? null : `${who} don’t have tools yet.`
     case 'agent-memory-skills':
       return can.memory || can.skills ? null : `${who} don’t have memory or skills in Score.`
   }

@@ -2,6 +2,8 @@ import type { AgentSummary, Approval, WatchFrame } from '@score/contract'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from '../../shell/framed-paths.tsx'
 import { useApprovalDecision } from '../chat/ApprovalCard.tsx'
+import { ScoreApprovalParts } from '../chat/ApprovalPlace.tsx'
+import { isScoreApproval } from '../chat/score-approval-model.ts'
 import { clock, hostOf, parseDiff, surfaceLabels, type Surface } from './watch-model.ts'
 
 const surfaces: Surface[] = ['terminal', 'editor', 'browser']
@@ -139,8 +141,28 @@ export function BrowserPane({ browser }: { browser: NonNullable<WatchFrame['brow
 }
 
 function ApprovalBar({ approval, agent }: { approval: Approval; agent: AgentSummary }) {
-  const { busy, error, posted, decide } = useApprovalDecision(approval.id)
+  const { busy, error, posted, decide } = useApprovalDecision(
+    approval.id,
+    isScoreApproval(approval),
+  )
   const answered = posted !== null && posted.status !== 'pending'
+  if (isScoreApproval(approval))
+    return (
+      <div
+        className="watch-approval score-approval"
+        role="group"
+        aria-label="Approval needed"
+        data-protected="flex"
+      >
+        <ScoreApprovalParts
+          approval={posted && approval.delivery === 'none' ? posted : approval}
+          agentName={agent.name}
+          busy={busy}
+          error={error}
+          decide={decide}
+        />
+      </div>
+    )
   return (
     <div className="watch-approval" role="group" aria-label="Approval needed" data-protected="any">
       <span className="watch-approval__text">
