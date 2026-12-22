@@ -14,6 +14,7 @@ import {
   url,
   type McpTestState,
 } from './mcp-helpers.ts'
+import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
 let now: number
 let failTaskAction = false
@@ -35,7 +36,7 @@ setupMcpTest(state)
 
 test('batches are refused and concurrent calls are bounded', async () => {
   const token = enable('builder')
-  const batch = await fetch(url, {
+  const batch = await loopbackFetch(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -62,7 +63,7 @@ test('batches are refused and concurrent calls are bounded', async () => {
     return real(observation)
   })
   const call1 = (id: number) =>
-    fetch(url, {
+    loopbackFetch(url, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -125,7 +126,7 @@ test('SCORE-024: permits are released when the tools finish, not when the client
       check()
     })
   const comment = (id: number, signal?: AbortSignal) =>
-    fetch(url, {
+    loopbackFetch(url, {
       method: 'POST',
       ...(signal ? { signal } : {}),
       headers: {

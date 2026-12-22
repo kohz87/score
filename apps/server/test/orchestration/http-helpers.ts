@@ -6,6 +6,7 @@ import { afterEach, beforeEach } from 'vitest'
 import { buildApp, buildBridgeApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { harness, type Harness } from './harness.ts'
+import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
 export let h: Harness
 export let app: FastifyInstance
@@ -90,6 +91,7 @@ export async function mcp(token: string) {
   const client = new Client({ name: 'test', version: '1' })
   await client.connect(
     new StreamableHTTPClientTransport(bridgeUrl, {
+      fetch: loopbackFetch,
       requestInit: { headers: { Authorization: `Bearer ${token}` } },
     }),
   )

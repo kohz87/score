@@ -98,6 +98,24 @@ test('service install quotes values for systemd and refuses a line break', async
   )
 }, 60_000)
 
+test('service install leaves API keys and the accepted home out of the file and says so by name', async () => {
+  const rig = makeRig()
+  const key = ['made', 'up', process.pid, 'k3y'].join('-') + '\nsecond line'
+  const result = await score(rig, ['service', 'install'], {
+    ...installEnv,
+    SCORE_KEY_X: key,
+    SCORE_KEY_X_ORIGIN: 'https://api.example',
+    SCORE_V2_ACCEPT_HOME: rig.home,
+  })
+  expect(result.code).toBe(0)
+  for (const name of ['SCORE_KEY_X', 'SCORE_KEY_X_ORIGIN', 'SCORE_V2_ACCEPT_HOME'])
+    expect(result.err.split('\n')).toContain(`Not saved for the service: ${name}`)
+  const file = readFileSync(join(rig.cfgDir, 'score.env'), 'utf8')
+  expect(file).toContain('SCORE_MODE="fake"')
+  expect(/SCORE_KEY|ACCEPT_HOME|api\.example/.test(file)).toBe(false)
+  for (const text of [file, result.out, result.err]) expect(text.includes('k3y')).toBe(false)
+}, 60_000)
+
 test('service install: no linger warning when linger is on; refuses without a user manager', async () => {
   const rig = makeRig({ FAKE_LINGER: 'yes' })
   const ok = await score(rig, ['service', 'install'], installEnv)
