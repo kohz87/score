@@ -63,7 +63,7 @@ export function insertRow(sqlite: DatabaseSync, table: string, row: Row): void {
   const names = Object.keys(row)
   sqlite
     .prepare(
-      `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+      `INSERT INTO ${table} (${names.map((name) => `"${name}"`).join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
     )
     .run(...Object.values(row))
 }

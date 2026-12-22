@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { readAgent, storeAgent as project } from '../../src/domain/agents.ts'
+import { removeProfile } from '../../src/domain/engine-change/profile-rows.ts'
+import { removeScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { engineOf, isIdTaken } from '../../src/engines/engine-of.ts'
 import { getCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import '../helpers/fast-check-seed.ts'
@@ -16,13 +18,16 @@ import {
   workspace,
 } from '../runtimes/coding-runtime-helpers.ts'
 import { openReplies } from '../runtimes/engines-off-helpers.ts'
+import { changeNow } from './engine-change-helpers.ts'
 import {
   migrated,
   NOW,
   recordingCoding,
   recordingPort,
+  recordingScore,
   registryOver,
   storeAgent,
+  storeProfile,
 } from './engines-helpers.ts'
 
 // RT.R1b review, P1: before R1b a Hermes agent could take the id of a removed coding agent. Its row must not hide it.
@@ -70,6 +75,7 @@ const OPS = [
   'make hermes profile', // through Score: a lifecycle row from the operation
   'hermes setup stopped', // the same, and it needs attention
   'outside hermes profile', // made in Hermes: only its projection
+  'change engine', // RT.R3-13: between Codex and Score, back and forth
 ] as const
 
 test('any order of create, remove and create again: one engine serves the id, the last one that took it', async () => {
@@ -78,8 +84,11 @@ test('any order of create, remove and create again: one engine serves the id, th
       const world = migrated()
       const { sqlite } = world
       sqlite.exec(
-        'DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;',
+        `DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;
+         DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;`,
       )
+      // Brings the provider of a changed agent.
+      storeProfile(world, 'provider-only', 'score', true)
       let codingRow = false
       let live: string | null = null
       let owner = 'hermes'
@@ -87,13 +96,25 @@ test('any order of create, remove and create again: one engine serves the id, th
         if (op === 'rename') {
           // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
           if (live !== null) lifecycle(sqlite, 'ready', null)
+        } else if (op === 'change engine') {
+          if (live !== 'codex' && live !== 'score') continue
+          const next: 'codex' | 'score' = live === 'codex' ? 'score' : 'codex'
+          changeNow(world, ID, next)
+          live = owner = next
         } else if (op === 'remove') {
           if (live === null) continue
-          if (live === 'hermes') {
+          if (live === 'score') {
+            removeScoreAgent(sqlite, ID, NOW)
+            removeCodingAgent(sqlite, ID, NOW)
+            sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
+            // Its first row was Codex': nobody runs a removed agent, so only the name of the engine differs.
+            owner = 'codex'
+          } else if (live === 'hermes') {
             lifecycle(sqlite, 'removed', randomUUID())
             if (readAgent(sqlite, ID)) project(sqlite, detail(ID))
           } else {
             removeCodingAgent(sqlite, ID, NOW)
+            removeProfile(sqlite, ID, NOW)
             sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
           }
           live = null
@@ -119,24 +140,28 @@ test('any order of create, remove and create again: one engine serves the id, th
       }
       // The update. Hermes has a profile of that name whatever happened: the worst case.
       const hermes = recordingPort({ listAgents: [detail(ID)], listAgentDetails: [detail(ID)] })
-      const coding = recordingCoding(live !== null && live !== 'hermes' ? [detail(ID, live)] : [])
-      const port = registryOver(world, hermes.port, coding.coding)
-      const engine = owner === 'hermes' ? 'hermes' : owner === 'codex' ? 'codex' : null
+      const coding = recordingCoding(
+        live !== null && live !== 'hermes' && live !== 'score' ? [detail(ID, live)] : [],
+      )
+      const score = recordingScore(live === 'score' ? [detail(ID, live)] : [])
+      const port = registryOver(world, hermes.port, coding.coding, score.score)
+      const engine = ['hermes', 'codex', 'score'].includes(owner) ? owner : null
       expect(engineOf(sqlite, ID)).toBe(engine)
       expect(isIdTaken(sqlite, ID)).toBe(codingRow)
       const shown = (await port.engines.listAgentDetails()).filter((agent) => agent.id === ID)
       expect(shown).toHaveLength(live !== null || owner === 'hermes' ? 1 : 0)
-      hermes.calls.length = coding.calls.length = 0
+      hermes.calls.length = coding.calls.length = score.calls.length = 0
       const start = async () =>
         port.engines.engineFor(ID).startRun({ agentId: ID, input: 'x', turnId: 't' })
       if (owner !== 'hermes' && live === null) {
         await expect(start()).rejects.toMatchObject({ status: 422, code: 'agent_removed' })
-        expect([...hermes.calls, ...coding.calls]).toEqual([])
+        expect([...hermes.calls, ...coding.calls, ...score.calls]).toEqual([])
       } else {
         await start()
-        const [asked, other] = owner === 'hermes' ? [hermes, coding] : [coding, hermes]
+        const asked = owner === 'hermes' ? hermes : owner === 'score' ? score : coding
         expect(asked.calls.map((call) => call.method)).toEqual(['startRun'])
-        expect(other.calls).toEqual([])
+        for (const other of [hermes, coding, score])
+          if (other !== asked) expect(other.calls).toEqual([])
       }
     }),
     {
@@ -145,6 +170,8 @@ test('any order of create, remove and create again: one engine serves the id, th
         [['add codex', 'remove', 'make hermes profile']],
         [['add codex', 'remove', 'hermes setup stopped', 'remove']],
         [['add codex', 'rename', 'remove']],
+        [['add codex', 'change engine', 'remove']],
+        [['add codex', 'change engine', 'change engine', 'remove', 'make hermes profile']],
       ],
     },
   )

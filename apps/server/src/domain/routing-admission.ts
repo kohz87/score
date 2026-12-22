@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { actsInProcess, isCodingId } from '../engines/engine-of.ts'
 import type { Ingest } from '../hub/ingest.ts'
+import { changeRecap } from './engine-change/points.ts'
 import { jobRunInput } from './exchanges/context.ts'
 import { usesRoomSession } from './job-sessions.ts'
 import { roomRunInput, type MessageRun } from './message-runs.ts'
@@ -41,6 +42,9 @@ export async function freezeInput(ingest: Pick<Ingest, 'submit'>, job: MessageRu
         input = `${input}\n\n${continuation.summary}`
         markSummarySent(sqlite, job.room_id, job.agent_id)
       }
+      // The same after a change of engine (RT.R3-13): no engine can read what another one remembers.
+      const recap = changeRecap(sqlite, job)
+      if (recap) input = `${input}\n\n${recap}`
       sqlite
         .prepare(
           'UPDATE message_runs SET admission_input = ? WHERE turn_id = ? AND admission_input IS NULL',

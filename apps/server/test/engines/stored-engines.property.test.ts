@@ -29,6 +29,7 @@ import {
   serverLocator,
   type Recorder,
 } from '../runtimes/engines-off-helpers.ts'
+import { changeNow } from './engine-change-helpers.ts'
 import {
   recordingPort,
   storeAgent,
@@ -207,6 +208,37 @@ test('any mix of stored agents lists whole, each with the engine of its row', as
       expect(listed.map((agent) => agent.id).sort()).toEqual(expected)
       for (const detail of await coding.details())
         expect(rows[Number(detail.id.slice(7))]!.runtime).toBe(detail.runtime)
+    }),
+    { numRuns: 25 },
+  )
+})
+
+test('any mix of stored agents: only a live Codex one can change its engine, and the lists follow it there and back', async () => {
+  storeProfile(db, 'provider-only', 'score', true)
+  const stored = fc.record({ runtime: fc.constantFrom(...STORED), removed: fc.boolean() })
+  await fc.assert(
+    fc.asyncProperty(fc.array(stored, { maxLength: 6 }), async (rows) => {
+      db.sqlite.exec(
+        "DELETE FROM coding_agents; DELETE FROM agent_profile_texts; DELETE FROM agent_profiles WHERE id != 'provider-only'",
+      )
+      rows.forEach((row, at) => storeAgent(db, `stored-${at}`, row.runtime, row.removed))
+      const live = rows.flatMap((row, at) => (row.removed ? [] : [`stored-${at}`]))
+      const changeable = live.filter((id) => rows[Number(id.slice(7))]!.runtime === 'codex')
+      rows.forEach((row, at) => {
+        const id = `stored-${at}`
+        if (changeable.includes(id)) changeNow(db, id, 'score')
+        else
+          expect(() => changeNow(db, id, 'score')).toThrow(
+            row.runtime === 'codex'
+              ? 'Couldn’t find that agent.'
+              : `${LABEL[row.runtime]} is turned off`,
+          )
+      })
+      const listed = async () =>
+        ((await ok('/api/coding-agents')).items as Shown[]).map((agent) => agent.id).sort()
+      expect(await listed()).toEqual(live.filter((id) => !changeable.includes(id)))
+      for (const id of changeable) changeNow(db, id, 'codex')
+      expect(await listed()).toEqual(live)
     }),
     { numRuns: 25 },
   )

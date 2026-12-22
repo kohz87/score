@@ -4,6 +4,7 @@ import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { assertAgentAdmits } from './agent-lifecycle.ts'
 import { exchangeEvent } from './exchanges/store.ts'
+import { isBehindChange } from './engine-change/points.ts'
 import { ensureJobSession } from './job-sessions.ts'
 import { messageTurnId } from './routing.ts'
 import { storeMessage } from './rooms.ts'
@@ -170,6 +171,8 @@ export function retryReply(
     .prepare('SELECT alternative_of FROM messages WHERE id = ?')
     .get(messageId) as { alternative_of: string | null } | undefined
   const alternativeOf = first?.alternative_of ?? messageId
+  // Written on another engine (RT.R3-13): its model and what it was told, how to act included, are nothing to this one.
+  const sameEngine = !isBehindChange(sqlite, { roomId, agentId: parsed.agent_id, messageId })
   const retried = reserveMessageRun(
     sqlite,
     {
@@ -184,11 +187,11 @@ export function retryReply(
         ? `${parsed.input.replace(ANOTHER_NOTE, '')}${ANOTHER_NOTE}`
         : parsed.input,
       agents: parsed.agents,
-      ...(parsed.model ? { model: parsed.model } : {}),
-      ...(parsed.provider ? { provider: parsed.provider } : {}),
+      ...(sameEngine && parsed.model ? { model: parsed.model } : {}),
+      ...(sameEngine && parsed.provider ? { provider: parsed.provider } : {}),
       ...(parsed.plan_first ? { planFirst: true } : {}),
       retryNonce: nonce,
-      ...(parsed.admission_input !== null && !options.another
+      ...(sameEngine && parsed.admission_input !== null && !options.another
         ? { admissionInput: parsed.admission_input }
         : {}),
       ...(options.group === false ? {} : { alternativeOf }),
@@ -196,6 +199,7 @@ export function retryReply(
     now,
   )
   // Decision 182: a retry runs on what the first attempt ran on, the agent's own included, not a model chosen since.
+  if (!sameEngine) return retried
   sqlite
     .prepare(
       `UPDATE message_runs SET model_chosen = (SELECT model_chosen FROM message_runs WHERE message_id = ?)

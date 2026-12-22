@@ -1,0 +1,197 @@
+import { expect, test } from 'vitest'
+import '../db-helpers.ts'
+import { migrated } from './engines-helpers.ts'
+
+// R3-13b: every stored reference to an agent is known to the preview of an engine change. A new table, or a new column that
+// looks as if it could hold an agent, fails here until somebody decided what a change does with it.
+
+type What =
+  /** The preview asks about it (domain/engine-change/blockers.ts). */
+  | 'checked'
+  /** It is about the agent, whatever runs it, and stays as it is. */
+  | 'moves along'
+  /** The change itself writes or clears it (domain/engine-change/apply.ts). */
+  | 'changed'
+  /** What happened, or the runtime's own record of a run that is over. */
+  | 'history only'
+  /** Rows only of agents that Hermes runs, which can't be changed yet (R7). */
+  | 'hermes only'
+  /** Reads like an agent and is none. */
+  | 'no agent'
+
+const REFERENCES: Record<string, Record<string, What>> = {
+  agent_lifecycle: { agent_id: 'moves along' },
+  agent_paused_tasks: { agent_id: 'hermes only' },
+  agent_pauses: { agent_id: 'moves along' },
+  agent_profile_texts: { agent_id: 'changed' },
+  agent_profiles: { id: 'changed' },
+  agent_questions: { profile: 'checked', answered_by: 'no agent' },
+  agent_rule_overrides: { agent_id: 'changed' },
+  agent_styles: { agent_id: 'changed' },
+  agents_proj: { id: 'changed', detail: 'changed' },
+  approval_signals: { profile: 'hermes only', payload: 'hermes only' },
+  approvals: { profile: 'checked', decision_by: 'no agent', target_kind: 'no agent' },
+  bot_takeovers: { agent_id: 'hermes only', owner: 'no agent' },
+  briefs: { started_by: 'history only' },
+  chat_efforts: { agent_id: 'moves along' }, // checked against the new engine's levels at the next turn
+  chat_models: { agent_id: 'changed' },
+  coding_agents: { id: 'changed' },
+  coding_launches: {
+    agent_id: 'checked',
+    owner_orchestration: 'no agent',
+    owner_attempt: 'no agent',
+    owner_generation: 'no agent',
+  },
+  coding_pending_terminals: { agent_id: 'history only' },
+  coding_quota: { agent_id: 'history only' },
+  coding_refusals: { detail: 'history only' },
+  coding_releases: { agent_id: 'history only', released_by: 'no agent' },
+  coding_sessions: { agent_id: 'changed' },
+  command_intents: { payload: 'history only', owner: 'no agent' },
+  credentials: { profile: 'hermes only' },
+  engine_changes: { agent_id: 'changed' },
+  events: { data: 'history only' },
+  exchange_actions: { args: 'moves along' },
+  exchanges: {
+    from_agent_id: 'moves along',
+    to_agent_id: 'moves along',
+    lead_extended: 'no agent',
+    decider_turn_id: 'no agent',
+  },
+  job_sessions: { agent_id: 'moves along' }, // Score's own name for the conversation, not an engine's session
+  jobs: {
+    holder_agent_id: 'moves along',
+    subagents_enabled: 'no agent',
+    subagents_max_concurrent: 'no agent',
+    subagents_max_total: 'no agent',
+    subagents_used: 'no agent',
+    subagents_chain: 'no agent',
+    subagents_total_chosen: 'no agent',
+  },
+  kanban_attempts: {
+    profile: 'hermes only',
+    worker_pid: 'no agent',
+    worker_started_at: 'no agent',
+  },
+  kanban_histories: { ownership_qualified_at: 'no agent' },
+  knowledge_agent_access: { agent_id: 'moves along' }, // on for everyone; a row says "off", or on again
+  knowledge_agent_writes: { agent_id: 'history only' },
+  knowledge_documents: { last_author: 'history only' },
+  knowledge_links: { to_target: 'no agent' },
+  knowledge_notes: { last_author: 'history only' },
+  knowledge_settings: { agent_access: 'no agent' },
+  mcp_access: { agent_id: 'changed' },
+  mcp_posts: { agent_id: 'history only' },
+  mcp_server_agents: { agent_id: 'changed' },
+  message_runs: { agent_id: 'checked', from_agent_id: 'moves along', agents: 'moves along' },
+  messages: {
+    author_kind: 'no agent',
+    author_agent_id: 'moves along',
+    to: 'moves along',
+    edited_by: 'no agent',
+  },
+  orc_agent_map: { agent_id: 'checked' },
+  orc_attempts: { agent_id: 'checked', agent_incarnation: 'no agent' },
+  orc_capabilities: { agent_id: 'history only', agent_incarnation: 'no agent' }, // of an attempt, which is checked
+  orc_causes: { detail: 'history only' },
+  orc_commands: { payload_hash: 'no agent' },
+  orc_fence_items: { detail: 'history only' },
+  orc_gates: { requested_by: 'no agent', payload: 'history only', payload_hash: 'no agent' },
+  orc_history: { detail: 'history only' },
+  orc_quota_holds: { agent_id: 'history only' }, // of a step, which is checked
+  orc_steps: { agent_id: 'checked', agent_incarnation: 'no agent', payload_hash: 'no agent' },
+  orc_worker_policies: { agent_id: 'checked' },
+  orchestrations: {
+    planner: 'no agent',
+    lead_agent_id: 'checked',
+    lead_incarnation: 'no agent',
+    allowed_agents: 'checked',
+    advisor_agent_id: 'checked',
+    max_lead_turns: 'no agent',
+    lead_turn_estimate_usd: 'no agent',
+    lead_turns_used: 'no agent',
+    consecutive_lead_failures: 'no agent',
+  },
+  producers: { profile: 'hermes only' },
+  profile_operations: { target_name: 'hermes only', target_identity: 'hermes only' },
+  recipe_schedules: { agent_map: 'checked' },
+  review_comments: { agent_id: 'history only' },
+  room_sessions: { agent_id: 'changed' },
+  room_versions: { replaced_by: 'no agent' },
+  rooms: { lead_agent_id: 'checked', members: 'checked', active_agents: 'moves along' },
+  runs: { profile: 'checked' },
+  score_entries: { agent_id: 'moves along' },
+  score_grants: { agent_id: 'changed' },
+  score_sandboxes: { agent_id: 'checked' },
+  score_sessions: { agent_id: 'moves along' },
+  score_tool_runs: { allowed_by: 'no agent' },
+  session_cost_snapshots: { profile: 'hermes only' },
+  session_successors: { agent_id: 'hermes only' },
+  session_tool_calls: {
+    profile: 'hermes only',
+    args_preview: 'history only',
+    args_digest: 'no agent',
+  },
+  subagent_agents: { profile: 'hermes only' },
+  subagent_sessions: { profile: 'hermes only' },
+  subagents: { profile: 'hermes only' },
+  task_projections: { detail: 'hermes only' },
+  tool_calls: { subagent: 'no agent' },
+  watch_frames: { agent_id: 'history only', payload: 'history only' },
+  wf_commands: { payload_hash: 'no agent' },
+  wf_gates: { payload: 'history only', payload_hash: 'no agent' },
+  wf_runs: {
+    definition: 'history only', // the run's steps and agents are checked with its orchestration
+    definition_hash: 'no agent',
+    planner_generation: 'no agent',
+  },
+  wf_tokens: { produced_by: 'no agent', consumed_by: 'no agent' },
+  workflow_versions: { definition: 'checked' },
+  workspace_agents: { agent_id: 'moves along' },
+}
+
+/** Tables without a column that could hold an agent. A trigger names a team room only, and that room's lead is checked. */
+const NONE =
+  `approval_deliveries approval_delivery_leases brief_blocks brief_edges brief_paused_tasks brief_plan_starts
+  brief_tasks checked_cli_versions coding_journal_checkpoint coding_process_members coding_processes coding_run_results
+  fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
+  kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
+  mcp_server_tools mcp_servers media meta model_calls model_prices model_providers model_visibility orc_checks
+  orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
+  request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
+  routine_targets run_thinking schema_migrations sessions share_media task_rooms team_paused_briefs team_paused_tasks
+  team_rules team_state theme_swaps themes trigger_calls triggers wf_consumed wf_nodes wf_results wf_steps
+  workflow_definitions workspaces`.split(/\s+/)
+
+/** These two name their agent in `id`, as the projection does. */
+const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']
+const LOOKS_LIKE_AGENT =
+  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker/
+
+test('every table and every column that can name an agent is sorted', () => {
+  const { sqlite } = migrated()
+  const found: Record<string, string[]> = {}
+  const without: string[] = []
+  for (const { name } of sqlite
+    .prepare(
+      `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts%'
+       ORDER BY name`,
+    )
+    .all() as { name: string }[]) {
+    const columns = (
+      sqlite.prepare('SELECT name FROM pragma_table_info(?)').all(name) as { name: string }[]
+    )
+      .map((column) => column.name)
+      .filter(
+        (column) => LOOKS_LIKE_AGENT.test(column) || (column === 'id' && BY_ID.includes(name)),
+      )
+    if (columns.length) found[name] = columns.sort()
+    else without.push(name)
+  }
+  expect(found).toEqual(
+    Object.fromEntries(
+      Object.entries(REFERENCES).map(([table, columns]) => [table, Object.keys(columns).sort()]),
+    ),
+  )
+  expect(without).toEqual([...NONE].sort())
+})
