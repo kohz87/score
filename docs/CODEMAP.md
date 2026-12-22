@@ -929,7 +929,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
 - `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
@@ -1454,6 +1454,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/score-approval-closed.property.test.ts` — a Score agent's approval that ended takes no answer; its place and grant on the card.
 - `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
 - `apps/server/test/score/` — tests of Score's own tools: permissions, tool names and host keys.
+- `apps/server/test/score/engine-*.test.ts` — the engine on a real database: turns, money, keys, Stop, recovery; `engine-told-again` (no message is lost after a failed turn), `engine-long-reply` (a reply is shown whole), `engine-history` (only the newest turns are read), `engine-thinking` (signs of life).
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.

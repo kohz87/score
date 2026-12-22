@@ -13,6 +13,8 @@ const SENTENCES: Record<TurnErrorCode, string> = {
   model_unavailable: "The provider doesn't offer this model. Choose another on the agent's page.",
   context_full: 'This message is longer than the model can read.',
   auth: 'The provider refused the API key. Check it in Settings, Connections.',
+  no_credit:
+    'The provider says there is no credit left. Add credit there, then send your message again.',
   bad_request: "The provider didn't accept the request.",
   refused: 'The model declined to answer.',
   protocol: "The provider sent a reply that Score can't read.",
@@ -23,7 +25,7 @@ const SENTENCES: Record<TurnErrorCode, string> = {
   spend_cap:
     'This job reached its spending limit, so I stopped. Raise the limit and send your message again.',
   spend_unknown:
-    "This job has a spending limit and the cost of an earlier run isn't known, so I stopped.",
+    "This job has a spending limit and the cost of an earlier model call isn't known, so I stopped.",
   no_key: 'This provider has no usable key. Add it in Settings, Connections.',
   provider_removed: "This agent's provider was removed. Choose another on the agent's page.",
   interrupted: 'Score restarted while I was answering.',

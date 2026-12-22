@@ -41,6 +41,19 @@ test('a price for longer requests becomes the lowest limit; one that names no li
   expect(parsed.skipped).toBe(2)
 })
 
+test('a model with a price of its own for reasoning is left out, and never refuses the list', () => {
+  const cost = { input: 1, output: 2 }
+  const own = (reasoning: unknown) => ({ cost: { ...cost, reasoning } })
+  // More than 5% of the list, which would refuse it if they counted as bad.
+  const parsed = parsePriceList(
+    withModels({ same: own(2), none: own(null), more: own(3), free: own(0), odd: own('2') }, 10),
+  )
+  if (!parsed.ok) throw new Error(parsed.reason)
+  const taken = parsed.rows.filter(({ provider }) => provider === 'other')
+  expect(taken.map(({ model }) => model)).toEqual(['same', 'none'])
+  expect(parsed.skipped).toBe(3)
+})
+
 test('a bad price drops its model; more than 5% of them refuse the list, missing costs never do', () => {
   const bad: unknown[] = [-1, '2', null, 100_001, {}, [1], true]
   for (const value of bad)
@@ -141,6 +154,11 @@ test('a price that moved more than 10 times is held, everything else is taken (p
         )
         const got = acceptPrices(before, next)
         if (!got.ok) throw new Error(got.reason)
+        // A list that came with a release isn't held against the prices in use.
+        expect(acceptPrices(before, next, { hold: false })).toEqual({
+          ok: true,
+          rows: next.map((price) => ({ ...price, held: false })),
+        })
         got.rows.forEach((taken, i) => {
           const old = before.find(({ model }) => model === taken.model)
           const held = old !== undefined && FIELDS.some((f) => odd(old[f], next[i]![f]))

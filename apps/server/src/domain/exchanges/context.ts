@@ -95,13 +95,19 @@ function* lines(rows: Iterable<unknown>): Generator<string> {
   for (const row of rows) yield lineOf(messageFromRow(row))
 }
 
-/** The end of this agent's last finished turn in the job: its newest reply among its last few turns. */
+/**
+ * The end of this agent's last finished turn in the job: its newest reply among its last few turns. A turn of Score's own
+ * runtime that ended without a reply doesn't count: its transcript leaves that turn out, so the messages it was given are told
+ * again. Hermes and the coding programs keep them in their session.
+ */
 function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
   return sqlite
     .prepare(
       `SELECT m.created_at, m.id FROM messages m WHERE m.id IN (
          SELECT message_id FROM message_runs INDEXED BY message_runs_job
          WHERE job_id = ? AND agent_id = ? AND turn_id != ? AND state = 'completed' AND purpose IS NULL
+           AND NOT EXISTS (SELECT 1 FROM runs
+                           WHERE id = message_runs.run_id AND runtime = 'score' AND output IS NULL)
          ORDER BY rowid DESC LIMIT 20)
        ORDER BY m.created_at DESC, m.id DESC LIMIT 1`,
     )

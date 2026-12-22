@@ -14,6 +14,8 @@ const JOIN_MS = 100
 const THINKING_BYTES = 4096
 /** Far more than is kept: what is read of a call's thinking, so that a key is found before the text is cut. */
 const THINKING_READ = 16 * 1024
+/** A model that thinks on after that shows this often that it is alive: the chat calls a reply stalled after 60 s. */
+const ALIVE_MS = 5000
 
 export interface RunRef extends SessionKey {
   runId: string
@@ -30,6 +32,8 @@ interface Waiting {
   thinking: string
   /** How much of the thinking is stored. */
   thinkingStored: number
+  /** Thinking came since the last write, stored or not. */
+  thought: boolean
 }
 
 export function createTurnStore(
@@ -44,7 +48,7 @@ export function createTurnStore(
 ): ClosableTurnStore {
   const { db, ingest, clock } = deps
   const targets = new Map<number, ModelTarget>()
-  const waiting: Waiting = { text: '', thinking: '', thinkingStored: 0 }
+  const waiting: Waiting = { text: '', thinking: '', thinkingStored: 0, thought: false }
   const timer = new AbortController()
   let observations = 0
   let call = 0
@@ -75,9 +79,11 @@ export function createTurnStore(
     // Half a key has no shape: while thinking goes on, its last word waits for the rest.
     const kept = whole ? thinking : withoutLastWord(thinking)
     const thought = kept.length > waiting.thinkingStored
-    if (!text && !thought) return
+    const alive = waiting.thought && clock.now() - writtenAt >= ALIVE_MS
+    if (!text && !thought && !alive) return
     waiting.text = ''
     waiting.thinkingStored = kept.length
+    waiting.thought = false
     writtenAt = clock.now()
     const n = call
     await observe((sqlite, now) => {
@@ -124,9 +130,9 @@ export function createTurnStore(
   }
 
   return {
-    history: () => {
+    history: (maxBytes) => {
       assertOpen()
-      return Promise.resolve(db.read((sqlite) => liveEntries(sqlite, run, run.runId)))
+      return Promise.resolve(db.read((sqlite) => liveEntries(sqlite, run, run.runId, maxBytes)))
     },
     async beginCall(target) {
       assertOpen()
@@ -218,6 +224,7 @@ export function createTurnStore(
     async think(delta) {
       assertOpen()
       if (waiting.thinking.length < THINKING_READ) waiting.thinking += delta
+      waiting.thought = true
       await soon()
     },
     spend: () => {

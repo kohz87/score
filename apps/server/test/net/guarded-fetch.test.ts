@@ -133,6 +133,15 @@ test('silence: before the reply, before its first byte, and between two pieces; 
   expect(await run(reply(paced([[900, 1], [299, 1], [299, 1]])))).toEqual(['ok', false]) // prettier-ignore
   expect(await run(reply(paced([[900, 1], [301, 1]])))).toEqual(['timeout', true]) // prettier-ignore
   expect(await run(reply(paced([[0, 1]], true)))).toEqual(['timeout', true])
+  // The status can have a shorter limit of its own; the first byte then keeps what is left of the second.
+  const quick = (base: typeof fetch) => {
+    const code = codeOf(
+      (async () => (await guardedFetch({ ...RULE, answerMs: 200 }, base)(URL_OK)).text())(),
+    )
+    return vi.advanceTimersByTimeAsync(5000).then(() => code)
+  }
+  expect(await quick(reply(null, 201))).toBe('timeout')
+  expect(await quick(reply(paced([[790, 1]]), 199))).toBe('ok')
 })
 
 test('totalMs ends a reply that never falls silent; without it only silence does (NEW)', async () => {
@@ -251,6 +260,35 @@ test("a transport's own error is dropped: it can hold the address or a key", asy
     expect((error as Error).cause).toBeUndefined()
     expect(`${(error as Error).stack}${JSON.stringify(error)}`.includes(key)).toBe(false)
   }
+})
+
+test('`unreached` only when nothing can have been sent: the name or the connection failed, at every address', async () => {
+  const at = (syscall?: string) => Object.assign(new Error('x'), syscall ? { syscall } : {})
+  const STEPS = [undefined, 'connect', 'getaddrinfo', 'read', 'write']
+  const never = (step?: string) => step === 'connect' || step === 'getaddrinfo'
+  const code = (cause: unknown) =>
+    codeOf(guardedFetch(RULE, () => Promise.reject(new TypeError('x', { cause })))(URL_OK))
+  for (const one of STEPS) {
+    expect([one, await code(at(one))]).toEqual([one, never(one) ? 'unreached' : 'network'])
+    for (const two of STEPS)
+      expect([one, two, await code(new AggregateError([at(one), at(two)]))]).toEqual(
+        [one, two, never(one) && never(two) ? 'unreached' : 'network'], // prettier-ignore
+      )
+  }
+  for (const odd of [undefined, 'connect', new AggregateError([])])
+    expect(await code(odd)).toBe('network')
+
+  // The real transport: a port nobody listens on, and one that takes the request and hangs up.
+  vi.useRealTimers()
+  const server = createServer((request) => request.socket.destroy())
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No address')
+  const origin = `http://127.0.0.1:${address.port}`
+  const go = guardedFetch({ ...RULE, origin, firstByteMs: 20_000 }, loopbackFetch)
+  expect(await codeOf(go(`${origin}/`))).toBe('network')
+  await new Promise((resolve) => server.close(resolve))
+  expect(await codeOf(go(`${origin}/`))).toBe('unreached')
 })
 
 test('a real server: a redirect is not followed and nothing reaches its target; a plain reply arrives', async () => {

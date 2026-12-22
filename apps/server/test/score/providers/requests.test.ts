@@ -2,7 +2,7 @@ import { inspect } from 'node:util'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createProvider } from '../../../src/runtimes/score/providers/create.ts'
 import { IMAGE_NOT_SHOWN } from '../../../src/runtimes/score/providers/sdk-request.ts'
-import { ModelError, TurnError } from '../../../src/runtimes/score/types.ts'
+import { LIMITS, ModelError, TurnError } from '../../../src/runtimes/score/types.ts'
 import { ask, fixture, KEY, keysWith, KINDS, read, rowOf, serve } from './shared.ts'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -143,10 +143,54 @@ describe.each(KINDS)('requests of %s', (kind) => {
     let tries = 0
     const dead: typeof fetch = () => {
       tries++
-      return Promise.reject(new TypeError('fetch failed', { cause: new Error(KEY) }))
+      const cause = Object.assign(new Error(KEY), { syscall: 'connect' })
+      return Promise.reject(new TypeError('fetch failed', { cause }))
     }
     expect((await read(kind, dead)).error).toEqual(new ModelError('network'))
     expect(tries).toBe(1)
+  })
+
+  test('a line that breaks once something was sent isn’t `network`: the call may have cost something', async () => {
+    const reset = () =>
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error(KEY), { code: 'ECONNRESET', syscall: 'read' }),
+      })
+    const beforeTheAnswer: typeof fetch = () => Promise.reject(reset())
+    const pieces = [': the model is at work\n\n', ': the model is at work\n\n']
+    const afterIt: typeof fetch = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            const piece = pieces.shift()
+            if (piece) controller.enqueue(new TextEncoder().encode(piece))
+            else controller.error(reset())
+          },
+        }),
+      )
+    for (const fetch of [beforeTheAnswer, afterIt])
+      expect(await read(kind, fetch)).toEqual({ events: [], error: new ModelError('incomplete') })
+    expect(pieces).toEqual([])
+  })
+
+  test('120 s for the answer, 270 s for the first byte of the reply', async () => {
+    vi.useFakeTimers()
+    try {
+      const { answerMs, firstEventMs } = LIMITS
+      const silent: typeof fetch = async () => new Response(new ReadableStream({}))
+      for (const [fetch, limit, answered] of [
+        [() => new Promise<never>(() => {}), answerMs, false],
+        [silent, firstEventMs, true],
+      ] as const) {
+        let over = false
+        const reply = read(kind, fetch).finally(() => (over = true))
+        await vi.advanceTimersByTimeAsync(limit - 1)
+        expect(over).toBe(false)
+        await vi.advanceTimersByTimeAsync(1)
+        expect((await reply).error).toEqual(new ModelError('timeout', { answered }))
+      }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a stop ends the reply with its own reason: before, while waiting and in the middle', async () => {
@@ -209,6 +253,26 @@ test('OpenAI’s package leaves the effort out for a model it doesn’t know as 
   const served = serve(fixture('openai', 'text.sse'))
   await read('openai', served.fetch, { ask: { effort: 'high' } })
   expect(String(served.sent[0]?.init.body)).not.toContain('effort')
+})
+
+test('thinking is asked for where it is sent only on request, and only of models that think', async () => {
+  const sent = async (kind: 'openai' | 'google', model: string, effort: string | null) => {
+    const served = serve(fixture(kind, 'text.sse'))
+    await read(kind, served.fetch, { ask: { model, effort } })
+    const body = JSON.parse(String(served.sent[0]?.init.body)) as Record<string, unknown>
+    return kind === 'openai'
+      ? at(body, ['reasoning', 'summary'])
+      : at(body, ['generationConfig', 'thinkingConfig', 'includeThoughts'])
+  }
+  for (const effort of [null, 'high']) {
+    expect(await sent('openai', 'gpt-5', effort)).toBe('auto')
+    expect(await sent('openai', 'gpt-4o', effort)).toBeUndefined()
+    for (const model of ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-pro-preview'])
+      expect([model, await sent('google', model, effort)]).toEqual([model, true])
+    for (const model of ['gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash-image'])
+      expect([model, await sent('google', model, effort)]).toEqual([model, undefined])
+  }
+  expect(await sent('openai', 'gpt-5', 'none')).toBeUndefined()
 })
 
 test('Google’s package may not send a second, paid request to go on with a long reply (R2-3d)', async () => {

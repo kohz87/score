@@ -100,7 +100,9 @@ export function createPriceJob(options: {
 
   function judge(source: PriceListSource, text: string, at: string): PriceCheck {
     const parsed = parsePriceList(text)
-    const judged = parsed.ok ? acceptPrices(store.listInUse(), parsed.rows) : parsed
+    const judged = parsed.ok
+      ? acceptPrices(store.listInUse(), parsed.rows, { hold: source !== 'bundled' })
+      : parsed
     // A refused bundled list isn't kept: it would be judged and kept again at every start.
     if (judged.ok || source !== 'bundled') store.saveList(source, text, judged, at)
     return judged.ok ? { ok: true } : judged

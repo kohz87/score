@@ -1,4 +1,4 @@
-import { LIMITS, type Entry, type ModelRequest } from './types.ts'
+import { LIMITS, type Entry, type ModelRequest, type ModelTarget } from './types.ts'
 
 /** The part of a model's window that system, history and input may fill together. */
 const WINDOW_SHARE = 0.8
@@ -9,6 +9,16 @@ const WINDOW_SHARE = 0.8
  */
 export function estimateTokens(bytes: number): number {
   return Math.ceil(bytes / 3)
+}
+
+/** The most text of earlier turns that `fitHistory` can keep for any of these models. Null: a window isn't known. */
+export function historyBytes(targets: readonly Pick<ModelTarget, 'windowTokens'>[]): number | null {
+  let most = 0
+  for (const { windowTokens } of targets) {
+    if (windowTokens === null) return null
+    most = Math.max(most, Math.floor(windowTokens * WINDOW_SHARE) * 3)
+  }
+  return most
 }
 
 /** How long a reply to ask for: a small model refuses a request that asks for more than its window can hold. */

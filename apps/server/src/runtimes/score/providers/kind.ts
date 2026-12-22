@@ -11,7 +11,8 @@ export interface KindAdapter {
   model(id: string, fetch: typeof globalThis.fetch): LanguageModelV4
   /** The effort levels this kind knows; another one is not sent. */
   efforts: readonly string[]
-  options(effort: string | null): SharedV4ProviderOptions | undefined
+  /** Asks for the model's thinking too, where a kind sends it only on request: without it a long thought is a silence. */
+  options(effort: string | null, model: string): SharedV4ProviderOptions | undefined
   /** Token counts from the vendor's own usage object, not from the package's: that one turns a missing count into 0. */
   counts(raw: unknown): TokenCounts | null
   reportedUsd(reply: { usage: unknown; metadata: unknown }): number | null

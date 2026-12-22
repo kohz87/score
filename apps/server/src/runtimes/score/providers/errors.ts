@@ -9,6 +9,7 @@ import type { Answer } from './wire.ts'
 const BY_STATUS: Readonly<Record<number, ModelErrorCode>> = {
   400: 'bad_request',
   401: 'auth',
+  402: 'no_credit',
   403: 'auth',
   404: 'model_unavailable',
   408: 'timeout',
@@ -29,7 +30,9 @@ const BY_GUARD: Readonly<Record<GuardedFetchCode, ModelErrorCode>> = {
   redirected: 'redirected',
   too_large: 'protocol',
   timeout: 'timeout',
-  network: 'network',
+  // `network` is only for a connection that was never made: it costs nothing. After that nobody can tell.
+  unreached: 'network',
+  network: 'incomplete',
 }
 
 interface Words {
@@ -123,7 +126,10 @@ export function toModelError(
       retryAfterMs: retryAfterMs(answer.retryAfter, now),
     })
   for (const cause of causes(error)) {
-    if (cause instanceof GuardedFetchError) return new ModelError(BY_GUARD[cause.code])
+    if (cause instanceof GuardedFetchError)
+      return new ModelError(BY_GUARD[cause.code], {
+        answered: cause.code === 'timeout' && answer !== null,
+      })
     // How the packages say "the stream ended too early"; with data it is an answer they couldn't read.
     if (EmptyResponseBodyError.isInstance(cause)) return new ModelError('incomplete')
     if (InvalidResponseDataError.isInstance(cause) && cause.data === undefined)
@@ -133,7 +139,8 @@ export function toModelError(
   // The status was 200, so `status` stays null: a reply had begun, and it may cost something.
   const word = said.words.find((entry) => Object.hasOwn(WORDS[kind].status, entry))
   const status = said.status ?? (word === undefined ? null : (WORDS[kind].status[word] ?? null))
-  return new ModelError(codeOf(kind, status, said))
+  const code = codeOf(kind, status, said)
+  return new ModelError(code, { answered: code === 'timeout' && answer !== null })
 }
 
 function codeOf(kind: ProviderKind, status: number | null, said: VendorError | null) {

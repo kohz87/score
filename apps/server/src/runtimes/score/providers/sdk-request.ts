@@ -21,7 +21,7 @@ export function toCallOptions(
   return {
     prompt,
     maxOutputTokens: req.maxOutputTokens,
-    providerOptions: adapter.options(known ? req.effort : null),
+    providerOptions: adapter.options(known ? req.effort : null, req.model),
   }
 }
 

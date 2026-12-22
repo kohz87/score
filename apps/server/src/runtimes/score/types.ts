@@ -83,6 +83,7 @@ export const MODEL_ERROR_CODES = [
   'model_unavailable',
   'context_full',
   'auth',
+  'no_credit',
   'bad_request',
   'refused',
   'protocol',
@@ -109,14 +110,17 @@ export class ModelError extends Error {
   /** The HTTP status when the vendor answered with one instead of a reply. */
   readonly status: number | null
   readonly retryAfterMs: number | null
+  /** For a `timeout`: the vendor had accepted the request (status 200), so it was at work and may be paid for. */
+  readonly answered: boolean
   constructor(
     code: ModelErrorCode,
-    facts: { status?: number | null; retryAfterMs?: number | null } = {},
+    facts: { status?: number | null; retryAfterMs?: number | null; answered?: boolean } = {},
   ) {
     super(`The model call failed: ${code}`)
     this.code = code
     this.status = facts.status ?? null
     this.retryAfterMs = facts.retryAfterMs ?? null
+    this.answered = facts.answered ?? false
   }
 }
 
@@ -143,6 +147,11 @@ export interface Entry {
   text: string
 }
 
+export interface History {
+  entries: Entry[]
+  olderTurns: number
+}
+
 export interface TurnSpec {
   runId: string
   turnId: string
@@ -160,8 +169,11 @@ export interface TurnSpec {
  * what follows. Every other method that writes stores what is held first, and an error of storing it is thrown by the next call.
  */
 export interface TurnStore {
-  /** Live entries before this turn, oldest first. */
-  history(): Promise<Entry[]>
+  /**
+   * Live entries before this turn, oldest first: the newest whole turns whose texts have at most `maxBytes` together (UTF-8),
+   * and how many older turns there are. Null: all of them.
+   */
+  history(maxBytes: number | null): Promise<History>
   /** Writes the `started` row and answers its number. */
   beginCall(target: ModelTarget): Promise<number>
   endCall(
@@ -205,8 +217,13 @@ export type PriceCall = (call: {
 /** The limits of RT-runtime.md 3.2 that a turn without tools has. */
 export const LIMITS = {
   turnMs: 30 * 60_000,
-  /** Connecting included: `fetch` can't time that apart. */
-  firstEventMs: 120_000,
+  /** Until the provider's status, connecting included: `fetch` can't time that apart. */
+  answerMs: 120_000,
+  /**
+   * Until the first event of a reply, `answerMs` included: a model may think for minutes and say nothing. Node's `fetch`
+   * itself gives up after 300 s without a byte, so a longer wait would end as a broken connection.
+   */
+  firstEventMs: 270_000,
   silenceMs: 90_000,
   /** UTF-8 bytes of reply text in one turn. */
   replyBytes: 1024 * 1024,

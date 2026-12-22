@@ -6,9 +6,14 @@ export type AcceptedPrices = { ok: true; rows: AcceptedRow[] } | { ok: false; re
 
 /**
  * Judges a new list against the prices in use (RT-runtime.md 6.2). `previous` includes held prices, so an odd price is held
- * until it is normal again. A model that wasn't in `previous` has nothing to be compared with.
+ * until it is normal again. A model that wasn't in `previous` has nothing to be compared with. `hold: false` is for a list
+ * that came with a Score release: somebody looked at it, so it is how a price that really moved gets through.
  */
-export function acceptPrices(previous: PriceRow[] | null, next: PriceRow[]): AcceptedPrices {
+export function acceptPrices(
+  previous: PriceRow[] | null,
+  next: PriceRow[],
+  { hold = true }: { hold?: boolean } = {},
+): AcceptedPrices {
   const before = new Map((previous ?? []).map((row) => [keyOf(row), row]))
   const now = new Set(next.map(keyOf))
   const missing = [...before.keys()].filter((key) => !now.has(key)).length
@@ -21,7 +26,7 @@ export function acceptPrices(previous: PriceRow[] | null, next: PriceRow[]): Acc
     ok: true,
     rows: next.map((row) => {
       const old = before.get(keyOf(row))
-      return old && isOdd(old, row) ? { ...old, held: true } : { ...row, held: false }
+      return hold && old && isOdd(old, row) ? { ...old, held: true } : { ...row, held: false }
     }),
   }
 }
