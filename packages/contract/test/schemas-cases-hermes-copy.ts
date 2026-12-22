@@ -41,7 +41,7 @@ const left = { agentId: 'designer', name: 'Designer', leftAt: at }
 export const hermesCopyCases = [
   [
     'EngineBlockerSchema',
-    { kind: 'run', id: 'room-1', label: 'Release notes' },
+    { kind: 'run', id: 'room-1', label: 'Release notes', target: 'room' },
     { kind: 'hermes_job', id: 'job-1', label: 'Morning report' },
   ],
   [

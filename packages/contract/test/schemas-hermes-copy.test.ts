@@ -44,14 +44,21 @@ const OldPreview = z.object({
   to: Old,
   blockers: z.array(
     z.object({
-      kind: z.enum(['room', 'lead', 'schedule', 'workflow', 'run']),
+      kind: z.enum(['room', 'lead', 'schedule', 'workflow', 'task', 'run']),
       id: z.string(),
       label: z.string(),
+      target: z.enum(['room', 'direct', 'run', 'workflow', 'schedule', 'task']).nullable(),
     }),
   ),
   instructions: z
-    .object({ text: z.string(), bytes: z.int().nonnegative(), limit: z.int().positive() })
+    .object({
+      text: z.string(),
+      bytes: z.int().nonnegative(),
+      limit: z.int().positive(),
+      digest: z.string(),
+    })
     .nullable(),
+  access: z.enum(['read-only', 'workspace-write', 'full']).nullable(),
 })
 const OldChanged = z.object({
   engine: Old,
@@ -77,8 +84,11 @@ test('an older tab reads every answer to what it can ask: a change between Score
           kind,
           id: 'x',
           label: 'X',
+          target: null,
         })),
-        instructions: to === 'codex' ? { text: 'x', bytes: 1, limit: 2 } : null,
+        instructions:
+          to === 'codex' ? { text: 'x', bytes: 1, limit: 2, digest: 'a'.repeat(64) } : null,
+        access: to === 'codex' ? ('read-only' as const) : null,
       }
       expect(OldPreview.parse(contract.EngineChangePreviewSchema.parse(preview))).toEqual(preview)
       const answer = {

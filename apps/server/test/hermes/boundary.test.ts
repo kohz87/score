@@ -29,8 +29,8 @@ const personaPattern = /\u0061keno|\u0066ern|\u006dakima|\u006darin/i
 // Hermes's own environment variables (HERMES_KANBAN_TASK, ...) but not Score's SCORE_HERMES_* settings.
 const hermesEnvPattern = /(?<!SCORE_)HERMES_[A-Z]/
 
-// Hermes's folder, but not a value named `hermes…` that is spread: `...hermesRuns`.
-const hermesFolderPattern = /(?<!\.\.)\.hermes/
+// Hermes's folder, but not a value or a field named `hermes…`: `...hermesRuns`, `note.hermesId`.
+const hermesFolderPattern = /(?<!\.\.)\.hermes(?![A-Za-z])/
 /** The command check knows Hermes's folder as a dangerous target: text of a pattern, never opened. */
 const PATTERNS = 'domain/engine/command-check/patterns-files.ts'
 
@@ -65,6 +65,7 @@ test('server modules outside the adapter contain no upstream boundary details', 
 
 test('a spread value is no folder of Hermes', () => {
   expect(boundaryViolations('[...hermesRuns.keys()]')).toEqual([])
+  expect(boundaryViolations('hidden.add(note.hermesId)')).toEqual([])
   expect(boundaryViolations("join(home, '.hermes')")).toEqual(['.hermes'])
 })
 

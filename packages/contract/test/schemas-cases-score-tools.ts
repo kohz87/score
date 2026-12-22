@@ -31,8 +31,9 @@ const create = {
 const preview = {
   from: 'score',
   to: 'codex',
-  blockers: [{ kind: 'lead', id: 'room-1', label: 'Release notes' }],
-  instructions: { text: 'Careful builder.', bytes: 16, limit: 32_768 },
+  blockers: [{ kind: 'lead', id: 'room-1', label: 'Release notes', target: 'room' }],
+  instructions: { text: 'Careful builder.', bytes: 16, limit: 32_768, digest: 'a'.repeat(64) },
+  access: 'read-only',
 }
 
 export const scoreToolCases = [
@@ -55,7 +56,10 @@ export const scoreToolCases = [
   [
     'EngineChangePreviewSchema',
     preview,
-    { ...preview, blockers: [{ kind: 'chat', id: 'room-1', label: 'Release notes' }] },
+    {
+      ...preview,
+      blockers: [{ kind: 'chat', id: 'room-1', label: 'Release notes', target: 'room' }],
+    },
   ],
   [
     'PutEngineRequestSchema',

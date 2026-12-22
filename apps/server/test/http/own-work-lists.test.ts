@@ -1,6 +1,6 @@
 import { RepeatingJobsResponseSchema } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { HERMES_READ_MS } from '../../src/engines/own-work.ts'
+import { BOARD_READ_MS } from '../../src/engines/own-work.ts'
 import { HttpError } from '../../src/errors.ts'
 import type { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { ownWorkApp, type OwnWorkApp } from './own-work-helpers.ts'
@@ -75,7 +75,7 @@ async function within<T>(read: () => Promise<T>): Promise<T> {
     const answer = read().finally(() => (done = true))
     // Turns of the loop until the read reached its limit; one limit for the whole page, however many agents.
     for (let i = 0; i < 20 && !done; i += 1) await new Promise((next) => setImmediate(next))
-    await vi.advanceTimersByTimeAsync(HERMES_READ_MS)
+    await vi.advanceTimersByTimeAsync(BOARD_READ_MS)
     return await answer
   } finally {
     vi.useRealTimers()

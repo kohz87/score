@@ -132,13 +132,13 @@ export async function bothParts<T>(
 }
 
 /** Hermes gives up on most reads itself; this holds for one that never answers. */
-export const HERMES_READ_MS = 10_000
+export const BOARD_READ_MS = 10_000
 
 async function inTime<T>(read: () => Promise<T>): Promise<T> {
   const late = Promise.withResolvers<never>()
   const timer = setTimeout(
     () => late.reject(new HttpError(502, 'hermes_unavailable', 'Hermes didn’t answer in time.')),
-    HERMES_READ_MS,
+    BOARD_READ_MS,
   )
   try {
     return await Promise.race([read(), late.promise])
