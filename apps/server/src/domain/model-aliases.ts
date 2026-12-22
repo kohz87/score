@@ -1,5 +1,5 @@
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 
 /** Shown on the alias row and in the 409: Score sends only model and provider per request. */
 export const CUSTOM_ALIAS_REASON = 'This alias uses a custom endpoint. Switch to it in Hermes.'
@@ -11,7 +11,7 @@ export const CUSTOM_ALIAS_REASON = 'This alias uses a custom endpoint. Switch to
  * reproduced per request (Hermes's Runs API resolves only model and provider), so using one is refused with a 409.
  */
 export async function resolveAlias(
-  port: Pick<HermesPort, 'readModelSettings'>,
+  port: Pick<EnginePort, 'readModelSettings'>,
   agentId: string,
   name: string,
 ): Promise<{ model: string; provider: string | null } | null> {

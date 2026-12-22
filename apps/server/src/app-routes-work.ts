@@ -2,14 +2,13 @@ import type { FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
-import type { HermesPort } from './hermes/index.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
+import type { EnginePort } from './engines/registry.ts'
 import type { BridgeDeps } from './hermes/index.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import type { TaskHolds } from './http/task-holds.ts'
 import type { BriefControl } from './http/brief-control.ts'
-import { defaultRootPolicy } from './workspace/policy.ts'
-import { resolveHermesHome } from './hermes/index.ts'
 import { createPlanStarter } from './http/plan-start.ts'
 import { registerAgentContextRoutes } from './http/agent-context.ts'
 import { registerAgentHistoryRoutes } from './http/agent-history.ts'
@@ -25,7 +24,7 @@ import { registerRepeatingRoutes } from './http/repeating.ts'
 
 export interface WorkRouteDeps {
   app: FastifyInstance
-  port: HermesPort
+  port: EnginePort
   db: ScoreDb | undefined
   ingest: Ingest | undefined
   config: Config
@@ -67,8 +66,7 @@ export function registerWorkRoutes({
       port,
       ...(clock ? { clock } : {}),
       // 3.13: a job with a check runs a command on this computer: the folder is checked and a fresh second factor asked.
-      checkPolicy: (({ home, hermesHome }: Pick<Config, 'home' | 'hermesHome'>) =>
-        defaultRootPolicy([home, resolveHermesHome(hermesHome), resolveHermesHome()]))(config),
+      checkPolicy: rootPolicyFor(config),
       hostEnrolled: () => getSecurityPassword()?.hostIssued() ?? false,
     })
     registerWorkflowRoutes(app, {

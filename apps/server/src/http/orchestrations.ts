@@ -15,7 +15,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { HttpError } from '../errors.ts'
@@ -47,7 +47,7 @@ export function registerOrchestrationRoutes(
   deps: {
     orchestrator: Orchestrator
     db: ScoreDb
-    port: Pick<HermesPort, 'listAgents'>
+    port: Pick<EnginePort, 'engines'>
     clock?: () => number
     checkPolicy?: RootPolicy
     hostEnrolled?: () => boolean
@@ -65,7 +65,7 @@ export function registerOrchestrationRoutes(
     return orchestrator.preflight(
       query.leadAgentId,
       query.allowedAgents,
-      await deps.port.listAgents(),
+      await deps.port.engines.listAgents(),
     )
   })
   app.get('/api/orchestrations/fence', async () => orchestrator.fence())
@@ -105,7 +105,7 @@ export function registerOrchestrationRoutes(
       if (!root.ok) throw new HttpError(400, 'bad_request', root.reason)
       body.helpers = { ...body.helpers, scanFolder: root.real }
     }
-    const created = await orchestrator.create(body, await deps.port.listAgents())
+    const created = await orchestrator.create(body, await deps.port.engines.listAgents())
     return reply.code(201).send(created)
   })
   app.get('/api/orchestrations/:id', async (request) =>

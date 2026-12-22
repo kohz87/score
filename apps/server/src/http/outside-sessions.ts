@@ -20,7 +20,7 @@ import {
 } from '../domain/outside-sessions.ts'
 import { roomRow } from '../domain/rooms.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 
 const RoomParams = z.object({ roomId: z.string().min(1).max(256) })
@@ -35,13 +35,13 @@ const ImportedFromSchema = z.object({
 // Hermes' databases are only read, through the adapter.
 export function registerOutsideSessionRoutes(
   app: FastifyInstance,
-  deps: { db: ScoreDb; ingest: Ingest; port: HermesPort },
+  deps: { db: ScoreDb; ingest: Ingest; port: EnginePort },
 ): void {
   const { db, ingest, port } = deps
   const guard = { preHandler: [humanGuard(app.pairing)] }
 
   async function agentIds() {
-    const agents = await port.listAgents()
+    const agents = await port.engines.listAgents()
     return agents.filter((agent) => agentAdmits(db.sqlite, agent.id)).map((agent) => agent.id)
   }
 

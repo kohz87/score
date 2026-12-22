@@ -1,3 +1,4 @@
+import { enginePort } from '../../src/engines/registry.ts'
 import { MovedRepeatingJobSchema, RepeatingJobsResponseSchema, RoomSchema } from '@score/contract'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -92,7 +93,7 @@ const runner = () =>
     orchestrator: { createWorkflowRun: () => Promise.reject(new Error('no recipes here')) },
     db,
     ingest,
-    port,
+    port: enginePort({ port, db }),
     clock: () => scheduler.now(),
   })
 

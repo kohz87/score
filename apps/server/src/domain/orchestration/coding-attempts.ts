@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { getCodingAgent } from '../../runtimes/coding/store.ts'
 import { foldCodingLaunches } from './coding-records.ts'
 import type { ExecutionJournal } from './journal.ts'
-import { engineOffDisposition, engineOffSentence } from './engine-off.ts'
+import { engineOffSentence } from '../../engines/labels.ts'
+import { engineOffDisposition } from './engine-off.ts'
 import { bumpAdmission, refuseAttempt, setStepStatus } from './ops.ts'
 import { addCause, type AttemptRow, type OrchRow } from './store.ts'
 
@@ -63,11 +63,6 @@ export interface GenerationRow {
 
 export const codingTurnId = (attemptTurnId: string, generation: number): string =>
   `${attemptTurnId}:g${generation}`
-
-/** The runtime of an agent as the coding runtime knows it; `hermes` for any agent that is not a coding agent. */
-export function runtimeOfAgent(sqlite: DatabaseSync, agentId: string): string {
-  return getCodingAgent(sqlite, agentId, true)?.runtime ?? 'hermes'
-}
 
 export function readGeneration(
   sqlite: DatabaseSync,

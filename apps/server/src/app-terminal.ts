@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
-import type { HermesPort } from './hermes/index.ts'
+import type { EnginePort } from './engines/registry.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import type { BuildAppOptions } from './app-options.ts'
 import { HttpError } from './errors.ts'
-import { isCodingAgent } from './runtimes/coding/store.ts'
+import { isCodingId } from './engines/engine-of.ts'
 import { lifecycleOf } from './domain/agent-lifecycle.ts'
 import { allowedOriginsFor } from './auth/csrf.ts'
 import { registerTerminalRoutes } from './http/terminal.ts'
@@ -15,7 +15,7 @@ export interface TerminalDeps {
   app: FastifyInstance
   config: Config
   db: ScoreDb | undefined
-  port: HermesPort
+  port: EnginePort
   coding: CodingRuntime | undefined
   securityPassword: SecurityPassword | undefined
   https: BuildAppOptions['https']
@@ -45,7 +45,7 @@ export function registerTerminal({
           hostEnrolled: () => securityPassword?.hostIssued() ?? false,
           // 3.11.0: a live session runs the agent's own CLI (Hermes or a coding CLI), fresh, as this user.
           agentRun: async (agentId) => {
-            if (db && isCodingAgent(db.sqlite, agentId)) {
+            if (db && isCodingId(db.sqlite, agentId)) {
               const command = await coding?.interactiveCommand(agentId)
               if (!command)
                 throw new HttpError(

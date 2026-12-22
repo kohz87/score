@@ -86,6 +86,12 @@ const ConfigSchema = z.object({
   journalDir: z.string().min(1).optional(),
   // The knowledge vault (SCORE_VAULT); default ~/score-vault, or a temporary folder in fake mode (start-server).
   vault: z.string().min(1).optional(),
+  // Where new agents' own workspaces are made (SCORE_WORKSPACES); it wins over the saved setting (workspace/base.ts).
+  workspaces: z
+    .string()
+    .trim()
+    .refine((value) => value.startsWith('/') || value.startsWith('~/'), 'Expected a full path')
+    .optional(),
   // Media store quota in MiB (default 512, applied by the store).
   mediaQuotaMb: z.coerce.number().int().min(1).optional(),
   // The GitHub repository whose tags the About page's update check reads (SCORE_UPDATE_REPO), `owner/name`.
@@ -135,6 +141,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     journalDir: env.SCORE_JOURNAL_DIR,
     logFile: env.SCORE_LOG_FILE || undefined,
     vault: env.SCORE_VAULT,
+    workspaces: env.SCORE_WORKSPACES || undefined,
     mediaQuotaMb: env.SCORE_MEDIA_QUOTA_MB,
     updateRepo: env.SCORE_UPDATE_REPO || undefined,
     fakeSpeed: env.SCORE_FAKE_SPEED,

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
-import type { HermesPort } from './hermes/index.ts'
+import type { EnginePort } from './engines/registry.ts'
 import type { BridgeDeps } from './hermes/index.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
@@ -25,7 +25,7 @@ import type { Orchestrator } from './domain/orchestration/executor.ts'
 
 export interface CollaborationRouteDeps {
   app: FastifyInstance
-  port: HermesPort
+  port: EnginePort
   db: ScoreDb | undefined
   ingest: Ingest | undefined
   config: Config

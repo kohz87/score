@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 
 const ParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 const RowSchema = z.object({
@@ -17,7 +17,7 @@ const RowSchema = z.object({
 // from Hermes's model options when they carry one; otherwise the meter shows only what was used.
 export function registerAgentContextRoutes(
   app: FastifyInstance,
-  deps: { port: HermesPort; db: ScoreDb },
+  deps: { port: EnginePort; db: ScoreDb },
 ): void {
   app.get('/api/agents/:agentId/context', async (request): Promise<AgentContext> => {
     const { agentId } = ParamsSchema.parse(request.params)
@@ -27,11 +27,11 @@ export function registerAgentContextRoutes(
 
 /** The totals of the agent's latest run with usage (404 for an unknown agent); the meter's fallback too. */
 export async function readAgentContext(
-  deps: { port: HermesPort; db: ScoreDb },
+  deps: { port: EnginePort; db: ScoreDb },
   agentId: string,
 ): Promise<AgentContext> {
   const { port, db } = deps
-  const agents = z.array(AgentSummarySchema).parse(await port.listAgents())
+  const agents = z.array(AgentSummarySchema).parse(await port.engines.listAgents())
   const agent = agents.find((item) => item.id === agentId)
   if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
   const row = RowSchema.nullish().parse(

@@ -791,6 +791,12 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/stop-outcome.ts` — what a Stop request found.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
+- `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
+- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides.
+- `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
+- `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
+- `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
+- `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, lead commands, human decisions, journal, fences and checks.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, helper and vote machinery, state transitions, journal, fences and checks.
 - `apps/server/src/domain/triggers/` — webhook triggers, signatures, queue and report-back.
@@ -837,6 +843,7 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
+- `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard and agents stored for engines Score no longer runs.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -860,11 +867,14 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-mutations.ts` — write, upload, create, move and remove operations.
 - `apps/server/src/workspace/workspace-reader.ts` — workspace listing and file reads.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
+- `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default.
+- `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
+- `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
-- `apps/server/src/app-route-port.ts` — the route-visible Hermes port with the agent directory and coding agents.
+- `apps/server/src/app-route-port.ts` — the port the routes get: guarded, with the agent directory and the engines.
 - `apps/server/src/app-bridge.ts` — the loopback bridge and MCP Fastify app.
 - `apps/server/src/app-routes-data.ts` — task, agent, profile, workspace, knowledge, MCP, settings and theme routes.
 - `apps/server/src/app-routes-collaboration.ts` — rooms, triggers, workspace, conversation and pause-hold route setup.
@@ -892,6 +902,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-supervisor-helpers.ts` — shared supervisor harness lifecycle, run driver and receipt reader for the coding supervisor tests.
 - `apps/server/test/themes/store-swap-helpers.ts` — shared temporary store, database hooks and fault-injection helpers for the store swap tests.
 - `apps/server/src/config.ts` — environment configuration.
+- `apps/server/src/domain/approval-notifier.ts` — wakes the bridge's long-polls when a decision is ready.
 - `apps/server/src/db/index.ts` — database open and migration surface.
 - `apps/server/test/themes/routes-helpers.ts` — shared Fastify app setup and request helpers for the theme route tests.
 - `apps/server/src/themes/store.ts` — public theme store facade for built-in, imported and custom packages.
@@ -1222,6 +1233,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/codex-helpers.ts` — Codex retry-notice and agent-message detection helpers.
 - `apps/server/src/runtimes/coding/codex-parser.ts` — Codex JSONL parser, loss handling and command, file and search events.
 - `apps/server/src/runtimes/coding/codex-driver.ts` — Codex driver configuration, arguments, help checks and worker policy.
+- `apps/server/src/runtimes/coding/opencode.ts` — names OpenCode for agents stored with it; it has no program.
 - `apps/server/src/runtimes/coding/units.ts` — coding unit lifecycle.
 - `apps/server/src/runtimes/coding/supervisor.mjs` — in-unit supervisor entry point, wire protocol and re-export facade.
 - `apps/server/src/runtimes/coding/supervisor-child.mjs` — child-exit waiting and process-group signals.
@@ -1345,7 +1357,8 @@ likely to be the entry point for a change.
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.
-- `packages/contract/src/run-kinds.ts` — a run's runtime and cost kind.
+- `packages/contract/src/run-kinds.ts` — the known runtimes, the offered engines and a run's cost kind.
+- `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
@@ -1442,7 +1455,8 @@ likely to be the entry point for a change.
 - `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc; on 12+ cores the server tests get 6 workers and web 3), serial otherwise. Tested by `check.test.mjs`.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
-- `scripts/engine-boundary.mjs` — `runtimes/` takes from `hermes/` only the types its shrinking allowlist names, `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/engine-boundary.mjs` — `runtimes/` takes nothing from `hermes/` (its allowlist is empty), `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/engine-comparisons.test.mjs` — every place that names an engine, looks up a coding agent or holds the Hermes port type, with its reason; the lists only shrink.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.

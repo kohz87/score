@@ -1,5 +1,11 @@
 import { execFile } from 'node:child_process'
-import type { CliState, CodingPermission, CodingRuntime, CodingRuntimeInfo } from '@score/contract'
+import {
+  OfferedCodingRuntimeSchema,
+  type CliState,
+  type CodingPermission,
+  type CodingRuntime,
+  type CodingRuntimeInfo,
+} from '@score/contract'
 import { DRIVERS, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
@@ -27,7 +33,7 @@ export interface CliLocatorOptions {
 }
 
 /** What a real server offers (RT.E1): set once, by `locatorForMode`. No environment variable widens it. */
-export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = ['codex']
+export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = OfferedCodingRuntimeSchema.options
 
 export interface DetectedCli {
   state: CliState
@@ -48,7 +54,7 @@ export class CliLocator {
 
   /** False for a runtime that is turned off (RT.E1): nothing below gives out or runs its program. */
   offers(driver: CodingDriver): boolean {
-    return this.options.offered?.includes(driver.runtime) ?? true
+    return driver.supported && (this.options.offered?.includes(driver.runtime) ?? true)
   }
 
   /**
@@ -146,12 +152,6 @@ export class CliLocator {
   private read(driver: CodingDriver): Promise<DetectedCli> {
     if (!this.offers(driver))
       return Promise.resolve({ state: 'not_supported', version: null, message: turnedOff(driver) })
-    if (!driver.supported)
-      return Promise.resolve({
-        state: 'not_supported',
-        version: null,
-        message: `${driver.label} is not supported by this version of Score yet.`,
-      })
     if (this.options.disabled)
       return Promise.resolve({
         state: 'not_installed',

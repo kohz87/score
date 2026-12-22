@@ -3,6 +3,8 @@ import {
   AgentPreviewSchema,
   type AgentPreviewRequest,
 } from '@score/contract'
+import { isCodingId } from '../engines/engine-of.ts'
+import { HttpError } from '../errors.ts'
 import { ProfileInventorySchema } from '../hermes/index.ts'
 import { lifecycleOf } from './agent-lifecycle.ts'
 import type { ProfileOperationsRuntime } from './profiles-runtime.ts'
@@ -13,6 +15,9 @@ export const previewMethods = {
   async preview(this: ProfileOperationsRuntime, raw: AgentPreviewRequest) {
     const request = AgentPreviewRequestSchema.parse(raw)
     const name = request.kind === 'create' ? request.id : request.agentId
+    // Agent ids are shared by all engines, and a removed coding agent keeps its id: its history is stored under it.
+    if (request.kind === 'create' && isCodingId(this.db.sqlite, name))
+      throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
     const inventory = ProfileInventorySchema.parse(
       await this.port.profileInventory(
         name,

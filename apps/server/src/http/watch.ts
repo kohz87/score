@@ -13,7 +13,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { isLive, readWatch } from '../domain/watch-frames.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { sessionKey } from './session.ts'
@@ -63,11 +63,11 @@ function overview(sqlite: DatabaseSync, agentIds: string[]): WatchOverviewItem[]
 // Watch is an event replay (D6): read-only views over the redacted frames stored by the bridge ingest.
 export function registerWatchRoutes(
   app: FastifyInstance,
-  deps: { port: HermesPort; db: ScoreDb; ingest: Ingest },
+  deps: { port: EnginePort; db: ScoreDb; ingest: Ingest },
 ): void {
   const { port, db, ingest } = deps
   async function agentIds(): Promise<string[]> {
-    const details = z.array(AgentDetailSchema).parse(await port.listAgentDetails())
+    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
     await reconcileAgents(ingest, details)
     return details.map((agent) => agent.id)
   }

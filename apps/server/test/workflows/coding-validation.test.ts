@@ -8,7 +8,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { withCodingAgents } from '../../src/runtimes/coding/port.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import { stubFacts, stubRuntime } from './coding-stubs.ts'
 import { agent, definition, edge, end, gate, save, wfHarness, type Harness } from './wf-harness.ts'
 
@@ -26,7 +26,7 @@ async function boot(units = true): Promise<void> {
     logger: false,
     db: h.db,
     ingest: h.ingest,
-    port: withCodingAgents(h.port, stubRuntime()),
+    port: enginePort({ port: h.port, db: h.db, coding: stubRuntime() }),
     clock: () => h.scheduler.now(),
     orchestrator: h.orch,
   })

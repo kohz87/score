@@ -6,7 +6,7 @@ import { emitBriefChange, linkTasks, readBriefRow } from '../domain/briefs.ts'
 import { orderedPlanSteps } from '../domain/plan.ts'
 import { messageFromRow, storeMessage } from '../domain/rooms.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { withKeyedLock } from '../keyed-lock.ts'
 import { redact } from '../redact.ts'
@@ -39,7 +39,7 @@ const lockKey = (messageId: string) => `plan-start:${messageId}`
  * the Hermes writes idempotent, so resuming after a crash never creates a step twice.
  */
 export function createPlanStarter(deps: {
-  port: HermesPort
+  port: EnginePort
   db: ScoreDb
   ingest: Ingest
 }): PlanStarter {

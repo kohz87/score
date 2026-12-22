@@ -1,3 +1,4 @@
+import { CODING_RUNTIMES_SQL } from '../engines/engine-of.ts'
 import type { CostKind, Runtime } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -30,7 +31,7 @@ export function codingSpendInWindow(sqlite: DatabaseSync, from: number, to: numb
       sqlite
         .prepare(
           `SELECT profile, runtime, count(*) AS runs, count(cost_usd) AS priced, sum(cost_usd) AS cost
-           FROM runs WHERE runtime != 'hermes' AND started_at >= ? AND started_at <= ?
+           FROM runs WHERE runtime IN ${CODING_RUNTIMES_SQL} AND started_at >= ? AND started_at <= ?
            GROUP BY profile, runtime`,
         )
         .all(new Date(from).toISOString(), new Date(to).toISOString()),

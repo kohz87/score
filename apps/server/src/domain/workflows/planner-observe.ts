@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { WORKFLOW_LIMITS } from '@score/contract'
 import { engineOffReason } from '../orchestration/engine-off.ts'
 import { addCodingStored, refuseAttempt, setStepStatus, utf8Bytes } from '../orchestration/ops.ts'
@@ -22,7 +23,7 @@ export const lastAttemptOf = (p: Pass, stepId: string): AttemptRow | undefined =
 
 function onAgentSuccess(p: Pass, node: WfNodeRow, step: StepRow): void {
   const attempt = lastAttemptOf(p, step.id)
-  const coding = attempt !== undefined && attempt.runtime !== 'hermes'
+  const coding = attempt !== undefined && isCodingRuntime(attempt.runtime)
   // A coding attempt's facts are the current dispatch generation's (7.7c §3).
   const stored = attempt
     ? readResult(p.ctx.sqlite, attempt.id, coding ? attempt.dispatch_generation : undefined)
@@ -78,7 +79,7 @@ export function onAgentFailure(p: Pass, node: WfNodeRow, reason: string, retryab
  */
 function unresolvedWithdrawn(p: Pass, node: WfNodeRow, step: StepRow, reason: string): void {
   const attempt = lastAttemptOf(p, step.id)
-  const coding = attempt !== undefined && attempt.runtime !== 'hermes'
+  const coding = attempt !== undefined && isCodingRuntime(attempt.runtime)
   setState(p, node.node_id, 'unresolved', {
     reason,
     ...(coding ? { attempts_used: Math.max(0, node.attempts_used - 1) } : {}),

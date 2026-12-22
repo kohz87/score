@@ -13,10 +13,10 @@ import { isMember } from '../domain/chat-efforts.ts'
 import { chatModelsOfAgent, chatModelsOfRoom, setChatModel } from '../domain/chat-models.ts'
 import { resolveAlias } from '../domain/model-aliases.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import { isCodingId } from '../engines/engine-of.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
-import { turnedOffFor } from '../runtimes/coding/port.ts'
 
 const RoomParams = z.object({ roomId: z.string().min(1).max(256) })
 const MemberParams = RoomParams.extend({ agentId: z.string().min(1).max(256) })
@@ -28,7 +28,7 @@ export function registerChatModelRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: Pick<HermesPort, 'listAgents' | 'readModelSettings' | 'listModels'>
+    port: Pick<EnginePort, 'engines' | 'readModelSettings' | 'listModels'>
     mutation: { preHandler: preHandlerHookHandler[]; onSend: onSendHookHandler }
   },
 ): void {
@@ -48,7 +48,7 @@ export function registerChatModelRoutes(
     // Going back to its own is always allowed, so a member taken out can still be cleared.
     if (body.model !== null && !db.read((sqlite) => isMember(sqlite, roomId, agentId)))
       throw new HttpError(400, 'bad_request', `${agentId} isn’t in this chat.`)
-    const off = body.model === null ? null : turnedOffFor(port, agentId)
+    const off = body.model === null ? null : port.engines.offReason(agentId)
     if (off) throw new HttpError(422, 'unsupported', off)
     const picked =
       body.model === null ? null : await choose(agentId, body.model, body.provider ?? null)
@@ -94,11 +94,9 @@ export function registerChatModelRoutes(
     name: string,
     provider: string | null,
   ): Promise<{ model: string; provider: string | null; label: string }> {
-    const coding = db.read((sqlite) =>
-      sqlite.prepare('SELECT 1 FROM coding_agents WHERE id = ?').get(agentId),
-    )
-    if (coding) return { model: name, provider: null, label: name }
-    if (!(await port.listAgents()).some((agent) => agent.id === agentId))
+    if (db.read((sqlite) => isCodingId(sqlite, agentId)))
+      return { model: name, provider: null, label: name }
+    if (!(await port.engines.listAgents()).some((agent) => agent.id === agentId))
       throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     const alias = provider ? null : await resolveAlias(port, agentId, name)
     const label = alias ? name.trim().toLowerCase() : name

@@ -35,7 +35,7 @@ import {
   readVersion,
   setWorkflowArchived,
 } from '../domain/workflows/definitions.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -57,7 +57,7 @@ export function registerWorkflowRoutes(
     orchestrator: Orchestrator
     db: ScoreDb
     ingest?: Ingest
-    port: Pick<HermesPort, 'listAgents'>
+    port: Pick<EnginePort, 'engines'>
     clock?: () => number
   },
 ): void {
@@ -74,7 +74,7 @@ export function registerWorkflowRoutes(
   // One runtime validation for Validate, save, new versions and start (7.7c §1): the graph rules and the team and host
   // rules for coding agents.
   const validated = async (definition: WorkflowDefinition) =>
-    orchestrator.validateWorkflow(definition, await deps.port.listAgents())
+    orchestrator.validateWorkflow(definition, await deps.port.engines.listAgents())
   const requireRunnable = async (definition: WorkflowDefinition): Promise<void> => {
     const result = await validated(definition)
     if (!result.ok)
@@ -139,7 +139,7 @@ export function registerWorkflowRoutes(
   app.post('/api/workflows/:id/versions/:version/export', async (request) => {
     const { id, version } = VersionParams.parse(request.params)
     const body = WorkflowExportRequestSchema.parse(request.body ?? {})
-    const agents = new Map((await deps.port.listAgents()).map((agent) => [agent.id, agent]))
+    const agents = new Map((await deps.port.engines.listAgents()).map((agent) => [agent.id, agent]))
     return exportVersion(
       db.read((sqlite) => readVersion(sqlite, id, version)),
       (agentId) => ({
@@ -156,13 +156,13 @@ export function registerWorkflowRoutes(
     return orchestrator.workflowPreflight(
       query.workflowId,
       query.version,
-      await deps.port.listAgents(),
+      await deps.port.engines.listAgents(),
     )
   })
   app.get('/api/workflow-runs', async () => orchestrator.workflowRuns())
   app.post('/api/workflow-runs', mutation, async (request, reply) => {
     const body = WorkflowRunCreateSchema.parse(request.body)
-    const created = await orchestrator.createWorkflowRun(body, await deps.port.listAgents())
+    const created = await orchestrator.createWorkflowRun(body, await deps.port.engines.listAgents())
     return reply.code(201).send(created)
   })
   app.get('/api/workflow-runs/:id', async (request) =>

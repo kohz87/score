@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AttemptRow } from './store.ts'
 
@@ -17,7 +18,7 @@ export const isEvidence = (run: RunFacts): boolean =>
 
 /** A step attempt given to a coding worker (its launches are supervised units, its result is the eligible reply). */
 export const isCodingStep = (attempt: Pick<AttemptRow, 'kind' | 'runtime'>): boolean =>
-  attempt.kind === 'step' && attempt.runtime !== 'hermes'
+  attempt.kind === 'step' && isCodingRuntime(attempt.runtime)
 
 /** The launch of the attempt's current generation has end proof in the database projection (a cheap read). */
 export function codingProofIn(sqlite: DatabaseSync, attempt: AttemptRow): boolean {

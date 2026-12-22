@@ -5,7 +5,7 @@ import { AnswerQuestionRequestSchema, type AgentQuestion } from '@score/contract
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -30,7 +30,7 @@ export function registerQuestionRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: HermesPort
+    port: EnginePort
     onError: (error: unknown) => void
     clock?: () => number
   },
@@ -64,7 +64,7 @@ export function registerQuestionRoutes(
       const body = AnswerQuestionRequestSchema.safeParse(request.body)
       if (!body.success) throw new HttpError(400, 'bad_request', 'That isn’t a valid answer.')
       let started:
-        { result: AgentQuestion; target: Parameters<HermesPort['answerQuestion']>[0] } | undefined
+        { result: AgentQuestion; target: Parameters<EnginePort['answerQuestion']>[0] } | undefined
       await ingest.submit({
         source: 'questions',
         identity: randomUUID(),
@@ -85,8 +85,8 @@ export function registerQuestionRoutes(
       })
       const { result, target } = started!
       // Delivered after the reply: the outcome arrives as `question.updated`.
-      void port
-        .answerQuestion(target)
+      void Promise.resolve()
+        .then(() => port.engines.engineOfRun(target.runId, target.agentId).answerQuestion(target))
         .then(
           (outcome) => (outcome === 'applied' ? ('resolved' as const) : ('gone' as const)),
           (error: unknown) => {

@@ -9,7 +9,7 @@ import { COMMANDS } from '../domain/parse.ts'
 import { refreshRooms, staleRoomIds } from '../domain/rooms.ts'
 import { RoutingDispatcher } from '../domain/routing-dispatch.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import type { KnowledgeVault } from '../knowledge/vault.ts'
 import type { MediaStore } from '../media/store.ts'
@@ -31,7 +31,7 @@ import { registerVersionRoutes } from './rooms/version-routes.ts'
 
 export function registerRoomRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   db: ScoreDb,
   ingest: Ingest,
   clock = Date.now,
@@ -82,7 +82,7 @@ export function registerRoomRoutes(
   const agents = async () =>
     z
       .array(AgentSummarySchema)
-      .parse(await port.listAgents())
+      .parse(await port.engines.listAgents())
       .filter((agent) => agentAdmits(db.sqlite, agent.id))
   async function validateAgents(ids: string[]) {
     const known = new Set((await agents()).map((agent) => agent.id))

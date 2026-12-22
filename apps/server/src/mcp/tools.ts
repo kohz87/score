@@ -24,7 +24,7 @@ import { rewindingRooms } from '../domain/room-rewinding.ts'
 import { projectedTasks, taskSummary } from '../domain/tasks.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import type { KnowledgeAgentApi } from '../knowledge/agent-api.ts'
 import { redact, redactValue } from '../redact.ts'
@@ -34,7 +34,7 @@ export interface McpToolDeps {
   db: ScoreDb
   access: McpAccessStore
   ingest: Pick<Ingest, 'submit'>
-  port: Pick<HermesPort, 'taskAction'>
+  port: Pick<EnginePort, 'taskAction'>
   knowledge?: KnowledgeAgentApi
   /** The orchestration executor (PLAN 7.5a); without it the `orch.*` tools are not offered. */
   orchestrator?: Pick<Orchestrator, 'handleTool'>

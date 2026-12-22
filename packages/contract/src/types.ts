@@ -1,4 +1,4 @@
-import { CostKindSchema, RuntimeSchema } from './run-kinds.ts'
+import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
 import { z } from 'zod'
 import { RoutineSummarySchema } from './routines.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
@@ -68,6 +68,8 @@ export const AgentSummarySchema = z.object({
   activity: z.string().nullable(),
   model: z.object({ id: z.string().min(1), label: z.string() }).nullable(),
   served: z.boolean(),
+  /** Who runs its new turns; null = a removed engine. The server always sets it; absent only in rows stored before RT.R1b. */
+  engine: EngineSchema.nullable().optional(),
   /** Absent = a Hermes profile. Coding agents (PLAN 7.2) carry their CLI here. */
   runtime: RuntimeSchema.optional(),
   /** Coding agents: one line for the agent card, e.g. "Claude Code · uses your Claude plan quota". */

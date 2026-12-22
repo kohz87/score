@@ -78,10 +78,11 @@ const NAMED = {
   'domain/orchestration/views.ts': [3, 'the codex runtime id, in types and a comparison'],
   'domain/orchestration/supported-agents.ts': [1, 'the codex runtime id: who may take steps'],
   'domain/workflows/views-summary.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'engines/coding-engine.ts': [1, 'the codex engine’s name'],
+  'engines/registry.ts': [1, 'the codex engine’s name'],
   'runtimes/coding/antigravity.ts': [1, 'the Antigravity driver declares its program'],
   'runtimes/coding/claude-driver.ts': [1, 'the Claude Code driver declares its program'],
   'runtimes/coding/codex-driver.ts': [2, 'the Codex driver: its id and its program'],
-  'runtimes/coding/cli.ts': [1, 'the offered runtimes'],
   'runtimes/coding/native-exec.ts': [5, 'finds the native Codex binary behind its launcher'],
   'runtimes/coding/service-views.ts': [2, 'the codex runtime id'],
 }

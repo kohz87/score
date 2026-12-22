@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import {
   type AgentSummary,
   ORCH_ACKNOWLEDGEMENT_TEXT,
@@ -41,19 +42,20 @@ export const preflightMethods = {
     // F2 #2: the quota check reserves unsent coding inventory for the concurrency the request asks for.
     maxConcurrentSteps: number = ORCH_DEFAULTS.maxConcurrentSteps,
   ): Promise<{ preflight: Preflight; reports: Map<string, WorkerReport> }> {
-    const { port, access } = this.options
+    const { port } = this
+    const { access } = this.options
     const fake = port.mode === 'fake'
     const checks: PreflightCheck[] = []
     const add = (id: PreflightCheck['id'], status: PreflightCheck['status'], message: string) =>
       checks.push({ id, status, message })
-    const team = agents ?? (await port.listAgents())
+    const team = agents ?? (await port.engines.listAgents())
     assertOrchestrationWorkers(leadAgentId, allowedAgents, team, this.options.codingFacts)
     const known = new Map(team.map((agent) => [agent.id, agent]))
     // Each coding worker: can it take a step now, and what policy would the person approve (7.7b §3).
     const reports = new Map<string, WorkerReport>()
     for (const id of new Set(allowedAgents)) {
       const runtime = known.get(id)?.runtime
-      if (runtime && runtime !== 'hermes' && this.options.codingFacts)
+      if (isCodingRuntime(runtime) && this.options.codingFacts)
         reports.set(id, await this.options.codingFacts.report(id))
     }
     const ready = (id: string): string | undefined => {

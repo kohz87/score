@@ -25,7 +25,8 @@ import { requestIdempotency } from './idempotency.ts'
 import { humanGuard } from '../auth/human.ts'
 import { HttpError } from '../errors.ts'
 import { assertAgentAdmits } from '../domain/agent-lifecycle.ts'
-import { TaskActionRequestSchema, matchesTask, type HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
+import { TaskActionRequestSchema, matchesTask } from '../hermes/index.ts'
 
 const BodySchema = z.object({
   action: z.string().min(1).max(64),
@@ -37,7 +38,7 @@ const BodySchema = z.object({
 })
 export function registerTaskRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   ingest?: Pick<Ingest, 'submit'>,
   db?: ScoreDb,
   clock = Date.now,
@@ -72,7 +73,9 @@ export function registerTaskRoutes(
       ...(query.needsYou ? { needsYou: query.needsYou === 'true' } : {}),
       ...(query.column ? { column: query.column } : {}),
     }
-    const tasks = await port.listTasks(filter)
+    // Only Hermes agents take tasks: asking for another engine's agent is an empty list, not a question for Hermes.
+    const foreign = query.agent !== undefined && port.engines.engineOf(query.agent) !== 'hermes'
+    const tasks = foreign ? [] : await port.listTasks(filter)
     const read = db
       ? snapshot(db, (sqlite) =>
           projectedTasks(sqlite, clock())

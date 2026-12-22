@@ -13,7 +13,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { assertRoomFree } from '../domain/orchestration/ownership.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from '../domain/room-rewinding.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { headSeq } from '../hub/snapshot.ts'
 import type { KnowledgeVault } from '../knowledge/vault.ts'
@@ -35,7 +35,7 @@ const CACHE_MS = 30_000
 export function registerSessionCompactionRoutes(
   app: FastifyInstance,
   deps: {
-    port: HermesPort
+    port: EnginePort
     db: ScoreDb
     ingest: Ingest
     mutation: { preHandler: preHandlerHookHandler[]; onSend: onSendHookHandler }
@@ -80,7 +80,7 @@ export function registerSessionCompactionRoutes(
   }
 
   async function resolve(agentId: string, sessionId: string) {
-    const agents = z.array(AgentSummarySchema).parse(await port.listAgents())
+    const agents = z.array(AgentSummarySchema).parse(await port.engines.listAgents())
     const agent = agents.find((item) => item.id === agentId)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     // `score-<roomId>-<agentId>` names the room's session of that agent; in an imported room that continues a Hermes
@@ -112,7 +112,7 @@ export function registerSessionCompactionRoutes(
 
   app.get('/api/agents/:agentId/sessions/:sessionId/context', async (request) => {
     const { agentId, sessionId } = ParamsSchema.parse(request.params)
-    const { agent, roomId, hermesSession } = await resolve(agentId, sessionId)
+    const { roomId, hermesSession } = await resolve(agentId, sessionId)
     // Re-read after every finished turn of this agent in this room and after a compaction.
     const stamp = db.read((sqlite) => {
       const row = sqlite
@@ -128,9 +128,10 @@ export function registerSessionCompactionRoutes(
     if (cached && cached.stamp === stamp && clock() - cached.at < CACHE_MS)
       return { asOfSeq, ...cached.value }
     const totals = await readAgentContext({ port, db }, agentId)
-    let reading = null
-    if (agent.runtime === undefined && port.sessionContext)
-      reading = await port.sessionContext({ agentId, sessionId: hermesSession }).catch(() => null)
+    const reading = await port.engines
+      .engineOfRun(null, agentId)
+      .sessionContext({ agentId, sessionId: hermesSession })
+      .catch(() => null)
     const at = new Date(clock()).toISOString()
     const value = SessionContextSchema.parse(
       reading
@@ -163,7 +164,8 @@ export function registerSessionCompactionRoutes(
     const { agentId, sessionId } = ParamsSchema.parse(request.params)
     const body = CompactRequestSchema.parse(request.body ?? {})
     const { agent, roomId, hermesSession } = await resolve(agentId, sessionId)
-    if (agent.runtime !== undefined || !port.compactSession)
+    const compact = port.engines.engineOfRun(null, agentId).compactSession
+    if (!compact)
       throw new HttpError(409, 'unsupported', 'Score can’t compact this agent’s context.')
     db.read((sqlite) => assertRoomFree(sqlite, roomId, 'session.compact'))
     if (inflight.has(sessionId))
@@ -174,7 +176,6 @@ export function registerSessionCompactionRoutes(
     const key = compactingKey(roomId, agentId)
     inflight.set(sessionId, commandId)
     compactingSessions.add(key)
-    const compact = port.compactSession.bind(port)
     void (async () => {
       let event: SessionCompacted
       const base = {

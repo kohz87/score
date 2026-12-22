@@ -15,7 +15,7 @@ import type { McpAccessStore } from '../mcp/access.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { gatewayRestartBlocker } from '../domain/gateway-restart.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 
 const ParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 
@@ -26,7 +26,7 @@ export function registerMcpAccessRoutes(
     access: McpAccessStore
     bridgePort: number | undefined
     db: ScoreDb
-    port: Pick<HermesPort, 'restartGateway'>
+    port: Pick<EnginePort, 'restartGateway'>
   },
 ): void {
   const { access, bridgePort, db, port } = deps

@@ -13,7 +13,7 @@ import { buildRoomExport, roomExportMarkdown } from '../domain/room-export.ts'
 import { createProject } from '../domain/room-projects.ts'
 import { searchMessages } from '../domain/room-search.ts'
 import { roomRow } from '../domain/rooms.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 
 const SearchQuerySchema = z
@@ -31,7 +31,7 @@ const RoomParams = z.object({ roomId: z.string().min(1).max(256) })
 // Chat conversations beyond the thread itself (PLAN 5.26): projects, message search, export.
 export function registerConversationRoutes(
   app: FastifyInstance,
-  deps: { db: ScoreDb; ingest: Ingest; port: HermesPort; clock?: () => number },
+  deps: { db: ScoreDb; ingest: Ingest; port: EnginePort; clock?: () => number },
 ): void {
   const { db, ingest, port } = deps
   const clock = deps.clock ?? Date.now
@@ -57,7 +57,7 @@ export function registerConversationRoutes(
   })
 
   async function exported(roomId: string) {
-    const agents = await port.listAgents().catch(() => [])
+    const agents = await port.engines.listAgents().catch(() => [])
     const names = new Map(agents.map((agent) => [agent.id, agent.name]))
     return db.read((sqlite) =>
       buildRoomExport(sqlite, roomId, names, new Date(clock()).toISOString()),

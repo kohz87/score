@@ -1,3 +1,4 @@
+import { isCodingId } from '../../engines/engine-of.ts'
 import { ORCH_CAPACITY, type WaitingFor } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { agentAdmits, agentPausedAt } from '../agent-lifecycle.ts'
@@ -5,7 +6,6 @@ import { engineOffReason } from '../orchestration/engine-off.ts'
 import { budgetView, canReserve, unknownCostBlocks } from '../orchestration/budget.ts'
 import { isFenced } from '../orchestration/fence.ts'
 import { activeStepCounts, codingUnsentSlots } from '../orchestration/ops.ts'
-import { runtimeOfAgent } from '../orchestration/coding-attempts.ts'
 import { holdsOf } from '../orchestration/quota-guard.ts'
 import {
   isTerminalStatus,
@@ -76,7 +76,7 @@ export function waitingFor(
       return 'agent_capacity'
     // Admission parks a coding step while the run's room for unsent coding inputs is used up (executor.ts, same rule).
     if (
-      runtimeOfAgent(sqlite, step.agent_id) !== 'hermes' &&
+      isCodingId(sqlite, step.agent_id) &&
       (unsentCoding >= codingUnsentSlots(o.max_steps, o.max_concurrent_steps) ||
         o.coding_stored_bytes + Buffer.byteLength(step.instruction) > o.coding_reserve_bytes)
     )

@@ -60,12 +60,14 @@ const PLAN_LABELS: Record<CodingRuntime, string> = {
   'claude-code': 'Claude plan',
   codex: 'ChatGPT plan',
   antigravity: 'Antigravity',
+  opencode: 'OpenCode',
 }
 
 const LOGIN_LABELS: Record<CodingRuntime, string> = {
   'claude-code': 'Claude',
   codex: 'ChatGPT',
   antigravity: 'Antigravity',
+  opencode: 'OpenCode',
 }
 
 export const planLabel = (runtime: CodingRuntime): string => PLAN_LABELS[runtime]

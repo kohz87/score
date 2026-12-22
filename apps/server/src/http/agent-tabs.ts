@@ -17,6 +17,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { readAgentStyle, storeAgent } from '../domain/agents.ts'
 import { resolveAlias } from '../domain/model-aliases.ts'
 import { HttpError } from '../errors.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import {
   AddMemorySchema,
   HubQuerySchema,
@@ -28,7 +29,6 @@ import {
   SetModelSchema,
   SkillNameSchema,
   ToolIdSchema,
-  type HermesPort,
 } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -39,7 +39,7 @@ const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
 // agent's projection is refreshed from the same readers and announced as `agent.updated`.
 export function registerAgentTabRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   ingest?: Ingest,
   db?: ScoreDb,
   clock = Date.now,
@@ -54,7 +54,7 @@ export function registerAgentTabRoutes(
       throw new HttpError(503, 'hermes_unavailable', 'Couldn’t read the agent data. Try again.')
     const detail = z
       .array(AgentDetailSchema)
-      .parse(await port.listAgentDetails())
+      .parse(await port.engines.listAgentDetails())
       .find((agent) => agent.id === agentId)
     if (!detail) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     let stored = detail

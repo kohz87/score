@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { type DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../../errors.ts'
 import { isNotDispatched } from '../engine/dispatch-marks.ts'
@@ -179,7 +180,7 @@ export const releaseMethods = {
       return no('deadline_changed')
     // A coding worker: the prepared invocation is the stored policy's, every external identity is read once more (inside
     // the critical section, immediately before `releasing`), and the run's coding step limit still has room (7.7b §3, §8).
-    if (attempt.kind === 'step' && attempt.runtime !== 'hermes') {
+    if (attempt.kind === 'step' && isCodingRuntime(attempt.runtime)) {
       const stored = readWorkerPolicy(sqlite, o.id, attempt.agent_id)
       if (!stored || subject.policyId !== stored.policyId) return no('agent_changed')
       // A stored policy with a permission workers may never have (a damaged or hand-edited row) never launches.

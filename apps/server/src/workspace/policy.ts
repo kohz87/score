@@ -105,9 +105,17 @@ export interface RootPolicy {
   home: string
   /** Folders that may never be a root or contain one (the agent runtime's home, Score's own home, ~/.ssh …). */
   forbidden: string[]
+  /**
+   * The same rule for the coding programs' own folders and the execution journal (RT.R1b). Kept apart from `forbidden`
+   * because that list is part of what a person approved for a worker: a longer one would hold every job under way.
+   */
+  alsoForbidden?: string[]
 }
 
-export function defaultRootPolicy(extraForbidden: Array<string | undefined> = []): RootPolicy {
+export function defaultRootPolicy(
+  extraForbidden: Array<string | undefined> = [],
+  journal?: string,
+): RootPolicy {
   const home = homedir()
   return {
     home,
@@ -115,6 +123,10 @@ export function defaultRootPolicy(extraForbidden: Array<string | undefined> = []
       path.join(home, '.score'),
       path.join(home, '.ssh'),
       ...extraForbidden.filter((item): item is string => Boolean(item)),
+    ],
+    alsoForbidden: [
+      ...['.codex', '.claude', '.gemini'].map((name) => path.join(home, name)),
+      ...(journal ? [journal] : []),
     ],
   }
 }
@@ -134,9 +146,9 @@ async function realOrSelf(target: string): Promise<string> {
 }
 
 /** Every forbidden folder in both lexical and resolved form. */
-async function forbiddenForms(policy: RootPolicy): Promise<string[]> {
+export async function forbiddenForms(policy: RootPolicy): Promise<string[]> {
   const forms = new Set<string>()
-  for (const folder of policy.forbidden) {
+  for (const folder of [...policy.forbidden, ...(policy.alsoForbidden ?? [])]) {
     forms.add(path.resolve(folder))
     forms.add(await realOrSelf(path.resolve(folder)))
   }
@@ -172,28 +184,44 @@ export async function checkRoot(candidate: string, policy: RootPolicy): Promise<
   } catch {
     return { ok: false, reason: 'That folder doesn’t exist on this machine.' }
   }
+  const reason = await refusalOf(new Set([lexical, real]), policy)
+  return reason === null ? { ok: true, real } : { ok: false, reason }
+}
+
+/**
+ * `checkRoot` for a folder that need not exist yet: the nearest folder above it that does is resolved, so nothing is made
+ * under a forbidden folder before the rules have spoken. Says nothing about its owner.
+ */
+export async function checkFutureRoot(
+  candidate: string,
+  policy: RootPolicy,
+): Promise<string | null> {
+  const lexical = path.resolve(candidate)
+  let above = lexical
+  for (;;) {
+    const real = await fs.realpath(above).catch(() => null)
+    if (real !== null)
+      return refusalOf(new Set([lexical, path.join(real, path.relative(above, lexical))]), policy)
+    if (path.dirname(above) === above) return refusalOf(new Set([lexical]), policy)
+    above = path.dirname(above)
+  }
+}
+
+/** Why none of these forms of one folder may be a root, or null. */
+async function refusalOf(forms: ReadonlySet<string>, policy: RootPolicy): Promise<string | null> {
   const home = await realOrSelf(path.resolve(policy.home))
-  for (const form of new Set([lexical, real])) {
+  const blockedFolders = await forbiddenForms(policy)
+  for (const form of forms) {
     // Inside .git (or another protected name) the root-relative checks would no longer see that component.
     if (form.split(path.sep).some((part) => isGitName(part) || isBlockedName(part)))
-      return {
-        ok: false,
-        reason: 'A folder inside .git or a credential folder can’t be a workspace.',
-      }
-    if (form === path.parse(form).root)
-      return { ok: false, reason: 'The whole file system can’t be a workspace.' }
+      return 'A folder inside .git or a credential folder can’t be a workspace.'
+    if (form === path.parse(form).root) return 'The whole file system can’t be a workspace.'
     for (const homeForm of new Set([path.resolve(policy.home), home]))
       if (isInside(form, homeForm))
-        return {
-          ok: false,
-          reason: 'The home folder (or a folder that contains it) can’t be a workspace.',
-        }
-    for (const blocked of await forbiddenForms(policy))
+        return 'The home folder (or a folder that contains it) can’t be a workspace.'
+    for (const blocked of blockedFolders)
       if (isInside(blocked, form) || isInside(form, blocked))
-        return {
-          ok: false,
-          reason: 'That folder holds Hermes, Score or SSH data and can’t be a workspace.',
-        }
+        return 'That folder holds Hermes, Score, SSH or a coding program’s own data and can’t be a workspace.'
   }
-  return { ok: true, real }
+  return null
 }

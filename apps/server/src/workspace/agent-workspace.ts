@@ -1,8 +1,8 @@
+import { rootPolicyFor, type RootPolicyConfig } from './root-policy.ts'
 import type { WorkspaceInfo } from '@score/contract'
-import type { Config } from '../config.ts'
 import { HttpError } from '../errors.ts'
-import { resolveHermesHome, type HermesPort } from '../hermes/index.ts'
-import { checkRoot, defaultRootPolicy, type RootPolicy } from './policy.ts'
+import type { EnginePort } from '../engines/registry.ts'
+import { checkRoot, type RootPolicy } from './policy.ts'
 import { Workspace, type WriteEvent } from './workspace.ts'
 
 export interface AgentWorkspaces {
@@ -21,16 +21,12 @@ export interface AgentWorkspaces {
 // The agent's working folder comes from the adapter; every path rule lives in ./workspace.ts. Shared by the
 // Workspace routes and by chat attachments, so both apply the same root checks.
 export function createAgentWorkspaces(
-  port: HermesPort,
-  { home, hermesHome }: Pick<Config, 'home' | 'hermesHome'>,
-  policy: RootPolicy = defaultRootPolicy([
-    home,
-    resolveHermesHome(hermesHome),
-    resolveHermesHome(),
-  ]),
+  port: EnginePort,
+  config: RootPolicyConfig,
+  policy: RootPolicy = rootPolicyFor(config),
 ): AgentWorkspaces {
   async function info(agentId: string): Promise<WorkspaceInfo & { cwd: string | null }> {
-    const { cwd, backend } = await port.readWorkspaceConfig(agentId)
+    const { cwd, backend } = await port.engines.workspaceOf(agentId)
     if (backend !== null && backend.trim() !== '' && backend.trim().toLowerCase() !== 'local')
       return {
         root: null,

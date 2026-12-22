@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import { requestIdempotency } from './idempotency.ts'
 
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
@@ -12,7 +12,7 @@ const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
 // describes the agent's isolation, and changing it is the person's decision (D7.1).
 export function registerRunsOnRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   db?: ScoreDb,
   clock = Date.now,
 ): void {
