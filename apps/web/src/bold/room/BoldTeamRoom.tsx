@@ -1,11 +1,12 @@
 import type { AgentSummary, Job, OutsideSession, Room } from '@score/contract'
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { DeleteRoomDialog } from '../../routes/chat/DeleteRoomDialog.tsx'
 import { ShareDialog } from '../../routes/chat/ShareDialog.tsx'
 import { roomsQuery } from '../../routes/chat/queries.ts'
 import '../../routes/chat/chat.css'
+import { NO_HEAD, type HeadSlots } from '../chats/room-head-slots.ts'
 import { LoadedTeamRoom } from './LoadedTeamRoom.tsx'
 import { RoomUnavailable, RoomWaiting } from './RoomEntryStates.tsx'
 import { RoomTitle } from './RoomMenus.tsx'
@@ -21,23 +22,12 @@ export function BoldTeamRoom({
   onOpenThread = () => undefined,
   onShowGraph = () => undefined,
   externalDeletedNotice = false,
-  chatMeta,
-  chatAction,
-  onChatInfo,
-  infoRef,
-  infoExpanded,
-  onBackToChats,
+  head = NO_HEAD,
 }: {
   agents: AgentSummary[]
-  /** 3.21.0 desktop chat bar: the owner/members line under the name, and the Chat info button after the menus. */
-  chatMeta?: (room: Room) => ReactNode
-  chatAction?: (room: Room) => ReactNode
-  /** 3.21.0 phone chat bar: the round Info button (it opens the side sheet), its ref, and the way back to the list. */
-  onChatInfo?: () => void
-  infoRef?: RefObject<HTMLButtonElement | null>
-  infoExpanded?: boolean
-  onBackToChats?: () => void
-  /** The bold shell's phone breakpoint: board 18's job list and board 03's full-screen chat. */
+  /** The chat head's picker and panel button. */
+  head?: HeadSlots
+  /** The bold shell's phone breakpoint: the chat opens straight into one job's conversation. */
   phone?: boolean
   onOpenElsewhere?: (session: OutsideSession) => void
   onOpenThread?: (jobId: string) => void
@@ -137,8 +127,8 @@ export function BoldTeamRoom({
     setParams(next)
   }
 
-  // The head (and the phone's side-panel button) stays mounted across loading, error and ready, so focus on that
-  // button survives the room's first read.
+  // The head (and its side-panel button) stays mounted across loading, error and ready, so focus on that button
+  // survives the room's first read.
   return (
     <>
       <RoomTitle
@@ -147,14 +137,7 @@ export function BoldTeamRoom({
         teamJobCount={teamJobCount}
         rooms={rooms}
         agents={agents}
-        phone={phoneRoom}
-        phoneJob={phoneJob}
-        onBackToChats={onBackToChats}
-        onChatInfo={onChatInfo}
-        infoRef={infoRef}
-        infoExpanded={infoExpanded}
-        chatMeta={chatMeta}
-        chatAction={chatAction}
+        head={head}
         onSelectRoom={selectRoom}
         onOpenElsewhere={(session) => onOpenElsewhere?.(session)}
         onShare={(room) => {

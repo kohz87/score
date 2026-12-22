@@ -1,0 +1,336 @@
+/* RT.U1-4 room head and one 820px column (prototype: chat.js, style.css 99–113, 138–142, 157, 291, 301, 310). */
+[data-ui='bold'] .bold-room-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-room-head-main {
+  flex: 1;
+  min-width: 160px;
+}
+
+[data-ui='bold'] .bold-room-kicker {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The privacy promise sits in the kicker and is never clipped. */
+[data-ui='bold'] .bold-room-kicker .bold-dm-privacy {
+  margin-left: 0;
+  font-size: 12px;
+  white-space: normal;
+}
+
+[data-ui='bold'] .bold-room-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-room-head h1.roomtitle {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-d);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-room-kind {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-room-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+[data-ui='bold'] .bold-room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-room-chip-state {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-chat-picker {
+  display: inline-flex;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-chat-select {
+  font: inherit;
+  font-size: 13px;
+  max-width: 220px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* The ⋯ menu and the older-chats list both open from the right end of the head. */
+[data-ui='bold'] .bold-room-head-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+[data-ui='bold'] .bold-room-head-menu .bold-room-switch-wrap {
+  position: static;
+}
+
+[data-ui='bold'] .bold-room-head-menu .bold-room-switch {
+  left: auto;
+  right: 0;
+  top: 40px;
+  width: min(420px, calc(100vw - 28px));
+}
+
+[data-ui='bold'] .bold-room-panel-toggle {
+  /* A head that wraps keeps its panel button at the column's right edge. */
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--faint);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-room-panel-toggle[aria-expanded='true'] {
+  background: var(--field);
+}
+
+/* One column. Sizes are read off the chat column itself (cqw), so the stream's scrollbar cannot shift an edge: the
+   cards and the message box keep plain side margins, and the stream's children subtract whatever the bar took. */
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol {
+  container-type: inline-size;
+}
+
+[data-ui='bold']
+  .roomgrid.bold-chats
+  > .roomcol
+  > :not(.bold-room-head, .stream, .bold-viewer-sheet, dialog) {
+  --side: max(20px, calc((100cqw - 820px) / 2));
+  margin-inline: var(--side);
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .bold-room-composer {
+  width: auto;
+  margin-bottom: 12px;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream {
+  --side: max(20px, calc((100cqw - 820px) / 2));
+  padding: 18px 0 18px var(--side);
+  scrollbar-gutter: stable;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream::-webkit-scrollbar {
+  width: 8px;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream::-webkit-scrollbar-thumb {
+  background: var(--field);
+  border-radius: 4px;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream > * {
+  margin-right: calc(2 * var(--side) - 100cqw + 100%);
+}
+
+/* Your own message: a right-aligned block. */
+[data-ui='bold'] .roomgrid.bold-chats .bold-message .chat-message--you .chat-message-body {
+  max-width: min(560px, 85%);
+}
+
+[data-ui='bold'] .roomgrid.bold-chats .bold-message .chat-message--you .chat-text {
+  padding: 9px 13px;
+  border-radius: 14px;
+  background: var(--field);
+  /* With the ground: the bubble it replaces wrote in the highlight's ink, which cannot be read on this one. */
+  color: var(--ink);
+}
+
+[data-ui='bold'] .roomgrid.bold-chats .chat-composer-box--room {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 12px;
+}
+
+/* The status line under the box. */
+[data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+  justify-content: center;
+  font-family: var(--font-m);
+  font-size: 11px;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats .bold-context-spacer {
+  display: none;
+}
+
+/* The choice reads as part of the line, not as a pill. */
+[data-ui='bold'] .roomgrid.bold-chats .bold-context-bar .bold-subagents-button {
+  padding: 0 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* One line: only who it goes to and the model give way; nothing is clipped that holds a control. */
+@media (min-width: 1000px) {
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+    flex-wrap: nowrap;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  /* What opens from the line wraps as usual. */
+  [data-ui='bold']
+    .roomgrid.bold-chats
+    .bold-context-bar
+    :is(.chat-ctx-panel, [role='menu'], [role='alert'], .bold-me-menu) {
+    white-space: normal;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-to,
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-ui='bold']
+    .roomgrid.bold-chats
+    .bold-context-bar
+    > :not(.bold-context-to, .bold-context-model) {
+    flex: none;
+  }
+
+  /* The model gives way long before the recipient does. */
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-to {
+    flex: 0 1 auto;
+    min-width: 8ch;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
+    flex: 0 100 auto;
+  }
+
+  /* A column narrower than the whole line (cqw: the chat column): the meter keeps its figure, the hint its command. */
+  @container (max-width: 900px) {
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar .bold-context-track,
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-hint-more {
+      display: none;
+    }
+  }
+
+  /* Narrower still, the model goes too: the effort tag and the meter's details name it. */
+  @container (max-width: 700px) {
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+      gap: 8px;
+    }
+
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
+      display: none;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-room-chip,
+  [data-ui='bold'] .bold-chat-select,
+  [data-ui='bold'] .bold-room-panel-toggle {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-room-head {
+    gap: 8px;
+    padding: 10px 14px;
+  }
+
+  /* The older-chats list spans the head: hung from the ⋯ button it ran off the left edge. */
+  [data-ui='bold'] .bold-room-head {
+    position: relative;
+  }
+
+  [data-ui='bold'] .bold-room-head-menu {
+    position: static;
+  }
+
+  [data-ui='bold'] .bold-room-head-menu .bold-room-switch {
+    left: 14px;
+    right: 14px;
+    top: 100%;
+    width: auto;
+  }
+
+  /* Two rows: the title, then the picker taking what the menu and the panel button leave. */
+  [data-ui='bold'] .bold-room-head-main {
+    flex-basis: 100%;
+  }
+
+  [data-ui='bold'] .bold-chat-picker {
+    flex: 1 1 0;
+  }
+
+  [data-ui='bold'] .bold-chat-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  [data-ui='bold'] .bold-room-chips {
+    display: none;
+  }
+
+  [data-ui='bold'] .bold-chat-select,
+  [data-ui='bold'] .bold-room-panel-toggle {
+    min-height: 44px;
+  }
+
+  [data-ui='bold']
+    .roomgrid.bold-chats
+    > .roomcol
+    > :not(.bold-room-head, .stream, .bold-viewer-sheet, dialog) {
+    --side: 14px;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream {
+    --side: 14px;
+    padding: 14px 0 14px var(--side);
+    scrollbar-gutter: auto;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .bold-room-composer {
+    margin: 0 10px 10px;
+  }
+}

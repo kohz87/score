@@ -137,15 +137,14 @@ export function renderDirect(
   search = '?with=builder&chat=chat-new',
   over: Partial<Parameters<typeof DirectChat>[0]> = {},
 ) {
+  const onOpenPanel = vi.fn()
   const props = {
-    onToggleInfo: vi.fn(),
     onChatInfo: vi.fn(),
-    onBackToChats: vi.fn(),
+    head: { picker: null, panel: { label: 'Chat info', expanded: false, onOpen: onOpenPanel } },
     ...over,
   }
-  const view = renderInRoom(
-    <DirectChat agent={builder} agents={agents} phone={false} infoOpen={false} {...props} />,
-    [`/b${search}`],
-  )
-  return { ...view, ...props }
+  const view = renderInRoom(<DirectChat agent={builder} agents={agents} {...props} />, [
+    `/b${search}`,
+  ])
+  return { ...view, ...props, onOpenPanel }
 }

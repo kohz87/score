@@ -26,10 +26,12 @@ export const protectedClasses = [
   // PLAN 11.12c: the phone tab bar's count of everything waiting in the room
   'bold-tab-count',
   'bold-nav-count',
-  // 3.21.0: the chat list's "needs you" pill and a folded-rail tile of a chat that needs you
+  // 3.21.0: the chat list's "needs you" pill and a folded-rail tile of a chat that needs you (the rail is gone)
   'bold-chat-needs',
   'bold-info-needs',
   'bold-chat-rail-item',
+  // RT.U1-4: where the list is hidden the chat picker is what names the chat that needs you
+  'bold-chat-select',
   // 3.24.0: the jump chip ("2 need you ↑") above the composer; replaces the pinned box's "N more below" cue
   'bold-needs-jump',
   // 3.25.0: the viewer sheet's "N need you · Back to the chat" cue (a decision waits under the sheet)

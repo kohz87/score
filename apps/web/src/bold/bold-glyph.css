@@ -27,13 +27,6 @@
   min-height: 44px;
 }
 
-/* A direct chat's header leads with the agent, large (mock-up 29-glyphs-main). The phone header shows no glyph. */
-[data-ui='bold'] .bold-dm-bar .bold-chat-bar-name > .agent-glyph {
-  width: 72px;
-  height: 72px;
-  flex: none;
-}
-
 /* The Agents page cards: the agent is the card's picture. */
 [data-ui='bold'] .bold-agentcard-top > .agent-glyph,
 [data-ui='bold'] .bold-agentcard-glow > .agent-glyph {

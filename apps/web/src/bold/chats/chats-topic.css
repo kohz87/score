@@ -99,7 +99,7 @@
 
 /* 3.22.1: the phone mock-up has no context bar; on a phone it is one line — who and where (shortened) and the meter.
    The model and the /compress hint stay in the meter's details. */
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-context-bar {
     flex-wrap: nowrap;
     gap: 10px;
@@ -221,24 +221,9 @@
   grid-column: 2;
 }
 
-/* The phone bar's menu with its older-chats list. */
-[data-ui='bold'] .bold-chat-phone-menu {
-  position: relative;
-  display: inline-flex;
-}
-
-[data-ui='bold'] .bold-chat-phone-menu .bold-room-switch-wrap {
-  position: static;
-}
-
-[data-ui='bold'] .bold-chat-phone-menu .bold-room-switch {
-  left: auto;
-  right: 0;
-  width: min(420px, calc(100vw - 28px));
-}
-
-/* 3.24.0: on a phone Info › Topics is the only way to pick a topic (the All topics screen is gone): a 44px tap target. */
-@media (max-width: 860px) {
+/* 3.24.0: on a phone Info › Topics is the only way to pick a topic (the All topics screen is gone): a 44px tap target,
+   on a touch tablet too. */
+@media (max-width: 600px), (pointer: coarse) {
   [data-ui='bold'] .bold-chat-topics a {
     min-height: 44px;
   }

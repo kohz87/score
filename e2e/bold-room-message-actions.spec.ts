@@ -30,7 +30,6 @@ forEachRoomViewport((at, viewport) => {
       ),
     ).toBe(true)
 
-    if (viewport.width <= 860) await page.getByRole('button', { name: 'Back to chats' }).click()
     await openJob(page, /Activity feed/)
     const builder = message(page, 'message-builder')
     await builder.hover()

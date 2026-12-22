@@ -92,7 +92,7 @@ test('the default job offers neither rename nor delete', async () => {
   stubRoom([makeJob({ id: 'job-default', title: 'Team room', isDefault: true })])
   renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?job=job-default'])
   // The conversation itself has no job tools on a phone: nothing to rename or delete (named jobs keep their menu).
-  expect(await screen.findByRole('button', { name: 'Back to chats' })).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'Room menu' })).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Job menu' })).toBeNull()
 })
 

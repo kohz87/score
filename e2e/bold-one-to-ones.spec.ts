@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { pickChat } from './chat-picker.ts'
 import { pair } from './pair.ts'
 import { openSearch } from './shell.ts'
 import { clickAction, openAllInfoSections, seededReply } from './bold-chat-helpers.ts'
@@ -98,16 +99,19 @@ for (const { name, viewport } of sizes) {
       await pair(page)
     })
 
-    test('opens from the chat list, lands in the latest chat and always shows the privacy label', async ({
+    test('opens from the chat list or picker, lands in the latest chat and always shows the privacy label', async ({
       page,
     }) => {
-      // `?open=1` opens the team room's chat; a phone's `/b` is its chat list.
+      // `/b` opens the team room's chat at every width; `?open=1` is still accepted.
       await page.goto(phone ? '/b' : '/b?open=1')
-      // The top bar has no agent row (decision 184); the chat list's Direct group has every agent.
-      await page
-        .getByRole('complementary', { name: 'Chats', exact: true })
-        .getByRole('link', { name: /^builder/ })
-        .click()
+      // The top bar has no agent row (decision 184); the chat list's Direct group has every agent, and on a phone,
+      // where the list is not drawn, the head's picker does (RT.U1-4).
+      if (phone) await pickChat(page, '@ builder')
+      else
+        await page
+          .getByRole('complementary', { name: 'Chats', exact: true })
+          .getByRole('link', { name: /^builder/ })
+          .click()
       await expect(page).toHaveURL(/[?&]with=builder/)
       await expectPrivacy(page, 'builder')
       await expect(stream(page)).toBeVisible()
@@ -375,7 +379,7 @@ for (const { name, viewport } of sizes) {
       await expect(page).toHaveURL(/with=builder/)
     })
 
-    test('the context bar names who it goes to and the topic, and back leads to the chat list', async ({
+    test('the context bar names who it goes to and the topic, and a phone can go back to the room', async ({
       page,
     }) => {
       // 3.22.0: the per-chat context ring under the composer is replaced by the context bar (agent-level reading).
@@ -386,9 +390,8 @@ for (const { name, viewport } of sizes) {
       await expect(bar).toContainText('builder')
       await expect(bar).toContainText('Websockets or server-sent events')
       if (phone) {
-        await page.getByRole('button', { name: 'Back to chats' }).click()
+        await pickChat(page, '# Team room')
         await expect(page).not.toHaveURL(/with=/)
-        await expect(page.getByRole('complementary', { name: 'Chats', exact: true })).toBeVisible()
       }
     })
   })

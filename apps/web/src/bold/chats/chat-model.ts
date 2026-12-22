@@ -162,9 +162,9 @@ export function filterEntries(entries: ChatEntry[], search: string): ChatEntry[]
 }
 
 /** The address a chat lives at today: the team room is `/b`, another room `?room=`, a direct `?with=`. */
-export function chatAddress(entry: Pick<ChatEntry, 'kind' | 'id' | 'everyone'>, phone: boolean) {
+export function chatAddress(entry: Pick<ChatEntry, 'kind' | 'id' | 'everyone'>) {
   if (entry.kind === 'direct') return `/b?with=${encodeURIComponent(entry.id)}`
-  if (entry.everyone) return phone ? '/b?open=1' : '/b'
+  if (entry.everyone) return '/b'
   return `/b?room=${encodeURIComponent(entry.id)}`
 }
 
@@ -204,26 +204,6 @@ export function chatForRun(
   return entry.everyone
     ? `/b?job=${encodeURIComponent(job.id)}`
     : `/b?room=${encodeURIComponent(entry.id)}&job=${encodeURIComponent(job.id)}`
-}
-
-/** On a phone `/b` is the list; any of these says a chat (or one of its views) is open. */
-const OPEN_PARAMS = [
-  'with',
-  'room',
-  'job',
-  'jobs',
-  'message',
-  'command',
-  'open',
-  'chat',
-  'ref',
-  'run',
-  'note',
-  'library',
-  'work',
-]
-export function chatIsOpen(params: URLSearchParams): boolean {
-  return OPEN_PARAMS.some((name) => params.has(name))
 }
 
 /** The current topic (the one the composer posts to): the one picked, else the newest open one, else the general conversation. */

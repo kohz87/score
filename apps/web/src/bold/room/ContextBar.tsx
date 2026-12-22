@@ -26,7 +26,7 @@ export function topicSessionId(
 
 /**
  * Under the composer (mock-up board 18): who the message goes to and in which topic, the context meter of that agent,
- * its model, what this chat sets for it (the "model · effort" tag) and the /compress hint. Everything comes from reads that exist (the session's `…/context`, the agent's model); a missing figure is
+ * its model, what this chat sets for it (the "model · effort" tag) and, above 70% full, the /compress hint. Everything comes from reads that exist (the session's `…/context`, the agent's model); a missing figure is
  * left out rather than invented.
  */
 export function ContextBar({
@@ -87,6 +87,9 @@ export function ContextBar({
     .map((id) => agents.find((agent) => agent.id === id))
     .filter((agent): agent is AgentSummary => Boolean(agent))
   const model = chatModel?.model ?? session?.model ?? agentModel ?? null
+  // The hint is for a window that is filling: the same rounded share the meter shows, above 70. Unknown says nothing.
+  const filling =
+    Boolean(session?.window) && Math.round((100 * (session?.used ?? 0)) / session!.window!) > 70
   const where = showTopic && topic && !topic.isDefault ? topic.title : null
   // The control belongs to the job the message goes to; a message to the general conversation uses the room's own job.
   const controlJob = topic && !topic.isDefault ? topic : subagentJob
@@ -155,9 +158,12 @@ export function ContextBar({
         />
       )}
       <span className="bold-context-spacer" />
-      <span className="bold-context-hint">
-        <code>/compress</code> when it fills up
-      </span>
+      {filling && (
+        <span className="bold-context-hint">
+          <code>/compress</code>
+          <span className="bold-context-hint-more"> when it fills up</span>
+        </span>
+      )}
     </div>
   )
 }

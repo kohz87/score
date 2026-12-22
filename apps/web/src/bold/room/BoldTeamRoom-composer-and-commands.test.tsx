@@ -196,10 +196,8 @@ test('a ?message= seek is cleared from the address once the message is found', a
 
 test('on a phone, opening a chat moves focus to the chat title', async () => {
   stubRoom([makeJob({ id: 'job-1', title: 'Activity feed' })], { older: true })
-  renderInRoom(<BoldTeamRoom agents={agents} phone onBackToChats={() => undefined} />, [
-    '/b?room=room-old',
-  ])
-  await screen.findByRole('button', { name: 'Back to chats' })
+  renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
+  await screen.findByRole('heading', { level: 1, name: '#activity-feed' })
   await waitFor(() => {
     const title = document.querySelector('[data-phone-chat-title]')
     expect(title).not.toBeNull()

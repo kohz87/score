@@ -65,7 +65,6 @@ class Source extends EventTarget {
 
 export const shellState: {
   phone: boolean
-  narrow: boolean
   approvalFixture: boolean
   terminalFixture: { terminal: boolean; terminalUnavailable: string | null } | null
   extraAgents: AgentSummary[]
@@ -76,7 +75,6 @@ export const shellState: {
   workbenchFixture: unknown
 } = {
   phone: false,
-  narrow: false,
   approvalFixture: false,
   terminalFixture: null,
   extraAgents: [],
@@ -89,16 +87,10 @@ export const shellState: {
 
 export const disposers: (() => void)[] = []
 
-const PHONE_QUERIES = [
-  '(max-width: 600px)',
-  '(max-width: 860px)',
-  '(max-width: 900px)',
-  '(max-width: 1180px)',
-]
+const PHONE_QUERIES = ['(max-width: 600px)', '(max-width: 900px)', '(max-width: 1180px)']
 
 beforeEach(() => {
   shellState.phone = false
-  shellState.narrow = false
   shellState.approvalFixture = false
   shellState.terminalFixture = null
   shellState.extraAgents = []
@@ -114,9 +106,7 @@ beforeEach(() => {
     (query: string) =>
       ({
         // A phone answers every phone-or-smaller width the shell and the room ask about.
-        matches: PHONE_QUERIES.includes(query)
-          ? shellState.phone
-          : query === '(max-width: 1279px)' && shellState.narrow,
+        matches: PHONE_QUERIES.includes(query) && shellState.phone,
         media: query,
         addEventListener() {},
         removeEventListener() {},

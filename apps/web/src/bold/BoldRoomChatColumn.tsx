@@ -1,7 +1,7 @@
 import type { AgentSummary, Job, OutsideSession } from '@score/contract'
-import type { RefObject } from 'react'
 import { agentDisplayName } from './bold-agents.ts'
-import { ChatInfoButton, ChatMeta } from './chats/ChatHeader.tsx'
+import { RoomHead } from './chats/RoomHead.tsx'
+import type { HeadSlots } from './chats/room-head-slots.ts'
 import { DirectViewerSheet, ViewerSheet } from './chats/ViewerSheet.tsx'
 import { DirectChat } from './direct/DirectChat.tsx'
 import { BoldTeamRoom } from './room/BoldTeamRoom.tsx'
@@ -12,15 +12,11 @@ export function BoldRoomChatColumn({
   agents,
   agentsPending,
   phone,
-  infoShown,
-  sheetOpen,
+  covered,
+  head,
   viewerOpen,
   currentJob,
-  phoneOpenRef,
-  onToggleInfo,
   onChatInfo,
-  onTeamChatInfo,
-  onBackToChats,
   onOpenElsewhere,
   onOpenThread,
   onShowGraph,
@@ -31,15 +27,12 @@ export function BoldRoomChatColumn({
   agents: AgentSummary[]
   agentsPending: boolean
   phone: boolean
-  infoShown: boolean
-  sheetOpen: boolean
+  /** The side sheet lies over the conversation. */
+  covered: boolean
+  head: HeadSlots
   viewerOpen: boolean
   currentJob: Job | undefined
-  phoneOpenRef: RefObject<HTMLButtonElement | null>
-  onToggleInfo: () => void
   onChatInfo: () => void
-  onTeamChatInfo: () => void
-  onBackToChats: () => void
   onOpenElsewhere: (session: OutsideSession) => void
   onOpenThread: (jobId: string | null) => void
   onShowGraph: (jobId: string) => void
@@ -51,7 +44,7 @@ export function BoldRoomChatColumn({
       <section
         className="roomcol"
         aria-label={directAgent ? `Chat with ${agentDisplayName(directAgent)}` : 'Team room'}
-        inert={phone && sheetOpen}
+        inert={covered}
       >
         {directMode ? (
           directAgent ? (
@@ -59,33 +52,34 @@ export function BoldRoomChatColumn({
               key={directAgent.id}
               agent={directAgent}
               agents={agents}
-              phone={phone}
-              infoOpen={infoShown}
-              onToggleInfo={onToggleInfo}
-              infoRef={phoneOpenRef}
-              infoExpanded={sheetOpen}
+              head={head}
               onChatInfo={onChatInfo}
-              onBackToChats={onBackToChats}
             />
           ) : (
-            <p className="bold-stream-note bold-dm-status" role="status">
-              {agentsPending ? 'Opening your chats…' : 'That agent isn’t on your team any more.'}
-            </p>
+            <>
+              {/* No agent to show: the head still carries the picker, so another chat can be opened. */}
+              <RoomHead
+                kicker="Direct chat"
+                title="Chats"
+                select={head.picker}
+                chips={null}
+                menu={null}
+                panel={null}
+              />
+              <p className="bold-stream-note bold-dm-status" role="status">
+                {agentsPending ? 'Opening your chats…' : 'That agent isn’t on your team any more.'}
+              </p>
+            </>
           )
         ) : (
           <BoldTeamRoom
             agents={agents}
             phone={phone}
+            head={head}
             onOpenElsewhere={onOpenElsewhere}
             onOpenThread={onOpenThread}
             onShowGraph={onShowGraph}
             externalDeletedNotice
-            chatMeta={(room) => <ChatMeta room={room} agents={agents} />}
-            chatAction={() => <ChatInfoButton open={infoShown} onToggle={onToggleInfo} />}
-            infoRef={phoneOpenRef}
-            infoExpanded={sheetOpen}
-            onChatInfo={onTeamChatInfo}
-            onBackToChats={onBackToChats}
           />
         )}
         {viewerOpen &&

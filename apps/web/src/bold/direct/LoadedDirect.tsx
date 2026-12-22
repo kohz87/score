@@ -20,7 +20,7 @@ import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
 import { changeCachedJob, roomChatMessagesQuery } from '../room/room-queries.ts'
 import type { SystemLine } from '../room/topic-divider.tsx'
-import { DirectChatBar } from './DirectChatBar.tsx'
+import { DirectBar } from './DirectHeader.tsx'
 import type { DirectChatProps } from './direct-chat-props.ts'
 import { currentChat } from './direct-model.ts'
 import { createDirectChat } from './direct-queries.ts'
@@ -32,13 +32,8 @@ import { Welcome } from './Welcome.tsx'
 export function LoadedDirect({
   agent,
   agents,
-  phone,
-  infoOpen,
-  onToggleInfo,
+  head,
   onChatInfo,
-  infoRef,
-  infoExpanded,
-  onBackToChats,
   room,
   chats,
 }: DirectChatProps & { room: Room; chats: Job[] }) {
@@ -164,6 +159,7 @@ export function LoadedDirect({
 
   const menu = (
     <ChatMenu
+      offerNewRoom={head.newRoomInMenu}
       showDeleted={showDeleted}
       onToggleDeleted={() => setShowDeleted(room.id, !showDeleted)}
       // A room's own thread follows the room: the server refuses to delete it, so it is cleared instead.
@@ -174,18 +170,7 @@ export function LoadedDirect({
 
   return (
     <NeedsSlotsProvider>
-      <DirectChatBar
-        agent={agent}
-        phone={phone}
-        topic={target?.title}
-        menu={menu}
-        infoOpen={infoOpen}
-        onToggleInfo={onToggleInfo}
-        infoRef={infoRef}
-        infoExpanded={infoExpanded}
-        onBackToChats={onBackToChats}
-        onChatInfo={onChatInfo}
-      />
+      <DirectBar agent={agent} menu={menu} head={head} />
       {missing && (
         <p className="bold-stream-note" role="status">
           That chat isn’t here any more.

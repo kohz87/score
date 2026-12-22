@@ -1,12 +1,6 @@
 import type { OutsideSession } from '@score/contract'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  useLocation,
-  useNavigate,
-  useNavigationType,
-  useOutletContext,
-  useSearchParams,
-} from 'react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import { useStream, useStreamQuery } from '../data/query-client.ts'
 import { useMediaQuery } from '../data/use-media.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
@@ -17,37 +11,33 @@ import type { SideMode } from './bold-room-types.ts'
 import { forgetBroughtOutsideSessions } from './room/BoldElsewhere.tsx'
 import { roomJobsQuery } from './room/room-queries.ts'
 import { isViewerWork } from './chats/files-model.ts'
-import { ChatList, readFolded, saveFolded } from './chats/ChatList.tsx'
-import { chatForRun, chatIsOpen, currentTopic, runIdOf } from './chats/chat-model.ts'
-import { orchestrationsQuery } from '../routes/orchestrations/orchestration-queries.ts'
-import { workflowRunsQuery } from '../routes/workflows/workflow-queries.ts'
+import { ChatList } from './chats/ChatList.tsx'
+import { currentTopic } from './chats/chat-model.ts'
 import { useChatLists, useOpenGroup } from './chats/chat-queries.ts'
+import { useRoomLinks } from './chats/use-room-links.ts'
+import { useRoomSheet } from './chats/use-room-sheet.ts'
+import { useChatPicker } from './chats/use-chat-picker.tsx'
+import { NO_LIST, PHONE, SHEET } from './bold-shell-model.ts'
 import { isEveryoneRoom } from './room/room-model.ts'
-
-const PHONE = '(max-width: 860px)'
-/** Below this the Graph tab is 340px wide and the chat list folds to its rail while it is open. */
-const NARROW_GRAPH = '(max-width: 1279px)'
 
 /** The room column and the switchable side panel (PLAN 11.3), with the one-to-one as its agent mode (11.7). */
 export function BoldRoom() {
   const agentsState = useStreamQuery(agentsQuery)
   const agents = agentsState.data ?? []
+  // Three widths (bold-shell-model): the phone's job-at-a-time layout, the side panel as a sheet, and no chat list.
   const phone = useMediaQuery(PHONE)
-  const narrow = useMediaQuery(NARROW_GRAPH)
+  const sheet = useMediaQuery(SHEET)
+  const noList = useMediaQuery(NO_LIST)
   const { sheetOpen, setSheetOpen } = useOutletContext<BoldSheetState>()
   const location = useLocation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [mode, setMode] = useState<SideMode>('info')
-  // 3.21.0: the chat list can fold into a rail (remembered per device), and Chat info opens and closes the side panel.
-  const [folded, setFolded] = useState(readFolded)
+  // 3.21.0: Chat info opens and closes the side panel.
   const [panelShut, setPanelShut] = useState(false)
   const chatLists = useChatLists()
   const [elsewhere, setElsewhere] = useState<OutsideSession | null>(null)
   const [deletedNotice, setDeletedNotice] = useState<string | null>(null)
-  // 3.22.0: the side panel is chat info only. The old Library, Runs and Thread addresses open their new homes.
-  const notePath = params.get('note')
-  const libraryOpen = params.get('library') === '1'
   // 3.25.0: Results folded into Info. `?work=results` opens Info at Files and results; a Workbench address (`?work=draft`,
   // `code`, `screen`, `workbench`) opens the viewer sheet on that item; `?work=graph` opens the Graph tab. No old link
   // lands on a dead tab.
@@ -60,16 +50,12 @@ export function BoldRoom() {
       setPanelShut(false)
     }
   }
-  const runId = params.get('run')
-  // A run link names the run by its brief (3.29.0 gate): the run lists turn it into the run's own id.
-  const orchestrations = useStreamQuery(orchestrationsQuery).data
-  const workflowRuns = useStreamQuery(workflowRunsQuery).data
-  const navigationType = useNavigationType()
-  const sideRef = useRef<HTMLElement>(null)
-  const phoneOpenRef = useRef<HTMLButtonElement>(null)
-  const phoneCloseRef = useRef<HTMLButtonElement>(null)
-  const closeSheetRef = useRef<() => void>(() => undefined)
   const stream = useStream()
+  const { sideRef, phoneOpenRef, phoneCloseRef, openSheet, closeSheet } = useRoomSheet(
+    sheet,
+    sheetOpen,
+    setSheetOpen,
+  )
 
   const directId = params.get('with')
   const directAgent = directId ? agents.find((item) => item.id === directId) : undefined
@@ -92,24 +78,12 @@ export function BoldRoom() {
     setSeenTopic(currentJob?.id)
     if (currentJob && !graphJob && mode === 'graph') setMode('info')
   }
-  // On a phone `/b` is the chat list; a chat (or any view of one) is open when the address names it.
-  // A one-shot parameter that the chat consumes (a replace) must not drop the person back to the list: the chat stays
-  // open until a push or pop (Back, a tab) arrives without one.
-  const [chatKept, setChatKept] = useState(false)
-  const argued = chatIsOpen(params)
-  if (argued && !chatKept) setChatKept(true)
-  else if (!argued && chatKept && navigationType !== 'REPLACE') setChatKept(false)
-  const showList = phone && !argued && !chatKept
-  // Pushing `/b` while the phone sheet is open lands on the list: the sheet closes with it.
-  useEffect(() => {
-    if (showList && sheetOpen) setSheetOpen(false)
-  }, [showList, sheetOpen, setSheetOpen])
-  const panelClosed = !phone && panelShut
+  const panelClosed = !sheet && panelShut
   // A one-to-one is a chat: its side panel is the chat's Info.
   const infoShown = !panelClosed && (shownMode === 'info' || directMode)
   const graphShown = !panelClosed && shownMode === 'graph'
   // Info's Files and results reads only while it can be seen (not a closed phone sheet or a shut panel).
-  const filesVisible = !panelClosed && (!phone || sheetOpen)
+  const filesVisible = !panelClosed && (!sheet || sheetOpen)
   const toggleInfo = () => {
     if (infoShown) {
       setPanelShut(true)
@@ -131,39 +105,6 @@ export function BoldRoom() {
     ? agents.find((item) => item.id === elsewhere.agentId)
     : undefined
 
-  useEffect(() => {
-    if (!phone || !sheetOpen) return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      const dialog =
-        event.target instanceof Element
-          ? event.target.closest('[role="dialog"], [aria-modal="true"]')
-          : null
-      // The sheet itself is labelled aria-modal; a dialog *inside* it owns its own Escape.
-      if (dialog && dialog !== sideRef.current) return
-      event.preventDefault()
-      closeSheetRef.current()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [phone, sheetOpen])
-
-  useEffect(() => {
-    if (phone && sheetOpen) phoneCloseRef.current?.focus()
-  }, [phone, sheetOpen])
-
-  useEffect(() => {
-    if (!phone) setSheetOpen(false)
-  }, [phone, setSheetOpen])
-
-  // The shell makes the rail and tab bar inert while this is set, so it must not outlive the room.
-  useEffect(() => () => setSheetOpen(false), [setSheetOpen])
-
-  // The sheet exists only at phone widths: asked for anywhere else, nothing would be drawn and the rail would go dead.
-  const openSheet = () => {
-    if (phone) setSheetOpen(true)
-  }
-
   useEffect(() => () => forgetBroughtOutsideSessions(), [])
 
   useEffect(
@@ -176,12 +117,12 @@ export function BoldRoom() {
         next.delete('message')
         next.delete('work')
         next.delete('file')
-        if (phone) setSheetOpen(false)
+        if (sheet) setSheetOpen(false)
         // Same history state as the team room's own handler, so whichever runs last leaves the same entry.
         setParams(next, { replace: true, state: location.state })
         setDeletedNotice('That job was deleted.')
       }),
-    [location.state, params, phone, setParams, setSheetOpen, stream],
+    [location.state, params, sheet, setParams, setSheetOpen, stream],
   )
 
   useEffect(() => {
@@ -189,34 +130,6 @@ export function BoldRoom() {
     const timer = setTimeout(() => setDeletedNotice(null), 5_000)
     return () => clearTimeout(timer)
   }, [deletedNotice])
-
-  // Old addresses redirect (3.22.0): a note or the Library opens on the Knowledge page, a run on the Recipes page.
-  useEffect(() => {
-    if (notePath !== null || libraryOpen) {
-      const target = new URLSearchParams()
-      if (notePath) target.set('note', notePath)
-      void navigate(`/b/knowledge${target.size ? `?${target}` : ''}`, { replace: true })
-    } else if (runId) {
-      // Wait for the chats' jobs: a run that belongs to a chat opens there, otherwise on the Recipes page.
-      if (!chatLists.ready || !chatLists.jobsSettled) return
-      // The link names the run by its brief; the chat's job names it by its own id (3.29.0 gate).
-      if (!orchestrations || !workflowRuns) return
-      const chat = chatForRun(
-        chatLists,
-        chatLists.jobsByRoom,
-        runIdOf(runId, [...orchestrations, ...workflowRuns]),
-      )
-      // 3.23.0: a run that belongs to a chat lands on its topic with the Graph tab open (a one-to-one has no graph).
-      void navigate(
-        chat
-          ? chat.startsWith('/b?with=')
-            ? chat
-            : `${chat}&work=graph`
-          : `/b/tasks/recipes?run=${encodeURIComponent(runId)}`,
-        { replace: true },
-      )
-    }
-  }, [chatLists, libraryOpen, navigate, notePath, orchestrations, runId, workflowRuns])
 
   const withoutDirect = (next: URLSearchParams) => {
     next.delete('with')
@@ -232,13 +145,22 @@ export function BoldRoom() {
     setParams(withoutDirect(new URLSearchParams(params)), { replace: true })
   }
 
+  const topicsLanding = useRoomLinks({
+    chatLists,
+    directMode,
+    phone: sheet,
+    setMode,
+    setPanelShut,
+    setSheetOpen,
+  })
+
   const openElsewhere = (session: OutsideSession) => {
     setElsewhere(session)
     setMode('elsewhere')
     setPanelShut(false)
     setParams(withoutDirect(new URLSearchParams(params)), { replace: true })
     openSheet()
-    if (!phone)
+    if (!sheet)
       requestAnimationFrame(() =>
         sideRef.current?.querySelector<HTMLElement>('.bold-elsewhere h2')?.focus(),
       )
@@ -247,7 +169,7 @@ export function BoldRoom() {
     setMode('info')
     setSheetOpen(false)
     void navigate(`/b?job=${encodeURIComponent(jobId)}`)
-    if (phone) requestAnimationFrame(() => phoneOpenRef.current?.focus())
+    if (sheet) requestAnimationFrame(() => phoneOpenRef.current?.focus())
   }
   const openThread = (jobId: string | null) => {
     // The chat is the thread now: a thread link makes that topic current and scrolls to it.
@@ -272,66 +194,32 @@ export function BoldRoom() {
   // A phone's `?work=graph` (a run's link, `?run=`) opens the side sheet on its Graph tab once the topic's run is known.
   const graphJobId = graphJob?.id
   useEffect(() => {
-    if (phone && workRequest === 'graph' && graphJobId) setSheetOpen(true)
-  }, [phone, workRequest, graphJobId, setSheetOpen])
+    if (sheet && workRequest === 'graph' && graphJobId) setSheetOpen(true)
+  }, [sheet, workRequest, graphJobId, setSheetOpen])
 
-  // 3.24.0: the All topics screen is gone. An old `?jobs=1` link opens the chat with Info on its Topics.
-  const jobsLink = params.get('jobs') === '1' || params.get('jobs') === 'open'
-  // `?jobs=open` (the job bar's "+N more open") lands on Info's Open jobs; `?jobs=1` on Past jobs.
-  const jobsLandOnOpen = params.get('jobs') === 'open'
-  const [topicsLanding, setTopicsLanding] = useState(0)
-  useEffect(() => {
-    if (!jobsLink || directMode) return
-    // Not cancelled by the cleanup: the replace below re-runs this effect, and the focus is still wanted.
-    requestAnimationFrame(() => {
-      const next = new URLSearchParams(params)
-      next.delete('jobs')
-      setTopicsLanding((count) => count + 1)
-      setMode('info')
-      setPanelShut(false)
-      if (phone) setSheetOpen(true)
-      setParams(next, { replace: true, state: location.state })
-      requestAnimationFrame(() => {
-        const heading =
-          (jobsLandOnOpen ? document.getElementById('chat-info-open-jobs') : null) ??
-          document.getElementById('chat-info-topics')
-        heading?.scrollIntoView?.({ block: 'start' })
-        heading?.focus()
-      })
-    })
-  }, [directMode, jobsLandOnOpen, jobsLink, location.state, params, phone, setParams, setSheetOpen])
-
-  const closeSheet = () => {
-    setSheetOpen(false)
-    requestAnimationFrame(() => phoneOpenRef.current?.focus())
+  const showInfo = () => {
+    setMode('info')
+    setPanelShut(false)
+    openSheet()
   }
-
-  // The sheet's Escape closes it the same way its own close button does.
-  useEffect(() => {
-    closeSheetRef.current = closeSheet
-  })
-
-  const chatList = (
-    <ChatList
-      lists={chatLists}
-      ready={chatLists.ready}
-      selected={selectedChat}
-      phone={phone}
-      folded={folded || (graphShown && narrow && !phone)}
-      foldLocked={!folded && graphShown && narrow && !phone}
-      onFold={(next) => {
-        setFolded(next)
-        saveFolded(next)
-      }}
-    />
-  )
-  if (showList) return <div className="roomgrid bold-chats">{chatList}</div>
+  const picker = useChatPicker(chatLists, selectedChat, noList)
+  const head = {
+    picker,
+    newRoomInMenu: noList,
+    panel: {
+      label: 'Chat info',
+      expanded: sheet ? sheetOpen : infoShown,
+      // Over a sheet the button only opens; beside the chat it opens and closes.
+      onOpen: sheet ? showInfo : toggleInfo,
+      ref: phoneOpenRef,
+    },
+  }
 
   return (
     <div
       className={`roomgrid bold-chats${panelClosed ? ' bold-panel-shut' : ''}${infoShown || graphShown ? ' bold-info-open' : ' bold-wide-panel'}${graphShown ? ' bold-graph-open' : ''}`}
     >
-      {!phone && chatList}
+      {!noList && <ChatList lists={chatLists} ready={chatLists.ready} selected={selectedChat} />}
       {deletedNotice && (
         <p className="bold-job-lifecycle-notice" data-protected="block" role="status">
           {deletedNotice}
@@ -343,24 +231,13 @@ export function BoldRoom() {
         agents={agents}
         agentsPending={agentsState.status === 'pending'}
         phone={phone}
-        infoShown={infoShown}
-        sheetOpen={sheetOpen}
+        covered={sheet && sheetOpen}
+        head={head}
         viewerOpen={viewerOpen}
         currentJob={currentJob}
-        phoneOpenRef={phoneOpenRef}
-        onToggleInfo={toggleInfo}
         onChatInfo={() => {
           setPanelShut(false)
           openSheet()
-        }}
-        onTeamChatInfo={() => {
-          setMode('info')
-          setPanelShut(false)
-          openSheet()
-        }}
-        onBackToChats={() => {
-          setSheetOpen(false)
-          void navigate('/b')
         }}
         onOpenElsewhere={openElsewhere}
         onOpenThread={openThread}
@@ -374,6 +251,7 @@ export function BoldRoom() {
         agents={agents}
         chatId={chatId}
         phone={phone}
+        sheet={sheet}
         sheetOpen={sheetOpen}
         panelClosed={panelClosed}
         sideRef={sideRef}

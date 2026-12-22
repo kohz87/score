@@ -243,7 +243,7 @@ test('a job.deleted event returns an open phone topic to the chat with a note', 
     </>,
     ['/b?job=job-activity'],
   )
-  await screen.findByRole('button', { name: 'Back to chats' })
+  await screen.findByRole('heading', { level: 1 })
 
   view.emit({
     seq: 2,
@@ -254,7 +254,7 @@ test('a job.deleted event returns an open phone topic to the chat with a note', 
 
   expect(await screen.findByText('That job was deleted.')).toBeDefined()
   await waitFor(() => expect(screen.getByTestId('params').textContent).not.toContain('job='))
-  expect(screen.getByRole('button', { name: 'Back to chats' })).toBeDefined()
+  expect(screen.getByRole('heading', { level: 1 })).toBeDefined()
 })
 
 // was: 'a room whose messages were all deleted offers the real toggle on the starter board'

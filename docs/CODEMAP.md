@@ -102,7 +102,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-more/` — per-agent detail cards for settings, access, routines and removal, with feature-split tests.
 - `apps/web/src/bold/agent-more/SubagentsCard.tsx` — the agent's subagent ceiling: Allow, At once, Model, Steps, Time (Hermes), on/off (Claude Code) or not supported (Codex).
 - `apps/web/src/bold/agent-more/agent-more-helpers.tsx` — shared agent-detail test agent, fetch stub, mount and lifecycle state for the split card suites.
-- `apps/web/src/bold/chats/` — bold chat list, chat information and run controls.
+- `apps/web/src/bold/chats/` — bold chat list, room head and picker, chat information and run controls.
 - `apps/web/src/bold/connections/` — Settings › Connections cards for Hermes, model providers, channels, phone pairing and other apps.
 - `apps/web/src/bold/direct/` — one-to-one chat with an agent.
 - `apps/web/src/bold/quota/` — a coding agent's plan quota in its direct chat (decision 186), split by job:
@@ -254,6 +254,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
+- `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
+- `e2e/chat-picker.ts` — opening another chat through the head’s picker.
 - `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
 - `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
 - `e2e/shell.ts` — shell helpers for specs: `goTo`, `openSearch` and `shellNav`, through the rail or More by width.
@@ -311,7 +313,6 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-knowledge-list.css` — Knowledge note-list column, search shell, note rows and note actions.
 - `apps/web/src/bold/bold-knowledge-note.css` — Knowledge note and side-panel layout with mid-width and phone page layouts.
 - `apps/web/src/bold/direct/DirectChat.tsx` — one-to-one chat entry: loads the agent's chats and switches between loading, empty and loaded states.
-- `apps/web/src/bold/direct/DirectChatBar.tsx` — the one-to-one header, choosing the phone or desktop bar.
 - `apps/web/src/bold/direct/DirectAssigned.tsx` — Info's "Assigned to {agent}": repeating jobs, recipe steps and open tasks as links into Tasks.
 - `apps/web/src/bold/direct/DirectAssigned.test.tsx` — the Assigned section: each kind's words and links, empty, following a link.
 - `apps/web/src/bold/assigned/` — Assigned (decision 183): what is set to an agent, read-only on the agent page and in the direct chat's Info.
@@ -352,7 +353,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-agent-colours.test.ts` — contrast of the agent colours in both shell looks.
 - `apps/web/src/bold/bold-motion.css` — live and pulse animations with the reduced-motion reset.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
-- `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the room's own phone layout (860px) and touch screens.
+- `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the panel sheet (900px), tablet widths and touch screens.
 - `apps/web/src/bold/bold-notices.css` — fence and update notices, project and archive surfaces, and the classic primary-button fix.
 - `apps/web/src/bold/bold-screen.css` — Agent screen style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-screen-shell.css` — Agent screen page frame, title, actions and terminal link.
@@ -491,12 +492,28 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-responsive.css` — Settings frame, grid and section-page responsive rules.
 - `apps/web/src/bold/bold-settings-workspaces.css` — Workspace cards, agent chips and shared folders.
 - `apps/web/src/bold/chats/chats.css` — bold chats style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/chats/chats-list.css` — chat list column, rail, search, rows, tiles, needs pill and chat meta.
+- `apps/web/src/bold/chats/chats-list.css` — the 236px chat list: search, the Rooms and Direct sections, rows, tiles and the needs-you pill.
 - `apps/web/src/bold/chats/chats-info.css` — Info section folds, members, topics and Chat info controls.
-- `apps/web/src/bold/chats/chats-layout.css` — desktop and phone chat layout, chat bar and side-column sizing.
+- `apps/web/src/bold/chats/chats-layout.css` — the chat screen’s columns, side-panel widths and phone page padding.
 - `apps/web/src/bold/chats/chats-conversation.css` — topic divider, system line, composer palette, context bar, side tabs and top-bar links.
-- `apps/web/src/bold/chats/chats-topic.css` — This topic, context details, Graph tab, phone chat menu and phone topic targets.
+- `apps/web/src/bold/chats/chats-topic.css` — This topic, context details, Graph tab and phone topic targets.
 - `apps/web/src/bold/chats/chats-files.css` — Info files rows and the viewer sheet.
+- `apps/web/src/bold/chats/chats-v2.css` — room head, chips, chat picker, and the one 820px column shared by the messages and the message box, down to the phone shape.
+- `apps/web/src/bold/chats/ChatSelect.tsx` — the chat picker shown where the list is hidden: Rooms and Direct option groups, labels with needs you or unread.
+- `apps/web/src/bold/chats/ChatSelect.test.tsx` — picker labels, groups, selection, pick callback, and a property test that every chat is an option once.
+- `apps/web/src/bold/chats/AgentChips.tsx` — the agents in a chat as links to their pages, with state text; unknown members skipped.
+- `apps/web/src/bold/chats/AgentChips.test.tsx` — agent chips: order, links, skipped members, working border colour, empty group.
+- `apps/web/src/bold/chats/RoomHead.tsx` — room head layout: kicker, title, badge, picker, chips, menu and the side panel button.
+- `apps/web/src/bold/chats/RoomHead.test.tsx` — room head slots, title colour, and the panel button's expanded, control and click states.
+- `apps/web/src/bold/chats/room-head-slots.ts` — what the page hands a chat head: the picker, the panel button and whether the menu offers New room.
+- `apps/web/src/bold/chats/use-chat-picker.tsx` — the head’s picker: opens the picked chat and keeps keyboard focus when the head is swapped.
+- `apps/web/src/bold/chats/use-room-links.ts` — old and deep-link `/b` addresses (note, library, run, jobs): where each one goes.
+- `apps/web/src/bold/chats/use-room-sheet.ts` — the side panel as a sheet: open, close, Escape and focus.
+- `apps/web/src/bold/chats/ChatList.tsx` — the chat list: search, rooms with New room, direct chats and their state.
+- `apps/web/src/bold/chats/chats-list.test.tsx` — the chat list: sections, rows, needs-you, unread, search and New room.
+- `apps/web/src/bold/chats/chats-head.test.tsx` — the head at each width: picker, panel button, sheet and New room in the menu.
+- `apps/web/src/bold/chats/chats-params.test.tsx` — every `/b` address parameter still opens what it did.
+- `apps/web/src/bold/chats/chats-test-helpers.tsx` — width-aware mounting for the chats tests.
 - `apps/web/src/bold/chats/MembersInfo.tsx` — Chat info › Members: the member list with effort tags; opens by itself, and its header counts agents set differently here.
 - `apps/web/src/bold/jobmap/JobMap.tsx` — job-map public entry, loaded-data graph view and live-job wrapper.
 - `apps/web/src/bold/jobmap/WorkerBox.tsx` — worker layer node with its coding program, recent step chips and advisor asks.
@@ -559,8 +576,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomDialogs.tsx` — team lead, rename, project and workspace room dialogs.
 - `apps/web/src/bold/room/RoomMenu.tsx` — room actions menu and its organised-room dialogs.
 - `apps/web/src/bold/room/JobMenu.tsx` — job actions menu.
-- `apps/web/src/bold/room/RoomTitle.tsx` — desktop and phone room-title composition.
-- `apps/web/src/bold/room/ChatMenu.tsx` — one-to-one chat actions menu.
+- `apps/web/src/bold/room/RoomTitle.tsx` — a room’s head: kicker, title, older and archived badges, chips, menu and switcher.
+- `apps/web/src/bold/room/ChatMenu.tsx` — one-to-one chat actions menu, with "New room…" where the list is hidden.
 - `apps/web/src/bold/room/ChatDialogs.tsx` — delete and clear one-to-one chat dialogs.
 - `apps/web/src/bold/room/use-needs-you.ts` — needs-you selection and state.
 - `apps/web/src/bold/room/bold-room.css` — team-room style entry; imports the area stylesheets in cascade order.
@@ -796,7 +813,8 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-violation.ts` — protected-surface scans, glyph-shape comparison and theme-off baseline measurement.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
-- `apps/web/src/styles/protected-setup.css` — the subagent setup card's protected colours.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card and the chat picker.
+- `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
 - `apps/web/src/components/agent-shapes.ts` — the nine drawn bodies, `drawnShape` (the other 13 names map to one of them) and `shapeName`.

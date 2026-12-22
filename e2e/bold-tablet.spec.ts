@@ -3,7 +3,8 @@ import { makeDirectChat } from './bold-chat-helpers.ts'
 import { pair } from './pair.ts'
 
 // 3.7.0: the bold shell on tablets. Every tablet width has the desktop shell (the rail, RT.U1-1); portrait ones
-// (744-834) still use the room's phone layout until RT.U1-4 and must use the width. Touch screens have no hover, so nothing may be reachable only by hovering.
+// (744-834) have the side panel as a sheet (RT.U1-4) and must use the width. Touch screens have no hover, so nothing may
+// be reachable only by hovering.
 test.use({ reducedMotion: 'reduce' })
 
 const sizes = [
@@ -65,7 +66,7 @@ const roomPath = () => '/b?open=1'
 const pages: { name: string; path: string; ready: Ready }[] = [
   { name: 'room', path: '/b?open=1', ready: roomReady },
   { name: 'chat', path: '/b?open=1', ready: visible('.bold-room-composer') },
-  { name: 'dm', path: '/b?with=builder', ready: visible('.bold-dm-bar') },
+  { name: 'dm', path: '/b?with=builder', ready: visible('.bold-room-composer.bold-dm-composer') },
   { name: 'team', path: '/b/agents', ready: visible('.bold-agentcard') },
   { name: 'agent', path: '/b/agents/builder', ready: visible('.bold-agent') },
   { name: 'recipes', path: '/b/recipes', ready: recipesReady },
@@ -102,7 +103,7 @@ for (const size of sizes) {
 
     test('touch: message actions are visible and targets are 44px', async ({ page }) => {
       await pair(page)
-      await open(page, '/b?with=builder', visible('.bold-dm-bar'))
+      await open(page, '/b?with=builder', visible('.bold-room-composer.bold-dm-composer'))
       expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true)
       await expect(
         page.locator('#bold-room-stream').getByRole('button', { name: 'Copy' }).first(),
@@ -115,7 +116,7 @@ for (const size of sizes) {
         ).toBeVisible()
       for (const control of [
         page
-          .locator('.roomhead, .bold-rail')
+          .locator('.bold-room-head, .bold-rail')
           .locator('.btn.sm, .icon-btn.sm, .chip, .bold-rail-item')
           .filter({ visible: true }),
         // The room's message actions (always shown without hover) are fingers' targets too.
@@ -133,16 +134,16 @@ for (const size of sizes) {
 
     test('layout uses the width', async ({ page }) => {
       await pair(page)
-      const portrait = size.width < 861
+      const portrait = size.width <= 900
       await open(page, roomPath(), roomReady)
       // RT.U1-1: every tablet width has the rail; the bottom bar starts at 600px.
       await expect(page.locator('.bold-rail')).toBeVisible()
       await expect(page.locator('.bold-tabbar')).toHaveCount(0)
       if (portrait) {
-        // The chat bar's Back, the conversation's first topic divider and the composer share a left edge; the bar's
-        // tools, the divider and the composer share a right edge.
+        // The chat head's title, the conversation's first topic divider and the composer share a left edge; the head's tools, the
+        // divider and the composer share a right edge.
         await closeSheet(page)
-        await expect(page.locator('.bold-chat-phone-bar')).toBeVisible()
+        await expect(page.locator('.bold-room-head')).toBeVisible()
         await expect(page.locator('.bold-topic-divider').first()).toBeVisible()
         await expect(page.locator('.bold-room-composer .chat-composer-box--room')).toBeVisible()
         const edges = await page.evaluate(() => {
@@ -150,15 +151,15 @@ for (const size of sizes) {
           const first = rect('#bold-room-stream .bold-topic-divider')
           const composer = rect('.bold-room-composer .chat-composer-box--room')
           return {
-            backLeft: rect('.bold-chat-phone-bar > button').left,
+            headLeft: rect('.bold-room-head-main').left,
             cardLeft: first.left,
             composerLeft: composer.left,
             cardRight: first.right,
             composerRight: composer.right,
-            toolsRight: rect('.bold-chat-phone-bar > button:last-child').right,
+            toolsRight: rect('.bold-room-head > :last-child').right,
           }
         })
-        expect(Math.abs(edges.backLeft - edges.cardLeft), 'back vs divider').toBeLessThanOrEqual(2)
+        expect(Math.abs(edges.headLeft - edges.cardLeft), 'title vs divider').toBeLessThanOrEqual(2)
         expect(
           Math.abs(edges.composerLeft - edges.cardLeft),
           'composer vs divider',
@@ -182,7 +183,11 @@ for (const size of sizes) {
           `Tablet layout ${size.name}`,
           'How wide is this tablet?',
         )
-        await open(page, `/b?with=builder&chat=${chat.id}`, visible('.bold-dm-bar'))
+        await open(
+          page,
+          `/b?with=builder&chat=${chat.id}`,
+          visible('.bold-room-composer.bold-dm-composer'),
+        )
         await expect(page.locator('#bold-room-stream .chat-message--you').first()).toBeVisible()
         await expect(page.locator('#bold-room-stream .agent-glyph').first()).toBeVisible({
           timeout: 30_000,
@@ -200,7 +205,7 @@ for (const size of sizes) {
               document.querySelector('.bold-dm-composer .chat-composer-box--room'),
             ).right,
             bubbleRight: rect(you).right,
-            toolsRight: rect(document.querySelector('.bold-dm-bar > :last-child')).right,
+            toolsRight: rect(document.querySelector('.bold-room-head > :last-child')).right,
           }
         })
         expect(Math.abs(dm.glyphLeft - dm.composerLeft), 'glyph vs composer').toBeLessThanOrEqual(2)
@@ -237,9 +242,9 @@ for (const size of sizes) {
 }
 
 // A long team name and a big team (the full test run adds a dozen agents) used to squeeze the room title on a portrait
-// tablet. 3.24.0: the glyph row is gone from the phone header (the job list screen is retired); the bar keeps its Back,
-// its title (the long name wraps or clips inside the bar) and its tools, and the page never scrolls sideways.
-test('a big team and a long name never push the chat bar past the screen on a portrait tablet', async ({
+// tablet. The head (RT.U1-4) keeps its title (a long name clips inside it), its chips (they wrap) and its tools, and the
+// page never scrolls sideways.
+test('a big team and a long name never push the chat head past the screen on a portrait tablet', async ({
   page,
 }) => {
   await pair(page)
@@ -268,15 +273,22 @@ test('a big team and a long name never push the chat bar past the screen on a po
   })
   await open(page, roomPath(), roomReady)
   await closeSheet(page)
-  await expect(page.locator('.bold-chat-phone-bar')).toBeVisible()
+  await expect(page.locator('.bold-room-head')).toBeVisible()
   await expect(page.locator('[data-phone-chat-title]')).toContainText('The platform')
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0)
   const info = await page.getByRole('button', { name: 'Chat info' }).boundingBox()
   expect(info!.x + info!.width).toBeLessThanOrEqual(768)
-  const back = await page.getByRole('button', { name: 'Back to chats' }).boundingBox()
-  expect(back!.x).toBeGreaterThanOrEqual(0)
+  const head = (await page.locator('.bold-room-head').boundingBox())!
   const title = await page.locator('[data-phone-chat-title]').boundingBox()
-  expect(title!.x + title!.width).toBeLessThanOrEqual(info!.x + 1)
+  expect(title!.x).toBeGreaterThanOrEqual(head.x)
+  expect(title!.x + title!.width).toBeLessThanOrEqual(head.x + head.width)
+  // Neither box lies on the other.
+  const apart =
+    title!.x + title!.width <= info!.x ||
+    info!.x + info!.width <= title!.x ||
+    title!.y + title!.height <= info!.y ||
+    info!.y + info!.height <= title!.y
+  expect(apart).toBe(true)
 })

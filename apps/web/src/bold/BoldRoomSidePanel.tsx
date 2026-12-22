@@ -15,6 +15,7 @@ export function BoldRoomSidePanel({
   agents,
   chatId,
   phone,
+  sheet,
   sheetOpen,
   panelClosed,
   sideRef,
@@ -38,7 +39,10 @@ export function BoldRoomSidePanel({
   directAgent: AgentSummary | undefined
   agents: AgentSummary[]
   chatId: string | null
+  /** Chat info offers Start a job here on a phone. */
   phone: boolean
+  /** The panel is a sheet over the chat. */
+  sheet: boolean
   sheetOpen: boolean
   panelClosed: boolean
   sideRef: RefObject<HTMLElement | null>
@@ -60,15 +64,15 @@ export function BoldRoomSidePanel({
 }) {
   return (
     <div
-      className={`bold-sidecol${phone && sheetOpen ? ' open' : ''}`}
-      hidden={(phone && !sheetOpen) || panelClosed}
+      className={`bold-sidecol${sheet && sheetOpen ? ' open' : ''}`}
+      hidden={(sheet && !sheetOpen) || panelClosed}
     >
       <aside
         className="side"
         id="bold-side-panel"
         ref={sideRef}
         aria-label="Side panel"
-        aria-modal={phone && sheetOpen ? true : undefined}
+        aria-modal={sheet && sheetOpen ? true : undefined}
       >
         <div className="sidehead">
           {shownMode === 'elsewhere' && !directMode && elsewhereAgent ? (
@@ -106,7 +110,7 @@ export function BoldRoomSidePanel({
               )}
             </div>
           )}
-          {phone && (
+          {sheet && (
             <button
               ref={phoneCloseRef}
               type="button"

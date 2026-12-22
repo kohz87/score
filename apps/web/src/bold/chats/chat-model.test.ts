@@ -6,7 +6,6 @@ import {
   chatAddress,
   chatForRun,
   runIdOf,
-  chatIsOpen,
   filterEntries,
   isChatGroup,
 } from './chat-model.ts'
@@ -112,17 +111,10 @@ test('a room without jobs says how many members it has; the search filters by na
   expect(filterEntries(lists.groups, '')).toHaveLength(2)
 })
 
-test('chat addresses are the existing ones, and a phone `/b` with nothing open is the list', () => {
-  expect(chatAddress({ kind: 'group', id: 't', everyone: true }, false)).toBe('/b')
-  expect(chatAddress({ kind: 'group', id: 't', everyone: true }, true)).toBe('/b?open=1')
-  expect(chatAddress({ kind: 'group', id: 'r 1', everyone: false }, false)).toBe('/b?room=r%201')
-  expect(chatAddress({ kind: 'direct', id: 'builder', everyone: false }, true)).toBe(
-    '/b?with=builder',
-  )
-  expect(chatIsOpen(new URLSearchParams(''))).toBe(false)
-  expect(chatIsOpen(new URLSearchParams('start=job'))).toBe(false)
-  expect(chatIsOpen(new URLSearchParams('job=j1'))).toBe(true)
-  expect(chatIsOpen(new URLSearchParams('open=1'))).toBe(true)
+test('chat addresses are the existing ones, and the team room is `/b` at every width', () => {
+  expect(chatAddress({ kind: 'group', id: 't', everyone: true })).toBe('/b')
+  expect(chatAddress({ kind: 'group', id: 'r 1', everyone: false })).toBe('/b?room=r%201')
+  expect(chatAddress({ kind: 'direct', id: 'builder', everyone: false })).toBe('/b?with=builder')
 })
 
 test('the row time is the clock today, a weekday this week, else the date', () => {

@@ -21,55 +21,9 @@
   display: flex;
 }
 
-[data-ui='bold'] .roomhead {
-  display: flex;
-  align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
-  position: relative;
-}
-
-[data-ui='bold'] .roomtitle {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(10px * var(--bold-d, 1));
-  border: 0;
-  background: none;
-  padding: 0;
-  min-height: 44px;
-  font-family: var(--font-d);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-chat-title {
-  margin: 0;
-  cursor: default;
-}
-
-[data-ui='bold'] .bold-room-kind {
-  font-family: var(--font-b);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--muted);
-}
-
-@media (min-width: 861px) {
-  [data-ui='bold'] .bold-room-kind {
-    display: none;
-  }
-}
-
 [data-ui='bold'] .bold-room-switch-wrap {
   position: relative;
   min-width: 0;
-}
-
-[data-ui='bold'] .bold-room-grow {
-  flex: 1 1 auto;
 }
 
 [data-ui='bold'] .bold-room-menu-wrap,

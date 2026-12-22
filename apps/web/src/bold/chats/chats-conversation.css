@@ -140,9 +140,3 @@
   background: var(--hi-bg);
   color: var(--hi-ink);
 }
-
-@media (min-width: 861px) {
-  [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .bold-room-composer {
-    padding-bottom: 16px;
-  }
-}

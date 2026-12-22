@@ -186,12 +186,7 @@
   font-size: 11px;
 }
 
-@media (max-width: 860px) {
-  [data-ui='bold'] .bold-chat-phone-id .bold-dm-privacy {
-    margin: 0;
-    font-size: 12px;
-  }
-
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-dm-welcome .agent-glyph {
     width: 74px;
     height: 74px;
@@ -233,12 +228,6 @@
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 601px) and (max-width: 860px) {
-  [data-ui='bold'] .bold-dm-ref {
-    max-width: none;
-  }
-}
-
 [data-ui='bold'] .bold-dm-add-list {
   display: flex;
   flex-wrap: wrap;
@@ -250,23 +239,7 @@
 }
 
 /* 3.22.0: a one-to-one is the chat view. Its line under the name, the Info panel and the Add someone dialog there. */
-[data-ui='bold'] .bold-dm-title {
-  margin: 0;
-}
-
-[data-ui='bold'] .bold-dm-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-[data-ui='bold'] .bold-dm-line .bold-dm-privacy {
-  margin-left: 0;
-  font-size: 13px;
-}
-
-[data-ui='bold'] .bold-dm-bar .bold-dm-screen {
+[data-ui='bold'] .bold-room-head .bold-dm-screen {
   background: var(--deep);
 }
 

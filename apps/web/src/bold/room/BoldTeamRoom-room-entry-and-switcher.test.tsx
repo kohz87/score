@@ -86,31 +86,18 @@ test('an older phone room with no messages still opens its chat, not the starter
   stubRoom([makeJob({ id: 'job-1', title: 'Activity feed' })], { older: true })
   renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
 
-  expect(await screen.findByRole('button', { name: 'Back to chats' })).toBeDefined()
-  expect(screen.getByRole('combobox', { name: /^Message #activity-feed/ })).toBeDefined()
+  expect(await screen.findByRole('combobox', { name: /^Message #activity-feed/ })).toBeDefined()
   expect(screen.queryByRole('heading', { name: 'Your team is ready. What first?' })).toBeNull()
 })
 
-test('an older room opens straight into its phone chat and Back goes to the chat list', async () => {
-  const back = vi.fn()
+// was: '…and Back goes to the chat list': the list is no longer a screen of its own (RT.U1-4), so there is no Back.
+test('an older room opens straight into its phone chat, named once in the head', async () => {
   stubRoom([makeJob({ id: 'job-1', title: 'Activity feed' })], { older: true })
-  renderInRoom(
-    <>
-      <BoldTeamRoom agents={agents} phone onBackToChats={back} />
-      <ParamsProbe />
-    </>,
-    ['/b?room=room-old'],
-  )
+  renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
 
-  expect(await screen.findByRole('button', { name: 'Back to chats' })).toBeDefined()
-  expect(
-    screen.getByText('#activity-feed', { selector: '.bold-chat-phone-id strong' }),
-  ).toBeDefined()
-  expect(screen.getByRole('combobox', { name: /^Message #activity-feed/ })).toBeDefined()
+  expect(await screen.findByRole('combobox', { name: /^Message #activity-feed/ })).toBeDefined()
+  expect(screen.getByRole('heading', { level: 1, name: '#activity-feed' })).toBeDefined()
   expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull()
-
-  fireEvent.click(screen.getByRole('button', { name: 'Back to chats' }))
-  expect(back).toHaveBeenCalledTimes(1)
 })
 
 test('a fresh team room shows board 09 and a starter fills the composer', async () => {

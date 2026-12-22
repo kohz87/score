@@ -8,10 +8,8 @@ import { chatTagLabel } from '../models/model-model.ts'
 import { chatModelOf, useRoomModels } from '../models/model-queries.ts'
 import { useRunModel } from '../models/use-run-model.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { PHONE } from '../bold-shell-model.ts'
 import { useTurnedOff } from '../../routes/team/turned-off.ts'
-
-// The room's own phone layout starts at 860px (RT.U1 task 4 moves it), not at the shell's 600px.
-const PHONE = '(max-width: 860px)'
 
 /**
  * Chat info › Members: one agent's "model · effort" tag in a group chat. An agent on its own has none, except on a phone,

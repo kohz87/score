@@ -48,8 +48,7 @@ forEachMenuViewport((at, viewport) => {
     if (viewport.width > 860)
       await expect(topicHead(page, 'Plan the launch checklist')).toBeVisible()
     else {
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
-      await expect(page.locator('.bold-chat-phone-id')).toContainText('Plan the launch checklist')
+      await expect(page.locator('.bold-job-strip')).toContainText('Plan the launch checklist')
     }
 
     expect(

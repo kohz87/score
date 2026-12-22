@@ -59,31 +59,9 @@
   text-transform: none;
 }
 
-[data-ui='bold'] .bold-chat-meta code,
 [data-ui='bold'] .bold-chat-info code {
   font-family: var(--font-m);
   color: var(--ink2);
-}
-
-[data-ui='bold'] .bold-chat-meta code {
-  font-size: 13px;
-}
-
-[data-ui='bold'] .bold-chat-infobtn {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--faint);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-chat-infobtn[aria-pressed='true'] {
-  background: var(--field);
 }
 
 /* The Info tab: sections with small-caps headings, members with their role text, topics with a state mark. */

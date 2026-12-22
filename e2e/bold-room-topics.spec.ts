@@ -50,7 +50,7 @@ forEachRoomViewport((at, viewport) => {
         page.getByText('Read layer is ready. The feed renders newest first.'),
       ).toBeVisible()
       // The pick closes the sheet and the browser's Back leaves the topic again.
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
+      await expect(page.locator('[data-phone-chat-title]')).toHaveText('Team room')
       await page.goBack()
       expect(new URL(page.url()).searchParams.get('job')).toBeNull()
       return
@@ -82,12 +82,12 @@ forEachRoomViewport((at, viewport) => {
     if (viewport.width <= 860) {
       await openBoldJob(page, /^Queue research$/)
       await expect(page).toHaveURL(/[?&]job=job-queue/)
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
+      await expect(page.locator('[data-phone-chat-title]')).toHaveText('Team room')
     }
     await page.goto(href)
     await expect(page).toHaveURL(/[?&]job=job-queue/)
     if (viewport.width <= 860)
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
+      await expect(page.locator('[data-phone-chat-title]')).toHaveText('Team room')
     await expectDestination(page, 'Queue research')
     const article = page.locator('#message-message-queue')
     await expect(article).toHaveClass(/bold-message-hit/)

@@ -14,32 +14,19 @@ test('the privacy label is a protected surface that names the agent', () => {
   expect(label.className).toContain('bold-dm-privacy')
 })
 
-test('the header shows the agent, "Direct · status", the privacy label and Chat info', async () => {
+test('the head shows the privacy label, the agent with its state, and Chat info', async () => {
   stub()
-  const { onToggleInfo } = renderDirect()
+  const { onOpenPanel } = renderDirect()
   await screen.findByText('Sockets go both ways.')
   const heading = await screen.findByRole('heading', { name: 'builder' })
-  const bar = heading.closest('.bold-chat-bar')!
-  expect(bar.textContent).toContain('Direct · working')
-  expect(within(bar as HTMLElement).getByText('Only you and builder see this')).toBeTruthy()
-  fireEvent.click(within(bar as HTMLElement).getByRole('button', { name: 'Chat info' }))
-  expect(onToggleInfo).toHaveBeenCalled()
-})
-
-test('on a phone the chat bar has the same Back and Info as a group chat, and the open chat in its line', async () => {
-  stub()
-  const { onBackToChats, onChatInfo } = renderDirect('?with=builder&chat=chat-new', {
-    phone: true,
-  })
-  await screen.findByText('Sockets go both ways.')
-  const title = await screen.findByText('builder', { selector: '[data-phone-chat-title]' })
-  const bar = title.closest('.bold-chat-phone-bar') as HTMLElement
-  expect(bar.textContent).toContain('Websockets or server-sent events · Direct · working')
+  const bar = heading.closest('.bold-room-head') as HTMLElement
+  expect(bar.textContent).toContain('Direct chat')
+  expect(within(bar).getByRole('group', { name: 'Agents in this chat' }).textContent).toContain(
+    'working',
+  )
   expect(within(bar).getByText('Only you and builder see this')).toBeTruthy()
-  fireEvent.click(within(bar).getByRole('button', { name: 'Back to chats' }))
-  expect(onBackToChats).toHaveBeenCalled()
   fireEvent.click(within(bar).getByRole('button', { name: 'Chat info' }))
-  expect(onChatInfo).toHaveBeenCalled()
+  expect(onOpenPanel).toHaveBeenCalled()
 })
 
 test('with no chat room yet the home says it is just you and the agent, and a starter makes the first chat', async () => {
@@ -68,14 +55,33 @@ test('no screen shortcut for a coding agent or an agent Hermes isn’t serving',
     <DirectChat
       agent={{ ...builder, runtime: 'codex' }}
       agents={agents}
-      phone={false}
-      infoOpen={false}
-      onToggleInfo={() => undefined}
+      head={{ picker: null, panel: null }}
       onChatInfo={() => undefined}
-      onBackToChats={() => undefined}
     />,
     ['/b?with=builder'],
   )
   await screen.findByRole('heading', { name: 'builder' })
   expect(screen.queryByRole('link', { name: /screen/ })).toBeNull()
+})
+
+test('where the list is hidden the head offers a new room, before and after the chat exists', async () => {
+  for (const exists of [true, false]) {
+    if (exists) stub()
+    else stub([], undefined, null)
+    const view = renderInRoom(
+      <DirectChat
+        agent={builder}
+        agents={agents}
+        head={{ picker: null, panel: null, newRoomInMenu: true }}
+        onChatInfo={() => undefined}
+      />,
+      ['/b?with=builder'],
+    )
+    if (exists) await screen.findByText('Sockets go both ways.')
+    else await screen.findByRole('heading', { name: 'Just you and builder' })
+    fireEvent.click(screen.getByRole('button', { name: 'Chat menu' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New room…' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    view.unmount()
+  }
 })
