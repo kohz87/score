@@ -29,6 +29,8 @@ const SENTENCES: Record<TurnErrorCode, string> = {
   no_key: 'This provider has no usable key. Add it in Settings, Connections.',
   provider_removed: "This agent's provider was removed. Choose another on the agent's page.",
   interrupted: 'Score restarted while I was answering.',
+  step_limit: 'I stopped after 50 steps. Send "continue" to keep going.',
+  not_allowed: "I stopped, because you didn't allow what I tried.",
 }
 
 export function sentenceOf(code: TurnErrorCode): string {

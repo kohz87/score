@@ -948,6 +948,10 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
 - `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, and their name table.
 - `apps/server/src/runtimes/score/gate.ts` — asks, waits, looks again, starts; alone calls `allow`.
+- `apps/server/src/runtimes/score/tool-step.ts` — one reply's calls: ask, run, store, in order.
+- `apps/server/src/runtimes/score/turn-tools.ts` — a turn's tools; `EngineTools`, what RT.R3-15 supplies.
+- `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
+- `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
 - `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
 - `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.

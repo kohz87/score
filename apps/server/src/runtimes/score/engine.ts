@@ -12,7 +12,16 @@ import { admissible, admitTurn, planTurn, runOfTurn, type StartRequest } from '.
 import { finishRun, type RunEnd } from './finish.ts'
 import { Places } from './places.ts'
 import { recoverRuns } from './recovery.ts'
+import { agentIsStopping, runIsStopping } from './tool-rows.ts'
+import {
+  turnTools,
+  workspaceTexts,
+  type EngineTools,
+  type ToolRun,
+  type WaitHooks,
+} from './turn-tools.ts'
 import { createTurnStore, type RunRef } from './turn-store.ts'
+import type { Place } from './tools/types.ts'
 import {
   LIMITS,
   ModelError,
@@ -23,6 +32,7 @@ import {
   type RunTurn,
   type TurnEnd,
   type TurnSpec,
+  type TurnTools,
 } from './types.ts'
 
 export interface ScoreEngineDeps {
@@ -36,8 +46,12 @@ export interface ScoreEngineDeps {
   agents(): Promise<AgentDetail[]>
   /** Why Score holds all agent work, or null. */
   frozen(): string | null
+  /** The tools (RT.R3-15). Without them an agent only answers. The gate they are made with is told of `hooks`. */
+  tools?: ((this: void, hooks: WaitHooks) => EngineTools) | undefined
   onError(this: void, error: unknown): void
 }
+
+const NO_PLACE: Place = { sandbox: 'docker', network: false, folder: '' }
 
 /** How long a turn that was told to stop may take to say how its call ended. Then it ends without it. */
 const STOP_WAIT_MS = 5000
@@ -47,6 +61,12 @@ const FINISH_RETRY_MS = [100, 1000, 5000]
 interface ActiveRun {
   id: string
   abort: AbortController
+  /** Tells the loop that the run waits for a person, or no longer does. */
+  waiting: ((on: boolean) => void) | null
+  /** What the end of its sandboxes came to, once it was told to stop. */
+  sandboxes: ReturnType<EngineTools['stopSandboxes']> | null
+  /** Set at its end: a command of it isn't known to have ended. */
+  unconfirmed: boolean
   /** Who ended it early, the first one only. */
   ended: 'stop' | 'close' | null
   /** Resolves when the end is stored, or can't be. */
@@ -61,13 +81,52 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
   const admitting = new Map<string, Promise<{ runId: string }>>()
   let closed = false
 
+  const tools = deps.tools?.({
+    paused(runId) {
+      active.get(runId)?.waiting?.(true)
+      places.give(runId)
+    },
+    // Working time goes on from here, not from the moment there is a place.
+    async resume(runId, signal) {
+      active.get(runId)?.waiting?.(false)
+      await places.again(runId, signal)
+    },
+  })
+
+  /** Ends what the run left running. An error says nothing about a command, so it isn't known to be gone. */
+  const stopSandboxes = async (runId: string): Promise<'stopped' | 'unconfirmed'> => {
+    if (!tools) return 'stopped'
+    try {
+      return await tools.stopSandboxes(runId)
+    } catch (error) {
+      onError(error)
+      return 'unconfirmed'
+    }
+  }
+  /** First nothing new may start, then what runs is ended. */
   const abort = (run: ActiveRun, by: 'stop' | 'close') => {
     run.ended ??= by
+    tools?.gate.close(run.id)
     run.abort.abort(new TurnError('interrupted'))
+    run.sandboxes ??= stopSandboxes(run.id)
+  }
+
+  const toolsOf = async (
+    parts: EngineTools,
+    run: ActiveRun,
+    turn: ToolRun,
+    spec: TurnSpec,
+    store: ReturnType<typeof createTurnStore>,
+  ): Promise<{ spec: TurnSpec; offered: TurnTools }> => {
+    const texts = await workspaceTexts(parts, turn, spec.signal, onError)
+    const offered = turnTools(parts, { db, onError }, turn, store, (told) => (run.waiting = told))
+    return { spec: { ...spec, ...texts }, offered }
   }
 
   /** The turn's own answer; after a stop only for as long as it is worth waiting for. */
   const play = async (
+    run: ActiveRun,
+    turn: ToolRun,
     spec: TurnSpec,
     store: ReturnType<typeof createTurnStore>,
   ): Promise<TurnEnd> => {
@@ -78,13 +137,24 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       const give = () => resolve(stopped)
       spec.signal.addEventListener(
         'abort',
-        () => void clock.sleep(STOP_WAIT_MS, answered.signal).then(give, () => undefined),
+        () =>
+          void clock
+            .sleep(STOP_WAIT_MS, answered.signal)
+            // A command that is being ended still has a result to store.
+            .then(() => run.sandboxes)
+            .then(give, () => undefined),
         { once: true },
       )
     })
-    const turn = async () => deps.runTurn(spec, { provider: deps.provider, store, clock })
+    const played = async () => {
+      const own = tools && (await toolsOf(tools, run, turn, spec, store))
+      return deps.runTurn(own ? own.spec : spec, {
+        ...{ provider: deps.provider, store, clock },
+        ...(own ? { tools: own.offered } : {}),
+      })
+    }
     try {
-      return await Promise.race([turn(), late])
+      return await Promise.race([played(), late])
     } finally {
       answered.abort()
     }
@@ -92,12 +162,13 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
 
   const endOf = async (
     run: ActiveRun,
+    turn: ToolRun,
     spec: TurnSpec,
     store: ReturnType<typeof createTurnStore>,
   ): Promise<RunEnd> => {
     let end: RunEnd
     try {
-      end = await play(spec, store)
+      end = await play(run, turn, spec, store)
     } catch (error) {
       const known = error instanceof ModelError || error instanceof TurnError
       if (!known && !run.ended) onError(error)
@@ -123,26 +194,41 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
     }
   }
 
-  const drive = async (run: ActiveRun, ref: RunRef, spec: TurnSpec): Promise<void> => {
+  const drive = async (
+    run: ActiveRun,
+    { ref, spec }: { ref: RunRef; spec: TurnSpec },
+    turn: ToolRun,
+  ): Promise<void> => {
     const store = createTurnStore(deps, ref)
     let end: RunEnd = { status: 'cancelled', code: null, leftOutTurns: 0 }
     try {
       // The message was edited or stopped while its turn was admitted: no reply shows it.
       if (!db.read((sqlite) => isCancelledTurn(sqlite, ref.turnId)))
-        end = await endOf(run, spec, store)
+        end = await endOf(run, turn, spec, store)
       await store.close()
     } catch (error) {
       onError(error)
       end = { ...end, ...(end.status === 'completed' ? { status: 'failed' } : {}) }
     }
+    tools?.gate.close(run.id)
+    const left = (await run.sandboxes) === 'unconfirmed' || runIsStopping(db.sqlite, run.id)
+    if (left && end.status === 'cancelled') end = { ...end, unconfirmed: true }
+    run.unconfirmed = left
     // Before the end is stored: the dispatcher looks for a place as soon as the reply is complete.
     places.give(run.id)
     await finish(run.id, end)
+    tools?.runEnded?.(run.id)
   }
 
   const admit = async (req: StartRequest): Promise<{ runId: string }> => {
     const check = () => db.read((sqlite) => admissible(sqlite, req, deps.frozen()))
     const where = check()
+    if (agentIsStopping(db.sqlite, req.agentId))
+      throw new HttpError(
+        429,
+        'no_place',
+        'The last command of this agent is still being stopped. This turn waits for that.',
+      )
     const runId = `sr_${randomUUID()}`
     if (!places.take(runId))
       throw new HttpError(
@@ -153,6 +239,9 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
     const run: ActiveRun = {
       id: runId,
       abort: new AbortController(),
+      waiting: null,
+      sandboxes: null,
+      unconfirmed: false,
       ended: null,
       done: Promise.resolve(),
     }
@@ -175,7 +264,12 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       }
       active.set(runId, run)
       if (closed) abort(run, 'close')
-      run.done = drive(run, turn.ref, turn.spec)
+      const { agentId, sessionId } = turn.ref
+      // Without a workspace there is no folder, and no tool that needs one is offered.
+      const place = tools?.placeOf(db.sqlite, agentId) ?? NO_PLACE
+      const { jobId } = where
+      const known = { runId, turnId: req.turnId, agentId, sessionId, jobId, place }
+      run.done = drive(run, turn, known)
         .catch(onError)
         .finally(() => active.delete(runId))
       return { runId }
@@ -188,7 +282,10 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
   return {
     engine: 'score',
     agents: () => deps.agents(),
-    hasPlace: () => !closed && places.free() > 0,
+    hasPlace: (agentId) =>
+      !closed &&
+      places.free() > 0 &&
+      (agentId === undefined || !agentIsStopping(db.sqlite, agentId)),
     workspaceOf: (agentId) => getScoreAgent(db.sqlite, agentId)?.workspace ?? null,
     async startRun(req) {
       const known = runOfTurn(db.sqlite, req.turnId)
@@ -213,28 +310,47 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
         return row ? readRun(db.sqlite, runId).status : null
       }
       const before = status()
-      if (before === null || runLifecycle.isTerminal(before)) return 'not_running'
+      if (before === null) return 'not_running'
+      // Over, but a command of it may still run: nobody is told that it stopped.
+      if (runLifecycle.isTerminal(before))
+        return runIsStopping(db.sqlite, runId) ? 'unconfirmed' : 'not_running'
       // A run is stored a moment before it is played.
       if (!active.has(runId)) await Promise.allSettled(admitting.values())
       const run = active.get(runId)
       if (run) {
         abort(run, 'stop')
         await run.done
-      } else await finish(runId, { status: 'cancelled', code: null, leftOutTurns: 0 })
+      } else {
+        tools?.gate.close(runId)
+        const left = (await stopSandboxes(runId)) === 'unconfirmed'
+        const end: RunEnd = { status: 'cancelled', code: null, leftOutTurns: 0 }
+        await finish(runId, { ...end, ...(left ? { unconfirmed: true } : {}) })
+      }
+      if (run?.unconfirmed || runIsStopping(db.sqlite, runId)) return 'unconfirmed'
       const after = status()
       if (after !== null && !runLifecycle.isTerminal(after)) return 'unconfirmed'
       return after === 'cancelled' ? 'stopped' : 'not_running'
     },
-    deliverDecision: () => Promise.resolve('not_pending'),
-    answerQuestion: () => Promise.resolve('not_pending'),
+    // `answered` reads the row by its id and compares the digest there: the delivery itself has none.
+    deliverDecision: (req) => Promise.resolve(tools?.gate.answered(req) ?? 'not_pending'),
+    answerQuestion: (req) => tools?.answerQuestion?.(req) ?? Promise.resolve('not_pending'),
     rewindSession: () => Promise.resolve({ status: 'skipped', reason: 'no_session' }),
     sessionContext: () => Promise.resolve(null),
-    recover: () => recoverRuns(db, ingest),
+    async recover() {
+      try {
+        await tools?.cleanUp()
+      } catch (error) {
+        // The rows of what wasn't removed stay open, and keep those agents from working. The others start.
+        onError(error)
+      }
+      await recoverRuns(db, ingest)
+    },
     async close() {
       closed = true
       for (const run of active.values()) abort(run, 'close')
       await Promise.allSettled(admitting.values())
       await Promise.allSettled([...active.values()].map((run) => run.done))
+      tools?.close?.()
     },
   }
 }

@@ -3187,6 +3187,8 @@ at each `delegate_task`: no file for a session Score named, or one it can't trus
 - `Approval.subagentId`: the request came from a subagent of `agentId`, so the card says "A subagent of lead wants to run this".
 - At a total that a person set (decision 197; the default of 20 pauses no talk): the job's next agent-started turn pauses with `pause_reason: subagent_total` (options `more_subagents { count }`, `step_in`, `stop`). An orchestration pauses with `pauseReason: subagent_total` and `LimitsDecision.moreSubagents` lifts it. Claude Code has no count limit of its own, so its count is after the fact.
 
+- `POST /api/jobs/:jobId/accept-unknown-cost` `{}` → `Job`: the person accepts that a call of this job cost an unknown amount, so work goes on under its spend cap. 404 unknown or deleted, 409 closed. A failed message can then be retried.
+
 ## 20. Effort per chat (decision 178; schemas in `packages/contract/src/efforts.ts`; design docs/briefs/EF-effort.md)
 
 An agent's reasoning effort for one chat. It wins over the agent's own setting in that chat only.

@@ -292,3 +292,7 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R3-10b | Both ways in share handlers, rights and the post and note limits | `apps/server/src/mcp/handlers/rights.ts` | PROPERTY-TESTED | `apps/server/test/score/own-tools.property.test.ts` |
 | R3-10c | An answer to a question never lets a tool run | `apps/server/src/runtimes/score/tools/ask-person.ts` | PROPERTY-TESTED | `apps/server/test/score/ask-person-gate.property.test.ts` |
 | R3-10e | An agent replaces only a note it saw whole. Not so: a cut read still gives the etag | `apps/server/src/runtimes/score/tools/own-tools.ts` | COUNTEREXAMPLE (OPEN) | none yet: `apps/server/test/score/own-tools.test.ts` leaves it out |
+| R3-9 | No step is sent again after its tools ran; no tool twice, out of order or after Stop; a run ends once (13 #7, #9, #12) | `apps/server/src/runtimes/score/loop.ts` | PROPERTY-TESTED | `apps/server/test/score/tools-loop.property.test.ts` |
+| R3-9a | One tool of a run at a time | `apps/server/src/runtimes/score/tool-step.ts` | PROPERTY-TESTED | `apps/server/test/score/tools-loop.property.test.ts` |
+| R3-9b | A place while working, none while a person is asked | `apps/server/src/runtimes/score/places.ts` | PROPERTY-TESTED | `apps/server/test/score/tools-loop-places.property.test.ts` |
+| R3-9e | No key from a tool in a row, event, request or error (13 #15) | `apps/server/src/runtimes/score/turn-tools.ts` | PROPERTY-TESTED | `apps/server/test/score/tools-loop-recovery.test.ts` |

@@ -53,3 +53,23 @@ export function setJobTurnLimit(
   }
   return { drafts: [...drafts, ...jobEvent(sqlite, jobId)], running }
 }
+
+/**
+ * The person goes on although some costs of the job aren't known: those until now no longer stop it, a later one does. For
+ * a turn that ended on one there is no pause card, only the failed reply: after this, Retry works. A pause that waits for
+ * the same answer keeps its own card.
+ */
+export function acceptUnknownCost(
+  sqlite: DatabaseSync,
+  jobId: string,
+  now: string,
+): DomainEventDraft[] {
+  if (!jobRow(sqlite, jobId)) throw new HttpError(404, 'not_found', 'Couldn’t find that job.')
+  assertJobOpen(sqlite, jobId)
+  sqlite
+    .prepare(
+      'UPDATE jobs SET cost_unknown_accepted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?',
+    )
+    .run(now, now, jobId)
+  return jobEvent(sqlite, jobId)
+}
