@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureNow } from '../now-fixture.ts'
+import { actsOf, composerOf, streamOf } from '../bold-chat-helpers.ts'
 import { orchestrationFixtures } from '../orchestration-fixtures.ts'
 import { pair } from '../pair.ts'
 import { teamRoomFixtures } from '../team-room-fixture.ts'
@@ -10,7 +11,7 @@ import { okValidation, releaseDefinition, workflowFixtures } from '../workflow-f
 
 // Regenerates docs/screenshots/*.png for the README: `pnpm screenshots`. Most pictures come from a real fake-mode Score
 // (the neutral demo team lead, builder, reviewer, designer; no Hermes, no model calls) that this config starts in a
-// throwaway home. The two run pictures use the frozen e2e fixtures instead, so a run is caught at the same moment on
+// throwaway home. The run picture uses the frozen e2e fixtures instead, so a run is caught at the same moment on
 // every run. Nothing here shows a real profile, host or token.
 const out = fileURLToPath(new URL('../../docs/screenshots/', import.meta.url))
 mkdirSync(out, { recursive: true })
@@ -40,8 +41,6 @@ async function openBold(page: Page, path = '/b') {
     .toBe(200)
 }
 
-const side = (page: Page) => page.locator('#bold-side-panel')
-
 /** A fresh one-to-one chat with an agent, with the person's first message already sent. */
 async function makeChat(page: Page, agent: string, text: string) {
   const made = await page.request.post(`/api/agents/${agent}/chats`, { headers: web, data: {} })
@@ -57,20 +56,20 @@ async function makeChat(page: Page, agent: string, text: string) {
 
 async function openChat(page: Page, agent: string, chatId: string) {
   await page.goto(`/b?with=${agent}&chat=${chatId}`)
-  await expect(side(page).locator('.bold-dm-thread')).toBeVisible({ timeout: 30_000 })
+  // 3.22.0: a direct chat is a conversation of its own, no longer a thread in the side panel.
+  await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
 }
 
+const replies = (page: Page) =>
+  streamOf(page).locator('.bold-message:not(:has(.chat-message--you))')
+
 async function replyDone(page: Page) {
-  await expect(
-    side(page).locator('.bold-dm-message:not(:has(.chat-message--you))').first(),
-  ).toBeVisible({ timeout: 30_000 })
-  await expect(side(page).locator('.bold-dm-typing')).toHaveCount(0, { timeout: 30_000 })
   // The fake agent streams its words, then runs a few tools; the picture is taken once it has finished.
-  await expect(side(page).getByText('ready for the next step.').first()).toBeVisible({
+  await expect(replies(page).getByText('ready for the next step.').last()).toBeVisible({
     timeout: 30_000,
   })
-  await expect(side(page).getByText('Writing the reply')).toHaveCount(0, { timeout: 30_000 })
-  await expect(side(page).getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0, {
+  await expect(page.getByText('Writing the reply')).toHaveCount(0, { timeout: 30_000 })
+  await expect(streamOf(page).getByRole('button', { name: /^Stop reply/ })).toHaveCount(0, {
     timeout: 30_000,
   })
 }
@@ -83,7 +82,8 @@ test.describe('the seeded fake team', () => {
   test('team room, desktop and phone', async ({ page }) => {
     await page.setViewportSize(desktop)
     await openBold(page)
-    await expect(page.getByRole('tab', { name: /Activity feed/ })).toBeVisible()
+    // 3.22.0: the jobs are topics of one conversation, no longer tabs.
+    await expect(page.locator('.bold-message').first()).toBeVisible()
     await shot(page, 'team-room')
     await page.setViewportSize(phone)
     await openBold(page)
@@ -200,12 +200,12 @@ test.describe('the seeded fake team', () => {
     const chat = await makeChat(page, 'designer', 'Suggest a name for the 2.4 release.')
     await openChat(page, 'designer', chat.id)
     await replyDone(page)
-    const row = side(page).locator('.bold-dm-message:not(:has(.chat-message--you))').first()
+    const row = replies(page).last()
     await row.hover()
-    const button = row.getByRole('button', { name: /^Try another reply from/ })
+    const button = actsOf(row).getByRole('button', { name: /^Try another reply from/ })
     await expect(button).toBeEnabled({ timeout: 30_000 })
     await button.click()
-    await expect(side(page).locator('.bold-reply-group').getByText('2 / 2')).toBeVisible({
+    await expect(streamOf(page).getByText('2 / 2').last()).toBeVisible({
       timeout: 30_000,
     })
     await replyDone(page)
@@ -216,7 +216,7 @@ test.describe('the seeded fake team', () => {
     await page.setViewportSize(desktop)
     const chat = await makeChat(page, 'builder', 'ask me to pick')
     await openChat(page, 'builder', chat.id)
-    await expect(side(page).getByRole('region', { name: 'builder asks' })).toBeVisible({
+    await expect(streamOf(page).getByRole('region', { name: 'builder asks' })).toBeVisible({
       timeout: 30_000,
     })
     await shot(page, 'question')
@@ -232,16 +232,14 @@ test.describe('the seeded fake team', () => {
     })
     expect(sent.ok()).toBe(true)
     await openBold(page)
-    const card = page
-      .getByRole('region', { name: 'Needs you' })
+    // 3.24.0: the card sits in the conversation, after the message that asked.
+    const card = streamOf(page)
       .getByRole('article', { name: /^Needs you: Install the websocket library/ })
-    await expect(async () => {
-      const more = page.getByRole('button', { name: /more needs? you/ })
-      if (!(await card.isVisible()) && (await more.isVisible())) await more.click()
-      await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible({
-        timeout: 1_000,
-      })
-    }).toPass({ timeout: 30_000 })
+      .last()
+    await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible({
+      timeout: 30_000,
+    })
+    await card.scrollIntoViewIfNeeded()
     await shot(page, 'needs-you')
     // Answer it, so designer's paused reply doesn't stay "Writing the reply…" in the shots that follow.
     await card.getByRole('button', { name: 'Allow', exact: true }).click()
@@ -276,16 +274,17 @@ test.describe('with a second team', () => {
     expect(job.ok()).toBe(true)
     await openBold(page, `/b?room=${team.id}`)
     await expect(page.locator('.roomtitle')).toContainText('Docs crew')
-    await page.locator('.roomtitle').click()
-    await expect(page.getByRole('option', { name: /New room…/ })).toBeVisible()
+    // RT.U1: the chat list beside the conversation is the switcher.
+    await expect(page.getByRole('complementary', { name: 'Chats', exact: true })).toContainText(
+      'Docs crew',
+    )
     await shot(page, 'team-switcher')
   })
 
   test('new team dialog', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openBold(page)
-    await page.locator('.roomtitle').click()
-    await page.getByRole('option', { name: /New room…/ }).click()
+    await page.getByRole('button', { name: 'New room', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'New room' })
     await expect(dialog).toBeVisible()
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Design crew')
@@ -308,7 +307,7 @@ test.describe('with a second team', () => {
   })
 })
 
-// The two run pictures: a frozen orchestration and a frozen recipe run, from the e2e fixtures.
+// The run picture: a frozen workflow run, from the e2e fixtures.
 test.describe('frozen runs', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date(fixtureNow))
@@ -344,13 +343,11 @@ test.describe('frozen runs', () => {
     })
   })
 
-  test('run steps and graph', async ({ page }) => {
+  test('a run', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1100 })
-    await page.goto('/b?run=brief-orch-1')
-    await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible()
-    await shot(page, 'run-steps')
-    await page.getByRole('tab', { name: 'Graph' }).click()
-    await expect(page.locator('[data-node="s2"]')).toBeVisible()
-    await shot(page, 'run-graph')
+    // 3.29.0: a run opens under Workflows, with its graph and its log on one sheet (there were two pictures).
+    await page.goto('/b/workflows?run=brief-wfrun-1')
+    await expect(page.getByText('Approve the draft is waiting for you')).toBeVisible()
+    await shot(page, 'run')
   })
 })

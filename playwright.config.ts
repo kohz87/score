@@ -52,13 +52,8 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL, trace: 'on-first-retry', timezoneId: 'UTC' },
   projects: [
-    // A project's testIgnore replaces the top-level one, so the README screenshot generator (its own config,
-    // `pnpm screenshots`) is excluded here.
-    {
-      name: 'chromium',
-      testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, /e2e\/readme\//],
-      use: { ...devices['Desktop Chrome'] },
-    },
+    // First, and in this order: a pairing link lives 15 minutes and a whole run takes longer, so the servers with a few
+    // specs each are paired at the start of the run, not after everything else (v2 e2e run, 2026-12-22).
     ...(process.env.SCORE_E2E_DEV
       ? []
       : [
@@ -78,6 +73,13 @@ export default defineConfig({
             use: { ...devices['Desktop Chrome'], baseURL: providersURL },
           },
         ]),
+    // A project's testIgnore replaces the top-level one, so the README screenshot generator (its own config,
+    // `pnpm screenshots`) is excluded here.
+    {
+      name: 'chromium',
+      testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, /e2e\/readme\//],
+      use: { ...devices['Desktop Chrome'] },
+    },
   ],
   // E2E runs the production build (what the owner runs): one Score process serving the built web app on the web port.
   // The unbundled dev server loads ~130 modules per page, and on full page loads headless Chromium dropped some with

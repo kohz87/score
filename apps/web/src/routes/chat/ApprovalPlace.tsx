@@ -13,6 +13,7 @@ import {
   waitsUntil,
 } from './score-approval-model.ts'
 import './score-approval.css'
+import '../../bold/bold-score-approval.css'
 
 /**
  * What every card of a Score agent's question holds, whichever card it is drawn in (chat, Needs you, a room, Watch): the

@@ -1,4 +1,5 @@
 import { ORCH_LIMITS, suggestedCodingSteps } from '@score/contract'
+import { isCodingProgram } from './agent-page/engine-sections.ts'
 import {
   deadlineIso,
   orchestrationTitleOf,
@@ -103,8 +104,8 @@ export function deriveStartJobModel(
         : null
   const votersOn = voterIds.length > 0
   const isCodingAgent = (id: string) => {
-    const runtime = agents.find((agent) => agent.id === id)?.runtime
-    return runtime !== undefined && runtime !== 'hermes'
+    const agent = agents.find((item) => item.id === id)
+    return agent !== undefined && isCodingProgram(agent)
   }
   const codingVotersNow = voterIds.some(isCodingAgent)
   const codingAdvisorNow = advisorId !== '' && isCodingAgent(advisorId)

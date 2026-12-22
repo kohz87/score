@@ -1,10 +1,19 @@
-import type { EngineChanged, EngineChangePreview } from '@score/contract'
+import type { AgentSummary, EngineChanged, EngineChangePreview } from '@score/contract'
 import { boldRunLink } from '../bold-links.ts'
 import type { ChangeableEngine } from './engine-change-queries.ts'
+import { agentEngine } from './engine-sections.ts'
 
 export const ENGINE_NAME: Readonly<Record<ChangeableEngine, string>> = {
   score: 'Score runtime',
   codex: 'Codex',
+}
+
+/** The engine an agent can change from, or null: its engine is one of the two that can be changed between. */
+export function changeableEngine(
+  agent: Pick<AgentSummary, 'engine' | 'runtime'>,
+): ChangeableEngine | null {
+  const engine = agentEngine(agent)
+  return (Object.keys(ENGINE_NAME) as ChangeableEngine[]).find((name) => name === engine) ?? null
 }
 
 type Blocker = EngineChangePreview['blockers'][number]

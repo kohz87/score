@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { ScoreAgentPanel } from './BoldAddAgentScorePanel.tsx'
+import { DIRECT_CHATS_ONLY, scoreCan } from './engine-can-test-helpers.ts'
 import { button, field, provider, refusal, serve } from './providers/providers-test-utils.tsx'
 import { agents, disposeRoomTest, renderInRoom } from './room/room-test-utils.tsx'
 
@@ -52,7 +53,7 @@ test('a Score agent is made with an endpoint and a model; a taken ID stands at t
   })
   const onAdded = open()
   await screen.findByRole('option', { name: 'Small' })
-  expect(screen.getByText(/^Direct chats only for now: it can’t join rooms/)).toBeDefined()
+  expect(screen.getByText('Its API key pays for each turn.')).toBeDefined()
   fireEvent.change(field('Name'), { target: { value: 'lead' } })
   expect(button('Add agent').disabled).toBe(true)
   fireEvent.change(field('Model'), { target: { value: 'small' } })
@@ -63,7 +64,11 @@ test('a Score agent is made with an endpoint and a model; a taken ID stands at t
   expect(await screen.findByText(/didn’t answer/)).toBeDefined()
   fireEvent.click(button('Add agent'))
   await waitFor(() => expect(onAdded).toHaveBeenCalledOnce())
-  expect(onAdded.mock.calls[0]![0]).toMatchObject({ id: 'helper', another: true })
+  expect(onAdded.mock.calls[0]![0]).toMatchObject({
+    id: 'helper',
+    detail: 'Score runtime · small.',
+    another: true,
+  })
   const sent = by('POST')
   expect(sent[2]!.body).toMatchObject({
     id: 'helper',
@@ -72,4 +77,20 @@ test('a Score agent is made with an endpoint and a model; a taken ID stands at t
   // The lost answer is asked for again; another ID is another request.
   expect(sent[2]!.key).toBe(sent[1]!.key)
   expect(sent[1]!.key).not.toBe(sent[0]!.key)
+})
+
+describe('without rooms and steps', () => {
+  scoreCan(DIRECT_CHATS_ONLY)
+  test('it says that the agent has only direct chats', async () => {
+    serve({
+      'GET model-providers': () => Response.json({ items: [provider()] }),
+      'GET model-providers/demo/models': () => Response.json({ items: [] }),
+    })
+    open()
+    expect(
+      await screen.findByText(
+        'Direct chats only for now: it can’t join rooms, teams or jobs. Its API key pays for each turn.',
+      ),
+    ).toBeDefined()
+  })
 })

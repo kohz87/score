@@ -50,6 +50,8 @@ test('a coding agent’s direct chat shows its quota, Chat info and /status answ
       )
       await expect(info).toContainText('Shared with every agent on the same ChatGPT login.')
 
+      // RT.U1-9: at this width the panel opens over the chat, which is out of reach until the panel is closed.
+      await page.getByRole('button', { name: 'Close side panel' }).click()
       const composer = composerOf(page)
       await composer.fill('/status')
       await expect(

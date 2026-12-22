@@ -9,7 +9,7 @@ import {
 } from '@score/contract'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../data/api.ts'
-import { DIRECT_ONLY, isDirectOnly } from '../../bold/direct-only.ts'
+import { canPlanJobs, DIRECT_ONLY, isDirectOnly } from '../../bold/direct-only.ts'
 import { useTurnedOffAgents } from '../team/turned-off.ts'
 import { CodingWorkers, PreflightList } from './new-orchestration-checks.tsx'
 import { describeCreateError } from './new-orchestration-errors.ts'
@@ -50,7 +50,7 @@ export function NewOrchestrationDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [goal, setGoal] = useState(initialGoal)
-  const leads = agents.filter((agent) => !agent.runtime || agent.runtime === 'hermes')
+  const leads = agents.filter(canPlanJobs)
   const [lead, setLead] = useState(leads[0]?.id ?? '')
   const [allowed, setAllowed] = useState<string[]>([])
   const [policy, setPolicy] = useState<GatePolicy>('every-step')
@@ -214,8 +214,8 @@ export function NewOrchestrationDialog({
               ))}
           </div>
           <small className="orch-muted">
-            The lead itself isn’t on the list. Only Hermes agents can lead. Hermes and Codex agents
-            can take steps.
+            The lead itself isn’t on the list. Hermes and Score agents can lead. They and Codex
+            agents can take steps.
           </small>
         </fieldset>
         {!compact && (

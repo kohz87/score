@@ -110,6 +110,15 @@ for (const viewport of sizes) {
       await expect(approvalCard).toBeFocused()
       await expect(approvalCard).toBeInViewport()
       // 3.30.0: the job bar takes height, so whether the other card still shows depends on the view, not the width.
+      // The jump scrolls: what shows is known once the conversation stands still.
+      await expect
+        .poll(async () => {
+          const top = () => page.locator('#bold-room-stream').evaluate((el) => el.scrollTop)
+          const before = await top()
+          await page.waitForTimeout(200)
+          return (await top()) === before
+        })
+        .toBe(true)
       const reviewShown = await reviewCard.evaluate((element) => {
         const box = element.getBoundingClientRect()
         const view = document.querySelector('#bold-room-stream')!.getBoundingClientRect()

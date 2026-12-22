@@ -57,6 +57,8 @@ for (const viewport of sizes) {
 
     await page.getByRole('button', { name: 'Room menu' }).click()
     await page.getByRole('menuitem', { name: 'Pin', exact: true }).click()
+    // The menu closes when the pin is saved; a click before that would only close it.
+    await expect(page.getByRole('menu')).toHaveCount(0)
     await page.getByRole('button', { name: 'Room menu' }).click()
     await expect(page.getByRole('menuitem', { name: 'Unpin' })).toBeVisible()
     await page.getByRole('menuitem', { name: 'Project…' }).click()

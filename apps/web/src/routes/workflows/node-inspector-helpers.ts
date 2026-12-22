@@ -1,4 +1,5 @@
 import type { AgentSummary, BranchCondition } from '@score/contract'
+import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 
 export function conditionKey(when: BranchCondition): string {
   return when.kind === 'verdict'
@@ -16,9 +17,12 @@ export function conditionFrom(key: string, current: BranchCondition): BranchCond
   return { kind: 'output_contains', text: current.kind === 'output_contains' ? current.text : '' }
 }
 
-/** Why an agent can't take a step, or null when it can: Hermes, Claude Code and Codex agents can. */
-export function refusalFor(runtime: AgentSummary['runtime']): string | null {
-  return !runtime || runtime === 'hermes' || runtime === 'claude-code' || runtime === 'codex'
+/**
+ * Why an agent can't take a step, or null when it can. The engine's `worker` capability decides; Claude Code has no engine
+ * any more and can where the server still runs it, which the server says itself (turned-off.ts).
+ */
+export function refusalFor(agent: Pick<AgentSummary, 'engine' | 'runtime'>): string | null {
+  return agentCan(agent, 'worker') || agent.runtime === 'claude-code'
     ? null
     : 'can’t take workflow steps'
 }

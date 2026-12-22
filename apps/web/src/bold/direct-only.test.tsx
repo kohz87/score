@@ -19,6 +19,7 @@ import {
   neverRewinds,
   offersCompact,
 } from './direct-only.ts'
+import { DIRECT_CHATS_ONLY, scoreCan } from './engine-can-test-helpers.ts'
 import {
   agents,
   disposeRoomTest,
@@ -31,7 +32,10 @@ import { TeamLeadDialog } from './room/RoomDialogs.tsx'
 import { NewTeamDialog, TeamMembersDialog } from './room/TeamDialogs.tsx'
 import { runTopicCommand, type TopicCommandContext } from './room/topic-commands.ts'
 
-// NEW-1: an agent that has only direct chats stands in every picker with its reason, and can't be chosen in any.
+// NEW-1: an agent that has only direct chats stands in every picker with its reason, and can't be chosen in any. Score's own
+// engine stands in for one: what it can do by now is in engine-pickers.test.tsx.
+
+scoreCan(DIRECT_CHATS_ONLY)
 
 afterEach(() => {
   disposeRoomTest()

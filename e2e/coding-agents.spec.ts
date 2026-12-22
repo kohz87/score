@@ -81,7 +81,14 @@ test('add a coding agent, give it work in a room, stop one turn, see it in Usage
       await expect(settingsModel).toHaveValue('gpt-6.1-sol')
       await settingsModel.selectOption('__other__')
       await card.getByLabel('Model name').fill('retired-model-1')
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/api/coding-agents/${id}`) &&
+          response.request().method() !== 'GET',
+      )
       await card.getByRole('button', { name: 'Save' }).click()
+      // A reload before the answer would cut the save off.
+      expect((await saved).ok()).toBe(true)
       await expect(async () => {
         await page.reload()
         await expect(page.getByRole('region', { name: 'Runs on' })).toContainText('retired-model-1')

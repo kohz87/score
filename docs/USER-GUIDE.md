@@ -205,15 +205,13 @@ used; `/compress` compacts it and `/usage` shows tokens and cost.
 
 ### Runs
 
-![A run in the Runs panel: spend and limits, an approval gate and the steps so far](screenshots/run-steps.png)
+![A run: its steps as a graph, with an approval gate that waits, and its log](screenshots/run.png)
 
 A running job shows under **Runs** in the side panel. The list filters by **Needs you**, **Running** and **Done**. A run
 opens as its **Steps**, with what each agent did, its status and reply, and the decisions waiting for you on top. Spend
 against its cap, the limits and the agents allowed sit above the steps. A gate (here "Approve s3?") shows exactly what
 will start and offers **Approve** or **Reject**, with an optional note for the lead. **Pause** and **Stop** are at the top
 of every run. A step has **Its screen** (the agent's [screen page](#the-agents-screen)) and **Details of this step**.
-
-![The same run as a graph: finished steps, the running step and the step that needs you](screenshots/run-graph.png)
 
 **Graph** draws the same run: queued steps are dashed, running steps glow in the agent's colour, a step that needs you is
 amber with a diamond, and finished steps carry a tick. **Log** lists every request the lead made. A lead-decides run also

@@ -76,7 +76,7 @@ test('a coding agent can lead too, with a note on who plans “lead decides” j
   renderInRoom(<TeamLeadDialog room={room} onClose={onClose} />)
   const dialog = await screen.findByRole('dialog', { name: 'Team lead' })
   fireEvent.click(await screen.findByRole('radio', { name: 'coder' }))
-  expect(dialog.textContent).toMatch(/planned by a Hermes\s+agent you pick/)
+  expect(dialog.textContent).toMatch(/planned by another agent\s+you pick/)
   fireEvent.click(screen.getByRole('button', { name: 'Make lead' }))
   await waitFor(() => expect(onClose).toHaveBeenCalled())
   expect(patches).toEqual([{ leadAgentId: 'coder' }])

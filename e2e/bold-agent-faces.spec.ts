@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { pair } from './pair.ts'
+import { visualHello } from './visual-fixtures.ts'
 
 // 2.2.0 (decision 127): agents have eyes in the new shell only. Fake mode, no model.
 
@@ -76,10 +77,28 @@ test('without reduced motion the glyph eyes do animate (so the test above proves
 test('a lively hero glyph follows the pointer and greets on a click', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await pair(page)
+  // Only an idle face follows the pointer (AgentFace), and other specs put builder to work on the shared server.
+  await page.route('**/api/stream**', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: `event: stream.hello\ndata: ${JSON.stringify(visualHello)}\n\n`,
+    }),
+  )
+  await page.route('**/api/agents', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { items: object[] }
+    const items = body.items.map((item) => ({ ...item, status: 'idle', activity: null }))
+    await route.fulfill({ response, json: { ...body, items } })
+  })
+  await page.route('**/api/agents/builder', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as object
+    await route.fulfill({ response, json: { ...body, status: 'idle', activity: null } })
+  })
   await page.goto('/b/agents/builder')
   const hero = page.locator('.pagehead .agent-glyph')
   await expect(hero).toBeVisible()
-  await expect(hero).toHaveAttribute('data-face', /idle|working|resting|needs/u)
+  await expect(hero).toHaveAttribute('data-face', 'idle')
   const face = hero.locator('.agent-face')
   const box = (await hero.boundingBox())!
   await page.mouse.move(box.x + box.width / 2 + 200, box.y + box.height / 2 + 5)

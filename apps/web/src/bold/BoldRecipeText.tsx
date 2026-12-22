@@ -2,15 +2,11 @@ import type { AgentSummary, WorkflowNode } from '@score/contract'
 import { runtimeLabel } from '../components/runtime-label.ts'
 import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 import { StepModelFields } from './recipe-step/StepModelFields.tsx'
+import { refusalFor } from '../routes/workflows/node-inspector-helpers.ts'
 import { TemplateField } from '../routes/workflows/TemplateField.tsx'
 import { useTurnedOffAgents } from '../routes/team/turned-off.ts'
 import { addRule, removeRule, updateRule, type Draft } from '../routes/workflows/workflow-model.ts'
-import {
-  conditionFrom,
-  conditionKey,
-  refusalsFor,
-  type ConditionKey,
-} from './bold-recipe-inspector-model.ts'
+import { conditionFrom, conditionKey, type ConditionKey } from './bold-recipe-inspector-model.ts'
 import {
   setFailureMode,
   setRejectMode,
@@ -86,7 +82,7 @@ export function RecipeInspector({
               {agents.map((agent) => {
                 const cli = runtimeLabel(agent.runtime)
                 const off = turnedOff.has(agent.id)
-                const refused = off || refusalsFor(agent.runtime)
+                const refused = off || refusalFor(agent) !== null
                 return (
                   <option key={agent.id} value={agent.id} disabled={refused}>
                     {agent.name}

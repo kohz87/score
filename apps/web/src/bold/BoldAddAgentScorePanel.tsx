@@ -12,9 +12,9 @@ import { AGENT_ID_PATTERN, agentIdInput } from '../routes/team/agent-id.ts'
 import { ModelPicker } from './agent-page/ModelPicker.tsx'
 import { createScoreAgent, profileProblem } from './agent-page/profile-queries.ts'
 import { availableStyle } from './bold-add-agent.ts'
-import type { AddedAgent } from './bold-add-agent-types.ts'
+import { SCORE_ENGINE, type AddedAgent } from './bold-add-agent-types.ts'
 import { Appearance } from './BoldAddAgentAppearance.tsx'
-import { DIRECT_ONLY } from './direct-only.ts'
+import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 import { useModelProviders } from './providers/provider-queries.ts'
 
 /** Add an agent on Score's own engine: who it is, then an endpoint and a model. Without an endpoint there is no form. */
@@ -47,7 +47,7 @@ export function ScoreAgentPanel({
         id: profile.id,
         name: profile.name,
         style,
-        detail: `Score runtime · ${profile.model.model}. ${DIRECT_ONLY}.`,
+        detail: `Score runtime · ${profile.model.model}.${isDirectOnly(SCORE_ENGINE) ? ` ${DIRECT_ONLY}.` : ''}`,
         another: true,
       })
     },
@@ -133,7 +133,8 @@ export function ScoreAgentPanel({
       </div>
       <footer className="bold-add-footer">
         <span className="small muted">
-          {DIRECT_ONLY}: it can’t join rooms, teams or jobs. Its API key pays for each turn.
+          {isDirectOnly(SCORE_ENGINE) && `${DIRECT_ONLY}: it can’t join rooms, teams or jobs. `}
+          Its API key pays for each turn.
         </span>
         <button type="button" className="btn ghost" onClick={close}>
           Cancel

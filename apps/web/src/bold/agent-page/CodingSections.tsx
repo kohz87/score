@@ -15,7 +15,7 @@ import { AgentQuota } from '../../routes/team/QuotaMeters.tsx'
 import { turnedOffReason } from '../../routes/team/turned-off.ts'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
 import { EngineChange } from './EngineChange.tsx'
-import { agentEngine } from './engine-sections.ts'
+import { changeableEngine } from './engine-change-model.ts'
 import { SectionGap } from './SectionGap.tsx'
 import { ToolsSection } from './ToolsSection.tsx'
 import { WorkSection } from './WorkSection.tsx'
@@ -58,6 +58,7 @@ export function CodingSections({
   }
   // A turned-off engine (RT.E1) takes no turn: its model, access level and quota are not offered.
   const turnedOff = turnedOffReason(coding) !== null
+  const engine = changeableEngine(agent)
   return (
     <div className="bold-coding">
       <div id="agent-personality" className="bold-agent-section">
@@ -78,10 +79,10 @@ export function CodingSections({
               coding={coding}
               onChanged={changed}
             />
-            {agentEngine(agent) === 'codex' && (
+            {engine && (
               <div className="bold-engine-row">
                 <span className="bold-model-label">Engine</span>
-                <EngineChange agent={agent} from="codex" />
+                <EngineChange agent={agent} from={engine} />
               </div>
             )}
             <ModelChatsCard agentId={agent.id} own={agent.model?.id} />

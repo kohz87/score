@@ -30,6 +30,14 @@ const worst = (page: Page) =>
     return lowest
   })
 
+/** Named, as a person would: the unfiltered list still grows and moves while the chats load. */
+async function switchLook(page: Page, look: 'light' | 'dark') {
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('dialog', { name: 'Search and commands' })
+  await search.getByRole('combobox', { name: 'Search or run a command' }).fill(`Switch to ${look}`)
+  await search.getByRole('option', { name: `Switch to ${look}` }).click()
+}
+
 for (const scheme of ['light', 'dark'] as const)
   test.describe(`a ${scheme} device`, () => {
     test.use({ colorScheme: scheme })
@@ -42,11 +50,7 @@ for (const scheme of ['light', 'dark'] as const)
       await expect(shell).toHaveAttribute('data-look', scheme)
       expect(await worst(page)).toBeGreaterThanOrEqual(4.5)
       const other = scheme === 'light' ? 'dark' : 'light'
-      await page.keyboard.press('Control+k')
-      await page
-        .getByRole('dialog', { name: 'Search and commands' })
-        .getByRole('option', { name: `Switch to ${other}` })
-        .click()
+      await switchLook(page, other)
       await expect(shell).toHaveAttribute('data-look', other)
       expect(await worst(page)).toBeGreaterThanOrEqual(4.5)
     })
@@ -109,11 +113,7 @@ for (const scheme of ['light', 'dark'] as const)
       const texts = ['.chat-message-meta strong', '.chat-step-head b']
       for (const text of texts) expect(await onGround(page, text)).toBeGreaterThanOrEqual(4.5)
       const other = scheme === 'light' ? 'dark' : 'light'
-      await page.keyboard.press('Control+k')
-      await page
-        .getByRole('dialog', { name: 'Search and commands' })
-        .getByRole('option', { name: `Switch to ${other}` })
-        .click()
+      await switchLook(page, other)
       await expect(page.locator('.bold-shell')).toHaveAttribute('data-look', other)
       for (const text of texts) expect(await onGround(page, text)).toBeGreaterThanOrEqual(4.5)
     })

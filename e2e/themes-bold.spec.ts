@@ -45,8 +45,13 @@ const protectedPair = {
 /** WCAG AA for the text and the fill a person reads it on. */
 async function expectReadable(locator: Locator, [colour, background]: readonly [string, string]) {
   await expect(locator).toBeVisible()
+  // The card may be drawn again while the room is still loading: measure the one that is there, not one just replaced.
+  await expect(async () => {
+    const box = await locator.boundingBox()
+    expect(box !== null && box.width > 0 && box.height > 0, 'has a box').toBe(true)
+  }).toPass({ timeout: 5000 })
   await locator.evaluate(
-    (element, [foreground, fill]) => {
+    (_element, [foreground, fill]) => {
       const channel = (value: number) => {
         const c = value / 255
         return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
@@ -60,8 +65,6 @@ async function expectReadable(locator: Locator, [colour, background]: readonly [
         return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)
       }
       if (ratio(foreground, fill) < 4.5) throw new Error(`${foreground} on ${fill} is below AA`)
-      const box = (element as HTMLElement).getBoundingClientRect()
-      if (box.width === 0 || box.height === 0) throw new Error('no box')
     },
     [colour, background] as const,
   )
@@ -251,6 +254,32 @@ test('safe mode and the reset shortcut work on the new shell', async ({ page }) 
   await expect(shell).toHaveCSS('background-color', 'rgb(17, 19, 24)')
 })
 
+test('a custom look’s top fade lies on the edge of the conversation, not over its messages', async ({
+  page,
+}) => {
+  await openBoldRoomWith(page, {}, async (frame) => {
+    await wearBuiltin(frame, 'harbour', 'dark')
+  })
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+  const fade = await page.locator('#bold-room-stream').evaluate((stream) => {
+    const own = getComputedStyle(stream)
+    const before = getComputedStyle(stream, '::before')
+    const px = (value: string) => parseFloat(value)
+    return {
+      padding: px(own.paddingTop),
+      top: px(before.top),
+      start: px(before.marginTop),
+      // What it adds to the column: its box, its margins and the gap after it.
+      room:
+        px(before.height) + px(before.marginTop) + px(before.marginBottom) + px(own.rowGap || '0'),
+    }
+  })
+  expect(fade.padding).toBeGreaterThan(0)
+  expect(fade.top).toBe(-fade.padding)
+  expect(fade.start).toBe(-fade.padding)
+  expect(fade.room).toBeCloseTo(0, 1)
+})
+
 test('the Customizer previews the new look’s screens in the chosen colours', async ({ page }) => {
   await pair(page)
   await page.goto('/settings/look/customize')
@@ -270,9 +299,11 @@ test('the Customizer previews the new look’s screens in the chosen colours', a
   await expect(shell).toHaveAttribute('data-look', 'dark')
 
   await picker.selectOption({ label: 'Team room' })
-  await expect(
-    frame.locator('[data-ui="bold"] .bold-sidecol, [data-ui="bold"] .side').first(),
-  ).toBeVisible({
+  // RT.U1: the frame is narrower than 1394px, where the side panel stays closed; the room itself is what is previewed.
+  await expect(frame.locator('[data-ui="bold"] .bold-room-head h1')).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(frame.locator('[data-ui="bold"] .bold-room-composer')).toBeVisible({
     timeout: 30_000,
   })
   // The room fits its own frame; the Customizer page around it is untouched.

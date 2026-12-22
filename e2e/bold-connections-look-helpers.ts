@@ -32,7 +32,9 @@ export async function connectProvider(page: Page, provider: 'openrouter' | 'loca
     const row = page.locator('[data-provider-id="openrouter"]')
     // The card shows a few providers first; the rest sit behind "Show all".
     const showAll = page.getByRole('button', { name: /^Show all \d+ providers$/u })
-    if (await showAll.isVisible().catch(() => false)) await showAll.click()
+    await expect(showAll.or(row).first()).toBeVisible()
+    if (await showAll.isVisible()) await showAll.click()
+    await expect(row).toBeVisible()
     const connect = row.getByRole('button', { name: 'Connect OpenRouter' })
     let connectedNow = false
     if (await connect.isVisible().catch(() => false)) {

@@ -9,8 +9,11 @@ import {
   startDialog,
   startJobState as state,
 } from './BoldStartJob-helpers.tsx'
+import { DIRECT_CHATS_ONLY, scoreCan } from './engine-can-test-helpers.ts'
 
-// NEW-1: Start a job ticked a Score agent, which the server then refused.
+// NEW-1: Start a job ticked an agent of an engine with only direct chats, which the server then refused.
+
+scoreCan(DIRECT_CHATS_ONLY)
 
 beforeEach(() => {
   beginStartJobTest()

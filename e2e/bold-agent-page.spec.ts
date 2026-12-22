@@ -125,6 +125,7 @@ const fixtures: Record<string, unknown> = {
   ...builderSectionFixtures,
   '/api/questions?status=all': { asOfSeq: 1, items: [], nextCursor: null },
   '/api/tasks?needsYou=true': { asOfSeq: 1, items: [], nextCursor: null },
+  '/api/agents/builder/assigned': { agentId: 'builder', repeating: [], recipeSteps: [] },
   '/api/agents/builder/files/SOUL.md': { content: 'I build small changes.', etag: 'a'.repeat(64) },
   '/api/agents/builder/files/AGENTS.md': { content: 'Run the tests.', etag: 'b'.repeat(64) },
   '/api/agents/builder/model-settings': {

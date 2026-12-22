@@ -49,6 +49,14 @@
   color: var(--ink);
 }
 
+/* Opening a chat on a phone focuses its title: the ring hugs the title's own box, so it never covers the line above. */
+[data-ui='bold'] .bold-room-head h1.roomtitle:focus-visible {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
 [data-ui='bold'] .bold-room-kind {
   font-size: 12px;
   color: var(--muted);
@@ -189,6 +197,14 @@
 
 [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream > * {
   margin-right: calc(2 * var(--side) - 100cqw + 100%);
+}
+
+/* A custom look's top fade (bold-theme.css) lies on the stream's own edge and takes no room: a sticky box rests inside the
+   padding, so the padding is taken off, or the fade hangs over the messages. */
+:root[data-look='custom'] [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream::before {
+  top: calc(-1 * var(--col-top));
+  margin: calc(-1 * var(--col-top)) calc(2 * var(--side) - 100cqw + 100%)
+    calc(var(--col-top) - 22px - var(--gap-block)) 0;
 }
 
 /* A narrow column keeps the head on one row: a chip is its agent's mark, and the name and state are only read out. */

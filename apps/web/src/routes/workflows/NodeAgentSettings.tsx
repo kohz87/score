@@ -52,7 +52,7 @@ export function NodeAgentSettings({
               ? 'turned off'
               : isDirectOnly(agent)
                 ? DIRECT_ONLY
-                : refusalFor(agent.runtime)
+                : refusalFor(agent)
             return (
               <option key={agent.id} value={agent.id} disabled={refused !== null}>
                 {agent.name}

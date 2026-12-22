@@ -375,7 +375,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/place-card.test.tsx` — the place form and Settings › Computer.
 - `apps/web/src/bold/agent-page/AgentConnectorsSection.tsx` — Tools of a Score agent: the connectors it may use.
 - `apps/web/src/bold/agent-page/EngineChange.tsx` — the Engine select and its dialog: blockers, texts, password or model, result.
-- `apps/web/src/bold/agent-page/engine-change-model.ts` — the words and links of that dialog (pure).
+- `apps/web/src/bold/agent-page/engine-change-model.ts` — the words and links of that dialog, and which agents can be changed (pure).
 - `apps/web/src/bold/agent-page/engine-change-queries.ts` — preview and change of an engine.
 - `apps/web/src/bold/agent-page/engine-change.css` — that dialog.
 - `apps/web/src/bold/agent-page/engine-change.test.tsx` — blockers, both directions, a blocker that appears meanwhile.
@@ -441,7 +441,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldRecipeInspector.tsx` — selected graph node or text step settings.
 - `apps/web/src/bold/BoldRecipeText.tsx` — text recipe step settings and the compatibility export for its rows.
 - `apps/web/src/bold/RecipeStepRow.tsx` — one text recipe step, its route controls and move/remove actions.
-- `apps/web/src/bold/bold-recipe-inspector-model.ts` — branch-condition and runtime-refusal helpers for step settings.
+- `apps/web/src/bold/bold-recipe-inspector-model.ts` — branch-condition helpers for step settings.
 - `apps/web/src/bold/recipe-model.ts` — stable recipe-model entry: re-exports analysis, move, edit helpers and public types.
 - `apps/web/src/bold/recipe-model-types.ts` — recipe step labels and marks, plus row, analysis, move-plan and problem types.
 - `apps/web/src/bold/recipe-analysis.ts` — topological ordering, route labels, graph-only reasons and client problems.
@@ -870,14 +870,15 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/usage-card.test.ts` — tests for the card data.
 - `apps/web/src/routes/chat/ApprovalPlace.tsx` — `ScoreApprovalParts`: what every card of a Score agent's question holds (call, reasons, place, until, answers).
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
-- `apps/web/src/routes/chat/score-approval.css` — that card's look, in the chat and in the shell.
+- `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/step-end.test.ts` — how a Score agent's step ended: refused, may have finished, never a guessed "ok".
 - `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
-- `apps/web/src/bold/direct-only.ts` — an agent with only direct chats: its reason in every picker, and whether Compact and Rewind are drawn.
+- `apps/web/src/bold/direct-only.ts` — what an agent's engine keeps it from, in a picker's words: only direct chats, no tasks, no planning; and whether Compact and Rewind are drawn.
 - `apps/web/src/bold/direct-only.test.tsx` — every picker names it and can't take it; Start a job in `BoldStartJob-direct-only.test.tsx`.
+- `apps/web/src/bold/engine-pickers.test.tsx` — every picker follows what the engine can do; `engine-can-test-helpers.ts` lowers it for a test.
 - `apps/web/src/routes/team/WorkspaceBrowser.tsx` — workspace tree, file pane, splitter, file actions and uploads.
 - `apps/web/src/routes/team/WorkspaceTab.tsx` — workspace tab states, folder form and browser entry.
 - `apps/web/src/routes/team/team.css` — team style entry; imports the area stylesheets in cascade order.

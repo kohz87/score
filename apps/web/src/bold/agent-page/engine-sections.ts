@@ -24,6 +24,13 @@ export function agentCan(agent: EngineOf, capability: keyof EngineCapabilities):
   return engine !== null && Boolean(ENGINE_CAPABILITIES[engine][capability])
 }
 
+/**
+ * A coding program runs it, so its turns are launches of that program: one with a plan of its own, or one Score no longer
+ * offers. An agent on Score's own engine is none.
+ */
+export const isCodingProgram = (agent: EngineOf): boolean =>
+  agentEngine(agent) === null || agentCan(agent, 'quota')
+
 /** The one line a section shows when the engine has none of it; null = it has something to show. */
 export function sectionGap(agent: EngineOf, section: AgentSectionId): string | null {
   const engine = agentEngine(agent)

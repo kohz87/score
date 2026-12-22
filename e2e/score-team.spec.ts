@@ -113,10 +113,10 @@ for (const width of [1280, 390])
     const card = page
       .locator('[data-protected]')
       .filter({ hasText: 'rm -rf build' })
-      .filter({ has: page.getByRole('button', { name: 'Allow', exact: true }) })
+      .filter({ has: page.getByRole('button', { name: 'Approve', exact: true }) })
     await expect(card.first()).toBeVisible({ timeout: 30_000 })
     expect((await jobOf(page, id)).status).toBe('running')
-    await card.first().getByRole('button', { name: 'Allow', exact: true }).click()
+    await card.first().getByRole('button', { name: 'Approve', exact: true }).click()
     await expect
       .poll(async () => (await jobOf(page, id)).status, { timeout: 60_000 })
       .toBe('succeeded')

@@ -184,13 +184,15 @@ test('a text changed in two tabs shows both, and nothing is lost', async () => {
   await other.close()
 })
 
-test('Start a job names the agent and can’t tick it', async () => {
+// RT.R3 turned rooms, leading and steps on for Score's own engine, so the job's list ticks it like any other agent.
+test('Start a job offers the agent, ticked', async () => {
   await page.goto('/b/tasks?start=job')
   const box = page.getByRole('dialog', { name: 'Start a job' }).getByRole('checkbox', {
-    name: /^helper/,
+    name: 'helper',
+    exact: true,
   })
-  await expect(box).toBeDisabled()
-  await expect(box).not.toBeChecked()
+  await expect(box).toBeEnabled()
+  await expect(box).toBeChecked()
 })
 
 test('three widths, dark and light: nothing wider than the page, no target under 44px on a phone', async () => {

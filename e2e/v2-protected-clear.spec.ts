@@ -140,12 +140,15 @@ async function coveredPoints(page: Page) {
 
 /** A toast takes a place of its own: it lies over neither the conversation nor the composer, at any scroll position. */
 async function expectOwnPlace(page: Page, toast: string) {
-  const own = (await page.locator(toast).boundingBox())!
-  for (const under of ['#bold-room-stream', '.bold-room-composer']) {
-    const box = (await page.locator(under).boundingBox())!
-    const apart = own.y + own.height <= box.y + 0.5 || own.y >= box.y + box.height - 0.5
-    expect(apart, `${toast} over ${under}`).toBe(true)
-  }
+  // Measured in one go: read one by one, a late layout between two reads looks like an overlap that was never drawn.
+  const over = await page.evaluate((selector) => {
+    const own = document.querySelector(selector)!.getBoundingClientRect()
+    return ['#bold-room-stream', '.bold-room-composer'].filter((under) => {
+      const box = document.querySelector(under)!.getBoundingClientRect()
+      return own.bottom > box.top + 0.5 && own.top < box.bottom - 0.5
+    })
+  }, toast)
+  expect(over, `${toast} lies over`).toEqual([])
 }
 
 async function expectClear(page: Page) {
