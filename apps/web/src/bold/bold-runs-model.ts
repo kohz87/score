@@ -1,6 +1,7 @@
 import type { OrchestrationDetail, WorkflowRunDetail } from '@score/contract'
 import { leadSteps, stepVisual, type NodeVisual } from '../routes/orchestrations/orch-model.ts'
 import { nodeVisual } from '../routes/workflows/workflow-run-model.ts'
+import { workflowNeeds } from './room/run-safety-entries.ts'
 
 // A run as a thread of its steps (the chat's run card, decision 131). The Runs list is gone (3.29.0).
 // Pure; the server's snapshots are the only input.
@@ -132,7 +133,8 @@ export function orchestrationThread(run: OrchestrationDetail): ThreadStep[] {
 }
 
 export function workflowThread(run: WorkflowRunDetail): ThreadStep[] {
-  const waiting = waitingIds(run.needsYou)
+  const waiting = waitingIds(workflowNeeds(run))
+  const deciding = run.status === 'running' || run.status === 'paused'
   // The nodes that started come first, in start order; the ones not reached keep the definition's order after them.
   const states = new Map(run.nodeStates.map((state) => [state.nodeId, state]))
   const started = (id: string) => states.get(id)?.startedAt ?? null
@@ -160,7 +162,7 @@ export function workflowThread(run: WorkflowRunDetail): ThreadStep[] {
         agent && state && state.attemptsUsed > 1
           ? `${state.attemptsUsed} of ${state.attemptsMax} tries`
           : null,
-      waitsOnYou: waiting.has(node.id) || state?.state === 'gate_open',
+      waitsOnYou: waiting.has(node.id) || (deciding && state?.state === 'gate_open'),
     }
   })
 }

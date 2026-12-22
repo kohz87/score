@@ -43,15 +43,23 @@ export type WorkflowNeedEntry = {
   fenceStepId?: string
 }
 
-/** What the workflow still asks of the person; once it stops, only work winding down keeps its card. */
-export function workflowNeedEntries(
-  run: Pick<WorkflowRunDetail, 'needsYou' | 'status'>,
-): WorkflowNeedEntry[] {
+type WorkflowRunNeeds = Pick<WorkflowRunDetail, 'needsYou' | 'status'>
+
+/**
+ * The items of a run that can still be acted on: once it stops, only work winding down keeps its card. The server goes
+ * on listing a retry it would refuse, so nothing else reads a workflow run's `needsYou`.
+ */
+export function workflowNeeds(run: WorkflowRunNeeds): WorkflowNeedsYou[] {
   const deciding = run.status === 'running' || run.status === 'paused'
-  const items = run.needsYou.filter(
+  return run.needsYou.filter(
     (item) =>
       deciding || item.kind === 'unknown' || item.kind === 'cancel_fence' || item.kind === 'fence',
   )
+}
+
+/** What the workflow still asks of the person, one entry per card. */
+export function workflowNeedEntries(run: WorkflowRunNeeds): WorkflowNeedEntry[] {
+  const items = workflowNeeds(run)
   const unknownIds = new Set(
     items.flatMap((item) => (item.kind === 'unknown' ? [item.attemptId] : [])),
   )

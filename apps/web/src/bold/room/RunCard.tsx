@@ -9,7 +9,7 @@ import { useWorkflowRun, workflowRunsQuery } from '../../routes/workflows/workfl
 import { boldRunLink } from '../bold-links.ts'
 import { orchestrationThread, workflowThread, type ThreadStep } from '../bold-runs-model.ts'
 import { agentDisplayName } from '../bold-agents.ts'
-import { recipeRun, recipeSummaryLine, type JobRecipe } from './thread-model.ts'
+import { recipeNeeds, recipeRun, recipeSummaryLine, type JobRecipe } from './thread-model.ts'
 
 /** Who did or does what, in order: the agents' steps, plus the lead while it is planning. */
 function crew(steps: ThreadStep[]): ThreadStep[] {
@@ -83,7 +83,7 @@ export function RunCard({
     match && briefHasRun(match.summary.briefId, orchestrations, workflows)
       ? boldRunLink(match.summary.briefId)
       : null
-  const needs = match?.summary.needsYou.length ?? 0
+  const needs = recipeNeeds(match)
   const done = match
     ? match.kind === 'orchestration'
       ? match.summary.steps.succeeded
