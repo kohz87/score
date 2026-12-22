@@ -144,3 +144,51 @@ test('a vault that refuses the note does not break the compaction', async () => 
   vi.spyOn(vault, 'writeNote').mockRejectedValue(new Error('disk full'))
   expect(await compact(r.id)).toMatchObject({ status: 'compacted', memoryNote: null })
 })
+
+test('the summary that a Score agent makes in the middle of a turn becomes one note too', async () => {
+  const r = await room()
+  const [agentId, sessionId, runId] = ['builder', `score-${r.id}-builder`, 'sr_1']
+  const sqlite = db.sqlite
+  const at = '2026-10-16T02:00:00.000Z'
+  sqlite
+    .prepare(
+      `INSERT INTO score_sessions (agent_id, session_id, room_id, job_id, created_at)
+       SELECT ?, ?, room_id, id, ? FROM jobs WHERE room_id = ? AND is_default = 1`,
+    )
+    .run(agentId, sessionId, at, r.id)
+  sqlite
+    .prepare(
+      `INSERT INTO runs (id, profile, origin, session_id, status, started_at, updated_at, runtime)
+       VALUES (?, ?, 'score', ?, 'running', ?, ?, 'score')`,
+    )
+    .run(runId, agentId, sessionId, at, at)
+  const entry = sqlite.prepare(
+    `INSERT INTO score_entries (agent_id, session_id, seq, run_id, turn_id, role, parts, covers_to, created_at)
+     VALUES (?, ?, ?, ?, 't', ?, ?, ?, ?)`,
+  )
+  const text = (value: string) => JSON.stringify([{ kind: 'text', text: value }])
+  entry.run(agentId, sessionId, 1, runId, 'user', text('hello'), null, at)
+  entry.run(agentId, sessionId, 2, runId, 'summary', text('## Goal of the turn'), 1, at)
+  const size = { messages: 2, tokens: 10 }
+  const told = (covers: number) =>
+    ingest.submit({
+      ...{ source: 'score:builder', identity: `${runId}:${covers}` },
+      apply: () => [
+        {
+          type: 'session.compacted',
+          data: {
+            ...{ commandId: `score:${runId}:${covers}`, agentId, sessionId, roomId: r.id },
+            ...{ status: 'compacted', reason: null, keepRecent: 2, before: size, after: size },
+            memoryNote: null,
+          },
+        },
+      ],
+    })
+  await told(1)
+  // No such summary: nothing to write.
+  await told(7)
+  await ingest.flushListeners()
+  const path = 'Memory/builder/2026/10/2026-10-16 launch'
+  expect(readFileSync(join(dir, 'vault', `${path}.md`), 'utf8')).toContain('## Goal of the turn')
+  expect(JSON.stringify(await vault.tree())).not.toContain('launch (2)')
+})
