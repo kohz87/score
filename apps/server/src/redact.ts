@@ -32,6 +32,10 @@ export const hasKeyBody = (text: string): boolean =>
 export function registerKnownSecret(secret: string): void {
   if (secret.length >= 16) knownSecrets.add(secret)
 }
+/** For a secret that is worth nothing any more; a home that runs for months would otherwise look for each one it ever had. */
+export function forgetKnownSecret(secret: string): void {
+  knownSecrets.delete(secret)
+}
 /**
  * Replaces the registered secrets; nobody else can read the set. All of them are found in the original text first: replaced
  * one after another, a secret inside a longer one, or overlapping it, would leave the rest of the other readable.

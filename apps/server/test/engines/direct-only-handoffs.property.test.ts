@@ -5,6 +5,9 @@ import { jobRunInput } from '../../src/domain/exchanges/context.ts'
 import { MessageRunSchema } from '../../src/domain/message-runs.ts'
 import { exchangeHarness, type Harness } from '../domain/exchange-harness.ts'
 import { storeProfile } from './engines-helpers.ts'
+import { scoreCanNothing } from './score-can.ts'
+
+scoreCanNothing()
 
 // RT.R2-9: other agents may work in a Score agent's Direct chat (the person writes "@builder …" there), and nothing they or
 // the person do hands it work it would have to act on.

@@ -52,7 +52,7 @@ export function insertAttemptRows(
       a.claim?.to ?? null,
       now,
       now,
-      a.kind === 'step' ? runtimeOfAgent(sqlite, a.agentId) : 'hermes',
+      runtimeOfAgent(sqlite, a.agentId),
       a.kind !== 'step'
         ? null
         : a.policyId !== undefined

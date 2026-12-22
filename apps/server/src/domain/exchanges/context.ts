@@ -1,6 +1,6 @@
 import { subagentRule } from '../subagents.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import { XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
+import { ENGINE_CAPABILITIES, XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
 import { agentText } from '../message-text.ts'
@@ -46,7 +46,7 @@ function role(sqlite: DatabaseSync, turn: MessageRun): string {
   return `${other} handed this work to you.`
 }
 
-function howToAct(coding: boolean, capability: boolean): string {
+function howToAct(coding: boolean, inProcess: boolean): string {
   const actions =
     'handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} ' +
     '(when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); ' +
@@ -61,7 +61,8 @@ function howToAct(coding: boolean, capability: boolean): string {
     ].join('\n')
   return [
     `To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (${actions}). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.`,
-    capability
+    // Tools that run inside Score know the turn they are called from.
+    !inProcess
       ? `Pass this capability exactly: ${XTC_CAPABILITY_PLACEHOLDER}. Never write it anywhere else.`
       : '',
     mention,
@@ -156,14 +157,19 @@ function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): str
 }
 
 /**
- * The admission input of a turn in an exchanges room. `capability`: the turn may act through the bridge tools (a
- * Hermes agent), so the input carries the placeholder the dispatcher fills in; coding agents act with a block.
+ * The admission input of a turn in an exchanges room. A Hermes agent acts through the bridge tools, so its input
+ * carries the placeholder of a capability that the dispatcher fills in; `coding`: the agent acts with a block.
+ * `inProcess`: the agent calls the same tools inside Score, with no capability at all.
  * `actions: false`: an agent that can only answer is told nothing about routing work or subagents.
  */
 export function jobRunInput(
   sqlite: DatabaseSync,
   turn: MessageRun,
-  { coding, actions = true }: { coding: boolean; actions?: boolean },
+  {
+    coding,
+    actions = true,
+    inProcess = false,
+  }: { coding: boolean; actions?: boolean; inProcess?: boolean },
 ): string {
   const job = turn.job_id ? jobRow(sqlite, turn.job_id) : null
   if (!job) return turn.input
@@ -174,7 +180,11 @@ export function jobRunInput(
     `[Score] You are ${turn.agent_id}, working on the job "${redact(job.title)}" in ${redact(room.name)}.`,
     role(sqlite, turn),
     turnsLine(sqlite, turn.exchange_id),
-    ...(actions ? [howToAct(coding, !coding), subagentRule(sqlite, turn.agent_id, job.id)] : []),
+    actions && howToAct(coding, inProcess),
+    // Score's own agents have no subagents until RT.R4: they aren't told of any.
+    actions && (!inProcess || ENGINE_CAPABILITIES.score.subagents)
+      ? subagentRule(sqlite, turn.agent_id, job.id)
+      : '',
   ]
     .filter(Boolean)
     .join('\n')

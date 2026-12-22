@@ -80,3 +80,18 @@ test('without a turn limit an agent is told of none, and nothing else changes (d
   const limited = jobRunInput(db.sqlite, review, { coding: false })
   expect(limited.replace('This exchange has used 0 of 8 turns.\n', '')).toBe(told)
 })
+
+test('a Score agent is told of the same tools as a Hermes agent, and of no capability or subagent', () => {
+  const { direct, review } = turns()
+  for (const turn of [direct, review]) {
+    const told = jobRunInput(db.sqlite, turn, { coding: false, inProcess: true })
+    expect(told).not.toMatch(/capability|SCORE_EXCHANGE|subagent|score-action/i)
+    expect(told).toContain('score_handoff')
+    // Two lines fewer, and nothing else.
+    const hermes = jobRunInput(db.sqlite, turn, { coding: false }).split('\n')
+    const gone = hermes.filter((line) => !told.split('\n').includes(line))
+    expect(gone).toHaveLength(2)
+    expect(gone[0]).toMatch(/^Pass this capability exactly: /)
+    expect(gone[1]).toMatch(/subagents/)
+  }
+})

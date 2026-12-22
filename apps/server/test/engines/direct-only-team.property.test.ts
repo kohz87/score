@@ -6,6 +6,9 @@ import { DIRECT_ONLY, joinsRooms } from '../../src/domain/room-agents.ts'
 import { ensureTeamRoom, syncTeamRoomMembers, teamRoomId } from '../../src/domain/team-room.ts'
 import { removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { migrated, NOW, storeAgent, storeProfile } from './engines-helpers.ts'
+import { scoreCanNothing } from './score-can.ts'
+
+scoreCanNothing()
 
 // RT.R2-9, row R2.1: the everyone room holds exactly the agents whose engine may be in rooms, whatever came and went.
 

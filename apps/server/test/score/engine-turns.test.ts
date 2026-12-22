@@ -206,32 +206,37 @@ test('an admission that can’t be stored gives its place back and can be sent a
   expect(await ended(db, runId)).toMatchObject({ status: 'completed' })
 })
 
-test('R2-5b: a run belongs to the Direct chat of its own agent', async () => {
+test('R2-5b, R3-11: a run belongs to a room its agent is in: its own Direct chat, or one with others', async () => {
   await fc.assert(
     fc.asyncProperty(
       fc.constantFrom(...AGENTS),
       fc.constantFrom(...AGENTS),
-      fc.boolean(),
-      async (agent, other, shared) => {
+      fc.constantFrom('direct', 'member', 'lead', 'stranger'),
+      async (agent, other, where) => {
         const made = copyOf()
         const { db } = made
         db.sqlite
           .prepare(
             "INSERT INTO rooms (id, name, kind, lead_agent_id, members, created_at, updated_at) VALUES ('shared', 'shared', 'room', ?, ?, ?, ?)",
           )
-          .run(agent, JSON.stringify(AGENTS), AT, AT)
-        const room = shared ? 'shared' : `direct-${other}`
+          .run(
+            where === 'lead' ? agent : null,
+            JSON.stringify(AGENTS.filter((id) => id !== agent || where === 'member')),
+            AT,
+            AT,
+          )
+        const room = where === 'direct' ? `direct-${other}` : 'shared'
         const { engine } = engineOn(made, { scripts: () => [say('Hi.'), done] })
         const turn = turnFor(db, agent, 'hello', room)
-        if (room === `direct-${agent}`) {
+        if (where === 'member' || where === 'lead' || room === `direct-${agent}`) {
           await ended(db, (await engine.startRun(turn)).runId)
           expect(rows(db, 'SELECT agent_id, room_id FROM score_sessions')).toEqual([
             { agent_id: agent, room_id: room },
           ])
         } else {
           expect(await refusal(engine.startRun(turn))).toMatchObject({
-            code: 'unsupported_agent',
-            details: { notice: 'Score agents work in their Direct chat only for now.' },
+            code: 'not_member',
+            details: { notice: 'This agent isn’t in this room, so it can’t answer here.' },
           })
           expect(rows(db, 'SELECT id FROM runs')).toEqual([])
         }

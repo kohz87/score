@@ -36,6 +36,8 @@ export interface AgentEngine {
   rewindSession(
     req: Parameters<HermesPort['rewindSession']>[0],
   ): ReturnType<HermesPort['rewindSession']>
+  /** Why the agent can't lead a job now, as a sentence, or null. Absent where the executor's own checks say it all. */
+  leadProblem?(agentId: string): string | null
   /** Absent where the engine can't compact. */
   readonly compactSession?: HermesPort['compactSession']
   sessionContext(req: { agentId: string; sessionId: string }): Promise<SessionContextReading | null>

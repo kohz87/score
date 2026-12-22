@@ -16,6 +16,9 @@ import { FakeScheduler } from '../hermes/fake-scheduler.ts'
 import { openMigrated } from '../orchestration/harness-db.ts'
 import { storeAgent } from './engines-helpers.ts'
 import { scoreStub } from './score-stub.ts'
+import { scoreCanNothing } from './score-can.ts'
+
+scoreCanNothing()
 
 // RT.R2-9 part B 3 and 4: a turn that waits for a place holds up nobody, and an agent that can't act is given no right to.
 

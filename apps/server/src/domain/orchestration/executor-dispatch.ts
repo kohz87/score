@@ -1,3 +1,5 @@
+import { actsInProcess } from '../../engines/engine-of.ts'
+import type { DatabaseSync } from 'node:sqlite'
 import { stepTuning } from '../workflows/step-tuning.ts'
 import { runJobScope } from './subagent-scope.ts'
 import { withCapability } from './capability.ts'
@@ -6,7 +8,7 @@ import { readWorkerPolicy } from './coding-policy.ts'
 import { holdOf } from './quota-guard.ts'
 import { type OrchestrationOwner } from './owner.ts'
 import { insertAttemptRows, type NewAttempt } from './attempt-rows.ts'
-import { readOrch, type AttemptRow, type OrchRow } from './store.ts'
+import { readAttempt, readOrch, type AttemptRow, type OrchRow } from './store.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
@@ -23,6 +25,8 @@ export const dispatchMethods = {
    * point the admission is never replayed: any uncertainty makes the attempt `unknown`.
    */
   async dispatch(this: OrchestratorRuntime, attemptId: string): Promise<boolean> {
+    // Nothing is started for it, so it isn't sent: the end of any run looks again.
+    if (this.db.read((sqlite) => this.waitsForPlace(sqlite, attemptId))) return false
     let begun:
       | {
           attempt: AttemptRow
@@ -50,7 +54,11 @@ export const dispatchMethods = {
         // Decision 183: a recipe step's own model and effort.
         ...stepTuning(this.options.db.sqlite, attempt.orchestration_id, attempt.step_id),
         owner: coding ? this.ownerOf(attempt, coding) : 'orchestration',
-        ...(capability ? { render: (stored: string) => withCapability(stored, capability) } : {}),
+        ...(capability === undefined
+          ? {}
+          : this.db.read((sqlite) => actsInProcess(sqlite, attempt.agent_id))
+            ? { leadCapability: capability }
+            : { render: (stored: string) => withCapability(stored, capability) }),
       })
       await this.mutate((ctx) =>
         this.recordHandle(ctx, attempt.id, coding?.generation ?? null, result.runId),
@@ -61,6 +69,16 @@ export const dispatchMethods = {
       )
     }
     return true
+  },
+
+  /**
+   * Whether the agent's engine is full. Only for an attempt that would really be sent: one of a run that stops, or that was
+   * taken back, is refused without a place, and the run would otherwise wait for one to end.
+   */
+  waitsForPlace(this: OrchestratorRuntime, sqlite: DatabaseSync, attemptId: string): boolean {
+    const attempt = readAttempt(sqlite, attemptId)
+    if (!attempt || attempt.retired || this.port.engines.hasPlace(attempt.agent_id)) return false
+    return readOrch(sqlite, attempt.orchestration_id)?.status === 'running'
   },
 
   /** The owner a coding launch carries: its generation's identity and the executor's decision at the ordering point. */

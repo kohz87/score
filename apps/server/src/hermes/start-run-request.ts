@@ -24,4 +24,9 @@ export interface StartRunRequest {
    * per-turn capability that must never be stored.
    */
   render?: (stored: string) => string
+  /**
+   * The same capability for an engine whose tools run inside Score: beside the input, never in it. Only the executor sets
+   * it, and only for such an engine; it is never stored, logged or sent anywhere.
+   */
+  leadCapability?: string
 }

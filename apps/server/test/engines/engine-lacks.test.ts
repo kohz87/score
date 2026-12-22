@@ -10,6 +10,9 @@ import {
   engineLacks,
 } from '../../src/domain/orchestration/supported-agents.ts'
 import { validateWorkflowAgents } from '../../src/domain/workflows/agents.ts'
+import { scoreCanNothing } from './score-can.ts'
+
+scoreCanNothing()
 
 // RT.R2-9: an agent that comes without its engine is judged by its runtime, never let through.
 

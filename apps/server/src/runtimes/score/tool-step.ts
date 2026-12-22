@@ -9,6 +9,8 @@ export interface ToolDeps {
   /** With the names of the request these calls answer. */
   run: GateRun
   runners: Record<CheckedCall['tool'], ToolRunner>
+  /** Those of Score's own tools that have a runner of their own, by name. */
+  ownRunners?: ReadonlyMap<string, ToolRunner> | undefined
   results: {
     started(call: AskedCall, checked: CheckedCall): Promise<void>
     done(call: AskedCall, result: ToolResult): Promise<void>
@@ -77,7 +79,9 @@ export async function runStep(
       if (signal.aborted) result = { state: 'error', text: 'Stopped before the tool was started.' }
       else {
         began = true
-        result = await deps.runners[allowed.call.tool].run(allowed, signal)
+        const { call: checked } = allowed
+        const own = checked.tool === 'own' ? deps.ownRunners?.get(checked.name) : undefined
+        result = await (own ?? deps.runners[checked.tool]).run(allowed, signal)
       }
     } catch (error) {
       deps.onError(error)
