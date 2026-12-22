@@ -10,7 +10,7 @@ From a search, the files outside `hermes/` that import it (35 on 2026-12-23): 12
 | What | Then |
 |---|---|
 | `http/hermes-update.ts`, Hermes' parts of `http/{settings,profiles,agent-tabs,agents,rules}.ts`, `domain/profiles*.ts`, `profile-imports.ts`, `outside-sessions.ts`, the Hermes half of `domain/approval-outbox.ts` | go, where nothing of Score or Codex uses them. Shared parts stay under the same name |
-| `domain/hermes-copy/`, its routes, `hermes-left` | go. The table and `imported_from` stay |
+| `domain/hermes-copy/`, its routes, `hermes-left` | go. The tables `hermes_copies` and `hermes_left` and `imported_from` stay: old chats take the name of a left agent from there |
 | The bridge's routes and its token (`registerBridgeRoutes`, `loadBridgeBootstrap`, `RewindBroker`, `getBridgeStatus`) | go; the address answers 404 like any other. An old plugin that still sends must not fill the log: at most one line an hour |
 | `createRoutine`, `createTask` and the other members nobody calls (8's list) | go from `engines/port.ts` |
 | Zod schemas and helpers with neutral meaning (`AgentFileNameSchema`, `matchesTask`, `EtagSchema`, `assertFileContent`, `MCP_SERVER_NAME`) | move to where they are used, or to the contract |

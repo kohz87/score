@@ -27,8 +27,8 @@ Read `RT.R7-0-overview.md` first, then `RT.R3-13-engine-change.md`. **Goal:** fr
 
 **3. `preview.ts`**: `previewCopy(source, sqlite, agentId, to): Promise<HermesCopyPreview>`:
 - Reads all parts at the same time; a part that fails is shown as failed with its reason, and blocks the move only if it is a text, the notes, the jobs or the tasks. Never "nothing there" for "couldn't read".
-- `blockers`: R3-13's `previewEngineChange` for the target, plus `hermes_job` for each job still **on** in Hermes: a copied job and the old one must never both run.
-- `first`, the commands to copy, each with its reason: `hermes -p <id> cron pause <job>` per job that is on; `hermes -p <id> gateway stop` when the gateway is on, "after the move". `<id>` and `<job>` must match strict patterns, or no command is made and the text says to do it by hand. Both commands exist in Hermes' source (`hermes_cli/subcommands/{cron,gateway}.py`); what they print wasn't tried **(unverified)**, task 7 does.
+- `blockers`: R3-13's `previewEngineChange` for the target, plus `hermes_job` for each job still **on** in Hermes (a copied job and the old one must never both run) and `hermes_task` for each task that is running there.
+- `first`, the commands to copy, each with its reason: `hermes -p <id> cron pause <job>` per job that is on; `hermes -p <id> gateway stop` when the gateway is on, "after the move". **For `default` the gateway command is shown only after every other agent has moved or been left in Hermes, with "This can stop the gateway of all your Hermes agents."** With one gateway for the whole computer a named profile is only parked, but `default` is exempt from that path (`hermes_cli/gateway_profile_lifecycle.py`, `profile_lifecycle`), so its stop ends the shared one, and with it the jobs and messengers of agents left in Hermes. Score doesn't know how the owner's gateway is set up, so it always says this. `<id>` and `<job>` must match strict patterns, or no command is made and the text says to do it by hand. Both commands exist in Hermes' source (`hermes_cli/subcommands/{cron,gateway}.py`); what they print wasn't tried **(unverified)**, task 7 does.
 - `digest`: over everything read (sorted, with lengths), the target and the plan. No text goes into a log.
 - Texts go to the browser whole, as the person must judge them; at most 1 MB in all, longer ones with "Show all" by part.
 
@@ -38,6 +38,7 @@ Read `RT.R7-0-overview.md` first, then `RT.R3-13-engine-change.md`. **Goal:** fr
 - **Exhaustive** over kind of sign-in, target and "Score has a provider with a key": the suggested model or the reason.
 - Standard texts: each known one, with Windows line ends and a blank line at the end; one changed letter means it is the person's and is copied.
 - Two agents with skills of one name: equal, different, three of them.
+- `default` first, in the middle and last of three agents, one of them left in Hermes: the stop command comes only at the end, with its warning.
 - A job turned on after the preview; a failed part of each kind; ids like `x; rm` in a job id: no command.
 - Extend R3-13's test "every stored reference to an agent is known" to the new direction.
 - The digest changes with any change of any part, and doesn't with another order of reading.

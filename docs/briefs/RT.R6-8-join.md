@@ -8,14 +8,14 @@ Read `RT.R6-0-overview.md` first. **Written by the lead. Size 2 h. Review: full*
    End: no new calls, take-overs handed back, desks stopped (at most 10 s), the proxy last.
 2. **Fake mode** builds none of them: the made-up browser of 5 with a few pictures drawn by `png.ts`, a made-up desk, the real gate, the real lease. `fake-bot-screen.ts` stays for the Hermes agents of fake mode until R7.
 3. `packages/contract/src/engines.ts`: `score.screen: true`. The four rows of comments "R6 the screen" go.
-4. `domain/score-agents/store.ts` and its route: the field `screen`. Turning it off ends the desk and the grants `act:` and `web:` of its sessions, in one transaction with the write. Removing an agent: the desk is stopped and its folder deleted; an id used again never gets the old sign-ins.
+4. `domain/score-agents/store.ts` and its route: the field `screen`. Turning it off ends the desk and the grants of its sessions that came from a browser card, in one transaction with the write. `score_grants` keeps only a hash of the key, so they are found by their approval: `place.kind` is `desk` or `shared-desk`. Removing an agent: the desk is stopped and its folder deleted; an id used again never gets the old sign-ins.
 5. `domain/key-readers.ts`: a desk can read no key (no home, no network). No new reader; a test shows it. The shared browser's folder: the function 7 asked for.
 6. `scripts/tool-gate-static.test.mjs`: `createDesks`, `createDeskProxy`, `checkedConnect` and `createWire` have only the listed callers. `scripts/process-starts-static.test.mjs`: `desk.mjs` starts the two programs of the box, and is listed with its reason.
 7. `THIRD_PARTY_NOTICES.md`, if options or the X cookie part were adapted from Hermes' `launcher.sh` (MIT).
 8. `docs/SETUP.md`: Xvnc and Chrome or Chromium: how to install them, what is missing without them. `docs/PLAN.md` "Done when", once seen by the owner. ARCHITECTURE: "Desks", with the picture in words of the overview.
 
 ## Tests
-- `apps/server/test/score/r6-join.test.ts` with the made-up browser: a whole turn: open (card), read, type (card, "for this job"), a second click without a card, a link to another site (stopped, told, opened after a card), a picture, take-over and hand-back, done.
+- `apps/server/test/score/r6-join.test.ts` with the made-up browser: a whole turn: open (card), read, type (card, "for this job"), a second click without a card, a link to another site (stopped, told, opened after a card), a picture, take-over and hand-back, done; and the same site in the shared browser: a card again, with the shared place on it.
 - **Property:** the same story with Stop, restart, a browser crash and a take-over at random moments: no action twice, none without permission, no box left, one driver.
 - Fake mode with network, process and DNS functions that throw: everything above works.
 - Hermes agents' screens: every test unchanged.

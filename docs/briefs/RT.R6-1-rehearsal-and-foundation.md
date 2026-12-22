@@ -36,7 +36,7 @@ export interface Desks {
 export type BrowserAction = { do: 'open'; url: string } | { do: 'read' | 'look' | 'back' } | { do: 'scroll'; by: number }
   | { do: 'click'; ref: string; target: string } | { do: 'type'; ref: string; target: string; text: string; enter: boolean } | { do: 'key'; key: BrowserKey }
 ```
-`ToolResult` gains `picture?: { mediaId: string }`. Every `switch` over `tool` now fails to compile until 6 has handled it; to keep `v2` green the lead adds the `browser` branch in each with "not available" until 6.
+`Place.sandbox` gains `'desk' | 'shared-desk'`: where a browser call runs is a fact of the call, stored with its card. `ToolResult` gains `picture?: { mediaId: string }`. Every `switch` over `tool` now fails to compile until 6 has handled it; to keep `v2` green the lead adds the `browser` branch in each with "not available" until 6.
 
 ## Part C: the migration (next free number)
 ```sql
@@ -47,15 +47,16 @@ CREATE TABLE score_desks ( -- one row per started box, until it is known to be g
 ) STRICT;
 CREATE UNIQUE INDEX score_desks_open ON score_desks(desk) WHERE gone_at IS NULL;
 ```
+**The same migration rebuilds `approvals`:** 0118 allows `place.kind` only `docker` or `local`, so "In the shared browser, with your sign-ins" would have no stored fact behind it. New: `docker`, `local`, `desk`, `shared-desk`; every other column, row, CHECK and index as it is on that day, **and its trigger `approvals_score_decided_once`**, which a rebuild drops. The first line is `-- migrate: foreign_keys=off`, as in 0118.
 `score_sandboxes` isn't used: its rows belong to a run, a desk outlives the turn. `bot_takeovers` (0104) stays as it is; `agent_id` may be `shared`. If R7's rebuild of `agent_profiles` lands first, add the column there instead.
 
-**Contract:** `AgentProfile` and its patch gain `screen: boolean` (no password: it opens nothing without a card); the six `bot-screen` routes keep paths and shapes; new `/api/shared-browser` with the same six below it; `GET /api/settings/sandbox` gains `desk: { ready, reason }`; `WatchFrame` unchanged (surface `browser` exists).
+**Contract:** `ApprovalPlaceSchema.kind` takes the four places by a schema of its own; `SandboxKindSchema` stays `docker | local`, because it is also the setting of an agent, and no agent may be set to a desk. `AgentProfile` and its patch gain `screen: boolean` (no password: it opens nothing without a card); the six `bot-screen` routes keep paths and shapes; new `/api/shared-browser` with the same six below it; `GET /api/settings/sandbox` gains `desk: { ready, reason }`; `WatchFrame` unchanged (surface `browser` exists).
 
 ## Tests
-Migration on an empty and a used database; a second open row for one desk is refused; schemas; an older tab ignores the new fields.
+Migration on an empty and a used database: every approval, grant and tool run as before, a decided row still can't change (the trigger), each of the four places is accepted and a fifth refused, `foreign_key_check` empty; a second open row for one desk is refused; schemas; an older tab ignores the new fields.
 
 ## Invariants
-`R6-1a`: one desk has at most one open box (PROVEN (database)). `R6-1b`: a browser call can't be run where nobody handles its kind (PROVEN (types)).
+`R6-1a`: one desk has at most one open box (PROVEN (database)). `R6-1b`: a browser call can't be run where nobody handles its kind (PROVEN (types)). `R6-1c`: a browser card says where it runs from its own row (PROVEN (database) for the value).
 
 ## Bugs that could come back
 A new kind that one place forgets (`docs/bugs/v2.md` row 31); a program probe that finds a name and not a program that runs (R2-11's probe rule: run it, don't look for it).

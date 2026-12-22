@@ -10,7 +10,7 @@
 - When the agent uses it, its card on **Screens** is live: the page it is on, its steps beside it, "Take over" and "Give back control" as today.
 - The first time an agent opens a site there is a card; the first click or typing on a site has one too, with "for this job".
 - A password box is never typed into by an agent: it asks the person to take over.
-- "Shared browser": one browser with the person's own sign-ins, used by one agent at a time, "You drive" at any moment.
+- "Shared browser": one browser with the person's own sign-ins, used by one agent at a time, "You drive" at any moment. It asks for each site by itself: an allowed `web_fetch` or approvals set to `off` never open it.
 - The desktops of Hermes agents still show, exactly as before, until R7.
 
 ## Tasks
@@ -36,7 +36,7 @@ A path appears once. `docs/CODEMAP.md`, the two ledgers and the counts in the st
 
 | File (under `apps/server/src/` unless it says more) | Task |
 |---|---|
-| `packages/contract/src/{watch,agent-profiles}.ts`, `docs/API-CONTRACT.md`, the migration, `runtimes/score/tools/types.ts`, `runtimes/score/types.ts` | 1 |
+| `packages/contract/src/{watch,agent-profiles,sandbox}.ts`, `docs/API-CONTRACT.md`, the migration, `runtimes/score/tools/types.ts`, `runtimes/score/types.ts` | 1 |
 | `hermes/live/bot-screen*.ts`, `hermes/live/live-port-lifecycle.ts` | 2 |
 | `runtimes/confine/args.ts` | 3 |
 | `runtimes/score/tools/{check-call,gate-rules,card}.ts`, `runtimes/score/{gate-facts,tool-specs}.ts`, `runtimes/score/providers/*` (a picture in a result) | 6 |

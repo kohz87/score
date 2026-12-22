@@ -14,7 +14,11 @@ CREATE TABLE hermes_copies ( -- one row per agent and move
   taken TEXT NOT NULL CHECK (json_valid(taken))      -- ids of the notes, skills, jobs and tasks this move made
 ) STRICT;
 CREATE UNIQUE INDEX hermes_copies_open ON hermes_copies(agent_id) WHERE returned_at IS NULL;
+CREATE TABLE hermes_left ( -- "Leave in Hermes": not in Score's team any more, and Hermes was never told
+  agent_id TEXT PRIMARY KEY, name TEXT NOT NULL, left_at TEXT NOT NULL -- the name for old chats, once nothing else has it
+) STRICT;
 ```
+`engineOf` keeps its answer for a left agent (`hermes`, for its old runs); that it takes no work and is in no list is 4's. For a **moved and then removed** agent, `heldByHermes` must not call the id a Hermes agent's again while it has a row here: today a profile that Score once made, or the next poll's projection, would do that.
 `agent_profiles.imported_from` holds only `{ "copy": "<id>" }`.
 
 ## Part B: contract (doc first, then `packages/contract`)
@@ -25,13 +29,14 @@ CopyItem = { id: string; label: string; text: string | null; bytes: number; resu
 HermesCopyPreview = {
   agentId; to: 'score' | 'codex'; digest: string          // of everything read; the move sends it back
   parts: { part: CopyPart; items: CopyItem[] }[]
-  blockers: EngineChangePreview['blockers']                // plus kind 'hermes_job'
+  blockers: EngineChangePreview['blockers']                // plus kinds 'hermes_job' and 'hermes_task'
   first: { why: string; command: string }[]                // what the person does in Hermes, as text to copy
   model: { suggested: ModelChoice | null; signIn: 'key' | 'chatgpt' | 'other' }
 }
-HermesCopyRequest = { digest; to; model: ModelChoice | null; notes: string[]; skills: string[]; jobs: string[]; tasks: string[] } // ids that are ticked
+HermesCopyRequest = { digest; to; model: ModelChoice | null; notes: string[]; skills: string[]; jobs: string[]; tasks: string[]; keep: ('role' | 'persona' | 'instructions')[] }
+  // ids that are ticked; keep: on a second move, the texts of Score that stay
 ```
-Routes: `GET /api/agents/:id/hermes-copy?to=score`, `POST /api/agents/:id/hermes-copy`. Back: `PUT /api/agents/:id/engine` with `hermes`. `GET /api/settings/hermes-left`: the agents still on Hermes, the last move, for the gate.
+Routes: `GET /api/agents/:id/hermes-copy?to=score`, `POST /api/agents/:id/hermes-copy`. Back: `PUT /api/agents/:id/engine` with `hermes`. **Leave in Hermes:** `PUT /api/agents/:id/left-in-hermes`, and `DELETE` to take it back into the team; both only for an agent on Hermes, paired browser, idempotency key, 409 with R3-13's blockers. `GET /api/settings/hermes-left`: the agents still on Hermes, those left there, the last move, for the gate.
 Errors with their sentences: `copy_changed` 409 "Something changed in Hermes since you looked. Look again."; `engine_change_blocked`, `agent_busy` as in R3-13.
 
 ## Part C: types (`domain/hermes-copy/types.ts`)
@@ -51,7 +56,7 @@ For 8: `EnginePort` gets its definition in `engines/port.ts` as a type of its ow
 
 ## Tests
 - The whole chain of migrations on an empty and a used database: every profile, text and `imported_from` as before; `foreign_key_check` empty; a bad row per CHECK; two open rows for one agent are refused.
-- `engineOf` over all combinations (no row, each engine, removed or not, a `coding_agents` row or not): **exhaustive**, against a table by hand.
+- `engineOf` over all combinations (no row, each engine, removed or not, a `coding_agents` row or not, left in Hermes or not, a lifecycle row and a projection or not): **exhaustive**, against a table by hand.
 - Schemas; an older tab reads the engine answer.
 
 ## Invariants

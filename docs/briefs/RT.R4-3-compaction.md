@@ -30,7 +30,8 @@ export function compactSession(spec: { entries: readonly Entry[]; coversTo: numb
 ## Part B: edits
 1. `transcript.ts`: `addSummary(sqlite, { session, runId, turnId | null, text, coversTo }, now)`, and **one** `liveEntries`:
    - the newest summary that isn't rewound, then every live entry with `seq > covers_to`;
-   - as today: only turns with a reply, never the run's own entries, nothing rewound.
+   - as today: only turns with a reply, never the run's own entries, nothing rewound;
+   - **every read by `run_id` also names agent and session.** Helpers (task 7) write under the parent's `run_id` in sessions of their own, whose `seq` starts at 1. Today `liveEntries` cuts at the run's lowest `seq` in any session and `replyOf` takes the run's highest, so a parent would lose its history or show a helper's answer as its reply. `replyOf` gets the session as an argument; the lead adapts its call in `finish.ts` in the merge (task 9's file).
    The summary is given to the model as a user message that begins "Summary of the earlier part of this conversation, written by you:". `covers_to` is checked again in the writing transaction: a rewind in between makes the summary void and it isn't stored.
 2. `context.ts`: `needsCompaction(request, window)`: over 80% of the window. Without a known window: only on `context_full`.
 3. `loop.ts` (split first if it would pass 450 lines): before a model call of a turn: too full and `coversTo` gives a point: compact, then build the request again. On `context_full`: once per turn. If compaction isn't possible, fails or still doesn't fit: today's way, the oldest whole turns are left out for this request, and the chat says so. A turn never fails because a summary failed.
@@ -44,6 +45,7 @@ export function compactSession(spec: { entries: readonly Entry[]; coversTo: numb
 - **Property (13 #22):** random sessions with tools: after any number of compactions no row is gone or changed; every request is well formed (each call directly followed by its result); the last two turns are whole; `covers_to` never falls inside a turn.
 - **Property, with task 2's test:** random mixes of turns, compactions and rewinds: the next request equals the one of a database without the undone turns and without the summaries that were made in them.
 - **Property:** a summary fails at every possible place (each error code, an empty answer, tool calls in the answer, `length`, a crash): the turn still ends as it would without it, or with turns left out.
+- Entries of the same run in a second session, with lower and with higher numbers: `liveEntries` and `replyOf` of the first one don't change. Show it failing with today's reads.
 - `context_full` twice in one turn: one compaction only. A window that isn't known. A window of 8,000 tokens. 300 turns: the second summary covers the first.
 - The spend cap is reached by the summary's own cost: the turn stops with `spend_cap`, as for any call.
 - Keys planted in old turns are in no summary, event or log (13 #15).

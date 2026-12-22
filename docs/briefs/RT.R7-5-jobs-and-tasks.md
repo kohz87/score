@@ -21,16 +21,17 @@ The next three due times are in the preview's text, in the person's time zone: t
 
 | Status in Hermes | In Score |
 |---|---|
-| `todo`, `scheduled`, `blocked`, `review` | the same word, the note kept |
+| `todo`, `blocked`, `review` | the same word, the note kept, `wanted = 0` |
+| `scheduled`, `triage` | `todo`. In Score `scheduled` means "parked by a pause", and without a hold nothing would ever release it; `triage` doesn't exist |
 | `ready` | `todo`: in Score, `ready` starts by itself |
-| `running` | a blocker: "This task is running in Hermes." |
+| `running` | a blocker, `hermes_task`: "This task is running in Hermes." |
 | `done` (30 days) | `done` with its time |
 | `archived` | `left` |
 
 Title and text with keys removed (task 2 did that); more than 500 characters of title go to the text. Comments become activity with author and time, at most 200 per task. Links between tasks are kept when both ends come along; else named in the note: "Waited for “…” in Hermes." Only tasks **assigned to this agent**; those with nobody are shown on the last agent's move.
 
 **3. `copied-work.ts`**: `CopiedWork`:
-- `copy`: writes through R5's stores (`domain/repeating/store.ts`, `domain/tasks/store.ts`), **no SQL of its own on their tables**. Jobs: `enabled = 0`, `paused_reason` "Copied from Hermes. Turn it on when the old one is off there." Tasks: `origin = 'hermes'`, `origin_key = 'hermes:<board>:<id>'`; a second copy of the same task finds its row by the key: refreshed if nobody has touched it in Score, else left alone.
+- `copy`: writes through R5's stores (`domain/repeating/store.ts`, `domain/score-tasks/store.ts`), **no SQL of its own on their tables**. Jobs: `enabled = 0`, `paused_reason` "Copied from Hermes. Turn it on when the old one is off there." Tasks: `origin = 'hermes'`, `origin_key = 'hermes:<board>:<id>'`; a second copy of the same task finds its row by the key: refreshed if nobody has touched it in Score (its `revision` is still the one noted in `taken`), else left alone.
 - `undo` (way back): jobs turned off, tasks untouched; it returns the names for the message.
 - If a store lacks something (a creation time, a list of activity), report the exact function: the lead adds it.
 
@@ -38,7 +39,7 @@ Title and text with keys removed (task 2 did that); more than 500 characters of 
 
 ## Tests (`apps/server/test/hermes-copy/jobs.test.ts`, `tasks.test.ts`)
 - **Property:** random jobs: never `enabled`; the due times of a `copied` job equal those of a slow model of the old one's schedule for the next 60 days, changes of daylight saving included.
-- **Property:** random tasks and links: no circle, no `ready`, no `running`; copied twice makes the same rows once; every field that isn't carried over is named.
+- **Property:** random tasks and links: no circle, no `ready`, no `running`, no `scheduled`, nothing `wanted`; every copy can be started and finished by a person; copied twice makes the same rows once; every field that isn't carried over is named.
 - After a copy the runner's `tick` for 48 made-up hours starts **nothing**; turned on by a person: exactly at its times.
 - **Property (once):** a job on in Hermes and its copy on in Score is reported by `GET /api/settings/hermes-left` as a warning, for random orders of turning on and off. Score can't stop Hermes' one; it can say it.
 - Hidden ids: after a move, a return, a second move, and a copy that the person deleted.

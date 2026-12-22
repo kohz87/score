@@ -1,7 +1,7 @@
 # RT.R5-3 - Repeating jobs: store, due times, runner
 
 Read `RT.R5-0-overview.md` first, then `domain/recipe-schedules.ts` and `domain/repeating-runner.ts`: this task does for a prompt what they do for a workflow. **Goal:** a job is claimed once per due time and becomes a turn in its chat.
-**Size 2 h. Review: full** (it starts paid work with nobody there). Starts after 2. Beside 4 and 5. Paths are under `apps/server/src/`.
+**Size 2 h. Review: full** (it starts paid work with nobody there). Starts after 2 **and R3-15**. Beside 5. Paths are under `apps/server/src/`.
 
 ## Part A: new files
 
@@ -18,13 +18,14 @@ Read `RT.R5-0-overview.md` first, then `domain/recipe-schedules.ts` and `domain/
 export function fireJob(sqlite, id: string, dueAt: string, now): { outcome: 'started' | 'waiting' | 'skipped' | 'failed'; reason: string | null; jobId: string | null; drafts }
 ```
 In **one transaction**: the row in `score_fires` (`INSERT`; a conflict means somebody has it: stop), `next_run_at` moved on, then `takeCall` of task 2, then the outcome. So a crash leaves either nothing or everything, and no half-claimed state exists.
-- `skipped`, "The last run hasn't finished.": the job's last started turn is still pending, active or waiting for a card. One job never has two turns at once.
+- `skipped`, "The last run hasn't finished.": the last fire still waits in "Next up", or a turn that follows from its opening message (`message_id`, never `job_id`: in a Direct chat that is all the talk there) is pending, active or waiting for a card. One job never has two turns at once.
 - `failed` and why: agent removed, engine lacks `schedules`, no key or provider, the installation is held, the chat is archived. **Three failures in a row turn the job off** with `paused_reason`, and the reason shows in the list. Turning it on again is the person's.
 - Team pause or the agent's pause: `skipped`, "Paused from Score.", nothing piles up.
-- "Run now": the same function with the current time as `dueAt`; it leaves the schedule alone and works for a job that is turned off.
+- "Run now": the same function with the current time as `dueAt` and `by_hand = 1`; it leaves the schedule alone and works for a job that is turned off.
 - `at` (once): after its fire, or after it was missed, the job is turned off, not removed.
 
-**4. `WorkKind` for `schedule`** (task 2): still wanted = not removed and turned on, or it was "Run now".
+**4. `WorkKind` for `schedule`** (task 2): still wanted = not removed, and turned on or `by_hand`.
+**5. `settleFire(sqlite, fire, now)`** in `fire.ts`, called when nothing that follows from the fire's opening message runs or waits: a clean end changes nothing; a failure, a Stop or a restart stores `failed` with the run's own sentence. Then `closeWork` (task 2) for a group chat, in the same transaction. The three failures in a row are counted from these rows; a Stop by the person isn't a failure of the job and doesn't count.
 
 ## Part B: edits
 1. `domain/repeating-runner.ts`: `tick` first does Score's due jobs, then recipe fires and Hermes outputs as today. One job's error never stops the others: caught, noted as `failed`, logged after redaction. `Pick<EnginePort, …>` stays small.
@@ -37,9 +38,11 @@ In **one transaction**: the row in `score_fires` (`INSERT`; a conflict means som
 - **Property:** two runners tick at the same moment on one database: each due time starts once.
 - **Property:** random edits between ticks: a job never fires for a time of its old schedule after the edit was stored.
 - `at` in the past at create time: refused. 31 February in cron: "This schedule never comes."
-- A chat deleted: the job goes on in the agent's Direct chat (`room_id` null). An agent removed: off, with its reason.
+- A chat deleted: the job goes on in the agent's Direct chat (`room_id` null); one with a spend cap is turned off with the reason, because a Direct chat can't carry it. An agent removed: off, with its reason.
 - The queue: chat busy, `waiting`; the job turned off meanwhile: never starts.
-- The spend cap reached in a fire: the next fire starts fresh with its own cap; group chat and Direct chat both (in a Direct chat the cap is the thread's: report how it behaves today and what is right).
+- **No cap unless a person set one:** a job made without one runs with `spend_cap_usd` null, also with a model of unknown price, and isn't paused for it. With one: reached in a fire, the next fire starts fresh with its own. A cap for a Direct chat is refused: "A spending limit needs a group chat."
+- Two fires in one group chat with nobody there: both run; the first one failed or stopped: the second still runs.
+- Ordinary talk in the Direct chat, running or failed, while a fire is due: the fire isn't skipped for it and doesn't count its failure.
 - All recipe schedule tests unchanged.
 - Report: time of a tick with 500 jobs, none due.
 

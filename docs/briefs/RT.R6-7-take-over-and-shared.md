@@ -32,7 +32,7 @@ export interface LeaseKeeper {
 - A desk with the id `shared` and its own folder. An agent asks for it with `browser_open { shared: true }`; it needs the agent's switch.
 - **One agent at a time:** the first call of a turn takes it, the end of the turn gives it back; another agent's call waits at most 5 minutes: "The shared browser is in use by lead."
 - The person may use it without any agent: "Open" starts it, and "You drive" is a take-over with the same password rule.
-- Its sign-ins are the person's. That is why 6 always asks for it, and why "Forget this browser" is one click in Settings.
+- Its sign-ins are the person's. That is why 6 always asks for it, by grants of its own (`web:shared:<site>`), and why "Forget this browser" is one click in Settings.
 - Which agent could read its profile folder from outside: Codex isn't confined (decision 198), so it could. `domain/key-readers.ts` names such agents for keys; report the line that lets 9 show the same names here.
 
 ## Tests (`apps/server/test/desks/*.test.ts`, `apps/server/test/http/shared-browser.test.ts`)

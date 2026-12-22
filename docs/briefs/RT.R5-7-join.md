@@ -11,12 +11,12 @@ Read `RT.R5-0-overview.md` first. **Written by the lead. Size 1.5 h. Review: ful
 5. `runtimes/score/tools/own-tools.ts`: `tasks.list`, `tasks.comment`, `tasks.create` with the rights of the agent's switches; `tasks.finish`, `tasks.block` only in a task's own run. Not for helpers. R3's note "no tasks tools" goes.
 6. The rule of R4-5 "no memory writes in a job started from outside": now by `source.kind` being trigger or absent. If R4 isn't merged yet, the lead adds this at its join.
 7. **History reset and the held installation:** `history-reset.ts` retires unfinished work. Add Score's: running tasks become `blocked` with "Score's work history was reset."; repeating jobs keep their schedule but get a new `next_run_at` from now. While all work is held (`frozen`), no fire and no task starts; missed times are noted once the hold ends.
-8. `domain/room-delete.ts`: tasks of the room keep their row, lose `room_id`; waiting calls of any kind are dropped with the room (as today for triggers).
+8. `domain/room-delete.ts`: tasks of the room keep their row, lose `room_id`; waiting calls of any kind are dropped with the room. **Today nothing deletes a deleted room's rows in `room_queue`** (no foreign key, and this file doesn't name the table): add it, with a row in `docs/bugs/v2.md`. A row left behind would keep its task waiting for ever (5 skips a task with a row).
 9. Fake mode: the seed gives Score agents two repeating jobs (one missed), four tasks (one waiting for another), and `[fake:task …]` scripts. **Fake mode's Hermes tasks and jobs stay** beside them until R7: the mixed lists are what the live system shows.
 10. `docs/PLAN.md` ("Done when", once seen by the owner), `docs/SETUP.md` (nothing new to install), ARCHITECTURE: "Tasks and schedules".
 
 ## Tests
-- `apps/server/test/score/r5-join.test.ts`. **Property:** a story with jobs and tasks over fake days, the server killed at a random moment and started again, up to three times: nothing is done twice, nothing is run late, every task and every fire has a true state.
+- `apps/server/test/score/r5-join.test.ts`. **Property:** a story with jobs and tasks over fake days, the server killed at a random moment and started again, up to three times: nothing is done twice, nothing is run late, every task and every fire has a true state. In a group chat with nobody there the second fire and the next task start by themselves; ordinary talk in a Direct chat ends no task.
 - A start with 500 due times missed: one row per job that says how many, quick start, no turn.
 - The machine's clock jumps back a day between two starts.
 - With a Hermes port that throws on every call: tasks and jobs of Score agents work whole. That is the goal of R5.
