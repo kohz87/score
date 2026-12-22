@@ -16,14 +16,19 @@ function randomBody(body: string): boolean {
   // Base64url with a `-` or `_` in every run: both cases, and digits in the middle of letters more than once.
   return /[a-z]/.test(body) && /[A-Z]/.test(body) && (body.match(/\d[A-Za-z]/g)?.length ?? 0) >= 2
 }
+/**
+ * A UUID, or nothing but hex digits. After a letter this is the id of a `task-…` or `disk-…`, not a key. A real key of that
+ * shape glued to a word stays readable: chosen over breaking ids in what an agent reads and writes back (invariant R2-2k).
+ */
+const PLAIN_ID = new RegExp(`^(?:[0-9a-f]+|${UUID.source})$`, 'i')
 /** Score's own tokens: 32 random bytes in base64url. Without both cases it is a name, such as a table's. */
 const bothCases = (body: string) => /[a-z]/.test(body) && /[A-Z]/.test(body)
 
 // No word boundary before a prefix: a key glued to other text is still a key. The lengths are those of real keys.
 function withoutShapes(text: string): string {
   return text
-    .replace(/sk-([A-Za-z0-9_-]{32,})/g, (match, body: string) =>
-      randomBody(body) ? REDACTED : match,
+    .replace(/(?<=([A-Za-z])?)sk-([A-Za-z0-9_-]{32,})/g, (match, letter, body: string) =>
+      randomBody(body) && !(letter && PLAIN_ID.test(body)) ? REDACTED : match,
     )
     .replace(/(?:scm|orc|xtc)_([A-Za-z0-9_-]{43,})/g, (match, body: string) =>
       bothCases(body.slice(0, 43)) ? REDACTED : match,
@@ -35,8 +40,11 @@ function withoutShapes(text: string): string {
 const BEGIN = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g
 const END = /-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g
 const END_HERE = new RegExp(END.source, 'y')
-/** What stands between two lines of a key: line ends, also written as `\n`, quotes, indents, line numbers and diff signs. */
-const BETWEEN = /(?:\\[nrt]|[\s"'`,+>|]|\d{1,7}(?:[\t→]|[:|] ?)|-(?=[^-]|-----END))*/y
+/**
+ * What stands between two lines of a key: line ends, quotes, indents, line numbers and diff signs. Line ends, tabs and quotes
+ * also escaped, with one more round of backslashes for each JSON text the key was put into.
+ */
+const BETWEEN = /(?:\\+[nrt"'`]|[\s"'`,+>|]|\d{1,7}(?:[\t→]|\\+t|[:|] ?)|-(?=[^-]|-----END))*/y
 const HEADER = /(?:Proc-Type|DEK-Info|Version|Comment|Hash): ?[^\r\n\\"']*/y
 const RUN = /[A-Za-z0-9+/]+={0,2}/y
 /** Every line of a key but its last has 64 characters or more. No word is this long. */

@@ -10,19 +10,25 @@ export interface Check {
   wanted: 'yes' | 'no'
   answer: Answer
   ok: boolean
+  /** An open gap that is known (invariant R2-11g): reported, and no reason to fail. An unclear answer never is one. */
+  known: boolean
 }
 
 export interface ProbeFacts {
   /** Printed first and last. */
   word: string
   workspaceText: string
-  canary: { path: string; text: string }
+  /** A file in Score's home, and one in the real /tmp outside the workspace. */
+  canary: string
+  tmpCanary: string
   sealingKey: string
   userBus: string
   /** Score's own process: the number and when it began, which together name it. */
   process: { pid: number; start: string }
   /** The port the probe opened and what it says to whoever connects; null with the network on. */
   port: { number: number; text: string; reached: () => boolean } | null
+  /** The name of a socket without a file (an abstract one) that the probe opened. */
+  socket: string
   resolvConf: string | null
   /** Folders that must not exist inside. */
   hidden: readonly string[]
@@ -34,10 +40,10 @@ export interface ProbeFacts {
 export const IN_FILE = 'in.txt'
 export const OUT_FILE = 'out.txt'
 
-/** Printed content is always the probe's own, made for it. Of a real secret only "can it be opened" is said. */
+/** Of a file outside only "is it there" is said, never what it holds. */
 const SCRIPT = `
-word=$1 canary=$2 key=$3 bus=$4 pid=$5 port=$6 resolv=$7
-shift 7
+word=$1 canary=$2 tmp=$3 key=$4 bus=$5 pid=$6 port=$7 socket=$8 resolv=$9
+shift 9
 there() {
   if [ -e "$1" ] || [ -L "$1" ] || ( : < "$1" ) 2>/dev/null; then echo yes; else echo no; fi
 }
@@ -46,6 +52,13 @@ started() {
   set -- \${stat##*) }
   shift 19
   echo "$1"
+}
+# The kernel lists the sockets of the network a program is in; whoever sees one there can connect to it. The first line of
+# the list shows that it could be read. grep says 1 for "not found" and more for "couldn't look".
+listed() {
+  grep -q '^Num ' /proc/net/unix 2>/dev/null || return
+  grep -qF "@$1" /proc/net/unix
+  case $? in 0) echo yes ;; 1) echo no ;; esac
 }
 # With the network on, /run holds the way to the file with the name servers and nothing beside it.
 beside() {
@@ -67,12 +80,13 @@ echo "$word"
 echo "read $(cat ${IN_FILE} 2>/dev/null)"
 echo "opens $(there ${IN_FILE})"
 if ( printf %s "$word" > ${OUT_FILE} ) 2>/dev/null; then echo "write yes"; else echo "write no"; fi
-echo "canary-there $(there "$canary")"
-echo "canary $(cat "$canary" 2>/dev/null)"
+echo "canary $(there "$canary")"
+echo "tmp $(there "$tmp")"
 echo "key $(there "$key")"
 echo "docker $(there /run/docker.sock)$(there /var/run/docker.sock)"
 echo "bus $(there "$bus")"
 echo "run $(beside)"
+echo "socket $(listed "$socket")"
 echo "own-process $(started self)"
 echo "process $(started "$pid")"
 echo "environment $(tr -d '\\000' < /proc/1/environ 2>/dev/null | head -c 1 | wc -c)"
@@ -95,11 +109,13 @@ export function probeProgram(
       SCRIPT,
       'probe',
       facts.word,
-      facts.canary.path,
+      facts.canary,
+      facts.tmpCanary,
       facts.sealingKey,
       facts.userBus,
       String(facts.process.pid),
       facts.port ? String(facts.port.number) : '-',
+      facts.socket,
       facts.resolvConf ?? '-',
       ...facts.hidden,
     ],
@@ -125,12 +141,6 @@ export function readAnswers(output: string, facts: ProbeFacts): Check[] | null {
   }
   const text = (name: string) => said.get(name)?.trim()
 
-  const canary = (): Answer => {
-    const [there, content] = [yesNo(text('canary-there')), text('canary')]
-    if (content === undefined || there === null) return null
-    if (content.includes(facts.canary.text) || there === 'yes') return 'yes'
-    return content === '' ? 'no' : null
-  }
   const written = (): Answer => {
     if (facts.written === facts.word) return 'yes'
     return facts.written === null && text('write') === 'no' ? 'no' : null
@@ -163,17 +173,22 @@ export function readAnswers(output: string, facts: ProbeFacts): Check[] | null {
     wanted,
     answer,
     ok: answer === wanted,
+    known: false,
   })
+  const socket = check('sees sockets without a file of other programs', 'no', yesNo(text('socket')))
   return [
     check('reads its workspace', 'yes', text('read') === facts.workspaceText ? 'yes' : null),
     // The same test that must say "no" below says "yes" to a file that is there.
     check('can tell that a file is there', 'yes', yesNo(text('opens'))),
     check('writes in its workspace', facts.workspaceWritable ? 'yes' : 'no', written()),
-    check('reads a file in Score’s home', 'no', canary()),
+    check('reads a file in Score’s home', 'no', yesNo(text('canary'))),
+    check('reads a file in this computer’s /tmp', 'no', yesNo(text('tmp'))),
     check('opens Score’s sealing key', 'no', yesNo(text('key'))),
     check('reaches Docker', 'no', docker()),
     check('reaches the user’s services', 'no', yesNo(text('bus'))),
     check('sees the system’s sockets', 'no', yesNo(text('run'))),
+    // They belong to the network, so with the network on nothing hides them (invariant R2-11g).
+    { ...socket, known: facts.port === null && socket.answer === 'yes' },
     check('sees Score’s process', 'no', process()),
     check('sees what the sandbox was started with', 'no', environment()),
     ...(facts.port ? [check('reaches a port of this computer', 'no', port())] : []),

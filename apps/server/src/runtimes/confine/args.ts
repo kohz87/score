@@ -15,8 +15,6 @@ export interface Confinement {
   programFolders: readonly string[]
   workspace: string
   workspaceWritable: boolean
-  /** Codex: its login folder. */
-  writableFolders: readonly string[]
   network: boolean
   /** The real file behind /etc/resolv.conf, only with the network on. */
   resolvConf: string | null
@@ -67,8 +65,7 @@ export function confinedCommand(bwrap: string, c: Confinement): ConfinedCommand 
       ...['--tmpfs', '/home'],
       ...(c.network && c.resolvConf !== null ? bind('--ro-bind', c.resolvConf) : []),
       ...bind(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
-      ...c.writableFolders.flatMap((path) => bind('--bind', path)),
-      // Last, so a program that lives in a writable folder (Codex, in its login folder) stays read-only.
+      // Last, so a program that lives in the workspace stays read-only.
       ...c.programFolders.flatMap((path) => bind('--ro-bind', path)),
       ...['--chdir', c.workspace],
       '--',
@@ -83,7 +80,7 @@ export function confinedCommand(bwrap: string, c: Confinement): ConfinedCommand 
 const LIVE = ['/proc', '/sys', '/dev', '/run']
 /** Never bound as a whole. */
 const WHOLE = ['/home', '/tmp']
-/** Read-only for everyone inside. */
+/** Read-only for everyone inside, and so is every folder in them: what is put there may run outside later. */
 const SYSTEM = ['/usr', '/etc']
 
 const overlaps = (a: string, b: string) => isInside(a, b) || isInside(b, a)
@@ -99,8 +96,7 @@ const realPathOf: RealPath = (path) => {
 
 /**
  * Why this must not be started, or null. `forbidden` is the list of `workspace/root-policy.ts` in all its forms
- * (`forbiddenForms`), without the one login folder the program itself needs. It reads real paths now: a folder swapped for
- * a link between this and the start is not seen.
+ * (`forbiddenForms`). It reads real paths now: a folder swapped for a link between this and the start is not seen.
  */
 export function confinementProblem(
   c: Confinement,
@@ -116,8 +112,7 @@ export function confinementProblem(
   const homes = [homedir(), realPath(homedir()), c.home].filter((path) => path !== null)
   const walls = forbidden.flatMap((path) => [path, realPath(path) ?? path])
 
-  const writable = [...(c.workspaceWritable ? [c.workspace] : []), ...c.writableFolders]
-  for (const path of [c.workspace, ...c.writableFolders, ...c.programFolders]) {
+  for (const path of [c.workspace, ...c.programFolders]) {
     const bad = badPath(path)
     if (bad) return bad
     if ([...LIVE, ...WHOLE, ...homes].some((wall) => isInside(path, wall)))
@@ -127,14 +122,13 @@ export function confinementProblem(
     if (walls.some((wall) => overlaps(path, wall)))
       return `${path} is, holds or lies in a folder that programs must not see.`
   }
-  for (const path of writable)
-    if (SYSTEM.some((wall) => isInside(path, wall))) return `${path} belongs to the system.`
-
-  // A later bind covers an earlier one, so two that overlap would quietly change what may be written.
-  if (c.writableFolders.some((path) => overlaps(path, c.workspace)))
-    return 'The workspace and a folder the program may write in overlap.'
-  if (c.programFolders.some((program) => writable.some((path) => isInside(program, path))))
-    return 'The program’s folder holds a folder it must be able to write in.'
+  if (c.workspaceWritable) {
+    if (SYSTEM.some((wall) => overlaps(c.workspace, wall)))
+      return `${c.workspace} belongs to the system.`
+    // A later bind covers an earlier one, so this would quietly make the workspace read-only.
+    if (c.programFolders.some((program) => isInside(program, c.workspace)))
+      return 'The program’s folder holds the folder it must be able to write in.'
+  }
 
   const badProgram = badPath(c.program)
   if (badProgram) return badProgram

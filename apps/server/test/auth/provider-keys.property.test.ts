@@ -179,3 +179,24 @@ test('a key of the wrong length or with other characters is refused without repe
     { numRuns: 60 },
   )
 })
+
+test('a web address in the key field is refused and never hidden from chats and files afterwards (NEW)', () => {
+  const around = fc.stringMatching(/^[a-z0-9]{0,12}$/)
+  fc.assert(
+    fc.property(around, fc.webUrl(), around, (before, url, after) => {
+      const pasted = `${before}${url}${after}`
+      const row = { id: 'x3', origin: 'https://a.example', keySealed: null }
+      const plain = providerKeys({ sealer: () => box, environment: new EnvironmentKeys() })
+      expect(() => plain.seal(row, pasted)).toThrow(/^A key is not a web address$/)
+      const environment = takeEnvironmentKeys({
+        SCORE_KEY_X3: pasted,
+        SCORE_KEY_X3_ORIGIN: row.origin,
+      })
+      const keys = providerKeys({ sealer: () => box, environment })
+      expect(keys.keyFor(row)).toBeNull()
+      expect(keys.describe(row)).toEqual({ key: null, problem: 'unreadable' })
+      expect(redactKeys(`see ${pasted} there`)).toBe(`see ${pasted} there`)
+    }),
+    { numRuns: 60 },
+  )
+})

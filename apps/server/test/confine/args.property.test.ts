@@ -44,7 +44,6 @@ const confinement: fc.Arbitrary<Confinement> = fc
     programFolders: fc.uniqueArray(inside('/opt/program'), { minLength: 1, maxLength: 2 }),
     workspace: inside('/srv/work'),
     workspaceWritable: fc.boolean(),
-    writableFolders: fc.uniqueArray(inside('/srv/login'), { maxLength: 2 }),
     network: fc.boolean(),
     home: inside('/home'),
     env: parentEnv.map((env) => buildChildEnv(env)),
@@ -113,7 +112,6 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
         ['--tmpfs', '/home'],
         ...(c.network ? [same('--ro-bind', '/run/names/resolv.conf')] : []),
         same(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
-        ...c.writableFolders.map((path) => same('--bind', path)),
         ...c.programFolders.map((path) => same('--ro-bind', path)),
         ['--chdir', c.workspace],
       ])
@@ -135,7 +133,7 @@ test('a confinement of ordinary folders is accepted, and refused as soon as a bo
           list.some((a) => list.some((b) => a !== b && b.startsWith(`${a}/`)))
         fc.pre(!nested(c.programFolders))
         expect(confinementProblem(c, ['/srv/secret'], real)).toBeNull()
-        const bound = [c.workspace, ...c.writableFolders, ...c.programFolders]
+        const bound = [c.workspace, ...c.programFolders]
         const folder = bound[pick % bound.length]!
         const forbidden = {
           same: folder,
@@ -158,7 +156,6 @@ const base: Confinement = {
   programFolders: [],
   workspace: '/srv/work',
   workspaceWritable: true,
-  writableFolders: [],
   network: false,
   resolvConf: null,
   home: '/tmp',
@@ -168,24 +165,14 @@ const wide = ['/', '/home', '/proc', '/dev', '/run', '/tmp', '/sys', homedir(), 
 
 test.each([
   ...wide.map((path) => [`the workspace ${path}`, { workspace: path }] as const),
-  ...wide.map((path) => [`the writable folder ${path}`, { writableFolders: [path] }] as const),
   ...wide.map((path) => [`the program folder ${path}`, { programFolders: [path] }] as const),
-  ['a writable /usr', { writableFolders: ['/usr'] }],
+  ['a writable /usr', { workspace: '/usr' }],
   ['a relative workspace', { workspace: 'work' }],
   ['a workspace behind a link', { workspace: '/srv/link' }],
   ['a workspace that is not there', { workspace: '/srv/gone' }],
   ['a NUL in a path', { workspace: '/srv/a\0b' }],
   ['a line break in a path', { workspace: '/srv/a\nb' }],
-  [
-    'a writable folder in a read-only workspace',
-    { workspaceWritable: false, writableFolders: ['/srv/work/in'] },
-  ],
-  ['a writable folder around the workspace', { writableFolders: ['/srv'] }],
   ['a program folder around the workspace', { programFolders: ['/srv'] }],
-  [
-    'a program folder around a writable one',
-    { programFolders: ['/opt/a'], writableFolders: ['/opt/a/login'] },
-  ],
   ['a program that is not shown', { program: '/opt/other/run' }],
   ['a program behind a link', { program: '/srv/link' }],
   ['a NUL in an argument', { args: ['a\0b'] }],
@@ -202,13 +189,20 @@ test.each([
   expect(confinementProblem({ ...base, ...change }, [], paths)).toEqual(expect.any(String))
 })
 
-test('a program that lives in the folder it may write in is accepted: Codex does', () => {
-  const codex = {
-    program: '/srv/login/packages/bin/run',
-    programFolders: ['/srv/login/packages'],
-    writableFolders: ['/srv/login'],
-  }
-  expect(confinementProblem({ ...base, ...codex }, [], real)).toBeNull()
+test('a program that lives in the workspace it may write in is accepted', () => {
+  const own = { program: '/srv/work/packages/bin/run', programFolders: ['/srv/work/packages'] }
+  expect(confinementProblem({ ...base, ...own }, [], real)).toBeNull()
+})
+
+test('a workspace anywhere below a system folder is never writable; it may be read (NEW)', () => {
+  fc.assert(
+    fc.property(fc.constantFrom('/usr', '/etc').chain(inside), (workspace) => {
+      expect(confinementProblem({ ...base, workspace }, [], real)).toMatch(/belongs to the system/)
+      const readOnly = { ...base, workspace, workspaceWritable: false }
+      expect(confinementProblem(readOnly, [], real)).toBeNull()
+    }),
+    NUMBER,
+  )
 })
 
 test('nothing outside runtimes/confine/ writes a bwrap line', () => {

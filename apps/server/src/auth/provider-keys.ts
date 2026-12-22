@@ -10,6 +10,13 @@ const PREFIX = 'SCORE_KEY_'
 const ORIGIN = '_ORIGIN'
 /** 16 to 512 visible ASCII characters. The redactor ignores anything shorter; a space can only be a slip. */
 const KEY = /^[\x21-\x7e]{16,512}$/
+/** The provider's address, pasted into the wrong field. No key holds this, and as a "secret" it would vanish from all text. */
+const isAddress = (text: string) => text.includes('://')
+const isKey = (text: string) => KEY.test(text) && !isAddress(text)
+/** Before anything else is asked of it: a key with a slip in it is still a secret. */
+const hide = (key: string) => {
+  if (!isAddress(key)) registerKnownSecret(key)
+}
 
 /** Both parts are private, so that logging or serializing this shows nothing. */
 export class EnvironmentKeys {
@@ -37,7 +44,7 @@ export function takeEnvironmentKeys(env: NodeJS.ProcessEnv): EnvironmentKeys {
     if (id.endsWith(ORIGIN)) origins.set(id.slice(0, -ORIGIN.length), value)
     else {
       keys.set(id, value)
-      registerKnownSecret(value)
+      hide(value)
     }
   }
   return new EnvironmentKeys(
@@ -52,7 +59,7 @@ export interface ProviderKeyRow {
 }
 
 export interface ProviderKeys {
-  /** Throws for a key of the wrong length or with other characters; the error doesn't repeat it. */
+  /** Throws for a web address and for a key of the wrong length or with other characters; the error doesn't repeat it. */
   seal(ref: { id: string; origin: string }, key: string): { sealed: string; last4: string }
   /** The whole key. Only the provider factory may ask (invariant R2-2a). */
   keyFor(row: ProviderKeyRow): string | null
@@ -83,7 +90,7 @@ export function providerKeys(deps: {
     if (fromEnvironment) {
       if (fromEnvironment.origin === null) return none('env_no_origin')
       if (fromEnvironment.origin !== row.origin) return none('env_other_origin')
-      if (!KEY.test(fromEnvironment.key)) return none('unreadable')
+      if (!isKey(fromEnvironment.key)) return none('unreadable')
       return { key: fromEnvironment.key, source: 'environment', problem: null }
     }
     if (row.keySealed === null) return none(null)
@@ -94,13 +101,14 @@ export function providerKeys(deps: {
       return none('unreadable')
     }
     if (key === null) return none('unreadable')
-    registerKnownSecret(key)
-    return KEY.test(key) ? { key, source: 'stored', problem: null } : none('unreadable')
+    hide(key)
+    return isKey(key) ? { key, source: 'stored', problem: null } : none('unreadable')
   }
 
   return {
     seal(ref, key) {
-      registerKnownSecret(key)
+      if (isAddress(key)) throw new Error('A key is not a web address')
+      hide(key)
       if (!KEY.test(key)) throw new Error('A key has 16 to 512 visible ASCII characters')
       return { sealed: sealer().seal(key, contextOf(ref)), last4: key.slice(-4) }
     },

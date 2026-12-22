@@ -915,7 +915,7 @@ likely to be the entry point for a change.
 - `apps/server/src/locks/` — OS-level lock helpers.
 - `apps/server/src/mcp/` — MCP access control, routes and tools.
 - `apps/server/src/media/` — upload storage, multipart parsing and type sniffing.
-- `apps/server/src/net/` — outgoing requests: `guarded-fetch.ts` (`guardedFetch`: one origin, no redirect, size and silence limits) and `address-problem.ts` (`addressProblem`: why a typed address can't be used).
+- `apps/server/src/net/` — outgoing requests: `guarded-fetch.ts` (`guardedFetch`: one origin, no redirect, size, silence and total time limits) and `address-problem.ts` (`addressProblem`: why a typed address can't be used).
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
@@ -949,7 +949,7 @@ likely to be the entry point for a change.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
-- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state.
+- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, and the gaps that are open (`open-gaps.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -1386,10 +1386,9 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
-- `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: canary, port and test folders, one start for a writable and one for a read-only workspace.
+- `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
-- `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`; `codexConfined` is false until part B of RT.R2-11.
-- `apps/server/src/runtimes/confine/codex.ts` — what Codex would see inside; used by `scripts/codex-confinement-checks.ts` only.
+- `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
 
 ## apps/server/test
 
@@ -1584,7 +1583,6 @@ likely to be the entry point for a change.
 
 - `scripts/` — repo checks, launchers, comparison tools and maintenance commands.
 - `scripts/load-test/` — configuration, metrics, process, stream, browser and report helpers for the load test.
-- `scripts/codex-confinement/` — the three Codex checks: `checks.ts` (what each does), `run.ts` (starts a confined program), `mcp.ts` (a made-up tool server).
 - `scripts/compare/` — screen comparisons against the bold prototype boards.
 - `scripts/perf/` — Playwright performance configuration and specs.
 
@@ -1601,7 +1599,6 @@ likely to be the entry point for a change.
 - `scripts/score-runtime-static.test.mjs` — who may ask for a provider's key, the test setup without a network, and where `@ai-sdk/*` may be imported.
 - `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and every tool runner calls `take` first.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
-- `scripts/codex-confinement-checks.ts` — `pnpm codex:confinement sandbox | session | git [--free]`: may Codex run in Score's sandbox? Run by the lead; `session` and `sandbox` use the owner's sign-in and plan. Tested with a made-up Codex by `codex-confinement.test.mjs`.
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.

@@ -6,9 +6,17 @@ export interface GuardRule {
   maxBytes: number
   /** From the request until the first byte of the reply's body, connecting included. */
   firstByteMs: number
-  /** Between two pieces of the body. */
+  /** Between two pieces of the body. Any byte counts, an event stream's keep-alive too. */
   idleMs: number
+  /** From the request until the end of the body, however busy it is. Null or left out: no such limit. See `TOTAL_MS`. */
+  totalMs?: number | null
 }
+
+/**
+ * `totalMs` for each kind of request. The price list is 20 MB at most and its job runs one check at a time. A model's turn has
+ * its own limit (`LIMITS.turnMs`), and its loop must time the model's events itself: bytes don't show that one came.
+ */
+export const TOTAL_MS = { priceList: 60_000, turn: null } as const
 
 export type GuardedFetchCode = 'other_origin' | 'redirected' | 'too_large' | 'timeout' | 'network'
 const SAID: Record<GuardedFetchCode, string> = {
@@ -49,7 +57,12 @@ export function guardedFetch(rule: GuardRule, base: typeof fetch = globalThis.fe
     const stopped = new Promise<never>((_, reject) =>
       signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
     )
-    stopped.catch(() => {})
+    const total =
+      rule.totalMs == null
+        ? undefined
+        : setTimeout(() => own.abort(new GuardedFetchError('timeout')), rule.totalMs)
+    const finished = () => clearTimeout(total)
+    stopped.catch(finished)
     const within = async <T>(ms: number, work: Promise<T>): Promise<T> => {
       const timer = setTimeout(() => own.abort(new GuardedFetchError('timeout')), ms)
       try {
@@ -57,6 +70,7 @@ export function guardedFetch(rule: GuardRule, base: typeof fetch = globalThis.fe
       } catch (error) {
         // The signal's reason is the caller's own or a GuardedFetchError; anything else is the transport's.
         if (signal.aborted) throw signal.reason
+        finished()
         throw new GuardedFetchError(redirectRefused(error) ? 'redirected' : 'network')
       } finally {
         clearTimeout(timer)
@@ -73,7 +87,10 @@ export function guardedFetch(rule: GuardRule, base: typeof fetch = globalThis.fe
       own.abort(new GuardedFetchError('redirected'))
       throw new GuardedFetchError('redirected')
     }
-    if (!response.body) return response
+    if (!response.body) {
+      finished()
+      return response
+    }
 
     const reader = response.body.getReader()
     let patience = Math.max(1, rule.firstByteMs - (Date.now() - began))
@@ -82,7 +99,10 @@ export function guardedFetch(rule: GuardRule, base: typeof fetch = globalThis.fe
       {
         async pull(controller) {
           const { done, value } = await within(patience, reader.read())
-          if (done) return controller.close()
+          if (done) {
+            finished()
+            return controller.close()
+          }
           patience = rule.idleMs
           size += value.byteLength
           if (size > rule.maxBytes) {

@@ -24,7 +24,7 @@ Read `RT.R3-0-overview.md` first, then RT-runtime 5.3, 7.4 and `RT.R2-11-confine
 3. `scripts/process-starts-static.test.mjs`: no new file that starts processes: the starter of task 4 is used.
 
 **The setting** (`sandbox: 'local'`, in 15's profile route) needs the security password, and the probe at that moment: 422 "This computer can't confine commands, so they can only run in Docker." Changing it ends grants (7). The gate asks for **every** new command in `local`, also harmless ones (7.2 row 6): this task changes nothing there.
-Text for the setting, used by 16: "Commands use this computer's own programs. They can't see your home folder, your keys or your logins. With the network on they can reach every program on this computer." The last sentence only with the network on.
+Text for the setting, used by 16: "Commands use this computer's own programs. They can't see your home folder, your keys or your logins. With the network on they can reach every program on this computer that listens on a port or on a socket without a file, often the desktop too: a command could then type into your windows." The last sentence only with the network on. (Those sockets belong to the network, so the walls can't hide them: invariant R2-11g. The probe reports this gap in its checks with `known: true` and passes.)
 
 ## Tests (`apps/server/test/score/local*.test.ts`)
 - With a made-up bwrap: **property** as 4's: a crash, Stop or run end at every step: nothing runs before its row is committed, nothing is left after the clean-up, a foreign process with a reused pid is never signalled.

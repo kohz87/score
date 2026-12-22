@@ -1,14 +1,20 @@
 import { BlockList, isIP } from 'node:net'
 
-// Where a cloud machine hands out its own credentials. A rule for IPv4 also covers it written as IPv6 (`::ffff:…`); the
-// other ways to wrap one are listed.
+// Where a cloud machine hands out its own credentials: all of 169.254.0.0/16 (several clouds, more than one address each)
+// and Alibaba's 100.100.100.200. A rule for IPv4 also covers it written as IPv6 (`::ffff:…`); the other ways to wrap one
+// are listed.
 const METADATA = new BlockList()
-METADATA.addAddress('169.254.169.254', 'ipv4')
+METADATA.addSubnet('169.254.0.0', 16, 'ipv4')
+METADATA.addSubnet('::a9fe:0', 112, 'ipv6')
+METADATA.addSubnet('64:ff9b::a9fe:0', 112, 'ipv6')
+METADATA.addSubnet('2002:a9fe::', 32, 'ipv6')
+METADATA.addAddress('100.100.100.200', 'ipv4')
+METADATA.addAddress('::6464:64c8', 'ipv6')
+METADATA.addAddress('64:ff9b::6464:64c8', 'ipv6')
+METADATA.addSubnet('2002:6464:64c8::', 48, 'ipv6')
 METADATA.addAddress('fd00:ec2::254', 'ipv6')
-METADATA.addAddress('::a9fe:a9fe', 'ipv6')
-METADATA.addAddress('64:ff9b::a9fe:a9fe', 'ipv6')
-METADATA.addSubnet('2002:a9fe:a9fe::', 48, 'ipv6')
-const METADATA_NAMES = new Set(['metadata.google.internal', 'metadata.goog'])
+METADATA.addAddress('fd00:ec2::23', 'ipv6')
+const METADATA_NAMES = new Set(['metadata', 'metadata.google.internal', 'metadata.goog'])
 
 const PRIVATE = new BlockList()
 for (const [net, prefix] of [
@@ -29,12 +35,17 @@ MAPPED.addSubnet('::ffff:0:0', 96, 'ipv6')
 /** Everything public in IPv6 lies here. */
 const PUBLIC_V6 = new BlockList()
 PUBLIC_V6.addSubnet('2000::', 3, 'ipv6')
+/** Except 6to4: an IPv4 address in another form, also a private one. No provider is reached that way. */
+const SIX_TO_FOUR = new BlockList()
+SIX_TO_FOUR.addSubnet('2002::', 16, 'ipv6')
 
 function isPrivate(host: string): boolean {
   const family = isIP(host)
   if (family === 4) return PRIVATE.check(host, 'ipv4')
   if (family === 6)
-    return MAPPED.check(host, 'ipv6') ? PRIVATE.check(host, 'ipv6') : !PUBLIC_V6.check(host, 'ipv6')
+    return MAPPED.check(host, 'ipv6')
+      ? PRIVATE.check(host, 'ipv6')
+      : !PUBLIC_V6.check(host, 'ipv6') || SIX_TO_FOUR.check(host, 'ipv6')
   return !host.includes('.') || /\.(?:localhost|local|internal|lan|home\.arpa)$/.test(host)
 }
 
