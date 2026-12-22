@@ -9,9 +9,11 @@
   gap: calc(10px * var(--bold-d, 1));
 }
 
-.bold-settings-page .usage-head h2 {
-  font-size: 38px;
+.bold-settings-page .usage-head h1 {
+  margin: 0;
+  font-size: 28px;
   line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 .bold-settings-page .usage-head > a.btn {
@@ -309,4 +311,13 @@
 .bold-settings-page .usage-note {
   font-size: 13px;
   color: var(--muted);
+}
+
+/* Reports is a rail page: its title sits at the same height as the other pages'. */
+.bold-settings-page.bold-reports.page {
+  padding-top: 0;
+}
+
+.bold-settings-page.bold-reports .usage-head {
+  align-items: flex-start;
 }

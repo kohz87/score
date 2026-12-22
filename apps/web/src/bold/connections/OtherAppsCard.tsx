@@ -8,9 +8,14 @@ export function OtherAppsCard() {
         Apps your agents use are <b>tool servers</b>. Apps that start jobs use{' '}
         <b>webhook triggers</b>.
       </span>
-      <Link className="btn sm" to="/b/settings/tools">
-        Open Tools and triggers
-      </Link>
+      <span className="row wrap">
+        <Link className="btn sm" to="/b/connectors">
+          Open Connectors
+        </Link>
+        <Link className="btn sm ghost" to="/b/settings/tools">
+          Open Tools and triggers
+        </Link>
+      </span>
     </section>
   )
 }

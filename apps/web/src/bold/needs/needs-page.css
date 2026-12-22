@@ -1,0 +1,57 @@
+/* Needs you page: one 860px column, centred (RT.U1-6, prototype work.js V['needs-you']). Cards inside it keep their own
+   styles. */
+[data-ui='bold'] .bold-needs-page.page {
+  max-width: 860px;
+  gap: 14px;
+  padding-top: 0;
+}
+
+[data-ui='bold'] .bold-needs-page h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+[data-ui='bold'] .bold-needs-lede {
+  margin: -10px 0 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-needs-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-needs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-needs-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: calc(20px * var(--bold-r, 1));
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-needs-more {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-needs-head a,
+[data-ui='bold'] .bold-needs-run a {
+  text-decoration: none;
+}

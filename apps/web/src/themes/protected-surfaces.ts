@@ -88,6 +88,8 @@ export const protectedClasses = [
   'bold-run-wait',
   // RT.U1-3: the Runs table's "Needs you" chip
   'bold-wfp-chip-wait',
+  // RT.U1-6: a run of no chat that waits for an answer, one line on the Needs you page
+  'bold-needs-run',
   'orch-pill',
   'orch-node__flag',
   'bold-request',

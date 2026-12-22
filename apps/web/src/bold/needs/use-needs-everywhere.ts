@@ -1,0 +1,141 @@
+import type { Job, Room } from '@score/contract'
+import { useMemo, useState } from 'react'
+import { useStreamQuery } from '../../data/query-client.ts'
+import { questionsQuery } from '../../data/question-queries.ts'
+import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
+import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
+import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
+import { isEveryoneRoom } from '../room/room-model.ts'
+import { roomExchangesQuery, teamRoomsQuery } from '../room/room-queries.ts'
+import { needsSections, waitingJob, type NeedsSection } from './needs-model.ts'
+import { askingRuns } from './needs-runs.ts'
+import { needsTasksQuery } from './needs-tasks-query.ts'
+
+export type NeedsEverywhere = {
+  sections: NeedsSection[]
+  /** Cards, plus the fence: what the badge says and what the page shows. */
+  total: number
+  /** Every source has answered. */
+  ready: boolean
+  /** A source failed, so the total may be short. */
+  incomplete: boolean
+  teamId: string | null
+  fenced: boolean
+  /** Every read chat's jobs, closed ones too. */
+  jobsByRoom: Record<string, Job[]>
+}
+
+/** The last value read, so a query that re-registers under a new key never makes the count dip while it loads. */
+function useKept<T>(value: T | undefined): T | undefined {
+  const [kept, setKept] = useState(value)
+  if (value !== undefined && value !== kept) setKept(value)
+  return value ?? kept
+}
+
+function useJobsOf(roomIds: readonly string[]) {
+  const key = [...roomIds].sort().join('\u0000')
+  const definition = useMemo(() => chatJobsQuery(key ? key.split('\u0000') : []), [key])
+  return useStreamQuery(definition)
+}
+
+/** Everything waiting on the person, from every chat and run: the Needs you page and its badge read this one hook. */
+export function useNeedsEverywhere(): NeedsEverywhere {
+  const lists = useChatLists()
+  const rooms = useStreamQuery(roomsQuery)
+  const teamRooms = useStreamQuery(teamRoomsQuery)
+  const agents = useStreamQuery(agentsQuery)
+  const approvals = useStreamQuery(approvalsQuery)
+  const questions = useStreamQuery(questionsQuery)
+  const tasks = useStreamQuery(needsTasksQuery)
+  const orchestrations = useStreamQuery(orchestrationsQuery)
+  const workflows = useStreamQuery(workflowRunsQuery)
+  const fence = useFence()
+
+  // From the list of team rooms, which is empty (not an error) until Score has a team room.
+  const teamId = teamRooms.data?.find(isEveryoneRoom)?.id ?? null
+  const roomIds = [...lists.groups, ...lists.directs].flatMap((entry) =>
+    entry.room ? [entry.room.id] : [],
+  )
+  // The list's own jobs read (same key, so one registration), for its status: a failed reread keeps the old jobs.
+  const listed = useJobsOf(roomIds)
+  // Chats the list leaves out (archived, imported, a direct with an agent that isn't ready) can still hold a waiting
+  // job. A room on @mentions never does: only its one default job, with no exchange, report-back or recipe.
+  const holdsJobs = (room: Room) => room.kind === 'direct' || room.routing !== 'mentions'
+  const others = lists.ready
+    ? [
+        ...new Set(
+          [
+            ...(teamRooms.data ?? []),
+            ...(rooms.data?.rooms ?? []).filter(holdsJobs),
+            ...(rooms.data?.directs ?? []),
+          ].map((room) => room.id),
+        ),
+      ].filter((id) => !roomIds.includes(id))
+    : []
+  const unlisted = useJobsOf(others)
+  const unlistedData = useKept(unlisted.data)
+  const jobsByRoom: Record<string, Job[]> = { ...unlistedData, ...lists.jobsByRoom }
+  const jobsSettled = lists.ready && lists.jobsSettled && unlisted.status !== 'pending'
+  const jobsKnown = jobsSettled && [...roomIds, ...others].every((id) => id in jobsByRoom)
+  // Until the jobs are first read a run's chat isn't known. Later rereads keep the runs where they are.
+  const [hasSettled, setHasSettled] = useState(false)
+  if (jobsSettled && !hasSettled) setHasSettled(true)
+
+  const waiting = Object.values(jobsByRoom)
+    .flat()
+    .filter(waitingJob)
+    .map((job) => job.id)
+    .sort()
+    .join('\u0000')
+  const exchanges = useStreamQuery(roomExchangesQuery(waiting ? waiting.split('\u0000') : []))
+  const exchangeData = useKept(exchanges.data)
+
+  // With the chats unreadable the jobs never settle: asking runs show on their own rather than not at all.
+  const listFailed = [rooms, teamRooms, agents].some((read) => read.status === 'error')
+
+  const fenced = fence.data?.fenced === true
+  // Before the rooms are known an item that names none has no home yet, and would be drawn twice over.
+  const { sections, total } =
+    teamRooms.data === undefined && teamRooms.status === 'pending'
+      ? { sections: [], total: fenced ? 1 : 0 }
+      : needsSections({
+          teamId,
+          roomIds,
+          approvals: approvals.data ?? [],
+          questions: questions.data ?? [],
+          tasks: tasks.data ?? [],
+          jobsByRoom,
+          exchanges: exchangeData ?? [],
+          runs:
+            jobsSettled || hasSettled || listFailed
+              ? askingRuns(orchestrations.data ?? [], workflows.data ?? [])
+              : [],
+          fenced,
+        })
+
+  const reads = [
+    rooms,
+    teamRooms,
+    agents,
+    approvals,
+    questions,
+    tasks,
+    listed,
+    unlisted,
+    exchanges,
+    orchestrations,
+    workflows,
+  ]
+  return {
+    sections,
+    total,
+    ready: jobsKnown && !fence.isPending && reads.every((read) => read.status === 'success'),
+    // A chat with no jobs after the read finished is a failed read, not an empty chat.
+    incomplete:
+      fence.isError || reads.some((read) => read.status === 'error') || (jobsSettled && !jobsKnown),
+    teamId,
+    fenced,
+    jobsByRoom,
+  }
+}

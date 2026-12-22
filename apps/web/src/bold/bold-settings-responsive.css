@@ -35,7 +35,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .bold-settings-page .usage-head h2 {
+  .bold-settings-page .usage-head h1 {
     flex-basis: 100%;
   }
 

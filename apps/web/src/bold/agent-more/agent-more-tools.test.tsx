@@ -40,12 +40,10 @@ test('Skills turn off and on, and the hub result is added', async () => {
   await waitFor(() => expect(sent('POST', '/skills')?.body).toEqual({ name: 'hub/writer' }))
 })
 
-test('Can use switches a tool, lists tool servers and links to Settings', async () => {
+test('Can use switches a tool, lists tool servers and links to Connectors', async () => {
   mount(<CanUseCard agent={agent} coding={false} />)
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Files' }))
   await waitFor(() => expect(sent('PATCH', '/tools/files')?.body).toEqual({ enabled: true }))
   expect(screen.getByText(/Tool servers: Search server/)).toBeDefined()
-  expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
-    '/b/settings/tools',
-  )
+  expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/b/connectors')
 })

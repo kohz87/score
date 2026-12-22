@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import type { AgentSummary } from '@score/contract'
+import { useStreamQuery } from '../../data/query-client.ts'
+import { questionNeedsYou, questionsQuery } from '../../data/question-queries.ts'
+import { useMediaQuery } from '../../data/use-media.ts'
+import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { boldRunLink } from '../bold-links.ts'
+import { PHONE } from '../bold-shell-model.ts'
+import { chatAddress } from '../chats/chat-model.ts'
+import { useChatLists } from '../chats/chat-queries.ts'
+import { RoomApprovals } from '../room/ApprovalRequests.tsx'
+import { RoomExchanges } from '../room/ExchangeRequests.tsx'
+import { NeedsFocusTracker } from '../room/NeedsFocusTracker.tsx'
+import { PinsProvider, usePinRegistry } from '../room/PinCards.tsx'
+import { RoomReportBacks } from '../room/ReportBackRequests.tsx'
+import { reportBackWaiting } from '../room/room-model.ts'
+import { RoomFence } from '../room/RoomFenceCard.tsx'
+import { RoomQuestions } from '../room/RoomQuestionRequests.tsx'
+import { teamRoomsQuery } from '../room/room-queries.ts'
+import { BlockedTaskCard } from '../room/RoomTasks.tsx'
+import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
+import { NO_CHAT, type NeedsSection } from './needs-model.ts'
+import { useNeedsAnnounce } from './use-needs-announce.ts'
+import { useNeedsEverywhere, type NeedsEverywhere } from './use-needs-everywhere.ts'
+import '../room/bold-room.css'
+import './needs-page.css'
+
+/** A chat's name and address, from the list's own row; a room the list doesn't show keeps its room name. */
+function useChatOf(teamId: string | null) {
+  const lists = useChatLists()
+  const rooms = useStreamQuery(roomsQuery).data
+  const teamRooms = useStreamQuery(teamRoomsQuery).data ?? []
+  const phone = useMediaQuery(PHONE)
+  return (roomId: string) => {
+    const entry = [...lists.groups, ...lists.directs].find((item) => item.room?.id === roomId)
+    if (entry) return { name: entry.name, to: chatAddress(entry, phone) }
+    const room = [...teamRooms, ...(rooms?.rooms ?? []), ...(rooms?.directs ?? [])].find(
+      (item) => item.id === roomId,
+    )
+    // A one-to-one lives at its agent's address, listed or not.
+    const to =
+      room?.kind === 'direct' && room.leadAgentId
+        ? `/b?with=${encodeURIComponent(room.leadAgentId)}`
+        : roomId === teamId
+          ? '/b'
+          : `/b?room=${encodeURIComponent(roomId)}`
+    return { name: room?.name ?? (roomId === teamId ? 'Team room' : 'Another chat'), to }
+  }
+}
+
+/** True once `short` has held for a moment: a card's own read is slower than the list that counted it. */
+function useStillShort(short: boolean): boolean {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!short) return
+    const timer = window.setTimeout(() => setLate(true), 1500)
+    return () => {
+      window.clearTimeout(timer)
+      setLate(false)
+    }
+  }, [short])
+  return short && late
+}
+
+/** The room's own cards for one chat or run, in the room's own order, and how many of them aren't drawn yet. */
+function Section({
+  section,
+  needs,
+  agents,
+  drawn,
+  chat,
+}: {
+  section: NeedsSection
+  needs: NeedsEverywhere
+  agents: AgentSummary[]
+  /** The pin keys of the cards on the page. */
+  drawn: ReadonlySet<string>
+  chat: { name: string; to: string | null }
+}) {
+  const { roomId, run, jobs, exchangeJobs, runJobs } = section
+  const allJobs = needs.jobsByRoom[roomId] ?? []
+  const short = section.keys.filter((key) => !drawn.has(key)).length
+  const stillShort = useStillShort(short > 0)
+  const more = stillShort && (
+    <span className="bold-needs-more" role="status">
+      {short} more waiting
+      {run ? ' in this run' : chat.to && section.closedRuns.length === 0 ? ' in this chat' : ''}
+    </span>
+  )
+  return (
+    <section className="bold-needs-section" aria-label={chat.name}>
+      {run ? (
+        <div className="bold-needs-run" data-protected="flex">
+          <span>{run.name} belongs to no chat.</span>
+          {more}
+          <Link className="btn sm ghost" to={boldRunLink(run.briefId)}>
+            Open the run
+          </Link>
+        </div>
+      ) : (
+        <div className="bold-needs-head">
+          <b>{chat.name}</b>
+          {more}
+          {section.closedRuns.map((closed) => (
+            <Link key={closed.id} className="btn sm ghost" to={boldRunLink(closed.briefId)}>
+              Open the run
+            </Link>
+          ))}
+          {chat.to && (
+            <Link className="btn sm ghost" to={chat.to}>
+              Open chat
+            </Link>
+          )}
+        </div>
+      )}
+      {/* The room's slot class gives the cards their place and size (`fallback`: full width, as in an empty room). */}
+      <div className="bold-needs-slot bold-needs-fallback bold-needs-cards" data-protected="flex">
+        <RoomApprovals
+          roomId={roomId}
+          approvals={section.approvals}
+          messages={[]}
+          jobs={allJobs}
+          selectedJob="all"
+          agents={agents}
+        />
+        <RoomQuestions questions={section.questions} jobs={allJobs} agents={agents} />
+        {exchangeJobs.length > 0 && <RoomExchanges jobs={exchangeJobs} agents={agents} />}
+        {reportBackWaiting(jobs).length > 0 && <RoomReportBacks roomId={roomId} jobs={jobs} />}
+        <RunSafetyRequests jobs={runJobs} agents={agents} />
+        {section.tasks.map((task) => (
+          <BlockedTaskCard key={task.id} task={task} agents={agents} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** RT.U1-6: everything waiting for an answer, from every chat and workflow run, with the room's own cards. */
+export function BoldNeedsYouPage() {
+  const needs = useNeedsEverywhere()
+  const agents = useStreamQuery(agentsQuery).data ?? []
+  const approvals = useStreamQuery(approvalsQuery)
+  const questions = (useStreamQuery(questionsQuery).data ?? []).filter(questionNeedsYou)
+  const chatOf = useChatOf(needs.teamId)
+  const pins = usePinRegistry()
+  const page = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const { announcement, questionAnnouncement, onFocusKey } = useNeedsAnnounce({
+    cards: pins.cards,
+    total: needs.total,
+    ready: needs.ready && approvals.status === 'success',
+    questions,
+    agents,
+    page,
+    title,
+  })
+  const drawn = new Set(pins.cards.map((card) => card.key))
+  // A later reread is not "Loading…" again: the line is a live region and would be spoken each time.
+  const [wasReady, setWasReady] = useState(false)
+  if (needs.ready && !wasReady) setWasReady(true)
+
+  let empty: ReactNode = null
+  if (needs.total === 0 && !needs.incomplete)
+    empty =
+      needs.ready || wasReady ? (
+        <p className="bold-needs-empty">Nothing waiting.</p>
+      ) : (
+        <p className="bold-needs-empty" role="status">
+          Loading…
+        </p>
+      )
+
+  return (
+    <PinsProvider value={pins.value}>
+      <div ref={page} className="page bold-needs-page" data-ui-page="needs-you">
+        <h1 ref={title} tabIndex={-1}>
+          Needs you
+        </h1>
+        <p className="bold-needs-lede">
+          Everything waiting for your answer, from every chat and workflow run.
+        </p>
+        <span className="bold-sr-only" role="status">
+          {announcement}
+        </span>
+        <span className="bold-sr-only" role="status">
+          {questionAnnouncement}
+        </span>
+        <NeedsFocusTracker onFocusKey={onFocusKey} />
+        {needs.incomplete && (
+          <p className="bold-needs-empty" role="alert">
+            Couldn’t check everything. There may be more.
+          </p>
+        )}
+        {empty}
+        {needs.fenced && (
+          <div
+            className="bold-needs-slot bold-needs-fallback bold-needs-cards"
+            data-protected="flex"
+          >
+            <RoomFence />
+          </div>
+        )}
+        {needs.sections.map((section) => (
+          <Section
+            key={section.id}
+            section={section}
+            needs={needs}
+            agents={agents}
+            drawn={drawn}
+            chat={
+              section.run
+                ? { name: section.run.name, to: null }
+                : section.roomId === NO_CHAT
+                  ? { name: 'No chat yet', to: null }
+                  : chatOf(section.roomId)
+            }
+          />
+        ))}
+      </div>
+    </PinsProvider>
+  )
+}

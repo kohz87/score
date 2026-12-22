@@ -241,7 +241,19 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-library-model.ts` — Library types, layout constants, collapsed-state storage and grouping helpers.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the route outlet.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
-- `apps/web/src/bold/use-needs-elsewhere.ts` — approvals and questions waiting in chats other than the team room (the Chats badge adds them).
+- `apps/web/src/bold/needs/` — the Needs you page: everything waiting from every chat and run, and the badge that counts it.
+- `apps/web/src/bold/needs/BoldNeedsYou.tsx` — the page: the fence card, a section per chat (the room's own card components) and per run of no chat.
+- `apps/web/src/bold/needs/needs-model.ts` — pure: one home and one card key for every waiting item, the sections and the total.
+- `apps/web/src/bold/needs/needs-runs.ts` — pure: the runs that ask for an answer, with their card keys.
+- `apps/web/src/bold/needs/needs-tasks-query.ts` — only the tasks that wait on the person.
+- `apps/web/src/bold/needs/use-needs-everywhere.ts` — the reads behind the page and the rail badge; says when the total may be short.
+- `apps/web/src/bold/needs/use-needs-announce.ts` — the page's two live regions and the focus hand-off when a card goes.
+- `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the line over a run of no chat.
+- `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
+- `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
+- `apps/web/src/bold/connectors/` — the Connectors page.
+- `apps/web/src/bold/connectors/BoldConnectors.tsx` — the tool servers: list, add, remove (moved from `BoldTools.tsx`).
+- `apps/web/src/bold/connectors/BoldConnectors.test.tsx` — tool servers, and what Settings › Tools and triggers keeps.
 - `apps/web/src/bold/BoldShellNotices.tsx` — global fence and Hermes-version notices shown outside Settings.
 - `apps/web/src/bold/shell/rail-items.ts` — the rail's items (view, label, address, group, phone flag) and the group split.
 - `apps/web/src/bold/shell/rail-items.test.ts` — property test: grouping keeps every rail item once, in group order.
@@ -250,8 +262,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/ShellRail.test.tsx` — rail and tab bar: order, active item, badge, protected Settings, Terminal and More.
 - `apps/web/src/bold/shell/MoreSheet.tsx` — the phone's "Go to" sheet: every destination, Search and Terminal in a 4-column grid.
 - `apps/web/src/bold/shell/shell-rail.css` — rail, tab bar and More sheet styles under `[data-ui='bold']`; the tab bar and the phone rules at 600px.
-- `apps/web/src/bold/shell/needs-badge.ts` — the Chats needs-you count and the button name that explains it.
-- `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
+- `apps/web/src/bold/shell/needs-badge.ts` — the Needs you count and the button name that explains it.
+- `apps/web/src/bold/shell/shell-badge.test.tsx` — the Needs you badge on the phone bar and the rail, and its property test.
+- `e2e/v2-needs-you.spec.ts` — Needs you at 1440/1000/390px, dark and light: all waiting items, the room's card, keyboard answers.
+- `e2e/v2-reports.spec.ts` — the old Reports and Usage addresses, query and #hash kept.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
@@ -445,7 +459,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-security.css` — Remote access and security lists, password and customize link.
 - `apps/web/src/bold/bold-settings-system.css` — System cards, logs, pause and about facts.
 - `apps/web/src/bold/bold-settings-usage.css` — Usage summary, charts, tables and spending bars.
-- `apps/web/src/bold/BoldUsage.tsx` — Usage screen entry: view switch, range controls and report layout.
+- `apps/web/src/bold/BoldUsage.tsx` — Reports screen body: view switch, range controls and report layout.
 - `apps/web/src/bold/bold-usage-model.ts` — Usage ranges, chart tones, agent fallbacks and date labels.
 - `apps/web/src/bold/use-bold-usage-money.ts` — Reports display-currency hook.
 - `apps/web/src/bold/BoldUsageCustomRangeForm.tsx` — custom report range form.
@@ -471,7 +485,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connections/ModelProvidersCard.tsx` — model provider list, connection panels, removal and local-model form.
 - `apps/web/src/bold/connections/ChannelsCard.tsx` — messaging channel list, setup and browser-owned removal.
 - `apps/web/src/bold/connections/PhoneCard.tsx` — paired-device count, security-password state and device settings link.
-- `apps/web/src/bold/connections/OtherAppsCard.tsx` — tool-server and webhook-trigger settings link.
+- `apps/web/src/bold/connections/OtherAppsCard.tsx` — links to Connectors and to webhook triggers.
 - `apps/web/src/bold/BoldHermesUpdates.tsx` — Settings › System Hermes update card composition.
 - `apps/web/src/bold/hermes-updates/Progress.tsx` — update step progress and Hermes output.
 - `apps/web/src/bold/hermes-updates/Outcome.tsx` — compatible, differing, broken and failed update results.

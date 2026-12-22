@@ -118,6 +118,13 @@ export async function mockBoldRoom(page: Page, options: BoldRoomOptions = {}) {
   const pins = new Map([['message-pinned', 'Event cursors are (created_at, id).']])
   const requests: RoomRequest[] = []
   let sent = 0
+  // As the server marks them: a job with a paused exchange or a report-back to allow waits on the person.
+  const jobsNow = () =>
+    visibleJobs.map((job) => {
+      const state = (job as { reportBack?: { state?: string } | null }).reportBack?.state
+      const paused = job.id === 'job-notes' && exchanges.some((item) => Boolean(item.pause))
+      return { ...job, needsYou: paused || state === 'needs_ok' || state === 'not_confirmed' }
+    })
 
   await page.route('**/api/**', async (route) => {
     const request = route.request()
@@ -148,10 +155,10 @@ export async function mockBoldRoom(page: Page, options: BoldRoomOptions = {}) {
       return response(route, {
         asOfSeq: 12,
         room,
-        jobs: visibleJobs,
+        jobs: jobsNow(),
       })
     if (method === 'GET' && path === '/api/rooms/team-room/jobs')
-      return response(route, { asOfSeq: 12, items: visibleJobs })
+      return response(route, { asOfSeq: 12, items: jobsNow() })
     if (
       method === 'GET' &&
       path === '/api/rooms/team-room/messages' &&

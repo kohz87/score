@@ -20,6 +20,9 @@ const titled = [
   { path: '/b/workflows', title: 'Workflows' },
   { path: '/b/agents', title: 'Agents' },
   { path: '/b/screens', title: 'Screens' },
+  { path: '/b/needs-you', title: 'Needs you' },
+  { path: '/b/reports', title: 'Reports' },
+  { path: '/b/connectors', title: 'Connectors' },
 ] as const
 
 const phoneAt = (width: number) => width <= 600
@@ -99,10 +102,13 @@ async function keyboard(page: Page, width: number) {
       'Chats',
       'Tasks',
       'Workflows',
+      'Needs you',
       'Knowledge',
       'Screens',
       'Agents',
+      'Reports',
       'Search',
+      'Connectors',
       'Settings',
     ])
     await shellNav(page).getByRole('button', { name: 'Tasks' }).focus()
@@ -114,7 +120,7 @@ async function keyboard(page: Page, width: number) {
     )
     return
   }
-  await tabsThrough(page, '.bold-tabbar button >> nth=0', ['Tasks', 'Screens', 'More'])
+  await tabsThrough(page, '.bold-tabbar button >> nth=0', ['Tasks', 'Needs you', 'Screens', 'More'])
   const more = shellNav(page).getByRole('button', { name: 'More' })
   const sheet = page.getByRole('dialog', { name: 'Go to' })
   await page.keyboard.press('Enter')
@@ -125,9 +131,12 @@ async function keyboard(page: Page, width: number) {
     'Chats',
     'Tasks',
     'Workflows',
+    'Needs you',
     'Knowledge',
     'Screens',
     'Agents',
+    'Reports',
+    'Connectors',
     'Settings',
     'Search',
   ]

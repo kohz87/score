@@ -37,9 +37,9 @@ test('a phone shows the tab bar with More and opens the side panel as a sheet', 
   shellState.phone = true
   open('/b?open=1')
   const nav = screen.getByRole('navigation', { name: 'Main' })
-  for (const label of ['Chats', 'Tasks', 'Screens', 'More', 'Settings'])
+  for (const label of ['Chats', 'Tasks', 'Needs you', 'Screens', 'More', 'Settings'])
     expect(within(nav).getByRole('button', { name: new RegExp(`^${label}`) })).toBeDefined()
-  expect(within(nav).getAllByRole('button')).toHaveLength(5)
+  expect(within(nav).getAllByRole('button')).toHaveLength(6)
   // Agents, Knowledge and Search are one press away, in More.
   fireEvent.click(within(nav).getByRole('button', { name: 'More' }))
   const more = screen.getByRole('dialog', { name: 'Go to' })
@@ -76,7 +76,7 @@ test('Agents, Knowledge and Settings are real pages, and the search button and C
   expect(screen.getByRole('button', { name: 'Pause everyone' })).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeDefined()
-  expect(await screen.findByRole('heading', { name: 'Usage' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Connections' })).toBeDefined()
 
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
   const palette = await screen.findByRole('dialog', { name: 'Search and commands' })

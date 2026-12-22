@@ -7,7 +7,7 @@ import { RailIcon } from './RailIcon.tsx'
 export type NavProps = {
   view: View
   badge: string | null
-  chatsLabel: string
+  needsLabel: string
   inert: boolean
   terminal: { on: boolean; toggle: () => void } | null // null: the server offers none
   searchOpen: boolean
@@ -29,13 +29,13 @@ function itemProtection(item: RailItem): 'raised' | undefined {
 
 function RailButton({ item, props }: { item: RailItem; props: NavProps }) {
   const on = props.view === item.view
-  const chats = item.view === 'room'
+  const needs = item.view === 'needs'
   return (
     <button
       type="button"
       className={`bold-rail-item${on ? ' on' : ''}${item.view === 'settings' ? ' gear' : ''}`}
       aria-current={on ? 'page' : undefined}
-      aria-label={chats ? props.chatsLabel : undefined}
+      aria-label={needs ? props.needsLabel : undefined}
       data-protected={itemProtection(item)}
       onClick={() => props.onGo(item.to)}
     >
@@ -43,7 +43,7 @@ function RailButton({ item, props }: { item: RailItem; props: NavProps }) {
         <RailIcon view={item.view} />
       </span>
       {item.label}
-      {chats && props.badge !== null && (
+      {needs && props.badge !== null && (
         <span className="bold-nav-count" data-protected="inline-flex">
           {props.badge}
         </span>
@@ -54,20 +54,20 @@ function RailButton({ item, props }: { item: RailItem; props: NavProps }) {
 
 function TabButton({ item, props }: { item: RailItem; props: NavProps }) {
   const on = props.view === item.view
-  const chats = item.view === 'room'
+  const needs = item.view === 'needs'
   return (
     <button
       type="button"
       className={`bold-tab-item${on ? ' on' : ''}`}
       aria-current={on ? 'page' : undefined}
-      aria-label={chats ? props.chatsLabel : undefined}
+      aria-label={needs ? props.needsLabel : undefined}
       onClick={() => props.onGo(item.to)}
     >
       <span className="bold-rail-ico">
         <RailIcon view={item.view} />
       </span>
       {item.label}
-      {chats && props.badge !== null && (
+      {needs && props.badge !== null && (
         <span className="bold-tab-count" data-protected="inline-flex">
           {props.badge}
         </span>

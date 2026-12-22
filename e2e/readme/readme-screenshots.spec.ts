@@ -167,7 +167,7 @@ test.describe('the seeded fake team', () => {
 
   test('settings usage', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await openBold(page, '/b/settings/usage')
+    await openBold(page, '/b/reports')
     await expect(page.getByRole('region', { name: 'Usage in numbers' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Spend by agent' })).toBeVisible()
     await shot(page, 'usage')

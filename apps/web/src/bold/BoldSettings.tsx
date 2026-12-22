@@ -12,7 +12,6 @@ import { BoldConnections } from './BoldConnections.tsx'
 import { BoldLook } from './BoldLook.tsx'
 import { BoldSystem } from './BoldSystem.tsx'
 import { BoldTools } from './BoldTools.tsx'
-import { BoldUsage } from './BoldUsage.tsx'
 import { BoldWorkspaces } from './BoldWorkspaces.tsx'
 import '../routes/settings/settings.css'
 import './bold-settings-shell.css'
@@ -40,7 +39,6 @@ type SettingsSection =
   | 'rules'
   | 'notifications'
   | 'look'
-  | 'usage'
   | 'security'
   | 'advanced'
   | 'system'
@@ -68,7 +66,7 @@ export const SETTINGS_SECTIONS: readonly SettingsItem[] = [
   {
     id: 'tools',
     title: 'Tools and triggers',
-    description: 'Apps agents use; webhooks that start jobs',
+    description: 'Webhooks that start jobs',
     phase: '11.9a',
   },
   { id: 'rules', title: 'Rules', description: 'What agents may do alone', phase: '11.9b' },
@@ -79,7 +77,6 @@ export const SETTINGS_SECTIONS: readonly SettingsItem[] = [
     phase: '11.9b',
   },
   { id: 'look', title: 'Look', description: 'Dark or light, motion, text', phase: '11.9a' },
-  { id: 'usage', title: 'Usage', description: 'What got done, what it cost' },
   {
     id: 'security',
     title: 'Remote access and security',
@@ -108,7 +105,7 @@ function Section({
     case 'workspaces':
       return <BoldWorkspaces agents={agents} rooms={rooms} />
     case 'tools':
-      return <BoldTools agents={agents} />
+      return <BoldTools />
     case 'look':
       return <BoldLook />
     case 'rules':
@@ -121,10 +118,6 @@ function Section({
       return <AdvancedSection />
     case 'system':
       return <BoldSystem />
-    case 'usage':
-      return <BoldUsage />
-    default:
-      return <BoldUsage />
   }
 }
 
@@ -144,7 +137,7 @@ export function BoldSettings() {
     ? 'look'
     : isSettingsSection(params.section)
       ? params.section
-      : 'usage'
+      : 'connections'
   // A section is a page of its own: moving to another one starts at its top (a #hash link keeps its anchor).
   const shown = useRef(section)
   useEffect(() => {
@@ -152,9 +145,9 @@ export function BoldSettings() {
     shown.current = section
     if (!location.hash) window.scrollTo(0, 0)
   }, [section, location.hash])
-  // An unknown section is not silently Usage under its own name.
+  // An unknown section is not silently Connections under its own name.
   if (params.section !== undefined && !isSettingsSection(params.section))
-    return <Navigate to="/b/settings/usage" replace />
+    return <Navigate to="/b/settings/connections" replace />
   return (
     <div className="page bold-settings-page">
       <div className="setgrid" data-section-page={customizing ? true : undefined}>

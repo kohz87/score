@@ -8,7 +8,9 @@ import { needsHermesCheck, useSystemStatus } from '../routes/settings/settings-q
  */
 export function ShellFenceNotice({ pathname }: { pathname: string }) {
   const fence = useFence().data
-  if (!fence?.fenced || pathname === '/b' || pathname === '/b/settings/system') return null
+  // The room and the Needs you page carry the card itself.
+  const hasCard = ['/b', '/b/needs-you', '/b/settings/system'].includes(pathname)
+  if (!fence?.fenced || hasCard) return null
   return (
     <div className="bold-fence-notice" role="status" data-protected="flex">
       <span>Starting work is blocked until you review the runs it stopped.</span>

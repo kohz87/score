@@ -137,14 +137,13 @@ test.describe('bold Settings', () => {
       const nav = page.getByRole('navigation', { name: 'Settings' })
       // 3.19.0: Workspaces joined the sections. 3.27.0: Recipes moved in from the top bar; 3.36.0 (decision 183) moved
       // them on to Tasks › Recipes.
-      await expect(nav.getByRole('button')).toHaveCount(10)
+      await expect(nav.getByRole('button')).toHaveCount(9)
       for (const label of [
         'Connections',
         'Tools and triggers',
         'Rules',
         'Notifications',
         'Look',
-        'Usage',
         'Remote access and security',
         'Advanced',
         'System',
@@ -161,9 +160,14 @@ test.describe('bold Settings', () => {
 
       await page.goto('/b/settings/tools')
       await expect(page.getByRole('heading', { name: 'Tools and triggers' })).toBeVisible()
+      await expectNoOverflow(page, 'Tools and triggers')
+
+      // RT.U1-6: the tool servers are on their own page.
+      await page.goto('/b/connectors')
+      await expect(page.getByRole('heading', { name: 'Connectors', level: 1 })).toBeVisible()
       await expect(page.getByText('files', { exact: true })).toBeVisible()
       await expect(page.getByRole('form', { name: 'Add a tool server' })).toBeVisible()
-      await expectNoOverflow(page, 'Tools and triggers')
+      await expectNoOverflow(page, 'Connectors')
 
       await page.goto('/b/settings/look')
       await expect(page.getByRole('heading', { name: 'Look', exact: true })).toBeVisible()

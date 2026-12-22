@@ -43,17 +43,18 @@ test('railGroups keeps the input order inside a group, for arbitrary items', () 
   )
 })
 
-test('the shipped rail has the seven destinations in four groups, and only the phone items are flagged', () => {
+test('the shipped rail has the ten destinations in four groups, and only the phone items are flagged', () => {
   const groups = railGroups(RAIL_ITEMS)
   expect(groups.map((group) => group.map((item) => item.label))).toEqual([
-    ['Chats', 'Tasks', 'Workflows'],
+    ['Chats', 'Tasks', 'Workflows', 'Needs you'],
     ['Knowledge'],
-    ['Screens', 'Agents'],
-    ['Settings'],
+    ['Screens', 'Agents', 'Reports'],
+    ['Connectors', 'Settings'],
   ])
   expect(RAIL_ITEMS.filter((item) => item.phone).map((item) => item.label)).toEqual([
     'Chats',
     'Tasks',
+    'Needs you',
     'Screens',
   ])
   expect(new Set(RAIL_ITEMS.map((item) => item.view)).size).toBe(RAIL_ITEMS.length)

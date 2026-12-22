@@ -15,6 +15,9 @@ import { BoldRecipesPage } from './bold/BoldRecipes.tsx'
 import { BoldTasksPage } from './bold/BoldTasks.tsx'
 import { BoldRepeatingPage } from './bold/repeating/BoldRepeating.tsx'
 import { BoldScreensPage } from './bold/BoldScreens.tsx'
+import { BoldNeedsYouPage } from './bold/needs/BoldNeedsYou.tsx'
+import { BoldReportsPage } from './bold/BoldReports.tsx'
+import { BoldConnectors } from './bold/connectors/BoldConnectors.tsx'
 import { movedPath } from './bold/workflows/old-links.ts'
 import { WorkflowRuns } from './bold/workflows/WorkflowRuns.tsx'
 
@@ -119,6 +122,14 @@ export const appRoutes: RouteObject[] = [
           { path: 'workflows/:workflowId', Component: BoldRecipesPage },
           ...MOVED_BOLD_PATHS.map((path): RouteObject => ({ path, loader: movedLoader })),
           { path: 'screens', Component: BoldScreensPage },
+          // Decision 190: Needs you, Reports and Connectors are rail pages of their own.
+          { path: 'needs-you', Component: BoldNeedsYouPage },
+          { path: 'reports', Component: BoldReportsPage },
+          { path: 'connectors', Component: BoldConnectors },
+          {
+            path: 'settings/usage',
+            loader: ({ request }) => redirect(keepAll(request, '/b/reports')),
+          },
           // 2.6.0: Watch is the replay on the agent's screen page.
           {
             path: 'watch/:agentId',

@@ -156,10 +156,13 @@ test.describe('layout options never weaken a protected surface', () => {
         /^Chats/,
         'Tasks',
         'Workflows',
+        /^Needs you/,
         'Knowledge',
         'Screens',
         'Agents',
+        'Reports',
         'Search',
+        'Connectors',
         'Settings',
       ])
       await page.unrouteAll({ behavior: 'ignoreErrors' })

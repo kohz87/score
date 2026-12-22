@@ -133,10 +133,7 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
   await browser.click()
   await expect(browser).toBeChecked()
   await expect(tools.getByText(/Tool servers:/)).toBeVisible()
-  await expect(tools.getByRole('link', { name: 'Manage' })).toHaveAttribute(
-    'href',
-    '/b/settings/tools',
-  )
+  await expect(tools.getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/b/connectors')
 
   expect(sent).toEqual([
     'model demo/next-model undefined',
