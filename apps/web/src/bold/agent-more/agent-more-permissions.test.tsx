@@ -55,6 +55,7 @@ test('Goes ahead without asking can take a standing grant back, and a team rule 
     path.endsWith('/settings/rules') && method === 'GET'
       ? Response.json({
           mode: 'smart',
+          scoreMode: 'manual',
           goAhead: [
             {
               id: 'install packages',

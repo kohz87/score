@@ -17,30 +17,25 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { listAndSave } from '../domain/mcp-servers/listing.ts'
 import {
   holdsMcpSecret,
   insertMcpServer,
   listMcpServerRows,
   mcpAgents,
   mcpServerRow,
-  mcpTarget,
   patchMcpServer,
   removeMcpServer,
   setMcpAgents,
   type McpSecrets,
   type McpServerRow,
 } from '../domain/mcp-servers/store.ts'
-import {
-  mcpToolsOf,
-  saveMcpTools,
-  setMcpToolLevel,
-  usableTools,
-} from '../domain/mcp-servers/tools.ts'
+import { mcpToolsOf, setMcpToolLevel } from '../domain/mcp-servers/tools.ts'
 import { listScoreAgents } from '../domain/score-agents/store.ts'
 import { HttpError } from '../errors.ts'
 import { redactLogError } from '../logging.ts'
 import { addressProblem } from '../net/address-problem.ts'
-import { listMcpTools, McpError } from '../net/mcp-client.ts'
+import { McpError } from '../net/mcp-client.ts'
 import type { PinnedDeps } from '../net/pinned-client.ts'
 import { withoutKnownSecrets } from '../redact.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -294,21 +289,17 @@ export function registerMcpServerRoutes(
         'Score couldn’t open the secret of this server. Enter it again.',
       )
     }
-    let listed: unknown[]
+    let saved: Awaited<ReturnType<typeof listAndSave>>
     try {
-      listed = await listMcpTools(mcpTarget(row, secret), new AbortController().signal, net)
+      saved = await listAndSave({ db, net, now }, row, secret)
     } catch (error) {
       if (error instanceof McpError) throw new HttpError(502, 'mcp_error', error.message)
       throw error
     }
-    const tools = usableTools(listed, secret)
-    if (tools.length < listed.length)
-      request.log.warn({ listed: listed.length, usable: tools.length }, 'MCP tools left out')
-    return db.tx((sqlite) => {
+    if (saved.leftOut > 0) request.log.warn({ leftOut: saved.leftOut }, 'MCP tools left out')
+    return db.read((sqlite) => {
       const current = rowOf(sqlite, id)
-      if (current.url !== row.url || current.secretSealed !== row.secretSealed)
-        throw conflict('The server was changed meanwhile. Test it again.')
-      saveMcpTools(sqlite, id, tools, now())
+      if (!saved.stored) throw conflict('The server was changed meanwhile. Test it again.')
       return view(sqlite, current)
     })
   })
@@ -321,7 +312,7 @@ export function registerMcpServerRoutes(
       const agents = new Set(listScoreAgents(sqlite).map((agent) => agent.id))
       if (agentIds.some((agentId) => !agents.has(agentId)))
         throw badRequest(422, 'Only Score’s own agents can use this server.')
-      setMcpAgents(sqlite, id, agentIds)
+      setMcpAgents(sqlite, id, agentIds, now())
       return view(sqlite, row)
     })
   })
@@ -341,7 +332,7 @@ export function registerMcpServerRoutes(
     if (password !== undefined) await verifyPassword(request, password)
     return db.tx((sqlite) => {
       const current = toolOf(sqlite)
-      if (!setMcpToolLevel(sqlite, { serverId: id, name, digest }, level))
+      if (!setMcpToolLevel(sqlite, { serverId: id, name, digest }, level, now()))
         throw conflict('This tool changed. Look at it again.', current)
       return toolOf(sqlite)
     })

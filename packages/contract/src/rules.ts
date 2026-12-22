@@ -18,6 +18,8 @@ export type Rule = z.infer<typeof RuleSchema>
 
 export const RulesResponseSchema = z.object({
   mode: ApprovalModeSchema,
+  // What the mode means for Score's own agents: they have no judge, so `smart` works like `manual`.
+  scoreMode: z.enum(['manual', 'off']),
   goAhead: z.array(RuleSchema),
   askMe: z.array(RuleSchema),
   never: z.array(RuleSchema),

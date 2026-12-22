@@ -6,7 +6,7 @@ import { redactBounded } from '../redact.ts'
 import { MessageRunSchema } from './message-runs-turns.ts'
 import { messageFromRow, storeMessage } from './rooms.ts'
 
-// Surfaces a Score-run approval in the room that started the run. Messages are append-only, so the
+// Surfaces an approval of a Score-run, or of a Score agent's tool, in the room that started the run. Messages are append-only, so the
 // card is its own agent message; the fixed id makes this idempotent per approval.
 export function approvalMessage(
   sqlite: DatabaseSync,
@@ -16,7 +16,7 @@ export function approvalMessage(
   const value = sqlite
     .prepare(
       `SELECT m.room_id, m.agent_id, m.job_id, a.run_id FROM approvals a
-       LEFT JOIN message_runs m ON m.run_id = a.run_id WHERE a.id = ? AND a.origin = 'score-run'`,
+       LEFT JOIN message_runs m ON m.run_id = a.run_id WHERE a.id = ? AND a.origin IN ('score-run', 'score-agent')`,
     )
     .get(approvalId)
   if (!value) return []

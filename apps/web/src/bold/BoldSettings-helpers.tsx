@@ -17,6 +17,7 @@ class MockEventSource extends EventTarget {
 
 const rules = {
   mode: 'smart' as 'smart' | 'manual' | 'off',
+  scoreMode: 'manual',
   goAhead: [{ id: 'read', label: 'Read files', pattern: null, readOnly: false }],
   askMe: [{ id: 'install', label: 'Install packages', pattern: null, readOnly: false }],
   never: [{ id: 'never:secrets', label: 'secrets', pattern: 'secrets', readOnly: false }],

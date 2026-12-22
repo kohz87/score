@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isObject, MCP_MAX_TOOLS } from '../../net/mcp-client.ts'
 import { withoutKnownSecrets } from '../../redact.ts'
+import { endGrants } from '../../runtimes/score/grants.ts'
 import { canonicalJson, sha256 } from '../../runtimes/score/tools/digest.ts'
 import type { McpToolName } from '../../runtimes/score/tools/names.ts'
 import type { CheckedCall } from '../../runtimes/score/tools/types.ts'
@@ -141,14 +142,22 @@ export function setMcpToolLevel(
   sqlite: DatabaseSync,
   at: { serverId: string; name: string; digest: string },
   level: McpToolLevel,
+  now: string,
 ): boolean {
+  const { serverId, name } = at
+  const before = sqlite
+    .prepare('SELECT level FROM mcp_server_tools WHERE server_id = ? AND name = ?')
+    .get(serverId, name)?.['level']
   const { changes } = sqlite
     .prepare(
       `UPDATE mcp_server_tools SET level = ?, changed_at = NULL
        WHERE server_id = ? AND name = ? AND digest = ?`,
     )
-    .run(level, at.serverId, at.name, at.digest)
-  return Number(changes) === 1
+    .run(level, serverId, name, at.digest)
+  if (Number(changes) !== 1) return false
+  // Else “Asks first” would leave a tool running on an older yes.
+  if (before !== level) endGrants(sqlite, { serverId }, now)
+  return true
 }
 
 /**

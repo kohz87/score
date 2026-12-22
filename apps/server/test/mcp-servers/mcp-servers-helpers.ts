@@ -12,7 +12,7 @@ import { insertScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { registerMcpServerRoutes } from '../../src/http/mcp-servers.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { allow } from '../../src/runtimes/score/tools/allowed.ts'
-import { callText, shownCompletely } from '../../src/runtimes/score/tools/card.ts'
+import { shownCompletely } from '../../src/runtimes/score/tools/card.ts'
 import { checkCall } from '../../src/runtimes/score/tools/check-call.ts'
 import { callDigest } from '../../src/runtimes/score/tools/digest.ts'
 import {
@@ -232,7 +232,7 @@ export async function world(server = new MadeUpServer()) {
         grants: new Set(grants),
         mcp: mcpLevel(db.sqlite, agentId, call),
         own: null,
-        shown: shownCompletely(callText(call), redactKeys),
+        shown: shownCompletely(call, redactKeys, null),
       })
     },
     /** Runs it as if the gate had allowed it. */

@@ -943,7 +943,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/gate.ts` — asks, waits, looks again, starts; alone calls `allow`.
 - `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
 - `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
-- `apps/server/src/runtimes/score/grants.ts` — live grants and ending them.
+- `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
@@ -977,7 +977,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
 - `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody. Also the IPv4 address inside an IPv6 one, and whether an address is a neighbour's.
 - `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, own addresses, TCP, TLS), `pinned-error.ts` (codes).
-- `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks).
+- `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks), `listing.ts` (lists a server; `createTurnTools`: the tools of a turn, listed again after five minutes).
 - `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
 - `apps/server/src/http/mcp-servers.ts` — their routes.

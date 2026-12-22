@@ -53,10 +53,6 @@ const DryRunQuery = z.object({ dryRun: z.enum(['0', '1']).optional() })
 // Contract §10 rules and §8 permissions. The team baseline is Score's record (domain/team-rules.ts); Hermes's
 // per-profile approval settings are written only through the adapter's verified loop. Agents that Score runs itself have no
 // settings elsewhere: the gate reads this record at each call, so a stored rule holds at once, with or without Hermes.
-type RulesView = RulesResponse & {
-  /** What the mode means for Score's own agents: they have no judge, so `smart` works like `manual`. */
-  scoreMode: 'manual' | 'off'
-}
 export function registerRulesRoutes(
   app: FastifyInstance,
   port: EnginePort,
@@ -108,7 +104,7 @@ export function registerRulesRoutes(
     return port.readApprovals(agentId).catch(() => null)
   }
 
-  async function view(): Promise<RulesView> {
+  async function view(): Promise<RulesResponse> {
     const { db } = storage()
     const baseline = readBaseline(db.sqlite)
     const ids = (await knownIds()).filter(isHermes)
@@ -183,8 +179,8 @@ export function registerRulesRoutes(
     await storage().ingest.submit({
       source: 'agent-rules',
       identity: randomUUID(),
-      apply({ sqlite }) {
-        addOverride(sqlite, agentId, kind, value)
+      apply({ sqlite, now }) {
+        addOverride(sqlite, agentId, kind, value, now)
         return []
       },
     })
@@ -378,8 +374,8 @@ export function registerRulesRoutes(
       await ingest.submit({
         source: 'agent-rules',
         identity: randomUUID(),
-        apply({ sqlite }) {
-          removeOverride(sqlite, agentId, kind, value)
+        apply({ sqlite, now }) {
+          removeOverride(sqlite, agentId, kind, value, now)
           return []
         },
       })

@@ -8,7 +8,6 @@ import { insertScoreApproval, mutate } from '../../domain/approval-writes.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import { approvalMessage } from '../../domain/message-runs.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
-import { redact } from '../../redact.ts'
 import {
   isOpen,
   judge,
@@ -21,7 +20,7 @@ import {
 } from './gate-ledger.ts'
 import { setRun } from './run-row.ts'
 import { allow, type Allowed } from './tools/allowed.ts'
-import { callText, cardText, shownCompletely } from './tools/card.ts'
+import { cardText, type Shown } from './tools/card.ts'
 import { checkCall } from './tools/check-call.ts'
 import { callDigest, placeFields } from './tools/digest.ts'
 import type { GateDecision } from './tools/gate-rules.ts'
@@ -91,6 +90,8 @@ const REFUSED: Record<Exclude<Seen, 'go' | 'stopped'>, string> = {
   expired: "Nobody answered within an hour, so this wasn't allowed.",
   pending: UNCHECKED,
 }
+/** The question of the table, with what was read for it at that moment. */
+type Question = Extract<GateDecision, { do: 'ask' }> & { shown: Shown | null; settings: string }
 const refused = (text: string): GateAnswer => ({ do: 'refused', text })
 const STOPPED: GateAnswer = { do: 'stopped' }
 
@@ -138,13 +139,13 @@ export function createGate(deps: GateDeps): Gate {
   /** Puts the card into the approvals; null when the run was over before that. */
   const putCard = async (
     wanted: Wanted,
-    decision: Extract<GateDecision, { do: 'ask' }>,
+    decision: Question,
     over: () => boolean,
   ): Promise<(Card & { expiresAt: number }) | null> => {
     const { checked, place, agentId, runId, requestId } = wanted
-    const shown = shownCompletely(callText(checked), redact)
-    if (!shown.ok) throw new Error('A call that is not shown whole never becomes a card')
-    const { title, description, grant } = cardText(checked, place, decision.reason)
+    const { shown, keys, grantKey, settings } = decision
+    if (!shown?.ok) throw new Error('A call that is not shown whole never becomes a card')
+    const { title, description, grant } = cardText(checked, place, decision.reason, keys)
     const approvalId = randomUUID()
     const expiresAt = clock.now() + APPROVAL_WAIT_MS
     let put = false
@@ -164,7 +165,7 @@ export function createGate(deps: GateDeps): Gate {
             description: `${title}\n${description}`,
             grant,
             place,
-            patternKeys: decision.keys,
+            patternKeys: keys,
             createdAt: at,
             expiresAt: new Date(expiresAt).toISOString(),
           }),
@@ -173,7 +174,7 @@ export function createGate(deps: GateDeps): Gate {
         ...approvalMessage(sqlite, approvalId, at),
       ]
     })
-    return put ? { approvalId, grantKey: decision.grantKey, expiresAt } : null
+    return put ? { approvalId, grantKey, settings, expiresAt } : null
   }
 
   /** Looks at the row at each wake, whoever caused it, until the row says how it ended. */
@@ -219,7 +220,7 @@ export function createGate(deps: GateDeps): Gate {
 
   const askPerson = async (
     wanted: Wanted,
-    decision: Extract<GateDecision, { do: 'ask' }>,
+    decision: Question,
     over: () => boolean,
     signal: AbortSignal,
   ): Promise<GateAnswer> => {
@@ -264,7 +265,7 @@ export function createGate(deps: GateDeps): Gate {
       const over = () => signal.aborted || closed.has(asked.runId)
       if (over()) return STOPPED
       let wanted: Wanted
-      let decision: GateDecision
+      let judged: ReturnType<typeof judge>
       try {
         const { requestId, runId, step, call } = asked
         if (requestId !== `${runId}:${step}:${call}`)
@@ -276,13 +277,15 @@ export function createGate(deps: GateDeps): Gate {
         const place = placeFields(run.place)
         const who = { agentId, sessionId, jobId }
         wanted = { requestId, runId, step, call, ...who, checked: checked.call, place }
-        decision = db.read((sqlite) => judge(sqlite, wanted, deps)).decision
+        judged = db.read((sqlite) => judge(sqlite, wanted, deps))
       } catch (error) {
         onError(error)
         return refused(UNCHECKED)
       }
+      const { decision, shown, settings } = judged
       if (decision.do === 'run') return start(wanted, null)
-      if (decision.do === 'ask') return askPerson(wanted, decision, over, signal)
+      if (decision.do === 'ask')
+        return askPerson(wanted, { ...decision, shown, settings }, over, signal)
       return refused(decision.text)
     },
     allowRulesRead({ runId, agentId, sessionId, jobId, place: given }) {

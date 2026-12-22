@@ -307,10 +307,10 @@ test('an agent’s own rules count: a “go ahead” taken back asks, a Never of
   const key = 'git reset --hard (destroys uncommitted changes)'
   world.setMode('manual', [], [key])
   expect(await world.shell(run, reset)).toMatchObject({ do: 'run' })
-  world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'without_go_ahead', key))
+  world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'without_go_ahead', key, AT))
   const asked = world.shell(run, reset, 2)
   await world.answer('deny')
   expect(await asked).toEqual(NOT_ALLOWED)
-  world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'extra_never', 'ls*'))
+  world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'extra_never', 'ls*', AT))
   expect(await world.shell(run, 'ls', 3)).toMatchObject({ do: 'refused' })
 })

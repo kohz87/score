@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { endGrants } from '../../runtimes/score/grants.ts'
 import { markStaleSummaries } from '../summary-stale.ts'
 import { readRoom, roomChanged, roomRow } from '../rooms.ts'
 import { assertNoActiveJob, jobEvent, jobRow, OPEN_EXCHANGE, type JobRow } from './store.ts'
@@ -60,6 +61,12 @@ function touch(sqlite: DatabaseSync, jobId: string, sets: string, values: unknow
     .run(...(values as never[]), now, jobId)
 }
 
+/** The job ends or comes back: what was allowed "for this session" in it ends too (RT-runtime.md 7.2). */
+function turn(sqlite: DatabaseSync, jobId: string, sets: string, values: unknown[], now: string) {
+  touch(sqlite, jobId, sets, values, now)
+  endGrants(sqlite, { jobId }, now)
+}
+
 export function renameJob(
   sqlite: DatabaseSync,
   jobId: string,
@@ -76,7 +83,7 @@ export function closeJob(sqlite: DatabaseSync, jobId: string, now: string): Doma
   const job = namedJob(sqlite, jobId)
   if (job.state === 'closed') return []
   refuseWhileBusy(sqlite, jobId, 'close')
-  touch(sqlite, jobId, "state = 'closed', closed_at = ?", [now], now)
+  turn(sqlite, jobId, "state = 'closed', closed_at = ?", [now], now)
   return jobEvent(sqlite, jobId)
 }
 
@@ -87,7 +94,7 @@ export function closeJob(sqlite: DatabaseSync, jobId: string, now: string): Doma
 export function closeJobNow(sqlite: DatabaseSync, jobId: string, now: string): DomainEventDraft[] {
   const job = namedJob(sqlite, jobId)
   if (job.state === 'closed') return []
-  touch(sqlite, jobId, "state = 'closed', closed_at = ?", [now], now)
+  turn(sqlite, jobId, "state = 'closed', closed_at = ?", [now], now)
   return jobEvent(sqlite, jobId)
 }
 
@@ -99,7 +106,7 @@ export function closeRunJobs(sqlite: DatabaseSync, runId: string, now: string): 
     )
     .all(runId) as { id: string }[]
   return jobs.flatMap(({ id }) => {
-    touch(sqlite, id, "state = 'closed', closed_at = ?", [now], now)
+    turn(sqlite, id, "state = 'closed', closed_at = ?", [now], now)
     return jobEvent(sqlite, id)
   })
 }
@@ -109,7 +116,7 @@ export function reopenJob(sqlite: DatabaseSync, jobId: string, now: string): Dom
   if (job.state !== 'closed') return []
   // One job per group chat (3.28.0): a closed job comes back only while no other is running.
   assertNoActiveJob(sqlite, job.room_id, jobId)
-  touch(sqlite, jobId, "state = 'open', closed_at = NULL", [], now)
+  turn(sqlite, jobId, "state = 'open', closed_at = NULL", [], now)
   return jobEvent(sqlite, jobId)
 }
 
@@ -125,7 +132,7 @@ export function deleteJob(sqlite: DatabaseSync, jobId: string, now: string): Dom
   namedJob(sqlite, jobId)
   refuseWhileBusy(sqlite, jobId, 'delete')
   const before = readRoom(sqlite, job.room_id, roomRow(sqlite, job.room_id).updated_at)
-  touch(sqlite, jobId, 'deleted_at = ?', [now], now)
+  turn(sqlite, jobId, 'deleted_at = ?', [now], now)
   sqlite
     .prepare('UPDATE messages SET deleted_at = ? WHERE job_id = ? AND deleted_at IS NULL')
     .run(now, jobId)
@@ -149,7 +156,7 @@ export function restoreJob(sqlite: DatabaseSync, jobId: string, now: string): Do
   sqlite
     .prepare('UPDATE messages SET deleted_at = NULL WHERE job_id = ? AND deleted_at = ?')
     .run(jobId, deletedAt)
-  touch(sqlite, jobId, 'deleted_at = NULL', [], now)
+  turn(sqlite, jobId, 'deleted_at = NULL', [], now)
   return [...jobEvent(sqlite, jobId), ...roomChanged(sqlite, job.room_id, now, before)]
 }
 

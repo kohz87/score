@@ -28,7 +28,7 @@ const gate = (command: string) => {
   return decide(
     call,
     DOCKER,
-    readFacts(sqlite, call, DOCKER, { agentId: 'writer', sessionId: 's' }, () => null),
+    readFacts(sqlite, call, { agentId: 'writer', sessionId: 's' }, () => null),
   ).do
 }
 /** Everything that is asked of Hermes about its agents fails, as while it is down. */

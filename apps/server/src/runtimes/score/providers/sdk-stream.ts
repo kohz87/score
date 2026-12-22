@@ -172,6 +172,9 @@ const toolCall = ({ toolCallId, toolName, input }: LanguageModelV4ToolCall): Too
 /** Never repaired: arguments that were cut must not become a shorter command. */
 function parsedArguments(input: string): unknown {
   if (Buffer.byteLength(input) > ARGUMENTS_MAX_BYTES) return UNREADABLE
+  // How some models call a tool that needs nothing; two of the packages say `{}` for it by themselves. `checkCall` refuses
+  // it for a tool that does need something.
+  if (input.trim() === '') return {}
   try {
     const args = JSON.parse(input) as unknown
     if (typeof args !== 'object' || args === null || Array.isArray(args)) return UNREADABLE

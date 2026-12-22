@@ -136,7 +136,14 @@ beforeEach(() => {
       if (url.pathname === '/api/agents/builder') return Promise.resolve(teamState.detailReply())
       if (url.pathname === '/api/settings/rules')
         return Promise.resolve(
-          Response.json({ mode: 'smart', goAhead: [], askMe: [], never: [], drift: [] }),
+          Response.json({
+            mode: 'smart',
+            scoreMode: 'manual',
+            goAhead: [],
+            askMe: [],
+            never: [],
+            drift: [],
+          }),
         )
       if (url.pathname.startsWith('/api/agents/builder/permissions/')) {
         const id = decodeURIComponent(url.pathname.split('/').pop() ?? '')
