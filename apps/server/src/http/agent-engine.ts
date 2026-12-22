@@ -12,7 +12,11 @@ import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { reconcileAgents } from '../domain/agents.ts'
 import { changeEngine, folderAfter } from '../domain/engine-change/apply.ts'
-import { changeableFrom, previewEngineChange } from '../domain/engine-change/preview.ts'
+import {
+  changeableFrom,
+  changeableTo,
+  previewEngineChange,
+} from '../domain/engine-change/preview.ts'
 import { isCodingRuntime } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
@@ -49,13 +53,14 @@ export function registerAgentEngineRoutes(
 
   app.get('/api/agents/:agentId/engine', async (request) => {
     const { agentId } = Params.parse(request.params)
-    const { to } = Query.parse(request.query)
+    const to = changeableTo(Query.parse(request.query).to)
     return db.read((sqlite) => previewEngineChange(sqlite, agentId, to))
   })
 
   app.put('/api/agents/:agentId/engine', mutation, async (request) => {
     const { agentId } = Params.parse(request.params)
-    const { engine: to, model, password } = PutEngineRequestSchema.parse(request.body)
+    const { engine, model, password } = PutEngineRequestSchema.parse(request.body)
+    const to = changeableTo(engine)
     db.read((sqlite) => changeableFrom(sqlite, agentId, to))
     // A coding program runs commands as the person's own account.
     if (isCodingRuntime(to)) {

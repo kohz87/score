@@ -58,6 +58,8 @@ const REFERENCES: Record<string, Record<string, What>> = {
     lead_extended: 'no agent',
     decider_turn_id: 'no agent',
   },
+  hermes_copies: { agent_id: 'moves along' }, // the way back stays open through a change between Score and Codex
+  hermes_left: { agent_id: 'hermes only' },
   job_sessions: { agent_id: 'moves along' }, // Score's own name for the conversation, not an engine's session
   jobs: {
     holder_agent_id: 'moves along',

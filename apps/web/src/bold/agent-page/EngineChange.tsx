@@ -6,7 +6,14 @@ import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useModelProviders } from '../providers/provider-queries.ts'
 import { focusSoon } from '../RemoveConfirm.tsx'
 import { settingProblem, type SettingProblem } from '../setting-problem.ts'
-import { BLOCKERS, ENGINE_NAME, FIELD_TEXT, RESET_TEXT, sizeText } from './engine-change-model.ts'
+import {
+  BLOCKERS,
+  ENGINE_NAME,
+  FIELD_TEXT,
+  OFFERED,
+  RESET_TEXT,
+  sizeText,
+} from './engine-change-model.ts'
 import {
   enginePreviewQuery,
   newBlockers,
@@ -35,7 +42,7 @@ export function EngineChange({ agent, from }: { agent: AgentDetail; from: Change
           if (next !== from) setTo(next)
         }}
       >
-        {(Object.keys(ENGINE_NAME) as ChangeableEngine[]).map((engine) => (
+        {OFFERED.map((engine) => (
           <option key={engine} value={engine}>
             {ENGINE_NAME[engine]}
           </option>

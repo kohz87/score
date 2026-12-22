@@ -295,9 +295,6 @@ describe('on a new database', () => {
       { model: null },
       { provider_id: 'none' },
       { engine: 'claude-code' },
-      // Until something tells a removed row of Hermes from an id Hermes holds.
-      { engine: 'hermes' },
-      { engine: 'hermes', removed_at: AT },
       { fallbacks: '[1,2,3,4]' },
       { sandbox: 'none' },
     ]
@@ -305,6 +302,8 @@ describe('on a new database', () => {
       expect(takes('agent_profiles', { ...profile, ...change }), JSON.stringify(change)).toBe(false)
     const codex = { ...profile, engine: 'codex', provider_id: null, model: null }
     expect(takes('agent_profiles', codex)).toBe(true)
+    // Since RT.R7: an agent that went back. `engine-table.test.ts` holds what each such row means.
+    expect(takes('agent_profiles', { ...profile, engine: 'hermes' })).toBe(true)
     insert('agent_profiles', profile)
     const text = { agent_id: 'builder', section: 'persona', revision: 1, updated_at: AT }
     const three = '\u20ac'.repeat(87_381)
