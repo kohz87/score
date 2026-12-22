@@ -313,7 +313,9 @@ export async function openBoldRoomWith(
   const state = await mockBoldRoom(page, options)
   await before?.(page)
   await page.goto('/b?open=1')
-  await expect(page.locator('[data-ui="bold"] .top .word')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-ui="bold"] nav[aria-label="Main"]')).toBeVisible({
+    timeout: 20_000,
+  })
   return state
 }
 

@@ -67,7 +67,7 @@ const sizes = [
   { name: 'phone', width: 390, height: 844 },
 ] as const
 
-const frame = (page: Page) => page.locator('[data-ui="bold"] .top .word')
+const frame = (page: Page) => page.locator('[data-ui="bold"] nav[aria-label="Main"]')
 const inFrame = async (page: Page) => {
   await expect(frame(page)).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.app-shell')).toHaveCount(0)

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { pair } from './pair.ts'
+import { goTo } from './shell.ts'
 
 // 3.19.0: the Knowledge page against the fake adapter (it has knowledge notes).
 test.use({ reducedMotion: 'reduce' })
@@ -15,8 +16,7 @@ for (const size of sizes) {
     await pair(page)
     await page.goto('/b')
     const phone = size.width < 600
-    const nav = page.getByRole('navigation', { name: 'Main' })
-    await nav.getByRole('button', { name: 'Knowledge' }).click()
+    await goTo(page, 'Knowledge')
     await expect(page).toHaveURL(/\/b\/knowledge$/)
     await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible()
     const folders = page.getByRole('complementary', { name: 'Folders' })

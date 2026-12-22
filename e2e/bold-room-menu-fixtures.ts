@@ -382,6 +382,8 @@ export async function openMenuRoom(
   const menu = await mockRoomMenus(page, options)
   // 3.24.0: a phone chat opens in its conversation; the old job list screen (`?jobs=1`) is gone.
   await page.goto('/b?open=1')
-  await expect(page.locator('[data-ui="bold"] .top .word')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-ui="bold"] nav[aria-label="Main"]')).toBeVisible({
+    timeout: 20_000,
+  })
   return { ...base, ...menu }
 }

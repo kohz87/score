@@ -15,7 +15,7 @@ import { ContextBar } from '../room/ContextBar.tsx'
 import { useFollowEnd } from '../room/follow-end.ts'
 import { beginJobUndo } from '../room/job-undo.ts'
 import { ChatMenu, ClearChatDialog, DeleteChatDialog } from '../room/RoomMenus.tsx'
-import { NeedsSlotsProvider } from '../room/needs-slots.tsx'
+import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../room/needs-slots.tsx'
 import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
 import { changeCachedJob, roomChatMessagesQuery } from '../room/room-queries.ts'
@@ -261,6 +261,7 @@ export function LoadedDirect({
           />
         </div>
       )}
+      <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
       <div className="bold-room-composer bold-dm-composer">
         {referenceJobId && referenceTitle && (
           <ReferenceChip agent={agent} title={referenceTitle} onClear={clearReference} />

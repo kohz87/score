@@ -141,16 +141,6 @@
   color: var(--hi-ink);
 }
 
-[data-ui='bold'] .bold-top-links,
-[data-ui='bold'] .top .word,
-[data-ui='bold'] .bold-avatar,
-[data-ui='bold'] .bold-terminal-btn {
-  flex-shrink: 0;
-}
-[data-ui='bold'] .bold-top-links {
-  flex-shrink: 1;
-}
-
 @media (min-width: 861px) {
   [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .bold-room-composer {
     padding-bottom: 16px;

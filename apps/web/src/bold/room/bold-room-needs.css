@@ -29,19 +29,20 @@
   margin-left: 0;
 }
 
-/* The jump chip: a zero-height sticky row at the end of the conversation; the chip floats just above the composer. */
+/* The jump chip has a row of its own between the conversation and the composer, so it can never cover a card. The row
+   stays while any card waits, chip or not: if it came and went with the chip, the two would switch each other. */
 [data-ui='bold'] .bold-needs-chip-slot {
-  position: sticky;
-  bottom: 0;
-  height: 0;
-  z-index: 3;
+  flex: none;
+}
+
+[data-ui='bold'] .bold-needs-chip-row {
+  display: flex;
+  justify-content: center;
   align-items: center;
-  overflow: visible;
+  height: 36px;
 }
 
 [data-ui='bold'] .bold-needs-jump {
-  position: relative;
-  transform: translateY(calc(-100% - 8px));
   min-height: 36px;
   padding: 0 16px;
   border-radius: 999px;
@@ -301,7 +302,7 @@
 }
 
 /* On the phone the tab bar sits at the bottom: the toast must not cover it. */
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-job-toasts {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
@@ -317,7 +318,7 @@
   color: var(--hi-ink);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-delete-toasts {
     bottom: calc(132px + env(safe-area-inset-bottom, 0px));
   }

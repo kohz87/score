@@ -12,11 +12,11 @@
   line-height: 1.5;
 }
 
+/* A row: the icon rail beside the page. On a phone the page is alone and the tab bar is fixed under it. */
 [data-ui='bold'] .bold-frame {
   flex: 1;
   min-height: 0;
   display: flex;
-  flex-direction: column;
 }
 
 [data-ui='bold'] *,
@@ -54,6 +54,22 @@
   letter-spacing: -0.02em;
   margin: 0;
   text-wrap: balance;
+}
+
+/* One page-title size (v2 prototype). Low specificity on purpose: a sheet or card with its own heading size keeps it. */
+:where([data-ui='bold']) h1:where(:not(.bold-classic-page h1, .bold-run-classic h1)) {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-frame {
+    flex-direction: column;
+  }
+
+  :where([data-ui='bold']) h1:where(:not(.bold-classic-page h1, .bold-run-classic h1)) {
+    font-size: 26px;
+  }
 }
 
 [data-ui='bold'] code:not(:where(.bold-classic-page code, .bold-run-classic code)),

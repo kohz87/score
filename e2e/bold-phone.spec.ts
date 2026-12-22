@@ -4,6 +4,7 @@ import { openBoldJob, openBoldRoom, openRoomPicker } from './bold-room-fixtures.
 import { openMenuRoom } from './bold-room-menu-fixtures.ts'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
+import { goTo, openSearch } from './shell.ts'
 
 // PLAN 11.10a: the bold shell as a phone. The room list and full-screen chat use contract-shaped room fixtures so jobs,
 // unread counts and state lines do not move under the test; pairing, navigation, the shell and its sheets stay real.
@@ -20,9 +21,20 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 async function expectTabBar(page: Page, current: 'Chats' | 'Agents' | 'Settings') {
   const bar = tabs(page)
   await expect(bar).toBeVisible()
-  for (const label of ['Chats', 'Agents', 'Knowledge', 'Search', 'Settings'])
+  for (const label of ['Chats', 'Tasks', 'Screens', 'More'])
     await expect(bar.getByRole('button', { name: label })).toBeVisible()
-  await expect(bar.getByRole('button', { name: current })).toHaveAttribute('aria-current', 'page')
+  if (current === 'Chats') {
+    await expect(bar.getByRole('button', { name: current })).toHaveAttribute('aria-current', 'page')
+    return
+  }
+  // Agents, Knowledge, Search and Settings are in More, where the page you are on is marked.
+  await bar.getByRole('button', { name: 'More' }).click()
+  const more = page.getByRole('dialog', { name: 'Go to' })
+  for (const label of ['Chats', 'Agents', 'Knowledge', 'Search', 'Settings'])
+    await expect(more.getByRole('button', { name: label })).toBeVisible()
+  await expect(more.getByRole('button', { name: current })).toHaveAttribute('aria-current', 'page')
+  await more.getByRole('button', { name: 'Close' }).click()
+  await expect(more).toHaveCount(0)
 }
 
 async function expectAtLeast44(locator: ReturnType<Page['locator']>) {
@@ -255,7 +267,7 @@ for (const size of sizes) {
       await openBoldRoom(page)
       await expectTabBar(page, 'Chats')
 
-      await tabs(page).getByRole('button', { name: 'Agents' }).click()
+      await goTo(page, 'Agents')
       await expect(page).toHaveURL('/b/agents')
       await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
       await expectTabBar(page, 'Agents')
@@ -271,7 +283,7 @@ for (const size of sizes) {
       await expectAboveTabBar(page, builder)
       await page.screenshot({ path: testInfo.outputPath(`bold-phone-team-${size.width}.png`) })
 
-      await tabs(page).getByRole('button', { name: 'Settings' }).click()
+      await goTo(page, 'Settings')
       await expect(page).toHaveURL('/b/settings')
       await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
       await expectTabBar(page, 'Settings')
@@ -302,7 +314,7 @@ for (const size of sizes) {
         'rgba(0, 0, 0, 0)',
       )
 
-      await nav.getByRole('button', { name: 'Agents' }).click()
+      await goTo(page, 'Agents')
       await expect(page).toHaveURL('/b/agents')
       await expectTabBar(page, 'Agents')
       await expect(room).toHaveAccessibleName('Chats, 2 need you')
@@ -389,7 +401,7 @@ for (const size of sizes) {
 test('Search opens a one-to-one full screen and Back returns to the job list', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await openBoldRoom(page)
-  await tabs(page).getByRole('button', { name: 'Search' }).click()
+  await openSearch(page)
   const search = page.getByRole('dialog', { name: 'Search and commands' })
   const query = search.getByRole('combobox', { name: 'Search or run a command' })
   await query.fill('Message reviewer')

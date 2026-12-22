@@ -156,6 +156,14 @@ export function BoldRoom() {
     if (!phone) setSheetOpen(false)
   }, [phone, setSheetOpen])
 
+  // The shell makes the rail and tab bar inert while this is set, so it must not outlive the room.
+  useEffect(() => () => setSheetOpen(false), [setSheetOpen])
+
+  // The sheet exists only at phone widths: asked for anywhere else, nothing would be drawn and the rail would go dead.
+  const openSheet = () => {
+    if (phone) setSheetOpen(true)
+  }
+
   useEffect(() => () => forgetBroughtOutsideSessions(), [])
 
   useEffect(
@@ -229,7 +237,7 @@ export function BoldRoom() {
     setMode('elsewhere')
     setPanelShut(false)
     setParams(withoutDirect(new URLSearchParams(params)), { replace: true })
-    setSheetOpen(true)
+    openSheet()
     if (!phone)
       requestAnimationFrame(() =>
         sideRef.current?.querySelector<HTMLElement>('.bold-elsewhere h2')?.focus(),
@@ -258,7 +266,7 @@ export function BoldRoom() {
     setMode('graph')
     setPanelShut(false)
     setParams(next, { replace: true })
-    if (phone) setSheetOpen(true)
+    openSheet()
   }
 
   // A phone's `?work=graph` (a run's link, `?run=`) opens the side sheet on its Graph tab once the topic's run is known.
@@ -281,7 +289,7 @@ export function BoldRoom() {
       setTopicsLanding((count) => count + 1)
       setMode('info')
       setPanelShut(false)
-      setSheetOpen(true)
+      if (phone) setSheetOpen(true)
       setParams(next, { replace: true, state: location.state })
       requestAnimationFrame(() => {
         const heading =
@@ -291,7 +299,7 @@ export function BoldRoom() {
         heading?.focus()
       })
     })
-  }, [directMode, jobsLandOnOpen, jobsLink, location.state, params, setParams, setSheetOpen])
+  }, [directMode, jobsLandOnOpen, jobsLink, location.state, params, phone, setParams, setSheetOpen])
 
   const closeSheet = () => {
     setSheetOpen(false)
@@ -343,12 +351,12 @@ export function BoldRoom() {
         onToggleInfo={toggleInfo}
         onChatInfo={() => {
           setPanelShut(false)
-          setSheetOpen(true)
+          openSheet()
         }}
         onTeamChatInfo={() => {
           setMode('info')
           setPanelShut(false)
-          setSheetOpen(true)
+          openSheet()
         }}
         onBackToChats={() => {
           setSheetOpen(false)

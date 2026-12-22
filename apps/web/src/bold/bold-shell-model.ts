@@ -1,4 +1,7 @@
-export const PHONE = '(max-width: 860px)'
+/** The shell's widths (v2 prototype): a bottom bar at 600px and below, sheets at 900px, no list at 1180px. */
+export const PHONE = '(max-width: 600px)'
+export const SHEET = '(max-width: 900px)'
+export const NO_LIST = '(max-width: 1180px)'
 
 export type View = 'room' | 'agents' | 'knowledge' | 'tasks' | 'screens' | 'settings'
 

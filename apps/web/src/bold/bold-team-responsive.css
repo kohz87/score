@@ -13,8 +13,8 @@
     align-items: center;
   }
 
-  [data-ui='bold'] .bold-team .pagehead .big {
-    font-size: 28px;
+  [data-ui='bold'] .bold-team .pagehead h1.big {
+    font-size: 26px;
     letter-spacing: -0.03em;
   }
 

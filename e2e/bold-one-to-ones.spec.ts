@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
+import { openSearch } from './shell.ts'
 import { clickAction, openAllInfoSections, seededReply } from './bold-chat-helpers.ts'
 import { openBoldJob } from './bold-room-fixtures.ts'
 import { onlyTeams } from './one-job-helpers.ts'
@@ -145,7 +146,7 @@ for (const { name, viewport } of sizes) {
 
     test('opens from Search (a chat result)', async ({ page }) => {
       await page.goto('/b?open=1')
-      await page.getByRole('button', { name: 'Search', exact: true }).click()
+      await openSearch(page)
       const search = page.getByRole('combobox', { name: 'Search or run a command' })
       await search.fill('Docker sandbox')
       await page.getByRole('option', { name: /Working in the Docker sandbox/ }).click()

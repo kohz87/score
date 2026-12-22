@@ -21,7 +21,7 @@ export async function openPrototypeReplay(page) {
 
 export async function appWorkbench(page, work) {
   await page.goto(`${baseURL}/b?job=job-feed&work=${work}`)
-  await page.locator('[data-ui="bold"] .top .word').waitFor({ timeout: 20_000 })
+  await page.locator('[data-ui="bold"] :is(.bold-rail, .bold-tabbar)').waitFor({ timeout: 20_000 })
   if (await page.getByRole('button', { name: 'Open side panel' }).count())
     await page.getByRole('button', { name: 'Open side panel' }).click()
   await page.getByTestId('bold-workbench').waitFor({ timeout: 20_000 })

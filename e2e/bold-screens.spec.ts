@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { pair } from './pair.ts'
+import { goTo } from './shell.ts'
 
 // 3.18.0: the Screens page against the fake adapter (builder's Bot Desktop runs there).
 test.use({ reducedMotion: 'reduce' })
@@ -10,16 +11,11 @@ const sizes = [
 ] as const
 
 for (const size of sizes) {
-  test(`screens from the top bar, open a screen, take over (${size.width}px)`, async ({ page }) => {
+  test(`screens from the shell, open a screen, take over (${size.width}px)`, async ({ page }) => {
     await page.setViewportSize(size)
     await pair(page)
     await page.goto('/b?open=1')
-    // Phone: the top bar's pills; desktop: the main navigation.
-    const open =
-      size.width < 600
-        ? page.getByRole('button', { name: 'Screens', exact: true })
-        : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Screens' })
-    await open.click()
+    await goTo(page, 'Screens')
     await expect(page).toHaveURL(/\/b\/screens$/)
     await expect(page.getByRole('heading', { name: 'Screens', level: 1 })).toBeVisible()
 

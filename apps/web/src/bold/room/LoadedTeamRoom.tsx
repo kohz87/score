@@ -13,7 +13,7 @@ import { RoomCapsules } from './RoomCapsules.tsx'
 import { RoomEmpty } from './RoomEmpty.tsx'
 import { RoomMessageStream } from './RoomMessageStream.tsx'
 import { currentTopic } from '../chats/chat-model.ts'
-import { NeedsSlotsProvider } from './needs-slots.tsx'
+import { NeedsSlot, NeedsSlotsProvider, slotIds } from './needs-slots.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
 import { DeleteJobDialog, JobMenu, RenameJobDialog } from './RoomMenus.tsx'
 import { useFollowEnd } from './follow-end.ts'
@@ -349,6 +349,7 @@ export function LoadedTeamRoom({
           />
         </div>
       )}
+      <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
       <div className="bold-room-composer">
         <Composer
           key={`${composerKey}-${command ?? ''}`}

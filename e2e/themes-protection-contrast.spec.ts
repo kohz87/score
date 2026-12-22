@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CARD, harmless, settle, unreadable, wearApproval } from './themes-protection-helpers.ts'
+import { startApproval } from './themes-decision.ts'
 
 test.describe('the guard measures contrast the way the Customizer does (gate #4)', () => {
   /** A rule that slipped past the sanitiser, written into the theme's own sheet; the guard must switch the theme off. */
@@ -52,3 +53,32 @@ test('a theme rule that would make the card’s buttons unreadable is overridden
   await settle(page, 1000)
   expect(await unreadable(card)).toEqual([])
 })
+
+// RT.U1-1: the phone bar's needs-you count was white on the look's --bad, about 2:1 in a dark look, and the guard passed
+// it because the ratio is the same with the theme off. It wears Score's own pair, as the rail's count does.
+for (const mode of ['dark', 'light'] as const) {
+  test.describe(`the phone bar’s needs-you count, ${mode}`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, colorScheme: mode })
+
+    test('wears a readable pair under a custom look', async ({ page }) => {
+      const gate = { id: 'gate', name: 'Gate', manifest: {}, css: harmless }
+      await startApproval(page, [gate], { active: 'gate', mode })
+      await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+      const count = page.locator('.bold-tab-count')
+      await expect(count).toBeVisible()
+      const colours = await count.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { color: style.color, ground: style.backgroundColor }
+      })
+      expect(colours).toEqual({ color: 'rgb(18, 19, 26)', ground: 'rgb(236, 236, 241)' })
+      const light = (rgb: string) => {
+        const [r, g, b] = rgb.match(/\d+/g)!.map((part) => {
+          const value = Number(part) / 255
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
+      }
+      expect(light(colours.ground) / light(colours.color)).toBeGreaterThanOrEqual(4.5)
+    })
+  })
+}

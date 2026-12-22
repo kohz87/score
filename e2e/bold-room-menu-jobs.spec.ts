@@ -11,6 +11,7 @@ import {
   topicHead,
   topicRow,
 } from './bold-room-menu-spec-helpers.ts'
+import { goTo } from './shell.ts'
 
 test.use(menuTestOptions)
 
@@ -199,7 +200,9 @@ forEachMenuViewport((at, viewport) => {
   test(`a closed job survives a reload under Closed jobs at ${at}`, async ({ page }) => {
     await openMenuRoom(page)
     await page.reload()
-    await expect(page.locator('[data-ui="bold"] .top .word')).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('[data-ui="bold"] nav[aria-label="Main"]')).toBeVisible({
+      timeout: 20_000,
+    })
     if (viewport.width > 860) {
       // 3.22.0: a closed topic is a divider in the conversation, marked closed.
       await expect(topicHead(page, 'Old import')).toContainText('closed')
@@ -247,7 +250,7 @@ forEachMenuViewport((at, viewport) => {
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel(/Type Activity feed to confirm/).fill('Activity feed')
     await dialog.getByRole('button', { name: 'Delete job' }).click()
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await goTo(page, 'Agents')
     const undo = page.getByRole('status').filter({ hasText: 'Job deleted' })
     await expect(undo).toBeVisible()
     await undo.getByRole('button', { name: 'Undo' }).click()

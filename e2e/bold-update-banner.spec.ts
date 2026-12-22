@@ -22,7 +22,7 @@ for (const [name, viewport] of [
   ['desktop', { width: 1440, height: 900 }],
   ['phone', { width: 390, height: 844 }],
 ] as const) {
-  test(`the update banner takes its own room: it covers neither the top bar, the composer, the tab bar nor a protected surface at ${name}`, async ({
+  test(`the update banner takes its own room: it covers neither the rail, the composer, the tab bar nor a protected surface at ${name}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport)
@@ -45,14 +45,20 @@ for (const [name, viewport] of [
       return {
         composer: hit('.bold-room-composer, .bold-dm-composer'),
         tabbar: hit('.bold-tabbar'),
+        rail: hit('.bold-rail'),
+        // The shell's navigation on this width is really on screen, so the two checks above are not vacuous.
+        navShown: [...document.querySelectorAll('.bold-rail, .bold-tabbar')].some(
+          (el) => el.getBoundingClientRect().height > 0,
+        ),
         protectedSurface: hit('[data-protected]'),
         top: box.top,
-        topBarBottom: document.querySelector('header.top')!.getBoundingClientRect().bottom,
       }
     })
     expect(clash.composer).toBe(false)
     expect(clash.tabbar).toBe(false)
     expect(clash.protectedSurface).toBe(false)
-    expect(clash.top).toBeGreaterThanOrEqual(clash.topBarBottom - 1)
+    expect(clash.rail).toBe(false)
+    expect(clash.navShown).toBe(true)
+    expect(clash.top).toBeGreaterThanOrEqual(0)
   })
 }

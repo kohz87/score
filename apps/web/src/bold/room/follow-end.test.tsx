@@ -76,6 +76,26 @@ test('a stream that gets shorter while the reader is at the end keeps following'
   expect(el.scrollTop).toBe(1100)
 })
 
+test('a view that gets taller while the reader is at the end keeps following', async () => {
+  const view = render(<Stream />)
+  const el = view.getByTestId('stream')
+  let height = 1200
+  let visible = 100
+  Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => height })
+  Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => visible })
+  await act(tick)
+  el.scrollTop = 1100
+  el.dispatchEvent(new Event('scroll'))
+  // The needs-you chip's row goes: the browser clamps scrollTop with nothing inside the stream changing.
+  visible = 144
+  el.scrollTop = 1056
+  el.dispatchEvent(new Event('scroll'))
+  height = 1400
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1400)
+})
+
 test('interaction UI (the hover action row) never moves a reader near the end; content that grows the stream does', async () => {
   const view = render(<Stream />)
   const el = view.getByTestId('stream')

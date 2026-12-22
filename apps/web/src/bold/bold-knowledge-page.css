@@ -9,13 +9,20 @@
   flex-wrap: nowrap;
   align-items: stretch;
   gap: 0;
-  min-height: calc(100vh - 120px);
+  /* The frame's own padding above and below: there is no top bar (RT.U1-1). */
+  min-height: calc(100vh - 40px);
   padding: 0;
   border-top: 1px solid var(--line);
   /* The page scrolls, not this box: with overflow auto the note toolbar's sticky top stuck to a box that never scrolls.
      `clip` (not a scroll container, so sticky still works) keeps a wide note or table from pushing the page sideways. */
   overflow: visible;
   overflow-x: clip;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .sidebody.bold-library.is-page {
+    min-height: calc(100vh - 96px);
+  }
 }
 
 [data-ui='bold'] .is-page > .bold-knowledge-rail {

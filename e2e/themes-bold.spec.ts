@@ -216,7 +216,7 @@ test('Score itself keeps the prototype’s dark and light sets', async ({ page }
   await wearBuiltin(page, 'score', 'dark')
   await page.goto('/b/agents')
   const shell = page.locator('[data-ui="bold"]')
-  await expect(shell).toHaveCSS('background-color', 'rgb(18, 19, 26)')
+  await expect(shell).toHaveCSS('background-color', 'rgb(17, 19, 24)')
 })
 
 test('safe mode and the reset shortcut work on the new shell', async ({ page }) => {
@@ -236,7 +236,7 @@ test('safe mode and the reset shortcut work on the new shell', async ({ page }) 
 
   await page.goto('/b/agents?look=safe')
   await expect(page.locator('html')).not.toHaveAttribute('data-look', 'custom')
-  await expect(shell).toHaveCSS('background-color', 'rgb(18, 19, 26)')
+  await expect(shell).toHaveCSS('background-color', 'rgb(17, 19, 24)')
   const banner = page.getByRole('status').filter({ hasText: 'Safe look' })
   await expect(banner).toBeVisible()
   // The way back from the banner leads to the new look's own Settings › Look.
@@ -248,7 +248,7 @@ test('safe mode and the reset shortcut work on the new shell', async ({ page }) 
   await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
   await page.keyboard.press('Control+Shift+Digit0')
   await expect(page.locator('html')).not.toHaveAttribute('data-look', 'custom')
-  await expect(shell).toHaveCSS('background-color', 'rgb(18, 19, 26)')
+  await expect(shell).toHaveCSS('background-color', 'rgb(17, 19, 24)')
 })
 
 test('the Customizer previews the new look’s screens in the chosen colours', async ({ page }) => {

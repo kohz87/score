@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
+import { goTo } from './shell.ts'
 
 // 3.16.0: the Tasks board in the bold shell. The board's reads are pinned to contract-shaped fixtures (the fake's
 // Kanban board moves over time); the shell, pairing, agents and the stream stay real.
@@ -100,7 +101,7 @@ for (const size of sizes) {
       await mockTasks(page)
       await pair(page)
       await page.goto('/b?open=1')
-      await page.locator('header.top').getByRole('button', { name: 'Tasks', exact: true }).click()
+      await goTo(page, 'Tasks')
       await expect(page).toHaveURL(/\/b\/tasks$/)
       await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible()
       await expect(page.getByText('1 need you')).toHaveAttribute('data-protected', 'inline-flex')

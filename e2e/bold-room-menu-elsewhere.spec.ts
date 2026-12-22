@@ -22,6 +22,8 @@ forEachMenuViewport((at, viewport) => {
     await expect(side.getByText(/From Telegram · read-only/)).toBeVisible()
     await expect(side.getByRole('heading', { name: 'Plan the launch checklist' })).toBeVisible()
     await expect(side).toContainText('4 messages')
+    // RT.U1-1: a desktop has no sheet to close, so opening Elsewhere must not make the rail inert.
+    if (viewport.width > 860) await expect(page.locator('.bold-rail[inert]')).toHaveCount(0)
     await expect(
       side.locator('.bold-elsewhere').locator('textarea, input:not([type="hidden"])'),
     ).toHaveCount(0)

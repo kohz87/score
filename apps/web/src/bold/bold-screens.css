@@ -319,10 +319,6 @@
 }
 
 @media (max-width: 600px) {
-  [data-ui='bold'] .bold-sc-head h1 {
-    font-size: 28px;
-  }
-
   [data-ui='bold'] .bold-sc-head p {
     font-size: 14px;
   }

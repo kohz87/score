@@ -20,7 +20,9 @@ import { UpdateBanner } from '../pwa/UpdateBanner.tsx'
 import { usePreview } from '../themes/preview-context.ts'
 import { useLook } from '../themes/use-look.ts'
 import { BoldSearch } from './BoldSearch.tsx'
-import { BookIcon, GearIcon, RoomIcon, SearchIcon, TeamIcon, TerminalIcon } from './BoldIcons.tsx'
+import { MoreSheet } from './shell/MoreSheet.tsx'
+import { chatsName, needsBadge } from './shell/needs-badge.ts'
+import { ShellRail, ShellTabBar, type NavProps } from './shell/ShellRail.tsx'
 import { useTerminalAvailable } from '../shell/TerminalButton.tsx'
 import { isTerminalShortcut } from './terminal-shortcut.ts'
 import { terminalBackTarget } from './BoldTerminal.tsx'
@@ -29,7 +31,7 @@ import { BoldStartJob, StartJobContext, type StartJobOptions } from './BoldStart
 import { DeleteToast } from '../routes/chat/DeleteToast.tsx'
 import { JobUndoToast } from './room/JobUndoToast.tsx'
 import { HermesCheckNotice, ShellFenceNotice } from './BoldShellNotices.tsx'
-import { PHONE, viewOf, type View } from './bold-shell-model.ts'
+import { PHONE, viewOf } from './bold-shell-model.ts'
 
 export function BoldShellFrame() {
   const agents = useStreamQuery(agentsQuery).data ?? []
@@ -44,22 +46,9 @@ export function BoldShellFrame() {
   // Decision 184: with the dock gone the Chats button is where every page says something waits, so it also counts the
   // approvals and questions in other chats; the team room counts its own items.
   const elsewhere = useNeedsElsewhere()
-  // What has loaded counts at once; a failed read shows the count as "at least" (N+, or ! when nothing loaded).
-  const roomNeedsYou = roomNeeds.total + elsewhere
-  const roomNeedsShort = roomNeeds.incomplete
-  const roomBadge =
-    roomNeedsYou > 0
-      ? `${roomNeedsYou > 99 ? '99' : roomNeedsYou}${roomNeedsShort || roomNeedsYou > 99 ? '+' : ''}`
-      : roomNeedsShort
-        ? '!'
-        : null
-  // The count says what it means, on a desktop too (the phone tab always did).
-  const chatsLabel =
-    roomNeedsYou > 0
-      ? `Chats, ${roomNeedsShort ? 'at least ' : ''}${roomNeedsYou} need you`
-      : roomNeedsShort
-        ? 'Chats, couldn’t check everything that needs you'
-        : 'Chats'
+  const needsYou = roomNeeds.total + elsewhere
+  const badge = needsBadge(needsYou, roomNeeds.incomplete)
+  const chatsLabel = chatsName(needsYou, roomNeeds.incomplete)
   const systemLight = useMediaQuery('(prefers-color-scheme: light)')
   const look = useLook()
   const preview = usePreview()
@@ -123,10 +112,17 @@ export function BoldShellFrame() {
     return () => body.classList.remove('fit')
   }, [fit])
 
+  // The More sheet exists only on a phone; it belongs to the address it was opened at.
+  const [moreAt, setMoreAt] = useState<string | null>(null)
+  if (moreAt !== null && (!phone || moreAt !== location.key)) setMoreAt(null)
   const openCommand = useCallback(() => {
     if (commandOpen) return
     const active = document.activeElement
+    // Search can't be used behind the modal sheet: close it, and come back to More (focus inside it is going away).
+    const inMore = active instanceof HTMLElement && active.closest('.bold-more') !== null
+    setMoreAt(null)
     commandTrigger.current =
+      !inMore &&
       active instanceof HTMLElement &&
       active !== document.body &&
       active !== document.documentElement
@@ -172,24 +168,24 @@ export function BoldShellFrame() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [preview, terminalOffered, toggleTerminal])
 
-  const go = (to: string) => () => void navigate(to)
-  const navButton = (target: View, label: string, to: string) => (
-    <button
-      type="button"
-      className={view === target ? 'on' : undefined}
-      aria-current={view === target ? 'page' : undefined}
-      aria-label={target === 'room' ? chatsLabel : undefined}
-      onClick={go(to)}
-    >
-      {label}
-      {/* The Chats button carries the needs-you count on every width (decision 184: no team rings any more). */}
-      {target === 'room' && roomBadge && (
-        <span className="bold-nav-count" data-protected="inline-flex">
-          {roomBadge}
-        </span>
-      )}
-    </button>
-  )
+  const go = (to: string) => void navigate(to)
+  const navProps: NavProps = {
+    view,
+    badge,
+    chatsLabel,
+    inert: sheetOpen,
+    terminal: terminalOffered ? { on: onTerminal, toggle: toggleTerminal } : null,
+    searchOpen: commandOpen,
+    onSearch: openCommand,
+    searchRef: searchTrigger,
+    onGo: go,
+    moreOpen: moreAt !== null,
+    onMore: () => setMoreAt(location.key),
+  }
+  // Tool screens (the room, Knowledge's notes and editor) and the Customizer keep the full width; other pages sit in
+  // the centred frame.
+  const wide =
+    fit || view === 'knowledge' || location.pathname.startsWith('/b/settings/look/customize')
 
   return (
     <StartJobContext value={startContext}>
@@ -201,79 +197,9 @@ export function BoldShellFrame() {
         style={{ '--scale': scale } as CSSProperties}
       >
         <div className="bold-frame" inert={commandOpen || startOpen}>
-          <header className="top" inert={phone && sheetOpen}>
-            <button
-              type="button"
-              className="word"
-              aria-label="Score, go to the team room"
-              onClick={go('/b')}
-            >
-              score
-            </button>
-            {!phone && (
-              <nav className="nav" aria-label="Main">
-                {navButton('room', 'Chats', '/b')}
-                {navButton('agents', 'Agents', '/b/agents')}
-                {navButton('knowledge', 'Knowledge', '/b/knowledge')}
-                {navButton('tasks', 'Tasks', '/b/tasks')}
-                {navButton('screens', 'Screens', '/b/screens')}
-              </nav>
-            )}
-            {phone && (
-              <span className="bold-top-links">
-                <button type="button" className="btn sm" onClick={go('/b/tasks')}>
-                  Tasks
-                </button>
-                <button type="button" className="btn sm" onClick={go('/b/screens')}>
-                  Screens
-                </button>
-              </span>
-            )}
-            {!phone && (
-              <button
-                ref={searchTrigger}
-                type="button"
-                className="searchbtn"
-                aria-haspopup="dialog"
-                aria-expanded={commandOpen}
-                aria-label="Search"
-                onClick={openCommand}
-              >
-                <SearchIcon />
-                <span className="searchbtn-label">Search</span>
-                <span className="kbd">⌘K</span>
-              </button>
-            )}
-            {!phone && (
-              <button
-                type="button"
-                className={`icon-btn gear ${view === 'settings' ? 'on' : ''}`}
-                aria-label="Settings"
-                aria-current={view === 'settings' ? 'page' : undefined}
-                data-protected="raised"
-                onClick={go('/b/settings')}
-              >
-                <GearIcon />
-              </button>
-            )}
-            {terminalOffered && (
-              <button
-                type="button"
-                className={`icon-btn bold-terminal-btn ${phone ? 'sm' : ''} ${onTerminal ? 'on' : ''}`}
-                aria-label="Terminal"
-                title="Terminal (Ctrl+`)"
-                aria-keyshortcuts="Control+` Meta+`"
-                onClick={toggleTerminal}
-              >
-                <TerminalIcon />
-              </button>
-            )}
-            <span className="bold-avatar" aria-label="You">
-              Y
-            </span>
-          </header>
+          {!phone && <ShellRail {...navProps} />}
 
-          <main className="main">
+          <main className={wide ? 'main bold-main-wide' : 'main'}>
             <ShellFenceNotice pathname={location.pathname} />
             <HermesCheckNotice pathname={location.pathname} />
             {!preview && <NotificationBridge />}
@@ -283,58 +209,18 @@ export function BoldShellFrame() {
             </BoldFrameContext>
           </main>
 
-          {phone && (
-            <nav className="bold-tabbar" aria-label="Main" inert={phone && sheetOpen}>
-              <button
-                type="button"
-                className={view === 'room' ? 'on' : undefined}
-                aria-current={view === 'room' ? 'page' : undefined}
-                aria-label={chatsLabel}
-                onClick={go('/b')}
-              >
-                <RoomIcon />
-                <span>Chats</span>
-                {roomBadge && (
-                  <span className="bold-tab-count" data-protected="inline-flex">
-                    {roomBadge}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                className={view === 'agents' ? 'on' : undefined}
-                aria-current={view === 'agents' ? 'page' : undefined}
-                onClick={go('/b/agents')}
-              >
-                <TeamIcon />
-                Agents
-              </button>
-              <button
-                type="button"
-                className={view === 'knowledge' ? 'on' : undefined}
-                aria-current={view === 'knowledge' ? 'page' : undefined}
-                onClick={go('/b/knowledge')}
-              >
-                <BookIcon size={22} />
-                Knowledge
-              </button>
-              <button ref={searchTrigger} type="button" onClick={openCommand}>
-                <SearchIcon size={22} />
-                Search
-              </button>
-              <button
-                type="button"
-                className={view === 'settings' ? 'on' : undefined}
-                aria-current={view === 'settings' ? 'page' : undefined}
-                data-protected="raised"
-                onClick={go('/b/settings')}
-              >
-                <GearIcon size={22} />
-                Settings
-              </button>
-            </nav>
-          )}
+          {phone && <ShellTabBar {...navProps} />}
         </div>
+        {moreAt !== null && phone && (
+          <MoreSheet
+            view={view}
+            terminal={terminalOffered}
+            onGo={go}
+            onSearch={openCommand}
+            onTerminal={toggleTerminal}
+            onClose={() => setMoreAt(null)}
+          />
+        )}
         {commandOpen && (
           <BoldSearch
             agents={agents}

@@ -1,35 +1,6 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { open, shellState } from './BoldShell-helpers.tsx'
-
-test('the phone Room badge waits for the team room and counts the job in the URL', async () => {
-  shellState.phone = true
-  shellState.approvalFixture = true
-  open('/b?job=job-notes', [
-    { id: 'job-default', title: 'Team room', state: 'working', isDefault: true },
-    { id: 'job-notes', title: 'Release notes', state: 'waiting_on_you', isDefault: false },
-  ])
-  const nav = screen.getByRole('navigation', { name: 'Main' })
-  const room = within(nav).getByRole('button', { name: /^Chats/ })
-  // The cached team-room read is already successful in this harness; the selected job has one approval to answer.
-  await waitFor(() => expect(room.getAttribute('aria-label')).toBe('Chats, 1 need you'))
-  const badge = room.querySelector('.bold-tab-count')
-  expect(badge?.textContent).toBe('1')
-  expect(badge?.getAttribute('data-protected')).toBe('inline-flex')
-})
-
-// 3.19.1 review: below 1100px the team rings hide, so the top bar's Room button carries the needs-you count (CSS shows it).
-test('the desktop Room button carries the needs-you count, protected, for windows too narrow for the rings', async () => {
-  shellState.approvalFixture = true
-  open('/b?job=job-notes', [
-    { id: 'job-default', title: 'Team room', state: 'working', isDefault: true },
-    { id: 'job-notes', title: 'Release notes', state: 'waiting_on_you', isDefault: false },
-  ])
-  const nav = screen.getByRole('navigation', { name: 'Main' })
-  const room = within(nav).getByRole('button', { name: /^Chats/ })
-  await waitFor(() => expect(room.querySelector('.bold-nav-count')?.textContent).toBe('1'))
-  expect(room.querySelector('.bold-nav-count')?.getAttribute('data-protected')).toBe('inline-flex')
-})
 
 test('the Terminal button shows only when the server offers a terminal, and Back returns', async () => {
   shellState.terminalFixture = { terminal: true, terminalUnavailable: null }

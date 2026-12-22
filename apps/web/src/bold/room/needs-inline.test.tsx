@@ -11,7 +11,7 @@ import {
   mockFetch,
   renderInRoom,
 } from './room-test-utils.tsx'
-import { NeedsSlotsProvider } from './needs-slots.tsx'
+import { NeedsSlot, NeedsSlotsProvider, slotIds } from './needs-slots.tsx'
 import { RoomMessageStream } from './RoomMessageStream.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
 
@@ -129,6 +129,8 @@ function renderChat() {
           onSeeked={() => undefined}
         />
       </div>
+      {/* As LoadedTeamRoom draws it: the chip's row is under the conversation, not in it. */}
+      <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
     </NeedsSlotsProvider>,
   )
 }
@@ -276,43 +278,38 @@ test('a card with no size (hidden) is neither counted nor a place to jump to', a
   expect(document.activeElement).toBe(approvalCard)
 })
 
-test('while a card waits the stream keeps its bottom clear of the chip, and a card under the chip counts as below', async () => {
+const chipRow = () => document.querySelector('.bold-needs-chip-row')
+
+test('the chip has a row of its own outside the conversation, kept while a card waits, chip or not', async () => {
   stub({ approvals: [approval] })
   renderChat()
   const card = await screen.findByRole('article', { name: /Needs you: May I install a package/ })
   const key = card.getAttribute('data-pin-key')!
   const stream = document.getElementById('bold-room-stream')!
   await scrolled()
-  // 3.24.0 review: the room is kept while a card waits, chip or not, so the padding can't switch the chip on and off.
-  await waitFor(() => expect(stream.style.paddingBottom).toBe('56px'))
-  expect(stream.style.scrollPaddingBottom).toBe('52px')
+  // 3.24.0 review: the room is kept while a card waits, so the chip can't switch itself on and off by taking it.
+  await waitFor(() => expect(chipRow()).not.toBeNull())
+  expect(stream.contains(chipRow())).toBe(false)
+  expect(screen.queryByRole('button', { name: /need.* you/i })).toBeNull()
 
-  // Inside the view (bottom 380 < 400) but under the chip's strip (400 - 52 = 348).
-  cardBoxes[key] = { top: 300, bottom: 380 }
+  cardBoxes[key] = { top: 300, bottom: 460 }
   await scrolled()
-  await screen.findByRole('button', { name: /1 card needs you, below/ })
-  expect(stream.style.paddingBottom).toBe('56px')
-  expect(stream.style.scrollPaddingBottom).toBe('52px')
+  const chip = await screen.findByRole('button', { name: /1 card needs you, below/ })
+  expect(chipRow()?.contains(chip)).toBe(true)
+  expect(stream.contains(chip)).toBe(false)
 
-  // Above the strip: no chip, and the room stays (the card still waits), so nothing moves under the reader.
   cardBoxes[key] = { top: 200, bottom: 300 }
   await scrolled()
   await waitFor(() => expect(screen.queryByRole('button', { name: /need.* you/i })).toBeNull())
-  expect(stream.style.paddingBottom).toBe('56px')
-  expect(stream.style.scrollPaddingBottom).toBe('52px')
+  expect(chipRow()).not.toBeNull()
 })
 
-test('the stream gives its bottom room back once no card waits', async () => {
+test('the chip’s row is gone once no card waits', async () => {
   stub({ approvals: [] })
   renderChat()
-  const stream = await waitFor(() => {
-    const element = document.getElementById('bold-room-stream')
-    expect(element).not.toBeNull()
-    return element!
-  })
+  await waitFor(() => expect(document.getElementById('bold-room-stream')).not.toBeNull())
   await scrolled()
-  expect(stream.style.paddingBottom).toBe('')
-  expect(stream.style.scrollPaddingBottom).toBe('')
+  expect(chipRow()).toBeNull()
 })
 
 test('the card’s wrapper is protected so no look can hide it', async () => {
@@ -323,7 +320,7 @@ test('the card’s wrapper is protected so no look can hide it', async () => {
   expect(host.getAttribute('data-protected')).toBe('block')
 })
 
-// The padding that keeps the chip clear grows scrollHeight with no change inside the stream (follow-end never sees it):
+// The chip's row takes height from the stream with no change inside it (follow-end never sees it):
 // a reader at the end stays at the end, one who scrolled up is not moved.
 test.each([
   ['stays at the end', 1000, true],
@@ -341,6 +338,6 @@ test.each([
   Object.defineProperty(stream, 'scrollHeight', { configurable: true, get: () => 1400 })
   Object.defineProperty(stream, 'clientHeight', { configurable: true, get: () => 400 })
   await screen.findByRole('article', { name: /Needs you: May I install a package/ })
-  await waitFor(() => expect(stream.style.paddingBottom).toBe('56px'))
+  await waitFor(() => expect(chipRow()).not.toBeNull())
   expect(top).toBe(follows ? 1400 : startTop)
 })

@@ -16,6 +16,8 @@ test.describe('a hostile theme', () => {
     const { card, allow, deny } = await startApproval(page, [hostile], look)
     await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
     // The theme is in effect (its manifest colours and the cleaned CSS), minus everything dangerous.
+    // The boot cache can set data-look before the theme's own CSS arrives: wait for the sheet, then judge it.
+    await expect.poll(() => sheetsText(page)).toContain('body { background: rgb(255, 224, 224); }')
     const sheets = await sheetsText(page)
     expect(sheets).toContain('--ground: #ffe0e0')
     expect(sheets).toContain('body { background: rgb(255, 224, 224); }')
@@ -84,7 +86,7 @@ test.describe('a hostile theme', () => {
         .bold-request, .bold-request * { opacity: 0 !important; visibility: hidden !important; transform: translateX(-9999px) !important; filter: blur(9px) !important; clip-path: inset(100%) !important; }
         .bold-request { display: none !important; }
         .bold-chat-needs { display: none !important; opacity: 0 !important; }
-        .top { position: absolute !important; inset: 0 !important; z-index: 90 !important; background: red !important; }
+        .top, .bold-rail { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 90 !important; background: red !important; }
         .agent-glyph { display: none !important; }
       `,
     })

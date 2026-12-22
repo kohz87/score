@@ -29,6 +29,8 @@ test.describe('the sanitiser in a real browser', () => {
     await pair(page)
     await page.goto('/b?open=1')
     await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+    // The boot cache can set data-look before the theme's own CSS arrives: wait for the sheet, then judge it.
+    await expect.poll(() => sheetsText(page)).toContain('.keep')
     const sheets = await sheetsText(page)
     expect(sheets).toContain('.keep')
     expect(sheets).toContain('color: green')
