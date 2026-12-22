@@ -27,8 +27,6 @@ export type ApplySubagentSetup = z.infer<typeof ApplySubagentSetupSchema>
 export const SUBAGENT_LIMITS = {
   /** The owner's default (decision 173): on, up to 4. */
   defaultConcurrent: 4,
-  /** The lead's default: a total per job, then the job pauses and asks. */
-  defaultTotal: 20,
   maxConcurrent: 16,
   maxTotal: 5000,
   /** "Allow N more" at a pause. */
@@ -42,7 +40,8 @@ const Total = z.int().min(1).max(SUBAGENT_LIMITS.maxTotal)
 export const JobSubagentsSchema = z.object({
   enabled: z.boolean(),
   maxConcurrent: Concurrent.nullable(),
-  maxTotal: Total,
+  /** Null: no limit, the default (decision 197). At a total a person set, the job pauses and asks. */
+  maxTotal: Total.nullable(),
   /** Started in this job so far. */
   used: z.int().nonnegative(),
 })
@@ -86,7 +85,8 @@ export const JobSubagentsRequestSchema = z
   .object({
     enabled: z.boolean().optional(),
     maxConcurrent: Concurrent.nullable().optional(),
-    maxTotal: Total.optional(),
+    /** Null takes the limit off. */
+    maxTotal: Total.nullable().optional(),
   })
   .strict()
 export type JobSubagentsRequest = z.infer<typeof JobSubagentsRequestSchema>

@@ -34,6 +34,7 @@ import {
   useBoldPaused,
   useBoldRoutines,
   useBoldTeamRoom,
+  useRemovedChats,
 } from './bold-search-queries.ts'
 import { BoldSearchResults } from './BoldSearchResults.tsx'
 import './bold-search.css'
@@ -66,6 +67,7 @@ export function BoldSearch({
 
   const team = useBoldTeamRoom({ fresh: true })
   const directs = useBoldDirectChats(agents)
+  const removed = useRemovedChats()
   const routines = useBoldRoutines(agents)
   const notes = useBoldNotes(query)
   const messages = useBoldMessageSearch(query, 4)
@@ -81,7 +83,7 @@ export function BoldSearch({
         agents,
         teamJobs: team.data?.jobs ?? [],
         roomName: team.data?.room.name ?? 'Team room',
-        directChats: directs.data ?? [],
+        directChats: [...(directs.data ?? []), ...(removed.data ?? [])],
         notes: notes.data ?? [],
         routines,
         messages: messages.data ?? [],
@@ -95,6 +97,7 @@ export function BoldSearch({
       agents,
       team.data,
       directs.data,
+      removed.data,
       notes.data,
       routines,
       messages.data,
@@ -162,7 +165,7 @@ export function BoldSearch({
       case 'message':
         finish(
           result.chatAgentId
-            ? boldChatLink(result.chatAgentId, result.jobId)
+            ? boldChatLink(result.chatAgentId, result.jobId, result.messageId)
             : boldMessageLink(result.jobId, result.messageId),
         )
         break
@@ -244,7 +247,12 @@ export function BoldSearch({
 
   const agentById = new Map(agents.map((agent) => [agent.id, agent]))
   const failed =
-    team.isError || directs.isError || notes.isError || messages.isError || commands.isError
+    team.isError ||
+    directs.isError ||
+    removed.isError ||
+    notes.isError ||
+    messages.isError ||
+    commands.isError
   const highlightQuery = query
 
   return (

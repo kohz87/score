@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { boldAgentScreenLink } from '../bold-links.ts'
 import { InfoSection } from '../chats/InfoSection.tsx'
 import { useAgentSubagents, useJobSubagentRows } from './subagent-queries.ts'
-import { subagentAtOnceText, subagentCostText } from './subagent-model.ts'
+import { subagentAtOnceText, subagentCostText, subagentUsedText } from './subagent-model.ts'
+import { SubagentTotal } from './SubagentTotal.tsx'
 import './subagents.css'
 
 /**
@@ -39,10 +40,9 @@ export function SubagentsInfo({
         </div>
         <div className="bold-subagents-info-row">
           <span>Used in this job</span>
-          <span>
-            {limits.used} of {limits.maxTotal}
-          </span>
+          <span>{subagentUsedText(limits)}</span>
         </div>
+        {limits.enabled && <SubagentTotal job={job} total={limits.maxTotal} />}
         <div className="bold-subagents-info-row">
           <span>Their cost so far</span>
           <span>{subagentCostText(rows)}</span>

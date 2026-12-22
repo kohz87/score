@@ -1,4 +1,4 @@
-import { chosenSubagentTotalReached } from '../subagents.ts'
+import { subagentTotalReached } from '../subagents.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { EXCHANGE_LIMITS, type ExchangePauseReason } from '@score/contract'
 import { z } from 'zod'
@@ -58,7 +58,7 @@ export function jobLimitFor(sqlite: DatabaseSync, jobId: string): ExchangePauseR
   if (!job) return null
   if (job.turns_max !== null && turnsCounted(sqlite, job, job.turns_max) >= job.turns_max)
     return 'job_limit'
-  if (chosenSubagentTotalReached(sqlite, job.id)) return 'subagent_total'
+  if (subagentTotalReached(sqlite, job.id)) return 'subagent_total'
   // The database keeps the total and when a cost was missing (0121), so a cap costs a long job no more than a short one.
   const cap = sqlite
     .prepare(

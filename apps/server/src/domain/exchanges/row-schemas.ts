@@ -18,6 +18,7 @@ export const JobRowSchema = z.object({
   subagents_enabled: z.int(),
   subagents_max_concurrent: z.int().nullable(),
   subagents_max_total: z.int(),
+  subagents_total_chosen: z.int(),
   subagents_used: z.int(),
   recipe_kind: z.enum(['orchestration', 'workflow']).nullable(),
   recipe_ref: z.string().nullable(),

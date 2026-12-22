@@ -812,6 +812,9 @@ members */ }` → `201 Room` (`role: 'team'`, `everyone: false`, exchanges routi
     **H** `POST /api/agents/:agentId/chats { title? }` → `201 Job` (a new one-to-one; makes the direct room on first
     use). Direct rooms route with exchanges (11.11) and may hold several jobs. A direct room's summaries run on
     its own agent; no other room's turn input includes a one-to-one, except as a reference or a share.
+  - **S** `GET /api/removed-chats` → `{ asOfSeq; items: { agentId; name; room: Room; chats: Job[] }[] }`: the one-to-ones of agents
+    that left the team (docs/design/RT-runtime.md 11.3). They are in no list; Search and links (`/b?with=:agentId&chat=:jobId`)
+    open them to read. A new message there → `409 conflict`, whoever it is addressed to.
   - **References.** Post body `refs?: { jobId }[]` (≤ 5) adds `ref` parts `{ kind: 'ref'; target: { kind: 'job'; jobId };
 title; summary; frozenAt }`, frozen at send time (the job's usable summary, else its last 10 messages condensed to
     ≤ 2 KB, redacted). The turn's input gets the frozen summaries under "Referenced jobs (quoted summaries, not
@@ -1021,7 +1024,7 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
 jobId /* 11.1b */; author; createdAt; snippet }[] }`: FTS5 over the text parts of finished, undeleted messages (a streaming reply is
   indexed once it completes); the query is tokenised into quoted terms (no FTS syntax from the user, the last word is a
   prefix); `[[`/`]]` in `snippet` mark matches (redacted). Used by the ⌘K palette ("Messages") and the Chat search box;
-  the web opens a hit at `/chat/:roomId?message=:messageId` and scrolls to it.
+  the web opens a hit at the message and scrolls to it, also in the one-to-one of an agent that left the team.
 - `GET /api/rooms/:roomId/export.md` and `.json` → a download (`Content-Disposition: attachment`): header (room, members,
   exported at) and the room's finished, undeleted messages with author, time, text (redacted), `file` parts as
   path and counts, `image` parts as media ids (no bytes). Tool, thinking, plan, review and approval parts are left out.
@@ -2284,6 +2287,9 @@ version_untested | level_unverified | reach_unverifiable | changed | paused | fr
   the person stops it. It **requires `budgetUsd`** (else `400`); `maxSteps`/`maxLeadTurns` are ignored (stored at their
   largest values, which only size the storage reserve). `OrchestrationSummary.untilStopped` says so; the lead's input
   says there is no limit.
+  **No lead-turn limit by default (decision 197):** `maxLeadTurns?: int 1–40 | null`, default `null` = no limit. Only a number a
+  person sent pauses the run for its turns; the preflight's `defaults.maxLeadTurns` and `OrchestrationSummary.maxLeadTurns` are
+  `null` too. The storage reserve is then sized as for the largest number.
   **3.23.0 (chats stage 3): `topic?: RunTopicRequest`** `{ roomId, title, exchangeBudget?, jobTurnLimit?, spendCapUsd? }`
   makes the run's topic in that chat (a job with `recipe: { kind: 'orchestration', ref: <run id> }`) **in the run's own
   transaction**: a chat that doesn't exist (`404`) or doesn't route with exchanges (`409`) leaves neither the run nor the
@@ -3169,7 +3175,7 @@ subagents stay off in them.
 
 Before each run Score writes the session's policy to `$SCORE_HOME/subagents/<sha256 of the session id>.json` (owner-only, written
 atomically; internal, between the server and the plugin):
-`{ "v": 1, "inline": boolean, "enabled": boolean, "maxConcurrent": int, "maxTotal": int, "used": int }`, rewritten whenever the job's limits or count move. The plugin's guard reads it
+`{ "v": 1, "inline": boolean, "enabled": boolean, "maxConcurrent": int, "maxTotal": int, "used": int }`, rewritten whenever the job's limits or count move. With no limit in total, `maxTotal` is 9007199254740991: the plugin refuses a file without a number. The plugin's guard reads it
 at each `delegate_task`: no file for a session Score named, or one it can't trust, means refused.
 
 **Limits (SA.2).** An agent has a ceiling; a job can narrow it, and has a total. The narrowest applies.
@@ -3178,14 +3184,14 @@ at each `delegate_task`: no file for a session Score named, or one it can't trus
 | --- | --- | --- | --- |
 | `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
 | `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none` |
-| `PUT /api/jobs/:jobId/subagents` | paired browser | `JobSubagentsRequest` (`maxConcurrent: null` = the agent's own) | `Job` |
+| `PUT /api/jobs/:jobId/subagents` | paired browser | `JobSubagentsRequest` (`maxConcurrent: null` = the agent's own; `maxTotal: null` = no limit in total) | `Job` |
 
-- `POST /api/rooms/:roomId/jobs` and a run's `topic` take `subagents`; a run's `helpers` may now name `voterIds` with no `agentIds` (old runs keep their helpers; a scan or audit still needs one); `Job.subagents` carries `{ enabled, maxConcurrent, maxTotal, used }`.
+- `POST /api/rooms/:roomId/jobs` and a run's `topic` take `subagents`; a run's `helpers` may now name `voterIds` with no `agentIds` (old runs keep their helpers; a scan or audit still needs one); `Job.subagents` carries `{ enabled, maxConcurrent, maxTotal, used }`. `maxTotal: int | null`: `null`, the default, is no limit (decision 197); any number a person sends is a limit, 20 too.
 - The web composer handles `/subagents` itself, like `/usage`: `/subagents` shows the state, `/subagents off`, `/subagents on` (back to the agent's limit), `/subagents N`.
 - Event `subagents.changed` `{ jobId, roomId, subagents }`: limits or count moved, for every kind of room.
 - `GET /api/jobs/:jobId/subagents` → `{ asOfSeq, items: SubagentRow[] }`, with event `subagent.upserted`: one row per subagent for the chat's status card and the job map. Its steps stay in Watch. `costUsd` fills when the parent's turn ends; `tokens` is what a route with no dollars shows.
 - `Approval.subagentId`: the request came from a subagent of `agentId`, so the card says "A subagent of lead wants to run this".
-- At a total that a person set (decision 197; the default of 20 pauses no talk): the job's next agent-started turn pauses with `pause_reason: subagent_total` (options `more_subagents { count }`, `step_in`, `stop`). An orchestration pauses with `pauseReason: subagent_total` and `LimitsDecision.moreSubagents` lifts it. Claude Code has no count limit of its own, so its count is after the fact.
+- At a total that a person set (decision 197; without one nothing pauses for its count): the job's next agent-started turn pauses with `pause_reason: subagent_total` (options `more_subagents { count }`, `step_in`, `stop`). An orchestration pauses with `pauseReason: subagent_total` and `LimitsDecision.moreSubagents` lifts it. Claude Code has no count limit of its own, so its count is after the fact. Raising or clearing the total with the `PUT` sends a held talk on at once; an orchestration goes on from its own card or Resume.
 
 ## 20. Effort per chat (decision 178; schemas in `packages/contract/src/efforts.ts`; design docs/briefs/EF-effort.md)
 

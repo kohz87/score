@@ -95,4 +95,10 @@
     background-color: #ececf1 !important;
     color: #12131a !important;
   }
+  /* "2 need you" is touched by a finger on a phone and tablet: no look makes it lower than 44px. */
+  @media (max-width: 900px) {
+    html[data-look='custom'] .bold-needs-jump[data-protected] {
+      min-height: 44px !important;
+    }
+  }
 }

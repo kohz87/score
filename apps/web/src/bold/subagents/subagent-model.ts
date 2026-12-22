@@ -87,6 +87,10 @@ export function subagentControlLabel(
   return `Subagents: ${limits.maxConcurrent === null ? 'up to ' : ''}${limit}`
 }
 
+/** "3 of 7", or "3, no limit" while no person set a total (decision 197). */
+export const subagentUsedText = (limits: { used: number; maxTotal: number | null }): string =>
+  limits.maxTotal === null ? `${limits.used}, no limit` : `${limits.used} of ${limits.maxTotal}`
+
 export function subagentAtOnceText(
   job: Pick<Job, 'subagents'>,
   agent: Pick<AgentSubagents, 'maxConcurrent'> | undefined,

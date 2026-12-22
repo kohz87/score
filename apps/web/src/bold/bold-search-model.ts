@@ -83,7 +83,8 @@ export type BoldSearchInput = {
   agents: readonly AgentSummary[]
   teamJobs: readonly Job[]
   roomName: string
-  directChats: readonly { agentId: string; chats: readonly Job[] }[]
+  /** `name`: only of an agent that left the team; its chats open read-only. */
+  directChats: readonly { agentId: string; name?: string; chats: readonly Job[] }[]
   notes: readonly BoldSearchNote[]
   routines: readonly BoldSearchRoutine[]
   messages: readonly MessageSearchHit[]
@@ -188,14 +189,14 @@ export function buildBoldSearchGroups(input: BoldSearchInput): BoldSearchGroup[]
       agentId: job.holderAgentId ?? job.activeAgents[0] ?? null,
     }))
 
-  const chats: BoldSearchResult[] = input.directChats.flatMap(({ agentId, chats: list }) =>
+  const chats: BoldSearchResult[] = input.directChats.flatMap(({ agentId, name, chats: list }) =>
     list
       .filter((chat) => matches(query, chat.title, chat.summary))
       .map((chat) => ({
         kind: 'chat' as const,
         id: `chat:${agentId}:${chat.id}`,
         title: chat.title,
-        hint: `with ${agentId}${chat.summary ? ` · ${chat.summary}` : ''}`,
+        hint: `with ${name === undefined ? agentId : `${name}, no longer on the team`}${chat.summary ? ` · ${chat.summary}` : ''}`,
         agentId,
         chatId: chat.id,
       })),

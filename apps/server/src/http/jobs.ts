@@ -1,6 +1,5 @@
 import { JobSubagentsRequestSchema, SubagentRowsResponseSchema } from '@score/contract'
 import { subagentRowsOf } from '../domain/subagent-rows.ts'
-import { changeJobSubagents } from '../domain/subagents.ts'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
@@ -14,6 +13,7 @@ import {
   WorkbenchSchema,
   JobSchema,
   JobsResponseSchema,
+  RemovedChatsResponseSchema,
   RoomPinsResponseSchema,
   ShareToJobRequestSchema,
   TeamRoomResponseSchema,
@@ -44,10 +44,11 @@ import {
   reopenJob,
   restoreJob,
 } from '../domain/exchanges/job-life.ts'
-import { setJobTurnLimit } from '../domain/exchanges/job-limits.ts'
+import { setJobSubagents, setJobTurnLimit } from '../domain/exchanges/job-limits.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { freeRoomName, insertRoom, readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
 import { listPins, pinMessage, shareMessage, unpinMessage } from '../domain/exchanges/sharing.ts'
+import { removedChats, teamIds } from '../domain/removed-chats.ts'
 import { teamRoomId } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
@@ -152,7 +153,9 @@ export function registerJobRoutes(
   app.put('/api/jobs/:jobId/subagents', mutation, async (request) => {
     const { jobId } = JobParams.parse(request.params)
     const change = JobSubagentsRequestSchema.parse(request.body)
-    return jobChange(jobId, (sqlite) => changeJobSubagents(sqlite, jobId, change))
+    // What waited at a total that is raised or taken off goes on at once, as at a turn limit.
+    await decide((sqlite, now) => setJobSubagents(sqlite, jobId, change, now))
+    return JobSchema.parse(db.read((sqlite) => jobFromRow(sqlite, jobRow(sqlite, jobId)!)))
   })
   app.post('/api/jobs/:jobId/close', mutation, async (request) => {
     const { jobId } = JobParams.parse(request.params)
@@ -264,6 +267,12 @@ export function registerJobRoutes(
       return { room: readRoom(sqlite, id, now()), chats }
     })
     return DirectChatsResponseSchema.parse({ asOfSeq: result.asOfSeq, ...result.data })
+  })
+
+  app.get('/api/removed-chats', async () => {
+    const team = teamIds(await port.engines.listAgents())
+    const result = snapshot(db, (sqlite) => removedChats(sqlite, team, now()))
+    return RemovedChatsResponseSchema.parse({ asOfSeq: result.asOfSeq, items: result.data })
   })
 
   app.post('/api/agents/:agentId/chats', mutation, async (request, reply) => {

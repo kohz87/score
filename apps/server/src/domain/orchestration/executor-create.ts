@@ -58,7 +58,7 @@ export const createMethods = {
           'bad_request',
           'A run that goes on until you stop it needs a spend cap.',
         )
-      body = { ...body, maxSteps: ORCH_LIMITS.maxSteps, maxLeadTurns: ORCH_LIMITS.maxLeadTurns }
+      body = { ...body, maxSteps: ORCH_LIMITS.maxSteps, maxLeadTurns: null }
     }
     // 3.14–3.15: the advisor and helpers are checked (served, coding consent) like the agents the lead may assign to.
     const advisor = body.advisorAgentId

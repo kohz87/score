@@ -343,7 +343,7 @@ export const JobCreateRequestSchema = z
     jobTurnLimit: z.int().min(1).max(1000).optional(),
     spendCapUsd: z.number().positive().max(10_000).optional(),
     recipe: JobRecipeSchema.optional(),
-    /** Decision 173; omitted = on, the agent's own limit at once, a total of 20. */
+    /** Decision 173; omitted = on, the agent's own limit at once, no limit on the total. */
     subagents: JobSubagentsRequestSchema.optional(),
   })
   .strict()
@@ -366,6 +366,24 @@ export const DirectChatsResponseSchema = z.object({
   room: RoomSchema.nullable(),
   chats: z.array(JobSchema),
 })
+/**
+ * `GET /api/removed-chats`: the one-to-ones of agents that aren't on the team any more. They are in no list; Search and
+ * links open them, and they can only be read.
+ */
+export const RemovedChatsResponseSchema = z.object({
+  asOfSeq: z.int().nonnegative(),
+  items: z.array(
+    z.object({
+      agentId: AgentIdSchema,
+      name: z.string(),
+      room: RoomSchema,
+      /** Closed ones too, newest activity first. */
+      chats: z.array(JobSchema),
+    }),
+  ),
+})
+export type RemovedChats = z.infer<typeof RemovedChatsResponseSchema>['items'][number]
+
 export const ChatCreateRequestSchema = z
   .object({ title: z.string().trim().min(1).max(200).optional() })
   .strict()

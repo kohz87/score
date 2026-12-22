@@ -87,7 +87,8 @@ export interface JobMapModel {
     agentId: string
     name: string
     turn: number
-    maxTurns: number
+    /** Null: no limit on the lead's turns (decision 197). */
+    maxTurns: number | null
     /** 3.27.0: no turn cap; the layer says "until you stop it" instead of "of N". */
     untilStopped: boolean
     progress: string

@@ -5,6 +5,14 @@
 }
 
 @media (max-width: 900px) {
+  /* "2 need you" is a decision: 44px for a finger, and its row keeps that height with or without it. */
+  [data-ui='bold'] .bold-needs-chip-row {
+    height: 44px;
+  }
+  [data-ui='bold'] .bold-needs-jump {
+    min-height: 44px;
+  }
+
   [data-ui='bold'] .roomcol {
     max-width: none;
   }

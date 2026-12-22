@@ -24,6 +24,8 @@ export const OrchRowSchema = z.object({
   max_steps: z.int(),
   max_lead_turns: z.int(),
   until_stopped: z.int().default(0),
+  /** 0: no limit on the lead's turns; `max_lead_turns` then only sizes the storage reserve (decision 197). */
+  lead_turns_chosen: z.int().default(1),
   max_concurrent_steps: z.int(),
   lead_turn_estimate_usd: z.number(),
   step_estimate_usd: z.number(),
@@ -74,6 +76,11 @@ export const OrchRowSchema = z.object({
   helpers_json: z.string().nullable().optional(),
 })
 export type OrchRow = z.infer<typeof OrchRowSchema>
+
+/** The most turns the lead may take; null: no limit (decision 197, and a run that goes on until stopped). */
+export const leadTurnLimit = (
+  o: Pick<OrchRow, 'until_stopped' | 'lead_turns_chosen' | 'max_lead_turns'>,
+): number | null => (o.until_stopped === 1 || o.lead_turns_chosen !== 1 ? null : o.max_lead_turns)
 
 export const TERMINAL_STATUSES = [
   'succeeded',

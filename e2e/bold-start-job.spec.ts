@@ -105,7 +105,37 @@ for (const size of sizes) {
       const job = (await roomJobs(page, team.id)).find((item) => item.title === title)
       expect(job?.recipe).toEqual({ kind: 'orchestration', ref: run!.id })
       // Decision 197: no turn limit unless the person set one.
-      expect(job).toMatchObject({ jobTurnLimit: null, exchangeBudget: null })
+      expect(job).toMatchObject({
+        jobTurnLimit: null,
+        exchangeBudget: null,
+        subagents: { maxTotal: null },
+      })
+      const summary = await page.request.get(`/api/orchestrations/${run!.id}`)
+      expect(JSON.stringify(await summary.json())).toContain('"maxLeadTurns":null')
+    })
+
+    test('without "Keep going" a job still has no turn limit the person did not set', async ({
+      page,
+    }) => {
+      await pair(page)
+      const team = await makeTeam(page, 'Crew')
+      const title = tag('No limit')
+      const dialog = await openStart(page, 'link', team.id)
+      await dialog.getByRole('checkbox', { name: 'Keep going until I stop it' }).uncheck()
+      const turns = dialog.locator('#start-turns')
+      await expect(turns).toHaveValue('')
+      await expect(turns).toHaveAttribute('placeholder', 'No limit')
+      const { start } = await fillAndAcknowledge(page, title)
+      const sent = page.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith('/api/orchestrations'),
+      )
+      await start.click()
+      const body = (await sent).postDataJSON() as { topic: object }
+      expect(body).toMatchObject({ maxLeadTurns: null })
+      expect(body.topic).not.toHaveProperty('exchangeBudget')
+      await expect(dialog.getByRole('heading', { name: 'Started' })).toBeVisible()
+      const job = (await roomJobs(page, team.id)).find((item) => item.title === title)
+      expect(job).toMatchObject({ exchangeBudget: null, subagents: { maxTotal: null } })
     })
 
     test('None starts a plain job in the team room from the composer + menu', async ({ page }) => {

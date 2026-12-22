@@ -49,7 +49,9 @@ export function useStartJobStartActions(
     if (!model.nowOnce || model.isSavedRecipe) return {}
     return {
       // No turn limit unless the person set one (decision 197).
-      ...(model.isLead && !model.untilStopped ? { exchangeBudget: state.turns } : {}),
+      ...(model.isLead && !model.untilStopped && model.turnsNumber !== null
+        ? { exchangeBudget: model.turnsNumber }
+        : {}),
       ...(model.isPlain && state.turnLimit !== null ? { jobTurnLimit: state.turnLimit } : {}),
       ...(state.cap > 0 ? { spendCapUsd: state.cap } : {}),
     }
@@ -107,7 +109,7 @@ export function useStartJobStartActions(
       ...(state.cap > 0 ? { budgetUsd: state.cap } : {}),
       ...(model.deadlineAt ? { deadlineAt: model.deadlineAt } : {}),
       maxSteps: ORCH_DEFAULTS.maxSteps,
-      maxLeadTurns: state.turns,
+      maxLeadTurns: model.untilStopped ? null : model.turnsNumber,
       ...(model.untilStopped ? { untilStopped: true } : {}),
       maxConcurrentSteps: ORCH_DEFAULTS.maxConcurrentSteps,
       leadTurnEstimateUsd: ORCH_DEFAULTS.leadTurnEstimateUsd,

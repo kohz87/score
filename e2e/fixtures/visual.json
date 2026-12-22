@@ -687,6 +687,7 @@
   },
   "/api/settings/rules": {
     "mode": "smart",
+    "scoreMode": "manual",
     "goAhead": [],
     "askMe": [
       {

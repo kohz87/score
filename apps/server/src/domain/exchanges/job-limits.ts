@@ -1,10 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { ExchangePauseReason, JobSubagentsRequest } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { HttpError } from '../../errors.ts'
 import { heldTurn, jobLimitFor, limitFor, release } from './budget.ts'
 import type { Decided } from './decisions.ts'
 import { stopDecider } from './exchange-stops.ts'
 import { assertJobOpen } from './job-life.ts'
+import { changeJobSubagents } from '../subagents.ts'
 import { exchangeRow, jobEvent, jobRow } from './store.ts'
 
 /**
@@ -32,14 +34,38 @@ export function setJobTurnLimit(
          WHERE job_id = ? AND turns_max IS NOT NULL`,
       )
       .run(now, jobId)
+  const gone = goOn(sqlite, jobId, ['exchange_budget', 'job_limit'], now)
+  return { drafts: [...gone.drafts, ...jobEvent(sqlite, jobId)], running: gone.running }
+}
+
+/** Changes a job's subagent limits; a talk that had paused at the total goes on at once when it is raised or taken off. */
+export function setJobSubagents(
+  sqlite: DatabaseSync,
+  jobId: string,
+  change: JobSubagentsRequest,
+  now: string,
+): Decided {
+  const drafts = changeJobSubagents(sqlite, jobId, change)
+  const gone = goOn(sqlite, jobId, ['subagent_total'], now)
+  const job = gone.drafts.length > 0 ? jobEvent(sqlite, jobId) : []
+  return { drafts: [...drafts, ...gone.drafts, ...job], running: gone.running }
+}
+
+/** Sends on what waited at one of these limits and no longer reaches it. */
+function goOn(
+  sqlite: DatabaseSync,
+  jobId: string,
+  reasons: ExchangePauseReason[],
+  now: string,
+): Decided {
   const drafts: DomainEventDraft[] = []
   const running: Decided['running'] = []
   const paused = sqlite
     .prepare(
       `SELECT id FROM exchanges WHERE job_id = ? AND state = 'paused_budget'
-         AND pause_reason IN ('exchange_budget', 'job_limit') ORDER BY created_at, id`,
+         AND pause_reason IN (SELECT value FROM json_each(?)) ORDER BY created_at, id`,
     )
-    .all(jobId) as { id: string }[]
+    .all(jobId, JSON.stringify(reasons)) as { id: string }[]
   for (const { id } of paused) {
     const exchange = exchangeRow(sqlite, id)!
     const held = heldTurn(sqlite, id)
@@ -51,5 +77,5 @@ export function setJobTurnLimit(
     running.push(...stopDecider(sqlite, exchange, now))
     drafts.push(...release(sqlite, id, now, { check: true }))
   }
-  return { drafts: [...drafts, ...jobEvent(sqlite, jobId)], running }
+  return { drafts, running }
 }

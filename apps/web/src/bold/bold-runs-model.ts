@@ -101,7 +101,7 @@ export function orchestrationThread(run: OrchestrationDetail): ThreadStep[] {
       agentId: run.leadAgentId,
       title: run.untilStopped
         ? `Lead plans (turn ${run.leadTurnsUsed}, until you stop it)`
-        : `Lead plans (turn ${run.leadTurnsUsed} of ${run.maxLeadTurns})`,
+        : `Lead plans (turn ${run.leadTurnsUsed}${run.maxLeadTurns === null ? '' : ` of ${run.maxLeadTurns}`})`,
       visual: run.leadTurnsUsed > 0 ? 'succeeded' : 'queued',
       reply:
         run.plan.length > 0

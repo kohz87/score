@@ -68,7 +68,7 @@ function OrchestrationDetails({ detail }: { detail: OrchestrationDetail }) {
           <span className="bold-run-tile-sub">
             {detail.untilStopped
               ? `Steps ${detail.steps.total} · lead turns ${detail.leadTurnsUsed} · until you stop it`
-              : `Steps ${detail.steps.total} of ${detail.maxSteps} · lead turns ${detail.leadTurnsUsed} of ${detail.maxLeadTurns}`}
+              : `Steps ${detail.steps.total} of ${detail.maxSteps} · lead turns ${detail.leadTurnsUsed}${detail.maxLeadTurns === null ? ' (no limit)' : ` of ${detail.maxLeadTurns}`}`}
             {coding ? ` · coding steps up to ${coding.codingSteps}` : ''}
           </span>
         </Tile>

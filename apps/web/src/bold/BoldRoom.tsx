@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import { useStream, useStreamQuery } from '../data/query-client.ts'
 import { useMediaQuery } from '../data/use-media.ts'
+import { onTeam } from './bold-agents.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import type { BoldSheetState } from './bold-ui.ts'
 import { BoldRoomChatColumn } from './BoldRoomChatColumn.tsx'
@@ -53,7 +54,9 @@ export function BoldRoom() {
   const [cover, setCover] = useState<HTMLElement | null>(null)
 
   const directId = params.get('with')
-  const directAgent = directId ? agents.find((item) => item.id === directId) : undefined
+  const directAgent = directId
+    ? agents.find((item) => item.id === directId && onTeam(item))
+    : undefined
   const directMode = directId !== null
   const chatId = params.get('chat')
   const viewerOpen = isViewerWork(workRequest)
@@ -247,6 +250,7 @@ export function BoldRoom() {
       <NeedsCover element={((sheet && sheetOpen) || panel.full) && !viewerOpen ? cover : null}>
         <BoldRoomChatColumn
           directMode={directMode}
+          directId={directId}
           directAgent={directAgent}
           agents={agents}
           agentsPending={agentsState.status === 'pending'}

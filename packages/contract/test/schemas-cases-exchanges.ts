@@ -40,6 +40,7 @@ export const exchangeCases = [
     { asOfSeq: 1, jobs: [job] },
   ],
   ['DirectChatsResponseSchema', { asOfSeq: 1, room: null, chats: [] }, { asOfSeq: 1, chats: [] }],
+  ['RemovedChatsResponseSchema', { asOfSeq: 1, items: [] }, { asOfSeq: 1, items: [{}] }],
   ['ChatCreateRequestSchema', { title: 'Websockets or SSE' }, { title: '' }],
   ['ShareToJobRequestSchema', { jobId: 'job_1' }, { jobId: '' }],
   [

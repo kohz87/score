@@ -12,8 +12,9 @@ const JobLimitsSchema = z.object({
   room_id: z.string(),
   subagents_enabled: z.int(),
   subagents_max_concurrent: z.int().nullable(),
+  /** Counts only when `subagents_total_chosen` is 1: the column can't hold NULL. */
   subagents_max_total: z.int(),
-  /** 1: a person set the total. The default is no limit anyone chose (decision 197). */
+  /** 1: a person set the total. 0: no limit (decision 197). */
   subagents_total_chosen: z.int(),
   subagents_used: z.int(),
 })
@@ -29,10 +30,16 @@ const jobLimits = (sqlite: DatabaseSync, jobId: string) => {
   return row === undefined ? null : JobLimitsSchema.parse(row)
 }
 
+/** The total a person set; null: no limit. The one reading of the two columns. */
+export const chosenTotal = (row: {
+  subagents_max_total: number
+  subagents_total_chosen: number
+}): number | null => (row.subagents_total_chosen === 1 ? row.subagents_max_total : null)
+
 const asView = (row: z.infer<typeof JobLimitsSchema>): JobSubagents => ({
   enabled: row.subagents_enabled === 1,
   maxConcurrent: row.subagents_max_concurrent,
-  maxTotal: row.subagents_max_total,
+  maxTotal: chosenTotal(row),
   used: row.subagents_used,
 })
 
@@ -60,13 +67,13 @@ export function changeJobSubagents(
       change.enabled === undefined ? row.subagents_enabled : change.enabled ? 1 : 0,
       change.maxConcurrent === undefined ? row.subagents_max_concurrent : change.maxConcurrent,
       change.maxTotal ?? row.subagents_max_total,
-      change.maxTotal === undefined ? row.subagents_total_chosen : 1,
+      change.maxTotal === undefined ? row.subagents_total_chosen : Number(change.maxTotal !== null),
       jobId,
     )
   return subagentsEvent(sqlite, jobId)
 }
 
-/** "Allow N more": N from where the job stands now, so a total passed by a few doesn't swallow them. */
+/** "Allow N more": N from where the job stands now, so a total passed by a few doesn't swallow them. No limit stays none. */
 export function allowMoreSubagents(
   sqlite: DatabaseSync,
   jobId: string,
@@ -74,23 +81,20 @@ export function allowMoreSubagents(
 ): DomainEventDraft[] {
   sqlite
     .prepare(
-      `UPDATE jobs SET subagents_max_total = MIN(?, MAX(subagents_used, subagents_max_total) + ?) WHERE id = ?`,
+      `UPDATE jobs SET subagents_max_total = MIN(?, MAX(subagents_used, subagents_max_total) + ?)
+       WHERE id = ? AND subagents_total_chosen = 1`,
     )
     .run(SUBAGENT_LIMITS.maxTotal, count, jobId)
   return subagentsEvent(sqlite, jobId)
 }
 
+/** Whether a talk or a run pauses here: only at a total a person set (decision 197). */
 export function subagentTotalReached(sqlite: DatabaseSync, jobId: string): boolean {
   const row = jobLimits(sqlite, jobId)
   // Off means nothing more can start, so there's nothing to ask about.
-  return (
-    row !== null && row.subagents_enabled === 1 && row.subagents_used >= row.subagents_max_total
-  )
+  const total = row === null ? null : chosenTotal(row)
+  return total !== null && row!.subagents_enabled === 1 && row!.subagents_used >= total
 }
-
-/** Whether a talk pauses here: at the default total no more subagents start, but the agents talk on (decision 197). */
-export const chosenSubagentTotalReached = (sqlite: DatabaseSync, jobId: string): boolean =>
-  jobLimits(sqlite, jobId)?.subagents_total_chosen === 1 && subagentTotalReached(sqlite, jobId)
 
 export function addSubagentUse(sqlite: DatabaseSync, jobId: string): DomainEventDraft[] {
   sqlite.prepare('UPDATE jobs SET subagents_used = subagents_used + 1 WHERE id = ?').run(jobId)
@@ -185,18 +189,18 @@ export function setCeiling(
     .run(profile, next.enabled ? 1 : 0, next.maxConcurrent)
 }
 
-/** The narrowest of the agent's ceiling and the job's limits. With no job, the agent's ceiling and the default total. */
+/** The narrowest of the agent's ceiling and the job's limits. With no job, the agent's ceiling alone. */
 export function effectiveLimits(
   sqlite: DatabaseSync,
   profile: string,
   jobId: string | null,
-): { enabled: boolean; maxConcurrent: number; maxTotal: number; used: number } {
+): { enabled: boolean; maxConcurrent: number; maxTotal: number | null; used: number } {
   const ceiling = ceilingOf(sqlite, profile)
   const job = jobId ? jobLimits(sqlite, jobId) : null
   return {
     enabled: ceiling.enabled && (job === null || job.subagents_enabled === 1),
     maxConcurrent: Math.min(ceiling.maxConcurrent, job?.subagents_max_concurrent ?? Infinity),
-    maxTotal: job?.subagents_max_total ?? SUBAGENT_LIMITS.defaultTotal,
+    maxTotal: job ? chosenTotal(job) : null,
     used: job?.subagents_used ?? 0,
   }
 }
@@ -213,8 +217,8 @@ export const subagentDriverOptions = (
 export function subagentRule(sqlite: DatabaseSync, agentId: string, jobId: string | null): string {
   const limits = effectiveLimits(sqlite, agentId, jobId)
   if (!limits.enabled) return 'Subagents are off in this job: do the work yourself.'
-  const left = Math.max(0, limits.maxTotal - limits.used)
+  const left = limits.maxTotal === null ? null : Math.max(0, limits.maxTotal - limits.used)
   if (left === 0)
     return `This job has used all ${limits.maxTotal} of its subagents: do the work yourself.`
-  return `You may use subagents: up to ${limits.maxConcurrent} at once, ${left} more in this job. They report to you, not to the chat.`
+  return `You may use subagents: up to ${limits.maxConcurrent} at once${left === null ? '' : `, ${left} more in this job`}. They report to you, not to the chat.`
 }

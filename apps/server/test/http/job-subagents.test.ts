@@ -57,7 +57,7 @@ afterEach(async () => {
 })
 
 test('a job’s subagent list has the contract’s shape, and an unknown job is not found', async () => {
-  expect(job.subagents).toEqual({ enabled: true, maxConcurrent: null, maxTotal: 20, used: 0 })
+  expect(job.subagents).toEqual({ enabled: true, maxConcurrent: null, maxTotal: null, used: 0 })
   const rows = await app.inject({ method: 'GET', url: `/api/jobs/${job.id}/subagents`, headers })
   expect(rows.statusCode).toBe(200)
   expect(SubagentRowsResponseSchema.parse(rows.json()).items).toEqual([])
@@ -74,6 +74,23 @@ test('the command’s route changes the job and answers with it', async () => {
   })
   expect(response.statusCode).toBe(200)
   expect(JobSchema.parse(response.json()).subagents).toMatchObject({ maxConcurrent: 2 })
+})
+
+test('a person sets a total, 20 too, and takes it off again', async () => {
+  for (const [body, maxTotal] of [
+    [{ maxTotal: 20 }, 20],
+    [{ maxConcurrent: 2 }, 20],
+    [{ maxTotal: null }, null],
+  ] as const) {
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/jobs/${job.id}/subagents`,
+      headers,
+      payload: body,
+    })
+    expect(response.statusCode).toBe(200)
+    expect(JobSchema.parse(response.json()).subagents).toMatchObject({ maxTotal })
+  }
 })
 
 test('an agent’s ceiling says what Score can control for its program', async () => {

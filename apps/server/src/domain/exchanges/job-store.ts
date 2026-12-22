@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { SUBAGENT_LIMITS, type Job, type JobCreateRequest } from '@score/contract'
+import type { Job, JobCreateRequest } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { HttpError } from '../../errors.ts'
 import { jobEvent } from './job-view.ts'
@@ -57,7 +57,7 @@ export function createJob(
   if (room.routing !== 'exchanges' && room.role !== 'direct')
     throw new HttpError(409, 'conflict', 'Only rooms that route with exchanges hold several jobs.')
   if (!rule.allowBusy) assertNoActiveJob(sqlite, roomId)
-  const total = options.subagents?.maxTotal ?? SUBAGENT_LIMITS.defaultTotal
+  const total = options.subagents?.maxTotal ?? null
   const id = `job_${randomBytes(12).toString('hex')}`
   sqlite
     .prepare(
@@ -77,9 +77,9 @@ export function createJob(
       options.recipe?.ref ?? null,
       options.subagents?.enabled === false ? 0 : 1,
       options.subagents?.maxConcurrent ?? null,
-      total,
-      // The form always sends its total: the default there is nobody's choice either.
-      total === SUBAGENT_LIMITS.defaultTotal ? 0 : 1,
+      // The column can't hold NULL; without a choice nothing reads its number.
+      total ?? 20,
+      Number(total !== null),
       now,
       now,
     )

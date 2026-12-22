@@ -9,6 +9,7 @@ import {
   sessionIsInline,
   subagentPolicyPath,
   writeSubagentPolicy,
+  subagentPolicyFor,
 } from '../../../src/hermes/live/subagent-policy.ts'
 import {
   applySubagentSetup,
@@ -241,5 +242,8 @@ test('the policy file is owner-only, whole, and named as the plugin expects', ()
     used: 0,
   })
   expect(statSync(path).mode & 0o777).toBe(0o600)
+  // No limit is still a number: a plugin of any version refuses a file without one.
+  const free = subagentPolicyFor(db.sqlite, 'lead', null, true)
+  expect(free).toMatchObject({ maxTotal: Number.MAX_SAFE_INTEGER, used: 0 })
   expect(statSync(join(dir, 'subagents')).mode & 0o777).toBe(0o700)
 })

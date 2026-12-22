@@ -86,6 +86,7 @@ export function JobMapView({ run, events, agents, stop, now, subagents }: JobMap
   const pick = (layer: LayerId) => setSelected((current) => (current === layer ? null : layer))
   const agentOf = (id: string) => agents.find((agent) => agent.id === id)
   const { lead, advisor } = model
+  const ofTurns = lead.maxTurns === null ? '' : ` of ${lead.maxTurns}`
   const leadAgent = agentOf(lead.agentId)
   const subLayer = subagents
     ? buildSubagentLayer(subagents.job, subagents.rows, subagents.ceiling, lead.name)
@@ -149,7 +150,7 @@ export function JobMapView({ run, events, agents, stop, now, subagents }: JobMap
           onPick={pick}
           tone="lead"
           pulse={lead.working && !still}
-          label={`Lead layer: ${lead.name}, turn ${lead.turn}${lead.untilStopped ? ', until you stop it' : ` of ${lead.maxTurns}`}, ${lead.working ? 'working' : lead.doing}`}
+          label={`Lead layer: ${lead.name}, turn ${lead.turn}${lead.untilStopped ? ', until you stop it' : ofTurns}, ${lead.working ? 'working' : lead.doing}`}
           className="jobmap-lead"
         >
           <span className="jobmap-kicker">
@@ -158,7 +159,7 @@ export function JobMapView({ run, events, agents, stop, now, subagents }: JobMap
           </span>
           <strong>
             Turn {lead.turn}
-            {lead.untilStopped ? ' · until you stop it' : ` of ${lead.maxTurns}`} · {lead.doing}
+            {lead.untilStopped ? ' · until you stop it' : ofTurns} · {lead.doing}
           </strong>
           <span className="jobmap-sub">{lead.progress}</span>
           {phone && advisor && (

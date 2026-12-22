@@ -82,3 +82,25 @@ test('no lead-turn cap: used-up turns don’t pause the run', async () => {
   expect(h.orch.summary(id).pauseReason ?? null).toBeNull()
   expect(log[1]!.map((r) => r.code ?? r.status)).toEqual(['ok'])
 })
+
+// NEW-3 (decision 197): the lead's turns end a run only when a person set a number. No spend cap is needed for that.
+test('a run without a turn limit goes on past any stored number, and says so to its lead', async () => {
+  const { lead } = recording({
+    1: async (t) => {
+      await t.call('orch.assign', { agent: 'builder', instruction: 'only step' })
+    },
+    2: async (t) => {
+      await t.call('orch.finish', { outcome: 'success', summary: 'done' })
+    },
+  })
+  h = await harness({ lead: { script: lead } })
+  const id = await h.create({ maxLeadTurns: null })
+  expect(h.orch.summary(id)).toMatchObject({ maxLeadTurns: null, untilStopped: false })
+  h.db.sqlite.prepare('UPDATE orchestrations SET max_lead_turns = 1 WHERE id = ?').run(id)
+  await h.until(() => status(id) !== 'running')
+  expect(['finishing', 'succeeded']).toContain(status(id))
+  const inputs = h
+    .rows<{ input: string | null }>('SELECT input FROM orc_attempts WHERE kind = ?', 'lead')
+    .map((row) => row.input ?? '')
+  for (const input of inputs.filter(Boolean)) expect(input).not.toContain('of at most')
+})
