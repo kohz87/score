@@ -4,7 +4,7 @@ import { RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
 
 // RT.U1-1: grouping keeps every item once, in group order, for any subset of the items.
 const itemArb: fc.Arbitrary<RailItem> = fc.record({
-  view: fc.constantFrom('room', 'agents', 'knowledge', 'tasks', 'screens', 'settings'),
+  view: fc.constantFrom('room', 'agents', 'knowledge', 'tasks', 'workflows', 'screens', 'settings'),
   label: fc.string({ maxLength: 12 }),
   to: fc.string({ maxLength: 12 }),
   group: fc.constantFrom(1, 2, 3, 4),
@@ -43,10 +43,10 @@ test('railGroups keeps the input order inside a group, for arbitrary items', () 
   )
 })
 
-test('the shipped rail has the six destinations in four groups, and only the phone items are flagged', () => {
+test('the shipped rail has the seven destinations in four groups, and only the phone items are flagged', () => {
   const groups = railGroups(RAIL_ITEMS)
   expect(groups.map((group) => group.map((item) => item.label))).toEqual([
-    ['Chats', 'Tasks'],
+    ['Chats', 'Tasks', 'Workflows'],
     ['Knowledge'],
     ['Screens', 'Agents'],
     ['Settings'],

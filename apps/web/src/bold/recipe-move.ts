@@ -164,13 +164,13 @@ export function planRecipeMove(draft: Draft, nodeId: string, direction: -1 | 1):
   const from = order.findIndex((node) => node.id === nodeId)
   const to = from + direction
   const unchanged = { draft, order, changed: false }
-  if (from === -1) return { ...unchanged, reason: 'That step is not in this recipe.' }
+  if (from === -1) return { ...unchanged, reason: 'That step is not in this workflow.' }
   if (to < 0) return { ...unchanged, reason: 'It is already the first step.' }
   if (to >= order.length) return { ...unchanged, reason: 'It is already the last step.' }
   if (!analysis.listable)
     return {
       ...unchanged,
-      reason: 'Only a recipe the step list can show can be reordered.',
+      reason: 'Only a workflow the step list can show can be reordered.',
     }
   const nextOrder = [...order]
   ;[nextOrder[from], nextOrder[to]] = [nextOrder[to]!, nextOrder[from]!]
@@ -196,12 +196,12 @@ export function planRecipeMove(draft: Draft, nodeId: string, direction: -1 | 1):
   if (!after.listable)
     return {
       ...unchanged,
-      reason: 'This move would turn the recipe into one only the graph editor can show.',
+      reason: 'This move would turn the workflow into one only the graph editor can show.',
     }
   if (clientAnswer(draft, order) !== clientAnswer(candidate, after.order))
     return {
       ...unchanged,
-      reason: 'This move would leave the recipe with different steps to fix.',
+      reason: 'This move would leave the workflow with different steps to fix.',
     }
   if (
     edgeIds(candidate) !== edgeIds(draft) ||

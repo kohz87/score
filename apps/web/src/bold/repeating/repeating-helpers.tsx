@@ -7,7 +7,7 @@ import { createStreamQueryRegistry } from '../../data/resync.ts'
 import { createStreamClient } from '../../data/stream.ts'
 import { BoldRepeatingPage } from './BoldRepeating.tsx'
 
-// Shared state, fixtures, fetch stub and mount for the Tasks › Repeating suites. Mocked responses only (decision 183).
+// Shared state, fixtures, fetch stub and mount for the Workflows › Scheduled suites. Mocked responses only (decision 183).
 
 class Source extends EventTarget {
   close() {}
@@ -237,7 +237,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-export function mount(entry = '/b/tasks/repeating', extra: RouteObject[] = []) {
+export function mount(entry = '/b/workflows/scheduled', extra: RouteObject[] = []) {
   const queryClient = createQueryClient()
   const client = createStreamClient({ EventSourceImpl: Source })
   const queries = createStreamQueryRegistry(queryClient, client)
@@ -248,7 +248,7 @@ export function mount(entry = '/b/tasks/repeating', extra: RouteObject[] = []) {
   })
   const router = createMemoryRouter(
     [
-      { path: '/b/tasks/repeating', Component: BoldRepeatingPage },
+      { path: '/b/workflows/scheduled', Component: BoldRepeatingPage },
       ...extra,
       { path: '*', element: <p>elsewhere</p> },
     ],

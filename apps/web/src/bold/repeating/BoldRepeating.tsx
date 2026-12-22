@@ -10,7 +10,7 @@ import { Sheet } from '../BoldTasksSheet.tsx'
 import { isCodingAgent } from '../models/model-model.ts'
 import { RepeatingCards, RepeatingTable } from './RepeatingList.tsx'
 import { RepeatingPanel } from './RepeatingPanel.tsx'
-import { TasksHeader } from '../tasks-tabs/TasksHeader.tsx'
+import { WorkflowsHeader } from '../workflows/WorkflowsHeader.tsx'
 import {
   RECIPES_FILTER,
   agentCounts,
@@ -23,13 +23,13 @@ import {
 import { useRecipeSchedules, useRepeatingActions, useRepeatingJobs } from './repeating-queries.ts'
 import './bold-repeating.css'
 
-// Tasks › Repeating (TR.2, decision 183): one list of every repeating job, an agent's Hermes cron job or a recipe's
-// schedule. Mock-ups: docs/design/bold/mockups/28-tasks-main, 28-tasks-edit, 28-tasks-phone (.dc.html).
+// Workflows › Scheduled (TR.2, decisions 183 and 190): one list of every schedule, an agent's Hermes cron job or a
+// workflow's. Mock-ups: docs/design/bold/mockups/28-tasks-main, 28-tasks-edit, 28-tasks-phone (.dc.html).
 
 const PHONE = '(max-width: 600px)'
 const WIDE = '(min-width: 1280px)'
 
-/** `null` is the "New repeating job" panel; a row is the job being edited. */
+/** `null` is the "New schedule" panel; a row is the job being edited. */
 type Open = { job: NonNullable<Row['job']> | null } | null
 
 export function BoldRepeatingPage() {
@@ -82,7 +82,7 @@ export function BoldRepeatingPage() {
         ...(agent ? { agent } : {}),
       }
     }),
-    ...(recipeCount > 0 ? [{ id: RECIPES_FILTER, label: `Recipes · ${recipeCount}` }] : []),
+    ...(recipeCount > 0 ? [{ id: RECIPES_FILTER, label: `Workflows · ${recipeCount}` }] : []),
   ]
   const unreadable = jobs.data?.unreadable ?? []
   const loading = (jobs.isPending || schedules.isPending) && rows.length === 0
@@ -100,7 +100,15 @@ export function BoldRepeatingPage() {
       () => setNotice(`Couldn’t start ${row.title}. Try again.`),
     )
   }
-  const busy = actions.run.isPending || actions.runRecipe.isPending
+  const busy = actions.run.isPending || actions.runRecipe.isPending || actions.patch.isPending
+  // Only an agent's job pauses and resumes in one step; a workflow's resume goes through its Repeats editor (decision 183).
+  const toggle = (row: Row) => {
+    setNotice(null)
+    actions.patch.mutateAsync({ id: row.id, body: { enabled: !row.enabled } }).then(
+      () => setNotice(`${row.title} is ${row.enabled ? 'paused' : 'on'}.`),
+      () => setNotice(`Couldn’t change ${row.title}. Try again.`),
+    )
+  }
   const preferred = [wanted, active].find((id) => id && hermes.some((a) => a.id === id))
   const firstAgentId = preferred ?? hermes[0]?.id ?? ''
   const close = () => {
@@ -109,11 +117,12 @@ export function BoldRepeatingPage() {
   }
   // The link's panel opens once the agents are known, so the form starts with the right one.
   const opened: Open = open ?? (wantsNew && hermes.length > 0 ? { job: null } : null)
-  const label = opened?.job ? `Edit ${opened.job.title}` : 'New repeating job'
+  const label = opened?.job ? `Edit ${opened.job.title}` : 'New schedule'
   const panel = opened && (
     <RepeatingPanel
       key={opened.job?.id ?? 'new'}
       job={opened.job}
+      liveJobs={jobs.data?.items}
       agents={hermes}
       rooms={rooms}
       directs={directs}
@@ -128,6 +137,7 @@ export function BoldRepeatingPage() {
     now,
     busy,
     onRun: run,
+    onToggle: toggle,
     onEdit: (row: Row) => {
       setWantsNew(false)
       setOpen({ job: row.job })
@@ -135,70 +145,73 @@ export function BoldRepeatingPage() {
   }
 
   return (
-    <div className="bold-page bold-tb bold-rj" data-ui-page="tasks">
-      <TasksHeader
-        action={
+    <div className="bold-page bold-rj bold-wfp-page" data-ui-page="workflows">
+      <WorkflowsHeader />
+      <div className="bold-wfp-view bold-wfp-stack">
+        <div className="bold-wfp-lede-row">
+          <p>
+            Work that runs on a schedule, across the team. Assign it to an agent, or to a workflow
+            when several agents take part.
+          </p>
           <button
             type="button"
             className="bold-rj-new"
-            aria-label="New repeating job"
+            aria-label="New schedule"
             disabled={hermes.length === 0}
             onClick={() => {
               setWantsNew(false)
               setOpen({ job: null })
             }}
           >
-            {phone ? '+' : '+ New repeating job'}
+            {phone ? '+' : '+ New schedule'}
           </button>
-        }
-      >
-        Work that runs on a schedule, across the team. Assign it to an agent, or to a recipe (Tasks
-        › Recipes) when several agents take part.
-      </TasksHeader>
-      {loading && <p role="status">Reading repeating jobs…</p>}
-      {failed && <p role="alert">Couldn’t read the repeating jobs. Try again in a moment.</p>}
-      {unreadable.length > 0 && (
-        <p role="alert" className="bold-rj-unreadable">
-          Couldn’t read the jobs of{' '}
-          {unreadable
-            .map((id) => {
-              const agent = byId(id)
-              return agent ? agentDisplayName(agent) : id
-            })
-            .join(', ')}
-          . They are missing from this list.
-        </p>
-      )}
-      {schedules.isError && <p role="alert">Couldn’t read the recipe schedules.</p>}
-      {notice && <p role="status">{notice}</p>}
-      {!loading && !failed && rows.length === 0 && (
-        <p className="bold-tb-none">No repeating jobs yet. Add one, and it runs on its schedule.</p>
-      )}
-      {rows.length > 0 && (
-        <Chips label="Assigned to" options={options} value={active} onPick={setFilter} />
-      )}
-      <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>
-        <div className="bold-rj-main">
-          {rows.length > 0 && (phone ? <RepeatingCards {...list} /> : <RepeatingTable {...list} />)}
         </div>
-        {opened && wide && (
-          <aside className="bold-rj-aside" aria-label={label}>
+        {loading && <p role="status">Reading schedules…</p>}
+        {failed && <p role="alert">Couldn’t read the schedules. Try again in a moment.</p>}
+        {unreadable.length > 0 && (
+          <p role="alert" className="bold-rj-unreadable">
+            Couldn’t read the jobs of{' '}
+            {unreadable
+              .map((id) => {
+                const agent = byId(id)
+                return agent ? agentDisplayName(agent) : id
+              })
+              .join(', ')}
+            . They are missing from this list.
+          </p>
+        )}
+        {schedules.isError && <p role="alert">Couldn’t read the workflow schedules.</p>}
+        {notice && <p role="status">{notice}</p>}
+        {!loading && !failed && rows.length === 0 && (
+          <p className="bold-tb-none">No schedules yet. Add one, and it runs on its schedule.</p>
+        )}
+        {rows.length > 0 && (
+          <Chips label="Assigned to" options={options} value={active} onPick={setFilter} />
+        )}
+        <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>
+          <div className="bold-rj-main">
+            {rows.length > 0 &&
+              (phone ? <RepeatingCards {...list} /> : <RepeatingTable {...list} />)}
+          </div>
+          {opened && wide && (
+            <aside className="bold-rj-aside" aria-label={label}>
+              {panel}
+            </aside>
+          )}
+        </div>
+        {rows.length > 0 && (
+          <p className="bold-rj-footnote">
+            An agent’s job runs in Hermes even when Score is closed. A workflow’s runs are started
+            by Score, so Score has to be running at that time; a run it missed shows here as missed,
+            with Run now.
+          </p>
+        )}
+        {opened && !wide && (
+          <Sheet side={!phone} onClose={close} label={label} className="bold-rj-sheet">
             {panel}
-          </aside>
+          </Sheet>
         )}
       </div>
-      {rows.length > 0 && (
-        <p className="bold-rj-footnote">
-          An agent’s job runs in Hermes even when Score is closed. A recipe’s runs are started by
-          Score, so Score has to be running at that time; a run it missed shows here as missed, with
-          Run now.
-        </p>
-      )}
-      {opened && !wide && (
-        <Sheet side={!phone} onClose={close} label={label} className="bold-rj-sheet">
-          {panel}
-        </Sheet>
-      )}
     </div>
   )
 }

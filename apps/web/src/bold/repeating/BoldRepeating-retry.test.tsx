@@ -7,8 +7,8 @@ import { job, mount, repeating as state, sent } from './repeating-helpers.tsx'
 test('a create retried after a network error sends the same key; the next create gets a new one', async () => {
   state.drop.add('POST /api/agents/builder/routines')
   mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'New repeating job' }))
-  const panel = await screen.findByRole('complementary', { name: 'New repeating job' })
+  fireEvent.click(await screen.findByRole('button', { name: 'New schedule' }))
+  const panel = await screen.findByRole('complementary', { name: 'New schedule' })
   fireEvent.change(within(panel).getByLabelText('Title'), { target: { value: 'Check deps' } })
   fireEvent.change(within(panel).getByLabelText('What it does'), { target: { value: 'Look' } })
   fireEvent.click(within(panel).getByRole('radio', { name: 'Nowhere, just the run' }))

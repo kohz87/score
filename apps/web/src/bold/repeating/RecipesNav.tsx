@@ -45,13 +45,13 @@ export function RecipesNav({ selected }: { selected: string | undefined }) {
   const schedules = useRecipeSchedules().data
   const live = (workflows.data?.items ?? []).filter((recipe) => !recipe.archivedAt)
   return (
-    <nav className="bold-rn" aria-label="Recipes">
+    <nav className="bold-rn" aria-label="Workflows">
       <button
         type="button"
         className="bold-rn-new"
         onClick={() => void navigate(boldRecipesLink('new'))}
       >
-        + New recipe
+        + New workflow
       </button>
       <ul>
         {live.map((recipe) => {

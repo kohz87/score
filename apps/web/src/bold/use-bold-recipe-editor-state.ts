@@ -113,7 +113,7 @@ export function useBoldRecipeEditorState(
     analysis.rows.find((row) => row.node.id === selectedNodeId) ?? analysis.rows[0] ?? null
   const versions = detail?.versions ?? []
   const badge = checkFailed
-    ? "Couldn't check this recipe"
+    ? "Couldn't check this workflow"
     : problems.length > 0
       ? `${problems.length} problem${problems.length === 1 ? '' : 's'} to fix`
       : checking
@@ -143,9 +143,9 @@ export function useBoldRecipeEditorState(
   )
   const previewBlocked =
     shape.length > 0 || problems.length > 0
-      ? 'Fix the problems first: a preview needs a recipe without errors.'
+      ? 'Fix the problems first: a preview needs a workflow without errors.'
       : checking
-        ? 'Score is still checking the recipe.'
+        ? 'Score is still checking the workflow.'
         : null
 
   // Leaving with unsaved work asks first (the list, the top bar, a link).

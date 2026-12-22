@@ -178,11 +178,11 @@ export function StartJobActions({ view }: { view: StartJobView }) {
                 view.touch()
               }}
             />
-            Save as a recipe
+            Save as a workflow
           </label>
           {view.saveRecipe && view.savedRecipes.some((item) => item.name === view.saveName) && (
             <span className="small muted" role="status">
-              A recipe called “{view.saveName}” already exists; saving adds another.
+              A workflow called “{view.saveName}” already exists; saving adds another.
             </span>
           )}
         </div>
@@ -259,7 +259,7 @@ export function StartJobResult({
         ? 'The lead is planning it in an orchestration.'
         : 'It is waiting in the team room for you.'
       : result.kind === 'workflow'
-        ? 'The recipe is running in its own room.'
+        ? 'The workflow is running in its own room.'
         : `It repeats ${result.schedule.toLowerCase()}.`
   return (
     <div className="start-result">

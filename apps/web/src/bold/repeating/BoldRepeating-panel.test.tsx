@@ -22,8 +22,8 @@ const writes = () => state.requests.filter((item) => item.method !== 'GET')
 test('a new job: agent chips (Hermes agents only), fields, and one create with a key and the browser zone', async () => {
   seed()
   mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'New repeating job' }))
-  const panel = await screen.findByRole('complementary', { name: 'New repeating job' })
+  fireEvent.click(await screen.findByRole('button', { name: 'New schedule' }))
+  const panel = await screen.findByRole('complementary', { name: 'New schedule' })
   const who = within(panel).getByRole('radiogroup', { name: 'Assigned to' })
   expect(within(who).queryByRole('radio', { name: 'coder' })).toBeNull()
   expect(within(who).getByRole('radio', { name: 'builder' }).getAttribute('aria-checked')).toBe(
@@ -43,7 +43,7 @@ test('a new job: agent chips (Hermes agents only), fields, and one create with a
   fireEvent.click(within(panel).getByRole('radio', { name: 'Nowhere, just the run' }))
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   await waitFor(() =>
-    expect(screen.queryByRole('complementary', { name: 'New repeating job' })).toBeNull(),
+    expect(screen.queryByRole('complementary', { name: 'New schedule' })).toBeNull(),
   )
   const made = sent('POST', '/api/agents/')
   expect(made).toHaveLength(1)
@@ -224,10 +224,10 @@ test('A recipe… swaps the agents for the recipes, and back', async () => {
   seed()
   mount()
   const panel = await openEdit('Morning summary')
-  fireEvent.click(within(panel).getByRole('button', { name: 'A recipe…' }))
+  fireEvent.click(within(panel).getByRole('button', { name: 'A workflow…' }))
   expect(
     (await within(panel).findByRole('link', { name: 'Release notes' })).getAttribute('href'),
-  ).toBe('/b/tasks/recipes/wf1')
+  ).toBe('/b/workflows/wf1')
   expect(within(panel).queryByRole('radio', { name: 'builder' })).toBeNull()
   fireEvent.click(within(panel).getByRole('button', { name: 'Back to agents' }))
   expect(within(panel).getByRole('radio', { name: 'builder' })).toBeTruthy()
@@ -264,4 +264,41 @@ test('a prompt Score has only part of is read-only, says why, and is never sent 
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(sent('PATCH')).toHaveLength(1))
   expect(sent('PATCH')[0]!.body).toEqual({ title: 'Digest' })
+})
+
+test('pausing from the row while its panel is open turns the panel’s Pause into Resume', async () => {
+  seed()
+  mount()
+  const panel = await openEdit('Morning summary')
+  expect(within(panel).getByRole('button', { name: 'Pause' })).toBeTruthy()
+  // What the list reads once the row's pause is saved.
+  state.jobs = state.jobs.map((item) => (item.id === 'b1' ? { ...item, enabled: false } : item))
+  fireEvent.click(screen.getByRole('switch', { name: 'Turn Morning summary on or off' }))
+  fireEvent.click(await within(panel).findByRole('button', { name: 'Resume' }))
+  await waitFor(() => expect(sent('PATCH')).toHaveLength(2))
+  expect(sent('PATCH')[1]!.body).toEqual({ enabled: true })
+})
+
+test('after a move that left the old copy, Pause reads and changes the moved job, not the copy', async () => {
+  seed()
+  state.moveLeftBehind = 'builder:b1'
+  mount()
+  const panel = await openEdit('Morning summary')
+  // What the list reads after the move: the copy left behind is paused, the moved job is on.
+  const [old, ...others] = state.jobs
+  state.jobs = [
+    { ...old!, enabled: false },
+    { ...old!, id: 'reviewer:moved', agentId: 'reviewer', enabled: true },
+    ...others,
+  ]
+  fireEvent.click(within(panel).getByRole('radio', { name: 'reviewer' }))
+  fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
+  await within(panel).findByRole('button', { name: /Remove/ })
+  await waitFor(() => expect(screen.getAllByRole('switch')).toHaveLength(3))
+  fireEvent.click(within(panel).getByRole('button', { name: 'Pause' }))
+  await waitFor(() => expect(sent('PATCH')).toHaveLength(1))
+  expect(sent('PATCH')[0]).toMatchObject({
+    path: '/api/routines/reviewer:moved',
+    body: { enabled: false },
+  })
 })

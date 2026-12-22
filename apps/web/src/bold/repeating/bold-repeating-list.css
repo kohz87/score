@@ -264,3 +264,21 @@
     min-height: 44px;
   }
 }
+
+/* RT.U1-3: the on/off switch of an agent's job is the state itself, made pressable. */
+[data-ui='bold'] .bold-rj-switch {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--field);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-rj-switch {
+    min-height: 44px;
+  }
+}

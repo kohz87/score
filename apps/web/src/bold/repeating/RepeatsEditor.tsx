@@ -47,7 +47,7 @@ export function RepeatsEditor({
   return (
     <form
       className="bold-rs-form"
-      aria-label="Repeat this recipe"
+      aria-label="Repeat this workflow"
       onSubmit={(event) => {
         event.preventDefault()
         if (!valid || !roomId) return
@@ -164,7 +164,7 @@ export function RepeatsEditor({
       </label>
       {!binding.checking && !binding.agentMap && (
         <p role="alert" className="bold-error">
-          Couldn’t check this recipe’s agents. Try again in a moment.
+          Couldn’t check this workflow’s agents. Try again in a moment.
         </p>
       )}
       {problem && (

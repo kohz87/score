@@ -142,7 +142,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
     await expect(warning).toHaveCount(0)
 
     // The job now reads pinned in Tasks › Repeating (decision 183 moved repeating jobs off the agent page).
-    await page.goto('/b/tasks/repeating')
+    await page.goto('/b/workflows/scheduled')
     await expect(
       page.getByRole('row', { name: /Model warning job/ }).getByText(/· pinned/),
     ).toBeVisible()

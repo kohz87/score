@@ -58,7 +58,7 @@ export function RepeatsCard({ workflowId }: { workflowId: string }) {
       </div>
       {isError ? (
         <p role="alert" className="bold-error">
-          Couldn’t load this recipe’s schedule.{' '}
+          Couldn’t load this workflow’s schedule.{' '}
           <button type="button" className="bold-link" onClick={() => void refetch()}>
             Try again
           </button>
@@ -99,7 +99,7 @@ export function RepeatsCard({ workflowId }: { workflowId: string }) {
               aria-label="Stop repeating"
             >
               <span>
-                Stop repeating this recipe? It stays a recipe; Score just won’t start it on a
+                Stop repeating this workflow? It stays a workflow; Score just won’t start it on a
                 schedule.
               </span>
               <div className="bold-rs-actions">

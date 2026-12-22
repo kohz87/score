@@ -119,7 +119,7 @@ test.describe('the seeded fake team', () => {
     expect(made.ok()).toBe(true)
     const id = ((await made.json()) as { workflowId: string }).workflowId
     await openBold(page, `/b/recipes/${id}`)
-    await expect(page.getByRole('region', { name: 'Recipe editor' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
     await expect(page.locator('[data-node]').first()).toBeVisible()
     await shot(page, 'recipes')
   })

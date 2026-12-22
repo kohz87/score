@@ -125,7 +125,7 @@ for (const size of sizes) {
     test('a saved recipe starts a workflow run', async ({ page }) => {
       await pair(page)
       const team = await makeTeam(page, 'Crew')
-      const name = tag('Recipe')
+      const name = tag('Workflow')
       const workflowId = await createWorkflow(page, name)
       const dialog = await openStart(page, 'link', team.id)
       await dialog.getByRole('radio', { name }).click()
@@ -134,7 +134,7 @@ for (const size of sizes) {
       await start.click()
 
       await expect(dialog.getByRole('heading', { name: 'Started' })).toBeVisible()
-      await expect(dialog).toContainText('The recipe is running in its own room.')
+      await expect(dialog).toContainText('The workflow is running in its own room.')
       const runs = await page.request.get('/api/workflow-runs')
       expect(runs.ok()).toBe(true)
       const body = (await runs.json()) as { items: { workflowId: string; title: string }[] }

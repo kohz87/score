@@ -11,7 +11,7 @@ import {
 import type { Row } from './repeating-rows.ts'
 import { nextWords, scheduleWords } from './schedule-words.ts'
 
-// Tasks › Repeating (TR.2): the table (mock-up 28-tasks-main) and, on a phone, the cards (28-tasks-phone).
+// Workflows › Scheduled (TR.2): the table (mock-up 28-tasks-main) and, on a phone, the cards (28-tasks-phone).
 
 type Props = {
   rows: readonly Row[]
@@ -20,6 +20,7 @@ type Props = {
   busy: boolean
   onRun: (row: Row) => void
   onEdit: (row: Row) => void
+  onToggle: (row: Row) => void
 }
 
 const agentOf = (agents: readonly AgentSummary[], row: Row) =>
@@ -37,7 +38,7 @@ function Title({ row, onEdit }: { row: Row; onEdit: (row: Row) => void }) {
   )
 }
 
-export function RepeatingTable({ rows, agents, now, busy, onRun, onEdit }: Props) {
+export function RepeatingTable({ rows, agents, now, busy, onRun, onEdit, onToggle }: Props) {
   return (
     <div className="bold-rj-table-wrap">
       <table className="bold-rj-table">
@@ -72,7 +73,7 @@ export function RepeatingTable({ rows, agents, now, busy, onRun, onEdit }: Props
               </td>
               <td>{row.results}</td>
               <td>
-                <StateCell row={row} />
+                <StateCell row={row} busy={busy} onToggle={onToggle} />
               </td>
               <td className="bold-rj-actions-cell">
                 <RowActions row={row} busy={busy} onRun={onRun} onEdit={onEdit} />
@@ -85,7 +86,7 @@ export function RepeatingTable({ rows, agents, now, busy, onRun, onEdit }: Props
   )
 }
 
-export function RepeatingCards({ rows, agents, now, busy, onRun, onEdit }: Props) {
+export function RepeatingCards({ rows, agents, now, busy, onRun, onEdit, onToggle }: Props) {
   return (
     <ul className="bold-rj-cards">
       {rows.map((row) => {
@@ -94,7 +95,7 @@ export function RepeatingCards({ rows, agents, now, busy, onRun, onEdit }: Props
           <li key={row.key}>
             <div className="bold-rj-card-head">
               <Title row={row} onEdit={onEdit} />
-              <StateCell row={row} />
+              <StateCell row={row} busy={busy} onToggle={onToggle} />
             </div>
             <div className="bold-rj-card-when">
               {scheduleWords(row.schedule)}

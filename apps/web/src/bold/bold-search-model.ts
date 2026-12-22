@@ -275,7 +275,7 @@ export function buildBoldSearchGroups(input: BoldSearchInput): BoldSearchGroup[]
     {
       kind: 'action',
       id: 'action:recipes',
-      title: 'Edit recipes',
+      title: 'Edit workflows',
       hint: null,
       action: { type: 'recipes' },
     },

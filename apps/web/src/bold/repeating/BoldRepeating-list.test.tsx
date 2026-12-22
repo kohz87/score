@@ -1,9 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { TasksTabs } from '../tasks-tabs/TasksTabs.tsx'
 import { job, mount, repeating as state, sent } from './repeating-helpers.tsx'
 
 const recipe = (extra: Record<string, unknown> = {}) => ({
@@ -53,8 +51,8 @@ test('the list shows jobs and recipes with schedule words, model, results and st
   expect(pinned.className).toContain('is-pinned')
   const release = within(rows[4]!)
   expect(release.getByText('per step')).toBeTruthy()
-  expect(release.getByRole('link', { name: 'Recipe · Release notes' }).getAttribute('href')).toBe(
-    '/b/tasks/recipes/wf1',
+  expect(release.getByRole('link', { name: 'Workflow · Release notes' }).getAttribute('href')).toBe(
+    '/b/workflows/wf1',
   )
   expect(release.getByRole('link', { name: 'Edit Release notes' })).toBeTruthy()
 })
@@ -64,11 +62,11 @@ test('chips filter by agent and recipes, with counts', async () => {
   mount()
   await screen.findByRole('table')
   const chips = screen.getByRole('group', { name: 'Assigned to' })
-  for (const name of ['Everyone · 4', 'builder · 2', 'lead · 1', 'Recipes · 1'])
+  for (const name of ['Everyone · 4', 'builder · 2', 'lead · 1', 'Workflows · 1'])
     expect(within(chips).getByRole('button', { name })).toBeTruthy()
   fireEvent.click(within(chips).getByRole('button', { name: 'builder · 2' }))
   expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3)
-  fireEvent.click(within(chips).getByRole('button', { name: 'Recipes · 1' }))
+  fireEvent.click(within(chips).getByRole('button', { name: 'Workflows · 1' }))
   expect(screen.queryByText('Morning summary')).toBeNull()
   expect(screen.getByText('Release notes')).toBeTruthy()
 })
@@ -122,24 +120,8 @@ test('Run now posts once with a key; a recipe runs through its schedule', async 
 
 test('an empty list says so and still offers the new job', async () => {
   mount()
-  expect(await screen.findByText(/No repeating jobs yet/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'New repeating job' })).toBeTruthy()
-})
-
-test('the tabs are links with the current one marked', () => {
-  const router = createMemoryRouter([{ path: '*', element: <TasksTabs /> }], {
-    initialEntries: ['/b/tasks/repeating'],
-  })
-  render(<RouterProvider router={router} />)
-  const nav = screen.getByRole('navigation', { name: 'Tasks views' })
-  expect(within(nav).getByRole('link', { name: 'Board' }).getAttribute('href')).toBe('/b/tasks')
-  expect(within(nav).getByRole('link', { name: 'Repeating' }).getAttribute('aria-current')).toBe(
-    'page',
-  )
-  expect(within(nav).getByRole('link', { name: 'Board' }).getAttribute('aria-current')).toBeNull()
-  expect(within(nav).getByRole('link', { name: 'Recipes' }).getAttribute('href')).toBe(
-    '/b/tasks/recipes',
-  )
+  expect(await screen.findByText(/No schedules yet/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'New schedule' })).toBeTruthy()
 })
 
 test('on a phone the list is cards', async () => {
@@ -150,12 +132,12 @@ test('on a phone the list is cards', async () => {
   expect(cards).toHaveLength(4)
   expect(screen.queryByRole('table')).toBeNull()
   expect(within(cards[0]!).getByText('Every day, 08:00')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'New repeating job' }).textContent).toBe('+')
+  expect(screen.getByRole('button', { name: 'New schedule' }).textContent).toBe('+')
 })
 
 test('the phone styles make every control 44px', () => {
   const list = readFileSync(join(__dirname, './bold-repeating-list.css'), 'utf8')
-  const tabs = readFileSync(join(__dirname, '../tasks-tabs/tasks-tabs.css'), 'utf8')
+  const tabs = readFileSync(join(__dirname, '../workflows/workflows-page.css'), 'utf8')
   const panel = readFileSync(join(__dirname, './bold-repeating-panel.css'), 'utf8')
   const phone = (css: string) => css.slice(css.indexOf('@media (max-width: 600px)'))
   expect(phone(list)).toMatch(/\.bold-rj-new \{[^}]*width: 44px/)
@@ -177,9 +159,9 @@ test('results into an agent’s direct chat read "{agent} (direct)"', async () =
 test('the first job on an empty list opens its panel on a wide page', async () => {
   state.wide = true
   mount()
-  await screen.findByText(/No repeating jobs yet/)
-  fireEvent.click(screen.getByRole('button', { name: 'New repeating job' }))
-  const panel = await screen.findByRole('complementary', { name: 'New repeating job' })
+  await screen.findByText(/No schedules yet/)
+  fireEvent.click(screen.getByRole('button', { name: 'New schedule' }))
+  const panel = await screen.findByRole('complementary', { name: 'New schedule' })
   expect(within(panel).getByRole('button', { name: 'Save' })).toBeTruthy()
   fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('complementary')).toBeNull()
@@ -198,4 +180,20 @@ test('rows say whether the model follows the agent or is pinned', async () => {
   expect(within(rows[1]!).getByText('its own · demo-model')).toBeTruthy()
   expect(within(rows[2]!).getByText('its own · demo-model')).toBeTruthy()
   expect(within(rows[3]!).getByText('deep · pinned')).toBeTruthy()
+})
+
+test('an agent’s job turns on and off from its row; a workflow’s row keeps its state as words', async () => {
+  seed()
+  mount()
+  await screen.findByRole('table')
+  const on = screen.getByRole('switch', { name: 'Turn Morning summary on or off' })
+  expect(on.getAttribute('aria-checked')).toBe('true')
+  expect(screen.queryByRole('switch', { name: 'Turn Release notes on or off' })).toBeNull()
+  fireEvent.click(on)
+  await waitFor(() => expect(sent('PATCH', '/api/routines/')).toHaveLength(1))
+  expect(sent('PATCH', '/api/routines/')[0]).toMatchObject({
+    path: '/api/routines/b1',
+    body: { enabled: false },
+  })
+  expect(await screen.findByText('Morning summary is paused.')).toBeTruthy()
 })

@@ -86,9 +86,9 @@ async function mockRepeating(page: Page) {
 test('the list, a filter, an edit that sends only the change, and a new job', async ({ page }) => {
   const state = await mockRepeating(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/b/tasks/repeating')
-  const nav = page.getByRole('navigation', { name: 'Tasks views' })
-  await expect(nav.getByRole('link', { name: 'Repeating' })).toHaveAttribute('aria-current', 'page')
+  await page.goto('/b/workflows/scheduled')
+  const nav = page.getByRole('navigation', { name: 'Workflows views' })
+  await expect(nav.getByRole('link', { name: 'Scheduled' })).toHaveAttribute('aria-current', 'page')
   const table = page.getByRole('table')
   await expect(table.getByText('Every day, 08:00')).toBeVisible()
   await expect(table.getByText('Fridays, 17:00')).toBeVisible()
@@ -113,8 +113,8 @@ test('the list, a filter, an edit that sends only the change, and a new job', as
     { method: 'PATCH', path: '/api/routines/builder:r1', body: { title: 'Morning digest' } },
   ])
 
-  await page.getByRole('button', { name: 'New repeating job' }).click()
-  const fresh = page.getByRole('complementary', { name: 'New repeating job' })
+  await page.getByRole('button', { name: 'New schedule' }).click()
+  const fresh = page.getByRole('complementary', { name: 'New schedule' })
   await fresh.getByLabel('Title').fill('Dependency check')
   await fresh.getByLabel('What it does').fill('Look for old packages')
   await fresh.getByRole('radio', { name: 'Weekdays' }).click()
@@ -127,7 +127,7 @@ test('the list, a filter, an edit that sends only the change, and a new job', as
 test('Delete… asks first, then removes the job', async ({ page }) => {
   const state = await mockRepeating(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/b/tasks/repeating')
+  await page.goto('/b/workflows/scheduled')
   await page.getByRole('button', { name: 'Edit Weekly report' }).click()
   const panel = page.getByRole('complementary', { name: 'Edit Weekly report' })
   await panel.getByRole('button', { name: 'Delete…' }).click()
@@ -143,14 +143,14 @@ test('on a phone the list is cards and the panel a full-height sheet with 44px c
 }) => {
   await mockRepeating(page)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/b/tasks/repeating')
+  await page.goto('/b/workflows/scheduled')
   await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByText('Morning summary')).toBeVisible()
   const edit = page.getByRole('button', { name: 'Edit Morning summary' })
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   const tab = page
-    .getByRole('navigation', { name: 'Tasks views' })
-    .getByRole('link', { name: 'Recipes' })
+    .getByRole('navigation', { name: 'Workflows views' })
+    .getByRole('link', { name: 'Scheduled' })
   expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await edit.click()
   const sheet = page.getByRole('dialog', { name: 'Edit Morning summary' })

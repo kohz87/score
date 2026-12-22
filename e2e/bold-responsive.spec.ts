@@ -11,7 +11,7 @@ const routes = [
   { name: 'team', path: '/b/agents', ready: '.bold-agentcard' },
   { name: 'agent', path: '/b/agents/builder', ready: '.bold-agent' },
   { name: 'library', path: '/b?library=1', ready: '[data-ui="bold"] nav[aria-label="Main"]' },
-  { name: 'runs', path: '/b/recipes', ready: '[data-ui="bold"] nav[aria-label="Main"]' },
+  { name: 'runs', path: '/b/workflows', ready: '[data-ui="bold"] nav[aria-label="Main"]' },
   { name: 'settings', path: '/b/settings', ready: '.bold-settings-page' },
   {
     name: 'usage',

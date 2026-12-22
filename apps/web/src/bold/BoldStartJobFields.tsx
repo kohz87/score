@@ -69,7 +69,7 @@ export function StartJobRecipe({ view }: { view: StartJobView }) {
   const navigate = useNavigate()
   return (
     <div>
-      <span className="lab">Recipe</span>
+      <span className="lab">Workflow</span>
       {view.nameNotice && (
         <p className="small muted" role="status">
           {view.nameNotice}
@@ -77,10 +77,10 @@ export function StartJobRecipe({ view }: { view: StartJobView }) {
       )}
       {view.wantedArchived && (
         <p className="small muted" role="status">
-          That recipe is archived. Unarchive it in Recipes to use it.
+          That workflow is archived. Unarchive it in Workflows to use it.
         </p>
       )}
-      <div className="row wrap" role="radiogroup" aria-label="Recipe">
+      <div className="row wrap" role="radiogroup" aria-label="Workflow">
         {view.recipeOptions.map((option) => {
           const chosen =
             option.choice.kind === 'workflow'
@@ -102,19 +102,19 @@ export function StartJobRecipe({ view }: { view: StartJobView }) {
         })}
         <Link
           className="link"
-          to="/b/tasks/recipes"
+          to="/b/workflows"
           onClick={() => {
             view.onClose()
-            void navigate('/b/tasks/recipes')
+            void navigate('/b/workflows')
           }}
         >
-          Edit recipes
+          Edit workflows
         </Link>
       </div>
       {view.isSavedRecipe && view.workflowDefinition && (
         <div className="inner start-recipe-preview">
           <span className="small muted">
-            {view.recipe.kind === 'workflow' ? view.recipe.name : 'Recipe'} · version{' '}
+            {view.recipe.kind === 'workflow' ? view.recipe.name : 'Workflow'} · version{' '}
             {view.workflowVersion}
           </span>
           <span className="small">

@@ -27,7 +27,7 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
         agents[0]?.id ??
         '',
     )
-    return { ...starter, name: 'Untitled recipe' }
+    return { ...starter, name: 'Untitled workflow' }
     // The agent list only seeds the first step, once it has loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamKnown])
@@ -35,21 +35,21 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
     return (
       <div className="bold-rp" data-ui-page="recipes">
         <BackToRecipes />
-        <section className="bold-rp-main" aria-label="Recipe editor">
+        <section className="bold-rp-main" aria-label="Workflow editor">
           {detail.isError ? (
             <p role="alert" className="bold-error">
-              Couldn’t load this recipe. Try again or choose another.
+              Couldn’t load this workflow. Try again or choose another.
             </p>
           ) : workflows.isError ? (
             <p role="alert" className="bold-error">
-              Couldn’t load recipes.{' '}
+              Couldn’t load workflows.{' '}
               <button type="button" className="bold-link" onClick={() => void workflows.refetch()}>
                 Try again
               </button>
             </p>
           ) : (
             <p role="status" className="muted">
-              Loading the recipe…
+              Loading the workflow…
             </p>
           )}
         </section>
@@ -62,7 +62,7 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
         <BackToRecipes />
         {agentsQuery.status === 'error' ? (
           <p role="alert" className="bold-error">
-            Couldn’t load the team, so the recipe can’t choose agents.
+            Couldn’t load the team, so the workflow can’t choose agents.
           </p>
         ) : (
           <p role="status" className="muted">
@@ -76,11 +76,11 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
     return (
       <div className="bold-rp" data-ui-page="recipes">
         <BackToRecipes />
-        <section className="bold-rp-main" aria-label="Recipe editor">
+        <section className="bold-rp-main" aria-label="Workflow editor">
           <h2 className="bold-rp-title">lead decides</h2>
           <p className="muted">
-            The built-in recipe. It has no fixed steps: the lead plans each job, asks the agents it
-            needs, and pauses for you where a decision is yours. There is nothing to edit here.
+            The built-in workflow. It has no fixed steps: the lead plans each job, asks the agents
+            it needs, and pauses for you where a decision is yours. There is nothing to edit here.
           </p>
           <span>
             <Link className="btn sm primary" to={boldStartJobLink()}>
@@ -127,7 +127,7 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
 function BackToRecipes() {
   return (
     <Link className="bold-rp-back" to={boldRecipesLink()}>
-      ‹ Recipes
+      ‹ Workflows
     </Link>
   )
 }

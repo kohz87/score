@@ -15,6 +15,8 @@ import { BoldRecipesPage } from './bold/BoldRecipes.tsx'
 import { BoldTasksPage } from './bold/BoldTasks.tsx'
 import { BoldRepeatingPage } from './bold/repeating/BoldRepeating.tsx'
 import { BoldScreensPage } from './bold/BoldScreens.tsx'
+import { movedPath } from './bold/workflows/old-links.ts'
+import { WorkflowRuns } from './bold/workflows/WorkflowRuns.tsx'
 
 function keepSearch(request: Request, path: string) {
   return `${path}${new URL(request.url).search}`
@@ -45,13 +47,31 @@ function classicLoader({ request }: { request: Request }) {
   return redirect(target ?? '/b')
 }
 
-/** A run's old addresses (`/runs/:id`, `/b/runs/:id`, `/now/flow/:id`) open it on the Recipes page (3.22.0; the side panel is chat info only). */
-function runRedirect({ request, params }: { request: Request; params: { briefId?: string } }) {
+/** RT.U1-3: every address that moved to Workflows redirects from the one table (workflows/old-links.ts). */
+function movedLoader({ request }: { request: Request }) {
   const url = new URL(request.url)
-  const search = new URLSearchParams(url.search)
-  search.set('run', params.briefId ?? '')
-  return redirect(`/b/tasks/recipes?${search.toString()}${hashOf(url)}`)
+  return redirect(movedPath(url.pathname, url.search, hashOf(url)) ?? '/b/workflows')
 }
+
+/** The moved addresses under `/b`, and the ones outside it. */
+const MOVED_BOLD_PATHS = [
+  'tasks/recipes',
+  'tasks/recipes/:workflowId',
+  'tasks/repeating',
+  'recipes',
+  'recipes/:workflowId',
+  'runs/:briefId',
+  'settings/recipes',
+  'settings/recipes/:workflowId',
+]
+const MOVED_PATHS = [
+  '/workflows',
+  '/workflows/:workflowId',
+  '/runs/:briefId',
+  '/now/flow/workflows',
+  '/now/flow/workflows/:workflowId',
+  '/now/flow/:briefId',
+]
 
 /** Every address the classic shell served, each of which now leads into the new shell (see classicRedirectFor). */
 const CLASSIC_PATHS = [
@@ -92,30 +112,13 @@ export const appRoutes: RouteObject[] = [
           },
           { path: 'screen/:agentId', Component: BoldScreenPage },
           { path: 'tasks', Component: BoldTasksPage },
-          { path: 'tasks/recipes', Component: BoldRecipesPage },
-          { path: 'tasks/recipes/:workflowId', Component: BoldRecipesPage },
-          { path: 'tasks/repeating', Component: BoldRepeatingPage },
+          // Decision 190: Workflows is its own page (Designer, Scheduled, Runs).
+          { path: 'workflows', Component: BoldRecipesPage },
+          { path: 'workflows/scheduled', Component: BoldRepeatingPage },
+          { path: 'workflows/runs', Component: WorkflowRuns },
+          { path: 'workflows/:workflowId', Component: BoldRecipesPage },
+          ...MOVED_BOLD_PATHS.map((path): RouteObject => ({ path, loader: movedLoader })),
           { path: 'screens', Component: BoldScreensPage },
-          // Decision 183: Recipes live in Tasks (they were in Settings from 3.27.0); every older address keeps its query and hash.
-          {
-            path: 'recipes',
-            loader: ({ request }) => redirect(keepAll(request, '/b/tasks/recipes')),
-          },
-          {
-            path: 'recipes/:workflowId',
-            loader: ({ request, params }) =>
-              redirect(keepAll(request, `/b/tasks/recipes/${params.workflowId ?? ''}`)),
-          },
-          {
-            path: 'workflows',
-            loader: ({ request }) => redirect(keepAll(request, '/b/tasks/recipes')),
-          },
-          {
-            path: 'workflows/:workflowId',
-            loader: ({ request, params }) =>
-              redirect(keepAll(request, `/b/tasks/recipes/${params.workflowId ?? ''}`)),
-          },
-          { path: 'runs/:briefId', loader: runRedirect },
           // 2.6.0: Watch is the replay on the agent's screen page.
           {
             path: 'watch/:agentId',
@@ -127,15 +130,6 @@ export const appRoutes: RouteObject[] = [
           // Decision 131 E: the Customizer lives inside Settings › Look; BoldSettings loads it.
           { path: 'settings/look/customize', Component: BoldSettings },
           { path: 'settings/look/customize/:themeId', Component: BoldSettings },
-          {
-            path: 'settings/recipes',
-            loader: ({ request }) => redirect(keepAll(request, '/b/tasks/recipes')),
-          },
-          {
-            path: 'settings/recipes/:workflowId',
-            loader: ({ request, params }) =>
-              redirect(keepAll(request, `/b/tasks/recipes/${params.workflowId ?? ''}`)),
-          },
           { path: 'settings', Component: BoldSettings },
           { path: 'settings/:section', Component: BoldSettings },
           { path: '*', loader: () => redirect('/b') },
@@ -143,34 +137,12 @@ export const appRoutes: RouteObject[] = [
       },
       { index: true, loader: () => redirect('/b') },
       ...CLASSIC_PATHS.map((path): RouteObject => ({ path, loader: classicLoader })),
-      {
-        path: '/workflows',
-        loader: ({ request }) => redirect(keepAll(request, '/b/tasks/recipes')),
-      },
-      {
-        path: '/workflows/:workflowId',
-        loader: ({ request, params }) =>
-          redirect(keepAll(request, `/b/tasks/recipes/${params.workflowId ?? ''}`)),
-      },
-      { path: '/runs/:briefId', loader: runRedirect },
+      ...MOVED_PATHS.map((path): RouteObject => ({ path, loader: movedLoader })),
       // Stored links and notifications from before 11.11 still open the page they meant.
       {
         path: '/now/watch/:agentId',
         loader: ({ request, params }) =>
           redirect(keepSearch(request, `/b/screen/${params.agentId ?? ''}`)),
-      },
-      {
-        path: '/now/flow/workflows',
-        loader: ({ request }) => redirect(keepAll(request, '/b/tasks/recipes')),
-      },
-      {
-        path: '/now/flow/workflows/:workflowId',
-        loader: ({ request, params }) =>
-          redirect(keepAll(request, `/b/tasks/recipes/${params.workflowId ?? ''}`)),
-      },
-      {
-        path: '/now/flow/:briefId',
-        loader: ({ request, params }) => runRedirect({ request, params }),
       },
       {
         path: '/now/routines',

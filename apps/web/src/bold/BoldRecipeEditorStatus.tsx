@@ -51,7 +51,7 @@ export function BoldRecipeEditorStatus({
           <p>
             <b>
               {checkFailed && problems.length === 0
-                ? 'Score couldn’t check this recipe.'
+                ? 'Score couldn’t check this workflow.'
                 : `${problems.length} ${problems.length === 1 ? 'thing' : 'things'} to fix before saving:`}
             </b>{' '}
             {problem?.message}

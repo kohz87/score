@@ -37,7 +37,7 @@ export function BoldRecipeEditor(props: BoldRecipeEditorProps) {
       <section
         ref={root}
         className={`bold-rp-editor${focus.sheet && state.graphNode ? ' bold-rp-main--sheet' : ''}`}
-        aria-label="Recipe editor"
+        aria-label="Workflow editor"
         tabIndex={-1}
         onKeyDown={actions.onKeyDown}
       >

@@ -125,8 +125,8 @@ function mountEditor() {
     queryClient.clear()
   })
   const router = createMemoryRouter(
-    [{ path: '/b/tasks/recipes/:workflowId', Component: BoldRecipesPage }],
-    { initialEntries: ['/b/tasks/recipes/wf-release'] },
+    [{ path: '/b/workflows/:workflowId', Component: BoldRecipesPage }],
+    { initialEntries: ['/b/workflows/wf-release'] },
   )
   render(
     <QueryClientProvider client={queryClient}>

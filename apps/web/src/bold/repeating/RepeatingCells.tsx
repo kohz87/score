@@ -5,9 +5,9 @@ import { agentDisplayName } from '../bold-agents.ts'
 import type { Row } from './repeating-rows.ts'
 import { nextWords, scheduleWords } from './schedule-words.ts'
 
-// Tasks › Repeating (TR.2): the cells a row is made of, shared by the table and the phone cards.
+// Workflows › Scheduled (TR.2): the cells a row is made of, shared by the table and the phone cards.
 
-export const recipePath = (id: string) => `/b/tasks/recipes/${encodeURIComponent(id)}`
+export const recipePath = (id: string) => `/b/workflows/${encodeURIComponent(id)}`
 
 export function WhenCell({ row, now }: { row: Row; now: Date }) {
   const next = nextWords(row.nextRunAt, now)
@@ -24,7 +24,7 @@ export function AssignedCell({ row, agent }: { row: Row; agent: AgentSummary | u
     return (
       <span className="bold-rj-assigned">
         <span className="bold-rj-recipe-mark" aria-hidden="true" />
-        <Link to={recipePath(row.id)}>Recipe · {row.title}</Link>
+        <Link to={recipePath(row.id)}>Workflow · {row.title}</Link>
       </span>
     )
   return (
@@ -45,12 +45,33 @@ export function ModelPill({ row }: { row: Row }) {
   )
 }
 
-export function StateCell({ row }: { row: Row }) {
+export function StateCell({
+  row,
+  busy,
+  onToggle,
+}: {
+  row: Row
+  busy: boolean
+  onToggle: (row: Row) => void
+}) {
+  const state = `bold-rj-state${row.enabled ? ' is-on' : ''}`
   return (
     <>
-      <span className={`bold-rj-state${row.enabled ? ' is-on' : ''}`}>
-        {row.enabled ? 'On' : 'Paused'}
-      </span>
+      {row.kind === 'job' ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={row.enabled}
+          aria-label={`Turn ${row.title} on or off`}
+          className={`${state} bold-rj-switch`}
+          disabled={busy}
+          onClick={() => onToggle(row)}
+        >
+          {row.enabled ? 'On' : 'Paused'}
+        </button>
+      ) : (
+        <span className={state}>{row.enabled ? 'On' : 'Paused'}</span>
+      )}
       {row.problem && (
         <span className="bold-rj-problem" data-protected="block">
           {row.problem}

@@ -51,10 +51,10 @@ export function BoldRecipeEditorHeader({
     <>
       <div className="bold-rp-head">
         <Link className="bold-rp-back" to={boldRecipesLink()}>
-          ‹ Recipes
+          ‹ Workflows
         </Link>
         <label className="wf-visually-hidden" htmlFor={nameId}>
-          Recipe name
+          Workflow name
         </label>
         <input
           id={nameId}
@@ -66,13 +66,13 @@ export function BoldRecipeEditorHeader({
           onChange={(event) => commit({ ...draft, name: event.target.value }, 'name')}
         />
         <span className="bold-rp-meta">
-          {saved.workflowId === null ? 'New recipe' : `version ${saved.version}`}
+          {saved.workflowId === null ? 'New workflow' : `version ${saved.version}`}
           {loadedFrom !== null ? ` · editing version ${loadedFrom}` : ''}
           {dirty || saved.workflowId === null ? ' · unsaved changes' : ''}
         </span>
         {recipe?.archivedAt && <span className="bold-badge bold-badge--quiet">Archived</span>}
         <span className="bold-rp-spacer" />
-        <div className="bold-seg" role="tablist" aria-label="How to show the recipe">
+        <div className="bold-seg" role="tablist" aria-label="How to show the workflow">
           <button
             type="button"
             role="tab"
@@ -98,7 +98,7 @@ export function BoldRecipeEditorHeader({
           aria-label="Preview, nothing runs"
           disabled={previewing !== null || previewBlocked !== null || viewing}
           aria-describedby={previewBlocked ? 'bold-rp-preview-why' : undefined}
-          title={previewBlocked ?? 'Play the recipe through without running anything'}
+          title={previewBlocked ?? 'Play the workflow through without running anything'}
           onClick={() => {
             setPreviewing(draft)
             setGraph(true)
@@ -161,7 +161,7 @@ export function BoldRecipeEditorHeader({
                 disabled={!saved.workflowId || dirty}
                 title={
                   !saved.workflowId
-                    ? 'Save the recipe first: the export is a saved version.'
+                    ? 'Save the workflow first: the export is a saved version.'
                     : dirty
                       ? 'Save first: the export is a saved version.'
                       : undefined
@@ -224,7 +224,7 @@ export function BoldRecipeEditorHeader({
                   disabled={remove.isPending}
                   onClick={actions.removeRecipe}
                 >
-                  {remove.isPending ? 'Deleting…' : 'Delete recipe'}
+                  {remove.isPending ? 'Deleting…' : 'Delete workflow'}
                 </button>
               )}
               {saved.workflowId && recipe?.used && (
@@ -251,9 +251,9 @@ export function BoldRecipeEditorHeader({
             problems.length > 0
               ? 'Fix the problems first'
               : checkFailed
-                ? "Score couldn't check this recipe. Try again before saving."
+                ? "Score couldn't check this workflow. Try again before saving."
                 : checking
-                  ? 'Score is still checking the recipe'
+                  ? 'Score is still checking the workflow'
                   : undefined
           }
           onClick={actions.onSave}
@@ -263,7 +263,7 @@ export function BoldRecipeEditorHeader({
       </div>
       {recipe?.archivedAt && (
         <p className="small muted bold-rp-archived-note" role="status">
-          Archived: this recipe is hidden from the library’s list and not offered in Start a job.
+          Archived: this workflow is hidden from the library’s list and not offered in Start a job.
           Its past runs still open.{' '}
           <button type="button" className="bold-link" onClick={actions.toggleArchive}>
             Unarchive

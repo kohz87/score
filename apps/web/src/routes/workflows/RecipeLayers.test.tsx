@@ -82,7 +82,7 @@ function mount(props: Partial<Parameters<typeof RecipeLayers>[0]> = {}) {
 
 test('draws the input, numbered agent steps with their glyph word, and the line under each title', () => {
   mount()
-  const graph = screen.getByRole('region', { name: 'Recipe graph' })
+  const graph = screen.getByRole('region', { name: 'Workflow graph' })
   expect(within(graph).getByText('You · input')).toBeTruthy()
   expect(within(graph).getAllByText(/what changed/).length).toBeGreaterThan(0)
   expect(within(graph).getByText(/text, required/)).toBeTruthy()
@@ -261,7 +261,7 @@ test('a card with problems says how many in its name and carries the flag', () =
 
 test('a recipe with no steps says so and offers a first step', () => {
   const { onInsert } = mount({ draft: { ...draft, nodes: [], edges: [] } })
-  expect(screen.getByText('This recipe has no steps yet.')).toBeTruthy()
+  expect(screen.getByText('This workflow has no steps yet.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Add a step' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add an agent step for builder' }))
   expect(onInsert).toHaveBeenCalledWith({ after: '' }, 'agent', 'builder', 'builder')

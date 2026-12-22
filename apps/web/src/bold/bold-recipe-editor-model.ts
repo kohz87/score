@@ -37,11 +37,11 @@ export function describeError(error: unknown): string {
   if (pairing) return pairing
   if (!(error instanceof ApiError)) return 'Couldn’t do that. Try again.'
   if (error.code === 'workflow_used')
-    return 'This recipe has runs, so it can’t be deleted. Delete is only for recipes nothing has run.'
+    return 'This workflow has runs, so it can’t be deleted. Delete is only for workflows nothing has run.'
   if (error.code === 'quota_exhausted')
-    return 'This recipe has as many saved versions as Score keeps (or there are too many recipes). Delete one you don’t use.'
+    return 'This workflow has as many saved versions as Score keeps (or there are too many workflows). Delete one you don’t use.'
   if (error.code === 'invalid_definition')
-    return 'Score found a problem with this recipe. The problem line above says what.'
+    return 'Score found a problem with this workflow. The problem line above says what.'
   return error.message
 }
 

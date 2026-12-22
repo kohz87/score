@@ -1,7 +1,7 @@
 /**
  * Every destination inside the bold shell. The query parameters are read by later tasks:
  * `job`/`message` by the room (11.4), `with`/`chat` by one-to-ones (11.7), `note` by Library (11.10e),
- * `start` by Start a job (11.10c), `/b/tasks/recipes[/:id]` is the Recipes page (2.8.0), `first` by first run (11.10b),
+ * `start` by Start a job (11.10c), `/b/workflows[/:id]` is the Workflows designer (RT.U1-3), `first` by first run (11.10b),
  * `add` by Add an agent (11.8c), and `command` by the composer's slash-command hand-off (11.4a).
  */
 
@@ -43,7 +43,7 @@ export function boldOneToOneLink(agentId: string, search = ''): string {
   return `/b?${params.toString()}`
 }
 
-/** 11.12b search: a repeating job is listed as Assigned in the agent's Work (decision 183: it is managed in Tasks). */
+/** 11.12b search: a schedule is listed as Assigned in the agent's Work (RT.U1-3: it is managed in Workflows). */
 export function boldAgentRoutinesLink(agentId: string): string {
   return `/b/agents/${encodeURIComponent(agentId)}#agent-routines`
 }
@@ -55,7 +55,7 @@ export function boldNoteLink(path: string): string {
 
 /**
  * Open a run (by its brief id). 3.29.0: the run's chat opens with its Graph tab (BoldRoom resolves `?run=`); a run that
- * belongs to no chat opens as a read-only sheet over Settings > Recipes. There is no run page any more.
+ * belongs to no chat opens as a read-only sheet over Workflows. There is no run page any more.
  */
 export function boldRunLink(briefId: string): string {
   return boldQuery({ run: briefId })
@@ -66,9 +66,9 @@ export function boldStartJobLink(recipeId?: string): string {
   return boldQuery(recipeId ? { start: 'job', recipe: recipeId } : { start: 'job' })
 }
 
-/** 2.8.0 Recipes: the page, or one recipe (`new` starts a new one). */
+/** 2.8.0 Recipes, RT.U1-3 Workflows: the page, or one recipe (`new` starts a new one). */
 export function boldRecipesLink(recipeId?: string): string {
-  return recipeId ? `/b/tasks/recipes/${encodeURIComponent(recipeId)}` : '/b/tasks/recipes'
+  return recipeId ? `/b/workflows/${encodeURIComponent(recipeId)}` : '/b/workflows'
 }
 
 /** 11.10b First run: replay it. */

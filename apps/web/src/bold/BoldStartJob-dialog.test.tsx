@@ -67,7 +67,7 @@ test('the recipe, When and required inputs each block and then unblock Start', a
   // A schedule runs as a routine of the lead: the recipe choice goes away and Start stays open.
   fireEvent.click(within(dialog).getByRole('radio', { name: 'On a schedule' }))
   expect(within(dialog).getByRole('combobox', { name: 'Schedule' })).toBeDefined()
-  expect(within(dialog).queryByRole('radiogroup', { name: 'Recipe' })).toBeNull()
+  expect(within(dialog).queryByRole('radiogroup', { name: 'Workflow' })).toBeNull()
   await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false))
 
   fireEvent.click(within(dialog).getByRole('radio', { name: 'Now, once' }))
@@ -86,11 +86,11 @@ test('the recipe, When and required inputs each block and then unblock Start', a
 test('an archived recipe is not offered', async () => {
   state.extraWorkflows = [
     { ...workflow, id: 'wf_old', name: 'Old recipe', archivedAt: iso },
-    { ...workflow, id: 'wf_new', name: 'New recipe' },
+    { ...workflow, id: 'wf_new', name: 'New workflow' },
   ]
   open('/b?start=job')
   const dialog = await startDialog()
-  expect(await within(dialog).findByRole('radio', { name: 'New recipe' })).toBeDefined()
+  expect(await within(dialog).findByRole('radio', { name: 'New workflow' })).toBeDefined()
   expect(within(dialog).queryByRole('radio', { name: 'Old recipe' })).toBeNull()
 })
 
@@ -99,7 +99,9 @@ test('a ?recipe= link to an archived recipe says so and falls back to lead decid
   open('/b?start=job&recipe=wf_old')
   const dialog = await startDialog()
   expect(
-    await within(dialog).findByText('That recipe is archived. Unarchive it in Recipes to use it.'),
+    await within(dialog).findByText(
+      'That workflow is archived. Unarchive it in Workflows to use it.',
+    ),
   ).toBeDefined()
   expect(
     within(dialog).getByRole('radio', { name: 'lead decides' }).getAttribute('aria-checked'),
