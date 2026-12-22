@@ -204,7 +204,7 @@
   font: inherit;
 }
 
-/* One line: only who it goes to and the model give way; nothing is clipped that holds a control. */
+/* One line: who it goes to and the model give way first; in a very narrow column the choices shorten too. */
 @media (min-width: 1000px) {
   [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
     flex-wrap: nowrap;
@@ -260,6 +260,33 @@
 
     [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
       display: none;
+    }
+  }
+
+  /* Beside a wide panel (RT.U1-5) the effort and subagents choices shorten too; their names stay whole for a reader. */
+  @container (max-width: 560px) {
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+      gap: 6px;
+    }
+
+    [data-ui='bold']
+      .roomgrid.bold-chats
+      .bold-context-bar
+      > :is(.bold-effort-choice, .bold-subagents-control) {
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
+    [data-ui='bold']
+      .roomgrid.bold-chats
+      .bold-context-bar
+      > :is(.bold-effort-choice, .bold-subagents-control)
+      > button {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }

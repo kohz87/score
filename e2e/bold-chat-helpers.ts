@@ -105,6 +105,16 @@ export async function openInfoSection(scope: Page | Locator, title: string | Reg
   }).toPass({ timeout: 10_000 })
 }
 
+/** The panel's Info tab (RT.U1-5: the panel opens on Results); where the panel is a sheet, opens it first. */
+export async function showInfo(page: Page) {
+  const panel = page.getByRole('complementary', { name: 'Side panel' })
+  await expect(page.locator('.bold-room-head').first()).toBeVisible()
+  if (page.viewportSize()!.width <= 900 && !(await panel.isVisible()))
+    await page.getByRole('button', { name: 'Results', exact: true }).click()
+  await panel.getByRole('tab', { name: 'Info' }).click()
+  return panel
+}
+
 /** Opens every folded Info section in a panel by clicking its heading toggle (3.27.1). */
 export async function openAllInfoSections(scope: Page | Locator) {
   const folded = scope.getByRole('heading').getByRole('button', { expanded: false })

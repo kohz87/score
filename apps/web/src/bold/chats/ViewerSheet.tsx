@@ -97,7 +97,8 @@ export function ViewerSheet({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const sheet = sheetRef.current
-      if (!sheet) return
+      // Behind a full-screen panel the sheet is out of sight and takes no keys.
+      if (!sheet || sheet.closest('[hidden]')) return
       if (event.key === 'Escape') {
         if (event.defaultPrevented) return
         const dialog =

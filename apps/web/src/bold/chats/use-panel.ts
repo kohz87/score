@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useState, type RefObject } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
+import type { SideMode } from '../bold-room-types.ts'
+import {
+  clampPanel,
+  endsFull,
+  PANEL_DEFAULT,
+  panelKey,
+  panelMax,
+  readPanelWidth,
+  savePanelWidth,
+  type PanelMode,
+} from './panel-model.ts'
+
+/** The list's and the rail's widths until they are measured. */
+const LIST_WIDTH = 236
+const RAIL_WIDTH = 76
+
+/** The main area and the chat list as they are on screen, so the panel's limits follow the window. */
+function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean) {
+  const [size, setSize] = useState({ main: 0, list: 0 })
+  useEffect(() => {
+    const grid = gridRef.current
+    if (!grid || typeof ResizeObserver !== 'function') return
+    const list = noList ? null : grid.querySelector<HTMLElement>('.bold-chat-list')
+    const observer = new ResizeObserver(() =>
+      setSize((current) => {
+        const main = grid.clientWidth
+        // A list hidden by full screen measures 0: its width from before still counts.
+        const width = list?.offsetWidth || current.list
+        return current.main === main && current.list === width ? current : { main, list: width }
+      }),
+    )
+    observer.observe(grid)
+    if (list) observer.observe(list)
+    return () => observer.disconnect()
+  }, [gridRef, noList])
+  return {
+    main: size.main || window.innerWidth - RAIL_WIDTH,
+    list: noList ? 0 : size.list || LIST_WIDTH,
+  }
+}
+
+/**
+ * The side panel's mode, tab and width. The width is kept per device; the mode never is. Full screen ends by itself
+ * when the address moves to another conversation or a view that lies over it (panel-model `endsFull`).
+ */
+export function usePanel({
+  sheet,
+  noList,
+  gridRef,
+  setSheetOpen,
+}: {
+  sheet: boolean
+  noList: boolean
+  gridRef: RefObject<HTMLDivElement | null>
+  setSheetOpen: (open: boolean) => void
+}) {
+  const location = useLocation()
+  const [params] = useSearchParams()
+  const [mode, setMode] = useState<PanelMode>('open')
+  const [tab, setTab] = useState<SideMode>('results')
+  const [wanted, setWanted] = useState(readPanelWidth)
+  const { main, list } = useMainSize(gridRef, noList)
+  const width = clampPanel(wanted, main, list)
+
+  /** Brings a hidden panel back; full screen stays as it is. */
+  const show = useCallback(
+    () => setMode((current) => (current === 'hidden' ? 'open' : current)),
+    [],
+  )
+
+  // `?work=graph` opens the Graph tab; every other `?work=` (results, or a viewer address) opens Results, where the
+  // viewer's rows are, so closing it can give focus back to one.
+  const workRequest = params.get('work')
+  const [seenWork, setSeenWork] = useState<string | null>(null)
+  if (workRequest !== seenWork) {
+    setSeenWork(workRequest)
+    if (workRequest) {
+      setTab(workRequest === 'graph' ? 'graph' : 'results')
+      show()
+    }
+  }
+
+  const [seenAddress, setSeenAddress] = useState(location)
+  if (seenAddress.pathname !== location.pathname || seenAddress.search !== location.search) {
+    setSeenAddress(location)
+    if (mode === 'full' && endsFull(seenAddress, location)) setMode('open')
+  }
+  // A viewer already open behind full screen: nothing in the address would change to end it.
+  const leaveFull = useCallback(
+    () => setMode((current) => (current === 'full' ? 'open' : current)),
+    [],
+  )
+
+  // At the sheet's widths full screen does not exist: it becomes the sheet.
+  const [crossings, setCrossings] = useState(0)
+  if (sheet && mode === 'full') {
+    setMode('open')
+    setCrossings((count) => count + 1)
+  }
+  useEffect(() => {
+    if (crossings) setSheetOpen(true)
+  }, [crossings, setSheetOpen])
+
+  const full = mode === 'full' && !sheet
+  useEffect(() => {
+    if (!full) return
+    // On the window, so whatever listens on the document has had the key first.
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const inside = event.target instanceof Element ? event.target : null
+      if (inside?.closest('[role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"]'))
+        return
+      const open = document.querySelectorAll(
+        'dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]',
+      )
+      // One inside the hidden room or list is not on screen: it has no claim on the key.
+      if ([...open].some((element) => !element.closest('[hidden]'))) return
+      event.preventDefault()
+      setMode('open')
+      requestAnimationFrame(() =>
+        gridRef.current?.querySelector<HTMLElement>('.bold-panel-full')?.focus(),
+      )
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [full, gridRef])
+
+  const setWidth = useCallback(
+    (next: number) => {
+      const clamped = clampPanel(next, main, list)
+      setWanted(clamped)
+      savePanelWidth(clamped)
+    },
+    [list, main],
+  )
+  const onKey = (key: string, shift: boolean) => {
+    const next = panelKey(key, shift, width, main, list)
+    if (next === null) return false
+    setWidth(next)
+    return true
+  }
+  const rightEdge = useCallback(
+    () => gridRef.current?.getBoundingClientRect().right ?? 0,
+    [gridRef],
+  )
+
+  return {
+    mode,
+    setMode,
+    show,
+    leaveFull,
+    full,
+    hidden: mode === 'hidden' && !sheet,
+    tab,
+    setTab,
+    width,
+    max: panelMax(main, list),
+    setWidth,
+    reset: () => setWidth(PANEL_DEFAULT),
+    onKey,
+    rightEdge,
+  }
+}

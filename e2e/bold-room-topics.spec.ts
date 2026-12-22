@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openInfoSection } from './bold-chat-helpers.ts'
+import { openInfoSection, showInfo } from './bold-chat-helpers.ts'
 import {
   openBoldJob,
   openBoldRoom,
@@ -56,7 +56,7 @@ forEachRoomViewport((at, viewport) => {
       return
     }
 
-    const side = page.getByRole('complementary', { name: 'Side panel' })
+    const side = await showInfo(page)
     await openInfoSection(side, 'Open jobs')
     await openInfoSection(side, 'Past jobs')
     const activity = side.getByRole('link', { name: /Activity feed/ })

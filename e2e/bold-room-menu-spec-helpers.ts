@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openInfoSection } from './bold-chat-helpers.ts'
+import { openInfoSection, showInfo } from './bold-chat-helpers.ts'
 
 export const menuTestOptions = {
   reducedMotion: 'reduce' as const,
@@ -36,7 +36,7 @@ export async function openRoomPicker(page: Page) {
 
 /** 3.28.0: a phone's finished jobs are Info › Past jobs (the sheet opens on it); Escape closes the sheet again. */
 export async function openPhoneJobList(page: Page) {
-  await page.getByRole('button', { name: 'Chat info' }).click()
+  await showInfo(page)
   await openInfoSection(page, 'Past jobs')
 }
 export const topicRow = (page: Page, title: string) =>

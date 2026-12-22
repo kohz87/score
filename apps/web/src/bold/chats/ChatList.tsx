@@ -60,11 +60,14 @@ export function ChatList({
   lists,
   ready,
   selected,
+  hidden = false,
 }: {
   lists: ChatLists
   ready: boolean
   /** `group:<room id>` or `direct:<agent id>`. */
   selected: string | null
+  /** Full screen keeps the list mounted but out of sight. */
+  hidden?: boolean
 }) {
   const [search, setSearch] = useState('')
   const [making, setMaking] = useState(false)
@@ -74,7 +77,7 @@ export function ChatList({
   const isOn = (entry: ChatEntry) => selected === `${entry.kind}:${entry.id}`
 
   return (
-    <aside className="bold-chat-list" aria-label="Chats">
+    <aside className="bold-chat-list" aria-label="Chats" hidden={hidden}>
       <input
         type="search"
         className="bold-chat-search"

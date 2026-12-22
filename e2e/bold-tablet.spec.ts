@@ -79,7 +79,9 @@ const pages: { name: string; path: string; ready: Ready }[] = [
 /** Other specs on the shared server can leave something that opens the phone's side sheet (a waiting question):
  * close it, so the room underneath is what gets measured. */
 async function closeSheet(page: Page) {
-  const toggle = page.getByRole('button', { name: 'Chat info' })
+  const toggle = page.getByRole('button', { name: 'Results', exact: true })
+  // Beside the chat (above 900px) the head has no panel button: there is no sheet to close.
+  if (page.viewportSize()!.width > 900) return
   if ((await toggle.getAttribute('aria-expanded')) === 'true') await page.keyboard.press('Escape')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 }
@@ -278,7 +280,7 @@ test('a big team and a long name never push the chat head past the screen on a p
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0)
-  const info = await page.getByRole('button', { name: 'Chat info' }).boundingBox()
+  const info = await page.getByRole('button', { name: 'Results', exact: true }).boundingBox()
   expect(info!.x + info!.width).toBeLessThanOrEqual(768)
   const head = (await page.locator('.bold-room-head').boundingBox())!
   const title = await page.locator('[data-phone-chat-title]').boundingBox()

@@ -129,7 +129,7 @@ for (const scheme of ['dark', 'light'] as const) {
       await noSideScroll(page)
       await page.getByRole('searchbox', { name: 'Search chats' }).focus()
       await tabTo(page, 'New room')
-      await tabTo(page, 'Chat info')
+      await tabTo(page, 'Room menu')
     })
 
     test('1000px: no list; the picker shows the open chat and switches by keyboard', async ({
@@ -183,11 +183,11 @@ for (const scheme of ['dark', 'light'] as const) {
       await noSideScroll(page)
       await head.getByRole('combobox', { name: 'Chat', exact: true }).focus()
       await tabTo(page, 'Room menu')
-      await tabTo(page, 'Chat info')
+      await tabTo(page, 'Results')
       await page.keyboard.press('Enter')
       await expect(page.getByRole('complementary', { name: 'Side panel' })).toBeVisible()
       await page.keyboard.press('Escape')
-      await expect(page.getByRole('button', { name: 'Chat info' })).toBeFocused()
+      await expect(page.getByRole('button', { name: 'Results', exact: true })).toBeFocused()
     })
   })
 }
@@ -205,7 +205,7 @@ const barLines = (page: Page) =>
     }
   })
 
-for (const width of [1000, 1440]) {
+for (const width of [1000, 1200, 1440]) {
   test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
     page,
   }) => {

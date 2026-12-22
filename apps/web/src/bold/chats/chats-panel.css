@@ -1,0 +1,235 @@
+/* The room's side panel: the separator that resizes it, its tab row and the Activity list. */
+
+[data-ui='bold'] .bold-panel-resizer {
+  flex: 0 0 6px;
+  width: 6px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--line2);
+}
+
+[data-ui='bold'] .bold-panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 36px;
+  margin: -18px 0 0 -2px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+[data-ui='bold'] .bold-panel-resizer:hover,
+[data-ui='bold'] .bold-panel-resizer.drag,
+[data-ui='bold'] .bold-panel-resizer:focus-visible {
+  background: #7c6cf2;
+  outline: none;
+}
+
+[data-ui='bold'] .bold-panel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-panel-tablist {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+[data-ui='bold'] .bold-panel-tab {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-panel-tab[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-panel-tab-count {
+  margin-left: 2px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+[data-ui='bold'] .bold-panel-tools {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+[data-ui='bold'] .bold-panel-tool {
+  border: 0;
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-ui='bold'] .bold-activity-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-ui='bold'] .bold-activity-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-activity-verb {
+  flex: 0 0 66px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-activity-target {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-activity-mark {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+[data-ui='bold'] .bold-activity-row.is-running .bold-activity-mark {
+  background: #7c6cf2;
+}
+
+[data-ui='bold'] .bold-activity-row.is-error .bold-activity-mark {
+  background: #d93a4a;
+}
+
+[data-ui='bold'] .bold-activity-empty,
+[data-ui='bold'] .bold-activity-older {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* At 900px and below the panel is a fixed sheet: nothing resizes. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-panel-resizer {
+    display: none;
+  }
+}
+
+/* A hidden list, room column or separator is not drawn, whatever its own display says. */
+[data-ui='bold'] .bold-chat-list[hidden],
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol[hidden],
+[data-ui='bold'] .bold-panel-resizer[hidden] {
+  display: none !important;
+}
+
+/* The panel's own ground, edge to edge, and one scrolling body under the tabs. */
+[data-ui='bold'] .roomgrid.bold-chats .side {
+  background: var(--deep);
+}
+
+[data-ui='bold'] .bold-panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .bold-panel-body > .sidebody {
+  padding: 14px;
+  gap: 12px;
+}
+
+[data-ui='bold'] .bold-panel-card {
+  flex: none;
+  padding: 14px;
+  border-radius: calc(20px * var(--bold-r, 1));
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-panel-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-panel-agents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-ui='bold'] .bold-panel-agents li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 30px;
+}
+
+[data-ui='bold'] .bold-panel-agent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-panel-agents a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-panel-agent-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-panel-tab,
+  [data-ui='bold'] .bold-panel-tool {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

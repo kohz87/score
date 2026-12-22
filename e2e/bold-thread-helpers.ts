@@ -1,3 +1,4 @@
+import { showInfo } from './bold-chat-helpers.ts'
 import { expect, type Page } from '@playwright/test'
 import { mockBoldRoom, openBoldJob } from './bold-room-fixtures.ts'
 import { pair } from './pair.ts'
@@ -190,8 +191,7 @@ export async function openThread(
 export async function openTopicInfo(page: Page, title: RegExp, only = false) {
   // 3.28.0: a chat with one active job has no list to pick from; that job is the current one and Info shows This job.
   if (!only) await openBoldJob(page, title)
-  if ((page.viewportSize()?.width ?? 1440) <= 860)
-    await page.getByRole('button', { name: 'Chat info' }).click()
+  await showInfo(page)
   const section = page.locator('.bold-topic-info')
   await expect(section).toBeVisible()
   return section

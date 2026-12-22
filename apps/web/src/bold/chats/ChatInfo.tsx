@@ -8,7 +8,6 @@ import { currentTopic } from './chat-model.ts'
 import { TopicInfo } from './TopicInfo.tsx'
 import { InfoSection } from './InfoSection.tsx'
 import { MembersInfo } from './MembersInfo.tsx'
-import { FilesAndResults } from './FilesResults.tsx'
 import { SubagentsInfo } from '../subagents/SubagentsInfo.tsx'
 
 function topicLink(room: Room, job: Pick<Job, 'id'>, everyone: boolean): string {
@@ -60,14 +59,13 @@ function TopicRow({
   )
 }
 
-/** The side panel's Info tab (3.21.0): members, the chat's workspace, This job, its files and Past jobs. */
+/** The side panel's Info tab (3.21.0): members, the chat's workspace, This job and Past jobs. */
 export function ChatInfo({
   room,
   agents,
   jobs,
   everyone,
   phone = false,
-  visible = true,
   openTopics = 0,
   onNavigate,
 }: {
@@ -77,8 +75,6 @@ export function ChatInfo({
   everyone: boolean
   /** On a phone the Info sheet is also the way to Start a job (the composer's + menu has it on a desktop too). */
   phone?: boolean
-  /** False while the panel is out of sight (a closed phone sheet or panel): Files and results reads nothing then. */
-  visible?: boolean
   /** A counter: each increase (a `?jobs=1` landing) opens the Past jobs section. */
   openTopics?: number
   /** A link or button here leaves the sheet (the phone closes it). */
@@ -135,16 +131,6 @@ export function ChatInfo({
           }
         />
       )}
-      <FilesAndResults
-        jobId={current?.id ?? null}
-        agents={agents}
-        visible={visible}
-        agentIds={
-          current
-            ? [...(current.holderAgentId ? [current.holderAgentId] : []), ...current.activeAgents]
-            : []
-        }
-      />
       {several && (
         <InfoSection
           kind="open-jobs"

@@ -11,6 +11,7 @@ import {
   room,
 } from '../room/room-test-utils.tsx'
 import { ChatInfo } from './ChatInfo.tsx'
+import { FilesAndResults } from './FilesResults.tsx'
 import { InfoSection } from './InfoSection.tsx'
 import { resetInfoFolds } from './info-test-utils.ts'
 import { TopicInfo } from './TopicInfo.tsx'
@@ -44,7 +45,13 @@ function toggle(name: RegExp | string) {
 }
 
 test('defaults: This job and Files and results open; Members, Workspace and Past jobs folded, with summaries', () => {
-  renderInRoom(<ChatInfo room={room} agents={agents} jobs={jobs} everyone />, ['/b?job=job-1'])
+  renderInRoom(
+    <>
+      <ChatInfo room={room} agents={agents} jobs={jobs} everyone />
+      <FilesAndResults jobId="job-1" agents={agents} />
+    </>,
+    ['/b?job=job-1'],
+  )
   expect(toggle(/This job/).getAttribute('aria-expanded')).toBe('true')
   expect(toggle(/This job/).textContent).toContain('▾')
   expect(toggle(/Files and results/).getAttribute('aria-expanded')).toBe('true')
@@ -91,9 +98,13 @@ test('without storage the defaults apply and the toggle still works', () => {
 test('?work=results and the openTopics counter open their sections even when the person folded them', () => {
   window.localStorage.setItem('score.info-fold.files', 'folded')
   window.localStorage.setItem('score.info-fold.topics', 'folded')
-  renderInRoom(<ChatInfo room={room} agents={agents} jobs={jobs} everyone openTopics={1} />, [
-    '/b?work=results',
-  ])
+  renderInRoom(
+    <>
+      <ChatInfo room={room} agents={agents} jobs={jobs} everyone openTopics={1} />
+      <FilesAndResults jobId="job-1" agents={agents} />
+    </>,
+    ['/b?work=results'],
+  )
   expect(toggle(/Files and results/).getAttribute('aria-expanded')).toBe('true')
   expect(toggle(/Past jobs/).getAttribute('aria-expanded')).toBe('true')
 })

@@ -13,6 +13,7 @@ export function BoldRoomChatColumn({
   agentsPending,
   phone,
   covered,
+  hidden,
   head,
   viewerOpen,
   currentJob,
@@ -29,6 +30,8 @@ export function BoldRoomChatColumn({
   phone: boolean
   /** The side sheet lies over the conversation. */
   covered: boolean
+  /** Full screen: the column stays mounted, so drafts, half-made decisions and the scroll place survive. */
+  hidden: boolean
   head: HeadSlots
   viewerOpen: boolean
   currentJob: Job | undefined
@@ -45,6 +48,7 @@ export function BoldRoomChatColumn({
         className="roomcol"
         aria-label={directAgent ? `Chat with ${agentDisplayName(directAgent)}` : 'Team room'}
         inert={covered}
+        hidden={hidden}
       >
         {directMode ? (
           directAgent ? (

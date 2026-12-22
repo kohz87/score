@@ -138,9 +138,9 @@ forEachMenuViewport((at, viewport) => {
     await expect(side.getByRole('alert')).toContainText('kept while this page is open')
 
     if (viewport.width > 860) {
-      // 3.22.0: the panel has no mode button; the header's Chat info brings Info back over the Elsewhere view.
-      await page.getByRole('button', { name: 'Chat info' }).click()
-      await expect(page.getByRole('tab', { name: 'Info' })).toBeVisible()
+      // The panel's tabs stay over the Elsewhere view: Info brings the chat's own back.
+      await side.getByRole('tab', { name: 'Info' }).click()
+      await expect(side.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true')
     } else {
       await side.getByRole('button', { name: 'Close side panel' }).click()
     }

@@ -29,18 +29,17 @@ async function activityFeedJob(page: Page) {
 async function openResults(page: Page, size: Size, path = '/b?open=1') {
   await page.setViewportSize({ width: size.width, height: size.height })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  // 3.25.0: Results is Info's "Files and results" section. `?work=results` opens Info at it; on a phone Chat info opens
-  // the sheet on Info.
+  // "Files and results" lives in the panel's Results tab (RT.U1-5). `?work=results` opens it; on a phone the head's
+  // Results button opens the sheet.
   const phone = size.width < 861
   await page.goto(phone ? path : `${path}${path.includes('?') ? '&' : '?'}work=results`)
   await expect(page.locator('[data-ui="bold"]')).toBeVisible()
-  if (phone) await page.getByRole('button', { name: 'Chat info' }).click()
+  if (phone) await page.getByRole('button', { name: 'Results', exact: true }).click()
 
   const panel = page.getByRole('complementary', { name: 'Side panel' })
   await expect(panel).toBeVisible()
-  // The panel is Info (| Graph) only: no Results tab and no Results/Workbench switch.
-  await expect(panel.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true')
-  await expect(panel.getByRole('tab', { name: 'Results' })).toHaveCount(0)
+  // Results is a tab of the panel, and there is no Results/Workbench switch.
+  await expect(panel.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('navigation', { name: 'How to see the work' })).toHaveCount(0)
   const files = panel.getByTestId('files-results')
   await expect(files).toBeVisible()
@@ -222,6 +221,7 @@ for (const size of sizes) {
       await pair(page)
       const { panel, files } = await openResults(page, size)
       await expect(files.locator('[data-files-row]').first()).toBeVisible()
+      await panel.getByRole('tab', { name: 'Info' }).click()
       await expect(panel.getByRole('heading', { name: 'Members' })).toBeVisible()
       await expect(page.getByTestId('bold-library')).toHaveCount(0)
       await expect(page.getByTestId('bold-results')).toHaveCount(0)

@@ -1,0 +1,263 @@
+import fc from 'fast-check'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import {
+  clampPanel,
+  endsFull,
+  panelKey,
+  panelMax,
+  PANEL_DEFAULT,
+  PANEL_MIN,
+  readPanelWidth,
+  ROOM_MIN,
+  RESIZER,
+  savePanelWidth,
+} from './panel-model.ts'
+
+const RUNS = { numRuns: 200 }
+
+// Main areas wide enough for the rules to hold: no list, or the list beside it.
+const wideEnough = fc.oneof(
+  fc.record({ main: fc.integer({ min: 825, max: 3000 }), list: fc.constant(0) }),
+  fc.record({ main: fc.integer({ min: 1105, max: 3000 }), list: fc.constant(236) }),
+)
+
+const anyWidth = fc.oneof(fc.integer({ min: -2000, max: 4000 }), fc.double())
+
+const CHAT_KEYS = ['room', 'with', 'chat', 'job', 'message', 'ref'] as const
+const OTHER_KEYS = ['zoom', 'tab', 'jobs', 'open', 'q'] as const
+const VALUES = [
+  '',
+  'a',
+  'b',
+  'code',
+  'graph',
+  'results',
+  'workbench',
+  'screen',
+  'draft',
+  'file',
+  'jobs',
+] as const
+
+const pairs = fc.array(
+  fc.tuple(
+    fc.constantFrom(...CHAT_KEYS, ...OTHER_KEYS, 'work', 'file'),
+    fc.constantFrom(...VALUES),
+  ),
+  {
+    maxLength: 5,
+  },
+)
+
+type Params = [string, string][]
+
+function address(pathname: string, params: Params) {
+  return { pathname, search: new URLSearchParams(params).toString() }
+}
+
+function withParam(params: Params, key: string, value: string): Params {
+  const copy = new URLSearchParams(params)
+  copy.set(key, value)
+  return [...copy.entries()]
+}
+
+afterEach(() => {
+  localStorage.clear()
+})
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+test('panelMax: the prototype rule and the room floor, in plain numbers', () => {
+  expect(panelMax(1440, 236)).toBe(878)
+  expect(panelMax(1440, 0)).toBe(1020)
+  // A small main area still allows the minimum width.
+  expect(panelMax(400, 236)).toBe(PANEL_MIN)
+})
+
+test('clampPanel: a non-finite width gives the default, then the limits apply', () => {
+  expect(clampPanel(Number.NaN, 1440, 236)).toBe(PANEL_DEFAULT)
+  expect(clampPanel(Number.POSITIVE_INFINITY, 1440, 236)).toBe(PANEL_DEFAULT)
+  expect(clampPanel(10, 1440, 236)).toBe(PANEL_MIN)
+  expect(clampPanel(460.4, 1440, 236)).toBe(460)
+})
+
+test('property: clampPanel stays within the minimum and the maximum and leaves the room its minimum', () => {
+  fc.assert(
+    fc.property(wideEnough, anyWidth, ({ main, list }, width) => {
+      const clamped = clampPanel(width, main, list)
+      expect(clamped).toBeGreaterThanOrEqual(PANEL_MIN)
+      expect(clamped).toBeLessThanOrEqual(panelMax(main, list))
+      expect(main - list - RESIZER - clamped).toBeGreaterThanOrEqual(ROOM_MIN)
+    }),
+    RUNS,
+  )
+})
+
+test('property: panelKey results are always within the limits, and other keys do nothing', () => {
+  const keys = fc.constantFrom(
+    'ArrowLeft',
+    'ArrowRight',
+    'Home',
+    'End',
+    'Enter',
+    'a',
+    'Tab',
+    'Escape',
+  )
+  fc.assert(
+    fc.property(wideEnough, anyWidth, keys, fc.boolean(), ({ main, list }, width, key, shift) => {
+      const next = panelKey(key, shift, width, main, list)
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter'].includes(key)) {
+        expect(next).toBeNull()
+        return
+      }
+      expect(next).not.toBeNull()
+      expect(next as number).toBeGreaterThanOrEqual(PANEL_MIN)
+      expect(next as number).toBeLessThanOrEqual(panelMax(main, list))
+    }),
+    RUNS,
+  )
+})
+
+test('panelKey: arrows move by 16px (64px with Shift), Home and End go to the ends, Enter gives the default', () => {
+  expect(panelKey('ArrowLeft', false, 460, 1440, 236)).toBe(476)
+  expect(panelKey('ArrowRight', false, 460, 1440, 236)).toBe(444)
+  expect(panelKey('ArrowLeft', true, 460, 1440, 236)).toBe(524)
+  expect(panelKey('ArrowRight', true, 460, 1440, 236)).toBe(396)
+  expect(panelKey('Home', false, 460, 1440, 236)).toBe(PANEL_MIN)
+  expect(panelKey('End', false, 460, 1440, 236)).toBe(878)
+  expect(panelKey('Enter', false, 700, 1440, 236)).toBe(PANEL_DEFAULT)
+  expect(panelKey('Tab', false, 460, 1440, 236)).toBeNull()
+})
+
+test('endsFull: the same address never ends full screen', () => {
+  fc.assert(
+    fc.property(fc.constantFrom('/b', '/b/tasks', '/b/chats'), pairs, (pathname, params) => {
+      const a = address(pathname, params)
+      expect(endsFull(a, { ...a })).toBe(false)
+    }),
+    RUNS,
+  )
+})
+
+test('endsFull: a change of path or of a chat parameter always ends it', () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom('/b', '/b/tasks'),
+      pairs,
+      fc.constantFrom(...CHAT_KEYS),
+      (pathname, params, key) => {
+        const from = address(pathname, params)
+        expect(endsFull(from, address('/b/elsewhere', params))).toBe(true)
+        const current = new URLSearchParams(params).get(key) ?? ''
+        const next = current === 'z' ? 'y' : 'z'
+        expect(endsFull(from, address(pathname, withParam(params, key, next)))).toBe(true)
+      },
+    ),
+    RUNS,
+  )
+})
+
+test('endsFull: opening a view that hides the conversation ends it; other views and parameters do not', () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom('/b', '/b/tasks'),
+      pairs,
+      fc.constantFrom('workbench', 'code', 'screen', 'draft'),
+      fc.constantFrom('graph', 'results', 'jobs', 'open'),
+      fc.constantFrom(...OTHER_KEYS),
+      (pathname, params, full, plain, other) => {
+        const clean = params.filter(([key]) => key !== 'work')
+        const from = address(pathname, clean)
+        expect(endsFull(from, address(pathname, [...clean, ['work', full]]))).toBe(true)
+        expect(endsFull(from, address(pathname, [...clean, ['work', plain]]))).toBe(false)
+        expect(endsFull(from, address(pathname, [...clean, [other, 'z']]))).toBe(false)
+      },
+    ),
+    RUNS,
+  )
+})
+
+test('endsFull: a file opening over a full view ends it; the same file on another view does not', () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom('workbench', 'code', 'screen', 'draft'),
+      fc.constantFrom('graph', 'results'),
+      (full, plain) => {
+        const from = address('/b', [['work', full]])
+        expect(
+          endsFull(
+            from,
+            address('/b', [
+              ['work', full],
+              ['file', 'doc-1'],
+            ]),
+          ),
+        ).toBe(true)
+        const other = address('/b', [['work', plain]])
+        expect(
+          endsFull(
+            other,
+            address('/b', [
+              ['work', plain],
+              ['file', 'doc-1'],
+            ]),
+          ),
+        ).toBe(false)
+      },
+    ),
+    RUNS,
+  )
+})
+
+test('endsFull: an absent parameter and an empty one are the same', () => {
+  expect(endsFull(address('/b', []), address('/b', [['room', '']]))).toBe(false)
+  expect(endsFull(address('/b', [['chat', '']]), address('/b', []))).toBe(false)
+})
+
+test('readPanelWidth: the default when nothing is stored or the stored text is not a plain number', () => {
+  expect(readPanelWidth()).toBe(PANEL_DEFAULT)
+  localStorage.setItem('score.panel.width', '')
+  expect(readPanelWidth()).toBe(PANEL_DEFAULT)
+  localStorage.setItem('score.panel.width', 'Infinity')
+  expect(readPanelWidth()).toBe(PANEL_DEFAULT)
+  localStorage.setItem('score.panel.width', '-12')
+  expect(readPanelWidth()).toBe(PANEL_DEFAULT)
+})
+
+test('property: a saved width reads back as the rounded number', () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 0, max: 5000 }),
+      fc.double({ min: 0, max: 5000, noNaN: true }),
+      (whole, fraction) => {
+        savePanelWidth(whole)
+        expect(readPanelWidth()).toBe(whole)
+        savePanelWidth(fraction)
+        expect(readPanelWidth()).toBe(Math.round(fraction))
+      },
+    ),
+    RUNS,
+  )
+})
+
+test('storage that throws is ignored: the default is read and the save does nothing', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const broken = {
+    getItem: () => {
+      throw new Error('denied')
+    },
+    setItem: () => {
+      throw new Error('full')
+    },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: broken, configurable: true })
+  try {
+    expect(readPanelWidth()).toBe(PANEL_DEFAULT)
+    expect(() => savePanelWidth(500)).not.toThrow()
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+  }
+})

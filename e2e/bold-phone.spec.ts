@@ -89,7 +89,7 @@ for (const size of sizes) {
       await expect(pinned.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
       await expect(pinned.getByRole('button', { name: 'Don’t allow' })).toBeVisible()
       await expectAboveTabBar(page, page.locator('.bold-room-composer'))
-      await expectAtLeast44(page.getByRole('button', { name: 'Chat info' }))
+      await expectAtLeast44(page.getByRole('button', { name: 'Results', exact: true }))
       await page.screenshot({
         path: testInfo.outputPath(`bold-phone-chat-first-${size.width}.png`),
       })
@@ -122,7 +122,7 @@ for (const size of sizes) {
       await page.getByRole('button', { name: 'Room menu' }).click()
       await expectAtLeast44(page.getByRole('menuitemcheckbox', { name: 'Show deleted messages' }))
       await page.keyboard.press('Escape')
-      await expectAtLeast44(page.getByRole('button', { name: 'Chat info' }))
+      await expectAtLeast44(page.getByRole('button', { name: 'Results', exact: true }))
 
       const composer = page.getByRole('combobox', { name: /^Message Team room/ })
       await expectAtLeast44(composer)
@@ -198,7 +198,7 @@ for (const size of sizes) {
       page,
     }, testInfo) => {
       await openBoldRoom(page)
-      const opener = page.getByRole('button', { name: 'Chat info' }).first()
+      const opener = page.getByRole('button', { name: 'Results', exact: true }).first()
       await expectAtLeast44(opener)
       await opener.click()
 
@@ -222,7 +222,7 @@ for (const size of sizes) {
     test('Escape closes the viewer over the sheet first, then the sheet, and returns focus', async ({
       page,
     }) => {
-      // 3.25.0: the Results tab is gone; a Files and results row opens the viewer (a full-screen dialog) over Info's sheet.
+      // A Files and results row (the Results tab) opens the viewer (a full-screen dialog) over the panel's sheet.
       // The room's jobs are fixtures, so their results are one too: a draft the builder made.
       await page.route('**/api/jobs/*/results', (route) =>
         route.fulfill({
@@ -243,11 +243,14 @@ for (const size of sizes) {
         }),
       )
       await openBoldRoom(page)
-      const opener = page.getByRole('button', { name: 'Chat info' }).first()
+      const opener = page.getByRole('button', { name: 'Results', exact: true }).first()
       await opener.click()
       const panel = page.getByRole('complementary', { name: 'Side panel' })
       await expect(panel).toBeVisible()
-      await expect(panel.getByRole('tab', { name: 'Results' })).toHaveCount(0)
+      await expect(panel.getByRole('tab', { name: 'Results' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
 
       const row = panel.getByTestId('files-results').locator('[data-files-row]').first()
       await row.click()
