@@ -1082,6 +1082,7 @@ likely to be the entry point for a change.
 - `apps/server/src/themes/` — theme packages, built-ins, CSS validation and storage.
 - `apps/server/src/workspace/` — workspace roots, git, policy, per-agent workspaces, and workspace file access, reads and mutations.
 - `apps/server/migrations/` — forward-only numbered SQL migrations.
+- `apps/server/migrations/0125_engine_changes.sql` — where each chat changed engine.
 - `apps/server/scripts/` — server maintenance scripts.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
@@ -1205,7 +1206,9 @@ likely to be the entry point for a change.
 - `apps/server/src/http/agent-skills.ts` — an agent's skill routes and the Hermes hub search.
 - `apps/server/src/http/agent-memory.ts` — an agent's memory routes.
 - `apps/server/src/http/agent-tab-support.ts` — the guard, receipts and announcement the agent tab routes share.
+- `apps/server/src/http/agent-engine.ts` — preview and change routes.
 - `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
+- `apps/server/test/score-agents/engine-change-http.test.ts` — the two routes.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
 - `apps/server/src/domain/reports-types.ts` — report fact, input, run, attempt, approval and window types.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
@@ -1384,6 +1387,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
+- `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.
 - `apps/server/src/hermes/live/live-port-runs.ts` — runs: follow, start, stop, rewind, compact, session context.
 - `apps/server/src/hermes/live/live-port-tasks.ts` — tasks, questions, outside sessions, report-back facts and costs.
@@ -1543,6 +1547,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-proof.ts` — stopping a unit and proving it ended: stop receipts, identity, manager and boot checks.
 - `apps/server/src/runtimes/coding/unit-backend-lifecycle.ts` — settling runs and launches, holds, reaping and ending records.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
+- `apps/server/src/runtimes/coding/engine-change.ts` — the coding side of a change.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace.
@@ -1576,6 +1581,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
 - `apps/server/test/engines/pass-wakes.test.ts` — a turn queued as a pass ends starts another pass.
+- `apps/server/test/engines/engine-change*` — blockers, chats, rights, references, chains of changes.
 - `apps/server/test/http/pass-not-awaited.test.ts` — no request and no listener waits for a pass or answers with a turn's error.
 - `apps/server/test/helpers/await-turns.ts` — makes a test's requests and `flushListeners` wait for the pass they started.
 - `apps/server/test/domain/spend-total.property.test.ts` — the cost the database keeps per job equals the full sum.
@@ -1648,6 +1654,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
+- `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 
 ## packages/contract/src
 

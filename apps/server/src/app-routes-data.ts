@@ -25,6 +25,7 @@ import { registerRoutineRoutes } from './http/routines.ts'
 import { registerRulesRoutes } from './http/rules.ts'
 import { registerRunsOnRoutes } from './http/agent-runs-on.ts'
 import { registerScoreAgentRoutes } from './http/score-agents.ts'
+import { registerAgentEngineRoutes } from './http/agent-engine.ts'
 import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
 import { registerSettingsRoutes } from './http/settings.ts'
 import { registerTaskRoutes } from './http/tasks.ts'
@@ -81,6 +82,15 @@ export function registerDataRoutes({
       policy: rootPolicyFor(config),
       workspaceBase: () => workspaceBase(config, db).base,
       localOffer: sandboxes.localOffer,
+    })
+    registerAgentEngineRoutes(app, {
+      db,
+      ingest,
+      port,
+      clock,
+      security: getSecurityPassword,
+      policy: rootPolicyFor(config),
+      workspaceBase: () => workspaceBase(config, db).base,
     })
     registerSandboxStatusRoute(app, sandboxes.status)
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
