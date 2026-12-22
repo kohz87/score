@@ -1,0 +1,57 @@
+-- migrate: foreign_keys=off
+-- RT.R3: approvals of Score's own agents, and what "for this session" allows. SQLite can't change a CHECK in place, so the
+-- table is rebuilt with every column, row and index it had. Its trigger is the first: a later rebuild must make it again.
+CREATE TABLE approvals_new (
+  id TEXT PRIMARY KEY,
+  origin TEXT NOT NULL CHECK (origin IN ('score-run','gateway','kanban','score-agent')),
+  stage TEXT NOT NULL CHECK (stage IN ('guardian','human')),
+  target_kind TEXT NOT NULL CHECK (target_kind IN ('run_request','gateway_request','transport','kanban_grant','none','score_tool')),
+  visible INTEGER NOT NULL DEFAULT 1,
+  profile TEXT NOT NULL, session_key TEXT NOT NULL, run_id TEXT, request_id TEXT, transport_request_id TEXT,
+  producer_id TEXT, producer_incarnation TEXT, gate_id TEXT, tool_call_id TEXT, turn_id TEXT, hook_session_id TEXT,
+  surface TEXT NOT NULL, coalesced INTEGER NOT NULL DEFAULT 0, linked_to TEXT REFERENCES approvals(id),
+  kanban_task_id TEXT, kanban_run_id INTEGER,
+  command TEXT NOT NULL, command_digest TEXT, description TEXT NOT NULL, pattern_keys TEXT NOT NULL, choices TEXT NOT NULL,
+  guardian_verdict TEXT CHECK (guardian_verdict IN ('approve','deny','escalate')),
+  decision_choice TEXT CHECK (decision_choice IN ('once','session','always','deny')),
+  decision_by TEXT CHECK (decision_by IN ('you','guardian','elsewhere','timeout','rule')),
+  decided_at TEXT, closed_reason TEXT, closed_at TEXT, tool_outcome TEXT CHECK (tool_outcome IN ('ok','blocked','error')),
+  phase TEXT NOT NULL CHECK (phase IN ('guardian_evaluating','escalated','human_pending','decided','executed','blocked','withdrawn','expired')),
+  status TEXT NOT NULL CHECK (status IN ('pending','approved','denied','expired','withdrawn','unknown')),
+  blocking TEXT, created_at TEXT NOT NULL, expires_at TEXT, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0,
+  kanban_history_id TEXT,
+  CHECK ((origin = 'score-agent') = (target_kind = 'score_tool')),
+  CHECK (origin != 'score-agent' OR (run_id IS NOT NULL AND request_id IS NOT NULL AND command_digest IS NOT NULL
+    AND expires_at IS NOT NULL AND (decision_choice IS NULL OR decision_choice != 'always')))
+) STRICT;
+INSERT INTO approvals_new SELECT * FROM approvals;
+DROP TABLE approvals;
+ALTER TABLE approvals_new RENAME TO approvals;
+CREATE UNIQUE INDEX approvals_request ON approvals(profile, session_key, request_id) WHERE request_id IS NOT NULL;
+CREATE UNIQUE INDEX approvals_gate ON approvals(producer_incarnation, gate_id) WHERE gate_id IS NOT NULL;
+CREATE INDEX approvals_transport ON approvals(producer_incarnation, transport_request_id) WHERE transport_request_id IS NOT NULL;
+CREATE INDEX approvals_open ON approvals(phase, expires_at);
+CREATE INDEX approvals_created ON approvals(visible, created_at, id);
+CREATE INDEX approvals_links ON approvals(linked_to) WHERE linked_to IS NOT NULL;
+CREATE UNIQUE INDEX approvals_kanban_denial ON approvals(
+  kanban_task_id, COALESCE(kanban_history_id, ''), kanban_run_id, command_digest
+) WHERE origin = 'kanban';
+CREATE UNIQUE INDEX approvals_kanban_denial_no_run ON approvals(
+  kanban_task_id, COALESCE(kanban_history_id, ''), command_digest
+) WHERE origin = 'kanban' AND kanban_run_id IS NULL;
+CREATE TRIGGER approvals_score_decided_once BEFORE UPDATE OF
+  decision_choice, decision_by, origin, profile, session_key, run_id, request_id, command, command_digest ON approvals
+WHEN OLD.origin = 'score-agent' AND OLD.decision_choice IS NOT NULL
+  AND (NEW.decision_choice IS NOT OLD.decision_choice OR NEW.decision_by IS NOT OLD.decision_by
+    OR NEW.origin IS NOT OLD.origin OR NEW.profile IS NOT OLD.profile OR NEW.session_key IS NOT OLD.session_key
+    OR NEW.run_id IS NOT OLD.run_id OR NEW.request_id IS NOT OLD.request_id
+    OR NEW.command IS NOT OLD.command OR NEW.command_digest IS NOT OLD.command_digest)
+BEGIN
+  SELECT RAISE(ABORT, 'a decided approval cannot change');
+END;
+CREATE TABLE score_grants ( -- "session" decisions
+  approval_id TEXT PRIMARY KEY REFERENCES approvals(id),
+  agent_id TEXT NOT NULL, session_id TEXT NOT NULL, grant_key TEXT NOT NULL, created_at TEXT NOT NULL, ended_at TEXT,
+  FOREIGN KEY (agent_id, session_id) REFERENCES score_sessions(agent_id, session_id)
+) STRICT;
+CREATE UNIQUE INDEX score_grants_live ON score_grants(agent_id, session_id, grant_key) WHERE ended_at IS NULL;

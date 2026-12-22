@@ -367,7 +367,7 @@ Score agents use today's approvals table, route, card and events, with origin `s
 | `routeFeature` | `score_tool` gives `score-agents`, which is never in Hermes' disabled list |
 | `actionable` | A branch for `score_tool`: run live, `runtime = 'score'`, same agent. Without it the row falls into the Hermes producer check (`domain/approval-store.ts:169-176`) |
 | Delivery | Route stays `port` (`http/approvals.ts:160`), so the deliveries table isn't rebuilt; the outbox calls `engineOfRun(run).deliverDecision` |
-| One choice | For `score_tool`, `recordChoice` updates only while no choice is stored; today it can replace an applied one (`domain/approval-writes.ts:110-123`). A trigger in 0118 enforces it |
+| One choice | For `score_tool`, `recordChoice` updates only while no choice is stored; today it can replace an applied one (`domain/approval-writes.ts:110-123`). A trigger in `score_approvals` enforces it |
 | Expiry | The gate has its own timer; the sweep runs once an hour (`start-server-background.ts:104-114`) |
 | Card | The existing `data-protected` card, plus sandbox, network and folder. No new surface. "Can only be answered in Hermes" (`apps/web/src/routes/chat/ApprovalCard.tsx:25-30`) is not said of Score's own |
 | Rules | `http/rules.ts:137-153,234-245` stores a rule first and pushes it only to Hermes agents |
@@ -551,7 +551,7 @@ The script refuses unless the installation has a `copiedFrom` entry, so it can't
 
 ## 12. Migrations and contract
 ### 12.1 SQL
-0114 to 0117 were run in RT.R2-1 on a database with 0001–0113 and test rows, unchanged (`apps/server/test/score-runtime-migrations.test.ts`). **0118 is (unverified)**: its task runs it the same way; for 0118 it also compares columns, indexes and rows before and after.
+0114 to 0117 were run in RT.R2-1 on a database with 0001–0113 and test rows, unchanged (`apps/server/test/score-runtime-migrations.test.ts`). The three of R3 were run in RT.R3-1 the same way; for `score_approvals` its test also compares columns, indexes and rows before and after (`apps/server/test/db-score-approvals.test.ts`).
 
 `0114_model_prices.sql`, USD per million tokens. The current price is found as 6.2 says:
 ```sql
@@ -650,7 +650,7 @@ CREATE TABLE model_calls (
 ) STRICT, WITHOUT ROWID;
 ```
 
-`0118_score_approvals.sql` rebuilds `approvals`, because SQLite can't change a CHECK (pattern: `0088`). It keeps every column of `0005` and `0040:13` in order and all eight indexes in their latest form (`0040:19-26` replaced those of `0006`). The table has no trigger today; this adds the first, which a later rebuild must recreate. `target_kind` in `ApprovalRowSchema` (`domain/approval-store.ts:14`) gains the new value.
+`0118_score_approvals.sql` rebuilds `approvals`, because SQLite can't change a CHECK (pattern: `0088`). It keeps every column of `0005` and `0040:13` in order and all eight indexes in their latest form (`0040:19-26` replaced those of `0006`). The table has no trigger today; this adds the first, which a later rebuild must recreate. The trigger also holds what was asked (RT.R3-1): with only the choice fixed, a decided row could take the digest of another call, or another origin and then another choice. `target_kind` in `ApprovalRowSchema` (`domain/approval-store.ts:14`) gains the new value.
 ```sql
 -- migrate: foreign_keys=off
 CREATE TABLE approvals_new (
@@ -686,12 +686,18 @@ CREATE INDEX approvals_open ON approvals(phase, expires_at);
 CREATE INDEX approvals_created ON approvals(visible, created_at, id);
 CREATE INDEX approvals_links ON approvals(linked_to) WHERE linked_to IS NOT NULL;
 CREATE UNIQUE INDEX approvals_kanban_denial ON approvals(
-  kanban_task_id, COALESCE(kanban_history_id, ''), kanban_run_id, command_digest) WHERE origin = 'kanban';
+  kanban_task_id, COALESCE(kanban_history_id, ''), kanban_run_id, command_digest
+) WHERE origin = 'kanban';
 CREATE UNIQUE INDEX approvals_kanban_denial_no_run ON approvals(
-  kanban_task_id, COALESCE(kanban_history_id, ''), command_digest) WHERE origin = 'kanban' AND kanban_run_id IS NULL;
-CREATE TRIGGER approvals_score_decided_once BEFORE UPDATE OF decision_choice, decision_by ON approvals
+  kanban_task_id, COALESCE(kanban_history_id, ''), command_digest
+) WHERE origin = 'kanban' AND kanban_run_id IS NULL;
+CREATE TRIGGER approvals_score_decided_once BEFORE UPDATE OF
+  decision_choice, decision_by, origin, profile, session_key, run_id, request_id, command, command_digest ON approvals
 WHEN OLD.origin = 'score-agent' AND OLD.decision_choice IS NOT NULL
-  AND (NEW.decision_choice IS NOT OLD.decision_choice OR NEW.decision_by IS NOT OLD.decision_by)
+  AND (NEW.decision_choice IS NOT OLD.decision_choice OR NEW.decision_by IS NOT OLD.decision_by
+    OR NEW.origin IS NOT OLD.origin OR NEW.profile IS NOT OLD.profile OR NEW.session_key IS NOT OLD.session_key
+    OR NEW.run_id IS NOT OLD.run_id OR NEW.request_id IS NOT OLD.request_id
+    OR NEW.command IS NOT OLD.command OR NEW.command_digest IS NOT OLD.command_digest)
 BEGIN
   SELECT RAISE(ABORT, 'a decided approval cannot change');
 END;
@@ -703,8 +709,62 @@ CREATE TABLE score_grants ( -- "session" decisions
 CREATE UNIQUE INDEX score_grants_live ON score_grants(agent_id, session_id, grant_key) WHERE ended_at IS NULL;
 ```
 
+`0119_score_tools.sql`, the starts of tools and the sandboxes that may still be there:
+```sql
+CREATE TABLE score_tool_runs ( -- one row per tool that was started; no row: it never ran
+  request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), step INTEGER NOT NULL, call INTEGER NOT NULL,
+  tool TEXT NOT NULL, digest TEXT NOT NULL CHECK (length(digest) = 64),
+  allowed_by TEXT NOT NULL CHECK (allowed_by IN ('table', 'off', 'go_ahead', 'profile', 'approval', 'grant')),
+  approval_id TEXT REFERENCES approvals(id),
+  state TEXT NOT NULL CHECK (state IN ('started', 'ok', 'error', 'unknown')),
+  started_at TEXT NOT NULL, ended_at TEXT,
+  UNIQUE (run_id, step, call),
+  CHECK ((allowed_by IN ('approval', 'grant')) = (approval_id IS NOT NULL)),
+  CHECK ((state = 'started') = (ended_at IS NULL))
+) STRICT;
+CREATE UNIQUE INDEX score_tool_runs_once ON score_tool_runs(approval_id) WHERE allowed_by = 'approval';
+CREATE INDEX score_tool_runs_approval ON score_tool_runs(approval_id) WHERE approval_id IS NOT NULL; -- for deletes
+CREATE TABLE score_sandboxes ( -- a container or a local process, until it is known to be gone
+  id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), agent_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('docker', 'local')),
+  container_id TEXT, pid INTEGER, process_start TEXT, -- start time from /proc, so a reused pid isn't ours
+  created_at TEXT NOT NULL, gone_at TEXT,
+  CHECK ((kind = 'docker') = (container_id IS NOT NULL)), CHECK ((pid IS NULL) = (process_start IS NULL))
+) STRICT;
+CREATE INDEX score_sandboxes_open ON score_sandboxes(agent_id) WHERE gone_at IS NULL;
+CREATE INDEX score_sandboxes_run ON score_sandboxes(run_id); -- for deletes
+```
+
+`0120_mcp_servers.sql`. Removing a server or changing its address deletes the secret, and `auth` goes back to `none` with it:
+```sql
+CREATE TABLE mcp_servers (
+  id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 32 AND id NOT GLOB '*[^a-z0-9-]*'),
+  label TEXT NOT NULL, url TEXT NOT NULL, origin TEXT NOT NULL, -- origin is part of the seal's context
+  is_local INTEGER NOT NULL DEFAULT 0 CHECK (is_local IN (0, 1)),
+  auth TEXT NOT NULL DEFAULT 'none' CHECK (auth IN ('none', 'bearer', 'header')),
+  header_name TEXT, secret_sealed TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT,
+  CHECK ((auth = 'none') = (secret_sealed IS NULL)), -- so deleting the secret sets auth back to 'none'
+  CHECK ((auth = 'header') = (header_name IS NOT NULL)),
+  CHECK (removed_at IS NULL OR secret_sealed IS NULL),
+  CHECK (is_local = 1 OR url GLOB 'https://*')
+) STRICT;
+CREATE TABLE mcp_server_tools ( -- what the server listed last, and what the person said about each tool
+  server_id TEXT NOT NULL REFERENCES mcp_servers(id), name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '', input_schema TEXT NOT NULL CHECK (json_valid(input_schema)),
+  digest TEXT NOT NULL CHECK (length(digest) = 64), -- of name, description and schema: another one asks again
+  level TEXT NOT NULL DEFAULT 'ask' CHECK (level IN ('run', 'ask', 'off')),
+  changed_at TEXT, -- a new digest took back a person's 'run'; NULL again once the person chose
+  read_only_hint INTEGER CHECK (read_only_hint IN (0, 1)), -- what the server says of itself: shown, never trusted
+  seen_at TEXT NOT NULL, gone_at TEXT, PRIMARY KEY (server_id, name)
+) STRICT;
+CREATE TABLE mcp_server_agents ( -- the agents that may use the server
+  server_id TEXT NOT NULL REFERENCES mcp_servers(id), agent_id TEXT NOT NULL, PRIMARY KEY (server_id, agent_id)
+) STRICT, WITHOUT ROWID;
+```
+
 ### 12.2 Contract additions
-`docs/API-CONTRACT.md` changes first, in the task that builds each part. Since RT.R2-1 its section 23 and `packages/contract` are the text that counts for R2; they add to the shapes below (`keyProblem`, `inUseBy`, `spendUnknownRuns`, a nullable `fetchedAt`, the requests of the briefs).
+`docs/API-CONTRACT.md` changes first, in the task that builds each part. Since RT.R2-1 its section 23 and `packages/contract` are the text that counts for R2, and since RT.R3-1 its section 24 for R3; they add to the shapes below (`keyProblem`, `inUseBy`, `spendUnknownRuns`, a nullable `fetchedAt`, the requests of the briefs).
 ```ts
 export const RuntimeSchema = z.enum(['hermes', 'claude-code', 'codex', 'antigravity', 'opencode', 'score']) // known
 export const EngineSchema = z.enum(['hermes', 'score', 'codex']) // offered
@@ -762,8 +822,8 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | 7 | No step is retried after visible text or a tool run | Property test: random events and errors | R2 |
 | 8 | In every request, a tool call has exactly one result, also after a crash or `reset-history` | Property test on the request builder: cut the loop at every event, then build | R3 |
 | 9 | No tool that needs a decision runs without a committed one for the same digest | Property test: random decisions, expiry, restarts; the fake tool records starts | R3 |
-| 10 | A decided Score approval never changes | Database: trigger in 0118; delivery `approval_id` UNIQUE (`0005:54`) | R3 |
-| 11 | A Score approval has run, request, digest and expiry, and never "always" | Database: CHECKs in 0118 | R3 |
+| 10 | A decided Score approval never changes | Database: trigger in `score_approvals`; delivery `approval_id` UNIQUE (`0005:54`) | R3 |
+| 11 | A Score approval has run, request, digest and expiry, and never "always" | Database: CHECKs in `score_approvals` | R3 |
 | 12 | An unknown tool, bad arguments or a failed check never run and never make a card; without a sandbox nothing runs | Exhaustive test of the gate table; types: a switch without default | R3 |
 | 13 | The container options are exactly the fixed list | Property test: random folders and commands | R3 |
 | 14 | A file tool can't leave the workspace through a link | Test with real links; static check that the server opens no workspace file for a tool | R3 |
@@ -815,7 +875,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | R1c | After U1-7, web only: `ENGINE_CAPABILITIES` drives what is drawn; the web's engine comparisons are replaced |
 | Before the R2 brief | The Codex checks of 5.3 |
 | R2 | The home check (11.1) **first**; 0114–0117; `runtimes/confine/` with its probe, and Codex inside it; keys (5.1, 5.2, the key screen); the `fetch` wrapper; four providers (4); the text-only loop with places, `started` rows and recovery (3); leaving out old turns (8.2); `redactKeys`; costs, reports and the price job (6); profiles; delete and prune (8.3) |
-| R3 | 0118; a migration from 0119 on for container ids and local sandbox processes (3.5, 7.3); gate and card (7); Docker and local sandbox; the pinned client and `web_fetch`; MCP over http; hand-offs; leading; changing between Codex and Score (2.3) |
+| R3 | `score_approvals`; `score_tools` for tool starts, container ids and local sandbox processes (3.5, 7.3); `mcp_servers`; gate and card (7); Docker and local sandbox; the pinned client and `web_fetch`; MCP over http; hand-offs; leading; changing between Codex and Score (2.3) |
 | R4, R5, R6 | Rewind, compaction, memory, skills and subagents; schedules and tasks; screens |
 | RT.M | The move (11), with the `reset-history` fix |
 | R7 | The copy from Hermes (9), then Hermes removed |

@@ -43,7 +43,11 @@ export function createScenarioContext(startedAt: number, loop = 0) {
     ...exampleRun('reviewer', id('scenario-review'), time(6650)),
     refs: [{ kind: 'task' as const, taskId: reviewTaskId }],
   }
-  const approval = (origin: Approval['origin'], agentId: string, at: number): Approval => ({
+  const approval = (
+    origin: Exclude<Approval['origin'], 'score-agent'>,
+    agentId: string,
+    at: number,
+  ): Approval => ({
     id: id(`approval-${origin}`),
     origin,
     phase: 'human_pending',

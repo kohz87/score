@@ -84,9 +84,8 @@ test('a patch changes at least one thing; a password or an undefined field is no
   const profile = contract.PatchAgentProfileRequestSchema
   expect(ok(profile, { name: undefined })).toBe(false)
   expect(ok(profile, { fallbacks: [] })).toBe(true)
-  // Read-only until agents have tools (RT.R3).
-  for (const field of [{ sandbox: 'local' }, { network: true }, { workspace: '/tmp' }])
-    expect(ok(profile, { name: 'Builder', ...field })).toBe(false)
+  // Where its tools run is in `schemas-score-tools.test.ts`.
+  expect(ok(profile, { sandbox: 'none' })).toBe(false)
   const four = Array.from({ length: 4 }, () => valid('ModelChoiceSchema'))
   expect(ok(profile, { fallbacks: four })).toBe(false)
 })
