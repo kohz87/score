@@ -1,5 +1,5 @@
 import type { Exchange, Job, OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
-import { needsYou } from './room-model.ts'
+import { exchangeTurns, needsYou } from './room-model.ts'
 import { workflowNeedEntries } from './run-safety-entries.ts'
 
 /**
@@ -26,9 +26,11 @@ export function threadTurns(
 ): string | null {
   if (!exchange) return null
   // On a job-limit pause the exchange's own budget is not what stopped it.
-  if (exchange.pause?.reason === 'job_limit' && job)
+  if (exchange.pause?.reason === 'job_limit' && job?.jobTurnLimit)
     return `Job turn limit reached (${job.jobTurnLimit})`
-  return `${exchange.turnsUsed} of ${exchange.budget} turns used`
+  return exchange.budget === null
+    ? exchangeTurns(exchange)
+    : `${exchange.turnsUsed} of ${exchange.budget} turns used`
 }
 
 export function recipeRun(

@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { RoomSchema, type Room } from '@score/contract'
 import { z } from 'zod'
+import { defaultJobId } from './job-sessions.ts'
+import { unreadOf } from './message-reads.ts'
 import { autoSummaryOf } from './room-summaries.ts'
 import { activityIndex, busyAgents, membersOf, type ActivityIndex } from './rooms-activity.ts'
 import { importedFrom, nameTags, roomRow } from './rooms-rows.ts'
-
-const CountSchema = z.object({ count: z.int().nonnegative() })
 
 export function readRoom(
   sqlite: DatabaseSync,
@@ -14,19 +14,8 @@ export function readRoom(
   index?: ActivityIndex,
 ): Room {
   const row = roomRow(sqlite, id)
-  const unread = CountSchema.parse(
-    sqlite
-      .prepare(
-        `
-    SELECT count(*) AS count FROM messages m
-      JOIN jobs j ON j.id = m.job_id AND j.is_default = 1
-      LEFT JOIN job_reads r ON r.job_id = m.job_id
-    WHERE m.room_id = ? AND m.author_kind = 'agent' AND m.deleted_at IS NULL AND
-      (r.job_id IS NULL OR (m.created_at, m.id) > (r.last_read_message_created_at, r.last_read_message_id))
-  `,
-      )
-      .get(id),
-  ).count
+  const own = defaultJobId(sqlite, id)
+  const unread = own ? unreadOf(sqlite, own) : 0
   const activeAgents = busyAgents(
     row,
     index ?? activityIndex(sqlite, now, { roomId: id, agents: membersOf(row) }),

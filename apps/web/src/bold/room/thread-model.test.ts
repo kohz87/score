@@ -44,3 +44,8 @@ test('a recipe that points at no known run resolves to nothing', () => {
   expect(recipeRun({ kind: 'workflow', ref: 'wf-missing' }, [], [])).toBeNull()
   expect(typeof recipeSummaryLine).toBe('function')
 })
+
+test('decision 197: without a turn limit only the turns used are named', () => {
+  expect(threadTurns(makeExchange({ turnsUsed: 1, budget: null }))).toBe('1 turn')
+  expect(threadTurns(makeExchange({ turnsUsed: 212, budget: null }))).toBe('212 turns')
+})

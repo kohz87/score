@@ -53,6 +53,7 @@ test.each(['handoff', 'ask', 'review'] as const)(
 
 /** builder and reviewer use their turns up without finishing. */
 function outOfTurns() {
+  h.limits({ exchange: 8 })
   h.ask('builder', 'Build it.')
   h.turn('builder', handed('review', 'reviewer'))
   for (let i = 0; i < 20 && h.pending().length; i++) {

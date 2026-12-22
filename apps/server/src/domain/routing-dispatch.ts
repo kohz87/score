@@ -25,6 +25,9 @@ import { isSuccessorSession, retireSession, sessionFor, usesRoomSession } from '
 import { hashXtc, mintXtc, withXtc } from './exchanges/capability.ts'
 import { jobRunInput } from './exchanges/context.ts'
 
+/** How soon a turn that couldn't start is tried again. */
+const RETRY_MS = 10_000
+
 /** How long a turn waits for an outside session to go quiet before it fails with `session_busy`. */
 export const SESSION_BUSY_WAIT_MS = 10 * 60_000
 
@@ -63,7 +66,7 @@ export class RoutingDispatcher {
     })
     this.timer = setInterval(() => {
       void this.dispatch().catch(onError)
-    }, 10000)
+    }, RETRY_MS)
     this.timer.unref()
   }
 
@@ -106,7 +109,9 @@ export class RoutingDispatcher {
   }
 
   private async pump(): Promise<void> {
-    const attempted = new Set<string>()
+    // When each turn still queued was last tried. A pass lasts as long as agents keep handing over (decision 197), so a
+    // turn that couldn't start is tried again within it, not only by the next one.
+    const tried = new Map<string, number>()
     let failure: unknown
     while (!this.closed) {
       // A frozen home sends no chat reply (decision 72); the replies stay queued until the history is reset.
@@ -137,9 +142,11 @@ export class RoutingDispatcher {
             .all(),
         ),
       )
+      const queued = new Set(pending.map((row) => row.turn_id))
+      for (const turnId of tried.keys()) if (!queued.has(turnId)) tried.delete(turnId)
       const job = pending.find(
         (row) =>
-          !attempted.has(row.turn_id) &&
+          Date.now() - (tried.get(row.turn_id) ?? -Infinity) >= RETRY_MS &&
           !rewindingRooms.has(row.room_id) &&
           !compactingSessions.has(compactingKey(row.room_id, row.agent_id)) &&
           // Its engine is full: the turn stays queued, untried, and the next pass asks again. Those behind it go on.
@@ -147,7 +154,7 @@ export class RoutingDispatcher {
           (this.port.engines.hasPlace(row.agent_id) || this.refusal(row) !== null),
       )
       if (!job) break
-      attempted.add(job.turn_id)
+      tried.set(job.turn_id, Date.now())
       let sessionId: string | undefined
       try {
         const refused = this.refusal(job)

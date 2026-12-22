@@ -24,7 +24,8 @@ const next = (agentId: string) =>
       .get(agentId),
   )
 /** The person's own turn, then one in a review: the two shapes of the preamble. */
-function turns() {
+function turns(limit: number | null = 8) {
+  db.sqlite.prepare('UPDATE jobs SET exchange_turns_max = ?').run(limit)
   ask('builder', 'Build the feed.')
   const direct = next('builder')
   db.sqlite.prepare("UPDATE jobs SET holder_agent_id = 'builder'").run()
@@ -69,4 +70,13 @@ test('an agent that can only answer is told nothing about routing work or subage
     ),
     { numRuns: 60 },
   )
+})
+
+test('without a turn limit an agent is told of none, and nothing else changes (decision 197)', () => {
+  const { review } = turns(null)
+  const told = jobRunInput(db.sqlite, review, { coding: false })
+  expect(told).not.toMatch(/\d+ turns/)
+  db.sqlite.prepare('UPDATE exchanges SET turns_max = 8').run()
+  const limited = jobRunInput(db.sqlite, review, { coding: false })
+  expect(limited.replace('This exchange has used 0 of 8 turns.\n', '')).toBe(told)
 })

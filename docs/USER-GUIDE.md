@@ -83,7 +83,9 @@ sends.
 ### How agents hand work to each other
 
 An agent's reply that `@mentions` another agent hands the work over, and the two go back and forth. Score calls that an
-**exchange**. It has a turn limit, shown as "8 of 8 turns", and each exchange appears as a small capsule in the room.
+**exchange**. There is no turn limit: they go on until the work is done or you press **Stop job**. You can set a limit when
+you start a job, or later under **Info › This job** (**Set a limit**, **Take it off**), and a spend cap is a good idea for
+long work. With a limit an exchange shows "8 of 8 turns"; each exchange appears as a small capsule in the room.
 Exchanges stop by themselves when the agents agree. When one can't go on without you, it pauses and a card asks you.
 
 ### Needs-you cards
@@ -97,9 +99,9 @@ can hide, cover or relabel these cards. The kinds:
   for **Approve for this session** and **Always allow for <agent>**. If the answer can't be delivered, the card says so
   and offers **Retry**.
 - **An exchange that paused.** The title says why, and the buttons follow from it:
-  - *The exchange used its turns without agreeing*: **Give 4 more turns**, **Let lead decide**, **Step in** (you write the
+  - *The exchange used its turns without agreeing* (only with a turn limit you set): **Give 4 more turns**, **Let lead decide**, **Step in** (you write the
     next step) or **Stop**.
-  - *This job used its turn limit*: it holds more work than its limit allows.
+  - *This job used its turn limit* (only with one you set): it holds more work than its limit allows.
   - *This job reached its spend cap*: **Allow more spend**, **Step in** or **Stop**.
   - *A run's cost is unknown*: **Continue** once the cost settles, **Step in** or **Stop**.
   - *A turn failed* or *An agent could not be reached*: **Try again**, **Reassign** to another agent, or **Stop**.

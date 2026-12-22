@@ -36,7 +36,12 @@ test('0114 to 0117 change no row and no table of a used database', () => {
   const old = join(dir, 'old')
   mkdirSync(old)
   const files = readdirSync(migrationDir).filter((name) => name.endsWith('.sql'))
-  for (const name of files) if (name < '0114') cpSync(join(migrationDir, name), join(old, name))
+  const upTo = join(dir, 'up-to-0117')
+  mkdirSync(upTo)
+  for (const name of files) {
+    if (name < '0114') cpSync(join(migrationDir, name), join(old, name))
+    if (name < '0118') cpSync(join(migrationDir, name), join(upTo, name))
+  }
   const db = open()
   const { sqlite } = db
   migrate(db, old)
@@ -61,7 +66,7 @@ test('0114 to 0117 change no row and no table of a used database', () => {
   expect(
     [rows.rooms, rows.jobs, rows.coding_agents, rows.runs].map((list) => list!.length),
   ).toEqual([1, 2, 2, 2])
-  migrate(db, migrationDir)
+  migrate(db, upTo)
   expect(rowsOf(sqlite)).toMatchObject(rows)
   for (const [name, list] of Object.entries(rows)) expect(rowsOf(sqlite)[name]).toEqual(list)
   expect(schemaOf(sqlite)).toMatchObject(schema)

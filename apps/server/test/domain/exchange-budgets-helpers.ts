@@ -6,6 +6,8 @@ export let h: Harness
 export function installExchangeBudgetsHarness() {
   beforeEach(() => {
     h = exchangeHarness()
+    // The limits a person chose here; without them nothing pauses for turns (decision 197).
+    h.limits({ exchange: 8, job: 40 })
   })
   afterEach(() => h.close())
 }

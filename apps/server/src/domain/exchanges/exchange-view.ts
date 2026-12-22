@@ -8,7 +8,7 @@ import {
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { joinsRooms } from '../room-agents.ts'
-import { exchangeRow } from './row-reads.ts'
+import { exchangeRow, jobRow } from './row-reads.ts'
 import type { ExchangeRow } from './row-schemas.ts'
 
 /** What the person can do about a paused exchange (docs/briefs/11.1c-budgets.md). */
@@ -29,19 +29,18 @@ export function pauseOptions(sqlite: DatabaseSync, row: ExchangeRow): ExchangeOp
   // Reassigning only makes sense for the turn of the agent the exchange was opened to (not its author's side).
   const heldAgent = row.held ? (JSON.parse(row.held) as { agentId?: string }).agentId : undefined
   const reassign: ExchangeOption[] = heldAgent === row.to_agent_id ? ['reassign'] : []
+  // The limit it paused at may be gone since (0118 took the old defaults off): then there is nothing to raise.
+  const limit =
+    row.pause_reason === 'job_limit'
+      ? (jobRow(sqlite, row.job_id)?.turns_max ?? null)
+      : row.turns_max
+  const turnLimit: ExchangeOption[] =
+    limit === null
+      ? ['continue', 'step_in', 'stop']
+      : ['more_turns', ...(leadMayDecide ? ['lead_decides' as const] : []), 'step_in', 'stop']
   const options: Record<ExchangePauseReason, ExchangeOption[]> = {
-    exchange_budget: [
-      'more_turns',
-      ...(leadMayDecide ? ['lead_decides' as const] : []),
-      'step_in',
-      'stop',
-    ],
-    job_limit: [
-      'more_turns',
-      ...(leadMayDecide ? ['lead_decides' as const] : []),
-      'step_in',
-      'stop',
-    ],
+    exchange_budget: turnLimit,
+    job_limit: turnLimit,
     spend_cap: ['more_spend', 'step_in', 'stop'],
     cost_unknown: ['continue', 'step_in', 'stop'],
     turn_failed: ['retry', ...reassign, 'stop'],
@@ -82,7 +81,7 @@ export const exchangeFromRow = (sqlite: DatabaseSync, row: ExchangeRow): Exchang
     state: row.state,
     round: row.round,
     turnsUsed: row.turns_used,
-    budget: row.budget,
+    budget: row.turns_max,
     outcome: row.outcome,
     endedReason: row.ended_reason,
     pause:

@@ -3,7 +3,13 @@ import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { roomMembers } from './actions.ts'
 import { hold } from './budget.ts'
-import { exchangeRow, latestMessage, updateExchange } from './store.ts'
+import {
+  exchangeRow,
+  latestMessage,
+  OPEN_EXCHANGE,
+  updateExchange,
+  type ExchangeRow,
+} from './store.ts'
 
 /**
  * Stops exchanges and their open children: queued turns end, running ones are marked stopped (their actions are
@@ -25,7 +31,7 @@ export function stopExchanges(
     if (!exchange || stopping.has(id)) continue
     stopping.add(id)
     for (const child of sqlite
-      .prepare("SELECT id FROM exchanges WHERE parent_id = ? AND state NOT IN ('done', 'stopped')")
+      .prepare(`SELECT id FROM exchanges WHERE parent_id = ? AND ${OPEN_EXCHANGE}`)
       .all(id) as { id: string }[])
       queue.push(child.id)
     if (['done', 'stopped'].includes(exchange.state)) continue
@@ -118,4 +124,37 @@ export function stopTurns(
         .run(turn.turn_id)
   }
   return running
+}
+
+/** Stops the lead's turn deciding this pause, when there is one: the person decided first. */
+export function stopDecider(sqlite: DatabaseSync, exchange: ExchangeRow, now: string) {
+  if (!exchange.decider_turn_id) return []
+  const deciding = z
+    .array(TurnToStopSchema)
+    .parse(
+      sqlite
+        .prepare(
+          "SELECT turn_id, state, run_id, agent_id FROM message_runs WHERE turn_id = ? AND state IN ('pending', 'active')",
+        )
+        .all(exchange.decider_turn_id),
+    )
+  updateExchange(sqlite, exchange.id, { decider_turn_id: null }, now)
+  return stopTurns(sqlite, deciding, now)
+}
+
+/**
+ * Stops every queued and running turn of a job, whatever it belongs to. Each is marked stopped, so one that completes
+ * before its engine hears the stop still routes nothing on.
+ */
+export function stopJobTurns(sqlite: DatabaseSync, jobId: string, now: string) {
+  const turns = z
+    .array(TurnToStopSchema)
+    .parse(
+      sqlite
+        .prepare(
+          "SELECT turn_id, state, run_id, agent_id FROM message_runs WHERE job_id = ? AND state IN ('pending', 'active')",
+        )
+        .all(jobId),
+    )
+  return stopTurns(sqlite, turns, now)
 }

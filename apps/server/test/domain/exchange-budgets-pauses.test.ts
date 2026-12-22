@@ -102,7 +102,7 @@ test('a decision the exchange does not offer is refused', () => {
 })
 
 test('the job-wide turn limit stops repeated hand-offs and nested asks', () => {
-  h.db.sqlite.prepare('UPDATE jobs SET job_turn_limit = 5 WHERE id = ?').run(h.job())
+  h.db.sqlite.prepare('UPDATE jobs SET turns_max = 5 WHERE id = ?').run(h.job())
   h.ask('builder', 'Pass it around.')
   h.turn('builder', { action: 'handoff', to: 'designer', note: 'Yours.' })
   for (let i = 0; i < 10 && h.pending().length; i++) {
@@ -117,12 +117,12 @@ test('the job-wide turn limit stops repeated hand-offs and nested asks', () => {
   expect(paused.pause!.reason).toBe('job_limit')
   expect(h.exchanges().reduce((sum, x) => sum + x.turnsUsed, 0)).toBe(5)
   h.decide(paused.id, { option: 'more_turns', turns: 2 })
-  expect(h.jobRow().job_turn_limit).toBe(7)
+  expect(h.jobRow().turns_max).toBe(7)
   expect(h.pending()).toHaveLength(1)
 })
 
 test('nested asks draw from the same job limit', () => {
-  h.db.sqlite.prepare('UPDATE jobs SET job_turn_limit = 2 WHERE id = ?').run(h.job())
+  h.db.sqlite.prepare('UPDATE jobs SET turns_max = 2 WHERE id = ?').run(h.job())
   h.ask('builder', 'Build it.')
   h.turn('builder', { action: 'ask', to: 'designer', question: 'Colour?' })
   h.turn('designer', { action: 'ask', to: 'reviewer', question: 'Which one did we agree?' })

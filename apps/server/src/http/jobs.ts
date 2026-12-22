@@ -9,7 +9,7 @@ import {
   ExchangeDecisionRequestSchema,
   ExchangesResponseSchema,
   JobCreateRequestSchema,
-  JobRenameRequestSchema,
+  JobChangeRequestSchema,
   JobResultsSchema,
   WorkbenchSchema,
   JobSchema,
@@ -44,6 +44,7 @@ import {
   reopenJob,
   restoreJob,
 } from '../domain/exchanges/job-life.ts'
+import { setJobTurnLimit } from '../domain/exchanges/job-limits.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { freeRoomName, insertRoom, readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
 import { listPins, pinMessage, shareMessage, unpinMessage } from '../domain/exchanges/sharing.ts'
@@ -127,10 +128,18 @@ export function registerJobRoutes(
   }
   app.patch('/api/jobs/:jobId', mutation, async (request) => {
     const { jobId } = JobParams.parse(request.params)
-    const { title } = JobRenameRequestSchema.parse(request.body)
-    return JobSchema.parse(
-      await jobChange(jobId, (sqlite, now) => renameJob(sqlite, jobId, title, now)),
-    )
+    const { title, jobTurnLimit } = JobChangeRequestSchema.parse(request.body)
+    if (jobTurnLimit === undefined)
+      return JobSchema.parse(
+        await jobChange(jobId, (sqlite, now) => renameJob(sqlite, jobId, title!, now)),
+      )
+    // Decision 197: a turn limit set or taken off while the job runs; what waited at the old one may go on.
+    await decide((sqlite, now) => {
+      const renamed = title === undefined ? [] : renameJob(sqlite, jobId, title, now)
+      const set = setJobTurnLimit(sqlite, jobId, jobTurnLimit, now)
+      return { drafts: [...renamed, ...set.drafts], running: set.running }
+    })
+    return JobSchema.parse(db.read((sqlite) => jobFromRow(sqlite, jobRow(sqlite, jobId)!)))
   })
   app.get('/api/jobs/:jobId/subagents', async (request) => {
     const { jobId } = JobParams.parse(request.params)

@@ -225,8 +225,8 @@ its turn lease. Rooms with `routing = 'exchanges'` build per-job input instead (
   "Hand-off limit reached". (Earlier drafts said 6 hops and "a pair at most 2 times"; the code was always this.)
 
 **D3.3 Exchanges** (team room and one-to-ones, PLAN 11.1b): explicit agent actions (hand off, ask, review, approve,
-send back, reply) bound to the turn by a per-turn capability, applied when the turn completes, with a turn budget
-per exchange and per job that pauses and asks the person. Design: docs/briefs/11.0-bold.md §4.
+send back, reply) bound to the turn by a per-turn capability, applied when the turn completes, with no turn limit
+by default (decision 197); a turn limit or spend cap the person set pauses the exchange and asks them. Design: docs/briefs/11.0-bold.md §4.
 
 ### D4. Approvals: one ledger, exact targets, confirmed delivery
 **Ledger model.** An *operation* (one flagged action) has phases: `guardian_evaluating` → `human_pending` →

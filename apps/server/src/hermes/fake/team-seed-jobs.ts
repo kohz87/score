@@ -11,7 +11,8 @@ export function seedReleaseNotes(sqlite: DatabaseSync, roomId: string, nowMs: nu
     roomId,
     'Release notes 2.4',
     minutes(nowMs, 120),
-    {},
+    // The person set a limit here, so the demo shows an exchange that paused at it.
+    { exchangeBudget: 8 },
     {
       allowBusy: true,
     },

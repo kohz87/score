@@ -548,6 +548,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/loaded-pages.ts` — which older message pages a chat's stream has on screen (cursors only).
 - `apps/web/src/bold/BoldShell-panel.test.tsx` — full screen keeps the draft and ends by itself, Escape, the viewer, focus, the tab per chat, the width, the sheet, and Activity with older pages.
 - `apps/web/src/bold/chats/MembersInfo.tsx` — Chat info › Members: the member list with effort tags; opens by itself, and its header counts agents set differently here.
+- `apps/web/src/bold/chats/TurnLimit.tsx` — a running job's turn limit in Info: none by default, set, changed or taken off.
 - `apps/web/src/bold/jobmap/JobMap.tsx` — job-map public entry, loaded-data graph view and live-job wrapper.
 - `apps/web/src/bold/jobmap/WorkerBox.tsx` — worker layer node with its coding program, recent step chips and advisor asks.
 - `apps/web/src/bold/jobmap/Node.tsx` — selectable job-map layer node shell with pressed and pulse states.
@@ -1158,6 +1159,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/row-lists.ts` — job and exchange list queries.
 - `apps/server/src/domain/exchanges/row-writes.ts` — job updates, exchange updates and exchange creation.
 - `apps/server/src/domain/exchanges/job-store.ts` — active-job rules, job creation and latest-message lookup.
+- `apps/server/src/domain/exchanges/turn-limits.ts` — the turn limits a person may set (none by default): counting, raising, and what an agent is told.
+- `apps/server/src/domain/exchanges/job-limits.ts` — sets or takes off a running job's turn limit and lets go what waited at it.
+- `apps/server/src/domain/message-reads.ts` — the reads of a conversation every turn makes, each bounded by an index.
 - `apps/server/src/domain/triggers/triggers.ts` — public trigger facade: lifecycle, call and secret re-exports.
 - `apps/server/src/domain/triggers/trigger-rows.ts` — trigger row schema, reads and contract mapping.
 - `apps/server/src/domain/triggers/trigger-content.ts` — payload value lookup, redaction, opening message, links and samples.
@@ -1379,6 +1383,9 @@ likely to be the entry point for a change.
 - `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
+- `apps/server/test/no-turn-limit-migration.test.ts` — migration 0118: which turn limits an older job keeps.
+- `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
+- `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration copy and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.

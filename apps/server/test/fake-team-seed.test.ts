@@ -106,7 +106,7 @@ test('the Activity feed review completed over two rounds and its results are com
       outcome: 'approved',
       round: 2,
       turnsUsed: 4,
-      budget: 8,
+      budget: null,
       pause: null,
       queuedBehind: null,
     },

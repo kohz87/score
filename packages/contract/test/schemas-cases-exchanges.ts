@@ -29,7 +29,7 @@ export const exchangeCases = [
     { asOfSeq: 1, columns: { planned: [], working: [], in_review: [], needs_you: [], done: [] } },
     { asOfSeq: 1, columns: { someday: [] } },
   ],
-  ['JobRenameRequestSchema', { title: 'Release notes 2.5' }, { title: '   ' }],
+  ['JobChangeRequestSchema', { title: 'Release notes 2.5' }, { title: '   ' }],
   ['JobDeletedSchema', { id: 'job_1', roomId: 'room-team' }, { id: '' }],
   ['JobCreateRequestSchema', { title: 'Release notes' }, { title: '  ' }],
   ['ExchangesResponseSchema', { asOfSeq: 1, items: [exchange] }, { asOfSeq: 1, items: [job] }],

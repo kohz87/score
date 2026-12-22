@@ -48,8 +48,9 @@ export function useStartJobStartActions(
   function jobLimits(): JobLimits {
     if (!model.nowOnce || model.isSavedRecipe) return {}
     return {
-      exchangeBudget: state.turns,
-      jobTurnLimit: JOB_TURN_LIMIT,
+      // No turn limit unless the person set one (decision 197).
+      ...(model.isLead && !model.untilStopped ? { exchangeBudget: state.turns } : {}),
+      ...(model.isPlain && state.turnLimit !== null ? { jobTurnLimit: state.turnLimit } : {}),
       ...(state.cap > 0 ? { spendCapUsd: state.cap } : {}),
     }
   }
@@ -371,5 +372,3 @@ export function useStartJobStartActions(
 
   return { start, confirmThenStart, submitAuth }
 }
-
-const JOB_TURN_LIMIT = 40

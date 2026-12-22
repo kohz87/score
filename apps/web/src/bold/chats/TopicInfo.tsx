@@ -10,6 +10,7 @@ import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { WorkflowRoomPanel } from '../../routes/workflows/WorkflowRoomPanel.tsx'
 import { boldRunLink } from '../bold-links.ts'
 import { InfoSection } from './InfoSection.tsx'
+import { TurnLimit } from './TurnLimit.tsx'
 import { ReportBackLine } from '../room/ReportBack.tsx'
 import { useStopJob } from '../room/StopJob.tsx'
 import { ThreadTasks } from '../room/RoomTasks.tsx'
@@ -142,6 +143,7 @@ export function TopicInfo({
           {turns ? ` · ${turns}` : ''}
         </span>
       </p>
+      <TurnLimit job={jobsLive ?? job} />
       <ReportBackLine job={job} inThread />
       {job.recipe && <RecipeRunCard recipe={job.recipe} agents={agents} />}
       <ThreadTasks roomId={roomId} agents={agents} />

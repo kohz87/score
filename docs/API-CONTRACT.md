@@ -713,7 +713,10 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   without one); unaddressed into a job with a live exchange it is a step in and starts nothing. The addressed agent
   becomes the job's holder. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
 'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
-  - **H** `PATCH /api/jobs/:jobId { title (1–200) }` → `Job`; **H** `POST /api/jobs/:jobId/close` → `Job` (`state:
+  - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
+    (decision 197; the room's own thread too): the turns agents may start **from now on** before the job pauses; `null`
+    takes every turn limit off, its exchanges' too. What had paused at a turn limit and may go on goes on at once.
+    `409 conflict` for a closed job; **H** `POST /api/jobs/:jobId/close` → `Job` (`state:
 closed`, it leaves the room's job lists); **H** `POST /api/jobs/:jobId/reopen` → `Job` (`state: open`); **H** `DELETE
 /api/jobs/:jobId` → `204` (soft: the job and its messages leave every read — room reads, unread counts, search,
     exports, agents' context — and the job lists; emits `job.deleted { id; roomId }`); **H** `POST
@@ -723,8 +726,8 @@ closed`, it leaves the room's job lists); **H** `POST /api/jobs/:jobId/reopen` �
     `409`, into a deleted one `404`. Idempotent: closing a closed job or deleting a deleted one changes nothing.
   - **S** `GET /api/rooms/:roomId/jobs` → `{ asOfSeq; items: Job[] }` (open jobs, the default first; `?closed=include`
     adds the closed ones, for the job menu's "Closed jobs", decision 121).
-  - **H** `POST /api/rooms/:roomId/jobs` `{ title (1–200); exchangeBudget? (1–100, default 8); jobTurnLimit? (1–1000,
-default 40); spendCapUsd? (> 0, ≤ 10000; default none); recipe?: { kind: 'orchestration'|'workflow'; ref } }` →
+  - **H** `POST /api/rooms/:roomId/jobs` `{ title (1–200); exchangeBudget? (1–100); jobTurnLimit? (1–1000), both
+default to no limit (decision 197); spendCapUsd? (> 0, ≤ 10000; default none); recipe?: { kind: 'orchestration'|'workflow'; ref } }` →
     `201 Job` (the limits and `recipe` from Start a job, PLAN 11.10c: `recipe` names the orchestration or workflow run
     the job belongs to; Score stores the link and doesn't start anything from it); its agents get sessions of their own
     (`score-<room>-<job>-<agent>`). Emits `job.upserted`. `409 conflict` for a room on `mentions` (since 11.11 only an
@@ -743,24 +746,28 @@ title }` (`JobRunningDetails`, the running one). Rooms that already held several
     `409 conflict` for the room's own thread. Idempotent.
   - The team room can't be deleted, renamed, archived or given members (`409 conflict`); its members follow the team's
     agents at every start, and its lead is set with `PATCH /api/rooms/:roomId { leadAgentId }`.
-  - **S** `GET /api/jobs/:jobId/exchanges` → `{ asOfSeq; items: Exchange[] }` (oldest first).
+  - **S** `GET /api/jobs/:jobId/exchanges` → `{ asOfSeq; items: Exchange[] }` (oldest first): every open one and the
+    newest 500 (`EXCHANGE_LIMITS.listed`).
   - **`Job.needsYou?: boolean`** (3.30.1): a decision waits on the person in this job — an exchange paused for them
     (`paused_budget` / `waiting_on_you` with a pause), or a report-back that asks for an OK or wasn't confirmed. The
     server always sends it; readers treat absent as false. `state: 'waiting_on_you'` alone only says it is the person's
     turn (the agents are done), and the UI calls that "Your turn", not "Needs you". An exchange change re-sends its
     job's `job.upserted`, so `needsYou` stays current.
   - `Job { id; roomId; title; state: 'open'|'working'|'waiting_on_you'|'done'|'closed'; holderAgentId; isDefault;
-exchangeBudget (8); jobTurnLimit (40); spendCapUsd: number | null; recipe: { kind; ref } | null; createdAt;
+exchangeBudget: number | null; jobTurnLimit: number | null (null = no limit, the default); turnsUsed?: number | null
+(what counts toward `jobTurnLimit`; null without one); spendCapUsd: number | null; recipe: { kind; ref } | null; createdAt;
 updatedAt }`; `Exchange { id; jobId; roomId; kind:
 'handoff'|'ask'|'review'; parentId; from; to; state: 'live'|'waiting_on_agent'|'waiting_on_you'|'paused_budget'|
-'done'|'stopped'; round; turnsUsed; budget; outcome: 'approved'|'answered'|'handed_off'|'no_decision'|null;
+'done'|'stopped'; round; turnsUsed; budget: number | null; outcome: 'approved'|'answered'|'handed_off'|'no_decision'|null;
 endedReason; pause: { reason; options; droppedAgents? /* 3.5.0: turns dropped while it waited on you */ } | null; queuedBehind: { agentId; since } | null; createdAt; updatedAt }`.
-  - **Budgets and pauses** (PLAN 11.1c, docs/briefs/11.1c-budgets.md). Before an exchange gets its next turn: its turns
-    started + queued < `budget` (8), the job's agent-started turns (any turn an agent's action or answer queued, in an
-    exchange or not) < `jobTurnLimit` (40), and with a spend cap
+  - **Budgets and pauses** (PLAN 11.1c, docs/briefs/11.1c-budgets.md). There is no limit on turns
+    by default (decision 197); what follows holds for the limits a person set. Before an exchange gets its next turn: its
+    turns started + queued < `budget`, the job's agent-started turns (any turn an agent's action or answer queued, in an
+    exchange or not) < `jobTurnLimit`, and with a spend cap
     settled cost + 0.50 per running turn < cap and no run of unknown cost since the last "continue". Otherwise the turn is
     held and the exchange stops with `pause.reason`: `exchange_budget` | `job_limit` (`paused_budget`; options
-    `more_turns`, `lead_decides` (not when the room lead is in the exchange or already decided once), `step_in`, `stop`),
+    `more_turns`, `lead_decides` (not when the room lead is in the exchange or already decided once), `step_in`, `stop`; when that limit is gone, `continue`,
+    `step_in`, `stop`),
     `spend_cap` (`more_spend`, `step_in`, `stop`), `cost_unknown` (`continue`, `step_in`, `stop`), `turn_failed` |
     `unreachable` (`waiting_on_you`; `retry`, `reassign` (only for the turn of the agent it was opened to), `stop`),
     `asker_gone` (`retry`, `answer_to_lead`, `stop`), `no_decision` (`ask_again`, `send_back`, `close`),
@@ -774,11 +781,11 @@ endedReason; pause: { reason; options; droppedAgents? /* 3.5.0: turns dropped wh
 'send_back'; note }` · `{ option }` for the rest) → `{ ok: true }`; `409 conflict` when the exchange doesn't offer that
     option now. `step_in` stores the person's text in the job and sends the held turn on with it (that turn is not the
     agents' spend); `lead_decides` gives the room lead one turn whose only allowed actions are `extend {turns ≤ the
-job's exchange budget, note}` and `stop_exchange {note}` (tools `score_extend`, `score_stop_exchange`; once per
+job's exchange budget, else 20, note}` and `stop_exchange {note}` (tools `score_extend`, `score_stop_exchange`; once per
     exchange); `stop` stops the exchange and its open questions (queued turns end, running ones are stopped).
-  - **H** `POST /api/jobs/:jobId/stop` → `{ ok: true }`: every open exchange of the job stops, queued turns end and running
-    ones are stopped.
-  - **New screens (PLAN 11.2a, docs/briefs/11.2-contract.md).** `Job` also carries `unread`, `activeAgents` (busy in
+  - **H** `POST /api/jobs/:jobId/stop` → `{ ok: true }`: every open exchange of the job stops, queued turns end and every
+    running one is stopped; a turn that still completes routes nothing on.
+  - **New screens (PLAN 11.2a, docs/briefs/11.2-contract.md).** `Job` also carries `unread` (counted up to 1000), `activeAgents` (busy in
     this job), `lastMessageAt`, `messageCount` and `summary` (the job's summary, else its first line ≤ 160 chars,
     redacted); `job.upserted` follows every stored message, finished turn and read.
     `GET /api/rooms/:roomId/messages?jobId=` lists one job; **without `jobId` it lists the room's default job only** (what

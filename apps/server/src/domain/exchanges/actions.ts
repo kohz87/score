@@ -11,6 +11,7 @@ import { redactValue } from '../../redact.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { joinsRooms, NO_HANDOFFS } from '../room-agents.ts'
 import { exchangeRow, jobRow, type ExchangeRow } from './store.ts'
+import { leadExtensionMax } from './turn-limits.ts'
 import { hasCapabilityText, hashXtc } from './capability.ts'
 
 // Staging an agent's action (docs/briefs/11.0-bold.md §4.2–§4.4). A call is checked at once and answered with a
@@ -112,7 +113,7 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
         'not_allowed',
         'Only the lead, when asked to decide on a paused exchange, can do that.',
       ]
-    const budget = jobRow(sqlite, turn.job_id)?.exchange_budget ?? 0
+    const budget = leadExtensionMax(jobRow(sqlite, turn.job_id))
     if (action.action === 'extend' && action.turns > budget)
       return ['not_allowed', `You can give at most ${budget} more turns.`]
     return null
