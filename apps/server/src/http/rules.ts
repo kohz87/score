@@ -13,16 +13,18 @@ import {
 } from '@score/contract'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { readAgent, readAgentStyle, storeAgent } from '../domain/agents.ts'
+import { readAgent, readAgentNames, readAgentStyle, storeAgent } from '../domain/agents.ts'
 import { unifiedDiff } from '../domain/line-diff.ts'
+import { getScoreAgent, listScoreAgents } from '../domain/score-agents/store.ts'
 import {
   addOverride,
+  ownPermissions,
   readBaseline,
   readOverrides,
   removeOverride,
   writeBaseline,
 } from '../domain/team-rules.ts'
-import { isRemovedAgent } from '../engines/engine-of.ts'
+import { isHermesRuntime, isRemovedAgent, runtimeOfAgent } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import {
@@ -49,7 +51,12 @@ const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
 const DryRunQuery = z.object({ dryRun: z.enum(['0', '1']).optional() })
 
 // Contract §10 rules and §8 permissions. The team baseline is Score's record (domain/team-rules.ts); Hermes's
-// per-profile approval settings are written only through the adapter's verified loop.
+// per-profile approval settings are written only through the adapter's verified loop. Agents that Score runs itself have no
+// settings elsewhere: the gate reads this record at each call, so a stored rule holds at once, with or without Hermes.
+type RulesView = RulesResponse & {
+  /** What the mode means for Score's own agents: they have no judge, so `smart` works like `manual`. */
+  scoreMode: 'manual' | 'off'
+}
 export function registerRulesRoutes(
   app: FastifyInstance,
   port: EnginePort,
@@ -75,10 +82,25 @@ export function registerRulesRoutes(
     return result
   }
 
+  const isScores = (agentId: string) => getScoreAgent(storage().db.sqlite, agentId) !== null
+  const isHermes = (agentId: string) =>
+    isHermesRuntime(runtimeOfAgent(storage().db.sqlite, agentId))
+
   async function agentIds(): Promise<string[]> {
     return (await port.engines.listAgents()).map((agent) => agent.id)
   }
+  /** The team as it was seen last when it can't be listed: a rule is stored, and holds, also while Hermes is down. */
+  async function knownIds(): Promise<string[]> {
+    try {
+      return await agentIds()
+    } catch {
+      const { sqlite } = storage().db
+      const ids = [...readAgentNames(sqlite), ...listScoreAgents(sqlite)].map((agent) => agent.id)
+      return [...new Set(ids)]
+    }
+  }
   async function assertAgent(agentId: string): Promise<void> {
+    if (isScores(agentId)) return
     if (!(await agentIds()).includes(agentId))
       throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
   }
@@ -86,10 +108,10 @@ export function registerRulesRoutes(
     return port.readApprovals(agentId).catch(() => null)
   }
 
-  async function view(): Promise<RulesResponse> {
+  async function view(): Promise<RulesView> {
     const { db } = storage()
     const baseline = readBaseline(db.sqlite)
-    const ids = await agentIds()
+    const ids = (await knownIds()).filter(isHermes)
     const configs = await Promise.all(ids.map(async (id) => [id, await actual(id)] as const))
     const unknown = new Set<string>()
     for (const [, config] of configs)
@@ -97,6 +119,7 @@ export function registerRulesRoutes(
     const allowed = new Set(baseline.goAhead)
     return {
       mode: baseline.mode,
+      scoreMode: baseline.mode === 'off' ? 'off' : 'manual',
       goAhead: [...baseline.goAhead, ...unknown].map(goAheadRule),
       askMe: KNOWN_PATTERN_KEYS.filter(
         (key) => !allowed.has(key) && !ALWAYS_BLOCKED_KEYS.includes(key),
@@ -117,14 +140,25 @@ export function registerRulesRoutes(
 
   // Refreshes the stored detail of these agents (their permissions changed) and announces it.
   async function announce(ids: string[]): Promise<void> {
-    const { ingest } = storage()
-    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
+    const { db, ingest } = storage()
+    const others = ids.filter((id) => !isScores(id))
+    // Hermes down: its agents are shown as they were, and the next refresh of the team brings what changed.
+    const details = others.length
+      ? await port.engines.listAgentDetails().then(
+          (list) => z.array(AgentDetailSchema).parse(list),
+          () => [],
+        )
+      : []
+    for (const id of ids.filter(isScores)) {
+      const known = readAgent(db.sqlite, id)
+      if (known) details.push({ ...known, permissions: ownPermissions(db.sqlite, id) })
+    }
     await ingest.submit({
       source: 'agent-rules',
       identity: randomUUID(),
       apply({ sqlite }) {
         return ids.flatMap((id) => {
-          const detail = details.find((agent) => agent.id === id)
+          const detail = details.findLast((agent) => agent.id === id)
           // Removed while the list was read: storing it would bring the agent back.
           if (!detail || isRemovedAgent(sqlite, id)) return []
           const stored: AgentDetail = AgentDetailSchema.parse({
@@ -138,11 +172,29 @@ export function registerRulesRoutes(
     })
   }
 
+  /** Before the push: a rule Hermes doesn't take then shows as a difference, and "Apply again" sends it once more. */
+  async function record(
+    agentId: string,
+    kind: 'without_go_ahead' | 'extra_never',
+    value: string,
+  ): Promise<void> {
+    // An agent of an engine that knows no rules gets none: the port refuses it with its sentence.
+    if (!isScores(agentId) && !isHermes(agentId)) return
+    await storage().ingest.submit({
+      source: 'agent-rules',
+      identity: randomUUID(),
+      apply({ sqlite }) {
+        addOverride(sqlite, agentId, kind, value)
+        return []
+      },
+    })
+  }
+
   async function applyBaseline(ids: string[], previousNever: string[]): Promise<string[]> {
     const { db } = storage()
     const baseline = readBaseline(db.sqlite)
     const failed: string[] = []
-    for (const id of ids) {
+    for (const id of ids.filter(isHermes)) {
       const overrides = readOverrides(db.sqlite, id)
       try {
         await port.updateApprovals(id, (current) =>
@@ -200,7 +252,7 @@ export function registerRulesRoutes(
           return []
         },
       })
-      const failed = await applyBaseline(await agentIds(), previous.never)
+      const failed = await applyBaseline(await knownIds(), previous.never)
       return { ...(await view()), failed }
     })
   })
@@ -224,7 +276,7 @@ export function registerRulesRoutes(
     }).parse(request.params)
     const { level } = PatchPermissionRequestSchema.parse(request.body)
     await assertAgent(agentId)
-    const { db, ingest } = storage()
+    const { db } = storage()
     const notStricter = () =>
       new HttpError(400, 'not_stricter', 'A single agent can only be made stricter than the team.')
     return serial(async () => {
@@ -235,18 +287,12 @@ export function registerRulesRoutes(
           // Removing a Never (or turning it into anything softer) loosens the agent.
           throw notStricter()
         }
-        await port.updateApprovals(agentId, (current) => ({
-          ...current,
-          deny: [...new Set([...current.deny, glob])],
-        }))
-        await ingest.submit({
-          source: 'agent-rules',
-          identity: randomUUID(),
-          apply({ sqlite }) {
-            addOverride(sqlite, agentId, 'extra_never', glob)
-            return []
-          },
-        })
+        await record(agentId, 'extra_never', glob)
+        if (!isScores(agentId))
+          await port.updateApprovals(agentId, (current) => ({
+            ...current,
+            deny: [...new Set([...current.deny, glob])],
+          }))
         row = { id: neverId(glob), label: glob, level, inherited: false }
       } else {
         if (!isKnownPatternKey(permId))
@@ -257,21 +303,17 @@ export function registerRulesRoutes(
             'bad_request',
             'Never takes a command pattern, not a kind of command. Add a Never rule instead.',
           )
-        await port.updateApprovals(agentId, (current) => {
-          const has = current.allowlist.includes(permId)
-          if (level === 'allowed' && !has) throw notStricter()
-          return level === 'asks'
-            ? { ...current, allowlist: current.allowlist.filter((key) => key !== permId) }
-            : current
-        })
-        if (level === 'asks')
-          await ingest.submit({
-            source: 'agent-rules',
-            identity: randomUUID(),
-            apply({ sqlite }) {
-              addOverride(sqlite, agentId, 'without_go_ahead', permId)
-              return []
-            },
+        if (level === 'asks') await record(agentId, 'without_go_ahead', permId)
+        if (isScores(agentId)) {
+          const now = ownPermissions(db.sqlite, agentId)
+          if (level === 'allowed' && !now.some((p) => p.id === permId)) throw notStricter()
+        } else
+          await port.updateApprovals(agentId, (current) => {
+            const has = current.allowlist.includes(permId)
+            if (level === 'allowed' && !has) throw notStricter()
+            return level === 'asks'
+              ? { ...current, allowlist: current.allowlist.filter((key) => key !== permId) }
+              : current
           })
         row = { id: permId, label: patternLabel(permId), level, inherited: false }
       }
@@ -320,14 +362,15 @@ export function registerRulesRoutes(
       }
       try {
         // The removed glob counts as Score-managed, so it leaves `approvals.deny` unless the team has it too.
-        await port.updateApprovals(agentId, (current) =>
-          expectedConfig(
-            current,
-            baseline,
-            remaining,
-            kind === 'extra_never' ? [...baseline.never, value] : baseline.never,
-          ),
-        )
+        if (!isScores(agentId))
+          await port.updateApprovals(agentId, (current) =>
+            expectedConfig(
+              current,
+              baseline,
+              remaining,
+              kind === 'extra_never' ? [...baseline.never, value] : baseline.never,
+            ),
+          )
       } catch {
         throw new HttpError(409, 'conflict', 'Hermes didn’t accept the change.')
       }

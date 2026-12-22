@@ -30,6 +30,8 @@ export interface World {
   env: ReturnType<typeof setup>
   app: FastifyInstance
   port: EnginePort
+  /** The Hermes behind it, for a test that breaks it. */
+  fake: FakePort
   cookie: string
   /** A folder a Codex agent may work in: outside Score's home. */
   workspace: string
@@ -114,6 +116,7 @@ export function scoreAgentsSuite(): void {
       env,
       app,
       port,
+      fake,
       cookie,
       workspace,
       hermesCalls,

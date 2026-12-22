@@ -16,7 +16,14 @@ export const ApprovalRowSchema = z.object({
   id: z.string(),
   origin: ApprovalSchema.shape.origin,
   stage: z.enum(['guardian', 'human']),
-  target_kind: z.enum(['run_request', 'gateway_request', 'transport', 'none', 'score_tool']),
+  target_kind: z.enum([
+    'run_request',
+    'gateway_request',
+    'transport',
+    'kanban_grant',
+    'none',
+    'score_tool',
+  ]),
   visible: z.int().min(0).max(1),
   profile: z.string(),
   session_key: z.string(),
@@ -150,7 +157,10 @@ export function routeFeature(row: ApprovalRow): string | undefined {
     ? 'score-runs'
     : row.target_kind === 'gateway_request'
       ? 'gateway-approvals'
-      : undefined
+      : row.target_kind === 'score_tool'
+        ? // Never in Hermes' list of disabled features.
+          'score-agents'
+        : undefined
 }
 export function actionable(
   sqlite: DatabaseSync,
@@ -171,6 +181,16 @@ export function actionable(
     return false
   const feature = routeFeature(row)
   if (!feature || disabled.includes(feature)) return false
+  if (row.target_kind === 'score_tool')
+    // Score's own run says it alone: no producer is asked.
+    return (
+      sqlite
+        .prepare(
+          `SELECT 1 FROM runs WHERE id = ? AND profile = ? AND runtime = 'score'
+             AND status IN ('queued', 'running', 'waiting_for_approval')`,
+        )
+        .get(row.run_id, row.profile) !== undefined
+    )
   if (row.target_kind === 'run_request') {
     const value = sqlite
       .prepare('SELECT profile, origin, status FROM runs WHERE id = ?')
