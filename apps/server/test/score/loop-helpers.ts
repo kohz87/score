@@ -3,6 +3,7 @@ import {
   type FakeScripts,
   type FakeStep,
 } from '../../src/runtimes/score/fake-provider.ts'
+import { summaryEntry } from '../../src/runtimes/score/compaction-plan.ts'
 import { runTurn } from '../../src/runtimes/score/loop.ts'
 import type {
   Clock,
@@ -10,6 +11,7 @@ import type {
   ModelEvent,
   ModelProvider,
   ModelTarget,
+  NewSummary,
   TurnEnd,
   TurnSpec,
   TurnStore,
@@ -59,8 +61,9 @@ export class FakeClock implements Clock {
 }
 
 export type Logged =
-  | { op: 'history' | 'spend' | 'stream' }
-  | { op: 'begin' | 'began'; n: number; target: ModelTarget }
+  | { op: 'history' | 'whole' | 'spend' | 'stream' }
+  | { op: 'begin' | 'began'; n: number; target: ModelTarget; purpose?: 'compact' }
+  | { op: 'summary'; summary: NewSummary }
   | { op: 'end'; n: number; outcome: string; code: string | null }
   | { op: 'commit'; n: number; text: string; usage: Usage | null }
   | { op: 'show' | 'think'; text: string }
@@ -72,8 +75,8 @@ export class MemoryStore implements TurnStore {
   readonly log: Logged[] = []
   calls = 0
   private n = 0
-  readonly entries: Entry[]
-  readonly olderTurns: number
+  entries: Entry[]
+  olderTurns: number
   readonly before: (call: number) => void
   readonly spends: ('ok' | 'over' | 'unknown')[]
   constructor(
@@ -98,14 +101,30 @@ export class MemoryStore implements TurnStore {
     await this.write({ op: 'history' })
     return { entries: this.entries, olderTurns: this.olderTurns }
   }
+  async wholeHistory() {
+    await this.write({ op: 'whole' })
+    return this.entries
+  }
+  /** Keeps it as the database does. The turns that `olderTurns` counts are only a number here. */
+  async saveSummary(summary: NewSummary) {
+    await this.write({ op: 'summary', summary })
+    const covered = this.entries.filter((e) => e.seq <= summary.coversTo && !e.standsFor)
+    const earlier = this.entries.find((e) => e.standsFor)?.standsFor ?? 0
+    const turns = earlier + new Set(covered.map((e) => e.turnId)).size
+    const kept = this.entries.filter((e) => e.seq > summary.coversTo && !e.standsFor)
+    this.entries = [summaryEntry(1e6 + this.calls, summary.text, turns), ...kept]
+    this.olderTurns = 0
+    return true
+  }
   async spend() {
     await this.write({ op: 'spend' })
     return this.spends.shift() ?? 'ok'
   }
-  async beginCall(target: ModelTarget) {
+  async beginCall(target: ModelTarget, purpose: 'turn' | 'compact' = 'turn') {
     const n = ++this.n
-    await this.write({ op: 'begin', n, target })
-    this.log.push({ op: 'began', n, target })
+    const call = { n, target, ...(purpose === 'compact' ? { purpose } : {}) }
+    await this.write({ op: 'begin', ...call })
+    this.log.push({ op: 'began', ...call })
     return n
   }
   endCall: TurnStore['endCall'] = (n, end) => this.write({ op: 'end', n, ...end })

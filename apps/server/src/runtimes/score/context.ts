@@ -1,5 +1,5 @@
 import { pairTools, type Message, type ToolEntry } from './tool-pairs.ts'
-import { LIMITS, type ModelTarget } from './types.ts'
+import { LIMITS, type Entry, type ModelTarget } from './types.ts'
 
 /** The part of a model's window that system, history and input may fill together. */
 const WINDOW_SHARE = 0.8
@@ -24,6 +24,40 @@ export function historyBytes(targets: readonly Pick<ModelTarget, 'windowTokens'>
   return most
 }
 
+/** The text of one entry. Never more than a request counts for it, so whoever goes by this leaves out nothing that would fit. */
+export function entryBytes({ text, calls = [], results = [] }: Entry): number {
+  let bytes = calls.length > 0 && text.trim() === '' ? 0 : Buffer.byteLength(text)
+  for (const { name, args } of calls)
+    bytes += Buffer.byteLength(name) + Buffer.byteLength(JSON.stringify(args) ?? '')
+  for (const result of results) bytes += Buffer.byteLength(result.text)
+  return bytes
+}
+
+/** The size of these messages as a request, by Score's own estimate. */
+export const requestTokens = (system: string, messages: readonly Message[]): number =>
+  estimateTokens(Buffer.byteLength(system) + sizeOf(messages))
+
+/** Whether the request, with all earlier turns, passes the share of the window that it may fill. */
+export function needsCompaction(
+  request: {
+    system: string
+    toolBytes?: number
+    history: readonly Entry[]
+    /** Turns that weren't even read, because no model of the turn has room for them. */
+    olderTurns: number
+    input: string
+    steps?: readonly Entry[]
+  },
+  windowTokens: number | null,
+): boolean {
+  if (windowTokens === null) return false
+  if (request.olderTurns > 0) return true
+  const { system, toolBytes = 0, history, input, steps = [] } = request
+  let bytes = Buffer.byteLength(system) + toolBytes + Buffer.byteLength(input)
+  for (const entry of [...history, ...steps]) bytes += entryBytes(entry)
+  return estimateTokens(bytes) > windowTokens * WINDOW_SHARE
+}
+
 /** How long a reply to ask for: a small model refuses a request that asks for more than its window can hold. */
 export function outputLimit(windowTokens: number | null): number {
   if (windowTokens === null) return LIMITS.maxOutputTokens
@@ -33,7 +67,8 @@ export function outputLimit(windowTokens: number | null): number {
 
 /**
  * The messages of one request. Too much for the window: first the oldest whole turns are left out, then the results of the
- * current turn's older steps. A call never loses its result, and the input is always there.
+ * current turn's older steps, and the summary of the earlier part last, because nothing else says what it says. A call never
+ * loses its result, and the input is always there.
  */
 export function fitHistory(input: {
   system: string
@@ -54,12 +89,14 @@ export function fitHistory(input: {
     { seq: 0, turnId: '', role: 'user', text: input.input },
     ...(input.steps ?? []),
   ]
-  const turns = turnsOf(history)
+  const summary = history.find((entry) => entry.standsFor !== undefined) ?? null
+  const turns = turnsOf(history.filter((entry) => entry !== summary))
   const systemBytes = Buffer.byteLength(input.system) + (input.toolBytes ?? 0)
+  const summaryBytes = summary ? Buffer.byteLength(summary.text) : 0
   let currentBytes = sizeOf(pairTools(current))
   const most = windowTokens === null ? Infinity : windowTokens * WINDOW_SHARE
   let start = fromUser(turns, 0)
-  let bytes = systemBytes + currentBytes
+  let bytes = systemBytes + summaryBytes + currentBytes
   for (const turn of turns.slice(start)) bytes += turn.bytes
   while (start < turns.length && estimateTokens(bytes) > most) {
     bytes -= turns[start]!.bytes
@@ -80,15 +117,29 @@ export function fitHistory(input: {
     currentBytes += Buffer.byteLength(result.text) - size
     return true
   }
-  while (estimateTokens(systemBytes + currentBytes) > most && leaveOutNext());
+  const tokens = (others: number) => estimateTokens(systemBytes + others + currentBytes)
+  while (tokens(summaryBytes) > most && leaveOutNext());
+  let keepsSummary = summary !== null && tokens(summaryBytes) <= most
   let tooBig = false
   // No turn is left to halve, so everything goes that may. Without that, the same request would be sent again.
   if (input.drop === 'half' && sent === 0) {
-    tooBig = !leaveOutNext()
+    const shorter = leaveOutNext()
     while (leaveOutNext());
+    if (!shorter) {
+      tooBig = !keepsSummary
+      keepsSummary = false
+    }
   }
   tooBig ||= windowTokens !== null && estimateTokens(currentBytes) > windowTokens
-  return { messages, leftOutTurns: start, tooBig }
+  if (summary && keepsSummary) addFirst(messages, summary.text)
+  const lost = summary && !keepsSummary ? (summary.standsFor ?? 0) : 0
+  return { messages, leftOutTurns: start + lost, tooBig }
+}
+
+/** As `pairTools` joins two texts of one role: the first message is always the user's. */
+function addFirst([first]: readonly Message[], text: string): void {
+  const part = first?.parts[0]
+  if (part?.kind === 'text') part.text = `${text}\n\n${part.text}`
 }
 
 type Result = Extract<Message['parts'][number], { kind: 'tool_result' }>

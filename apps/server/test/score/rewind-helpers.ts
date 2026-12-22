@@ -240,7 +240,7 @@ export function chatOn(
     )
   return {
     ...{ db, ingest, agentId, roomId, jobId, sessionId, events },
-    ...{ say, answer, summary, scopeOf, rewind, undo, mine, read },
+    ...{ say, answer, summary, scopeOf, rewind, undo, mine, read, tick },
     marks: () => marks(db, sessionId, agentId),
     /** Message and turn at once. */
     turn: (id: string, shape?: Shape) => answer(say(id), shape),

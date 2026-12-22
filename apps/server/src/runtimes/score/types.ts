@@ -1,4 +1,4 @@
-import type { ModelProviderKind, ProviderModel } from '@score/contract'
+import type { ModelProviderKind, ProviderModel, SessionSize } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
 import { MAX_STEPS } from './tools/limits.ts'
 
@@ -164,11 +164,21 @@ export interface Entry {
   text: string
   calls?: readonly StoredCall[]
   results?: readonly StoredResult[]
+  /** Only the summary of the earlier part has it: how many turns it stands for. It is no turn itself. */
+  standsFor?: number
 }
 
 export interface History {
   entries: Entry[]
   olderTurns: number
+}
+export interface NewSummary {
+  text: string
+  /** The last entry it stands for. */
+  coversTo: number
+  /** What the model gets of the earlier turns without it and with it. */
+  before: SessionSize
+  after: SessionSize
 }
 
 export interface TurnSpec {
@@ -196,8 +206,10 @@ export interface TurnStore {
    * and how many older turns there are. Null: all of them.
    */
   history(maxBytes: number | null): Promise<History>
+  /** The same without a limit, for a summary. */
+  wholeHistory(): Promise<Entry[]>
   /** Writes the `started` row and answers its number. */
-  beginCall(target: ModelTarget): Promise<number>
+  beginCall(target: ModelTarget, purpose?: 'turn' | 'compact'): Promise<number>
   endCall(
     n: number,
     end: { outcome: 'rejected' | 'failed' | 'cancelled'; code: ModelErrorCode | null },
@@ -207,6 +219,8 @@ export interface TurnStore {
     n: number,
     step: { text: string; usage: Usage | null; calls?: readonly ToolCall[] },
   ): Promise<void>
+  /** False when it can't count any more, such as after a rewind: then nothing was stored. */
+  saveSummary(summary: NewSummary): Promise<boolean>
   show(delta: string): Promise<void>
   think(delta: string): Promise<void>
   spend(): Promise<'ok' | 'over' | 'unknown'>
