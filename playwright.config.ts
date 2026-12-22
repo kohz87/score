@@ -18,7 +18,7 @@ const attemptsSpec = /attempts\.spec\.ts$/
 // screenshot of another spec changes.
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
-const scoreAgentSpec = /score-agent\.spec\.ts$/
+const scoreAgentSpec = /score-(?:agent|tools)\.spec\.ts$/
 // E2E never touches the developer's real Score home (~/.score): each run gets a throwaway one. Everything a run creates
 // (server homes, logs, and the temp folders specs and servers make) lives under one folder in /tmp that globalTeardown
 // removes, so a run leaves nothing behind. The name is fixed per web port because Playwright evaluates this config in
@@ -134,7 +134,7 @@ export default defineConfig({
           timeout: 300_000,
         },
         {
-          command: `rm -rf ${scoreAgentHome}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'score-agent.log')}`,
+          command: `rm -rf ${scoreAgentHome} ${join(runDir, 'score-agent-paired.lock')} ${join(runDir, 'score-agent-paired-session.json')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'score-agent.log')}`,
           env: {
             SCORE_HOME: scoreAgentHome,
             TMPDIR: scratch,

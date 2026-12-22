@@ -106,6 +106,26 @@ export function closeRunApprovals(
       patchApproval(sqlite, id, { closed_reason: 'run_ended', closed_at: at }, at)
   })
 }
+/** Where the agent works was changed: what waits was asked for the old place. Told apart from the person's "no". */
+export const SETTINGS_CHANGED = 'settings_changed'
+export function closeAgentApprovals(
+  sqlite: DatabaseSync,
+  agentId: string,
+  at: string,
+): DomainEventDraft[] {
+  return mutate(sqlite, at, {}, () => {
+    for (const { id } of z
+      .array(IdSchema)
+      .parse(
+        sqlite
+          .prepare(
+            `SELECT id FROM approvals WHERE profile = ? AND origin = 'score-agent' AND phase = 'human_pending'`,
+          )
+          .all(agentId),
+      ))
+      patchApproval(sqlite, id, { closed_reason: SETTINGS_CHANGED, closed_at: at }, at)
+  })
+}
 export function expireApprovals(sqlite: DatabaseSync, at: string): DomainEventDraft[] {
   return mutate(sqlite, at, {}, () => {
     for (const { id } of z

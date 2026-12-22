@@ -51,11 +51,15 @@ export async function setWorkspaceBase(
   return workspaceBase(config, db)
 }
 
-/** Makes `<base>/<id>`, and the base when it is missing, after both pass the rules; answers the resolved folder. */
+/**
+ * Makes `<base>/<id>`, and the base when it is missing, after both pass the rules; answers the resolved folder. `mode` is for
+ * a folder that is made now: one that is there already keeps its own.
+ */
 export async function makeAgentWorkspace(
   base: string,
   id: string,
   policy: RootPolicy,
+  mode = 0o777,
 ): Promise<string> {
   const folder = join(base, id)
   // One that is there already must also belong to the user: it can come from the environment, which nobody checked.
@@ -73,7 +77,8 @@ export async function makeAgentWorkspace(
   const refused = (await checkFutureRoot(base, policy)) ?? (await checkFutureRoot(folder, policy))
   if (refused !== null) throw new HttpError(422, 'workspace_unavailable', refused)
   try {
-    await mkdir(folder, { recursive: true })
+    await mkdir(base, { recursive: true })
+    await mkdir(folder, { recursive: true, mode })
   } catch {
     throw new HttpError(422, 'workspace_unavailable', `Score can’t make a folder in ${base}.`)
   }

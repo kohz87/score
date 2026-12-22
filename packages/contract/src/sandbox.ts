@@ -16,7 +16,11 @@ export type ApprovalPlace = z.infer<typeof ApprovalPlaceSchema>
 
 /** `reason` is a sentence for the person, and null while it is ready. */
 const ReadySchema = z.object({ ready: z.boolean(), reason: z.string().nullable() })
-export const SandboxStatusSchema = z.object({ docker: ReadySchema, local: ReadySchema })
+export const SandboxStatusSchema = z.object({
+  docker: ReadySchema,
+  /** `note`: what is weaker here although it is ready, as a sentence. */
+  local: ReadySchema.extend({ note: z.string().nullable() }),
+})
 export type SandboxStatus = z.infer<typeof SandboxStatusSchema>
 
 /** What an approval has only for `score-agent`. Without `grant` (what `session` would cover, in words) `session` isn't offered. */

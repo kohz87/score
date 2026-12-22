@@ -14,6 +14,8 @@ const SAID: Record<PinnedErrorCode, string> = {
 export class PinnedError extends Error {
   override readonly name = 'PinnedError'
   readonly code: PinnedErrorCode
+  /** False only when nothing of the request can have gone out: it broke before the connection stood. */
+  sent = true
   constructor(code: PinnedErrorCode) {
     super(SAID[code])
     this.code = code

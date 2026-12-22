@@ -1,5 +1,7 @@
 import type { ProviderKeys } from '../../../auth/provider-keys.ts'
 import { guardedFetch } from '../../../net/guarded-fetch.ts'
+import type { PinnedDeps } from '../../../net/pinned-client.ts'
+import { pinnedFetch } from '../../../net/pinned-fetch.ts'
 import { LIMITS, TurnError, type ModelProvider, type ProviderKind } from '../types.ts'
 import { anthropic } from './anthropic.ts'
 import { google } from './google.ts'
@@ -37,16 +39,17 @@ const NO_KEY_WORD = 'local'
  */
 export function createProvider(
   row: ProviderRow,
-  deps: { keys: ProviderKeys; fetch?: typeof fetch },
+  deps: { keys: ProviderKeys; fetch?: typeof fetch; net?: PinnedDeps },
 ): ModelProvider {
   const key = deps.keys.keyFor(row) ?? (row.local ? NO_KEY_WORD : null)
   if (key === null) throw new TurnError('no_key')
   const adapter = KINDS[row.kind]({ baseUrl: row.baseUrl, origin: row.origin, key })
+  // A local address is a name in this network, or this computer: it goes to the address that was checked (5.4).
+  const base =
+    deps.fetch ??
+    (row.local ? pinnedFetch({ origin: row.origin, maxBytes: MAX_BYTES }, deps.net) : undefined)
   const guard = (firstByteMs: number, idleMs: number, answerMs?: number) =>
-    guardedFetch(
-      { origin: row.origin, maxBytes: MAX_BYTES, firstByteMs, idleMs, answerMs },
-      deps.fetch,
-    )
+    guardedFetch({ origin: row.origin, maxBytes: MAX_BYTES, firstByteMs, idleMs, answerMs }, base)
   // The loop times the silence between events. Here a long one is allowed, because a model that thinks may send no byte.
   const forReplies = guard(LIMITS.firstEventMs, LIMITS.firstEventMs, LIMITS.answerMs)
   const forLists = guard(LIST_MS, LIST_MS)

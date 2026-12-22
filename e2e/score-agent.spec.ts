@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { composerOf, makeDirectChat, messageWith, streamOf } from './bold-chat-helpers.ts'
+import { pair } from './pair.ts'
 
 // An agent of Score's own runtime in fake mode, on a server of its own (playwright.config.ts). No model is asked: the words
 // `[fake:…]` choose the reply (apps/server/src/runtimes/score/fake-provider.ts). The provider and the agent are made
@@ -9,13 +8,6 @@ import { composerOf, makeDirectChat, messageWith, streamOf } from './bold-chat-h
 const web = { 'x-score-client': 'web' }
 const REPLY = 'This is a made-up reply. No model was asked.'
 
-async function pairHere(page: Page) {
-  const log = join(process.env.SCORE_E2E_HOME!, 'score-agent.log')
-  const token = () => /\/pair#([\w-]+)/.exec(readFileSync(log, 'utf8'))?.[1]
-  await expect.poll(token, { timeout: 30_000 }).toBeTruthy()
-  await page.goto(`/pair#${token()!}`)
-  await expect(page.getByText('This browser is paired')).toBeVisible({ timeout: 15_000 })
-}
 async function send(page: Page, text: string) {
   await composerOf(page).fill(text)
   await composerOf(page).press('Enter')
@@ -26,7 +18,7 @@ test('a Score agent answers in its direct chat, stops, comes back after a reload
   page,
 }) => {
   test.setTimeout(120_000)
-  await pairHere(page)
+  await pair(page, 'score-agent')
   const provider = await page.request.post('/api/model-providers', {
     headers: web,
     data: {

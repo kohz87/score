@@ -25,10 +25,13 @@ import { registerRoutineRoutes } from './http/routines.ts'
 import { registerRulesRoutes } from './http/rules.ts'
 import { registerRunsOnRoutes } from './http/agent-runs-on.ts'
 import { registerScoreAgentRoutes } from './http/score-agents.ts'
+import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
 import { registerSettingsRoutes } from './http/settings.ts'
 import { registerTaskRoutes } from './http/tasks.ts'
 import { registerThemeRoutes } from './http/themes.ts'
 import { registerWorkspaceRoutes } from './http/workspace.ts'
+import { workspaceBase } from './workspace/base.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
 
 export interface DataRouteDeps {
   app: FastifyInstance
@@ -71,7 +74,15 @@ export function registerDataRoutes({
       ...(clock ? { clock } : {}),
     })
   if (score && db && ingest) {
-    registerScoreAgentRoutes(app, { db, ingest, port, clock })
+    const { sandboxes } = score.tools
+    registerScoreAgentRoutes(app, {
+      ...{ db, ingest, port, clock },
+      security: getSecurityPassword,
+      policy: rootPolicyFor(config),
+      workspaceBase: () => workspaceBase(config, db).base,
+      localOffer: sandboxes.localOffer,
+    })
+    registerSandboxStatusRoute(app, sandboxes.status)
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
   }
   registerAgentTabRoutes(app, port, ingest, db, clock)

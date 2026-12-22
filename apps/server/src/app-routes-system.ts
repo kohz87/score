@@ -26,6 +26,7 @@ import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
+import { registerMcpServerRoutes } from './http/mcp-servers.ts'
 import { registerModelProviderRoutes } from './http/model-providers.ts'
 import { registerSessionRoutes } from './http/session.ts'
 import { registerShareRoutes } from './http/shares.ts'
@@ -86,17 +87,23 @@ export function registerSystemAndSessionRoutes({
       workspaceBase: () => workspaceBase(config, db).base,
       ...(clock ? { clock } : {}),
     })
-  if (score && db)
+  if (score && db) {
+    const { sandboxes, mcp } = score.tools
+    registerMcpServerRoutes(app, { db, ...mcp, security: securityPassword, clock })
     registerModelProviderRoutes(app, {
       db,
       port: freshPort,
       keys: score.keys,
       security: securityPassword,
       provider: score.provider,
-      // Codex runs without walls (decision 198), and Score's own local shell doesn't exist before RT.R3.
-      facts: () => ({ codexConfined: false, confinedScoreLocal: false }),
+      // Codex runs without walls (decision 198).
+      facts: () => ({
+        codexConfined: false,
+        confinedScoreLocal: sandboxes.localOffer(false).ready,
+      }),
       clock,
     })
+  }
   if (db) registerWorkspaceBaseRoutes(app, { config, db })
   const terminalUnavailable = registerTerminal({
     app,

@@ -967,7 +967,7 @@ likely to be the entry point for a change.
 - `apps/server/test/prices/` — price tests; every list is made up.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
-- `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Nothing calls the probe before RT.R3-14.
+- `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Started by `start-server-score-sandboxes.ts`.
 - `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
 - `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
 - `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
@@ -989,6 +989,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
 - `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody. Also the IPv4 address inside an IPv6 one, and whether an address is a neighbour's.
 - `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, own addresses, TCP, TLS), `pinned-error.ts` (codes).
+- `apps/server/src/net/pinned-fetch.ts` — the same as a `fetch`, for a model provider on this computer or its network.
 - `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks), `listing.ts` (lists a server; `createTurnTools`: the tools of a turn, listed again after five minutes).
 - `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
@@ -1005,6 +1006,10 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/sandbox/local-store.ts` — local rows.
 - `apps/server/src/mcp/handlers/rights.ts` — switches and refusal texts, shared by both ways in.
 - `apps/server/src/runtimes/score/tools/own-tools.ts` — Score's own tools in-process: rights, specs, caller, runner.
+- `apps/server/src/runtimes/score/tools/shell-tool.ts` — the runner for commands, whichever sandbox.
+- `apps/server/src/runtimes/score/sandbox/image.ts` — the one image, by digest. `fake-sandbox.ts`: fake mode's sandbox, in memory.
+- `apps/server/src/http/sandbox-status.ts` — `GET /api/settings/sandbox`.
+- `apps/server/test/score/tools-join*.ts`, `tools-live*.ts`, `tools-start.property.test.ts`, `tools-keys.property.test.ts` — the tools as joined: a fake server, a made-up Docker, a start after a crash, the key search.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
@@ -1039,7 +1044,9 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
 - `apps/server/src/start-server-options.ts` — startup options and the removed insecure-flag message.
-- `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), engine, price job.
+- `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), tools, engine, price job.
+- `apps/server/src/start-server-score-tools.ts` — `buildScoreTools`: the only maker of the gate, the sandboxes, the runners and the MCP client; gives them to the engine.
+- `apps/server/src/start-server-score-sandboxes.ts` — Docker, this computer or fake mode's memory: clean-up, probes, what is ready.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app and route registration.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
@@ -1130,7 +1137,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/brief-events.ts` — ingest hook that keeps brief links and blocks in step with events.
 - `apps/server/src/domain/room-agents.ts` — `joinsRooms` (may this agent be in rooms and act there), `turnRefusal` (may it take this turn) and the sentences `DIRECT_ONLY` and `NO_HANDOFFS`.
 - `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
-- `apps/server/src/http/score-agents.ts` — create, remove, profile and text routes of Score agents.
+- `apps/server/src/http/score-agents.ts` — create, remove, profile, place (sandbox, network, folder) and text routes of Score agents.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
 - `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
@@ -1698,6 +1705,7 @@ likely to be the entry point for a change.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
 - `scripts/score-runtime-static.test.mjs` — who may ask for a provider's key, the test setup without a network, and where `@ai-sdk/*` may be imported.
 - `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and only to call it; every tool runner calls `take` before anything else.
+- `scripts/tool-makers-static.test.mjs` — who may make a sandbox, a runner or an MCP client, and who under `runtimes/score/` may start a process or open a connection.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
@@ -1794,6 +1802,7 @@ likely to be the entry point for a change.
 - `e2e/visual-fixtures-knowledge.ts` — knowledge info, tree, documents, notes, history and archive-preview fixtures.
 - `e2e/workflow-fixtures.ts` — workflow definitions and runs for e2e.
 - `e2e/workflow-fixtures.ts` — fixture barrel and fake API route map for workflows and runs.
+- `e2e/score-tools.spec.ts` — a Score agent's commands: run, ask, Stop, reload, 390px; on the server of `score-agent.spec.ts`.
 - `e2e/workflow-fixtures-helpers.ts` — shared workflow fixture factories.
 - `e2e/workflow-fixtures-definitions.ts` — workflow definitions, versions, details, validation and preflight fixtures.
 - `e2e/workflow-fixtures-runs.ts` — workflow run summary, snapshot and event fixtures.

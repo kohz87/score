@@ -212,15 +212,20 @@ export async function pinnedRequest(
   if (!req.path.startsWith('/')) throw new PinnedError('other_origin')
 
   const watch = new Watch(signal, rule.totalMs)
+  let connected = false
   try {
     const socket = await watch.within(rule.connectMs, open(rule, target, deps, watch.signal))
+    connected = true
     const message = await watch.within(rule.firstByteMs, send(socket, target, req))
     message.on('error', () => {})
     const headers = readHead(message, rule.maxBytes)
     return { status: message.statusCode ?? 0, headers, body: bodyOf(message, rule, watch) }
   } catch (error) {
     watch.end(error)
-    throw error instanceof PinnedError || signal.aborted ? error : new PinnedError('network')
+    if (signal.aborted && !(error instanceof PinnedError)) throw error
+    const said = error instanceof PinnedError ? error : new PinnedError('network')
+    said.sent = connected
+    throw said
   }
 }
 

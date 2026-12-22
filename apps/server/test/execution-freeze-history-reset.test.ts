@@ -249,3 +249,26 @@ test('verification #2: reset withdraws every unfinished approval, a gateway one 
   expect(actionable(sqlite, readApprovalRow(sqlite, 'gw')!)).toBe(false)
   database.close()
 })
+
+test('v2 NEW-1: reset closes the questions of the runs it retires, also one whose answer was on its way', () => {
+  const dir = join(root, 'retire-questions')
+  mkdirSync(dir)
+  const { database } = fenceOf(dir, 'ns-id')
+  const { sqlite } = database
+  sqlite.exec(`
+    INSERT INTO runs (id, profile, runtime, origin, status, started_at, updated_at)
+      VALUES ('run-1', 'builder', 'score', 'score', 'waiting_for_approval', 'x', 'x');
+    INSERT INTO agent_questions (id, profile, run_id, prompt_id, question, status, answer, delivery, created_at, updated_at)
+      VALUES ('open', 'builder', 'run-1', 'p1', 'Which?', 'pending', NULL, 'none', 'x', 'x'),
+             ('sent', 'builder', 'run-1', 'p2', 'Which?', 'pending', '"A"', 'delivering', 'x', 'x'),
+             ('done', 'builder', 'run-1', 'p3', 'Which?', 'answered', '"B"', 'applied', 'x', 'x');`)
+  resetDatabaseHistory(sqlite, new Date().toISOString())
+  expect(
+    sqlite.prepare('SELECT id, status, answer, delivery FROM agent_questions ORDER BY id').all(),
+  ).toEqual([
+    { id: 'done', status: 'answered', answer: '"B"', delivery: 'applied' },
+    { id: 'open', status: 'withdrawn', answer: null, delivery: 'none' },
+    { id: 'sent', status: 'withdrawn', answer: null, delivery: 'failed' },
+  ])
+  database.close()
+})

@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => {
     ingest: {
       close: vi.fn(async (): Promise<void> => undefined),
       submit: vi.fn(async () => undefined),
+      // The gate of Score's own agents listens for decisions from the start (RT.R3-15).
+      onCommitted: vi.fn(() => () => undefined),
     },
     outbox: {
       start: vi.fn(async () => undefined),

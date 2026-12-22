@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect } from 'vitest'
+import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { providerRef } from '../../src/domain/model-provider-ref.ts'
@@ -13,6 +14,7 @@ import { enginePort, type EnginePort, type ScoreEngine } from '../../src/engines
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
 import { registerScoreAgentRoutes } from '../../src/http/score-agents.ts'
+import type { LocalOffer } from '../../src/runtimes/score/sandbox/local-unit.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
@@ -45,6 +47,12 @@ export interface World {
     key?: string,
   ) => Promise<LightMyRequestResponse>
 }
+/** What the test of this computer said, for each network setting. */
+export const offers: Record<'on' | 'off', LocalOffer> = {
+  on: { ready: true, note: null },
+  off: { ready: true, note: null },
+}
+export const PASSWORD = 'made-up password'
 export let world: World
 let coding: CodingRuntime
 let fake: FakePort
@@ -99,11 +107,17 @@ export function scoreAgentsSuite(): void {
       coding,
     })
     const removed: string[] = []
+    const security = new SecurityPassword(env.home)
+    await security.set(PASSWORD, undefined)
     registerScoreAgentRoutes(app, {
       db: env.db,
       ingest: env.ingest,
       port,
       onRemoved: (id) => removed.push(id),
+      security: () => security,
+      policy: defaultRootPolicy([env.home]),
+      workspaceBase: () => join(workspace, 'agents'),
+      localOffer: (network) => offers[network ? 'on' : 'off'],
     })
     const paired = await app.inject({
       method: 'POST',

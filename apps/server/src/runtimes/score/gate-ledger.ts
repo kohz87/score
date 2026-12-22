@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
 import { readFacts, type Facts, type OwnRight } from './gate-facts.ts'
 import { callDigest } from './tools/digest.ts'
@@ -20,7 +21,7 @@ export interface Sources {
   placeOf(sqlite: DatabaseSync, agentId: string): Place | null
   ownRight: OwnRight
 }
-export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'stopped'
+export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'stopped'
 
 /** Takes the run, the agent, the session and the job. */
 const OPEN_RUN = `FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
@@ -77,6 +78,7 @@ export function look(
   if (!row) return 'refused'
   if (row.status === 'pending') return 'pending'
   if (row.status === 'expired') return 'expired'
+  if (row.closed_reason === SETTINGS_CHANGED) return 'changed'
   const { digest, decision } = judge(sqlite, wanted, sources)
   return row.status === 'approved' &&
     row.origin === 'score-agent' &&

@@ -1,0 +1,206 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { JSONSchema7 } from 'json-schema'
+import type { ScoreDb } from './db/index.ts'
+import { createTurnTools } from './domain/mcp-servers/listing.ts'
+import { mcpServerRow, type McpSecrets } from './domain/mcp-servers/store.ts'
+import type { McpToolForModel } from './domain/mcp-servers/tools.ts'
+import { getScoreAgent } from './domain/score-agents/store.ts'
+import type { Ingest } from './hub/ingest.ts'
+import { McpAccessStore } from './mcp/access.ts'
+import { ownTools } from './mcp/handlers/index.ts'
+import type { HandlerDeps } from './mcp/handlers/types.ts'
+import type { PinnedDeps } from './net/pinned-client.ts'
+import { PinnedError } from './net/pinned-error.ts'
+import { redactKeys } from './redact-keys.ts'
+import { createGate } from './runtimes/score/gate.ts'
+import type { McpTool } from './runtimes/score/tool-specs.ts'
+import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.ts'
+import { take } from './runtimes/score/tools/allowed.ts'
+import { createFileTools } from './runtimes/score/tools/file-tools.ts'
+import { createMcpTool } from './runtimes/score/tools/mcp-tool.ts'
+import { createOwnTools, ownRight, ownToolSpecs } from './runtimes/score/tools/own-tools.ts'
+import { createSeenFiles } from './runtimes/score/tools/seen-files.ts'
+import { createShellTool } from './runtimes/score/tools/shell-tool.ts'
+import { toolText } from './runtimes/score/tools/tool-text.ts'
+import type { Place, ToolRunner } from './runtimes/score/tools/types.ts'
+import { createWebFetch } from './runtimes/score/tools/web-fetch.ts'
+import { readWorkspaceRules } from './runtimes/score/tools/workspace-rules.ts'
+import type { EngineTools, WaitHooks } from './runtimes/score/turn-tools.ts'
+import type { Clock } from './runtimes/score/types.ts'
+import {
+  fakeSandboxes,
+  liveSandboxes,
+  type LiveSandboxDeps,
+  type ScoreSandboxes,
+} from './start-server-score-sandboxes.ts'
+
+// The only place that makes the gate, the sandboxes, the runners and the MCP client of Score's own agents (RT.R3-15, invariant
+// R3-15a). The engine gets them, and nobody else can reach a runner.
+
+/** What the server makes after the engine: the tools of rooms, tasks and notes use them. */
+export type LaterParts = Pick<HandlerDeps, 'port' | 'knowledge' | 'orchestrator'>
+
+export interface ScoreTools {
+  /** For the engine alone. */
+  engineTools(this: void, hooks: WaitHooks): EngineTools
+  /** Before the first turn. */
+  connect(parts: LaterParts): void
+  /** Only what a route may ask. */
+  sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'>
+  /** For the routes of MCP servers. `net` is undefined in live mode: the real network. */
+  mcp: { secrets: McpSecrets; net: PinnedDeps | undefined }
+}
+
+export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
+  fake: boolean
+  db: ScoreDb
+  ingest: Ingest
+  secrets: McpSecrets
+  /** For the server's log: Score's own words, and never those of a server or a model. */
+  onNote(this: void, text: string): void
+  /** Tests only: a made-up network. Fake mode has none, whatever is given here. */
+  net?: PinnedDeps | undefined
+}
+
+const refuse = () => Promise.reject(new PinnedError('network'))
+/** Fake mode's network: there is none. */
+export const NO_NETWORK: PinnedDeps = {
+  ownAddresses: () => [],
+  lookup: refuse,
+  connect: refuse,
+  secure: refuse,
+}
+
+/** The tools of fake mode that would leave this computer. */
+const fakeAnswer = (text: string): ToolRunner => ({
+  run(allowed) {
+    take(allowed)
+    return Promise.resolve({ state: 'ok', text })
+  },
+})
+
+/** Where the agent works, by its settings; null without a folder. */
+export function placeOf(sqlite: DatabaseSync, agentId: string): Place | null {
+  const agent = getScoreAgent(sqlite, agentId)
+  if (!agent?.workspace) return null
+  return { sandbox: agent.sandbox, network: agent.network, folder: agent.workspace }
+}
+
+export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
+  const { fake, db, ingest, clock, secrets, onError, onNote } = deps
+  const sandboxes = fake ? fakeSandboxes(clock) : liveSandboxes(deps)
+  const net = fake ? NO_NETWORK : deps.net
+  const text = (bytes: Buffer) => toolText(bytes, redactKeys)
+  const seen = createSeenFiles()
+  const handlers: HandlerDeps = {
+    db,
+    ingest,
+    access: new McpAccessStore(db, clock.now),
+    port: { taskAction: () => Promise.reject(new Error('The server is still starting')) },
+    clock: clock.now,
+  }
+  const mcpTools = fake
+    ? null
+    : createTurnTools({
+        db,
+        secrets,
+        clock,
+        net,
+        leftOut: (serverId, why) =>
+          onNote(`The MCP server ${serverId} was left out of a turn: ${why}`),
+      })
+  /** What each turn was shown of outside servers, as it was at its start. */
+  const listed = new Map<string, McpTool[]>()
+
+  const engineTools = (hooks: WaitHooks): EngineTools => {
+    const { sandbox } = sandboxes
+    const common = { db, ingest, clock, onError, ...hooks }
+    const gate = createGate({ ...common, placeOf, ownRight })
+    const askPerson = createAskPerson(common)
+    const files = createFileTools({ sandbox, redactKeys, seen })
+    return {
+      gate,
+      runners: {
+        shell: createShellTool({ sandbox, redactKeys }),
+        read_file: files,
+        search_files: files,
+        write_file: files,
+        edit_file: files,
+        web_fetch: fake ? fakeAnswer('A made-up page.') : createWebFetch({ toolText: text, net }),
+        mcp: fake
+          ? fakeAnswer('A made-up answer.')
+          : createMcpTool({ db, secrets, toolText: text, net }),
+        own: createOwnTools({ handlers, askPerson, toolText: text, onError }),
+      },
+      placeOf,
+      facts({ agentId, runId, place }) {
+        const served = new Set([ASK_PERSON.name, ...ownTools(handlers).map(({ name }) => name)])
+        const hasWorkspace = place.folder !== ''
+        return {
+          hasWorkspace,
+          sandboxReady: hasWorkspace && sandboxes.ready(place),
+          webFetch: true,
+          own: ownToolSpecs(db.sqlite, { agentId }).filter(({ name }) => served.has(name)),
+          mcp: listed.get(runId) ?? [],
+        }
+      },
+      async prepare({ agentId, runId, place }, signal) {
+        await Promise.all([
+          place.folder === '' ? undefined : sandboxes.look(place, signal),
+          mcpTools?.(agentId, signal).then((tools) => {
+            listed.set(runId, labelled(db.sqlite, tools))
+          }),
+        ])
+      },
+      readRules: async (run, signal) =>
+        readWorkspaceRules(sandbox, redactKeys, gate.allowRulesRead(run), signal),
+      leftOut(run, names) {
+        const servers = [...new Set(names.map(({ serverId }) => serverId))].join(', ')
+        onNote(`${names.length} MCP tools didn’t fit into a turn of ${run.agentId} (${servers})`)
+      },
+      stopSandboxes: (runId) => stopInTime(sandboxes, runId, clock),
+      cleanUp: () => sandboxes.cleanUp(),
+      answerQuestion: (req) => Promise.resolve(askPerson.answered(req)),
+      runEnded(runId) {
+        seen.forget(runId)
+        listed.delete(runId)
+      },
+      close: () => sandboxes.close(),
+    }
+  }
+  return {
+    engineTools,
+    connect: (parts) => void Object.assign(handlers, parts),
+    sandboxes: { status: () => sandboxes.status(), localOffer: (on) => sandboxes.localOffer(on) },
+    mcp: { secrets, net },
+  }
+}
+
+const labelled = (sqlite: DatabaseSync, tools: readonly McpToolForModel[]): McpTool[] =>
+  tools.map(({ inputSchema, ...tool }) => ({
+    ...tool,
+    parameters: inputSchema as JSONSchema7,
+    label: mcpServerRow(sqlite, tool.serverId)?.label ?? tool.serverId,
+  }))
+
+/** A server that ends waits no longer than this. What isn't known to be gone keeps its row, and the next start ends it. */
+const STOP_MS = 10_000
+
+async function stopInTime(
+  sandboxes: Pick<ScoreSandboxes, 'stop'>,
+  runId: string,
+  clock: Clock,
+): Promise<'stopped' | 'unconfirmed'> {
+  const timer = new AbortController()
+  try {
+    return await Promise.race([
+      sandboxes.stop(runId),
+      clock.sleep(STOP_MS, timer.signal).then(
+        () => 'unconfirmed' as const,
+        () => 'unconfirmed' as const,
+      ),
+    ])
+  } finally {
+    timer.abort()
+  }
+}

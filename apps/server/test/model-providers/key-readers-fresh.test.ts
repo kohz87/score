@@ -30,7 +30,10 @@ test('in live mode the readers of a key are those Hermes names now, not those Sc
     db,
     ingest,
     port,
-    score: { keys } as unknown as ScoreParts,
+    score: {
+      keys,
+      tools: { sandboxes: { localOffer: () => ({ ready: false, reason: 'No.' }) }, mcp: {} },
+    } as unknown as ScoreParts,
   })
   try {
     const paired = await app.inject({
