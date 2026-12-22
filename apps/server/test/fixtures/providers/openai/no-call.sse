@@ -1,0 +1,18 @@
+event: response.created
+data: {"type":"response.created","response":{"id":"resp-1","object":"response","created_at":1700000000,"model":"made-up-model","status":"in_progress","error":null,"incomplete_details":null,"usage":null},"sequence_number":0}
+
+event: response.in_progress
+data: {"type":"response.in_progress","response":{"id":"resp-1","object":"response","created_at":1700000000,"model":"made-up-model","status":"in_progress","error":null,"incomplete_details":null,"usage":null},"sequence_number":1}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg-1","type":"message","status":"in_progress","role":"assistant","content":[]},"sequence_number":2}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","item_id":"msg-1","output_index":0,"content_index":0,"delta":"I will look.","logprobs":[],"sequence_number":3}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg-1","type":"message","status":"completed","role":"assistant","content":[{"type":"output_text","text":"I will look.","annotations":[]}]},"sequence_number":4}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp-1","object":"response","created_at":1700000000,"model":"made-up-model","status":"completed","error":null,"incomplete_details":null,"usage":{"input_tokens":30,"input_tokens_details":{"cached_tokens":0},"output_tokens":9,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":39}},"sequence_number":5}
+

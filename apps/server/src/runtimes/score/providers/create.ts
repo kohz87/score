@@ -7,6 +7,7 @@ import type { Connection, KindAdapter } from './kind.ts'
 import { LIST_MS, listModels } from './list-models.ts'
 import { openaiCompatible } from './openai-compatible.ts'
 import { openai } from './openai.ts'
+import { stepsOf } from './sdk-replay.ts'
 import { toCallOptions } from './sdk-request.ts'
 import { readReply } from './sdk-stream.ts'
 import { oneRequest } from './wire.ts'
@@ -48,8 +49,11 @@ export function createProvider(
   return {
     async *stream({ signal, ...req }) {
       const wire = oneRequest(forReplies, adapter.doneLine)
-      const options = toCallOptions(req, adapter)
-      yield* readReply(adapter, adapter.model(req.model, wire.fetch), options, wire, signal)
+      const origin = { providerId: row.id, model: req.model }
+      const options = toCallOptions(req, adapter, row.id)
+      const model = adapter.model(req.model, wire.fetch)
+      const turn = { origin, before: stepsOf(req.replay, origin) }
+      yield* readReply(adapter, model, options, wire, signal, turn)
     },
     listModels: (signal) => listModels(adapter, forLists, signal),
   }

@@ -27,6 +27,15 @@ export const REPLIES = [
   'tool-call',
   'no-usage',
   'zero-usage',
+  'three-calls',
+  'text-and-call',
+  'reasoning-and-call',
+  'empty-arguments',
+  'bad-arguments',
+  'same-id',
+  'calls-length',
+  'stop-with-call',
+  'no-call',
 ] as const
 export const ERRORS = {
   auth: 401,
@@ -125,6 +134,18 @@ export async function read(
   }
 }
 
+/** A package makes a new, random id for a call that has none, or one that another call already has. */
+const withStableIds = (event: ModelEvent | null) =>
+  event?.kind !== 'finish'
+    ? event
+    : {
+        ...event,
+        calls: event.calls.map((call) => ({
+          ...call,
+          callId: call.callId.startsWith('call-') ? call.callId : 'made by the package',
+        })),
+      }
+
 /** The reply's text and thinking as wholes: how it was split is not part of the result. */
 export function result({ events, error }: Outcome) {
   const joined = (kind: 'text' | 'thinking') =>
@@ -132,7 +153,7 @@ export function result({ events, error }: Outcome) {
   return {
     text: joined('text'),
     thinking: joined('thinking'),
-    finish: events.find((event) => event.kind === 'finish') ?? null,
+    finish: withStableIds(events.find((event) => event.kind === 'finish') ?? null),
     error,
   }
 }

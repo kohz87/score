@@ -5,12 +5,20 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4ToolCall,
 } from '@ai-sdk/provider'
+import { canonicalJson } from '../tools/digest.ts'
+import { ARGUMENTS_MAX_BYTES } from '../tools/limits.ts'
 import { ModelError, type ModelEvent, type ToolCall, type Usage } from '../types.ts'
 import { toModelError } from './errors.ts'
 import type { KindAdapter } from './kind.ts'
+import { ReplyItems, stateAfter, type Origin, type ReplyItem, type stepsOf } from './sdk-replay.ts'
 import type { Wire } from './wire.ts'
 
 type FinishPart = Extract<LanguageModelV4StreamPart, { type: 'finish' }>
+/** Who answers, and what it needed back of the turn's earlier steps. */
+interface Turn {
+  origin: Origin
+  before: ReturnType<typeof stepsOf>
+}
 type FinishEvent = Extract<ModelEvent, { kind: 'finish' }>
 
 /**
@@ -24,6 +32,7 @@ export async function* readReply(
   options: LanguageModelV4CallOptions,
   wire: Wire,
   signal: AbortSignal,
+  turn: Turn,
 ): AsyncGenerator<ModelEvent> {
   signal.throwIfAborted()
   // Ends the request when this generator is left, however that happens: after an early error a package reads on by itself.
@@ -40,12 +49,16 @@ export async function* readReply(
     const abortSignal = AbortSignal.any([signal, left.signal])
     reader = (await orStop(model.doStream({ ...options, abortSignal }))).stream.getReader()
     const calls: LanguageModelV4ToolCall[] = []
-    const openCalls = new Set<string>()
+    const items = new ReplyItems()
+    // Counted, not collected by id: some servers give two calls the same one.
+    const openCalls = new Map<string, number>()
+    const count = (id: string, by: 1 | -1) => openCalls.set(id, (openCalls.get(id) ?? 0) + by)
     let said = false
     for (;;) {
       const { done, value: part } = await orStop(reader.read())
       signal.throwIfAborted()
       if (done) throw new ModelError('incomplete')
+      if (part.type !== 'tool-call' || !part.providerExecuted) items.see(part)
       switch (part.type) {
         case 'text-delta':
         case 'reasoning-delta':
@@ -55,18 +68,23 @@ export async function* readReply(
           break
         // A call the vendor runs itself is never asked for; it isn't one for Score.
         case 'tool-input-start':
-          if (!part.providerExecuted) openCalls.add(part.id)
+          if (!part.providerExecuted) count(part.id, 1)
           break
         case 'tool-call':
           if (part.providerExecuted) break
-          openCalls.delete(part.toolCallId)
+          if (openCalls.get(part.toolCallId)) count(part.toolCallId, -1)
           calls.push(part)
           break
         case 'error':
           throw toModelError(part.error, adapter.kind, wire.answer())
         case 'finish':
           if (adapter.doneLine && !wire.done()) throw new ModelError('incomplete')
-          yield finishEvent(adapter, part, { calls, unfinished: openCalls.size > 0, said })
+          yield finishEvent(adapter, part, turn, {
+            calls,
+            items: items.items,
+            unfinished: [...openCalls.values()].some((open) => open > 0),
+            said,
+          })
           return
       }
     }
@@ -83,7 +101,13 @@ export async function* readReply(
 function finishEvent(
   adapter: KindAdapter,
   part: FinishPart,
-  seen: { calls: LanguageModelV4ToolCall[]; unfinished: boolean; said: boolean },
+  turn: Turn,
+  seen: {
+    calls: LanguageModelV4ToolCall[]
+    items: readonly ReplyItem[]
+    unfinished: boolean
+    said: boolean
+  },
 ): FinishEvent {
   const reason = goodReason(part.finishReason)
   const usage = usageOf(adapter, part, seen.said)
@@ -93,14 +117,10 @@ function finishEvent(
   if (seen.unfinished) throw new ModelError('protocol')
   const calls = seen.calls.map(toolCall)
   if (reason === 'tool_calls' && calls.length === 0) throw new ModelError('protocol')
+  if (calls.length === 0) return { kind: 'finish', reason: 'stop', calls, usage, state: null }
   // Some servers say `stop` after a call.
-  return {
-    kind: 'finish',
-    reason: calls.length > 0 ? 'tool_calls' : 'stop',
-    calls,
-    usage,
-    state: null,
-  }
+  const state = stateAfter(turn.before, turn.origin, adapter, { items: seen.items, calls })
+  return { kind: 'finish', reason: 'tool_calls', calls, usage, state }
 }
 
 /** Only reasons that are known to be good pass: a new word of a vendor is not a finished reply. */
@@ -134,10 +154,31 @@ function usageOf(adapter: KindAdapter, part: FinishPart, said: boolean): Usage |
   }
 }
 
-function toolCall(call: LanguageModelV4ToolCall): ToolCall {
+/**
+ * In place of arguments that can't be read. The call stays, so that the model gets an error and can try again. It has no
+ * prototype on purpose: `checkCall` refuses anything but plain objects, so not even a tool that would take these fields, such
+ * as one of an MCP server, can run with them.
+ */
+export const UNREADABLE: unknown = Object.freeze(
+  Object.assign(Object.create(null) as object, { kind: 'unreadable' }),
+)
+
+const toolCall = ({ toolCallId, toolName, input }: LanguageModelV4ToolCall): ToolCall => ({
+  callId: toolCallId,
+  name: toolName,
+  args: parsedArguments(input),
+})
+
+/** Never repaired: arguments that were cut must not become a shorter command. */
+function parsedArguments(input: string): unknown {
+  if (Buffer.byteLength(input) > ARGUMENTS_MAX_BYTES) return UNREADABLE
   try {
-    return { callId: call.toolCallId, name: call.toolName, args: JSON.parse(call.input) as unknown }
+    const args = JSON.parse(input) as unknown
+    if (typeof args !== 'object' || args === null || Array.isArray(args)) return UNREADABLE
+    // What this can't write, thousands of levels for one, the gate refuses and the next request couldn't hold.
+    canonicalJson(args)
+    return args
   } catch {
-    throw new ModelError('protocol')
+    return UNREADABLE
   }
 }

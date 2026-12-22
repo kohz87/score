@@ -10,6 +10,7 @@ import {
   type KindAdapter,
 } from './kind.ts'
 import { readOpenAiList } from './list-models.ts'
+import { onlyFields } from './sdk-replay.ts'
 import { NANOGPT_FIELD, reportedUsd } from './reported-cost.ts'
 
 const NAME = 'compatible'
@@ -74,6 +75,9 @@ export function openaiCompatible({ baseUrl, origin, key }: Connection): KindAdap
       }).chatModel(id),
     efforts: ['low', 'medium', 'high'],
     options: (effort) => (effort === null ? undefined : { [NAME]: { reasoningEffort: effort } }),
+    // (unverified) Some servers want the reasoning itself back, and Gemini behind one its signature on the call.
+    replay: (items) =>
+      items.map((item) => onlyFields(item, NAME, item.type === 'call' ? ['thoughtSignature'] : [])),
     counts: (raw) => Counts.safeParse(raw).data ?? null,
     reportedUsd: ({ usage, metadata }) =>
       reportedUsd(costField, { usage, extra: Kept.safeParse(metadata).data?.extra }),

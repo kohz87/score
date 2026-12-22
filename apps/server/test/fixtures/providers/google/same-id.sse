@@ -1,0 +1,6 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call-1","name":"read_file","args":{"path":"notes.md"}}}]},"index":0}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":9,"totalTokenCount":39},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call-1","name":"read_file","args":{"path":"plan.md"}}}]},"index":0}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":9,"totalTokenCount":39},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":""}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":9,"totalTokenCount":39},"modelVersion":"made-up-model","responseId":"made-up-1"}
+

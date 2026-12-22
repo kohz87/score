@@ -6,6 +6,7 @@ import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provide
 import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { redactKeys } from '../../../src/redact-keys.ts'
+import { UNREADABLE } from '../../../src/runtimes/score/providers/sdk-stream.ts'
 import { ModelError, type ProviderKind } from '../../../src/runtimes/score/types.ts'
 import {
   ERRORS,
@@ -77,15 +78,23 @@ describe.each(KINDS)('replies of %s', (kind) => {
     })
   })
 
-  test('a tool call comes with its parsed arguments; cut arguments are no call', async () => {
+  test('a tool call comes with its parsed arguments; cut arguments are never repaired', async () => {
     expect((await reply(kind, 'tool-call')).finish).toEqual(
       finish('tool_calls', usage(30, 9), [
         { callId: 'call-1', name: 'read_file', args: { path: 'notes.md' } },
       ]),
     )
     const cut = await reply(kind, 'cut-arguments')
-    expect(cut.finish).toBeNull()
-    expect(cut.error).toEqual(new ModelError('protocol'))
+    if (kind === 'google') {
+      // Its package says that the call never ended.
+      expect(cut.finish).toBeNull()
+      expect(cut.error).toEqual(new ModelError('protocol'))
+    } else {
+      expect(cut.finish).toMatchObject({
+        reason: 'tool_calls',
+        calls: [{ callId: 'call-1', name: 'read_file', args: UNREADABLE }],
+      })
+    }
   })
 
   test('missing usage and usage of only zeros are not known, never 0 (fixed-bugs-6 #11, #12)', async () => {
@@ -202,6 +211,7 @@ test('every kind has every fixture, marked as made up, and none holds anything s
   const expected = [
     'README.md',
     'models.json',
+    'second-request.json',
     ...REPLIES.map((name) => `${name}.sse`),
     ...Object.keys(ERRORS).map((name) => `${name}.json`),
   ]
