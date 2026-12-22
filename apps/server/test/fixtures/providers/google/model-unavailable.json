@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 404,
+    "message": "models/made-up-model is not found",
+    "status": "NOT_FOUND"
+  }
+}

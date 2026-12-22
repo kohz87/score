@@ -1,0 +1,18 @@
+{
+  "models": [
+    {
+      "name": "models/made-up-large",
+      "displayName": "Made-up Large",
+      "inputTokenLimit": 200000,
+      "supportedGenerationMethods": ["generateContent"]
+    },
+    {
+      "name": "models/made-up-small",
+      "supportedGenerationMethods": ["generateContent"]
+    },
+    {
+      "name": "models/made-up-vectors",
+      "supportedGenerationMethods": ["embedContent"]
+    }
+  ]
+}

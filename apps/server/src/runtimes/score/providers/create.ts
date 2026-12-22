@@ -1,0 +1,56 @@
+import type { ProviderKeys } from '../../../auth/provider-keys.ts'
+import { guardedFetch } from '../../../net/guarded-fetch.ts'
+import { LIMITS, TurnError, type ModelProvider, type ProviderKind } from '../types.ts'
+import { anthropic } from './anthropic.ts'
+import { google } from './google.ts'
+import type { Connection, KindAdapter } from './kind.ts'
+import { LIST_MS, listModels } from './list-models.ts'
+import { openaiCompatible } from './openai-compatible.ts'
+import { openai } from './openai.ts'
+import { toCallOptions } from './sdk-request.ts'
+import { readReply } from './sdk-stream.ts'
+import { oneRequest } from './wire.ts'
+
+export interface ProviderRow {
+  id: string
+  kind: ProviderKind
+  baseUrl: string
+  origin: string
+  local: boolean
+  keySealed: string | null
+}
+
+const KINDS: Readonly<Record<ProviderKind, (connection: Connection) => KindAdapter>> = {
+  anthropic,
+  google,
+  openai,
+  'openai-compatible': openaiCompatible,
+}
+const MAX_BYTES = 32 * 1024 * 1024
+/** Always given: without a key a package looks for one in the environment. */
+const NO_KEY_WORD = 'local'
+
+/**
+ * The provider of one row, and the only place that asks for a whole key (invariant R2-2a). The key stays inside these
+ * functions: the object has no property that holds it. Throws `TurnError('no_key')` before anything is sent.
+ */
+export function createProvider(
+  row: ProviderRow,
+  deps: { keys: ProviderKeys; fetch?: typeof fetch },
+): ModelProvider {
+  const key = deps.keys.keyFor(row) ?? (row.local ? NO_KEY_WORD : null)
+  if (key === null) throw new TurnError('no_key')
+  const adapter = KINDS[row.kind]({ baseUrl: row.baseUrl, origin: row.origin, key })
+  const guard = (firstByteMs: number, idleMs: number) =>
+    guardedFetch({ origin: row.origin, maxBytes: MAX_BYTES, firstByteMs, idleMs }, deps.fetch)
+  const forReplies = guard(LIMITS.firstEventMs, LIMITS.silenceMs)
+  const forLists = guard(LIST_MS, LIST_MS)
+  return {
+    async *stream({ signal, ...req }) {
+      const wire = oneRequest(forReplies, adapter.doneLine)
+      const options = toCallOptions(req, adapter)
+      yield* readReply(adapter, adapter.model(req.model, wire.fetch), options, wire, signal)
+    },
+    listModels: (signal) => listModels(adapter, forLists, signal),
+  }
+}
