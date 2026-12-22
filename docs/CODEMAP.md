@@ -937,6 +937,14 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
 - `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
+- `apps/server/src/runtimes/score/providers/sdk-replay.ts` — vendor data that goes back within a turn.
+- `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
+- `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, and their name table.
+- `apps/server/src/runtimes/score/gate.ts` — asks, waits, looks again, starts; alone calls `allow`.
+- `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
+- `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
+- `apps/server/src/runtimes/score/grants.ts` — live grants and ending them.
+- `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
@@ -969,6 +977,11 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
 - `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody. Also the IPv4 address inside an IPv6 one, and whether an address is a neighbour's.
 - `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, own addresses, TCP, TLS), `pinned-error.ts` (codes).
+- `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks).
+- `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
+- `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
+- `apps/server/src/http/mcp-servers.ts` — their routes.
+- `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
 - `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (run, Stop), `removal.ts` (remove until gone, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
