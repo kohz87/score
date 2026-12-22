@@ -1073,6 +1073,9 @@ likely to be the entry point for a change.
 - `apps/server/test/score/tools-join*.ts`, `tools-live*.ts`, `tools-start.property.test.ts`, `tools-keys.property.test.ts` — the tools as joined: a fake server, a made-up Docker, a start after a crash, the key search.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/src/runtimes/score/tools/lost-place.ts` — the error that ends a turn which got no place to work again.
+- `apps/server/src/runtimes/score/tools/memory-tools.ts` — `remember` and `forget`.
+- `apps/server/src/runtimes/score/tools/load-skill.ts` — the `load_skill` tool.
+- `apps/server/src/runtimes/score/rewind.ts` — takes a session back to before a message: marks entries, ends grants.
 - `apps/server/test/score/own-tools-keys.property.test.ts` — keys and cut notes in Score's own tools; `apps/server/test/score/tools-loop-ask.test.ts` — a question inside a real turn; `apps/server/test/score/sandbox-next-command.test.ts` — after a command that could not be ended.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
@@ -1201,12 +1204,14 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/brief-events.ts` — ingest hook that keeps brief links and blocks in step with events.
 - `apps/server/src/domain/room-agents.ts` — `joinsRooms` (may this agent be in rooms and act there), `turnRefusal` (may it take this turn) and the sentences `DIRECT_ONLY` and `NO_HANDOFFS`.
 - `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
+- `apps/server/src/domain/score-agents/memory.ts` — a Score agent's notes: limits, pages, prompt part.
 - `apps/server/src/http/score-agents.ts` — create, remove, profile, place (sandbox, network, folder) and text routes of Score agents.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
 - `apps/server/src/http/agent-skills.ts` — an agent's skill routes and the Hermes hub search.
 - `apps/server/src/http/agent-memory.ts` — an agent's memory routes.
 - `apps/server/src/http/agent-tab-support.ts` — the guard, receipts and announcement the agent tab routes share.
 - `apps/server/src/http/agent-engine.ts` — preview and change routes.
+- `apps/server/src/http/skills.ts` — the team's skill routes.
 - `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/test/score-agents/engine-change-http.test.ts` — the two routes.
 - `apps/server/test/score-agents/score-agents-place.property.test.ts` — changes of the place against grants, waiting cards and late answers, through the routes; `score-agents-place.test.ts` — its examples and the password.
@@ -1354,6 +1359,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/triggers/trigger-lifecycle.ts` — trigger listing, creation retry, update, deletion, secret read and rotation.
 - `apps/server/src/domain/triggers/trigger-calls.ts` — signed call verification, idempotency, budgets, job source and queue hand-off.
 - `apps/server/src/domain/triggers/close-when-answered.ts` — closes a trigger's job once the lead has answered and nothing is open (decision 187).
+- `apps/server/src/domain/triggers/trigger-work.ts` — a trigger call as a `WorkKind`.
 - `apps/server/src/domain/workflows/planner.ts` — planner entry point and public facade.
 - `apps/server/src/domain/workflows/planner-context.ts` — planner pass loading, state/token primitives and run failure.
 - `apps/server/src/domain/workflows/planner-observe.ts` — executor-step observation and coding-hold handling.
@@ -1389,6 +1395,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
+- `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
+- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `close-work.ts`.
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions).
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.
 - `apps/server/src/hermes/live/live-port-runs.ts` — runs: follow, start, stop, rewind, compact, session context.
 - `apps/server/src/hermes/live/live-port-tasks.ts` — tasks, questions, outside sessions, report-back facts and costs.
@@ -1600,6 +1609,8 @@ likely to be the entry point for a change.
 - `apps/server/test/score/engine-*.test.ts` — the engine on a real database: turns, money, keys, Stop, recovery; `engine-told-again` (no message is lost after a failed turn), `engine-long-reply` (a reply is shown whole), `engine-history` (only the newest turns are read), `engine-thinking` (signs of life).
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
 - `apps/server/test/score/prompt.property.test.ts` — order and headings of the system text.
+- `apps/server/test/score/rewind*.ts` — its tests; `rewind-helpers.ts` writes a chat turn by turn and rewinds as the route does.
+- `apps/server/test/score/memory-tools-helpers.ts` — the engine with memory joined.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
@@ -1613,6 +1624,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/exchange-budgets-helpers.ts` — shared exchange-budget harness and paused-review setup.
 - `apps/server/test/domain/reports-helpers.ts` — shared report fixtures: timezone, timestamps, task, run, approval and report input factories.
 - `apps/server/test/domain/score-schedule.property.test.ts` — the contract's schedule of Score's jobs against the server's parser.
+- `apps/server/test/domain/work/` — tests of starting, queueing and closing work; `old-queue.ts` is the queue before RT.R5-2.
 - `apps/server/test/hub/ingest-helpers.ts` — shared ingest test harness: temp database, migrations, ingest setup and teardown, event and observation factories, row readers and second connections.
 - `apps/server/test/triggers/webhooks-helpers.ts` — shared webhook test app, clock, pairing, trigger factory and request/job helpers.
 - `apps/server/test/workflows/http-helpers.ts` — shared workflow HTTP app setup, paired-session request helpers and default definition factory.
@@ -1658,6 +1670,7 @@ likely to be the entry point for a change.
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
+- `apps/server/test/skills/` — their tests.
 
 ## packages/contract/src
 
