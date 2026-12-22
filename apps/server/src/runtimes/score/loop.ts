@@ -1,4 +1,4 @@
-import { fitHistory } from './context.ts'
+import { fitHistory, outputLimit } from './context.ts'
 import { buildSystem } from './prompt.ts'
 import { advance, next, type RetryState } from './retry.ts'
 import {
@@ -77,12 +77,13 @@ async function callUntilDone(
     const at = spec.targets.length - 1 - state.targetsLeft
     const target = spec.targets[at]
     if (!target) throw new Error('A turn needs at least one model')
+    const maxOutputTokens = outputLimit(target.windowTokens)
     const request = {
       system,
       history,
       input: spec.input,
       windowTokens: target.windowTokens,
-      maxOutputTokens: LIMITS.maxOutputTokens,
+      maxOutputTokens,
     }
     let fitted = fitHistory({ ...request, drop: smallerAt === null ? 'none' : 'half' })
     // A fallback with a small window may have no turn left to halve. It hasn't refused anything yet.
@@ -101,13 +102,19 @@ async function callUntilDone(
     const stopped = halted()
     if (stopped) return stopped
     const n = await store.beginCall(target)
+    // Or while the row was stored: nothing was sent, so the call cost nothing.
+    const unsent = halted()
+    if (unsent) {
+      await store.endCall(n, { outcome: 'rejected', code: null })
+      return unsent
+    }
     leftOutTurns = fitted.leftOutTurns
     const reply = await readReply(provider, store, halt, {
       model: target.model,
       system,
       messages: fitted.messages,
       tools: [],
-      maxOutputTokens: LIMITS.maxOutputTokens,
+      maxOutputTokens,
       effort: spec.effort,
       replay: null,
     })

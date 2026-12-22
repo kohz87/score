@@ -108,6 +108,12 @@ test('random scripts, failures, Stop and a broken store (13 #6, #7, #29, R2-4a)'
             expect(e.n).toBe(open)
             expect(closed.has(e.n)).toBe(false)
             closed.add(e.n)
+            // A call that wasn't sent costs nothing; one that was sent and stopped may have cost something.
+            if (e.op === 'end') {
+              const sent = streamsSince(log, e) > 0
+              seen.add(sent ? 'sent' : 'unsent')
+              if (!sent) expect(e.outcome).toBe('rejected')
+            }
             open = null
           }
         }
@@ -142,7 +148,7 @@ test('random scripts, failures, Stop and a broken store (13 #6, #7, #29, R2-4a)'
   // The scripts do reach the different ends.
   for (const end of [
     ...['completed', 'cancelled', 'turn_timeout', 'spend_cap', 'context_full', 'output_limit'],
-    ...['incomplete', 'refused', 'auth', 'rate_limit'],
+    ...['incomplete', 'refused', 'auth', 'rate_limit', 'sent', 'unsent'],
   ])
     expect(seen).toContain(end)
 })

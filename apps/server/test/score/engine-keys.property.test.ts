@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { registerKnownSecret } from '../../src/redact.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
+import { runTurn } from '../../src/runtimes/score/loop.ts'
 import { anyKey, shapedKey } from '../helpers/made-up-keys.ts'
 import {
   chatTexts,
@@ -10,6 +11,7 @@ import {
   ended,
   engineOn,
   engineSuite,
+  entriesOf,
   rows,
   turnFor,
   USAGE,
@@ -80,6 +82,78 @@ test('13 #15: no key in the transcript, the chat, the thinking, the events, the 
         expect(places.thinking).toHaveLength(1)
         expect(places.entries).toHaveLength(2)
         for (const { value } of places.entries) expect(value).toContain('[redacted]')
+        await closeAll()
+      },
+    ),
+    { numRuns: 60 },
+  )
+})
+
+test('no first part of a key Score holds stays when a reply stops in the middle of it (R2-5g)', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      anyKey,
+      fc.double({ min: 0, max: 1, noNaN: true }),
+      fc.array(fc.integer({ min: 1, max: 40 }), { minLength: 1, maxLength: 5 }),
+      fc.constantFrom('stop', 'cut', 'length', 'close'),
+      async (key, share, sizes, end) => {
+        registerKnownSecret(key)
+        const made = copyOf()
+        const { db } = made
+        const part = key.slice(0, 4 + Math.floor(share * (key.length - 5)))
+        const pieces = cut(`I found ${part}`, sizes)
+        let shown = ''
+        let sent = false
+        const last: Record<typeof end, FakeStep> = {
+          stop: { hang: true },
+          close: { hang: true },
+          cut: { cut: true },
+          length: {
+            event: { kind: 'finish', reason: 'length', calls: [], usage: USAGE, state: null },
+          },
+        }
+        // The real loop: it knows what a reply at its length limit is.
+        const { engine } = engineOn(made, {
+          runTurn: (spec, parts) =>
+            runTurn(spec, {
+              ...parts,
+              store: {
+                ...parts.store,
+                show: async (text) => {
+                  await parts.store.show(text)
+                  shown += text
+                  sent = shown.length === `I found ${part}`.length
+                },
+              },
+            }),
+          scripts: () => [
+            ...pieces.map((text): FakeStep => ({ event: { kind: 'thinking', text } })),
+            ...pieces.map((text): FakeStep => ({ event: { kind: 'text', text } })),
+            last[end],
+          ],
+        })
+        const { runId } = await engine.startRun(turnFor(db))
+        if (end === 'stop' || end === 'close') {
+          await expect.poll(() => sent, { interval: 1 }).toBe(true)
+          if (end === 'stop') await engine.stopRun({ agentId: 'builder', runId })
+          else await engine.close()
+        }
+        await ended(db, runId)
+        const head = part.slice(0, 4)
+        const written = [head, JSON.stringify(head).slice(1, -1)]
+        const reply = [
+          entriesOf(db, runId).at(-1)!.join(' '),
+          chatTexts(db, runId)[0]!,
+          String(rows(db, 'SELECT text FROM run_thinking')[0]!['text']),
+          String(rows(db, 'SELECT output FROM runs')[0]!['output']),
+        ]
+        for (const text of reply) {
+          expect(text).toMatch(/I found \[redacted\]$/)
+          expect(text.includes(part)).toBe(false)
+        }
+        const events = rows(db, 'SELECT data FROM events').map((row) => String(row['data']))
+        for (const form of written)
+          expect(events.some((data) => data.includes(`I found ${form}`))).toBe(false)
         await closeAll()
       },
     ),

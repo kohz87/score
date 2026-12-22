@@ -1,4 +1,4 @@
-import type { Entry, ModelRequest } from './types.ts'
+import { LIMITS, type Entry, type ModelRequest } from './types.ts'
 
 /** The part of a model's window that system, history and input may fill together. */
 const WINDOW_SHARE = 0.8
@@ -9,6 +9,13 @@ const WINDOW_SHARE = 0.8
  */
 export function estimateTokens(bytes: number): number {
   return Math.ceil(bytes / 3)
+}
+
+/** How long a reply to ask for: a small model refuses a request that asks for more than its window can hold. */
+export function outputLimit(windowTokens: number | null): number {
+  if (windowTokens === null) return LIMITS.maxOutputTokens
+  const quarter = Math.floor(windowTokens / 4)
+  return Math.max(LIMITS.minOutputTokens, Math.min(LIMITS.maxOutputTokens, quarter))
 }
 
 export function fitHistory(input: {

@@ -77,6 +77,7 @@ export function createPriceJob(options: {
     plan(untilDaily())
     try {
       if (store.updateDaily()) await checkNow()
+      if (!stopped) store.pruneLists(clock())
     } catch (error) {
       onError(error)
     }

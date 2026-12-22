@@ -43,7 +43,7 @@ export function isFailedReply(message: Message): boolean {
   if (message.author.kind !== 'agent' || message.streaming) return false
   const last = message.parts.findLast((part) => part.kind === 'text')
   if (!last || last.kind !== 'text') return false
-  return /^(This run (failed|was interrupted|was stopped)|Couldn['’]t start this agent)/.test(
+  return /^(This run (failed|was interrupted|was stopped)|Couldn['’]t start this agent|This agent isn['’]t ready)/.test(
     last.text.trim(),
   )
 }

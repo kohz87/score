@@ -8,6 +8,7 @@ import type { AgentEngine } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redactKeys } from '../../redact-keys.ts'
+import { ONLY_PICTURES, picturesOf } from './pictures.ts'
 import { addEntry, upsertSession } from './transcript.ts'
 import type { RunRef } from './turn-store.ts'
 import type { ModelTarget, TurnSpec } from './types.ts'
@@ -50,6 +51,7 @@ export function admissible(
          AND m.orchestration_attempt_id IS NULL`,
     )
     .get(req.turnId, req.agentId) as { roomId: string; jobId: string } | undefined
+  if (picturesOf(sqlite, { turnId: req.turnId }) === 'only') refuse('only_pictures', ONLY_PICTURES)
   return {
     agent,
     ...(room ??

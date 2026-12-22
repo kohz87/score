@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { estimateTokens, fitHistory } from '../../src/runtimes/score/context.ts'
+import { estimateTokens, fitHistory, outputLimit } from '../../src/runtimes/score/context.ts'
 import type { Entry } from '../../src/runtimes/score/types.ts'
 
 const text = fc.string({ unit: 'grapheme', maxLength: 30 })
@@ -71,6 +71,24 @@ test('a larger window never leaves out more, and an unknown one leaves out nothi
   const history: Entry[] = [{ seq: 1, turnId: 'a', role: 'user', text: 'x'.repeat(1e6) }]
   const all = fit({ system: '', input: 'hi', history, windowTokens: null, drop: 'none' })
   expect(all).toMatchObject({ leftOutTurns: 0, tooBig: false })
+})
+
+test('a reply is asked for at a quarter of the window, from 256 to 8,192 tokens, and at 8,192 when it is not known', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 2_000_000 }), (windowTokens) => {
+      const limit = outputLimit(windowTokens)
+      expect(Number.isInteger(limit)).toBe(true)
+      expect(limit).toBeGreaterThanOrEqual(256)
+      expect(limit).toBeLessThanOrEqual(8192)
+      if (limit > 256) expect(limit * 4).toBeLessThanOrEqual(windowTokens)
+      // Not less than it could be either.
+      if (limit < 8192) expect((limit + 1) * 4).toBeGreaterThan(windowTokens)
+    }),
+    { numRuns: 500 },
+  )
+  expect([null, 1023, 1024, 1028, 32_767, 32_768].map(outputLimit)).toEqual([
+    8192, 256, 256, 257, 8191, 8192,
+  ])
 })
 
 test('80% is allowed and one token more is not; half is rounded up', () => {
