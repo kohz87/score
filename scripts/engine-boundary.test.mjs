@@ -58,6 +58,73 @@ test('the neutral folder is refused hermes/, directly or through another file', 
   expect(checkEngineBoundary(project(indirect)).join()).toMatch(/a\.ts reaches .*is neutral/)
 })
 
+const failures = (extra) => checkEngineBoundary(project(extra)).join('\n')
+
+test.each([
+  ['an empty import', "import {} from '../../hermes/index.ts'\n"],
+  ['an empty re-export', "export {} from '../../hermes/index.ts'\n"],
+])('runtimes/ is refused %s', (_, text) => {
+  expect(failures({ [RUNTIME]: text })).toMatch(/x\.ts imports \* from .*must not use hermes/)
+})
+
+const COMPUTED = /uses an import\(\) that is not a plain string/
+test.each([
+  ['import() of a variable', 'void import(path)\n', COMPUTED],
+  ['import() of joined strings', "void import('../../her' + 'mes/index.ts')\n", COMPUTED],
+  ['import() with a built folder', 'void import(`../../${d}/index.ts`)\n', COMPUTED],
+  ['require', "const h = require('../../hermes/index.ts')\n", /uses require:/],
+  ['import = require', "import h = require('../../hermes/index.ts')\n", /uses require:/],
+  [
+    'createRequire, renamed',
+    "import { createRequire as make } from 'node:module'\nmake(import.meta.url)('../../hermes/index.ts')\n",
+    /uses createRequire:/,
+  ],
+])('runtimes/ and the neutral walk are refused %s', (_, text, message) => {
+  expect(failures({ [RUNTIME]: text })).toMatch(message)
+  expect(failures({ [`${SRC}hub/b.ts`]: `export const x = 1\n${text}` })).toMatch(message)
+})
+
+test.each(['tsx', 'mts', 'cts', 'mjs', 'cjs', 'js', 'jsx'])(
+  'runtimes/ .%s files are read',
+  (ext) => {
+    const file = { [`${SRC}runtimes/coding/y.${ext}`]: "import '../../hermes/index.ts'\n" }
+    expect(failures(file)).toMatch(new RegExp(`y\\.${ext} imports .*must not use hermes`))
+  },
+)
+
+test.each([
+  ['domain/z.ts', 'a named re-export', "export { readRun } from '../hermes/index.ts'\n"],
+  ['domain/z.ts', 'a whole re-export', "export * as h from '../hermes/index.ts'\n"],
+  [
+    'runtimes/coding/port.ts',
+    'the allowed name',
+    "export type { HermesPort } from '../../hermes/index.ts'\n",
+  ],
+])('%s is refused %s', (path, _, text) => {
+  expect(failures({ [SRC + path]: text })).toMatch(/re-exports from .*nothing outside hermes/)
+})
+
+test('hermes/ may re-export itself', () => {
+  expect(failures({ [`${SRC}hermes/more.ts`]: "export * from './index.ts'\n" })).toBe('')
+})
+
+test.each([
+  ['without its extension', '../../hub/b'],
+  ['as .js', '../../hub/b.js'],
+  ['as a folder', '../../hub'],
+])('the neutral walk is refused an import %s', (_, spec) => {
+  const file = { [`${SRC}domain/engine/a.ts`]: `import { x } from '${spec}'\n` }
+  expect(failures(file)).toMatch(/which is not a file/)
+})
+
+test.each([
+  ['a value import', "import { HermesPort } from '../../hermes/index.ts'\n"],
+  ['an inline type import', "import { type HermesPort } from '../../hermes/index.ts'\n"],
+])('the allowed name is refused as %s', (_, text) => {
+  const errors = failures({ [`${SRC}runtimes/coding/port.ts`]: text })
+  expect(errors).toMatch(/only a type-only import/)
+})
+
 test('the allowlist only shrinks: stale, unexplained and extra entries fail', () => {
   const gone = { [`${SRC}runtimes/coding/port.ts`]: 'export {}\n' }
   expect(checkEngineBoundary(project(gone)).join()).toMatch(/remove it from the allowlist/)
