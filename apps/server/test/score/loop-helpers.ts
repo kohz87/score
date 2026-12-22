@@ -192,6 +192,7 @@ export async function play(
     clock,
     tools: options.tools ?? null,
     provider: (id) => options.provider?.(id, logged) ?? logged,
+    ...(options.tools ? { tools: options.tools } : {}),
   }).then(
     (end) => {
       played.end = end

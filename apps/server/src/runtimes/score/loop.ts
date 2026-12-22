@@ -20,8 +20,10 @@ import {
   type ModelProvider,
   type OpaqueState,
   type RunTurn,
+  type ToolSpec,
   type TurnEnd,
   type TurnErrorCode,
+  type TurnSpec,
 } from './types.ts'
 
 /**
@@ -29,32 +31,48 @@ import {
  * call, row, piece of text, tool and wait goes through `deps`. It rejects only for an error that isn't the model's: one
  * thrown by the store, or by a broken `deps`.
  */
-export const runTurn: RunTurn = async (spec, deps) => {
-  const time = new WorkingTime(deps.clock)
-  try {
-    return await callUntilDone(spec, deps, time)
-  } finally {
-    time.stop()
+export const turnWith =
+  (kind: TurnKind): RunTurn =>
+  async (spec, deps) => {
+    const time = new WorkingTime(deps.clock, kind.turnMs)
+    try {
+      return await callUntilDone(kind, spec, deps, time)
+    } finally {
+      time.stop()
+    }
   }
-}
 
-/** The 30 minutes of a turn. They stand still while a person is asked, and only then. */
+/** What a turn of an agent and the turn of a helper inside it don't share. */
+export interface TurnKind {
+  turnMs: number
+  /** Model calls, every try counted. */
+  turnCalls: number
+  system(this: void, spec: TurnSpec): string
+}
+export const runTurn: RunTurn = turnWith({
+  ...{ turnMs: LIMITS.turnMs, turnCalls: LIMITS.turnCalls },
+  system: buildSystem,
+})
+
+/** The working time of a turn. It stands still while a person is asked, and only then. */
 class WorkingTime {
   private readonly late = new AbortController()
   readonly signal = this.late.signal
   private readonly clock: Clock
+  private readonly most: number
   private used = 0
   private since: number | null = null
   private timer = new AbortController()
-  constructor(clock: Clock) {
+  constructor(clock: Clock, most: number) {
     this.clock = clock
+    this.most = most
     this.go()
   }
   go(): void {
     if (this.since !== null) return
     this.since = this.clock.now()
     this.timer = new AbortController()
-    this.clock.sleep(LIMITS.turnMs - this.used, this.timer.signal).then(
+    this.clock.sleep(this.most - this.used, this.timer.signal).then(
       () => this.late.abort(),
       () => {},
     )
@@ -65,7 +83,7 @@ class WorkingTime {
     this.timer.abort()
   }
   over(): boolean {
-    return this.signal.aborted || this.spent() >= LIMITS.turnMs
+    return this.signal.aborted || this.spent() >= this.most
   }
   private spent(): number {
     return this.used + (this.since === null ? 0 : this.clock.now() - this.since)
@@ -73,12 +91,13 @@ class WorkingTime {
 }
 
 async function callUntilDone(
+  kind: TurnKind,
   spec: Parameters<RunTurn>[0],
   { provider: providerFor, store, clock, tools }: Parameters<RunTurn>[1],
   time: WorkingTime,
 ): Promise<TurnEnd> {
   const halt = AbortSignal.any([spec.signal, time.signal])
-  const system = buildSystem(spec)
+  const system = kind.system(spec)
   let leftOutTurns = 0
   let history: History | null = null
   let state: RetryState = {
@@ -209,7 +228,7 @@ async function callUntilDone(
       const over = halted()
       if (over) return over
       // The last call may still answer. What it asks for has nobody left to read the result.
-      if (calls >= LIMITS.turnCalls) return failed('step_limit')
+      if (calls >= kind.turnCalls) return failed('step_limit')
       const { end, entries } = await offered.run({
         ...{ n, text, calls: asked, signal: halt },
         waiting: (on) => (on ? time.stop() : time.go()),
@@ -243,7 +262,7 @@ async function callUntilDone(
     const answered = begun || modelError?.answered === true
     const step = next({ ...state, textShown, answered }, code, modelError?.retryAfterMs ?? null)
     if (step.do === 'end') return halted() ?? failed(code)
-    if (calls >= LIMITS.turnCalls) return halted() ?? failed('step_limit')
+    if (calls >= kind.turnCalls) return halted() ?? failed('step_limit')
     if (step.do === 'smaller') {
       const refused = requestTokens(system, fitted.messages, toolBytes)
       if (!summarised && (await shorten(history, at, refused)) === 'stored') continue

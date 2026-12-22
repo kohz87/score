@@ -2,9 +2,13 @@ import type { ApprovalChoice } from '@score/contract'
 import { expect } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import type { Ingest } from '../../src/hub/ingest.ts'
+import { createGate } from '../../src/runtimes/score/gate.ts'
+import type { OwnRight } from '../../src/runtimes/score/gate-facts.ts'
 import type { ScoreEngineDeps } from '../../src/runtimes/score/engine.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { runTurn } from '../../src/runtimes/score/loop.ts'
+import { delegateRight } from '../../src/runtimes/score/sub-agents/delegate.ts'
+import { createHelpers } from '../../src/runtimes/score/sub-agents/helpers.ts'
 import { take } from '../../src/runtimes/score/tools/allowed.ts'
 import {
   ASK_PERSON,
@@ -15,7 +19,7 @@ import { ownRight } from '../../src/runtimes/score/tools/own-tools.ts'
 import type { ToolResult, ToolRunner } from '../../src/runtimes/score/tools/types.ts'
 import type { ToolFacts } from '../../src/runtimes/score/tool-specs.ts'
 import type { EngineTools } from '../../src/runtimes/score/turn-tools.ts'
-import type { ModelRequest, ToolCall } from '../../src/runtimes/score/types.ts'
+import type { ModelRequest, PriceCall, ToolCall } from '../../src/runtimes/score/types.ts'
 import { AT, copyOf, engineOn, rows, runRow, turnFor, USAGE } from './engine-helpers.ts'
 import { DOCKER, gateOn, MCP, tick } from './gate-helpers.ts'
 import { FakeClock } from './loop-helpers.ts'
@@ -49,6 +53,12 @@ export const FACTS: ToolFacts = {
   mcp: [{ ...MCP, label: 'Files', description: 'Lists', parameters: { type: 'object' } }],
 }
 
+/** As `engineOn` prices a call. */
+const FLAT_PRICE: PriceCall = ({ usage }) =>
+  usage ? { kind: 'reported', usd: 0.25, priceVersion: null } : { kind: 'unknown' }
+/** The tools that the facts of a test offer are allowed. */
+const HELPER_RIGHT: OwnRight = (_, __, name) => delegateRight(name) ?? 'allowed'
+
 const ASK_SPEC = {
   name: ASK_PERSON.name,
   description: ASK_PERSON.description,
@@ -72,6 +82,8 @@ export interface WorldOptions {
   slowTools?: boolean
   /** With the real `ask_person`, on the engine's own places. */
   askPerson?: boolean
+  /** With `delegate`. */
+  helpers?: boolean
 }
 
 export function toolsWorld(options: WorldOptions) {
@@ -136,7 +148,7 @@ export function toolsWorld(options: WorldOptions) {
         call.tool === 'shell' ? call.command : options.slowTools ? `hang ${call.tool}` : call.tool
       const row = rows(db, 'SELECT state FROM score_tool_runs WHERE request_id = ?', id)
       if (row[0]?.['state'] !== 'started') wrong.push(`${id} started without its row`)
-      if ([...open.keys()].some((other) => other.startsWith(`${runId}:`)))
+      if ([...open.keys()].some((other) => laneOf(other) === laneOf(id)))
         wrong.push(`${id} started beside another tool`)
       db.sqlite
         .prepare(
@@ -160,13 +172,27 @@ export function toolsWorld(options: WorldOptions) {
     },
   }
 
+  /** Whose tools run one at a time: the turn's, or those of one of its helpers. */
+  const laneOf = (id: string): string => {
+    const [runId = '', n = ''] = id.split(':')
+    const asked = `SELECT session_id FROM score_entries WHERE role = 'assistant' AND run_id = ? AND step = ${Number(n)}`
+    return `${runId}:${String(rows(db, asked, runId)[0]?.['session_id'])}`
+  }
   let gateWorld!: ReturnType<typeof gateOn>
   let asking!: AskPerson
+  const helpers = options.helpers
+    ? createHelpers({
+        ...{ db: watchedDb, ingest: watchedIngest, clock, priceCall: FLAT_PRICE },
+        onError: (error) => helperErrors.push(error),
+      })
+    : null
+  const helperErrors: unknown[] = []
   const tools: ScoreEngineDeps['tools'] = (hooks) => {
     const shared = { db: watchedDb, ingest: watchedIngest, clock, ...hooks }
     gateWorld = gateOn(shared, {
       ...{ clock, ...hooks },
       ...(options.askPerson ? { ownRight } : {}),
+      ...(helpers ? { ownRight: HELPER_RIGHT } : {}),
     })
     asking = createAskPerson({ ...shared, onError: (error) => wrong.push(String(error)) })
     const question: ToolRunner = {
@@ -176,7 +202,7 @@ export function toolsWorld(options: WorldOptions) {
         return asking.ask({ agentId, runId, requestId, assertOpen: () => undefined }, args, signal)
       },
     }
-    return {
+    const parts: EngineTools = {
       gate: gateWorld.gate,
       runners: {
         ...{ shell: runner, read_file: runner, search_files: runner, write_file: runner },
@@ -197,11 +223,19 @@ export function toolsWorld(options: WorldOptions) {
       cleanUp: () => Promise.resolve(gone()),
       ...options.parts,
     }
+    if (!helpers) return parts
+    const { errors } = gateWorld
+    return helpers.join(parts, (own) =>
+      createGate({
+        ...{ ...shared, placeOf: () => DOCKER, ownRight: HELPER_RIGHT },
+        ...{ onError: (error) => errors.push(error), ...own },
+      }),
+    )
   }
   const made = engineOn(
     { db: watchedDb, ingest: watchedIngest },
     {
-      ...{ runTurn, clock, tools },
+      ...{ runTurn: helpers?.runTurn ?? runTurn, clock, tools },
       scripts: (request, n) => {
         const runId = String(
           rows(
@@ -230,7 +264,20 @@ export function toolsWorld(options: WorldOptions) {
     throw new Error(`Waited in vain for ${what}`)
   }
   return {
-    ...{ db, ingest, clock, engine, errors, provider, seen, wrong, status, isOver, until },
+    ...{
+      db,
+      ingest,
+      clock,
+      engine,
+      errors,
+      helperErrors,
+      provider,
+      seen,
+      wrong,
+      status,
+      isOver,
+      until,
+    },
     gate: gateWorld,
     asking,
     start: async (agentId = 'builder', input = 'hello') =>
