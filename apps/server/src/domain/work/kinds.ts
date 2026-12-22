@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { JobSource, PinnedModel } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { taskWork } from '../score-tasks/task-work.ts'
 import { triggerWork } from '../triggers/trigger-work.ts'
 
 // RT.R5-2: a trigger call, a repeating job that is due and a task that is ready are one thing, "put this text into that
@@ -57,8 +58,8 @@ export interface WorkKind {
 
 export type WorkKinds = Partial<Record<WorkKindName, WorkKind>>
 
-/** RT.R5-3 and R5-5 add theirs here. */
-export const WORK_KINDS: WorkKinds = { trigger: triggerWork }
+/** RT.R5-3 adds its own here. */
+export const WORK_KINDS: WorkKinds = { trigger: triggerWork, task: taskWork }
 
 export interface WorkOptions {
   kinds?: WorkKinds
