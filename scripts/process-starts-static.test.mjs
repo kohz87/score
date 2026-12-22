@@ -25,6 +25,7 @@ const STARTS = {
   'runtimes/coding/supervisor-run.mjs': 'a supervised turn, with the program in its launch spec',
   'runtimes/coding/supervisor-watchdog.mjs': 'systemctl, to watch and stop a unit',
   'runtimes/coding/unit-systemd-types.ts': 'systemctl and systemd-run',
+  'runtimes/confine/probe.ts': 'bwrap, to test that the sandbox hides what it must',
   'tls-names.ts': 'asks for this computer’s network names',
   'workspace/git.ts': 'git in an agent’s workspace',
 }
