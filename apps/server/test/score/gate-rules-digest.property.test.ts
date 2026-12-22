@@ -3,6 +3,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { callDigest, canonicalJson } from '../../src/runtimes/score/tools/digest.ts'
 import { grantKey } from '../../src/runtimes/score/tools/gate-rules.ts'
+import { ALWAYS_ASK, UNREADABLE } from '../../src/runtimes/score/tools/grant-scope.ts'
 import { hostKeyOf } from '../../src/runtimes/score/tools/host-key.ts'
 import type { CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
 
@@ -156,13 +157,16 @@ test('what cannot be written exactly has no digest', () => {
 function meaning(call: CheckedCall, at: Place, keys: string[]): unknown {
   if (call.tool === 'web_fetch') return { at, host: hostKeyOf(call.url) }
   if (call.tool === 'mcp') return { at, tool: { ...call, args: null } }
-  if (call.tool === 'shell' && at.sandbox === 'docker')
+  // A warning that says too little covers the one command only.
+  const vague = keys.some((key) => [UNREADABLE, ...ALWAYS_ASK].includes(key))
+  if (call.tool === 'shell' && at.sandbox === 'docker' && !vague)
     return { at, keys: [...new Set(keys)].sort() }
   return { at, call }
 }
 
 test('two grant keys are equal exactly when they allow the same', () => {
-  const keys = fc.array(fc.constantFrom('one', 'two', 'three'), { minLength: 1, maxLength: 4 })
+  const names = fc.constantFrom('one', 'two', 'three', UNREADABLE, ALWAYS_ASK[2]!)
+  const keys = fc.array(names, { minLength: 1, maxLength: 4 })
   const subject = fc.record({ call, at: place, keys })
   let equals = 0
   fc.assert(

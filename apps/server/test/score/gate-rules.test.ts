@@ -3,12 +3,8 @@ import { expect, test } from 'vitest'
 import type { CommandCheck } from '../../src/domain/engine/command-check/types.ts'
 import { isKnownPatternKey } from '../../src/hermes/index.ts'
 import { NOT_SHOWN_TEXT, type Shown } from '../../src/runtimes/score/tools/card.ts'
-import {
-  ALWAYS_ASK,
-  decide,
-  grantKey,
-  type GateFacts,
-} from '../../src/runtimes/score/tools/gate-rules.ts'
+import { decide, grantKey, type GateFacts } from '../../src/runtimes/score/tools/gate-rules.ts'
+import { ALWAYS_ASK, UNREADABLE } from '../../src/runtimes/score/tools/grant-scope.ts'
 import type { CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
 
 // The table of RT-runtime.md 7.2, written out by hand (13 #12). `ask`: a card, unless there is a grant or it can't be shown.
@@ -219,6 +215,36 @@ test('a Never rule is a glob over the command and each of its parts', () => {
   expect(decide(shell('rm a'), docker, facts({ never: ['rm *'], command: null })).do).toBe('block')
 })
 
+test('a Never rule that cannot be checked refuses, in every mode and with every grant', () => {
+  const command: CommandCheck = { kind: 'match', keys: [UNREADABLE], parts: [], partial: true }
+  const call = shell('x')
+  for (const place of PLACES)
+    for (const mode of MODES) {
+      const grants = new Set([grantKey(call, place, command.keys)])
+      const refused = decide(call, place, facts({ mode, command, grants, never: ['npm *'] }))
+      expect(refused).toEqual({
+        do: 'error',
+        text: "Score couldn't check this call, so it didn't run it.",
+      })
+      // Without a rule there is nothing to miss.
+      expect(decide(call, place, facts({ mode, command, grants })).do).toBe('run')
+    }
+})
+
+test('a yes to one unreadable or always-asked command is no yes to another', () => {
+  for (const key of [UNREADABLE, ...ALWAYS_ASK]) {
+    const command: CommandCheck = { kind: 'match', keys: [PLAIN, key], parts: [] }
+    const first = decide(shell("python3 -c 'print(1)'"), docker, facts({ command }))
+    const grants = new Set([first.do === 'ask' ? first.grantKey : ''])
+    const again = (text: string) => decide(shell(text), docker, facts({ command, grants })).do
+    expect([key, again("python3 -c 'print(1)'"), again("python3 -c 'print(2)'")]).toEqual([
+      key,
+      'run',
+      'ask',
+    ])
+  }
+})
+
 test('a rule made to be slow still ends', () => {
   const never = [`${'*a'.repeat(100)}*b`]
   expect(decide(shell('a'.repeat(32_768)), docker, facts({ never })).do).toBe('run')
@@ -247,7 +273,7 @@ test('the force-push names that always ask are the ones the rules hold', () => {
 })
 
 test('the rules import only each other, zod and the hash, and name no clock, process or network', () => {
-  for (const file of ['check-call', 'digest', 'card', 'gate-rules']) {
+  for (const file of ['check-call', 'digest', 'card', 'gate-rules', 'grant-scope']) {
     const source = readFileSync(
       new URL(`../../src/runtimes/score/tools/${file}.ts`, import.meta.url),
       'utf8',

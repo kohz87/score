@@ -1,3 +1,4 @@
+import { GIT_ROWS } from './git-words.ts'
 import { foldHomes, normalise } from './normalise.ts'
 import { BLOCKED_ROWS } from './patterns-blocked.ts'
 import { FILE_ROWS } from './patterns-files.ts'
@@ -19,6 +20,7 @@ export const DANGEROUS_ROWS: readonly PatternRow[] = [
   ...FILE_ROWS,
   ...SYSTEM_ROWS,
   ...VCS_ROWS,
+  ...GIT_ROWS,
   ...SCORE_ROWS,
 ]
 
@@ -43,7 +45,8 @@ function judge(command: string): CommandCheck {
   const { parts, contexts, text, tooComplex, broken } = split(command)
   // A line break after a backslash starts no command, so it goes from the raw text too: `echo \⏎reboot` only prints.
   const whole = [text.replace(/\\\r?\n/g, ''), normalise(text)]
-  const all = textsOf([...whole, ...contexts.map(({ plain }) => normalise(plain))], true)
+  const rewritten = contexts.flatMap(({ plain, direct }) => (direct ? [plain, direct] : [plain]))
+  const all = textsOf([...whole, ...rewritten.map(normalise)], true)
   // Where the reading went wrong, what is quoted isn't known, so everything counts as unquoted.
   const bare = textsOf(
     [...contexts.map((context) => normalise(context.bare)), ...(broken ? whole : [])],
@@ -56,7 +59,8 @@ function judge(command: string): CommandCheck {
   const tooLong = Buffer.byteLength(command) > MAX_BYTES
   const keys = new Set(tooLong ? [] : DANGEROUS_ROWS.filter(hit).map(({ key }) => key))
   if (tooComplex || tooLong) keys.add(TOO_COMPLEX)
-  return keys.size > 0 ? { kind: 'match', keys: [...keys].sort(), parts } : { kind: 'clear', parts }
+  if (keys.size === 0) return { kind: 'clear', parts }
+  return { kind: 'match', keys: [...keys].sort(), parts, ...(broken ? { partial: true } : {}) }
 }
 
 /** Names what is dangerous in a shell command. It runs nothing, never throws, and ends in time linear to the command. */
@@ -64,6 +68,6 @@ export function checkCommand(command: string): CommandCheck {
   try {
     return judge(command)
   } catch {
-    return { kind: 'match', keys: [TOO_COMPLEX], parts: [command] }
+    return { kind: 'match', keys: [TOO_COMPLEX], parts: [command], partial: true }
   }
 }

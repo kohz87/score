@@ -1,13 +1,23 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { checkCommand } from '../../src/domain/engine/command-check/check.ts'
+import type { CommandCheck } from '../../src/domain/engine/command-check/types.ts'
 import { redact, redactBounded, registerKnownSecret } from '../../src/redact.ts'
 import {
   callText,
   cardText,
   escapeUnseen,
-  shownCompletely,
+  shownCompletely as shownOf,
 } from '../../src/runtimes/score/tools/card.ts'
 import type { CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
+
+/** Of a shell command that the check finds nothing in, unless said otherwise. */
+const CLEAR: CommandCheck = { kind: 'clear', parts: [] }
+const shownCompletely = (
+  command: string,
+  by: (text: string) => string,
+  check: CommandCheck | null = CLEAR,
+) => shownOf({ tool: 'shell', command, timeoutMs: 1000 }, by, check)
 
 const KNOWN = 'qwertyuiopasdfgh'
 registerKnownSecret(KNOWN)
@@ -81,6 +91,8 @@ test('a card that can be approved shows the whole call (13 #32)', () => {
       const back = unescape(shown.text).replaceAll('[redacted]', () => hidden![i++]!)
       expect(back).toBe(real)
       for (const part of hidden!) expect(part).not.toMatch(/\$\(|[`|;&<>\n\r\u200b\u202e]/)
+      // Nor two words, which could be a command: only a header's scheme and its key.
+      for (const part of hidden!) expect(part.replace(/^(?:Bearer|Basic) +/i, '')).not.toMatch(/\s/)
       // It is stored as it is, and has nothing that can't be seen.
       expect(redactBounded(shown.text, 2048)).toBe(shown.text)
       expect(shown.text).not.toMatch(/[\r\u200b\u202e]/)
@@ -105,7 +117,10 @@ test('what may be hidden, and what may not', () => {
     ['git push --force', 'git push --force'],
     ['a && b | c > d\n\te', 'a && b | c > d\n\te'],
     [`curl -H "Authorization: Bearer ${key}" -d a`, 'curl -H "Authorization: [redacted]" -d a'],
-    ['password="two words" run', 'password=[redacted] run'],
+    ['password="two words" run', 'hidden_syntax'],
+    ['password="two-words" run', 'password=[redacted] run'],
+    ['RESTIC_PASSWORD_COMMAND=./x.sh restic snapshots', 'hidden_syntax'],
+    ['tool --token-command="./x.sh" run', 'hidden_syntax'],
     ['password="$(rm -rf a)"', 'hidden_syntax'],
     ['password="a`b`"', 'hidden_syntax'],
     ['password=a|sh', 'hidden_syntax'],
@@ -127,6 +142,43 @@ test('what may be hidden, and what may not', () => {
   expect(why('abc', () => 'abd')).toBe('hidden_text')
   expect(why('a1-2-3b', () => 'a[redacted]-[redacted]b')).toBe('hidden_text')
   expect(why('abc', (text) => text.replace(/[ab]/, '[redacted]'))).toBe('hidden_text')
+})
+
+test('a value that may be a command is never hidden', () => {
+  const name = fc.constantFrom('SECRET', 'API_TOKEN', 'password', 'MY_COOKIE')
+  const program = fc.constantFrom('npm publish', './x.sh a', 'reboot', './x.sh', "sh 'a b'")
+  const quote = fc.constantFrom('"', "'")
+  const use = fc.constantFrom('$X', '"$X"', 'sudo $X', 'ls | xargs $X', 'eval $X', 'sh -c "$X"')
+  fc.assert(
+    fc.property(name, program, quote, use, (name, program, quote, use) => {
+      fc.pre(!program.includes(quote))
+      const run = `${name}=${quote}${program}${quote}; ${use.replace('$X', `$${name}`)}`
+      expect({ run, shown: shownCompletely(run, redact, checkCommand(run)) }).toMatchObject({
+        run,
+        shown: { ok: false },
+      })
+    }),
+    { numRuns: 300 },
+  )
+  // A key in a header stays possible, and without a check nothing may be hidden.
+  const header = `curl -H "X-Token: ${'a1'.repeat(16)}" https://example.com`
+  expect(shownCompletely(header, redact, checkCommand(header)).ok).toBe(true)
+  expect(shownCompletely(header, redact, null)).toEqual({ ok: false, why: 'hidden_syntax' })
+  expect(shownCompletely('ls', redact, null).ok).toBe(true)
+  // An outside tool runs no shell: its values may hold blanks.
+  const { ok } = shownOf(
+    {
+      tool: 'mcp',
+      serverId: 's',
+      origin: 'https://a.example',
+      name: 'n',
+      toolDigest: 'd',
+      args: { password: 'two words' },
+    },
+    redact,
+    null,
+  )
+  expect(ok).toBe(true)
 })
 
 test('2048 bytes fit and 2049 do not, whatever the characters', () => {
@@ -172,18 +224,21 @@ test('the card says what runs, where, and what a session covers', () => {
   const docker: Place = { sandbox: 'docker', network: true, folder: '/work/a\u202eb' }
   const local: Place = { sandbox: 'local', network: false, folder: '/work/a' }
   const shell: CheckedCall = { tool: 'shell', command: 'rm\u200b a', timeoutMs: 90_000 }
-  expect(cardText(shell, docker, 'Warnings: recursive delete.')).toEqual({
+  expect(cardText(shell, docker, 'Warnings: recursive delete.', ['recursive delete'])).toEqual({
     title: 'Run a command in the sandbox',
     command: 'rm\\u{200b} a',
     description: 'Warnings: recursive delete. It is stopped after 90 seconds.',
     grant:
       'Every command that is stopped for exactly the same reasons. Warnings: recursive delete. (in the sandbox, network on, folder /work/a\\u{202e}b)',
   })
-  expect(cardText(shell, local, 'It asks.').grant).toBe(
+  expect(cardText(shell, docker, 'x', ['too complex to check', 'SQL DROP']).grant).toBe(
+    'Exactly this command (in the sandbox, network on, folder /work/a\\u{202e}b)',
+  )
+  expect(cardText(shell, local, 'It asks.', []).grant).toBe(
     'Exactly this command (on this computer, network off, folder /work/a)',
   )
   const page: CheckedCall = { tool: 'web_fetch', url: 'https://good.example@bücher.example/a' }
-  const pageCard = cardText(page, docker, 'x')
+  const pageCard = cardText(page, docker, 'x', [])
   expect(pageCard.command).toBe('https://good.example@bücher.example/a')
   expect(pageCard.grant).toContain('https://xn--bcher-kva.example:443')
   const mcp: CheckedCall = {
@@ -201,5 +256,7 @@ test('the card says what runs, where, and what a session covers', () => {
     arguments: { to: 'b', deep: [{ c: 1 }] },
   })
   expect(callText(mcp)).toContain('\n  "tool": "send"')
-  expect(cardText(mcp, docker, 'x').grant).toContain('send of the server example at https://tools')
+  expect(cardText(mcp, docker, 'x', []).grant).toContain(
+    'send of the server example at https://tools',
+  )
 })

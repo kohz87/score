@@ -21,7 +21,26 @@ interface Wrapper {
   words?: number
 }
 export const WRAPPERS: ReadonlyMap<string, Wrapper> = new Map<string, Wrapper>([
-  ['sudo', { values: set('-c --close-from -g --group -h --host -p --prompt -u --user') }],
+  [
+    'sudo',
+    {
+      values: set(
+        '-C -c --close-from -D --chdir -g --group -h --host -p --prompt -R --chroot -r --role -T --command-timeout -t --type -U --other-user -u --user',
+      ),
+    },
+  ],
+  ['doas', { values: set('-a -C -u') }],
+  ['busybox', {}],
+  [
+    'xargs',
+    {
+      values: set(
+        '-a --arg-file -d --delimiter -E -I -L -n --max-args -P --max-procs --process-slot-var -s --max-chars',
+      ),
+    },
+  ],
+  ['flock', { values: set('-E --conflict-exit-code -w --timeout --wait'), words: 1 }],
+  ['watch', { values: set('-n --interval -q --equexit -s --shotsdir') }],
   ['env', { values: set('-a --argv0 -C --chdir -u --unset') }],
   ['exec', { values: set('-a') }],
   ['nohup', {}],
@@ -40,6 +59,30 @@ export const WRAPPERS: ReadonlyMap<string, Wrapper> = new Map<string, Wrapper>([
   ['taskset', { runsNothing: set('-p --pid'), words: 1 }],
   ['chroot', { values: set('--groups --userspec'), words: 1 }],
 ])
+
+/** Whether an option of a wrapper takes the next word: `-u`, and `-nu`, where the last letter of a bundle does. */
+export function takesNext(values: ReadonlySet<string> | undefined, option: string): boolean {
+  if (!values) return false
+  if (values.has(option)) return true
+  if (!/^-[^-]./.test(option)) return false
+  const owner = [...option].findIndex((letter, at) => at > 0 && values.has(`-${letter}`))
+  return owner > 0 && owner === [...option].length - 1
+}
+
+const FIND_RUNS = set('-exec -execdir -ok -okdir')
+
+/** The commands `find` runs, each as a range of its words: `-exec … ;` and `-exec … {} +`. */
+export function findCommands(args: readonly string[]): [from: number, to: number][] {
+  const found: [number, number][] = []
+  for (let at = 0; at < args.length; at += 1) {
+    if (!FIND_RUNS.has(args[at]!)) continue
+    const from = (at += 1)
+    while (at < args.length && args[at] !== ';' && !(args[at] === '+' && args[at - 1] === '{}'))
+      at += 1
+    found.push([from, at])
+  }
+  return found
+}
 
 export const SHELLS = set('bash sh zsh ksh dash')
 const SHELL_VALUES = set('-O +O -o +o --init-file --rcfile')

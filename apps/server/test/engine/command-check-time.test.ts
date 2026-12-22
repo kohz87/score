@@ -29,6 +29,9 @@ const PIECES = [
   ...['dd of=', '> /dev/', ':(){ ', ':(){ :|:& ', 'launchctl ', 'hermes ', 'if ', 'case a in '],
   ...['a)', 'for ', '{ ', 'function ', 'mkfs', '\nmkfs', 'systemctl -', 'init ', 'true;'],
   ...['true && ', '$(a)', '`a`', '"a" ', "'a' ", 'a=b ', 'a=b;', '"rm" ', "sh -c '", 'a\\\n'],
+  ...['find . -exec ls ; ', 'find -exec -exec ', 'find -exec find ', 'watch ls ', 'watch '],
+  ...['busybox ', 'flock a ', '[[ a && ', '[[ a || (', '[[ (', '[[ a|', '((a)) ', '!(', '>| '],
+  ...['git git push ', 'git push -a', 'git clean -d ', 'xargs env ', '| sudo bash '],
   ...['169.254.169.254', 'metadata.google.internal', 'kill `', 'kill $(', 'drop table', 'exec '],
 ]
 const hostile = PIECES.map(fill)

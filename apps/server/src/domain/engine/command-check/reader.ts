@@ -1,6 +1,15 @@
-import { TooDeep, type Command, type Item, type Operator, type Word } from './words.ts'
+import { RESERVED } from './carriers.ts'
+import {
+  decode,
+  isWord,
+  TooDeep,
+  type Command,
+  type Item,
+  type Operator,
+  type Word,
+} from './words.ts'
 
-const MAX_LEVELS = 5
+export const MAX_LEVELS = 5
 
 /** What reading finds out besides the commands. */
 export interface Findings {
@@ -19,23 +28,6 @@ const IN_BRACES = /[^}'"\\$`]+/y
 const IN_HEREDOC = /[^\\$`]+/y
 const NAME = /\$(?:[A-Za-z_]\w*|[0-9@*#?$!-])/y
 const GLOB = /[*?[{]/
-
-const ESCAPES: Readonly<Record<string, string>> = {
-  n: '\n',
-  t: '\t',
-  r: '\r',
-  e: '\u001b',
-  a: '\u0007',
-}
-/** `$'\x72m'` is `rm`. */
-const decode = (text: string): string =>
-  text.replace(
-    /\\(?:x([0-9a-f]{1,2})|u([0-9a-f]{1,4})|([0-7]{1,3})|([\s\S]))/gi,
-    (_, hex: string, wide: string, octal: string, letter: string) => {
-      if (letter) return ESCAPES[letter] ?? letter
-      return String.fromCharCode(octal ? parseInt(octal, 8) : parseInt(hex ?? wide, 16))
-    },
-  )
 
 interface Heredoc {
   item: Operator
@@ -83,11 +75,13 @@ export class Reader {
     let items: Item[] = []
     let from = 0
     let hasCase = false
+    let compared = false
     let waiting: Heredoc[] = []
     const finish = (end: string): void => {
       const raw = items.length > 0 ? text.slice(from, this.position).trim() : ''
-      if (raw || end) done.push({ items, raw, end })
+      if (raw || end) done.push({ items, raw, end, ...(compared ? { compared } : {}) })
       items = []
+      compared = false
     }
     const push = (item: Item, at: number): void => {
       if (items.length === 0) from = at
@@ -122,8 +116,8 @@ export class Reader {
         if (!hasCase) this.broken()
       } else if (char === '(') {
         finish('(')
-        const { commands, arithmetic } = this.group()
-        if (!arithmetic) for (const command of commands) done.push(command)
+        // `((…))` too: arithmetic to bash, but a shell without it runs what is inside.
+        for (const command of this.group().commands) done.push(command)
         done.push({ items: [], raw: '', end: ')' })
       } else if ((char === '<' || char === '>') && text[at + 1] !== '(') {
         const op = this.take(REDIRECTION)
@@ -154,28 +148,80 @@ export class Reader {
         if (/^\d+$/.test(word.raw) && (next === '<' || next === '>')) push({ op: word.raw }, at)
         else push(word, at)
         if (word.raw === 'case') hasCase = true
-        if (word.raw === '[[' && items.length < 4) this.condition(items)
+        // Only where a command's name stands: `echo [[` prints it.
+        if (
+          word.raw === '[[' &&
+          items.slice(0, -1).every((item) => isWord(item) && RESERVED.has(item.raw))
+        ) {
+          // `! [[ a && b` reaches `b` in a shell that has no `[[`, and so does `[[ a || b`.
+          let reached = items.some((item) => isWord(item) && item.raw === '!')
+          this.condition(push, (end) => {
+            finish(end)
+            reached ||= end === '||'
+            compared = !reached
+          })
+        }
       }
     }
   }
 
-  /** `[[ a && $b ]]`: nothing in it is a command. */
-  private condition(items: Item[]): void {
+  /**
+   * `[[ a && $b ]]`. The sandbox's shell may not know `[[`: then it is a program that doesn't exist, and what follows `&&` or
+   * `||` is a command. So each side is read as one, and whatever isn't part of a condition is left to `list`.
+   */
+  private condition(push: (item: Item, at: number) => void, next: (end: string) => void): void {
+    const { text } = this
+    /** Open brackets: those around a side, and those of a pattern (`^(a|b)$`), which no other shell can read. */
+    let sides = 0
+    let patterns = 0
+    let empty = false
     for (;;) {
-      const char = this.text[this.position]
+      const at = this.position
+      const char = text[at]
+      const pair = text.slice(at, at + 2)
       if (char === undefined) return this.broken()
-      if (/[ \t\r\n&|;()]/.test(char)) this.position += 1
-      else if ((char === '<' || char === '>') && this.text[this.position + 1] !== '(')
+      if (char === ' ' || char === '\t' || char === '\r') this.position += 1
+      else if (pair === '\\\n') this.position += 2
+      else if (char === '(') {
+        if (empty) {
+          sides += 1
+          next('(')
+        } else patterns += 1
         this.position += 1
+      } else if (char === ')') {
+        if (patterns > 0) patterns -= 1
+        else if (sides > 0) {
+          sides -= 1
+          // What ends here is a side, not a pattern of `case`.
+          next('')
+          empty = false
+        } else return
+        this.position += 1
+      } else if (char === '|' && patterns > 0) this.position += 1
+      else if (pair === '&&' || pair === '||') {
+        next(pair)
+        this.position += 2
+        empty = true
+      } else if ((char === '<' || char === '>') && text[at + 1] !== '(') {
+        const op = this.take(REDIRECTION)
+        if (op.length > 1) {
+          this.position = at
+          return
+        }
+        push({ op }, at)
+        empty = false
+      } else if (/[\n;&|#]/.test(char)) return
       else {
         const word = this.word()
-        items.push(word)
+        push(word, at)
         if (word.raw === ']]') return
+        // `|| ! (ls)` is still a side of its own.
+        empty &&= RESERVED.has(word.raw)
       }
     }
   }
 
-  /** From a bracket to the one that closes it. `((…))` is arithmetic when the inner pair spans it all. */
+  /** From a bracket to the one that closes it. `$((…))` is arithmetic when the inner pair spans it all. */
   private group(): { commands: Command[]; arithmetic: boolean } {
     const open = this.position
     this.deeper()
@@ -250,8 +296,9 @@ export class Reader {
       } else if (char === '"') this.double(word)
       else if (char === '$' || char === '`') this.expansion(word, false)
       else if (char === '(' && /[=?*+@!]/.test(at > from ? text[at - 1]! : '')) {
-        // A list (`a=(b c)`) or a pattern (`*.@(js|ts)`): words, not commands.
-        this.group()
+        // A list (`a=(b c)`) or a pattern (`*.@(js|ts)`): words, not commands. But `!(ls)` is `! (ls)` to most shells.
+        const { commands } = this.group()
+        if (text.slice(from, at) === '!') this.findings.found(commands, this.level + 1)
         word.value += text.slice(at, this.position)
         word.unsure = word.hides = true
       } else if ((char === '<' || char === '>') && text[at + 1] === '(') {
