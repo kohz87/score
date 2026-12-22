@@ -423,3 +423,18 @@ describe('default Hermes home stays protected with a custom one', () => {
     }
   })
 })
+
+test('an HTML file is text, and a page in its sandbox only when that is asked for', async () => {
+  fs.writeFileSync(path.join(root, 'page.html'), '<script>1</script>')
+  const text = await call('GET', `${W}/file?path=page.html`)
+  expect(text.headers['content-type']).toBe('text/plain; charset=utf-8')
+  const page = await call('GET', `${W}/file?path=page.html&view=page`)
+  expect(page.headers['content-type']).toBe('text/html; charset=utf-8')
+  expect(page.headers['content-security-policy']).toMatch(
+    /^sandbox allow-scripts; default-src 'none'; .*frame-ancestors 'self'$/,
+  )
+  const other = await call('GET', `${W}/file?path=README.md&view=page`)
+  expect(other.headers['content-type']).toBe('text/plain; charset=utf-8')
+  const stranger = await call('GET', `${W}/file?path=page.html&view=page`, undefined, {})
+  expect(stranger.statusCode).toBe(401)
+})

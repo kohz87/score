@@ -207,11 +207,20 @@ for (const size of sizes) {
       const draftFiles = await openInfo(`/b?job=${encodeURIComponent(draftJob.id)}`)
       const draftRow = draftFiles.getByRole('link', { name: /Announcement image\.md/ })
       await expect(draftRow).toHaveAttribute('href', /work=draft/)
+      // The seeded draft names a file nobody uploaded: give it one, so the viewer has something to show.
+      await page.route('**/api/media/*', (route) =>
+        route.fulfill({
+          contentType: 'text/plain; charset=utf-8',
+          body: '# Two pictures to choose from',
+        }),
+      )
       await draftRow.click()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBe('draft')
       const workbench = sheet.getByTestId('bold-workbench')
       await expect(workbench.getByRole('heading', { name: 'Announcement image.md' })).toBeVisible()
-      await expect(workbench.getByText('Attached document')).toBeVisible()
+      await expect(
+        workbench.getByRole('heading', { name: 'Two pictures to choose from' }),
+      ).toBeVisible()
     })
 
     test('the agent’s screen shows the step log and the protected approval bar', async ({

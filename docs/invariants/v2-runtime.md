@@ -463,3 +463,8 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R5-7a | With Hermes unreachable, Score agents' tasks and repeating jobs work | `apps/server/src/start-server-work.ts` | PROPERTY-TESTED | `apps/server/test/score/r5-join.property.test.ts` |
 | R5-7b | No unattended work starts before recovery is done | `apps/server/src/start-server-work.ts` | PROPERTY-TESTED | `apps/server/test/score/r5-join.property.test.ts`, `apps/server/test/score/r5-join.test.ts` |
 | R5-7c | While work is held, nothing starts by itself | `apps/server/src/start-server-work.ts` | PROPERTY-TESTED | `apps/server/test/score/r5-join.property.test.ts` |
+| U11-a | The sample chats never exist in live mode | `apps/server/src/config.ts` | PROPERTY-TESTED | `apps/server/test/fake-samples-seed.test.ts` |
+| U11-b | The sample chats are seeded whole or not at all, and once per data folder | `apps/server/src/hermes/fake/samples/seed-samples.ts` | PROPERTY-TESTED | `apps/server/test/fake-samples-seed.test.ts` |
+| U11-c | Colouring code never changes a character of it | `apps/web/src/routes/chat/highlight.ts` | PROPERTY-TESTED | `apps/web/src/routes/chat/highlight.property.test.ts` |
+| U11-d | HTML is served as a page only when asked for, and then only in a sandbox without Score's origin or the network | `apps/server/src/http/page-view.ts` | PROPERTY-TESTED | `apps/server/test/http/media.test.ts` |
+| U11-e | Laying out JSON never changes what it says | `apps/web/src/bold/file-kind.ts` | PROPERTY-TESTED | `apps/web/src/bold/BoldWorkbenchFile.test.tsx` |

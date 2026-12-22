@@ -1,13 +1,17 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Approval, Message } from '@score/contract'
+import type { AgentQuestion, Approval, Message } from '@score/contract'
 import { MessageItem } from './MessageItem.tsx'
 
 let approvals: Approval[] = []
+let questions: AgentQuestion[] = []
 vi.mock('../../data/query-client.ts', async () => {
   const { createContext } = await import('react')
   return {
-    useStreamQuery: () => ({ data: approvals, status: 'ready' }),
+    useStreamQuery: (query: { key: readonly unknown[] }) => ({
+      data: query.key[0] === 'questions' ? questions : approvals,
+      status: 'ready',
+    }),
     StreamContext: createContext(null),
   }
 })
@@ -29,6 +33,7 @@ const NOTICE = /Waiting for the model/
 beforeEach(() => {
   vi.useFakeTimers({ now: START })
   approvals = []
+  questions = []
 })
 afterEach(() => {
   cleanup()
@@ -66,6 +71,37 @@ test('a reply waiting for your approval is not called stalled', () => {
   render(<MessageItem message={reply()} agents={[]} />)
   act(() => void vi.advanceTimersByTime(120_000))
   expect(screen.queryByText(NOTICE)).toBeNull()
+})
+
+// Bug 290 (RT.U1-11): a reply waiting for the person's answer was said to wait for the model.
+test('a reply waiting for your answer to its question is not called stalled; another run’s is', () => {
+  questions = [{ status: 'pending', runId: 'run-1' } as unknown as AgentQuestion]
+  const { rerender } = render(<MessageItem message={reply()} agents={[]} />)
+  act(() => void vi.advanceTimersByTime(120_000))
+  expect(screen.queryByText(NOTICE)).toBeNull()
+  rerender(<MessageItem message={reply({ refs: [{ kind: 'run', runId: 'run-2' }] })} agents={[]} />)
+  expect(screen.getByText(NOTICE)).toBeTruthy()
+})
+
+test('Score’s words about a run that stopped or failed do not look like the reply', () => {
+  const ended = (last: string) =>
+    reply({
+      streaming: false,
+      parts: [
+        { kind: 'text', text: 'This run was stopped.' },
+        { kind: 'text', text: last },
+      ],
+    })
+  const { rerender, container } = render(
+    <MessageItem message={ended('This run failed: no answer')} agents={[]} />,
+  )
+  const notes = () => [...container.querySelectorAll('.chat-run-ending')]
+  expect(notes().map((note) => note.textContent)).toEqual(['This run failed: no answer'])
+  expect(notes()[0]!.className).toContain('chat-run-ending--failed')
+  rerender(<MessageItem message={ended('This run was stopped.')} agents={[]} />)
+  expect(notes()[0]!.className).toContain('chat-run-ending--stopped')
+  rerender(<MessageItem message={ended('This run failed the test, so I fixed it.')} agents={[]} />)
+  expect(notes()).toEqual([])
 })
 
 test('a finished reply never shows the notice', () => {

@@ -115,11 +115,20 @@ for (const size of sizes) {
         .locator('[data-kind="draft"]')
         .filter({ hasText: 'Announcement image.md' })
       await expect(draft).toHaveAttribute('href', /^\/b\?.*work=draft/)
+      // The seeded draft names a file nobody uploaded: give it one, so the viewer has something to show.
+      await page.route('**/api/media/*', (route) =>
+        route.fulfill({
+          contentType: 'text/plain; charset=utf-8',
+          body: '# Two pictures to choose from',
+        }),
+      )
       await expect(draft).not.toContainText('Saved to the Library')
       await draft.click()
       const sheet = page.getByRole('dialog', { name: 'Workbench viewer' })
       await expect(sheet.getByRole('heading', { name: 'Announcement image.md' })).toBeVisible()
-      await expect(sheet).toContainText('Attached document')
+      await expect(
+        sheet.getByRole('heading', { name: 'Two pictures to choose from' }),
+      ).toBeVisible()
     })
 
     test('a fresh team room shows the empty state', async ({ page }) => {

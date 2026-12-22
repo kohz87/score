@@ -1,8 +1,26 @@
 import type { AgentSummary, Workbench } from '@score/contract'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  cleanup,
+  fireEvent,
+  render as renderPlain,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { BoldWorkbenchView } from './BoldWorkbench.tsx'
+
+function render(view: ReactNode) {
+  const client = new QueryClient()
+  return renderPlain(view, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
+}
 
 const builder: AgentSummary = {
   id: 'builder',
@@ -321,4 +339,25 @@ test('loading, failure, an empty job and a hidden panel each have a clear state'
     </MemoryRouter>,
   )
   expect(screen.getByText('Pick a job in the room to see its Workbench.')).toBeDefined()
+})
+
+// Bug 293 (RT.U1-11): every draft row opened the first draft.
+test('the draft named in the address opens, not the first one', () => {
+  const drafts = ['a', 'b'].map((id) => ({
+    ...workbench.drafts[0]!,
+    id: `draft:${id}`,
+    title: `File ${id}`,
+  }))
+  render(
+    <MemoryRouter>
+      <BoldWorkbenchView
+        job={job}
+        workbench={{ ...workbench, drafts }}
+        agents={agents}
+        work="draft"
+        preferredFile="draft:b"
+      />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('heading', { name: 'File b' })).toBeDefined()
 })

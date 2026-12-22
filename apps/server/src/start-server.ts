@@ -23,6 +23,7 @@ import {
   loadBridgeBootstrap,
   RewindBroker,
   seedFakeTeam,
+  seedSamples,
 } from './hermes/index.ts'
 import { buildGuideApp } from './http/https-guide.ts'
 import { loadWebAssets, type WebAssets } from './http/web-assets.ts'
@@ -400,6 +401,8 @@ export async function startServer(
       .catch(() => undefined)
     // Fake mode's boards load straight after start, so wait for the seed; live warming stays off the startup path.
     if (config.mode === 'fake') await warmTeam
+    if (config.demoSamples && port instanceof FakePort)
+      await seedSamples({ db: database, media, port })
     await outbox.start()
     startBackgroundServices({
       config,

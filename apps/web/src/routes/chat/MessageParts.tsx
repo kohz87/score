@@ -5,9 +5,9 @@ import { Markdown } from './Markdown.tsx'
 import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
-import type { Expansion, ToolPart } from './message-item-types.ts'
+import type { Expansion, FilePart, PanelLink, ToolPart } from './message-item-types.ts'
 import type { StepPlace } from './step-model.ts'
-import { isNotProcessedNotice, MODEL_DIDNT_ANSWER } from './stall.ts'
+import { isNotProcessedNotice, MODEL_DIDNT_ANSWER, runEnding } from './stall.ts'
 import type { WorkspaceTarget } from './workspace-link.ts'
 
 // A part keeps its component state (an open card, a code block's "Copied") when the final parts arrive with another kind
@@ -39,6 +39,7 @@ export function Part({
   bold,
   workspaceLinkFor,
   workspacePrepare,
+  fileLinkFor,
   approvalPointerIds,
   place,
 }: {
@@ -47,6 +48,8 @@ export function Part({
   place?: StepPlace | undefined
   workspaceLinkFor?: ((target: WorkspaceTarget) => string) | undefined
   workspacePrepare?: ((target: WorkspaceTarget) => Promise<void>) | undefined
+  /** The bold room opens an agent's file in its panel; null keeps the chip's own way. */
+  fileLinkFor?: ((part: FilePart) => PanelLink | null) | undefined
   approvalPointerIds?: ReadonlySet<string> | undefined
   agents: AgentSummary[]
   message: Message
@@ -65,6 +68,18 @@ export function Part({
         return (
           <p className="chat-model-failed" role="status">
             {MODEL_DIDNT_ANSWER}
+          </p>
+        )
+      if (
+        !message.streaming &&
+        message.author.kind === 'agent' &&
+        runEnding(part.text) &&
+        message.parts.findLast((item) => item.kind === 'text') === part
+      )
+        // Score's words about the run, not the agent's: they don't look like the reply.
+        return (
+          <p className={`chat-run-ending chat-run-ending--${runEnding(part.text)}`} role="note">
+            {part.text}
           </p>
         )
       return (
@@ -119,9 +134,9 @@ export function Part({
         />
       )
     case 'document':
-      return <DocumentChip part={part} />
+      return <DocumentChip part={part} panelLink={fileLinkFor?.(part)} />
     case 'workspace':
-      return <WorkspaceChip part={part} />
+      return <WorkspaceChip part={part} panelLink={fileLinkFor?.(part)} />
     case 'review':
       return (
         <div className={`chat-compact chat-review chat-review--${part.verdict}`}>

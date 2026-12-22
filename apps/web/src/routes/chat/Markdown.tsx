@@ -11,9 +11,11 @@ import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markd
 import { Link, useInRouterContext, useNavigate } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import { copyText } from '../../data/clipboard.ts'
+import { fileUrl, isImagePath } from '../team/workspace-queries.ts'
 import { normalizeBullets } from './bullets.ts'
 import { normalizeTables } from './tables.ts'
 import { normalizeLanguage, tokenize } from './highlight.ts'
+import { rehypeDirection } from './markdown-direction.ts'
 import { isWorkspaceHref, parseWorkspaceLink, type WorkspaceTarget } from './workspace-link.ts'
 
 /** Shows `text` at most once per animation frame while it streams, so a fast reply does not re-parse on every chunk. */
@@ -51,7 +53,7 @@ export function CodeBlock({ code, language }: { code: string; language: string |
   const label = mermaid ? 'Mermaid diagram' : (language ?? 'text')
   const highlighted = !mermaid && normalizeLanguage(language) !== null
   return (
-    <figure className="chat-code">
+    <figure className="chat-code" dir="ltr" data-plain={language === null || undefined}>
       <figcaption className="chat-code-head">
         <span>{label}</span>
         <button type="button" onClick={() => void copy()} aria-label={`Copy ${label} code`}>
@@ -93,8 +95,6 @@ export type WorkspaceLinkContext = {
 }
 
 const baseComponents: Components = {
-  // Remote images would be fetched without the person asking: show the alt text instead.
-  img: ({ alt }) => <span className="chat-md-image">{alt || 'image'}</span>,
   pre: ({ children }) => {
     const block = codeOf(children)
     return block ? <CodeBlock code={block.text} language={block.language} /> : <pre>{children}</pre>
@@ -104,6 +104,54 @@ const baseComponents: Components = {
       <table>{children}</table>
     </div>
   ),
+}
+
+/** A picture from the agent's own workspace (served by Score itself). What can't be shown is named by its words. */
+function WorkspacePicture({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <span className="chat-md-image">{alt}</span>
+  return (
+    <img
+      className="chat-md-picture"
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
+/** A footnote's mark and its way back: they stay in this message (two messages can hold the same ids). */
+function NoteLink({
+  id,
+  to,
+  label,
+  children,
+}: {
+  id: string | undefined
+  to: string
+  label: string | undefined
+  children: ReactNode
+}) {
+  return (
+    <a
+      id={id}
+      href={`#${to}`}
+      aria-label={label}
+      onClick={(event) => {
+        event.preventDefault()
+        const text = event.currentTarget.closest('.chat-md')
+        const target = [...(text?.querySelectorAll<HTMLElement>('[id]') ?? [])].find(
+          (element) => element.id === to,
+        )
+        target?.scrollIntoView?.({ block: 'nearest' })
+        const mark = target?.matches('a') ? target : target?.querySelector<HTMLElement>('a')
+        mark?.focus()
+      }}
+    >
+      {children}
+    </a>
+  )
 }
 
 function WorkspaceLink({
@@ -157,7 +205,28 @@ export function Markdown({
   const components = useMemo<Components>(
     () => ({
       ...baseComponents,
-      a: ({ href, children }) => {
+      // A remote picture would be fetched without the person asking; only the agent's own files are drawn.
+      img: ({ src, alt }) => {
+        const words = alt || 'image'
+        const target =
+          typeof src === 'string' && isWorkspaceHref(src)
+            ? parseWorkspaceLink(src, agentId, agentIds ?? [])
+            : null
+        return target && isImagePath(target.path) ? (
+          <WorkspacePicture src={fileUrl(target.agentId, target.path)} alt={words} />
+        ) : (
+          <span className="chat-md-image">{words}</span>
+        )
+      },
+      a: ({ href, children, id, 'aria-label': label }) => {
+        // The address was refused (`javascript:` and the like): the words stay, nothing to press.
+        if (!href) return <span>{children}</span>
+        if (href.startsWith('#'))
+          return (
+            <NoteLink id={id} to={href.slice(1)} label={label}>
+              {children}
+            </NoteLink>
+          )
         if (isWorkspaceHref(href)) {
           const target = parseWorkspaceLink(href, agentId, agentIds ?? [])
           // No agent to open it in: keep the words, drop the link.
@@ -193,6 +262,7 @@ export function Markdown({
     <div className="chat-text chat-md">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeDirection]}
         components={components}
         // `workspace:` is ours (it only ever becomes an in-app link); every other scheme keeps the default filter.
         urlTransform={(url) => (isWorkspaceHref(url) ? url : defaultUrlTransform(url))}

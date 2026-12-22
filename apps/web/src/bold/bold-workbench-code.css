@@ -141,6 +141,14 @@
   color: #4a2fd9;
 }
 
+[data-ui='bold'] .bold-bench-tx .tok-added {
+  color: #00694f;
+}
+
+[data-ui='bold'] .bold-bench-tx .tok-removed {
+  color: #b01e43;
+}
+
 [data-ui='bold'] .bold-bench-gap {
   display: flex;
   min-height: 27px;

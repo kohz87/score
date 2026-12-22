@@ -1,5 +1,6 @@
 export { seedFakeAttempts } from './fake/attempts-seed.ts'
 export { seedFakeTeam } from './fake/team-seed.ts'
+export { seedSamples } from './fake/samples/seed-samples.ts'
 import { ProfileNameSchema } from '@score/contract'
 import type { Config } from '../config.ts'
 import { FakePort } from './fake/fake-port.ts'

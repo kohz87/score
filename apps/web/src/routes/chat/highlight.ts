@@ -1,12 +1,17 @@
+import { diffTokens, markupTokens } from './highlight-markup.ts'
+
 // A small tokenizer for fenced code in chat replies (PLAN 5.25). It colours comments, strings, numbers and keywords
 // of the common languages; unknown languages come back as plain text. No dependency: a regex scanner is enough here.
-export type Token = { text: string; type: 'plain' | 'comment' | 'string' | 'number' | 'keyword' }
+export type Token = {
+  text: string
+  type: 'plain' | 'comment' | 'string' | 'number' | 'keyword' | 'added' | 'removed'
+}
 
 const WORDS = {
   js: 'as async await break case catch class const continue default delete do else enum export extends false finally for from function if implements import in instanceof interface let new null of private protected public readonly return static super switch this throw true try type typeof undefined var void while yield',
   py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield',
   sh: 'case do done elif else esac exit export fi for function if in local return then until while',
-  sql: 'ALTER AND AS BY CREATE DELETE DROP FROM GROUP INSERT INTO JOIN LEFT LIMIT NOT NULL ON OR ORDER SELECT SET TABLE UPDATE VALUES WHERE',
+  sql: 'ALTER AND AS ASC BY CASE CREATE DELETE DESC DISTINCT DROP ELSE END EXISTS FROM GROUP HAVING IN INNER INSERT INTO IS JOIN LEFT LIKE LIMIT NOT NULL ON OR ORDER SELECT SET TABLE THEN UNION UPDATE VALUES WHEN WHERE WITH',
   go: 'break case chan const continue default defer else for func go if import interface map package range return select struct switch type var',
   rust: 'as async await break const continue crate else enum fn for if impl in let loop match mod move mut pub ref return self struct trait type use where while',
   data: 'true false null',
@@ -17,6 +22,8 @@ type Family = {
   line: string | null
   block: boolean
   fold: boolean
+  /** A name before a colon (a YAML key, a CSS property) is coloured as a word of the language. */
+  keys?: RegExp
 }
 const family = (words: string, line: string | null, block = false, fold = false): Family => ({
   words: new Set(words.split(' ')),
@@ -31,9 +38,11 @@ const FAMILIES: Record<string, Family> = {
   sql: family(WORDS.sql, '--', true, true),
   go: family(WORDS.go, '//', true),
   rust: family(WORDS.rust, '//', true),
-  data: family(WORDS.data, '#'),
+  data: { ...family(WORDS.data, '#'), keys: /^[\w.$-]+(?=\s*[:=](?:\s|$))/ },
   json: family(WORDS.data, null),
-  css: family('', null, true),
+  css: { ...family('', null, true), keys: /^(?:@[\w-]+|-{0,2}[a-z][\w-]*(?=\s*:\s))/i },
+  markup: family('', null),
+  diff: family('', null),
 }
 const ALIASES: Record<string, string> = {
   javascript: 'js',
@@ -55,6 +64,16 @@ const ALIASES: Record<string, string> = {
   toml: 'data',
   golang: 'go',
   rs: 'rust',
+  html: 'markup',
+  xml: 'markup',
+  svg: 'markup',
+  vue: 'markup',
+  patch: 'diff',
+  jsonc: 'js',
+  scss: 'css',
+  py3: 'py',
+  sqlite: 'sql',
+  postgresql: 'sql',
 }
 
 export function normalizeLanguage(language: string | null | undefined): string | null {
@@ -64,13 +83,16 @@ export function normalizeLanguage(language: string | null | undefined): string |
   return key in FAMILIES ? key : null
 }
 
-const NUMBER = /^(?:0x[\da-f]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)/i
+const NUMBER =
+  /^(?:0x[\da-f]+|#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b|\d+(?:\.\d+)?(?:e[+-]?\d+)?)/i
 const WORD = /^[A-Za-z_$][\w$]*/
 
 export function tokenize(code: string, language: string | null | undefined): Token[] {
   const key = normalizeLanguage(language)
   const rules = key ? FAMILIES[key]! : null
   if (!rules) return [{ text: code, type: 'plain' }]
+  if (key === 'markup') return markupTokens(code)
+  if (key === 'diff') return diffTokens(code)
   const tokens: Token[] = []
   let plain = ''
   const flush = () => {
@@ -112,7 +134,15 @@ export function tokenize(code: string, language: string | null | undefined): Tok
       index += text.length
       continue
     }
-    const before = plain.slice(-1)
+    const before = code[index - 1] ?? ''
+    if (rules.keys && !/[\w$-]/.test(before)) {
+      const name = rules.keys.exec(rest)
+      if (name) {
+        push(name[0], 'keyword')
+        index += name[0].length
+        continue
+      }
+    }
     if (!/[\w$]/.test(before)) {
       const number = NUMBER.exec(rest)
       if (number) {

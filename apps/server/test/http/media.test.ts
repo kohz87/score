@@ -297,6 +297,26 @@ test('documents: stored by their bytes and served by kind', async () => {
   expect(html.res.headers['content-type']).toBe('text/plain; charset=utf-8')
   expect(html.res.headers['content-security-policy']).toContain('sandbox')
 
+  // RT.U1-11: as a page only when asked for, with an origin of its own and nothing from the network.
+  const pageUrl = `/api/media/${html.body.mediaId}?view=page`
+  const page = await app.inject({ method: 'GET', url: pageUrl, headers })
+  expect(page.headers['content-type']).toBe('text/html; charset=utf-8')
+  const policy = String(page.headers['content-security-policy']).split('; ')
+  expect(policy).toContain('sandbox allow-scripts')
+  expect(policy).toContain("default-src 'none'")
+  expect(policy).toContain("form-action 'none'")
+  expect(policy).toContain("frame-ancestors 'self'")
+  expect(page.headers['x-content-type-options']).toBe('nosniff')
+  const kept = await app.inject({ method: 'GET', url: `${pageUrl}&download=1`, headers })
+  expect(kept.headers['content-type']).toBe('application/octet-stream')
+  const plain = await fetchOf(Buffer.from('<b>x</b>'), 'notes.txt', 'text/plain')
+  const asked = await app.inject({
+    method: 'GET',
+    url: `/api/media/${plain.body.mediaId}?view=page`,
+    headers,
+  })
+  expect(asked.headers['content-type']).toBe('text/plain; charset=utf-8')
+
   const csv = await fetchOf(Buffer.from('a,b\n1,2\n'), 'data.csv', 'text/csv')
   expect(csv.body.contentType).toBe('text/csv')
   expect(

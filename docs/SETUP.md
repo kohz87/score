@@ -257,6 +257,9 @@ pnpm start           # http://127.0.0.1:8740 (SCORE_PORT to change); prints a on
 on the same port, with SPA fallback. It runs the TypeScript sources through `tsx` (the same runner as `pnpm dev`). Set
 `SCORE_MODE=live` for a real Hermes (default is `fake`).
 
+To see how every kind of content looks in a chat, start fake mode with `SCORE_DEMO_SAMPLES=1`: it adds a room “Rendering
+samples” and a direct chat with designer, once per data folder. Live mode ignores it.
+
 Launcher (background process, PID file `$SCORE_HOME/score.pid`, log `$SCORE_HOME/score.log`):
 ```bash
 scripts/score start     # start in the background and print the first pairing link

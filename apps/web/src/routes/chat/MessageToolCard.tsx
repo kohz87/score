@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { subagentLine, subagentReport } from '../../components/subagent.ts'
+import { diffTokens } from './highlight-markup.ts'
 import type { Expansion, ToolPart } from './message-item-types.ts'
 import { stepEnd, stepVerb, type StepPlace } from './step-model.ts'
 
@@ -14,6 +15,20 @@ const STATUS_LABEL = {
   refused: 'Not allowed',
 } as const
 const MARK = { ok: '✓', error: '✕', unknown: '?', refused: '✕' } as const
+
+/** What a tool answered: a change (a unified diff) with its lines in and out coloured, anything else as it came. */
+function Result({ text }: { text: string }) {
+  if (!/^@@ /m.test(text) || !/^--- /m.test(text)) return text
+  return diffTokens(text).map((token, index) =>
+    token.type === 'plain' ? (
+      token.text
+    ) : (
+      <span key={index} className={`tok-${token.type}`}>
+        {token.text}
+      </span>
+    ),
+  )
+}
 
 export function ToolCard({
   part,
@@ -93,7 +108,7 @@ export function ToolCard({
           )}
           {part.result && (
             <pre className="chat-tool-body" aria-label="Result">
-              {sub ? subagentReport(part.result) : part.result}
+              {sub ? subagentReport(part.result) : <Result text={part.result} />}
             </pre>
           )}
         </div>

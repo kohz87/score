@@ -110,7 +110,12 @@ export function BoldWorkbenchView({
   const group: BenchTab = work === 'screen' ? 'screen' : work === 'draft' ? 'draft' : 'code'
   const inGroup = tabs.filter((tab) => tab.tab === group)
   const preferred = preferredFile
-    ? inGroup.find((tab) => tab.tab === 'code' && tab.label === preferredFile)
+    ? inGroup.find(
+        // A code file is named by its path, a draft by its id (two drafts can have the same name).
+        (tab) =>
+          (tab.tab === 'code' && tab.label === preferredFile) ||
+          tab.key === `draft:${preferredFile}`,
+      )
     : undefined
   const active = inGroup.find((tab) => tab.key === pickedKey) ?? preferred ?? inGroup[0] ?? null
   const live = workbench.screens.some((screen) => screen.live) || job.state === 'working'

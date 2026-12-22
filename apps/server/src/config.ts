@@ -104,6 +104,8 @@ const ConfigSchema = z.object({
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
     .default(true),
+  // Messages and files of every kind, to look at (SCORE_DEMO_SAMPLES=1); fake mode only, see loadConfig.
+  demoSamples: z.boolean().default(false),
   // Serve the built web app from this server (production); Vite does it in development.
   // The launcher's log file (SCORE_LOG_FILE), for the log viewer; absent in dev and tests.
   logFile: z.string().min(1).optional(),
@@ -146,6 +148,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     updateRepo: env.SCORE_UPDATE_REPO || undefined,
     fakeSpeed: env.SCORE_FAKE_SPEED,
     fakeLoop: env.SCORE_FAKE_LOOP,
+    demoSamples: z.enum(['0', '1']).optional().parse(env.SCORE_DEMO_SAMPLES) === '1',
     ignoredInsecureHttp: env.SCORE_REMOTE_INSECURE_HTTP !== undefined,
     terminal: z.enum(['0', '1']).optional().parse(env.SCORE_TERMINAL) === '1',
     serveWeb:
@@ -167,6 +170,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new z.ZodError([{ code: 'custom', path: [], message }])
   }
   if (config.mode !== 'fake') {
+    // Never in a real home, whatever the environment says.
+    config.demoSamples = false
     const inside = journalInsideHome(resolveJournalDir(config, env), config.home)
     if (inside) fail(inside)
   }

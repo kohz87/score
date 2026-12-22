@@ -66,6 +66,7 @@ export function fileRows(
         by: [card.agentId],
         at: card.at,
         tab: 'draft',
+        file: card.id,
       })
     } else {
       const name = card.title ?? linkName(card.url)

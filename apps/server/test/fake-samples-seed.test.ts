@@ -1,0 +1,108 @@
+import { MessagePartSchema, type MessagePart } from '@score/contract'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { z } from 'zod'
+import { loadConfig } from '../src/config.ts'
+import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
+import { ensureTeamRoom } from '../src/domain/team-room.ts'
+import { FakePort } from '../src/hermes/fake/fake-port.ts'
+import { SAMPLES_ROOM, seedSamples } from '../src/hermes/fake/samples/seed-samples.ts'
+import { seedFakeTeam } from '../src/hermes/fake/team-seed.ts'
+import { MediaStore } from '../src/media/store.ts'
+
+// RT.U1-11: the sample chats of fake mode. Seeded once, whole, into a new or a used data folder, and never in live mode.
+let dir: string
+let db: ScoreDb
+let port: FakePort
+let media: MediaStore
+const NOW = Date.parse('2026-12-23T08:00:00.000Z')
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'score-samples-'))
+  db = openDatabase(join(dir, 'score.db'))
+  migrate(db, fileURLToPath(new URL('../migrations/', import.meta.url)))
+  port = new FakePort(1, {}, false)
+  media = new MediaStore(db, join(dir, 'media'))
+  db.tx((sqlite) =>
+    ensureTeamRoom(
+      sqlite,
+      ['lead', 'builder', 'reviewer', 'designer'],
+      new Date(NOW).toISOString(),
+    ),
+  )
+})
+afterEach(() => {
+  port.workspaceDispose()
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const count = (sql: string, ...args: string[]) =>
+  Number((db.sqlite.prepare(sql).get(...args) as { n: number }).n)
+const rooms = () => count('SELECT count(*) AS n FROM rooms WHERE name = ?', SAMPLES_ROOM)
+const messages = () => count('SELECT count(*) AS n FROM messages')
+const parts = (): MessagePart[] =>
+  (db.sqlite.prepare('SELECT parts FROM messages').all() as { parts: string }[]).flatMap((row) =>
+    z.array(MessagePartSchema).parse(JSON.parse(row.parts)),
+  )
+
+test('a used data folder gets the samples once, and a deleted room does not come back', async () => {
+  seedFakeTeam(db.sqlite, NOW)
+  const before = messages()
+  expect(await seedSamples({ db, media, port }, NOW)).toBe(true)
+  const after = messages()
+  expect(rooms()).toBe(1)
+  expect(after).toBeGreaterThan(before + 30)
+  expect(await seedSamples({ db, media, port }, NOW + 60_000)).toBe(false)
+  expect([rooms(), messages()]).toEqual([1, after])
+  db.sqlite.prepare("UPDATE rooms SET name = 'Renamed' WHERE name = ?").run(SAMPLES_ROOM)
+  expect(await seedSamples({ db, media, port }, NOW + 120_000)).toBe(false)
+  expect(rooms()).toBe(0)
+})
+
+test('a start that is cut off leaves nothing, and the next one makes all of it', async () => {
+  const before = messages()
+  db.sqlite.exec(
+    "CREATE TRIGGER cut BEFORE INSERT ON agent_questions BEGIN SELECT RAISE(ABORT, 'cut off'); END",
+  )
+  await expect(seedSamples({ db, media, port }, NOW)).rejects.toThrow('cut off')
+  expect([rooms(), messages()]).toEqual([0, before])
+  db.sqlite.exec('DROP TRIGGER cut')
+  expect(await seedSamples({ db, media, port }, NOW)).toBe(true)
+  expect(rooms()).toBe(1)
+})
+
+test('every kind is there as the real store keeps it, and every file can be read', async () => {
+  await seedSamples({ db, media, port }, NOW)
+  const all = parts()
+  const text = all.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n')
+  for (const language of 'typescript python bash json sql css html yaml diff mermaid'.split(' '))
+    expect(text).toContain(`\`\`\`${language}\n`)
+  for (const words of [
+    '<script>window.sampleRan = true</script>',
+    'onclick=',
+    'This run was stopped.',
+    'This run failed',
+    'step 199',
+  ])
+    expect(text).toContain(words)
+  expect(new Set(all.map((part) => part.kind))).toEqual(
+    new Set(['approval', 'text', 'tool', 'plan', 'summary', 'document', 'workspace']),
+  )
+  const documents = all.flatMap((part) => (part.kind === 'document' ? [part] : []))
+  expect(documents.length).toBeGreaterThan(5)
+  for (const part of documents) expect(media.read(part.mediaId)?.bytes.length).toBe(part.size)
+  const { cwd } = await port.readWorkspaceConfig('builder')
+  for (const part of all)
+    if (part.kind === 'workspace') expect(existsSync(join(cwd!, part.path))).toBe(true)
+  expect(count("SELECT count(*) AS n FROM agent_questions WHERE status = 'pending'")).toBe(1)
+})
+
+test('live mode has no samples, whatever the environment says', () => {
+  expect(loadConfig({ SCORE_MODE: 'fake' }).demoSamples).toBe(false)
+  expect(loadConfig({ SCORE_MODE: 'fake', SCORE_DEMO_SAMPLES: '1' }).demoSamples).toBe(true)
+  expect(loadConfig({ SCORE_MODE: 'live', SCORE_DEMO_SAMPLES: '1' }).demoSamples).toBe(false)
+})
