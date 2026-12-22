@@ -931,7 +931,7 @@ likely to be the entry point for a change.
 - `apps/server/src/mcp/handlers/` — Score's own tools (rooms, tasks, orchestration, knowledge), one list in `index.ts`.
 - `apps/server/test/mcp/mcp-listing.test.ts` — the tool listing and refusals, against `apps/server/test/fixtures/mcp/tools-list.json`.
 - `apps/server/src/media/` — upload storage, multipart parsing and type sniffing.
-- `apps/server/src/net/` — outgoing requests: `guarded-fetch.ts` (`guardedFetch`: one origin, no redirect, size, silence and total time limits) and `address-problem.ts` (`addressProblem`: why a typed address can't be used).
+- `apps/server/src/net/` — outgoing requests: `guarded-fetch.ts` (`guardedFetch`: one origin, no redirect, size, silence and total time limits) and `address-problem.ts` (`addressProblem`: why a typed address can't be used; cloud addresses come from `address.ts`).
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
@@ -964,14 +964,14 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/file-request.ts` — paths, the request to the sandbox program and its answer.
 - `apps/server/src/runtimes/score/tools/file-script.ts` — the program that opens workspace files, inside the sandbox.
 - `apps/server/src/runtimes/score/tools/file-tools.ts` — read, search, write and edit.
-- `apps/server/src/runtimes/score/tools/seen-files.ts` — which files a run has read.
-- `apps/server/src/runtimes/score/tools/tool-text.ts` — every tool result: keys out, then the cut.
+- `apps/server/src/runtimes/score/tools/seen-files.ts` — which files a run has read as a whole.
+- `apps/server/src/runtimes/score/tools/tool-text.ts` — every tool result: keys out, then the cut; `cutText` also says whether something was left out.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
-- `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody.
-- `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, TCP, TLS), `pinned-error.ts` (codes).
+- `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody. Also the IPv4 address inside an IPv6 one, and whether an address is a neighbour's.
+- `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, own addresses, TCP, TLS), `pinned-error.ts` (codes).
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
-- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (run, Stop), `removal.ts` (remove until gone), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts`.
+- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (run, Stop), `removal.ts` (remove until gone, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.

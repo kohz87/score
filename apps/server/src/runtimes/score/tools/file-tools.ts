@@ -6,12 +6,13 @@ import {
   decodeAnswer,
   FILE_TIMEOUT_MS,
   isBlockedPath,
+  isGitPath,
   relativePath,
 } from './file-request.ts'
 import { take, type Allowed } from './allowed.ts'
 import type { Sandbox } from './sandbox.ts'
 import type { SeenFiles } from './seen-files.ts'
-import { toolText } from './tool-text.ts'
+import { cutText, toolText } from './tool-text.ts'
 import type { CheckedCall, ToolResult, ToolRunner } from './types.ts'
 
 // Read, search, write and edit for a Score agent. This server opens no file of a workspace: a command can put a link there
@@ -32,12 +33,15 @@ export const FILE_WORDS: Record<FileErrorCode, string> = {
   redacted:
     'This text holds [redacted] where the file has the real value. Leave that part as it is, with edit_file.',
   denied: 'The sandbox may not write here.',
+  failed: "The file tool couldn't do this. The disk may be full.",
 }
 const OUTSIDE = 'Use a path inside the workspace.'
 const HIDDEN = "Score doesn't open this file for an agent."
+const GIT = "Score doesn't change files inside .git for an agent."
 const FAILED = 'The file tool failed.'
 const STOPPED = 'Stopped.'
-const READ_FIRST = 'Read this file first.'
+const READ_FIRST =
+  'Read this file first, all of it. If it is too long for one read, change it with edit_file.'
 const BROKEN_TEXT = 'This text holds half a character. Write it again.'
 const WHOLE_FILE = { offset: 1, limit: Number.MAX_SAFE_INTEGER }
 const LINES_MAX = 2000
@@ -77,7 +81,6 @@ export async function askSandbox<Op extends FileRequest['op']>(
     case 'exited': {
       const answer = end.cut ? null : decodeAnswer(end.out, answerWord(requestId), request.op)
       if (answer === null) return { ok: false, code: null, result: { state, text: FAILED } }
-      if (answer === 'failed') return refused(FAILED)
       if (!answer.ok)
         return refused(
           answer.code === 'denied' && request.op !== 'write'
@@ -102,21 +105,22 @@ function readText(
   answer: { content: Buffer; bytes: number },
   call: { offset: number; limit: number },
   redactKeys: RedactKeys,
-): string {
+): { text: string; whole: boolean } {
   const original = answer.content.toString('utf8')
   const text = redactKeys(original)
   const lines = linesOf(text)
   const first = Math.max(1, call.offset)
   const part = lines.slice(first - 1, first - 1 + Math.min(Math.max(1, call.limit), LINES_MAX))
   const size = `${answer.bytes} bytes`
-  if (part.length === 0)
-    return lines.length === 0
-      ? `${shown(path)}: empty, ${size}`
-      : `${shown(path)}: no line ${first}, it has ${lines.length} lines, ${size}`
+  const whole = part.length === lines.length
+  if (part.length === 0) {
+    const what = whole ? 'empty' : `no line ${first}, it has ${lines.length} lines`
+    return { text: `${shown(path)}: ${what}, ${size}`, whole }
+  }
   const where = `lines ${first} to ${first + part.length - 1} of ${lines.length}`
   const joined =
     lines.length === linesOf(original).length ? '' : ' (a key of several lines counts as one)'
-  return `${shown(path)}: ${where}${joined}, ${size}\n${part.join('')}`
+  return { text: `${shown(path)}: ${where}${joined}, ${size}\n${part.join('')}`, whole }
 }
 
 function searchText(answer: Extract<FileAnswer, { op: 'search' }>): string {
@@ -160,8 +164,11 @@ export function createFileTools(deps: {
       if (answer.code === 'not_found') seen.drop(by.runId, path)
       return answer.result
     }
-    seen.set(by.runId, path, answer.hash)
-    return { state: 'ok', text: say(readText(path, answer, call, redactKeys)) }
+    const read = readText(path, answer, call, redactKeys)
+    const told = cutText(Buffer.from(read.text), redactKeys)
+    // Whoever saw a part of it doesn't know what a new text would erase.
+    if (read.whole && told.whole) seen.set(by.runId, path, answer.hash)
+    return { state: 'ok', text: told.text }
   }
 
   async function search(by: Permission, pattern: string, path: string, signal: AbortSignal) {
@@ -238,6 +245,7 @@ export function createFileTools(deps: {
           if (isBlockedPath(path)) return error(HIDDEN)
           if (call.tool === 'read_file') return read(allowed, call, path, signal)
           if (call.tool === 'search_files') return search(allowed, call.pattern, path, signal)
+          if (isGitPath(path)) return error(GIT)
           // Between the last look at a file and its rename another write of Score could slip in, whichever agent's it is.
           return withKeyedLock(`score-file:${join(allowed.place.folder, path)}`, () =>
             call.tool === 'write_file'

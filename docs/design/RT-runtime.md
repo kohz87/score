@@ -412,11 +412,14 @@ One command, one new container, removed afterwards. Only the workspace lasts; ba
 ```
 docker create -i --pull never --name score-<id8>-t-<uuid> --label score.installation=<id> --network <none|bridge>
   --read-only --tmpfs /tmp:size=512m --env HOME=/tmp --cap-drop ALL --security-opt no-new-privileges --user <uid>:<gid>
-  --pids-limit 512 --memory 2g --cpus 2 --mount type=bind,src=<workspace>,dst=/workspace --workdir /workspace
-  <image>@sha256:<digest> sh -c <command>
+  --pids-limit 512 --memory 2g --cpus 2 --log-driver none
+  --mount type=bind,src=<workspace>,dst=/workspace [--tmpfs /workspace/.git/hooks:ro] --workdir /workspace
+  --entrypoint /bin/sh <image>@sha256:<digest> -c <command>
 docker start --attach --interactive <container id>, then docker rm --force <container id>
 ```
 - **Create, commit the container id, then start, and only while the run is open.** So a restart knows every container, and none can start after the clean-up.
+- `--entrypoint` names the program, so the image's own start script never runs. `--log-driver none`: Docker's default writes all output to the computer's disk, without a limit.
+- `.git/hooks`, when it is a real folder, is covered by an empty read-only one. Nothing of the computer but the workspace is mounted: a second source inside the workspace could be swapped for a link before the start.
 - Score starts `docker` with an argument list. The command is one argument, read by a shell only inside the container. File content travels on standard input, because Linux limits one argument to 128 KB.
 - The `docker` client gets an empty `DOCKER_CONFIG`, so proxy settings, which can hold a password, aren't copied into the container.
 - The builder takes typed input. No setting adds a mount, an option or a variable.
@@ -876,7 +879,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | 2 | Codex may not work inside bwrap (its own sandbox, sign-in, linked worktrees) | Shown before the R2 brief; else a stated exception on the key screen |
 | 3 | The provider packages release often, with a new major about every six months, and were tested only with made-up replies | Exact versions, recorded fixtures, a live check in R2; the vendors' SDKs fit behind the same types |
 | 4 | A hole in the kernel, bwrap or Docker breaks the sandbox | Accepted; said in Settings |
-| 5 | A command plants files the person runs later (git hooks, package scripts) | Warning on the workspace page; consider a read-only `.git/hooks` in R3 |
+| 5 | A command plants files the person runs later (git hooks, package scripts) | Warning on the workspace page (RT.R3-16). An existing `.git/hooks` is covered in the sandbox and the file tools change nothing in `.git`, but a command can still set `core.hooksPath` |
 | 6 | Text an agent reads persuades it to send workspace content out through an allowed host or MCP tool | Network off, a new host asks. Not fully solvable |
 | 7 | The ported detector misses something or drifts from Hermes | Test list of commands; it isn't the wall |
 | 8 | A new container per command may be slow **(unverified)** | Measure in R3; if needed one container per turn with the same options |

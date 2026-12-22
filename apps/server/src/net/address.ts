@@ -62,6 +62,7 @@ const V4 = rules([
   ['169.254.170.2', 32, 'metadata'],
   ['169.254.170.23', 32, 'metadata'],
   ['100.100.100.200', 32, 'metadata'],
+  ['168.63.129.16', 32, 'metadata'],
   ['0.0.0.0', 8, 'special'],
   ['10.0.0.0', 8, 'private'],
   ['100.64.0.0', 10, 'shared'],
@@ -107,6 +108,34 @@ function inside(bytes: Uint8Array, net: Uint8Array, prefix: number): boolean {
   return rest === 0 || (bytes[whole]! ^ net[whole]!) >> (8 - rest) === 0
 }
 
+/** The IPv4 address inside an IPv6 one, or the address itself. */
+export function unwrapped(bytes: Uint8Array): Uint8Array {
+  if (bytes.length !== 16) return bytes
+  const wrapped = WRAPPED.find(([net, prefix]) => inside(bytes, net, prefix))
+  return wrapped ? bytes.subarray(wrapped[2], wrapped[2] + 4) : bytes
+}
+
+/** An address of this computer, and how many of its bits name the network it is in. */
+export interface OwnAddress {
+  address: string
+  prefix: number
+}
+
+/**
+ * Whether a public address is this computer's own or a neighbour's: in IPv6 every device at home has one, and only the router
+ * keeps strangers out. An IPv6 network is a /64 or larger, also where the computer was told its own address only.
+ */
+export function isNeighbour(bytes: Uint8Array, own: readonly OwnAddress[]): boolean {
+  return own.some(({ address, prefix }) => {
+    const net = parseAddress(address)
+    // The others are refused by their kind already.
+    if (!net || addressKind(net) !== 'public') return false
+    return net.length === 4
+      ? unwrapped(bytes).length === 4 && inside(unwrapped(bytes), net, prefix)
+      : bytes.length === 16 && inside(bytes, net, Math.min(prefix, 64))
+  })
+}
+
 /** What kind of address this is. An IPv4 address inside an IPv6 one decides for it, and what no rule knows is never `public`. */
 export function addressKind(bytes: Uint8Array): AddressKind {
   if (bytes.length === 4)
@@ -115,7 +144,6 @@ export function addressKind(bytes: Uint8Array): AddressKind {
   // `::1` is also inside `::/96`, so what has a rule of its own comes first; no rule covers another wrapped address.
   const known = V6.find(([net, prefix]) => inside(bytes, net, prefix))?.[2]
   if (known !== undefined && known !== 'public') return known
-  const wrapped = WRAPPED.find(([net, prefix]) => inside(bytes, net, prefix))
-  if (wrapped) return addressKind(bytes.subarray(wrapped[2], wrapped[2] + 4))
-  return known ?? 'special'
+  const v4 = unwrapped(bytes)
+  return v4.length === 4 ? addressKind(v4) : (known ?? 'special')
 }

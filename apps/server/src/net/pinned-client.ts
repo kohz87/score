@@ -1,6 +1,6 @@
 import { request as httpRequest, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { addressKind, parseAddress, type AddressKind } from './address.ts'
+import { addressKind, isNeighbour, parseAddress, type AddressKind } from './address.ts'
 import { NODE_DEPS, type PinnedDeps } from './pinned-deps.ts'
 import { PinnedError } from './pinned-error.ts'
 
@@ -81,9 +81,12 @@ async function checkedAddresses(rule: PinnedRule, target: Target, deps: PinnedDe
     ? [target.name]
     : (await deps.lookup(target.name)).map(({ address }) => address)
   if (texts.length === 0) throw new PinnedError('network')
+  // `public` means elsewhere; an address a person typed may be next door.
+  const own = rule.allow === 'public' ? deps.ownAddresses() : []
   return texts.map((text) => {
     const bytes = parseAddress(text)
-    if (!bytes || !ALLOWED[rule.allow].has(addressKind(bytes))) throw new PinnedError('address')
+    if (!bytes || !ALLOWED[rule.allow].has(addressKind(bytes)) || isNeighbour(bytes, own))
+      throw new PinnedError('address')
     return { text, bytes }
   })
 }

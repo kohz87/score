@@ -1,4 +1,5 @@
 import { Duplex } from 'node:stream'
+import type { OwnAddress } from '../../src/net/address.ts'
 import type { PinnedDeps, PinnedRule } from '../../src/net/pinned-client.ts'
 
 // A made-up network: names, and what answers behind an address. No socket is opened, not even to this computer.
@@ -64,6 +65,7 @@ export function fakeNet(
     /** Answers of each lookup, in turn; the last one stays. */
     names?: Record<string, string[][]>
     answer?: Answer | string
+    own?: OwnAddress[]
     remote?: (address: string) => string | undefined
     connect?: PinnedDeps['connect']
     secure?: PinnedDeps['secure']
@@ -77,6 +79,7 @@ export function fakeNet(
     greeted: [],
     sockets: [],
     net: {
+      ownAddresses: () => parts.own ?? [],
       lookup: async (name) => {
         const turns = names ? (names[name] ?? [[]]) : [[PUBLIC]]
         const turn = lookups.filter((one) => one === name).length

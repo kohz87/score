@@ -4,6 +4,7 @@ import type { FileRequest } from '../tools/file-request-types.ts'
 import { SHELL_TIMEOUT_MAX_MS } from '../tools/limits.ts'
 import type { Sandbox, SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import {
+  containerName,
   createArgs,
   isContainerId,
   startArgs,
@@ -32,8 +33,11 @@ export interface DockerDeps extends DockerClient {
   image(): DockerTarget['image'] | null
   /** Who Score runs as, so that files in the workspace keep their owner. */
   user: { uid: number; gid: number }
-  /** The file script of RT.R3-5 for one request. The program's first part is a full path. */
-  fileProgram(request: FileRequest): { program: readonly string[]; stdin: Buffer }
+  /** `fileProgram` of `tools/file-script.ts`: `requestId` is in the word its answer begins with. */
+  fileProgram(
+    request: FileRequest,
+    requestId: string,
+  ): { program: readonly string[]; stdin: Buffer }
   /** `cleanUp`: until Docker has listed what an earlier server left, a new container could be taken for one of those. */
   leftoversListed(): boolean
 }
@@ -109,11 +113,11 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
     timer.abort()
     const { out, err, cut } = output()
     const leave = () => child.kill()
-    if (typeof why === 'string') return { end: { kind: why, out, err }, leave }
+    if (typeof why === 'string') return { end: { kind: why, out, err, cut: true }, leave }
     const code = await codeOf(containerId, why.code, { out, err })
     if (code === 'never started') return { end: UNAVAILABLE, leave }
     // It ran, or may have: `unavailable` would say that nothing did.
-    if (code === 'unknown') return { end: { kind: 'stopped', out, err }, leave }
+    if (code === 'unknown') return { end: { kind: 'stopped', out, err, cut: true }, leave }
     return { end: { kind: 'exited', code, out, err, cut }, leave }
   }
 
@@ -128,7 +132,7 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
     const { program, stdin } =
       asked.kind === 'shell'
         ? { program: ['/bin/sh', '-c', asked.command], stdin: NOTHING }
-        : deps.fileProgram(asked.request)
+        : deps.fileProgram(asked.request, request.requestId)
     const id = randomUUID()
     const target: DockerTarget = {
       installationId: deps.installationId,
@@ -141,15 +145,18 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
     }
     const made = await askDocker(deps, createArgs(target, program), CREATE_TIMEOUT_MS)
     const containerId = made?.out.trim() ?? ''
-    // A container that is made without an answer is never started; the next start of the server finds it by its label.
-    if (made?.code !== 0 || !isContainerId(containerId)) return UNAVAILABLE
+    if (made?.code !== 0 || !isContainerId(containerId)) {
+      // It may be made all the same, later than Score waited.
+      remover.removeNamed(containerName(deps.installationId, id))
+      return UNAVAILABLE
+    }
 
     let leave = () => undefined as void
     try {
       deps.store.made({ id, runId, agentId, containerId })
       // Nothing is awaited from here to the start.
       if (signal.aborted || !deps.runIsOpen(runId))
-        return { kind: 'stopped', out: NOTHING, err: NOTHING }
+        return { kind: 'stopped', out: NOTHING, err: NOTHING, cut: true }
       const attached = await attach(containerId, stdin, request.timeoutMs, signal)
       leave = attached.leave
       return attached.end

@@ -1,20 +1,18 @@
 import { BlockList, isIP } from 'node:net'
+import { addressKind, parseAddress, unwrapped } from './address.ts'
 
-// Where a cloud machine hands out its own credentials: all of 169.254.0.0/16 (several clouds, more than one address each)
-// and Alibaba's 100.100.100.200. A rule for IPv4 also covers it written as IPv6 (`::ffff:…`); the other ways to wrap one
-// are listed.
-const METADATA = new BlockList()
-METADATA.addSubnet('169.254.0.0', 16, 'ipv4')
-METADATA.addSubnet('::a9fe:0', 112, 'ipv6')
-METADATA.addSubnet('64:ff9b::a9fe:0', 112, 'ipv6')
-METADATA.addSubnet('2002:a9fe::', 32, 'ipv6')
-METADATA.addAddress('100.100.100.200', 'ipv4')
-METADATA.addAddress('::6464:64c8', 'ipv6')
-METADATA.addAddress('64:ff9b::6464:64c8', 'ipv6')
-METADATA.addSubnet('2002:6464:64c8::', 48, 'ipv6')
-METADATA.addAddress('fd00:ec2::254', 'ipv6')
-METADATA.addAddress('fd00:ec2::23', 'ipv6')
 const METADATA_NAMES = new Set(['metadata', 'metadata.google.internal', 'metadata.goog'])
+
+/**
+ * Where a cloud machine hands out its own credentials: the list of `address.ts`, and all of 169.254.0.0/16, since clouds use
+ * more addresses of it than any list knows.
+ */
+function isCloudAddress(host: string): boolean {
+  const bytes = parseAddress(host)
+  if (!bytes) return false
+  const kind = addressKind(bytes)
+  return kind === 'metadata' || (kind === 'link_local' && unwrapped(bytes).length === 4)
+}
 
 const PRIVATE = new BlockList()
 for (const [net, prefix] of [
@@ -64,8 +62,7 @@ export function addressProblem(url: string, local: boolean): string | null {
     return 'Leave everything from the "?" or "#" on out of the address.'
   // The URL parser already turned 0xa9.254.43518 and the like into the usual form.
   const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '')
-  const family = isIP(host)
-  if (METADATA_NAMES.has(host) || (family && METADATA.check(host, family === 4 ? 'ipv4' : 'ipv6')))
+  if (METADATA_NAMES.has(host) || isCloudAddress(host))
     return "This address belongs to a cloud machine's own settings. Score never connects to it."
   if (!local && parsed.protocol === 'http:')
     return 'The address must start with https://. Only a server marked as local may use http://.'

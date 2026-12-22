@@ -1,13 +1,17 @@
+import fc from 'fast-check'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { redactKeys } from '../../src/redact-keys.ts'
 import {
   createDockerSandbox,
   type DockerDeps,
 } from '../../src/runtimes/score/sandbox/docker-run.ts'
 import type { SandboxRequest } from '../../src/runtimes/score/tools/sandbox.ts'
+import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
 import { MadeUpClock, MadeUpDocker, MadeUpRows, serverOn, shell } from './docker-made-up.ts'
+import { madeUpKey } from './files-helpers.ts'
 
 // One command, one container: what it answers, and that nothing runs when something is missing (13 #12).
 
@@ -49,7 +53,7 @@ test('a command runs, its output and code come back, and the container is remove
     cut: false,
   })
   const created = docker.calls.find((call) => call.args[0] === 'create')!
-  expect(created.args.slice(-3)).toEqual(['/bin/sh', '-c', '--privileged; ls'])
+  expect(created.args.slice(-2)).toEqual(['-c', '--privileged; ls'])
   expect([...rows.rows.values()]).toMatchObject([{ runId: 'run', agentId: 'builder', gone: true }])
   nothingLeft()
 })
@@ -104,7 +108,12 @@ test('at most 1 MB of each stream is kept', async () => {
 test('the time limit ends it, and what it printed until then is kept', async () => {
   docker.program = () => ({ ms: Infinity, code: 0, output: [['out', Buffer.from('begun')]] })
   const end = await run(shell('sleep 1d', { timeoutMs: 1000 }))
-  expect(end).toEqual({ kind: 'timeout', out: Buffer.from('begun'), err: Buffer.alloc(0) })
+  expect(end).toEqual({
+    kind: 'timeout',
+    out: Buffer.from('begun'),
+    err: Buffer.alloc(0),
+    cut: true,
+  })
   nothingLeft()
   // Never longer than the longest limit, whatever was asked.
   const before = clock.time
@@ -154,7 +163,7 @@ test('an ended run or a Stop before the start starts nothing', async () => {
   const ended = await run(shell('ls'), { runIsOpen: () => false })
   const aborted = await run(shell('ls', { signal: AbortSignal.abort() }))
   for (const end of [ended, aborted])
-    expect(end).toEqual({ kind: 'stopped', out: Buffer.alloc(0), err: Buffer.alloc(0) })
+    expect(end).toEqual({ kind: 'stopped', out: Buffer.alloc(0), err: Buffer.alloc(0), cut: true })
   expect(docker.started).toEqual([])
   nothingLeft()
 })
@@ -216,6 +225,46 @@ test('the tries to remove come after 1, 5 and 30 seconds, then every minute', as
   expect(at.map((time) => time - at[0]!)).toEqual([0, 1000, 6000, 36_000, 96_000, 156_000])
 })
 
+test('a container that Docker makes after Score stopped waiting is removed by its name (R3-4g)', async () => {
+  docker.latency = (verb) => (verb === 'create' ? 45_000 : 1)
+  expect(await run(shell('ls'))).toEqual({ kind: 'unavailable' })
+  expect(docker.containers.size).toBe(0)
+  await clock.pass(15_100)
+  expect(docker.containers.size).toBe(1)
+  await clock.pass(60_000)
+  nothingLeft()
+  expect(docker.started).toEqual([])
+  // One that never comes isn't looked for without end.
+  docker.mode = (verb) => (verb === 'create' ? 'error' : 'ok')
+  await run(shell('ls'))
+  await clock.pass(3_600_000)
+  const calls = docker.calls.length
+  await clock.pass(3_600_000)
+  expect(docker.calls).toHaveLength(calls)
+})
+
+test('half a key at the end of output that was ended is gone, wherever it was split', async () => {
+  const key = madeUpKey('Q7w')
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 5, max: 39 }),
+      fc.constantFrom('timeout' as const, 'stopped' as const),
+      async (size, kind) => {
+        const out = Buffer.from('word '.repeat(200) + key.slice(0, size))
+        docker.program = () => ({ ms: Infinity, code: 0, output: [['out', out]] })
+        const sandbox = make()
+        const running = sandbox.run(shell('env', { timeoutMs: 1000 }))
+        await clock.pass(500)
+        if (kind === 'stopped') await clock.until(sandbox.stop('run'))
+        const end = await clock.until(running)
+        if (end.kind !== kind) throw new Error(`It ended as ${end.kind}`)
+        expect(toolText(end.out, redactKeys, end)).not.toContain(key.slice(0, 5))
+      },
+    ),
+    { numRuns: 20 },
+  )
+})
+
 test('docker is told nothing of the server’s environment', async () => {
   vi.stubEnv('HTTPS_PROXY', 'http://user:made-up-password@proxy.example')
   vi.stubEnv('SCORE_HOME', '/work/score')
@@ -230,39 +279,47 @@ test('docker is told nothing of the server’s environment', async () => {
     expect(env).toEqual({ ...fixed, DOCKER_HOST: 'unix:///run/user/1000/docker.sock' })
 })
 
-test('.git/hooks is shown read-only when it is a real folder, never when it is a link', async () => {
+test('.git/hooks is covered when it is a real folder, never when it is a link', async () => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'score-hooks-')))
   const place = { sandbox: 'docker' as const, network: false, folder }
   const mounts = async () => {
     docker.calls.length = 0
     await run(shell('ls', { place }))
-    return docker.calls[0]!.args.filter((arg) => arg.startsWith('type=bind')).length
+    const { args } = docker.calls[0]!
+    // One folder of this computer, whatever the workspace holds.
+    expect(args.filter((arg) => arg === '--mount' || arg.startsWith('type='))).toEqual([
+      '--mount',
+      `type=bind,src=${folder},dst=/workspace`,
+    ])
+    return args.filter((arg) => arg === '/workspace/.git/hooks:ro').length
   }
   try {
-    expect(await mounts()).toBe(1)
+    expect(await mounts()).toBe(0)
     mkdirSync(join(folder, '.git'))
     symlinkSync('/etc', join(folder, '.git', 'hooks'))
-    expect(await mounts()).toBe(1)
+    expect(await mounts()).toBe(0)
     rmSync(join(folder, '.git', 'hooks'))
     mkdirSync(join(folder, '.git', 'hooks'))
-    expect(await mounts()).toBe(2)
+    expect(await mounts()).toBe(1)
     rmSync(join(folder, '.git'), { recursive: true })
     symlinkSync('/etc', join(folder, '.git'))
-    expect(await mounts()).toBe(1)
+    expect(await mounts()).toBe(0)
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
 })
 
-test('open gap: a hooks folder swapped for a link after Score looked is still given to Docker', async () => {
+test('a hooks folder swapped for a link after Score looked is never given to Docker (R3-4d)', async () => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'score-hooks-')))
   const hooks = join(folder, '.git', 'hooks')
   mkdirSync(hooks, { recursive: true })
-  let shown = ''
-  // What another program with the same workspace could do. Docker follows the link when it starts the container.
+  let shown: string[] = []
+  // What another program with the same workspace could do. Docker follows the links of a source when it starts the container.
   docker.onStart = (id) => {
-    const mount = docker.containers.get(id)!.args.findLast((arg) => arg.startsWith('type=bind'))!
-    shown = realpathSync(/src=([^,]+)/.exec(mount)![1]!)
+    const { args } = docker.containers.get(id)!
+    shown = args
+      .flatMap((arg) => /src=([^,]+)/.exec(arg)?.[1] ?? [])
+      .map((path) => realpathSync(path))
   }
   const { deps } = serverOn(docker, rows)
   const made: DockerDeps['store']['made'] = (row) => {
@@ -273,8 +330,8 @@ test('open gap: a hooks folder swapped for a link after Score looked is still gi
   try {
     const place = { sandbox: 'docker' as const, network: false, folder }
     await run(shell('ls', { place }), { store: { ...deps.store, made } })
-    // RT.R3-4d, COUNTEREXAMPLE (OPEN). When it is closed, this must read `not.toBe`.
-    expect(shown).toBe('/etc')
+    expect(realpathSync(hooks)).toBe('/etc')
+    expect(shown).toEqual([folder])
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }

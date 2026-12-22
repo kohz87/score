@@ -196,6 +196,14 @@ export class MadeUpDocker {
     }
     const container = this.containers.get(id)
     if (args[0] === 'rm') {
+      const named = [...this.containers.values()].find(
+        (c) => c.args[c.args.indexOf('--name') + 1] === id,
+      )
+      if (named) {
+        this.containers.delete(named.id)
+        named.removed.resolve()
+        return { code: 0, out: `${id}\n` }
+      }
       // As the real one: a missing container is said on the error stream, with the exit code 0.
       if (!container) return { ...this.missing(id), code: 0 }
       this.containers.delete(id)

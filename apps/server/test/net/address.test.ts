@@ -16,7 +16,13 @@ const net4 = (text: string, prefix: number, kind: AddressKind) =>
 const net6 = (groups: string, prefix: number, kind: AddressKind) =>
   range(BigInt(`0x${groups.padEnd(32, '0')}`), 1n << BigInt(128 - prefix), kind)
 
-const METADATA_4 = ['169.254.169.254', '169.254.170.2', '169.254.170.23', '100.100.100.200']
+const METADATA_4 = [
+  '169.254.169.254',
+  '169.254.170.2',
+  '169.254.170.23',
+  '100.100.100.200',
+  '168.63.129.16',
+]
 const METADATA_6 = [
   0xfd00_0ec2_0000_0000_0000_0000_0000_0254n,
   0xfd00_0ec2_0000_0000_0000_0000_0000_0023n,

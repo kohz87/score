@@ -68,8 +68,11 @@ test.each<[string, string, () => void]>([
   const files = filesIn(root)
   const refused = { state: 'error', text: FILE_WORDS.link }
   expect(await files.read(path)).toEqual(refused)
-  expect(await files.write(path, 'taken over')).toEqual(refused)
-  expect(await files.edit(path, 'canary', 'taken over')).toEqual(refused)
+  // Nothing is written in a `.git`, link or not.
+  const git = { state: 'error', text: "Score doesn't change files inside .git for an agent." }
+  const unwritten = path.startsWith('.git/') ? git : refused
+  expect(await files.write(path, 'taken over')).toEqual(unwritten)
+  expect(await files.edit(path, 'canary', 'taken over')).toEqual(unwritten)
   expect(await files.search('canary', path)).toEqual(refused)
   expect((await files.search('canary')).text).toBe('Nothing was found.')
   untouched()

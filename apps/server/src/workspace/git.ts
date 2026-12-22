@@ -43,8 +43,10 @@ export function parseGitStatus(output: string): GitStatus | null {
 }
 
 // Settings that make git run a program of the repository's choosing while it compares files or reads the index.
+// `extensions.worktreeConfig` stands for all of them: with it git reads one more file, which `--local` doesn't list.
+// A partial clone fetches a missing object by itself, with the program the repository names.
 const RISKY_CONFIG =
-  /^(?:filter\.|core\.fsmonitor$|core\.hookspath$|core\.sshcommand$|core\.askpass$|core\.editor$|core\.pager$|diff\.[^\0]*\.(?:textconv|command)$|include\.|includeif\.)/i
+  /^(?:filter\.|extensions\.(?:worktreeconfig|partialclone)$|remote\.[^\0]*\.(?:promisor|uploadpack|vcs)$|protocol\.|core\.fsmonitor$|core\.hookspath$|core\.sshcommand$|core\.askpass$|core\.editor$|core\.pager$|diff\.[^\0]*\.(?:textconv|command)$|include\.|includeif\.)/i
 
 /** Git's environment for these calls: no inherited GIT_* variables and no system or user configuration. */
 function gitEnv(): NodeJS.ProcessEnv {
@@ -57,6 +59,7 @@ function gitEnv(): NodeJS.ProcessEnv {
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_TERMINAL_PROMPT: '0',
     GIT_OPTIONAL_LOCKS: '0',
+    GIT_NO_LAZY_FETCH: '1',
     LC_ALL: 'C',
   }
 }
@@ -79,8 +82,8 @@ export function configIsRisky(listing: string): boolean {
 
 /**
  * Branch and change count when `root` (or a parent) is a git repository, else null. Never throws. A repository whose
- * local configuration defines filters, fsmonitor, a hooks path, textconv or includes is reported as unavailable
- * rather than run: comparing files would execute them under Score's user.
+ * local configuration defines filters, fsmonitor, a hooks path, textconv or includes, or names a second configuration
+ * file or a partial clone, is reported as unavailable rather than run: git would execute them under Score's user.
  */
 export async function gitStatus(root: string): Promise<GitStatus | null> {
   const config = await run(['-C', root, 'config', '--local', '--list', '-z'])

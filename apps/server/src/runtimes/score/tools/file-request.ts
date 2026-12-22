@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { isBlockedName, parseRelativePath } from '../../../workspace/policy.ts'
+import { isBlockedName, isGitName, parseRelativePath } from '../../../workspace/policy.ts'
 import type { FileAnswer, FileErrorCode, FileRequest } from './file-request-types.ts'
 
 // What is said to the program inside the sandbox (`file-script.ts`) and how its answer is read. Pure: nothing here opens a
@@ -29,6 +29,8 @@ export function relativePath(input: string): string | null {
 
 /** Whether a part of this path has a name Score's own workspace page hides too. */
 export const isBlockedPath = (path: string): boolean => path.split('/').some(isBlockedName)
+/** Whether this path leads into a `.git`: what is written there can run outside, by Score's own git or the person's. */
+export const isGitPath = (path: string): boolean => path.split('/').some(isGitName)
 
 const secret = randomBytes(32)
 /**
@@ -61,6 +63,7 @@ const CODES = {
   changed: true,
   redacted: true,
   denied: true,
+  failed: true,
 } satisfies Record<FileErrorCode, true>
 const count = z.number().int().nonnegative()
 const hash = z.string().regex(/^[0-9a-f]{64}$/)
@@ -90,14 +93,9 @@ const Head = z.union([
 ])
 
 /**
- * The answer in a program's output. `failed`: the program says itself that it did nothing (a full disk, say). Null: this is
- * no answer, so nobody knows what happened.
+ * The answer in a program's output. Null: this is no answer, so nobody knows what happened.
  */
-export function decodeAnswer(
-  out: Buffer,
-  word: string,
-  op: FileRequest['op'],
-): FileAnswer | 'failed' | null {
+export function decodeAnswer(out: Buffer, word: string, op: FileRequest['op']): FileAnswer | null {
   const start = Buffer.from(`${word} `)
   const end = out.indexOf(0x0a)
   if (end < 0 || !out.subarray(0, start.length).equals(start)) return null
@@ -112,9 +110,8 @@ export function decodeAnswer(
   const content = out.subarray(end + 1)
   if (!head.ok) {
     if (content.length > 0) return null
-    return Object.hasOwn(CODES, head.code)
-      ? { ok: false, code: head.code as FileErrorCode }
-      : 'failed'
+    const known = Object.hasOwn(CODES, head.code)
+    return { ok: false, code: known ? (head.code as FileErrorCode) : 'failed' }
   }
   if (head.op !== op) return null
   if (head.op !== 'read') return content.length === 0 ? head : null

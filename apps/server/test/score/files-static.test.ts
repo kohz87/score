@@ -10,10 +10,10 @@ import { expect, test } from 'vitest'
 const SCORE = fileURLToPath(new URL('../../src/runtimes/score/', import.meta.url))
 /** Files that may import the file system, each with its reason. */
 const ALLOWED: Record<string, string> = {
-  'sandbox/start-process.ts': 'finds the docker program and makes the empty folder of its client',
-  'sandbox/docker-probe.ts': 'its canary file outside the sandbox',
-  'sandbox/workspace-hooks.ts':
-    'looks whether the workspace has a hooks folder; opens nothing in it',
+  'sandbox/docker-probe.ts':
+    'a file in Score’s home that the test container must not see, and a folder of its own',
+  'sandbox/start-process.ts': 'finds docker, and makes the empty folder the docker client gets',
+  'sandbox/workspace-hooks.ts': 'asks whether .git/hooks is a real folder, and opens nothing',
 }
 
 function opens(rel: string, text: string): string[] {

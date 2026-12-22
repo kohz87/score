@@ -1,6 +1,6 @@
 import { isContainerId, listArgs } from './docker-args.ts'
 import { askDocker, waited, type DockerClient } from './docker-client.ts'
-import { createRemover } from './removal.ts'
+import { createRemover, retryMs } from './removal.ts'
 
 // What an earlier server left: every container with this installation's label, and every row that is still open. It runs
 // once, before any turn is admitted (RT-runtime.md 3.5).
@@ -28,8 +28,6 @@ export interface CleanUp {
 
 /** How long the server's start may wait for Docker. */
 export const FIRST_ANSWER_MS = 10_000
-const RETRY_MS = [1000, 5000, 30_000]
-const RETRY_LATER_MS = 60_000
 /** Removed at once. */
 const TOGETHER = 8
 
@@ -50,7 +48,7 @@ export async function cleanUp(deps: CleanUpDeps): Promise<CleanUp> {
   async function work(): Promise<void> {
     let found = await list()
     for (let n = 0; found === null; n += 1) {
-      if (!(await waited(deps.clock, RETRY_MS[n] ?? RETRY_LATER_MS, deps.signal))) return
+      if (!(await waited(deps.clock, retryMs(n), deps.signal))) return
       found = await list()
     }
     listed = true
