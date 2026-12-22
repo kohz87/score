@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { HttpError } from '../../src/errors.ts'
-import { notDispatched } from '../../src/hermes/port.ts'
+import { notDispatched } from '../../src/domain/engine/dispatch-marks.ts'
 import {
   agent,
   definition,

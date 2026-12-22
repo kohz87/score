@@ -70,9 +70,6 @@ export type TaskEvent = Omit<z.infer<typeof TaskEventRowSchema>, 'payload'> & {
   payload: JsonValue
 }
 export type Task = z.infer<typeof TaskSchema>
-export type TaskRun = z.infer<typeof TaskRunSchema>
-export type TaskLink = z.infer<typeof TaskLinkSchema>
-export type TaskComment = z.infer<typeof TaskCommentSchema>
 
 export function tailTaskEvents(db: DatabaseSync, input: z.input<typeof TailInputSchema>) {
   const { afterId, limit } = TailInputSchema.parse(input)

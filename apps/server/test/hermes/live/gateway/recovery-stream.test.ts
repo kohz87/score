@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { GatewayClient } from '../../../../src/hermes/live/gateway.ts'
 import { expect, test } from 'vitest'
 import { followRun } from '../../../../src/hermes/live/runs.ts'
-import { readRun, translateRunEvent } from '../../../../src/hermes/live/translate.ts'
+import { translateRunEvent } from '../../../../src/hermes/live/translate.ts'
+import { readRun } from '../../../../src/domain/engine/run-records.ts'
 import { context, env, follow, installRecoveryHooks } from './recovery-helpers.ts'
 
 installRecoveryHooks()

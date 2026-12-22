@@ -6,27 +6,15 @@ import { FakePort } from './fake/fake-port.ts'
 import { LivePort } from './live/live-port.ts'
 import type { HermesPort, HermesPortDeps } from './port.ts'
 
-export type {
-  HermesPort,
-  HermesPortDeps,
-  ObservationSink,
-  ProviderBase,
-  Scheduler,
-  StopOutcome,
-} from './port.ts'
-export type {
-  OutsideSessionFact,
-  OutsideSessionHistory,
-  OutsideSessionMessage,
-} from './outside-sessions.ts'
+export type { HermesPort, ObservationSink, Scheduler } from './port.ts'
+export type { OutsideSessionHistory } from './outside-sessions.ts'
 export {
   AgentFileConflictError,
   AgentFileNameSchema,
   EtagSchema,
   assertFileContent,
 } from './agent-files.ts'
-export { inspectProfileArchive, type ArchiveFacts } from './archive-inspect.ts'
-export { assertFeature } from './live/fingerprint.ts'
+export { inspectProfileArchive } from './archive-inspect.ts'
 export { resolveHermesHome } from './live/paths.ts'
 export { MCP_SERVER_NAME, mcpAddCommand } from './mcp-command.ts'
 export { loadBridgeBootstrap } from './bridge/bootstrap.ts'
@@ -38,7 +26,7 @@ export {
 export { RewindBroker } from './bridge/rewind-broker.ts'
 export { getBridgeStatus } from './bridge/registry.ts'
 export { sweepKanbanDenials } from './live/kanban-denials.ts'
-export { createScreenshotImporter, type ScreenshotImporter } from './bridge/screenshots.ts'
+export { createScreenshotImporter } from './bridge/screenshots.ts'
 export { pruneBridge } from './bridge/retention.ts'
 export { pruneKanbanAttempts } from './live/kanban-attempts/retention.ts'
 export { kanbanAttemptsEnabled } from './live/kanban-attempts/types.ts'
@@ -72,16 +60,12 @@ export function createHermesPort(
       })
 }
 
-export { ApprovalDeliveryError, isNotDispatched, notDispatched } from './port.ts'
 // The fake adapter and its scripted orchestration lead (PLAN 7.5a): fake mode and tests only.
 export { FakePort } from './fake/fake-port.ts'
 export { attachFakeLead } from './fake/fake-lead.ts'
 export {
   CreateRoutineSchema,
-  CreateTaskSchema,
   PatchRoutineSchema,
-  PatchTaskSchema,
-  TaskFilterSchema,
   TaskActionRequestSchema,
   matchesTask,
 } from './port.ts'
@@ -98,32 +82,14 @@ export {
   ToolIdSchema,
 } from './agent-tabs.ts'
 export {
-  HubSkillSchema,
-  MemoryItemSchema,
-  MemoryPageSchema,
-  SkillItemSchema,
-  type HubSkill,
-  type MemoryItem,
-  type MemoryPage,
-  type SkillItem,
-} from '@score/contract'
-export {
-  NEVER_PREFIX,
   drifted,
   expectedConfig,
   goAheadRule,
   isKnownPatternKey,
-  neverId,
-  neverRule,
-  patternLabel,
-  type AgentOverrides,
   type ApprovalConfig,
-  type Baseline,
 } from './approvals.ts'
 export { ALWAYS_BLOCKED_KEYS, KNOWN_PATTERN_KEYS } from './pattern-keys.ts'
-export { ProfileInventorySchema, type ProfileStepContext } from './profile-management.ts'
-// Run rows are shared with the coding-agent runtime (PLAN 7.2): same table, same summary.
-export { readRun, runDraft, runLifecycle } from './live/translate.ts'
+export { ProfileInventorySchema } from './profile-management.ts'
 // 3.15.0: updating Hermes from Settings › System.
 export type { HermesUpdates } from './live/updates.ts'
 export { createLiveHermesUpdates } from './live/updates-live.ts'

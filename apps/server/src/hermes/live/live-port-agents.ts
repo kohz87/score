@@ -21,7 +21,7 @@ import { FIRST_STATUS_WAIT_MS } from './live-port-types.ts'
 import { ProfileNameSchema, resolveHermesHome } from './paths.ts'
 import { agentSummary } from './profiles.ts'
 import { readAgentTodos } from './todos.ts'
-import { RunRowSchema } from './translate.ts'
+import { RunRowSchema } from '../../domain/engine/run-records.ts'
 import type { LivePortRuntime } from './live-port-runtime.ts'
 
 const hermesAgentIds = (agents: readonly { id: string }[]): string[] =>

@@ -1,7 +1,7 @@
 import type { SubagentSetup } from '@score/contract'
 import { z } from 'zod'
 import { AgentPreviewSchema, type AgentCreateInput, type ProfileStepName } from '@score/contract'
-import type { Baseline } from './approvals.ts'
+import type { Baseline } from '../domain/engine/approval-rules.ts'
 
 export const ProfileInventorySchema = z.object({
   exists: z.boolean(),

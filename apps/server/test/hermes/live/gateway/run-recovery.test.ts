@@ -5,7 +5,7 @@ import { insertRoom, messageFromRow, storeMessage } from '../../../../src/domain
 import { messageTurnId } from '../../../../src/domain/routing.ts'
 import { recoverRunOutput } from '../../../../src/hermes/live/recover.ts'
 import { followRun } from '../../../../src/hermes/live/runs.ts'
-import { readRun } from '../../../../src/hermes/live/translate.ts'
+import { readRun } from '../../../../src/domain/engine/run-records.ts'
 import { createFixtureHome } from '../../../fixtures/hermes/sqlite-fixture.ts'
 import { setup } from './helpers.ts'
 

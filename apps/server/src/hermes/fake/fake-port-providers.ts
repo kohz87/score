@@ -21,7 +21,8 @@ import type {
 import { HttpError } from '../../errors.ts'
 import { filterModels } from '../model-options.ts'
 import { messagingFields, messagingWrites } from '../messaging-fields.ts'
-import type { HermesPort, ProviderBase } from '../port.ts'
+import type { ProviderBase } from '../../domain/engine/provider-base.ts'
+import type { HermesPort } from '../port.ts'
 import { createFakeConfigService } from './fake-config.ts'
 import { FakePortState } from './fake-port-state.ts'
 

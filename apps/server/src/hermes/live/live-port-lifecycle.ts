@@ -11,7 +11,7 @@ import { RunIntents } from './intents.ts'
 import { StateSchema } from './live-port-types.ts'
 import { resolveHermesHome } from './paths.ts'
 import { LiveTasks } from './tasks.ts'
-import { RunRowSchema } from './translate.ts'
+import { RunRowSchema } from '../../domain/engine/run-records.ts'
 import type { LivePortRuntime } from './live-port-runtime.ts'
 
 export const lifecycleMethods = {

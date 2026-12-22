@@ -1,4 +1,4 @@
-import type { StopOutcome } from '../../hermes/index.ts'
+import type { StopOutcome } from '../../domain/engine/stop-outcome.ts'
 import { HttpError } from '../../errors.ts'
 import { CodingRuntimeAdmission } from './service-admission.ts'
 import { stopCauseOf, type StopReason } from './process.ts'

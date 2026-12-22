@@ -4,7 +4,7 @@ import { createIngest } from '../../../../src/hub/ingest.ts'
 import { GatewayClient } from '../../../../src/hermes/live/gateway.ts'
 import { RunIntents } from '../../../../src/hermes/live/intents.ts'
 import { expect, test } from 'vitest'
-import { readRun } from '../../../../src/hermes/live/translate.ts'
+import { readRun } from '../../../../src/domain/engine/run-records.ts'
 import { context, env, follow, installRecoveryHooks } from './recovery-helpers.ts'
 
 installRecoveryHooks()

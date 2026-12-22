@@ -17,6 +17,8 @@ import {
   type TaskSummary,
 } from '@score/contract'
 import { z } from 'zod'
+import type { ProviderBase } from '../domain/engine/provider-base.ts'
+import type { StopOutcome } from '../domain/engine/stop-outcome.ts'
 import type {
   AgentDetail,
   ConfigApplyRequest,
@@ -34,7 +36,6 @@ import type {
   ModelOption,
   ModelRef,
   PluginItem,
-  ProviderItem,
   ProviderKeyRequest,
   SignIn,
   ToolServerRequest,
@@ -160,8 +161,6 @@ export function matchesTask(task: TaskSummary, filter: TaskFilter): boolean {
 export type CompatibilityEvaluation = SystemStatus['compatibility'] & {
   matchedHermes?: { version: string; codeSha: string }
 }
-
-export type ProviderBase = Omit<ProviderItem, 'usedBy'>
 
 export interface HermesPort extends ProfileManagementPort, SubagentSetupPort {
   readonly mode: 'live' | 'fake'
@@ -462,19 +461,3 @@ export type BotTakeResult =
   | { ok: false; code: 'unavailable' | 'busy' | 'not_running' | 'failed'; message: string }
 
 export type ImageReader = (mediaId: string) => { contentType: string; bytes: Uint8Array } | null
-
-export class ApprovalDeliveryError extends Error {
-  constructor(
-    readonly code: string,
-    readonly maybeApplied: boolean,
-    readonly retryable: boolean,
-  ) {
-    super('Approval delivery failed')
-    this.name = 'ApprovalDeliveryError'
-  }
-}
-
-export { isNotDispatched, notDispatched } from './dispatch-marks.ts'
-
-/** What a Stop request found: delivered to a live run, nothing to stop, or not proven ended yet. */
-export type StopOutcome = 'stopped' | 'not_running' | 'unconfirmed'

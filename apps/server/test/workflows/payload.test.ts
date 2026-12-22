@@ -109,7 +109,7 @@ test('without complete-reply facts a run record that may have been cut gives no 
   const runId = runIdOf(h, id, 'a')!
   // A terminal write that bypasses the live follower's fact recording (the run record is cut at 8 KiB).
   const { completeRunMessage } = await import('../../src/domain/message-runs.ts')
-  const { runDraft } = await import('../../src/hermes/live/translate.ts')
+  const { runDraft } = await import('../../src/domain/engine/run-records.ts')
   const output = `${'q'.repeat(8191 - 80)}${block('passed')}`.slice(0, 8192)
   await h.ingest.submit({
     source: 'test',

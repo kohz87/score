@@ -4,7 +4,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import { ApprovalDeliveryError, type HermesPort } from '../hermes/index.ts'
+import { type HermesPort } from '../hermes/index.ts'
+import { ApprovalDeliveryError } from './engine/approval-delivery-error.ts'
 import type { Ingest, DomainEventDraft } from '../hub/ingest.ts'
 import {
   actionable,

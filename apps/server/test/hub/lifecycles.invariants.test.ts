@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from 'vitest'
 import { ScoreDb } from '../../src/db/index.ts'
 import { guardedUpsert, type Lifecycle } from '../../src/hub/index.ts'
-import { runLifecycle } from '../../src/hermes/live/translate-runs.ts'
+import { runLifecycle } from '../../src/domain/engine/run-records.ts'
 import { lifecycle as toolLifecycle } from '../../src/hermes/bridge/translate-schemas.ts'
 
 // Every lifecycle used by a guarded upsert, with its complete state list (finite domain: every pair is checked).

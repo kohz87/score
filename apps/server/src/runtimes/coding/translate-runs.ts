@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Observation } from '../../hub/ingest.ts'
 import { guardedUpsert } from '../../hub/projections.ts'
-import { readRun, runDraft, runLifecycle } from '../../hermes/index.ts'
+import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import type { RunTranslation } from './translate-types.ts'
 
 export function setRun(

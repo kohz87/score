@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { expireApprovals } from '../../src/domain/approvals.ts'
 import { readDelivery } from '../../src/domain/approval-store.ts'
-import { ApprovalDeliveryError } from '../../src/hermes/index.ts'
+import { ApprovalDeliveryError } from '../../src/domain/engine/approval-delivery-error.ts'
 import {
   advance,
   cookie,

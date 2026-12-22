@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { readRun, runSummary, translateRunEvent } from '../../../../src/hermes/live/translate.ts'
+import { translateRunEvent } from '../../../../src/hermes/live/translate.ts'
+import { readRun, runSummary } from '../../../../src/domain/engine/run-records.ts'
 import { fixture } from './fake-gateway.ts'
 import { admitted, env, installTranslateHooks } from './translate-helpers.ts'
 

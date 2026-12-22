@@ -12,7 +12,7 @@ import {
 } from './gateway.ts'
 import { attachRunMessage, isCancelledTurn } from '../../domain/message-runs.ts'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
-import { runDraft } from './translate.ts'
+import { runDraft } from '../../domain/engine/run-records.ts'
 import { assertThawed } from './freeze.ts'
 import { HttpError } from '../../errors.ts'
 import type { ImageReader } from '../port.ts'

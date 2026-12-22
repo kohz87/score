@@ -26,19 +26,21 @@ import { HttpError } from '../errors.ts'
 import {
   KNOWN_PATTERN_KEYS,
   ALWAYS_BLOCKED_KEYS,
-  NEVER_PREFIX,
   drifted,
   expectedConfig,
   goAheadRule,
   isKnownPatternKey,
+  type ApprovalConfig,
+  type HermesPort,
+} from '../hermes/index.ts'
+import {
+  NEVER_PREFIX,
   neverId,
   neverRule,
   patternLabel,
   type AgentOverrides,
-  type ApprovalConfig,
   type Baseline,
-  type HermesPort,
-} from '../hermes/index.ts'
+} from '../domain/engine/approval-rules.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
 

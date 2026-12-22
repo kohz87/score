@@ -6,9 +6,6 @@ import { GatewayClient, HermesHttpError } from './gateway.ts'
 import { resumableSse, SseHttpError, type SseBackoff } from './sse-client.ts'
 import { sessionFor } from '../../domain/job-sessions.ts'
 import {
-  readRun,
-  runDraft,
-  runLifecycle,
   runLostObservation,
   runRecoveredObservation,
   runStatusObservation,
@@ -17,6 +14,7 @@ import {
   type RunContext,
   type RunMetrics,
 } from './translate.ts'
+import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 
 export interface FollowOptions {
   db: ScoreDb

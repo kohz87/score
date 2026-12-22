@@ -7,26 +7,8 @@
 //
 // This path is the public facade; the implementation is split by responsibility in the sibling modules below.
 
-export {
-  CONTROL_IDLE_MS,
-  MAX_SIDE,
-  type BotControl,
-  type BotScreenFrame,
-  type BotScreenOptions,
-  type BotScreenState,
-  type BotScreenStatus,
-} from './bot-screen-types.ts'
-export {
-  CLIENT_INIT_SHARED,
-  CLIENT_VERSION,
-  RfbSession,
-  SECURITY_NONE,
-  framebufferUpdateRequest,
-  keyEvent,
-  pointerEvent,
-  setEncodings,
-  setPixelFormat,
-} from './bot-screen-protocol.ts'
+export { CONTROL_IDLE_MS, type BotControl } from './bot-screen-types.ts'
+export { keyEvent, pointerEvent } from './bot-screen-protocol.ts'
 export { encodePng } from './bot-screen-png.ts'
-export { type LeaseView, leaseHolder, readLease } from './bot-screen-lease.ts'
+export { leaseHolder, readLease } from './bot-screen-lease.ts'
 export { BotScreens } from './bot-screen-screens.ts'

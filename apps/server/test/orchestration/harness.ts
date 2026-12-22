@@ -146,7 +146,7 @@ export async function harness(
 }
 
 import { completeRunMessage } from '../../src/domain/message-runs.ts'
-import { runDraft } from '../../src/hermes/live/translate.ts'
+import { runDraft } from '../../src/domain/engine/run-records.ts'
 import { recordRunResult } from '../../src/domain/workflows/verdict.ts'
 
 /** Simulates Hermes ending a run with the given terminal status (the fake adapter only completes or cancels). */

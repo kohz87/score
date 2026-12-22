@@ -777,6 +777,13 @@ likely to be the entry point for a change.
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
 - `apps/server/src/domain/` — room, task, approval, report, profile and other domain rules.
 - `apps/server/src/domain/exchanges/` — exchange requests, budgets, results and workbench state.
+- `apps/server/src/domain/engine/` — what every engine uses; it never reaches `hermes/` (checked by `scripts/engine-boundary.mjs`).
+- `apps/server/src/domain/engine/run-records.ts` — run rows, lifecycle, `readRun`, `runSummary` and the `run.updated` draft.
+- `apps/server/src/domain/engine/approval-rules.ts` — the Baseline and agent-override shapes, Never rules and pattern labels.
+- `apps/server/src/domain/engine/approval-delivery-error.ts` — how a delivery of a decision failed.
+- `apps/server/src/domain/engine/stop-outcome.ts` — what a Stop request found.
+- `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
+- `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, lead commands, human decisions, journal, fences and checks.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, helper and vote machinery, state transitions, journal, fences and checks.
 - `apps/server/src/domain/triggers/` — webhook triggers, signatures, queue and report-back.
@@ -1068,7 +1075,6 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/index.ts` — the only server entry into Hermes code.
 - `apps/server/src/hermes/port.ts` — Hermes adapter interface.
 - `apps/server/src/hermes/live/routine-outputs.ts` — a repeating job's saved results, read-only (no links followed), the answer only.
-- `apps/server/src/hermes/dispatch-marks.ts` — marks a refusal raised before anything reached Hermes (`notDispatched`).
 - `apps/server/src/hermes/live/live-port.ts` — live Hermes adapter: state, construction and the method install (methods in the files below).
 - `apps/server/src/hermes/live/live-port-types.ts` — live adapter options, state schema and constants.
 - `apps/server/src/hermes/live/live-port-runtime.ts` — the live adapter's shared runtime type and its method installer.
@@ -1124,7 +1130,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/live/translate.ts` — Hermes run event translation facade and re-exports.
 - `apps/server/src/hermes/live/translate-types.ts` — run context, metrics and thinking-size types and constants.
 - `apps/server/src/hermes/live/translate-payloads.ts` — zod schemas for Hermes run event and approval payloads.
-- `apps/server/src/hermes/live/translate-runs.ts` — run rows, lifecycle, summaries and guarded updates.
+- `apps/server/src/hermes/live/translate-runs.ts` — `updateRun`: the guarded run update of the Hermes translators.
 - `apps/server/src/hermes/live/translate-events.ts` — run SSE event translation into Score observations.
 - `apps/server/src/hermes/live/translate-observations.ts` — polled status, approval, lost and recovered run observations.
 - `apps/server/src/hermes/live/profile-management.ts` — public live profile-management facade and re-exports.
@@ -1429,6 +1435,7 @@ likely to be the entry point for a change.
 - `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc; on 12+ cores the server tests get 6 workers and web 3), serial otherwise. Tested by `check.test.mjs`.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
+- `scripts/engine-boundary.mjs` — `runtimes/` imports from `hermes/` only what its shrinking allowlist names, and `domain/engine/` never reaches `hermes/`; run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.

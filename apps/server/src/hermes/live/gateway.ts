@@ -4,7 +4,6 @@ export { redactRunFrame, redactRunPayload } from './gateway-redaction.ts'
 export {
   GatewayRunSchema,
   type GatewayRun,
-  RunStatusSchema,
   SCORE_RENDERING_NOTE,
   StartRunSchema,
   type StartRun,

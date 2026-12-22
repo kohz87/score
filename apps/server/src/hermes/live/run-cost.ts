@@ -6,7 +6,7 @@ import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
 import type { ObservationSink } from '../port.ts'
 import { hermesPaths, resolveHermesHome } from './paths.ts'
 import { closeReadOnly, HermesDbMissing, HermesSchemaDrift, openReadOnly } from './sqlite.ts'
-import { readRun, runDraft } from './translate-runs.ts'
+import { readRun, runDraft } from '../../domain/engine/run-records.ts'
 
 // A Hermes run's dollars (decision 173, check 2). Hermes' run events carry none, so a job's budget saw "unknown" for every
 // Hermes run. They are on its session rows: each row holds its own calls, and a subagent or a compression continuation is a

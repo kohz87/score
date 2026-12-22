@@ -44,7 +44,6 @@ export const SessionSchema = z.object({
 export type Message = Omit<z.infer<typeof MessageRowSchema>, 'tool_calls'> & {
   tool_calls: JsonValue
 }
-export type Session = z.infer<typeof SessionSchema>
 
 export function tailMessages(db: DatabaseSync, input: z.input<typeof TailInputSchema>) {
   const { afterId, limit } = TailInputSchema.parse(input)

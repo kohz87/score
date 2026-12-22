@@ -5,7 +5,8 @@ import { expect, test } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
 import { createHermesPort } from '../../src/hermes/index.ts'
 import { LivePort, type LivePortOptions } from '../../src/hermes/live/live-port.ts'
-import { readRun, translateRunEvent } from '../../src/hermes/live/translate.ts'
+import { translateRunEvent } from '../../src/hermes/live/translate.ts'
+import { readRun } from '../../src/domain/engine/run-records.ts'
 import { createLivePort, installLivePortHooks, type LivePortEnv } from './live-port-helpers.ts'
 
 let env: LivePortEnv

@@ -1,6 +1,6 @@
 import { type DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../../errors.ts'
-import { isNotDispatched } from '../../hermes/index.ts'
+import { isNotDispatched } from '../engine/dispatch-marks.ts'
 import { touch, type Ctx } from './ctx.ts'
 import { readWorkerPolicy } from './coding-policy.ts'
 import { admissionDenial } from './admission.ts'

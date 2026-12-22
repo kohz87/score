@@ -1,7 +1,7 @@
 [
   {
     "path": "apps/server/src/hermes/port.ts",
-    "lines": 493,
+    "lines": 463,
     "reason": "the Hermes adapter interface (D2.1): a declarative list of the port's method signatures (decision 172)"
   },
   {
