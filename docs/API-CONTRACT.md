@@ -1248,7 +1248,7 @@ Deletion clears the agent's pause. Import still refuses a retired name.
   ```ts
   type AgentDetail = AgentSummary & {
     tagline: string /* "Builds what X plans. Working on …" */
-    personality: { excerpt: string; source: 'SOUL.md' }
+    personality: { excerpt: string; source: 'SOUL.md' | 'profile' } /* 'profile': a Score agent's Persona (§23) */
     reportsTo: AgentId | null
     worksIn: string | null
     rulesFile: 'AGENTS.md' | null
@@ -1501,6 +1501,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendUsd: number | null
       spendEstimated?: boolean /* 7.2: includes a coding agent's API-price equivalent */
       spendExcluded?: AgentId[] /* 7.2: coding agents whose CLI gave no cost; left out, never counted as 0 */
+      spendUnknownRuns?: number /* RT.R2: runs that may have cost something nobody could say; not in spendUsd */
       cacheHitRate: number | null /* 5.29: over the agents that report cache tokens */
     }
     byDay: {
@@ -1523,6 +1524,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       firstPassRate: number | null /* null = n/a, reviews */
       spendUsd: number | null
       spendBasis?: CostKind /* 7.2: coding agents only (absent = Hermes, reported) */
+      spendUnknownRuns?: number /* RT.R2 */
       runtime?: Runtime /* 7.2 */
       cacheHitRate: number | null /* 5.29 */
     }
@@ -2261,7 +2263,7 @@ version_untested | level_unverified | reach_unverifiable | changed | paused | fr
   **Coding workers (7.7b):** the body also carries `codingPolicies: { [agentId]: policyId }` (the id the person saw for each
   coding worker among `allowedAgents`; a different current id → `409 policy_changed`, a missing one → `400 bad_request`),
   `acknowledgeCodingReach?: { policyIds }` (required, covering every worker whose `reachBeyondWorkspace` is true, else
-  `409 reach_not_acknowledged`; stored in the run history), `acceptUnknownCost?: ('hermes'|'claude-code'|'codex')[]` and
+  `409 reach_not_acknowledged`; stored in the run history), `acceptUnknownCost?: ('hermes'|'claude-code'|'codex'|'score')[]` and
   `codingSteps?` (1–100, default 10: how many coding launches the run may **release**; counted from the coding journal, not
   from the database). A coding worker on a host without units → `422 coding_workers_need_units`.
   **Quota guard (8.6):** `quotaFloorPercent?` (0–50) overrides every coding agent's own floor for this run; omitted = each agent's own.
@@ -3240,3 +3242,74 @@ agent's profile) or to a recipe (a schedule Score runs). A schedule is a 5-field
   without one runs on the agent's own (never the chat's `/model`).
 - Recipes move from Settings to Tasks: `/b/tasks/recipes` and `/b/tasks/recipes/:workflowId`; `/b/settings/recipes…` addresses
   forward there.
+
+## 23. Score agents and model providers (RT.R2; schemas in `packages/contract/src/model-providers.ts`, `agent-profiles.ts` and `prices.ts`; design docs/design/RT-runtime.md 5, 6, 9 and 12.2)
+
+A Score agent runs on Score's own runtime: its engine is `score`, and its models come from the person's own model providers. In
+RT.R2 it answers in Direct chats only. The routes below are added by the tasks of RT.R2; until then they answer `404`.
+`/api/settings/providers/*` (§10) stays Hermes's.
+
+**Model providers and keys**
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/model-providers` | | | `{ items: ModelProvider[] }` |
+| `POST /api/model-providers` | paired browser, Idempotency-Key | `CreateModelProviderRequest` `{ id, kind, label, baseUrl, local, pricing }` | `201` `ModelProvider`. A key is never part of it |
+| `PATCH /api/model-providers/:id` | paired browser, Idempotency-Key; the security password for a new `baseUrl` | `PatchModelProviderRequest` (any of `label, baseUrl, local, pricing`, and `password`) | `ModelProvider` |
+| `DELETE /api/model-providers/:id` | paired browser, Idempotency-Key | | `204`; `409 provider_in_use` with the agents in `details` while a profile names it. Its id can't be used again |
+| `GET /api/model-providers/key-readers` | | | `{ items: KeyReader[] }`: every agent that could read a stored key now. `503 agents_unknown` when Score can't list the agents, never an empty list |
+| `PUT /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` `{ key, password, acceptReaders }` | `ModelProvider` |
+| `DELETE /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `{ password }` | `ModelProvider` |
+| `GET /api/model-providers/:id/models` | | | `{ items: ProviderModel[] }` (at most 2000), asked of the provider; `502 provider_error` with a sentence |
+| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[] }`; `404` for no such provider |
+| `PUT /api/model-providers/:id/prices` | paired browser, Idempotency-Key | `PersonPriceRequest` | `204`; `404` for no such provider |
+
+- `ModelProvider` `{ id, kind, label, baseUrl, local, pricing, key, keyProblem, inUseBy }`. `id`: lower-case words joined by `-`, at
+  most 32 characters, never ending in `-origin`. `kind`: `openai-compatible`, `anthropic`, `openai` or `google`. `pricing`: `list`
+  (the price list), `person` (prices the person entered), `free` (only for `local`) or `none` (cost not known).
+- **No answer ever holds a key.** `key` is `{ source: 'stored' | 'environment', last4 }` or null. `keyProblem` says why a key that
+  exists is not used, and is null while `key` is set: `unreadable` (add it again), `env_no_origin` or `env_other_origin` (the
+  environment key doesn't name this provider's address). Every answer of these routes is `Cache-Control: no-store`, and the
+  receipts of the key routes use the HMAC (`secretBody`).
+- A key has 16 to 512 characters. `acceptReaders` must name exactly the readers of that moment, else `409 readers_changed` with the
+  new list in `details`, and nothing is stored. `KeyReader` is `{ agentId, name, engine }`.
+- A key goes only to the address it was given for: a `baseUrl` with another origin deletes the stored key in the same write. If the
+  address changes while a key is being saved: `409 conflict`. While the key comes from the environment, address and key can't be
+  changed here: `409 key_from_environment`.
+- `422 bad_address` for an address Score doesn't call. Without a security password service: `501 unsupported`.
+- `ProviderModel` `{ model, label, contextTokens: number | null }`. `ModelChoice` `{ providerId, model }`.
+
+**Score agents and their profiles**
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
+| `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id |
+| `GET /api/agents/:id/profile` | | | `AgentProfile` |
+| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks`; `effort: null` is the model's own) | `AgentProfile` |
+| `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
+
+- `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace }`. `sandbox`,
+  `network` and `workspace` are read-only in RT.R2: a request that names one is refused. At most 3 `fallbacks`.
+- The profile routes are for Score agents. For another engine's agent: `409 unsupported`.
+- `422 provider_missing` for a provider that doesn't exist or was removed. A provider without a key is allowed.
+- A text may have 262,144 bytes of UTF-8 (`413 too_large` above); from 32,768 the screen warns. A save names the revision it was
+  written on (0: never saved); an older one is `409 conflict` with the current text and revision in `details`, and changes nothing.
+- A text never changes a setting.
+
+**Prices** (USD per million tokens)
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/settings/prices` | | | `PriceStatus` |
+| `PUT /api/settings/prices` | paired browser, Idempotency-Key | `{ updateDaily }` | `PriceStatus` |
+| `POST /api/settings/prices/check` | paired browser, Idempotency-Key | | `PriceStatus`, also when the check failed (`lastProblem`); `409 unsupported` in fake mode |
+
+- `PriceStatus` `{ updateDaily, source, fetchedAt, stale, held, lastProblem }`: `fetchedAt` is null until a list is held, `stale`
+  after 7 days without one, `held` counts the prices kept at their old value because the new one was odd.
+- `PersonPriceRequest` `{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }`, each 0 to 100,000. A cache price may be null:
+  not known, so a call that uses it has no known cost. The `GET` gives the newest price a person entered for each model, by model
+  name, also while the provider's `pricing` isn't `person`; empty when there is none.
+- Unknown cost is never a number: a run's `costUsd` is null with `costKind: 'unknown'`, and Reports counts it in
+  `spendUnknownRuns`. A cost source may be `score` wherever unknown cost is accepted (§14, §15).
+- `ENGINE_CAPABILITIES[engine].ownProviders` is true for `score` only: its models are listed here, not by `/api/models`.

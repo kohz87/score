@@ -29,7 +29,13 @@ import {
   serverLocator,
   type Recorder,
 } from '../runtimes/engines-off-helpers.ts'
-import { recordingPort, storeAgent, storedRuntimes, storeRun } from './engines-helpers.ts'
+import {
+  recordingPort,
+  storeAgent,
+  storedRuntimes,
+  storeProfile,
+  storeRun,
+} from './engines-helpers.ts'
 
 // RT.R1b: whatever engine an older database holds, Score opens, lists, explains, settles and removes it, and never runs one
 // it no longer offers. The values come from the migrations' own CHECKs, so a new one is covered the day it is allowed.
@@ -236,3 +242,21 @@ test('on a real server engineFor refuses exactly the agents engineOf has no engi
   }
   expect(engines.engineFor('lead').engine).toBe('hermes')
 })
+
+test.each([false, true])(
+  'an id with a profile can’t become a Hermes agent (removed: %s)',
+  async (removed) => {
+    const create = { id: 'fresh', name: 'Again', role: 'Builds', model: 'm', style }
+    const preview = () => request('POST', '/api/agents/preview', { kind: 'create', ...create })
+    const allowed = await preview()
+    expect(allowed.statusCode, allowed.body).toBe(200)
+    // The profile is made between the preview and the start: checked again where the row is written.
+    storeProfile(db, 'fresh', 'score', removed)
+    const start = { ...create, previewHash: allowed.json().hash }
+    for (const response of [await preview(), await request('POST', '/api/agents', start)]) {
+      expect(response.statusCode, response.body).toBe(409)
+      expect(response.json().error.message).toBe('An agent with this ID already exists.')
+    }
+    expect(db.sqlite.prepare('SELECT 1 FROM profile_operations').get()).toBeUndefined()
+  },
+)

@@ -1,6 +1,7 @@
 // Run rows, their lifecycle and summaries: one table and one shape for every engine (RT.R1a).
 import { isHermesRuntime } from '../../engines/engine-of.ts'
 import {
+  CostKindSchema,
   ProfileNameSchema,
   RunSummarySchema,
   RuntimeSchema,
@@ -35,7 +36,7 @@ export const RunRowSchema = z.object({
   last_seq: z.int().nonnegative().nullable(),
   // PLAN 7.2: coding-agent runs share this table; every other run is a Hermes run.
   runtime: RuntimeSchema.default('hermes'),
-  cost_kind: z.enum(['estimated', 'unknown']).nullable().default(null),
+  cost_kind: CostKindSchema.nullable().default(null),
   tools_used: z.string().transform((value) => z.array(z.string()).parse(JSON.parse(value))),
   output: z.string().nullable(),
   error: z.string().nullable(),

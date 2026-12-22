@@ -13,6 +13,7 @@ import { deriveTaskEvents } from './domain/tasks.ts'
 import { kanbanAttemptsEnabled, seedFakeAttempts } from './hermes/index.ts'
 import { createIngest, type Ingest } from './hub/ingest.ts'
 import { resolveInstallation, type InstallationResult } from './installation.ts'
+import { assertHomeResolved, assertV2Home, writeV2Marker } from './installation-v2-home.ts'
 import {
   canonicalPath,
   homeProvenance,
@@ -57,6 +58,7 @@ export function initializeScoreState(
   }
   const homeLock = acquireHomeLock(config.home)
   onHomeLock(homeLock)
+  const homeKind = assertV2Home(config.home, process.env)
   if (config.mode !== 'fake') {
     const moved = journalRootProblem(config.home, resolveJournalDir(config))
     if (moved) throw new Error(moved)
@@ -86,9 +88,15 @@ export function initializeScoreState(
         installationBlock = `The execution journal could not be moved into this installation's folder: ${migrated.reason}`
     }
   }
+  assertHomeResolved(homeKind, installation)
   const database = openDatabase(join(config.home, 'score.db'))
   onDatabase(database)
+  const marked = installation.ok ? installation.id : null
+  // A new home is marked before its first migration, so a start that was cut off in the middle can go on. An accepted one
+  // after them: until 0114 is applied it is still a home of Score 3.
+  if (homeKind === 'new' && marked !== null) writeV2Marker(config.home, marked)
   migrate(database, fileURLToPath(new URL('../migrations/', import.meta.url)))
+  if (homeKind === 'accepted' && marked !== null) writeV2Marker(config.home, marked)
   restoreRoomHolds(database.sqlite, Date.now())
   ensureMessageFts(database.sqlite)
   // Test-only: attempts for e2e against the fake adapter (it has no Kanban board to project from).

@@ -26,6 +26,7 @@ const costSourceName: Record<CostSource, string> = {
   hermes: 'Hermes agents',
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  score: 'Score agents',
 }
 
 export { CodingWorkers, PreflightList }

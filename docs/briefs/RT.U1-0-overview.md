@@ -112,7 +112,7 @@ Screenshot baselines are re-recorded by the lead only, after the protected-card 
 | `agent-page/*`, `BoldAgent.tsx`, `BoldRecipeText.tsx`, `routes/team/*`, `room/TeamDialogs.tsx` | E1, then 7 |
 
 `docs/CODEMAP.md` and the two v2 ledgers are appended to by every task; the lead merges one branch at a time. A rail item is added
-by the task that adds its page. Inside a brief, part A (new files, Haiku) runs before part B (edits, Sonnet, Opus advisor), and part B
+by the task that adds its page. Inside a brief, part A (new files) comes before part B (edits); since 22 December one Opus 5.6 agent does both, and part B
 writes the new e2e specs, because they need the finished markup. Wording is mixed (Recipe and Workflow) between tasks 3 and 7. The
 lead runs tests, e2e and the prototype comparison, then the one review for the batch.
 

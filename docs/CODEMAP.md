@@ -848,6 +848,7 @@ likely to be the entry point for a change.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
 - `apps/server/src/domain/` — room, task, approval, report, profile and other domain rules.
+- `apps/server/src/domain/model-provider-ref.ts` — `providerRef`: what the rest of Score may know of a model provider, never its key.
 - `apps/server/src/domain/exchanges/` — exchange requests, budgets, results and workbench state.
 - `apps/server/src/domain/engine/` — what every engine uses; it never reaches `hermes/` (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/domain/engine/run-records.ts` — run rows, lifecycle, `readRun`, `runSummary` and the `run.updated` draft.
@@ -857,7 +858,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
-- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides.
+- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf` and `isIdTaken`.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
@@ -908,7 +909,7 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
-- `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
+- `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -923,7 +924,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
 - `apps/server/src/start-server-options.ts` — startup options and the removed insecure-flag message.
-- `apps/server/src/start-server-state.ts` — home and journal validation, installation resolution, database migration and event ingest startup.
+- `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app and route registration.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
 - `apps/server/src/workspace/workspace-access.ts` — root containment checks and safe directory handles.
@@ -957,6 +958,7 @@ likely to be the entry point for a change.
 - `apps/server/src/installation-resolve.ts` — registry recovery, path claims and installation resolution.
 - `apps/server/src/installation-journal.ts` — journal checksums, copied-history inheritance and legacy scope closure.
 - `apps/server/src/installation-confirm.ts` — confirmed moves and confirmed copies.
+- `apps/server/src/installation-v2-home.ts` — whether Score 4 may use a home: `homeKind`, the read-only look and the `v2-home` marker (RT-runtime.md 11.1).
 - `apps/server/src/installation-restore.ts` — restore-marker and restored-home registry lookups.
 - `apps/server/test/terminal-helpers.ts` — shared TLS app setup, pairing, ticket, WebSocket, cleanup and process-exit harness for the terminal tests.
 - `apps/server/test/knowledge/audit3-bb-helpers.ts` — shared cleanup, scratch-directory, read and restart helpers for the feature-split audit3-bb rename and recovery suites.
@@ -1353,6 +1355,10 @@ likely to be the entry point for a change.
 
 - `apps/server/test/orchestration/coding-journal-helpers.ts` — shared coding-journal database, clock and launch fixtures for the split journal suites.
 - `apps/server/test/orchestration/coding-workers-helpers.ts` — shared worker harness lifecycle, scripted step and release-state probes for the split coding-worker suites.
+- `apps/server/test/score3-home-helpers.ts` — the migrations of Score 3 and a home's database as it leaves it.
+- `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
+- `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
+- `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration copy and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
@@ -1424,6 +1430,9 @@ likely to be the entry point for a change.
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.
 - `packages/contract/src/run-kinds.ts` — the known runtimes, the offered engines and a run's cost kind.
 - `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
+- `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
+- `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
+- `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
@@ -1479,6 +1488,8 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-themes.test.ts` — theme manifests, saves, protected labels and look settings schema tests.
 - `packages/contract/test/schemas-cases-exchanges.ts` — jobs, exchanges, triggers and queues cases.
 - `packages/contract/test/schemas-exchanges.test.ts` — jobs, exchanges, triggers and queues schema tests.
+- `packages/contract/test/schemas-cases-score-agents.ts` — model provider, Score agent profile and price cases.
+- `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
 
 ## hermes-plugin/score_bridge
 

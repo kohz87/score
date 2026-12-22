@@ -336,6 +336,23 @@ next start fences admission and marks execution history untrusted. A restore don
 hand, a filesystem rollback) on the same host and boot **cannot be detected**: Hermes runs Score started after the backup
 was made are then unknown to Score and may still be running. This is the wording Settings › Backup repeats.
 
+### Score 4 and a folder of Score 3 (RT.R2-1)
+
+Score 4 (branch `v2`) needs a `SCORE_HOME` of its own. It refuses a folder that Score 3 used, before it writes anything there:
+"This folder belongs to Score 3. Version 2 needs a folder of its own: set SCORE_HOME to a new one." A start, `look reset` and
+`installation reset-history` all check this.
+
+It can say so about a folder it made itself: when its very first start there was cut off while the installation registry
+(`<journal dir>/installations.json`) was damaged. Nothing was stored in that folder yet, so the simplest way out is another
+new folder. To keep this one, repair the registry first (next section), then start once with the folder's full path:
+
+```bash
+SCORE_HOME=/full/path/of/that/folder SCORE_V2_ACCEPT_HOME=/full/path/of/that/folder scripts/score start
+```
+
+`SCORE_V2_ACCEPT_HOME` counts only when it names this same folder, and is not needed again after that start. **Never set it to a
+folder Score 3 still uses:** its database is upgraded, and Score 3 can't open it again.
+
 ### Installation identity and the journal folders (PLAN 7.7a)
 
 Each Score home has an **installation id** kept outside the home, in `<journal dir>/installations.json` (with a
@@ -420,6 +437,7 @@ Then start a profile's screen with `hermes -p <profile> computer-use screen star
 installed and started for `gem38` on 2026-11-05.
 
 ## Changelog of this file
+- 2026-12-22: Score 4 refuses a folder of Score 3; `SCORE_V2_ACCEPT_HOME` (RT.R2-1).
 - 2026-11-05: an agent's Bot Desktop: the packages and how to start a profile's screen.
 - 2026-10-12: no production switch for the process-group engine; the pass is saved before any unit launch (decision 70).
 - 2026-10-12: supervised services are the only engine once an installation has passed the check; a later failure pauses coding (decision 69).

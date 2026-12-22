@@ -17,8 +17,8 @@ export const LimitsDecisionSchema = z
     /** 7.7b: accept (or stop accepting) unknown cost for single sources. */
     acceptUnknownCost: z
       .object({
-        add: z.array(CostSourceSchema).max(3).optional(),
-        remove: z.array(CostSourceSchema).max(3).optional(),
+        add: z.array(CostSourceSchema).max(4).optional(),
+        remove: z.array(CostSourceSchema).max(4).optional(),
       })
       .strict()
       .optional(),

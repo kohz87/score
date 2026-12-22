@@ -62,7 +62,7 @@ interface EngineRegistry {
   engineOfRun(runId: string): AgentEngine // stop, decisions, answers: the engine stored on the run
 }
 ```
-1. **`engineOf` is the only place that decides an agent's engine.** In R1b it reads `coding_agents`: `codex` means Codex, any other runtime there means no engine, and an id without a row is Hermes. A removed row stops deciding when a Hermes agent took its id before R1b (3.x allowed that): such an agent keeps working. No new agent can take a used id. R2 puts `agent_profiles` in front: a row there that isn't removed decides alone.
+1. **`engineOf` is the only place that decides an agent's engine.** In R1b it reads `coding_agents`: `codex` means Codex, any other runtime there means no engine, and an id without a row is Hermes. A removed row stops deciding when a Hermes agent took its id before R1b (3.x allowed that): such an agent keeps working. No new agent can take a used id. R2 puts `agent_profiles` in front: a row there that isn't removed decides alone. A removed one keeps its engine as a removed coding row does, after the coding row, so nothing of it is asked of a Hermes profile of the same name; it gives way to a Hermes agent that holds the id since.
 2. `engineOfRun`: `runs.runtime`; without a run row, the agent's engine, as today. A rewind and a compaction are about the agent's session, over several runs, so they follow the agent. A `claude-code` or `antigravity` run goes to the coding runtime, which only stops and settles it.
 3. An id exists once. Creating an agent refuses an id found in `agent_profiles`, `coding_agents` (removed rows too) or the Hermes list. An imported agent keeps its Hermes id on purpose; the registry lists it once, from its engine.
 4. **One guard stays in front of the Hermes port**, as the Proxy is today. It refuses every call that names an id whose engine isn't Hermes, takes such ids out of lists (reports, outside sessions), and checks the `assignee` and `reviewer` in task bodies. An imported agent has a Hermes profile of the same name, so without this guard a call for the Score agent would change that profile.
@@ -112,6 +112,7 @@ Capabilities depend only on the engine: one constant table in `packages/contract
 | `screen` | yes | R6 | no |
 | `quota` | no | no | yes |
 | `apiCost` | yes | yes | no (tokens only) |
+| `ownProviders` | no | yes | no |
 
 **One rule for screens:** a whole section the engine lacks stays in place with one plain line; a single control it lacks is not drawn. Nothing is drawn enabled and then refused. The server still refuses with 409 `unsupported`, naming the engine.
 
@@ -498,7 +499,7 @@ Today the base is `~/score-workspaces`, fixed in `http/coding-agents.ts:63`; onl
 **A task of its own (RT.M), after R6 and before R7**, while Hermes is still there. It is not part of R7.
 
 ### 11.1 Rules that decide the method
-- **v2 never upgrades a home that isn't its own (built in R2, before 0114 can run).** From R2 on, starting v2 on the folder of 3.x would upgrade its database, and 3.x would then refuse it (`db/migrate.ts:70-73`). That can happen by accident: `scripts/score` takes its folder from the installed service, else `~/.score` (`scripts/score:9-23`). So `initializeScoreState` checks before `migrate` (`start-server-state.ts:89-91`): if 0114 isn't applied yet, the home must be new (no applied migration) or hold the file `v2-home` with its own installation id. Only v2 writes that file: when it creates a home, and in v2's `confirm-copy`. A `copiedFrom` entry is not enough, because a 3.x home that was once made with `confirm-copy` has one too. A 3.x home can't have the file, so no 3.x home passes. Otherwise v2 stops with a plain message, before it changes the database. The present test home of v2 needs a switch once: `SCORE_V2_ACCEPT_HOME=<full path>`, which counts only if the path is this home. `service install` skips that name.
+- **v2 never upgrades a home that isn't its own (built in R2, before 0114 can run).** From R2 on, starting v2 on the folder of 3.x would upgrade its database, and 3.x would then refuse it (`db/migrate.ts:70-73`). That can happen by accident: `scripts/score` takes its folder from the installed service, else `~/.score` (`scripts/score:9-23`). So `initializeScoreState` judges the home before it writes anything there but its lock, from a read-only look at `score.db`: if 0114 isn't applied yet, the home must be new (no applied migration) or hold the file `v2-home` with its own installation id. Only a start of v2 writes that file: in a new home before its first migration, so that a start that was cut off can go on, and in an accepted home after its last one. `confirm-copy` doesn't write it: a copy of a v2 home brings 0114 along, and a confirmed copy of a 3.x home is still a 3.x home. A `copiedFrom` entry is not enough, because a 3.x home that was once made with `confirm-copy` has one too. Otherwise v2 stops with a plain message. While the installation is unresolved nothing is marked, and only a new home or one with 0114 starts. The present test home of v2 needs a switch once: `SCORE_V2_ACCEPT_HOME=<full path>`, which counts only if the path is this home. `service install` skips that name.
 - **Never in place.** The untouched old home is the way back.
 - **3.x migrations must be a prefix of v2's.** v2 checks name and checksum of each applied one (`db/migrate.ts:75-77`). If 3.x ever ships its own `0114`, v2 refuses the copy. So a 3.x migration means moving v2's numbers up and rebuilding v2's test data first.
 - **The copy needs an identity of its own.** Unit names and the coding socket come from the installation id (`runtimes/coding/unit-names.ts:9-10`, `runtimes/coding/coding-socket-server.ts:50-51`). Two servers with one id would take each other's work for their own:
@@ -519,7 +520,7 @@ Today the base is `~/score-workspaces`, fixed in `http/coding-agents.ts:63`; onl
 2. Stop 3.x and, with the owner's OK, the Hermes gateway, whose plugin writes into Score's folder. Keep copies of the unit file and `score.env`, then remove the service with 3.x's own `scripts/score service uninstall`.
 3. Copy the whole home to a **new** folder, `sealing.key` included, or no stored secret opens. Compare checksums. Copy the knowledge vault to a dated backup.
 4. `score installation confirm-copy` for the new folder, with the 3.x journal root.
-5. Run v2's migrations on the copy, offline.
+5. Run v2's migrations on the copy, offline. From then on it has 0114, so v2 starts on it without `v2-home` or the switch.
 6. `score installation reset-history` for the new folder: unfinished work is retired and the hold is lifted (`history-reset.ts:142-190`).
 7. Convert (11.3), in one transaction.
 8. Verify: the same counts of rooms, messages, jobs, runs and approvals as the source, and the same hash over the message text of every job that was finished in the source. Step 6 changes unfinished ones, so those are listed instead.
@@ -550,7 +551,7 @@ The script refuses unless the installation has a `copiedFrom` entry, so it can't
 
 ## 12. Migrations and contract
 ### 12.1 SQL
-**(unverified: this SQL has been read against the existing migrations, not run.)** Each building task runs it on a database with 0001–0113 and test rows; for 0118 it also compares columns, indexes and rows before and after.
+0114 to 0117 were run in RT.R2-1 on a database with 0001–0113 and test rows, unchanged (`apps/server/test/score-runtime-migrations.test.ts`). **0118 is (unverified)**: its task runs it the same way; for 0118 it also compares columns, indexes and rows before and after.
 
 `0114_model_prices.sql`, USD per million tokens. The current price is found as 6.2 says:
 ```sql
@@ -587,11 +588,11 @@ CREATE TABLE model_providers (
 ) STRICT;
 ```
 
-`0116_agent_profiles.sql`. A row that isn't removed decides the agent's engine. No rows are copied: Codex agents stay in `coding_agents`:
+`0116_agent_profiles.sql`. A row that isn't removed decides the agent's engine. No rows are copied: Codex agents stay in `coding_agents`. `hermes` is not allowed yet: R2 never writes it, and a removed row with it would look like an id Hermes holds, so it would still take work. The task that lets an agent move to Hermes first tells those two apart, then adds the value by rebuilding the table:
 ```sql
 CREATE TABLE agent_profiles (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '',
-  engine TEXT NOT NULL CHECK (engine IN ('hermes', 'score', 'codex')), -- codex: the details are in coding_agents
+  engine TEXT NOT NULL CHECK (engine IN ('score', 'codex')), -- codex: the details are in coding_agents; hermes: not yet
   provider_id TEXT REFERENCES model_providers(id), model TEXT, effort TEXT,
   fallbacks TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(fallbacks) AND json_array_length(fallbacks) <= 3),
   sandbox TEXT NOT NULL DEFAULT 'docker' CHECK (sandbox IN ('docker', 'local')),
@@ -634,13 +635,16 @@ CREATE TABLE model_calls (
   purpose TEXT NOT NULL CHECK (purpose IN ('turn', 'compact')),
   provider_id TEXT NOT NULL, model TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('started', 'ok', 'rejected', 'failed', 'cancelled')), error_code TEXT,
-  input_tokens INTEGER, cached_tokens INTEGER, cache_write_tokens INTEGER, output_tokens INTEGER, reasoning_tokens INTEGER,
+  input_tokens INTEGER CHECK (input_tokens >= 0), cached_tokens INTEGER CHECK (cached_tokens >= 0),
+  cache_write_tokens INTEGER CHECK (cache_write_tokens >= 0), output_tokens INTEGER CHECK (output_tokens >= 0),
+  reasoning_tokens INTEGER CHECK (reasoning_tokens >= 0),
   cost_usd REAL CHECK (cost_usd >= 0), price_version INTEGER REFERENCES price_versions(id),
   cost_kind TEXT NOT NULL DEFAULT 'unknown' CHECK (cost_kind IN ('reported', 'estimated', 'unknown')),
   started_at TEXT NOT NULL, ended_at TEXT,
   PRIMARY KEY (run_id, n), CHECK ((cost_kind = 'unknown') = (cost_usd IS NULL)),
   CHECK (outcome = 'ok' OR cost_kind = 'unknown'), -- so a failed call is never $0
-  CHECK (outcome = 'ok' OR (input_tokens IS NULL AND output_tokens IS NULL)),
+  CHECK (outcome = 'ok' OR (input_tokens IS NULL AND cached_tokens IS NULL AND cache_write_tokens IS NULL
+    AND output_tokens IS NULL AND reasoning_tokens IS NULL)),
   CHECK (price_version IS NULL OR (input_tokens IS NOT NULL AND output_tokens IS NOT NULL)), -- a price needs known tokens
   CHECK (cost_kind != 'estimated' OR price_version IS NOT NULL OR cost_usd = 0)
 ) STRICT, WITHOUT ROWID;
@@ -700,7 +704,7 @@ CREATE UNIQUE INDEX score_grants_live ON score_grants(agent_id, session_id, gran
 ```
 
 ### 12.2 Contract additions
-`docs/API-CONTRACT.md` changes first, in the task that builds each part.
+`docs/API-CONTRACT.md` changes first, in the task that builds each part. Since RT.R2-1 its section 23 and `packages/contract` are the text that counts for R2; they add to the shapes below (`keyProblem`, `inUseBy`, `spendUnknownRuns`, a nullable `fetchedAt`, the requests of the briefs).
 ```ts
 export const RuntimeSchema = z.enum(['hermes', 'claude-code', 'codex', 'antigravity', 'opencode', 'score']) // known
 export const EngineSchema = z.enum(['hermes', 'score', 'codex']) // offered
@@ -708,6 +712,7 @@ export const OfferedCodingRuntimeSchema = z.enum(['codex'])
 export interface EngineCapabilities {
   rooms: boolean; lead: boolean; worker: boolean; approvals: boolean; compact: boolean; memory: boolean; skills: boolean
   subagents: boolean; tasks: boolean; schedules: boolean; screen: boolean; quota: boolean; apiCost: boolean
+  ownProviders: boolean // models come from /api/model-providers
   rewind: 'yes' | 'fresh' | 'no'
 }
 export declare const ENGINE_CAPABILITIES: Record<z.infer<typeof EngineSchema>, EngineCapabilities> // a constant (2.5), never sent
@@ -775,7 +780,7 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 | 25 | The copy from Hermes never writes to Hermes | Types: it gets a read-only part of the port | R7 |
 | 26 | No id whose engine isn't Hermes reaches the Hermes port, as an argument, in a list or in a task body | Property test over every port method with random agents of each engine | R1b |
 | 27 | An agent has exactly one engine, and only `engineOf` decides it | Types: one function; static check on comparisons and lookups | R1b |
-| 28 | v2 never migrates a home that is neither new, nor a confirmed copy, nor accepted by its path | Exhaustive test over the kinds of home; the old file's hash is unchanged | R2 |
+| 28 | v2 never migrates a home that is neither new, nor marked by v2, nor accepted by its path | Exhaustive test over the kinds of home; the old file's hash is unchanged | R2 |
 | 29 | Every model call has a stored row before it is sent | Property test: cut before, during and after each call; the fake provider compares | R2 |
 | 30 | A reply that was cut off, or had an error part, is never stored as complete, and none of its tools run | Property test: cut every recorded stream at every event, for every adapter | R2 |
 | 31 | Removing keys changes nothing else: text without a key stays byte for byte, and the write tool never adds `[redacted]` | Property test over source files and random text | R2, R3 |

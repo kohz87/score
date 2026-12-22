@@ -130,7 +130,7 @@ export type OwnershipState = z.infer<typeof OwnershipStateSchema>
 export const PolicyIdSchema = z.string().regex(/^[0-9a-f]{64}$/)
 
 /** Where a cost comes from. An unknown cost is tracked, and accepted, per source (7.7b §8). */
-export const CostSourceSchema = z.enum(['hermes', 'claude-code', 'codex'])
+export const CostSourceSchema = z.enum(['hermes', 'claude-code', 'codex', 'score'])
 export type CostSource = z.infer<typeof CostSourceSchema>
 
 /** Whether a coding agent can take a step now. `changed` is for a started run whose agent no longer matches its policy. */
@@ -329,7 +329,7 @@ export const OrchestrationCreateSchema = z
     /** 7.7b: required for every worker whose reach goes beyond its workspace. */
     acknowledgeCodingReach: CodingReachAcknowledgementSchema.optional(),
     /** 7.7b: sources whose unknown cost the person accepts from the start. */
-    acceptUnknownCost: z.array(CostSourceSchema).max(3).optional(),
+    acceptUnknownCost: z.array(CostSourceSchema).max(4).optional(),
     /** 7.7b: how many coding launches the run may release. */
     codingSteps: z.int().min(1).max(ORCH_LIMITS.maxCodingSteps).optional(),
     /** 8.6: the quota floor for every coding agent of this run; omitted = each agent's own floor. */

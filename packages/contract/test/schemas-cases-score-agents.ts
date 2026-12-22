@@ -1,0 +1,96 @@
+// RT.R2: model providers, profiles of Score agents, prices (contract section 23). Every key and password here is made up.
+const provider = {
+  id: 'local-models',
+  kind: 'openai-compatible',
+  label: 'Local models',
+  baseUrl: 'http://127.0.0.1:9000/v1',
+  local: true,
+  pricing: 'free',
+}
+const shown = {
+  ...provider,
+  key: { source: 'stored', last4: 'wxyz' },
+  keyProblem: null,
+  inUseBy: ['builder'],
+}
+const choice = { providerId: 'local-models', model: 'example/large' }
+const reader = { agentId: 'lead', name: 'Lead', engine: 'hermes' }
+const model = { model: 'example/large', label: 'Example large', contextTokens: 128_000 }
+const text = { text: 'Careful builder.', revision: 1 }
+const style = { color: '#19C39A', shape: 'hexagon' }
+const putKey = { key: 'k'.repeat(16), password: 'example', acceptReaders: ['lead'] }
+const create = {
+  id: 'builder',
+  name: 'Builder',
+  role: 'Builds',
+  style,
+  model: choice,
+  effort: 'high',
+}
+const price = {
+  model: 'example/large',
+  inputUsd: 0,
+  outputUsd: 100_000,
+  cacheReadUsd: null,
+  cacheWriteUsd: 1.25,
+}
+
+export const scoreAgentCases = [
+  ['ModelProviderIdSchema', 'local-models', 'local-origin'],
+  ['ModelProviderKindSchema', 'google', 'xai'],
+  ['ModelPricingSchema', 'person', 'unknown'],
+  ['ModelKeyProblemSchema', 'env_no_origin', 'missing'],
+  ['ModelProviderSchema', shown, { ...shown, key: { source: 'stored', last4: 'vwxyz' } }],
+  ['ModelProvidersResponseSchema', { items: [shown] }, { items: [provider] }],
+  ['CreateModelProviderRequestSchema', provider, { ...provider, key: 'k'.repeat(16) }],
+  ['PatchModelProviderRequestSchema', { label: 'Mine' }, { password: 'example' }],
+  ['KeyReaderSchema', reader, { ...reader, engine: 'claude-code' }],
+  ['KeyReadersResponseSchema', { items: [reader] }, { items: ['lead'] }],
+  ['PutModelKeyRequestSchema', putKey, { ...putKey, key: 'k'.repeat(15) }],
+  ['DeleteModelKeyRequestSchema', { password: 'example' }, {}],
+  ['ModelNameSchema', 'm'.repeat(200), 'm'.repeat(201)],
+  ['ProviderModelSchema', model, { ...model, contextTokens: 0 }],
+  [
+    'ProviderModelsResponseSchema',
+    { items: [{ ...model, contextTokens: null }] },
+    { items: Array.from({ length: 2001 }, () => model) },
+  ],
+  ['ModelChoiceSchema', choice, { ...choice, key: 'k'.repeat(16) }],
+  ['ProfileSectionSchema', 'instructions', 'soul'],
+  ['ProfileTextSchema', { text: '', revision: 0 }, { text: '', revision: -1 }],
+  [
+    'AgentProfileSchema',
+    {
+      id: 'builder',
+      name: 'Builder',
+      role: '',
+      persona: text,
+      instructions: { text: '', revision: 0 },
+      model: choice,
+      effort: null,
+      fallbacks: [choice, choice, choice],
+      sandbox: 'docker',
+      network: false,
+      workspace: null,
+    },
+    { id: 'builder', name: 'Builder' },
+  ],
+  ['ScoreAgentCreateSchema', create, { ...create, sandbox: 'local' }],
+  ['PatchAgentProfileRequestSchema', { effort: null }, {}],
+  ['PutProfileTextRequestSchema', { text: '', baseRevision: 0 }, { text: '' }],
+  [
+    'PriceStatusSchema',
+    {
+      updateDaily: true,
+      source: 'models.dev',
+      fetchedAt: null,
+      stale: true,
+      held: 0,
+      lastProblem: null,
+    },
+    { updateDaily: true, source: 'models.dev', stale: false, held: 0, lastProblem: null },
+  ],
+  ['PutPriceSettingsSchema', { updateDaily: false }, { updateDaily: false, source: 'person' }],
+  ['PersonPriceRequestSchema', price, { ...price, outputUsd: 100_001 }],
+  ['PersonPricesResponseSchema', { items: [price] }, { items: [{ ...price, model: undefined }] }],
+] as const

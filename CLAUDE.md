@@ -3,24 +3,16 @@
 # Claude-specific notes
 
 ## Ground rules (owner, 2026-11-07; who codes and reviews revised 2026-12-08, decision 188)
-1. **Code is written by Claude models in the task's worktree** (owner, 2026-12-08: "there's no more deepseek for this score
-   anymore", the same split as the owner's other project). DeepSeek, through NanoGPT or OpenRouter, is retired.
-   | Work | Done by | Advisor |
-   |---|---|---|
-   | Writing new files | Haiku | — |
-   | Editing existing files (fixes, extensions, splits) | Sonnet | Opus |
-   | Review (rule 2) | Opus | Fable |
-
-   Headless, brief on stdin, in the background (tasks outlast a shell timeout):
-   `claude -p --model claude-haiku-5-5 --allowedTools "Read" "Grep" "Glob" "Edit" "Write" "Bash" < brief.md` for new files;
-   `claude -p --model claude-sonnet-5-5 --advisor claude-opus-5-5 --allowedTools "Read" "Grep" "Glob" "Edit" "Write" "Bash" < brief.md`
-   for edits. A task that mostly edits goes to Sonnet even if it adds a file. Fix rounds go to Sonnet with the brief and the
-   findings. The lead still writes the core itself: contract changes, the Hermes boundary, security, migrations, release
-   gates, and fixes found in review that are a few lines.
-2. **Reviews are Opus with a Fable advisor, once, after the fixes** (decision 188, replacing the Codex review of decision 177).
+1. **Every agent is Claude Opus 5.6, without an advisor** (owner, 2026-12-22: "moving forward, all agents should be using
+   opus 5.6 and no more advisors"; decision 195, replacing the split of decision 188). One agent takes a whole brief, new
+   files and edits together. Headless, brief on stdin, in the background (tasks outlast a shell timeout):
+   `claude -p --model claude-opus-5-6 --allowedTools "Read" "Grep" "Glob" "Edit" "Write" "Bash" < brief.md`.
+   Fix rounds go to a new Opus 5.6 agent with the brief and the findings. The lead still writes the core itself: contract
+   changes, the Hermes boundary, security, migrations, release gates, and fixes found in review that are a few lines.
+2. **Reviews are a separate Opus 5.6 agent in a fresh session, once, after the fixes.** Never the agent that wrote the code.
    No review before fixes, and no review of each task or fix round: a batch gets one review when its fix work is done.
    Read-only, findings only, in the task's worktree:
-   `claude -p --model claude-opus-5-5 --advisor claude-fable-5-2 --allowedTools "Read" "Grep" "Glob" "Bash(git diff:*)" "Bash(git show:*)" "Bash(git log:*)" < review-prompt.md`.
+   `claude -p --model claude-opus-5-6 --allowedTools "Read" "Grep" "Glob" "Bash(git diff:*)" "Bash(git show:*)" "Bash(git log:*)" < review-prompt.md`.
    The reviewer checks the whole change against the brief, AGENTS.md, the contract and the design. The lead verifies each
    finding before it becomes fix work and logs rejected ones with the reason.
 3. **Machine load is measured for the whole system, and 80% is a safety ceiling** (the owner's other projects share
@@ -72,7 +64,7 @@ numbers; merge one at a time.
 3. **Check** (yours): `git -C <worktree> diff main`, the static proofs of rule 6, then the full or targeted check
    (rule 7), against the brief, AGENTS.md, the contract, design PNG/HTML and licensing.
 4. **Fix rounds**: small, well-understood fixes (a few lines, clear cause) you make yourself and test. Real rework goes
-   back to Sonnet with the brief and the feedback. If round 2 still fails, take it over or re-scope the task.
+   to a new Opus 5.6 agent with the brief and the feedback. If round 2 still fails, take it over or re-scope the task.
 5. **Review** (rule 2), then fix its real findings and re-run the tests they touch.
 6. **Land**: commit in the worktree with a message naming the plan id, merge to `main` with `--no-ff`, remove the
    worktree. Record the result, review notes and every rejected finding (with the reason) in `docs/TASKLOG.md`.
@@ -85,7 +77,7 @@ what the lead can do itself (review fixes, small tasks), record the stop in `doc
 resume the stopped tasks in their worktrees when it is back.
 
 ## Phase gates
-Before merging a phase: an Opus review with a Fable advisor (rule 2's command) against `main`, in a fresh session so it
+Before merging a phase: an Opus 5.6 review (rule 2's command) against `main`, in a fresh session so it
 doesn't review with the coders' context, then ask the owner to run the Gemini whole-repo review. Fix real findings and
 log rejected ones.
 
