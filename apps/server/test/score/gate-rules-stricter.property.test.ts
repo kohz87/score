@@ -1,12 +1,8 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { CommandCheck } from '../../src/domain/engine/command-check/types.ts'
-import {
-  ALWAYS_ASK,
-  decide,
-  grantKey,
-  type GateFacts,
-} from '../../src/runtimes/score/tools/gate-rules.ts'
+import { decide, grantKey, type GateFacts } from '../../src/runtimes/score/tools/gate-rules.ts'
+import { ALWAYS_ASK, UNREADABLE } from '../../src/runtimes/score/tools/grant-scope.ts'
 import type { CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
 
 const KEYS = ['recursive delete', 'SQL DROP', ALWAYS_ASK[0]!, ALWAYS_ASK[2]!]
@@ -32,6 +28,7 @@ const command: fc.Arbitrary<CommandCheck | null> = fc.oneof(
   fc.constant<CommandCheck>({ kind: 'clear', parts: [] }),
   fc.constant<CommandCheck>({ kind: 'blocked', key: 'fork bomb' }),
   { weight: 4, arbitrary: match },
+  fc.constant<CommandCheck>({ kind: 'match', keys: [UNREADABLE], parts: [], partial: true }),
 )
 const scene = fc
   .record({

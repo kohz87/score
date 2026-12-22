@@ -1,9 +1,19 @@
-import { carriedBy, DATA_WORDS, gitOptions, RESERVED, WRAPPERS } from './carriers.ts'
+import {
+  carriedBy,
+  DATA_WORDS,
+  findCommands,
+  gitOptions,
+  RESERVED,
+  takesNext,
+  WRAPPERS,
+} from './carriers.ts'
 import { normalise } from './normalise.ts'
-import { Reader, type Findings } from './reader.ts'
+import { MAX_LEVELS, Reader, type Findings } from './reader.ts'
 import { isWord, programOf, shown, TooDeep, type Command, type Word } from './words.ts'
 
 const MAX_COMMANDS = 200
+/** `sudo env nice …`: more of them than this in one command is no command people write. */
+const MAX_WRAPPERS = 5
 
 /** The commands of one place (the text itself, a `$(…)`, the text of `bash -c`), each with its name at the start of a line. */
 export interface Context {
@@ -11,6 +21,8 @@ export interface Context {
   plain: string
   /** The same, without what is quoted. */
   bare: string
+  /** Like `plain`, with nothing between a pipe and the program after it. Empty: `plain` has nothing there either. */
+  direct: string
 }
 
 export interface Split {
@@ -21,7 +33,7 @@ export interface Split {
   text: string
   /** A person has to look: Score can't tell what this runs. */
   tooComplex: boolean
-  /** The reading stopped or went wrong, so `contexts` may miss something. */
+  /** The reading stopped or went wrong, so `parts` and `contexts` may miss something. */
   broken: boolean
 }
 
@@ -41,12 +53,16 @@ class Splitter implements Findings {
   }
 
   found(commands: Command[], level: number): void {
-    const context: Context = { plain: '', bare: '' }
+    const context: Context = { plain: '', bare: '', direct: '' }
     this.contexts.push(context)
-    for (const command of commands) this.command(command, context, level)
+    let wrapped = false
+    for (const command of commands) if (this.command(command, context, level)) wrapped = true
+    if (!wrapped) context.direct = ''
   }
 
-  private command({ items, raw, end }: Command, context: Context, level: number): void {
+  /** Whether something may stand between a pipe and this program. */
+  private command(command: Command, context: Context, level: number): boolean {
+    const { items, raw, end } = command
     if (raw) {
       this.parts.add(raw)
       this.count += 1
@@ -56,7 +72,8 @@ class Splitter implements Findings {
       (item, at): item is Word => isWord(item) && !(at > 0 && isOperatorWithTarget(items[at - 1]!)),
     )
     // The words before `)` in a `case` are patterns.
-    const name = end === ')' ? -1 : this.nameAt(words, level)
+    const wrappers: number[] = []
+    const name = end === ')' ? -1 : this.nameAt(words, level, wrappers, command.compared === true)
     const program = name < 0 ? null : programOf(words[name]!.value)
     const named = program?.name ?? null
     const args = name < 0 ? [] : words.slice(name + 1)
@@ -75,33 +92,64 @@ class Splitter implements Findings {
       if (carried.unreadable) this.tooComplex = true
       for (const text of carried.commands) this.read(text, level + 1)
     }
+    if (named === 'find')
+      for (const [from, to] of findCommands(args.map((word) => word.value)))
+        this.inner(args.slice(from, to), level + 1)
+    const inner = new Set(wrappers.map((at) => words[at]!))
     let own: string[] = []
     const bare: string[] = []
     for (const item of items) {
       if (!isWord(item)) {
-        own.push(item.op)
-        bare.push(item.op)
+        // `>|` only says that a file may be overwritten.
+        const op = item.op === '>|' ? '>' : item.op
+        own.push(op)
+        bare.push(op)
       } else if (name >= 0 && item === words[name]) {
         context.plain += `${own.join(' ')}\n`
         own = [program!.name + program!.rest]
-        bare.push(`\n${program!.name}${program!.rest}`)
+        // `$(echo '> a')` as a name: its text is no part of this command.
+        bare.push(
+          item.hides && program!.rest ? shown(item, true) : `\n${program!.name}${program!.rest}`,
+        )
       } else if (!skipped.has(item)) {
-        own.push(shown(item, false))
+        // A wrapper starts a line too: in `xargs sudo -S` nothing else would find the `sudo`.
+        const { name: wrapper, rest } = programOf(item.value)
+        own.push(inner.has(item) ? `\n${wrapper}${rest}` : shown(item, false))
         bare.push(shown(item, true))
       }
     }
     const text = own.filter(Boolean).join(' ')
     if (named !== null && text !== raw) this.parts.add(normalise(text))
+    // A rule may name the wrapper: `/usr/bin/sudo ls` is `sudo ls`.
+    for (const at of wrappers) {
+      const rest = words.slice(at + 1).map((word) => shown(word, false))
+      this.parts.add(normalise([programOf(words[at]!.value).name, ...rest].join(' ')))
+    }
     // After `(` no line starts, so that `:(){` stays readable; the next name begins its own line anyway.
     const stop = end === '(' || end === ')' ? end : `${end}\n`
     context.plain += `${text} ${stop}`
+    // A bracket, `|&`, a wrapper or a variable before the shell would hide `| sh`.
+    context.direct += `${text} ${end === '(' ? '' : end === '|&' ? '|\n' : stop}`
     // The whole text holds these already, but where it is inside quotes its lines are gone from it.
     if (level > 0) for (const text of heredocs) context.plain += `${text}\n`
     context.bare += `${bare.join(' ')} ${stop}`
+    return name > 0 || end === '(' || end === '|&'
   }
 
-  /** The place of the word that names the program. -1: there is none. */
-  private nameAt(words: readonly Word[], level: number): number {
+  /** A command whose words were read already. */
+  private inner(words: Word[], level: number): void {
+    if (level > MAX_LEVELS) throw new TooDeep()
+    const raw = words.map((word) => word.raw).join(' ')
+    if (raw) this.found([{ items: words, raw, end: '' }], level)
+  }
+
+  /** The place of the word that names the program, and into `wrappers` those of the wrappers before it. -1: there is none. */
+  private nameAt(
+    words: readonly Word[],
+    level: number,
+    wrappers: number[],
+    compared: boolean,
+  ): number {
     let wrapper: string | null = null
     let ahead = 0
     let options = true
@@ -122,9 +170,12 @@ class Splitter implements Findings {
         const { values, runsNothing } = WRAPPERS.get(wrapper)!
         const equals = value.indexOf('=')
         const option = equals < 0 ? value : value.slice(0, equals)
-        if (wrapper === 'env' && (option === '--split-string' || value.startsWith('-S'))) {
+        const bundle = /^-[i0v]*S/.exec(value)?.[0].length
+        if (wrapper === 'env' && (option === '--split-string' || bundle !== undefined)) {
           const first =
-            equals >= 0 && option === '--split-string' ? value.slice(equals + 1) : value.slice(2)
+            equals >= 0 && option === '--split-string'
+              ? value.slice(equals + 1)
+              : value.slice(bundle)
           const rest = words.slice(at + 1).map((next) => next.value)
           this.read(
             (option === '--split-string' && equals < 0 ? rest : [first, ...rest]).join(' '),
@@ -134,24 +185,42 @@ class Splitter implements Findings {
         }
         if (runsNothing?.has(option) || (wrapper === 'command' && /^-[a-z]*v/i.test(option)))
           return -1
-        if (equals < 0 && values?.has(option)) at += 1
+        if (wrapper === 'flock' && ahead === 0 && /^(?:-c|--command)$/.test(option)) {
+          // The text for a shell, as in `sh -c`.
+          this.tooComplex = true
+          this.read(equals < 0 ? (words[at + 1]?.value ?? '') : value.slice(equals + 1), level + 1)
+          return -1
+        }
+        if (equals < 0 && takesNext(values, option)) at += 1
         continue
       }
       if (ahead > 0) {
         ahead -= 1
         continue
       }
+      if (wrapper === 'watch') {
+        // It joins its words and hands them to a shell.
+        const text = words.slice(at).map((next) => next.value)
+        this.read(text.join(' '), level + 1)
+        return -1
+      }
       if (ASSIGNMENT.test(word.raw)) continue
       const { name } = programOf(value)
       if (WRAPPERS.has(name)) {
         wrapper = name
+        wrappers.push(at)
+        if (wrappers.length > MAX_WRAPPERS) throw new TooDeep()
         ahead = WRAPPERS.get(name)!.words ?? 0
         options = true
         continue
       }
-      if (word.unsure && !(word.raw === '[' || word.raw === '[[')) this.tooComplex = true
+      if (word.unsure && !compared && !(word.raw === '[' || word.raw === '[['))
+        this.tooComplex = true
       return at
     }
+    // `… | xargs env`: the program itself comes from what is read.
+    const names = wrappers.map((at) => programOf(words[at]!.value).name)
+    if (names.includes('xargs') && names.at(-1) !== 'xargs') this.tooComplex = true
     return -1
   }
 }

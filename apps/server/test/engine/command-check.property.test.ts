@@ -20,6 +20,9 @@ const hasHeredoc = (command: string): boolean => command.includes('<<')
 /** A heredoc's last line must stand alone, so what closes the wrap goes on the next one. `$((` would be arithmetic. */
 const closed = (command: string): string => (hasHeredoc(command) ? `${command}\n` : command)
 
+/** A wrapper takes a program, no bracket, keyword or function. */
+const startsPlain = (command: string): boolean => /^(?!if |for )[a-z][\w.-]* /.test(command)
+
 const WRAPS: Record<string, (command: string) => string> = {
   'after another command': (command) => `true && ${command}`,
   'in $(…)': (command) => `echo $( ${closed(command)})`,
@@ -27,6 +30,14 @@ const WRAPS: Record<string, (command: string) => string> = {
   'in sh -c': (command) => `sh -c '${command.replaceAll("'", "'\\''")}'`,
   // More spaces would change what a heredoc's text or a continuation line says.
   'more spaces': (command) => (/<<|\\\n/.test(command) ? command : command.replaceAll(' ', '   ')),
+  // Forms the reader once took for data, or whose program it didn't look for.
+  'after [[ as a word': (command) => `echo [[; ${closed(command)}; echo ]]`,
+  'in ((…))': (command) => `((${closed(command)}))`,
+  'in !(…)': (command) => `!( ${closed(command)})`,
+  'after xargs': (command) => (startsPlain(command) ? `ls | xargs ${command}` : command),
+  'after busybox': (command) => (startsPlain(command) ? `busybox ${command}` : command),
+  'after flock': (command) => (startsPlain(command) ? `flock -w 5 a.lock ${command}` : command),
+  'in watch': (command) => `watch -n 5 '${command.replaceAll("'", "'\\''")}'`,
   'a continuation line': (command) =>
     hasHeredoc(command) ? command : command.replace(' ', ' \\\n'),
 }

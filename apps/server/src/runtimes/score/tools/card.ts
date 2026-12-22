@@ -1,3 +1,5 @@
+import type { CommandCheck } from '../../../domain/engine/command-check/types.ts'
+import { coversOneCommand, UNREADABLE } from './grant-scope.ts'
 import { hostKeyOf } from './host-key.ts'
 import { CARD_MAX_BYTES } from './limits.ts'
 import type { CheckedCall, Place } from './types.ts'
@@ -83,10 +85,10 @@ function titleOf(call: CheckedCall, place: Place): string {
   }
 }
 
-function covered(call: CheckedCall, place: Place, reason: string): string {
+function covered(call: CheckedCall, place: Place, reason: string, keys: readonly string[]): string {
   switch (call.tool) {
     case 'shell':
-      return place.sandbox === 'docker'
+      return place.sandbox === 'docker' && !coversOneCommand(keys)
         ? `Every command that is stopped for exactly the same reasons. ${reason}`
         : 'Exactly this command'
     case 'web_fetch':
@@ -104,9 +106,14 @@ function covered(call: CheckedCall, place: Place, reason: string): string {
 
 /**
  * `command` is escaped but not redacted. The row and the card get the text of `shownCompletely(callText(call), …)` instead,
- * which is this one with its secrets hidden.
+ * which is this one with its secrets hidden. `keys` are the warnings of the decision, for what a grant covers.
  */
-export function cardText(call: CheckedCall, place: Place, reason: string): CardText {
+export function cardText(
+  call: CheckedCall,
+  place: Place,
+  reason: string,
+  keys: readonly string[],
+): CardText {
   const where = `${place.sandbox === 'docker' ? 'in the sandbox' : 'on this computer'}, network ${place.network ? 'on' : 'off'}, folder ${place.folder}`
   const limit =
     call.tool === 'shell' ? ` It is stopped after ${call.timeoutMs / 1000} seconds.` : ''
@@ -114,7 +121,7 @@ export function cardText(call: CheckedCall, place: Place, reason: string): CardT
     title: titleOf(call, place),
     command: escapeUnseen(callText(call)),
     description: escapeUnseen(`${reason}${limit}`),
-    grant: escapeUnseen(`${covered(call, place, reason)} (${where})`),
+    grant: escapeUnseen(`${covered(call, place, reason, keys)} (${where})`),
   }
 }
 
@@ -180,11 +187,39 @@ function hidesWords(real: string, hidden: readonly [number, number][]): boolean 
   return false
 }
 
+/** `Bearer …` in a header is one value, though it has a blank. */
+const SCHEME = /^(?:Basic|Bearer)\s+[\w.~+/-]+=*$/i
+/** Names whose value is a program: `RESTIC_PASSWORD_COMMAND=…`, `--token-command=…`. */
+const NAMES_PROGRAM = /(?:command|cmd|program|helper|script)["']?\s*[=:]\s*["']?$/i
+
+/** Whether a hidden part of a shell command may be a command itself: `SECRET="npm publish"; $SECRET`. */
+function hidesCommand(
+  real: string,
+  hidden: readonly [number, number][],
+  check: CommandCheck | null,
+): boolean {
+  if (!hidden.length) return false
+  if (!check || check.kind === 'blocked') return true
+  if (check.kind === 'match' && check.keys.includes(UNREADABLE)) return true
+  return hidden.some(([start, end]) => {
+    const part = real.slice(start, end)
+    return (
+      (/\s/.test(part) && !SCHEME.test(part)) ||
+      NAMES_PROGRAM.test(real.slice(Math.max(0, start - 64), start))
+    )
+  })
+}
+
 /**
  * The text for the card, when a person sees the whole call in it: short enough, and what the redactor hid is only values. When
- * in doubt it is refused. `real` is `callText`, not escaped yet.
+ * in doubt it is refused. `check` is that of a shell command, null when there is none.
  */
-export function shownCompletely(real: string, redact: (text: string) => string): Shown {
+export function shownCompletely(
+  call: CheckedCall,
+  redact: (text: string) => string,
+  check: CommandCheck | null,
+): Shown {
+  const real = callText(call)
   const redacted = redact(real)
   const text = escapeUnseen(redacted)
   // Measured as `redactBounded` cuts, so what passes is stored whole.
@@ -199,6 +234,7 @@ export function shownCompletely(real: string, redact: (text: string) => string):
     const around = real.slice(Math.max(0, start - 1), end + 1)
     return SYNTAX.test(part) || around.includes('$(') || escapeUnseen(part) !== part
   })
-  if (syntax || hidesWords(real, hidden)) return { ok: false, why: 'hidden_syntax' }
+  const command = call.tool === 'shell' && hidesCommand(real, hidden, check)
+  if (syntax || command || hidesWords(real, hidden)) return { ok: false, why: 'hidden_syntax' }
   return { ok: true, text }
 }

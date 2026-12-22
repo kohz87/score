@@ -400,9 +400,12 @@ First match wins.
 
 - `smart` is today's default (`domain/team-rules.ts:8`); in Hermes a guardian judges first. **Score has no such judge, so `smart` behaves as `manual`**, and Settings says so.
 - **The card offers once, session and deny, never always.** One agent may only be stricter than the team (`http/rules.ts:224-225`); "always" on a card would loosen it. Lasting rules are made in Settings.
-- `session` stores a grant for the key shown on the card: the exact digest of a local command, the category of a dangerous match, the host, or the MCP tool with its server's address and its digest. The key includes the workspace. A grant ends when the job closes, the session is rewound past it, or the agent's sandbox, network, workspace or engine changes.
+- `session` stores a grant for the key shown on the card: the exact digest of a local command, the categories of a dangerous match (but see the decision below), the host, or the MCP tool with its server's address and its digest. The key includes the workspace. A grant ends when the job closes, the session is rewound past it, or the agent's sandbox, network, workspace or engine changes.
 - **Score has no detector of dangerous commands.** `hermes/pattern-keys.ts:1-4` holds only names; the patterns are in Hermes (`tools/approval_detection.py`, MIT). R3 ports the always-blocked and dangerous patterns with their normalising step, a notice, and a list of test commands with Hermes' answers. A command too complex to parse counts as a match.
 - The detector is a help, not a wall. The wall is the sandbox, which is why local commands ask even without a match.
+- **Decision (R3 gate review, 2026-12-23): exact command only.** With `too complex to check`, or a category that asks with approvals off too (a forced push, deleting a repository), "for this session" covers that one command, also in Docker, and the card says "Exactly this command". Two commands Score can't read have only that in common, and a yes for a test repository is no yes for another one.
+- **A Never rule that can't be checked refuses.** When reading a command stops early and any Never rule exists, row 2 applies in every mode: "Score couldn't check this call". A name in a variable (`$X publish`) or in text that `xargs` reads stays unseen by Never rules, and Settings says so.
+- **Nothing hidden may be a command.** A shell command with a hidden value is refused, not shown, when Score can't read the command, when the value has a blank in it (but for `Bearer …`), or when its name says that it holds a program.
 
 ### 7.3 Docker sandbox
 One command, one new container, removed afterwards. Only the workspace lasts; background processes end with the command. The behaviour of this line is (unverified) until R3 runs it.

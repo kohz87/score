@@ -1,4 +1,4 @@
-import { inOrder, type CheckText, type PatternRow } from './text.ts'
+import type { CheckText, PatternRow } from './text.ts'
 
 // What Score adds to Hermes' categories.
 
@@ -19,13 +19,6 @@ const removesRepository = (text: CheckText): boolean =>
 
 export const SCORE_ROWS: readonly PatternRow[] = [
   { key: DELETE_REPOSITORY, needs: ['delete'], test: removesRepository },
-  {
-    // `git push origin +main` forces that one branch without a flag.
-    key: 'git force push (rewrites remote history)',
-    needs: ['+'],
-    test: ({ simple }) =>
-      simple.some((command) => inOrder(command, /\bgit\s+push\b/g, /\s["']?\+[\w*]/g)),
-  },
 ]
 
 /** Categories a rule may hold whose patterns Score leaves out. */

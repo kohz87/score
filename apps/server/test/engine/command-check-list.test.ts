@@ -64,7 +64,7 @@ test('Score gives the answer of Hermes, or more categories; every other differen
   expect(different.map(({ command }) => command).sort()).toEqual(
     differences.map(({ command }) => command).sort(),
   )
-  expect(differences).toHaveLength(12)
+  expect(differences).toHaveLength(30)
 })
 
 test('nothing Hermes calls dangerous or blocks is clear', () => {
@@ -186,6 +186,67 @@ test.each([
 
 test('a line that only continues another starts no command', () => {
   expect(checkCommand('echo \\\nreboot').kind).toBe('clear')
+})
+
+test.each([
+  'echo [[; npm publish; echo ]]',
+  '[[ a || npm publish ]]',
+  '[[ a || (npm publish) ]]',
+  '[[ a || ! (npm publish) ]]',
+  '[[ a && b\nnpm publish',
+  '[[ a & npm publish',
+  '[[ a | npm publish',
+  "[[ a #'\nnpm publish #'",
+  "[[ a <<'E' ]]\n'\nE\nnpm publish #'",
+  '((npm publish))',
+  'if ((npm publish)); then ls; fi',
+  '!(npm publish)',
+  'echo x | xargs npm publish',
+  'xargs -0rn 1 npm publish',
+  'doas -u root npm publish',
+  'busybox npm publish',
+  'flock -w 5 a.lock npm publish',
+  "flock a.lock -c 'npm publish'",
+  "watch -n 5 'npm publish'",
+  'watch npm publish',
+  'find . -exec npm publish \\;',
+  'find . -name a -execdir ls {} + -ok sudo npm publish \\;',
+  'sudo -nu root npm publish',
+  "env -iS 'npm publish'",
+])('a command is a part of its own wherever it starts: %j', (command) => {
+  const check = checkCommand(command)
+  const parts = check.kind === 'blocked' ? [] : check.parts
+  expect(parts.filter((part) => part.startsWith('npm publish'))).not.toEqual([])
+})
+
+test('a wrapper is a part too, without its path', () => {
+  const check = checkCommand('/usr/bin/sudo /usr/bin/xargs ls')
+  const parts = check.kind === 'blocked' ? [] : check.parts
+  expect(parts).toEqual(expect.arrayContaining(['sudo /usr/bin/xargs ls', 'xargs ls', 'ls']))
+})
+
+test('a variable that is compared is not run, unless a shell without [[ would reach it', () => {
+  expect(checkCommand('[[ -n $A && $B == x ]]').kind).toBe('clear')
+  for (const command of ['[[ a || $B == x ]]', '! [[ a && $B == x ]]', '[[ a && b || $B ]]'])
+    expect({ command, keys: keysOf(checkCommand(command)) }).toEqual({
+      command,
+      keys: [TOO_COMPLEX],
+    })
+})
+
+test('a name in a variable or in what a program reads stays unseen (R3-3g)', () => {
+  for (const command of ['X=npm; $X publish', 'echo publish | xargs npm']) {
+    const check = checkCommand(command)
+    const parts = check.kind === 'blocked' ? [] : check.parts
+    expect(parts.filter((part) => part.startsWith('npm publish'))).toEqual([])
+  }
+})
+
+test('when the reading stopped, the check says so', () => {
+  const nested = `${'$(echo '.repeat(6)}a${')'.repeat(6)}; npm publish`
+  for (const command of [nested, "echo 'open", 'sudo env nice nohup setsid time ls'])
+    expect(checkCommand(command)).toMatchObject({ kind: 'match', partial: true })
+  expect(checkCommand('$TOOL publish')).not.toHaveProperty('partial')
 })
 
 test('the parts are the commands inside, as written and without wrappers and paths', () => {

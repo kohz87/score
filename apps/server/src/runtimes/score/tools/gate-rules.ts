@@ -1,6 +1,7 @@
 import type { CommandCheck } from '../../../domain/engine/command-check/types.ts'
 import { NOT_SHOWN_TEXT, type Shown } from './card.ts'
 import { callDigest, canonicalJson, placeFields, sha256 } from './digest.ts'
+import { ALWAYS_ASK, coversOneCommand } from './grant-scope.ts'
 import { hostKeyOf } from './host-key.ts'
 import type { CheckedCall, Place } from './types.ts'
 
@@ -28,13 +29,6 @@ export type GateDecision =
   | { do: 'block'; text: string }
   | { do: 'error'; text: string }
   | { do: 'ask'; reason: string; keys: readonly string[]; grantKey: string }
-
-/** These ask a person with approvals off too (RT.R3-0, question 3). With "no" the list is empty. */
-export const ALWAYS_ASK: readonly string[] = [
-  'git force push (rewrites remote history)',
-  'git force push short flag (rewrites remote history)',
-  'delete a repository',
-]
 
 /** The description of an approval is cut at 2 KB; a reason near that would lose some of its warnings. */
 const REASON_MAX_BYTES = 1500
@@ -93,6 +87,7 @@ export function grantKey(call: CheckedCall, place: Place, keys: readonly string[
     case 'shell':
       if (place.sandbox !== 'docker') return key('digest', callDigest(call, place))
       if (!keys.length) throw new Error('A grant for a sandboxed command names its warnings')
+      if (coversOneCommand(keys)) return key('digest', callDigest(call, place))
       return key('keys', sorted(keys))
     case 'web_fetch': {
       const host = hostKeyOf(call.url)
@@ -138,6 +133,8 @@ function decideShell(
   if (command?.kind === 'blocked') return { do: 'block', text: 'Score never runs this command.' }
   // A match that names nothing is a broken check: "every key is allowed" would be true of it.
   if (!command || (command.kind === 'match' && !command.keys.length)) return error(UNCHECKED)
+  // The reading stopped, so a Never rule may fit a command nobody saw.
+  if (command.kind === 'match' && command.partial && facts.never.length) return error(UNCHECKED)
   const keys = command.kind === 'match' ? sorted(command.keys) : []
   const warnings = keys.length ? `Warnings: ${keys.join('; ')}.` : ''
   const off = mode === 'off' && !keys.some((key) => ALWAYS_ASK.includes(key))

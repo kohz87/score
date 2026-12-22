@@ -879,7 +879,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
 - `apps/server/src/domain/engine/pattern-keys.ts` — the category names of dangerous commands that rules hold.
-- `apps/server/src/domain/engine/command-check/` — what a shell command is judged as: `check.ts` (`checkCommand`), `split.ts`, `reader.ts` and `words.ts` (reading), `carriers.ts` (programs that run others), `normalise.ts`, `text.ts` (one-pass helpers), `patterns-*.ts` and `score-patterns.ts` (rows), `types.ts` (`CommandCheck`).
+- `apps/server/src/domain/engine/command-check/` — what a shell command is judged as: `check.ts` (`checkCommand`), `split.ts`, `reader.ts` and `words.ts` (reading), `carriers.ts` (programs that run others), `normalise.ts`, `text.ts` (one-pass helpers), `patterns-*.ts` and `score-patterns.ts` (rows), `git-words.ts` (git's flags wherever they stand), `types.ts` (`CommandCheck`).
 - `apps/server/test/engine/` — the command check against Hermes' answers, its properties and its time.
 - `apps/server/test/fixtures/command-check/` — the commands, Hermes' answers, and the differences with reasons.
 - `scripts/hermes-answers.py` — makes `hermes-answers.json`; runs none of the commands.
@@ -949,6 +949,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/check-call.ts` — a model's words to a checked call: schemas, limits, error texts.
 - `apps/server/src/runtimes/score/tools/digest.ts` — canonical JSON and the digest of a call with its place.
 - `apps/server/src/runtimes/score/tools/card.ts` — the card's texts, and whether a person sees the whole call.
+- `apps/server/src/runtimes/score/tools/grant-scope.ts` — the warnings that always ask, and those whose grant covers one command only.
 - `apps/server/src/runtimes/score/tools/gate-rules.ts` — run, block, error or ask, and grant keys; no side effects.
 - `apps/server/src/runtimes/score/tools/file-request.ts` — paths, the request to the sandbox program and its answer.
 - `apps/server/src/runtimes/score/tools/file-script.ts` — the program that opens workspace files, inside the sandbox.

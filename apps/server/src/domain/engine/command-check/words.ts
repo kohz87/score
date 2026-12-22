@@ -28,7 +28,26 @@ export interface Command {
   items: Item[]
   raw: string
   end: string
+  /** After `&&` in `[[ … ]]`: bash compares it, and a shell without `[[` never gets there. Its name may be a variable. */
+  compared?: true
 }
+
+const ESCAPES: Readonly<Record<string, string>> = {
+  n: '\n',
+  t: '\t',
+  r: '\r',
+  e: '\u001b',
+  a: '\u0007',
+}
+/** `$'\x72m'` is `rm`. */
+export const decode = (text: string): string =>
+  text.replace(
+    /\\(?:x([0-9a-f]{1,2})|u([0-9a-f]{1,4})|([0-7]{1,3})|([\s\S]))/gi,
+    (_, hex: string, wide: string, octal: string, letter: string) => {
+      if (letter) return ESCAPES[letter] ?? letter
+      return String.fromCharCode(octal ? parseInt(octal, 8) : parseInt(hex ?? wide, 16))
+    },
+  )
 
 /** Ends the reading: deeper than the limit. */
 export class TooDeep extends Error {}
