@@ -1,0 +1,373 @@
+import { createHash, randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import {
+  CreateRepeatingJobSchema,
+  ENGINE_CAPABILITIES,
+  RoutineSummarySchema,
+  TaskSummarySchema,
+  type Engine,
+  type RepeatingJob,
+} from '@score/contract'
+import { z } from 'zod'
+import type { ScoreDb } from '../db/index.ts'
+import { assertAgentAdmits } from '../domain/agent-lifecycle.ts'
+import { isScoreTask } from '../domain/ownership.ts'
+import { fireJob } from '../domain/repeating/fire.ts'
+import {
+  createRepeating,
+  getJob,
+  jobsOf,
+  moveJob,
+  patchRepeating,
+  removeRepeating,
+} from '../domain/repeating/store.ts'
+import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
+import { targetOf } from '../domain/routine-targets.ts'
+import { taskAction } from '../domain/score-tasks/actions.ts'
+import { getTask, listTasks } from '../domain/score-tasks/rows.ts'
+import { createTask, patchTask } from '../domain/score-tasks/store.ts'
+import { HttpError } from '../errors.ts'
+import type { HermesPort } from '../hermes/index.ts'
+import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
+import { capabilitiesOf, isRemovedAgent, runtimeOfAgent } from './engine-of.ts'
+import { engineLabel } from './labels.ts'
+
+// The way in to Score's own tasks and repeating jobs (RT.R5-6). Everything that makes or changes one calls the port; the
+// composite answers these members here, so the callers didn't change. An id says whose it is: `st_…` and `rj_…` are Score's,
+// any other is Hermes'. New ones are always Score's. Hermes is asked only about what is its own, through the guard.
+
+export type OwnWork = Pick<
+  HermesPort,
+  | 'listTasks'
+  | 'getTask'
+  | 'createTask'
+  | 'patchTask'
+  | 'taskAction'
+  | 'listRoutines'
+  | 'createRoutine'
+  | 'patchRoutine'
+  | 'deleteRoutine'
+  | 'runRoutine'
+  | 'moveRoutine'
+  | 'pinFollowingRoutines'
+>
+
+export interface OwnWorkDeps {
+  db: ScoreDb
+  ingest: Pick<Ingest, 'submit'>
+  /** The guarded port. Without the members that make something in Hermes: nothing here may call them. */
+  guarded: Omit<HermesPort, 'createTask' | 'createRoutine' | 'moveRoutine'>
+  engineOf(this: void, agentId: string): Engine | null
+  /** After each write: starts the tasks that are ready and the turns that were reserved. */
+  wake(this: void): void
+  clock?: () => number
+}
+
+/** Hermes' own ids of jobs are `<agent>:<job>`, and an agent may be called `rj_something`. */
+export const isScoreJob = (id: string): boolean => id.startsWith('rj_') && !id.includes(':')
+export const ownerOfRoutine = (id: string): string => id.split(':', 1)[0]!
+
+/** Whose job it is; null for one of Score's that doesn't exist (any more). */
+export const ownerOfJob = (sqlite: DatabaseSync, id: string): string | null =>
+  isScoreJob(id) ? (getJob(sqlite, id)?.agentId ?? null) : ownerOfRoutine(id)
+
+export const engineCan = (engine: Engine | null, what: 'tasks' | 'schedules'): boolean =>
+  engine !== null && ENGINE_CAPABILITIES[engine][what]
+
+/** Why an agent whose engine has no tasks can't be given one. */
+export const noTasks = (
+  agentId: string,
+  facts: { engineName(agentId: string): string; joinsRooms(agentId: string): boolean },
+): HttpError =>
+  new HttpError(
+    422,
+    'unsupported',
+    facts.joinsRooms(agentId)
+      ? `${facts.engineName(agentId)} agents can only take room work for now, not tasks.`
+      : DIRECT_ONLY([agentId], 'take tasks'),
+  )
+
+/** Throws when the agent can't be given a task Score keeps. */
+export function assertTakesTasks(sqlite: DatabaseSync, agentId: string): void {
+  if (isRemovedAgent(sqlite, agentId))
+    throw new HttpError(409, 'conflict', 'This agent was removed, so it can’t take new work.')
+  assertAgentAdmits(sqlite, agentId)
+  if (!capabilitiesOf(sqlite, agentId)?.tasks)
+    throw noTasks(agentId, {
+      engineName: (id) => engineLabel(runtimeOfAgent(sqlite, id)),
+      joinsRooms: (id) => joinsRooms(sqlite, id),
+    })
+}
+
+/**
+ * Hermes' part of a list couldn't be read. It is the error the caller would have got from Hermes, so whoever doesn't know
+ * it never shows half a list as a whole one; `bothParts` takes Score's part out of it.
+ */
+export class HermesPartMissing<T> extends HttpError {
+  constructor(
+    readonly own: readonly T[],
+    cause: unknown,
+  ) {
+    const known = cause instanceof HttpError ? cause : null
+    super(
+      known?.status ?? 502,
+      known?.code ?? 'hermes_unavailable',
+      known?.message ?? 'Couldn’t read this from Hermes.',
+      known?.details,
+    )
+    this.cause = cause
+  }
+}
+
+/** A list with what could be read of it, and whether Hermes' part is missing. Any other error stays one. */
+export async function bothParts<T>(
+  read: Promise<T[]>,
+): Promise<{ items: T[]; unreadable: boolean }> {
+  try {
+    return { items: await read, unreadable: false }
+  } catch (error) {
+    if (!(error instanceof HermesPartMissing)) throw error
+    return { items: [...(error.own as T[])], unreadable: true }
+  }
+}
+
+/** Hermes gives up on most reads itself; this holds for one that never answers. */
+export const HERMES_READ_MS = 10_000
+
+async function inTime<T>(read: () => Promise<T>): Promise<T> {
+  const late = Promise.withResolvers<never>()
+  const timer = setTimeout(
+    () => late.reject(new HttpError(502, 'hermes_unavailable', 'Hermes didn’t answer in time.')),
+    HERMES_READ_MS,
+  )
+  try {
+    return await Promise.race([read(), late.promise])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const NOT_WHOLE = 'Score can’t read this job’s whole text. Write it again here.'
+const OTHER_MODEL =
+  'This job is set to a model the other agent can’t use. Let it follow the agent’s own model first.'
+const noTask = () => new HttpError(404, 'not_found', 'Couldn’t find that task.')
+const noJob = () => new HttpError(404, 'not_found', 'Couldn’t find that repeating job.')
+const noReviewer = () =>
+  new HttpError(501, 'not_implemented', 'A reviewer is named when review is asked for.')
+
+/** A step of a plan that is being started. A key that only looks like one is a person's. */
+function isPlanStep(sqlite: DatabaseSync, key: string): boolean {
+  const messageId = /^plan:(.+):\d+$/.exec(key)?.[1]
+  return (
+    messageId !== undefined &&
+    sqlite.prepare('SELECT 1 FROM plan_start_runs WHERE message_id = ?').get(messageId) !==
+      undefined
+  )
+}
+
+const IntentSchema = z.object({ digest: z.string(), result: z.string() })
+
+/** The same request sent again gives the job it made; `name` holds its key. */
+function jobOnce(
+  sqlite: DatabaseSync,
+  name: string,
+  request: unknown,
+  now: string,
+  make: () => RepeatingJob,
+): RepeatingJob {
+  const digest = createHash('sha256').update(JSON.stringify(request)).digest('hex')
+  const row = sqlite
+    .prepare(
+      `SELECT json_extract(payload, '$.requestHash') AS digest, result FROM command_intents WHERE id = ?`,
+    )
+    .get(name)
+  if (row !== undefined) {
+    const known = IntentSchema.parse(row)
+    if (known.digest !== digest)
+      throw new HttpError(
+        409,
+        'idempotency_conflict',
+        'That request was already used for a different repeating job.',
+      )
+    const job = getJob(sqlite, known.result)
+    if (job) return job
+    throw new HttpError(409, 'conflict', 'The job made by that request was removed since.')
+  }
+  const job = make()
+  sqlite
+    .prepare(
+      `INSERT INTO command_intents (id, kind, idempotency_key, payload, state, attempts, result, created_at, updated_at)
+       VALUES (?1, 'score-job-create', ?1, ?2, 'accepted', 1, ?3, ?4, ?4)`,
+    )
+    .run(name, JSON.stringify({ requestHash: digest }), job.id, now)
+  return job
+}
+
+export function ownWork(deps: OwnWorkDeps): OwnWork {
+  const { db, ingest, guarded, engineOf, wake, clock = Date.now } = deps
+  const at = () => new Date(clock()).toISOString()
+
+  /** One write of Score's, in one transaction. */
+  async function write<T>(
+    apply: (sqlite: DatabaseSync, now: string) => { value: T; drafts?: DomainEventDraft[] },
+  ): Promise<T> {
+    const made: T[] = []
+    await ingest.submit({
+      source: 'own-work',
+      identity: randomUUID(),
+      apply({ sqlite, now }) {
+        const { value, drafts = [] } = apply(sqlite, now)
+        made.push(value)
+        return drafts
+      },
+    })
+    wake()
+    return made[0]!
+  }
+
+  /** Hermes' list, checked. It may hold copies of Score's rows, which are left out. */
+  async function ofHermes<T extends { id: string }>(
+    read: () => Promise<T[]>,
+    schema: z.ZodType<T>,
+    isOwn: (id: string) => boolean,
+  ): Promise<T[]> {
+    return z
+      .array(schema)
+      .parse(await inTime(read))
+      .filter(({ id }) => !isOwn(id))
+  }
+  async function joined<T>(own: () => T[], theirs: Promise<T[]>): Promise<T[]> {
+    const read = await theirs.then(
+      (items) => ({ items }),
+      (error: unknown) => ({ error }),
+    )
+    // Read after Hermes answered, so Score's part is never older than the answer.
+    if ('error' in read) throw new HermesPartMissing(own(), read.error)
+    return [...own(), ...read.items]
+  }
+  const hermesJobs = (agentId: string) =>
+    ofHermes(() => guarded.listRoutines(agentId), RoutineSummarySchema, isScoreJob)
+
+  /** A Hermes job made again as one of Score's, turned off. The old one stays as it is: a person turns one off, one on. */
+  async function copyJob(id: string, agentId: string, key: string) {
+    const old = (await hermesJobs(ownerOfRoutine(id))).find((one) => one.id === id)
+    if (!old) throw noJob()
+    if (ownerOfRoutine(id) === agentId) return { job: old, leftBehind: null }
+    if (old.descriptionComplete === false) throw new HttpError(409, 'conflict', NOT_WHOLE)
+    if (old.model && engineOf(agentId) !== 'hermes')
+      throw new HttpError(409, 'conflict', OTHER_MODEL)
+    const copy = CreateRepeatingJobSchema.safeParse({
+      title: old.title,
+      schedule: old.schedule,
+      prompt: old.description,
+      ...(old.timezone ? { timezone: old.timezone } : {}),
+      ...(old.model ? { model: { model: old.model, provider: old.provider ?? null } } : {}),
+    })
+    if (!copy.success) throw new HttpError(409, 'conflict', NOT_WHOLE)
+    const job = await write((sqlite, now) => ({
+      value: jobOnce(sqlite, `score-job-move:${id}:${key}`, agentId, now, () => {
+        const deliverTo = targetOf(sqlite, id)?.roomId ?? null
+        const made = createRepeating(sqlite, agentId, { ...copy.data, deliverTo }, now)
+        return patchRepeating(sqlite, made.id, { enabled: false }, now)
+      }),
+    }))
+    return { job, leftBehind: id }
+  }
+
+  return {
+    async listTasks(filter = {}) {
+      const own = () => db.read((sqlite) => listTasks(sqlite, filter, at()))
+      if (filter.agent !== undefined && engineOf(filter.agent) !== 'hermes') return own()
+      const theirs = ofHermes(() => guarded.listTasks(filter), TaskSummarySchema, isScoreTask)
+      return joined(own, theirs)
+    },
+    async getTask(id) {
+      if (!isScoreTask(id)) return guarded.getTask(id)
+      const task = db.read((sqlite) => getTask(sqlite, id, at()))
+      if (!task) throw noTask()
+      return task
+    },
+    async createTask({ reviewer, ...req }, key) {
+      if (reviewer !== undefined) throw noReviewer()
+      return write((sqlite, now) => {
+        if (req.assignee !== undefined) assertTakesTasks(sqlite, req.assignee)
+        // Pressing Start plan starts its steps; any other new task waits for its own Start.
+        const plan = isPlanStep(sqlite, key)
+        const origin = plan ? 'plan' : 'person'
+        const made = createTask(
+          sqlite,
+          { ...req, createdBy: 'you', origin, wanted: plan, key },
+          now,
+        )
+        return { value: made.task, drafts: made.drafts }
+      })
+    },
+    async patchTask(id, req) {
+      if (!isScoreTask(id)) {
+        const { assignee } = req
+        if (assignee && engineOf(assignee) !== 'hermes' && engineCan(engineOf(assignee), 'tasks'))
+          throw new HttpError(
+            422,
+            'unsupported',
+            'This task is kept by Hermes, so only a Hermes agent can do it. Make a new task for this agent.',
+          )
+        return guarded.patchTask(id, req)
+      }
+      const { reviewer, ...change } = req
+      if (reviewer !== undefined) throw noReviewer()
+      return write((sqlite, now) => {
+        if (change.assignee !== undefined) assertTakesTasks(sqlite, change.assignee)
+        const { task, drafts } = patchTask(sqlite, id, change, now)
+        return { value: task, drafts }
+      })
+    },
+    async taskAction(req) {
+      if (!isScoreTask(req.taskId)) return guarded.taskAction(req)
+      return write((sqlite, now) => {
+        const { answer, drafts } = taskAction(sqlite, req, now)
+        return { value: { hermesStatus: answer.hermesStatus }, drafts }
+      })
+    },
+
+    async listRoutines(agentId) {
+      const own = () => db.read((sqlite) => jobsOf(sqlite, agentId))
+      return engineOf(agentId) === 'hermes' ? joined(own, hermesJobs(agentId)) : own()
+    },
+    async createRoutine(agentId, req, key) {
+      return write((sqlite, now) => {
+        assertAgentAdmits(sqlite, agentId)
+        const make = () => createRepeating(sqlite, agentId, req, now)
+        return { value: jobOnce(sqlite, `score-job-create:${agentId}:${key}`, req, now, make) }
+      })
+    },
+    async patchRoutine(id, req) {
+      if (!isScoreJob(id)) return guarded.patchRoutine(id, req)
+      return write((sqlite, now) => ({ value: patchRepeating(sqlite, id, req, now) }))
+    },
+    async deleteRoutine(id) {
+      if (!isScoreJob(id)) return guarded.deleteRoutine(id)
+      await write((sqlite, now) => ({ value: removeRepeating(sqlite, id, now) }))
+    },
+    async runRoutine(id) {
+      if (!isScoreJob(id)) return guarded.runRoutine(id)
+      const hold = guarded.executionHold?.() ?? null
+      if (hold !== null) throw new HttpError(423, 'execution_frozen', hold, { notice: hold })
+      const { outcome, reason } = await write((sqlite, now) => {
+        const fired = fireJob(sqlite, id, now, now, { byHand: true })
+        if (!fired) throw noJob()
+        return { value: fired, drafts: fired.drafts }
+      })
+      // It is on record as a run that didn't happen; whoever pressed the button is told why.
+      if (outcome === 'skipped' || outcome === 'failed')
+        throw new HttpError(409, 'conflict', reason ?? 'The job couldn’t start.')
+    },
+    async moveRoutine(id, agentId, key) {
+      if (!isScoreJob(id)) return copyJob(id, agentId, key)
+      const job = await write((sqlite, now) => ({ value: moveJob(sqlite, id, agentId, now) }))
+      return { job, leftBehind: null }
+    },
+    // Score's own jobs follow the agent's model anyway.
+    pinFollowingRoutines: async (agentId) =>
+      engineOf(agentId) === 'hermes' ? guarded.pinFollowingRoutines(agentId) : [],
+  }
+}

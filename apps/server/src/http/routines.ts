@@ -1,6 +1,9 @@
 import {
+  CreateRepeatingJobSchema,
   MoveRepeatingJobSchema,
   MovedRepeatingJobSchema,
+  PatchRepeatingJobSchema,
+  RepeatingJobSchema,
   RepeatingJobsResponseSchema,
   RoutinesPinnedSchema,
   type RepeatingJob,
@@ -8,19 +11,28 @@ import {
 } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { bothParts, engineCan, ownerOfJob, ownerOfRoutine } from '../engines/own-work.ts'
 import type { EnginePort } from '../engines/registry.ts'
-import { CreateRoutineSchema, PatchRoutineSchema } from '../hermes/index.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { agentPausedAt, assertAgentAdmits } from '../domain/agent-lifecycle.ts'
+import { readAgentNames } from '../domain/agents.ts'
+import { jobsOf } from '../domain/repeating/store.ts'
 import { teamPausedAt } from '../domain/team-pause.ts'
 import { HttpError } from '../errors.ts'
 import { moveTarget, repeatingJob, retitleTarget, setTarget } from '../domain/routine-targets.ts'
 
 const AgentParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 const RoutineParamsSchema = z.object({ routineId: z.string().min(1).max(256) })
+
+/** One of Score's own jobs is whole already; to one of Hermes' Score adds whose it is and where its results go. */
+export const jobView = (sqlite: DatabaseSync, one: RoutineSummary): RepeatingJob =>
+  isOwn(one) ? RepeatingJobSchema.parse(one) : repeatingJob(sqlite, one)
+const isOwn = (one: RoutineSummary) => one.by === 'score'
+
 const KeySchema = z.string().regex(/^[\x21-\x7e]{1,256}$/)
 
 export function registerRoutineRoutes(
@@ -32,12 +44,12 @@ export function registerRoutineRoutes(
   const stamp = () => new Date(clock()).toISOString()
   const asJob = (one: RoutineSummary): RepeatingJob => ({
     ...one,
-    agentId: one.id.split(':', 1)[0]!,
+    agentId: ownerOfRoutine(one.id),
     nextRunAt: one.nextRunAt ?? null,
     provider: one.provider ?? null,
     deliverTo: null,
   })
-  // Where results go is checked before Hermes changes anything, so a bad chat never leaves a half-made change.
+  // The chat is checked before Hermes changes anything, so a bad one never leaves a half-made change.
   const assertChat = (roomId: string | null | undefined) => {
     if (
       db &&
@@ -58,33 +70,46 @@ export function registerRoutineRoutes(
   app.post('/api/agents/:agentId/routines', mutation, async (request) => {
     const { agentId } = AgentParamsSchema.parse(request.params)
     if (db) assertAgentAdmits(db.sqlite, agentId)
-    const req = CreateRoutineSchema.parse(request.body)
+    const req = CreateRepeatingJobSchema.parse(request.body)
     const key = KeySchema.parse(request.headers['idempotency-key'] ?? randomUUID())
     assertChat(req.deliverTo)
     const made = await port.createRoutine(agentId, req, key)
-    // Decision 183: where its results go is Score's own.
-    if (db && req.deliverTo)
+    // Decision 183: where the results of a Hermes job go is Score's own.
+    if (db && req.deliverTo && !isOwn(made))
       db.tx((sqlite) => setTarget(sqlite, made.id, req.deliverTo!, made.title, stamp()))
-    return db ? db.read((sqlite) => repeatingJob(sqlite, made)) : made
+    return db ? db.read((sqlite) => jobView(sqlite, made)) : made
   })
   // Decision 183: every agent's repeating jobs, for Tasks › Repeating; an agent whose jobs can't be read is named.
   app.get('/api/routines', async () => {
-    const agents = (await port.engines.listAgents()).filter(
-      (agent) => port.engines.engineOf(agent.id) === 'hermes',
-    )
-    const items: RepeatingJob[] = []
+    // Without Hermes the team can be unreadable too; Score remembers who was in it.
+    const team = await port.engines.listAgents().catch((error: unknown) => {
+      if (!db) throw error
+      return db.read(readAgentNames)
+    })
+    const agents = team.filter(({ id }) => engineCan(port.engines.engineOf(id), 'schedules'))
     const unreadable: string[] = []
-    for (const agent of agents)
-      try {
-        const listed = await port.listRoutines(agent.id)
-        items.push(
-          ...listed.map((one) =>
-            db ? db.read((sqlite) => repeatingJob(sqlite, one)) : asJob(one),
-          ),
-        )
-      } catch {
-        unreadable.push(agent.id)
-      }
+    // Side by side: when Hermes never answers, the page waits once and not once for each agent.
+    const listed = await Promise.all(
+      agents.map(({ id }) =>
+        bothParts(port.listRoutines(id)).then(
+          (read) => {
+            if (read.unreadable) unreadable.push(id)
+            return read.items
+          },
+          () => {
+            unreadable.push(id)
+            return []
+          },
+        ),
+      ),
+    )
+    const items = db
+      ? db.read((sqlite) => listed.flat().map((one) => jobView(sqlite, one)))
+      : listed.flat().map(asJob)
+    // Jobs of an agent that was removed, or can't have them any more: turned off, and still a person's to delete or move.
+    const asked = new Set(agents.map(({ id }) => id))
+    if (db)
+      items.push(...db.read((sqlite) => jobsOf(sqlite)).filter((one) => !asked.has(one.agentId)))
     return RepeatingJobsResponseSchema.parse({ items, unreadable })
   })
   app.post('/api/routines/:routineId/move', mutation, async (request) => {
@@ -93,11 +118,12 @@ export function registerRoutineRoutes(
     if (db) assertAgentAdmits(db.sqlite, agentId)
     const key = KeySchema.parse(request.headers['idempotency-key'] ?? randomUUID())
     const moved = await port.moveRoutine(routineId, agentId, key)
-    // Results follow the job, also when the old copy is still there (the person removes it).
-    if (db && moved.job.id !== routineId)
+    // Results follow a Hermes job, also when the old copy is still there (the person removes it). One of Score's works in
+    // its own chat, and the job it was copied from keeps its place.
+    if (db && !isOwn(moved.job) && moved.job.id !== routineId)
       db.tx((sqlite) => moveTarget(sqlite, routineId, moved.job.id, stamp()))
     return MovedRepeatingJobSchema.parse({
-      job: db ? db.read((sqlite) => repeatingJob(sqlite, moved.job)) : asJob(moved.job),
+      job: db ? db.read((sqlite) => jobView(sqlite, moved.job)) : asJob(moved.job),
       leftBehind: moved.leftBehind,
     })
   })
@@ -108,16 +134,16 @@ export function registerRoutineRoutes(
   })
   app.patch('/api/routines/:routineId', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)
-    const req = PatchRoutineSchema.parse(request.body)
+    const req = PatchRepeatingJobSchema.parse(request.body)
     assertChat(req.deliverTo)
     const patched = await port.patchRoutine(routineId, req)
-    if (!db) return patched
+    if (!db || isOwn(patched)) return patched
     db.tx((sqlite) => {
       if (req.deliverTo !== undefined)
         setTarget(sqlite, routineId, req.deliverTo, patched.title, stamp())
       else if (req.title !== undefined) retitleTarget(sqlite, routineId, patched.title)
     })
-    return db.read((sqlite) => repeatingJob(sqlite, patched))
+    return db.read((sqlite) => jobView(sqlite, patched))
   })
   app.delete('/api/routines/:routineId', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)
@@ -127,7 +153,9 @@ export function registerRoutineRoutes(
   app.post('/api/routines/:routineId/run', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)
     if (db) {
-      const agentId = routineId.split(':', 1)[0]!
+      const agentId = db.read((sqlite) => ownerOfJob(sqlite, routineId))
+      if (agentId === null)
+        throw new HttpError(404, 'not_found', 'Couldn’t find that repeating job.')
       assertAgentAdmits(db.sqlite, agentId)
       // A routine started by hand is work like any other: the holds apply.
       if (teamPausedAt(db.sqlite) !== null || agentPausedAt(db.sqlite, agentId) !== null)

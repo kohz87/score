@@ -1,6 +1,6 @@
-import { DIRECT_ONLY } from '../domain/room-agents.ts'
 import { HttpError } from '../errors.ts'
 import type { HermesPort } from '../hermes/index.ts'
+import { noTasks, ownerOfRoutine } from './own-work.ts'
 
 // The one guard in front of the Hermes port (RT-runtime.md 2.2). Agent ids are shared by all engines and a Hermes profile may
 // carry the name of an agent another engine runs, so a call for that agent must never reach the profile.
@@ -33,18 +33,9 @@ export type GuardRule<K extends keyof HermesPort> =
 const open = { kind: 'open' } as const
 const first = { kind: 'ids', ids: (agentId: string) => [agentId] } as const
 const inRequest = { kind: 'ids', ids: (req: { agentId: string }) => [req.agentId] } as const
-/** Routine ids are `<agent>:<job>`. */
 const routine = { kind: 'ids', ids: (id: string) => [ownerOfRoutine(id)] } as const
-const ownerOfRoutine = (id: string): string => id.split(':', 1)[0]!
-
-const noTasks: Refusal = (agentId, facts) =>
-  new HttpError(
-    422,
-    'unsupported',
-    facts.joinsRooms(agentId)
-      ? `${facts.engineName(agentId)} agents can only take room work for now, not tasks.`
-      : DIRECT_ONLY([agentId], 'take tasks'),
-  )
+/** Asked for when it is needed: `own-work.ts` reaches back to this folder. */
+const tasks: Refusal = (agentId, facts) => noTasks(agentId, facts)
 
 /** Every member of the port. The type makes a new one fail to compile until it has a rule; an unlisted one is refused. */
 export const GUARD_RULES: { readonly [K in keyof Required<HermesPort>]: GuardRule<K> } = {
@@ -80,8 +71,10 @@ export const GUARD_RULES: { readonly [K in keyof Required<HermesPort>]: GuardRul
 
   listTasks: { kind: 'ids', ids: (filter) => [filter?.agent] },
   getTask: open,
-  createTask: { kind: 'ids', ids: (req) => [req.assignee, req.reviewer], error: noTasks },
-  patchTask: { kind: 'ids', ids: (_id, req) => [req.assignee, req.reviewer], error: noTasks },
+  // Since RT.R5 nobody calls Hermes' `createTask` or `createRoutine`: new ones are Score's (own-work.ts, and
+  // scripts/own-work-static.test.mjs). They go with RT.R7.
+  createTask: { kind: 'ids', ids: (req) => [req.assignee, req.reviewer], error: tasks },
+  patchTask: { kind: 'ids', ids: (_id, req) => [req.assignee, req.reviewer], error: tasks },
   taskAction: { kind: 'ids', ids: (req) => [req.author] },
 
   reportFacts: { kind: 'ask', ask: (keep, req) => [{ ...req, agentIds: keep(req.agentIds) }] },

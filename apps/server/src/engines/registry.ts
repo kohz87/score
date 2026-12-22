@@ -19,6 +19,7 @@ import {
 import { guardHermes } from './guard.ts'
 import { hermesEngine } from './hermes-engine.ts'
 import { engineLabel, engineOffSentence } from './labels.ts'
+import type { OwnWork } from './own-work.ts'
 import type { EnginePort } from './port.ts'
 
 export type { EnginePort } from './port.ts'
@@ -83,13 +84,15 @@ interface Parts {
   coding: CodingRuntime | undefined
   score: ScoreEngine | undefined
   layer: ((guarded: HermesPort) => HermesPort) | undefined
+  own: OwnWork | undefined
 }
 const parts = new WeakMap<object, Parts>()
 
 /**
  * Builds the guarded port over the raw one. Given a port built here it returns the same object, unless a coding runtime or a
  * layer is added; then it builds again from the same raw port, so a guard never wraps a guard. `layer` puts something that
- * only knows Hermes (the agent directory of live mode) between the guard and the callers; it never sees the raw port.
+ * only knows Hermes (the agent directory of live mode) between the guard and the callers; it never sees the raw port. `own`
+ * (RT.R5-6) answers its members before all of that: tasks and repeating jobs, of which Hermes keeps only its old ones.
  */
 export function enginePort(options: {
   /** Tests hand in ports with only the members they need. */
@@ -98,6 +101,7 @@ export function enginePort(options: {
   coding?: CodingRuntime | undefined
   score?: ScoreEngine | undefined
   layer?: Parts['layer']
+  own?: OwnWork | undefined
 }): EnginePort {
   const known = parts.get(options.port)
   const next: Parts = {
@@ -106,13 +110,15 @@ export function enginePort(options: {
     coding: options.coding ?? known?.coding,
     score: options.score ?? known?.score,
     layer: options.layer ?? known?.layer,
+    own: options.own ?? known?.own,
   }
   if (
     known &&
     known.db === next.db &&
     known.coding === next.coding &&
     known.score === next.score &&
-    known.layer === next.layer
+    known.layer === next.layer &&
+    known.own === next.own
   )
     return options.port as EnginePort
   const guarded = guardHermes(next.raw, {
@@ -123,8 +129,11 @@ export function enginePort(options: {
   const surface = next.layer ? next.layer(guarded) : guarded
   const engines = registry(next, surface)
   const port = new Proxy(surface, {
-    get: (target, property) =>
-      property === 'engines' ? engines : (Reflect.get(target, property, target) as unknown),
+    get(target, property): unknown {
+      if (property === 'engines') return engines
+      const from = next.own && Object.hasOwn(next.own, property) ? next.own : target
+      return Reflect.get(from, property, from)
+    },
   }) as EnginePort
   parts.set(port, next)
   return port

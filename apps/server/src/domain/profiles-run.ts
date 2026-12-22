@@ -12,6 +12,7 @@ import {
   StoredRequest,
   type StoredRequestValue,
 } from './profiles-support.ts'
+import { turnOffJobsOf } from './repeating/store.ts'
 import { retireAgentFromRooms } from './rooms.ts'
 import { readBaseline } from './team-rules.ts'
 import { syncTeamRoomMembers } from './team-room.ts'
@@ -229,6 +230,7 @@ export const runMethods = {
       identity: `retire:${operation.id}`,
       apply: ({ sqlite, now }) => {
         const events = retireAgentFromRooms(sqlite, operation.targetName, now)
+        turnOffJobsOf(sqlite, operation.targetName, 'This agent was removed.', now)
         sqlite
           .prepare('DELETE FROM agent_rule_overrides WHERE agent_id = ?')
           .run(operation.targetName)

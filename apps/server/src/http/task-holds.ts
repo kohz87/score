@@ -18,7 +18,7 @@ const TaskRow = z.object({ task_id: z.string(), history_id: z.string().nullable(
 const OwnerRow = z.object({ owner: z.string() })
 
 export interface TaskHolds {
-  /** Parks every pending hold of the owner. Returns the tasks Hermes would not park (they stay pending). */
+  /** Parks every pending hold of the owner. Returns the tasks that could not be parked (they stay pending). */
   apply(owner: HoldOwner, stillPaused: () => boolean): Promise<string[]>
   /** Drops the owner's holds and unparks each task whose last hold this was. Returns the tasks that failed. */
   release(owner: HoldOwner): Promise<string[]>
@@ -32,9 +32,10 @@ export interface TaskHolds {
 }
 
 /**
- * Pause is a set of independent holds (per brief, per agent) on Kanban tasks. A task is parked in Hermes'
- * `scheduled` status (not `blocked`: that counts toward Hermes's unblock-loop breaker and would send a
- * twice-paused task to triage) and unparked only when its last hold goes. Operations on one task are serialized
+ * Pause is a set of independent holds (per brief, per agent, for the team) on tasks. A task is parked as `scheduled`, by the
+ * action `schedule` (not `blocked`: Hermes counts that toward its unblock-loop breaker and would send a twice-paused
+ * task to triage), and let go by `unblock` only when its last hold goes. For a task Score keeps these are `park` and
+ * `unpark` (`domain/score-tasks/actions.ts`). Operations on one task are serialized
  * here, so Resume cannot interleave with a Pause still in flight.
  */
 export function createTaskHolds(deps: {

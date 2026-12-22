@@ -1,4 +1,4 @@
-// Hermes tasks after the board went (decision 121): the new shell reads them and acts on them. 3.27.0 (DECISIONS 162):
+// Tasks, Score's own and the old ones Hermes keeps (RT.R5-6: the port knows whose an id is). 3.27.0 (DECISIONS 162):
 // the Tasks page creates and edits them again (POST, PATCH) and moves or archives them through the actions route.
 import { randomUUID } from 'node:crypto'
 import { closeKanbanDenialIds, openKanbanDenialIds } from '../domain/kanban-denials.ts'
@@ -18,6 +18,7 @@ import {
   taskWithApproval,
   taskSummary,
 } from '../domain/tasks.ts'
+import { isScoreTask } from '../domain/ownership.ts'
 import { withRunLinks } from '../domain/legacy-links.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import type { ScoreDb } from '../db/index.ts'
@@ -25,6 +26,7 @@ import { requestIdempotency } from './idempotency.ts'
 import { humanGuard } from '../auth/human.ts'
 import { HttpError } from '../errors.ts'
 import { assertAgentAdmits } from '../domain/agent-lifecycle.ts'
+import { bothParts, engineCan } from '../engines/own-work.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { TaskActionRequestSchema, matchesTask } from '../hermes/index.ts'
 
@@ -49,8 +51,8 @@ export function registerTaskRoutes(
     preHandler: [humanGuard(app.pairing), receipts.preHandler],
     onSend: receipts.onSend,
   }
-  // 3.27.0 review: a create reconciles with Hermes' own idempotency key (command intents), so a retry after a server
-  // error or a crash may run again instead of replaying the failure for a day.
+  // 3.27.0 review: the task keeps the key of its create, so a retry after a server error or a crash may run again instead
+  // of replaying the failure for a day.
   const createReceipts = requestIdempotency(db, clock, 512 * 1024, { rerunUncertain: true })
   const creates = {
     preHandler: [humanGuard(app.pairing), createReceipts.preHandler],
@@ -73,16 +75,20 @@ export function registerTaskRoutes(
       ...(query.needsYou ? { needsYou: query.needsYou === 'true' } : {}),
       ...(query.column ? { column: query.column } : {}),
     }
-    // Only Hermes agents take tasks: asking for another engine's agent is an empty list, not a question for Hermes.
-    const foreign = query.agent !== undefined && port.engines.engineOf(query.agent) !== 'hermes'
-    const tasks = foreign ? [] : await port.listTasks(filter)
+    // Nobody is asked about an agent whose engine has no tasks; those it had before are among the projections.
+    const asked =
+      query.agent === undefined || engineCan(port.engines.engineOf(query.agent), 'tasks')
+    const { items, unreadable } = asked
+      ? await bothParts(port.listTasks(filter))
+      : { items: [], unreadable: false }
     const read = db
       ? snapshot(db, (sqlite) =>
           projectedTasks(sqlite, clock())
-            .filter((task) => matchesTask(task, filter))
+            // What Hermes said last may be long out of date: it is left out and said to be missing.
+            .filter((task) => matchesTask(task, filter) && (!unreadable || isScoreTask(task.id)))
             .map(taskSummary),
         )
-      : { asOfSeq: 0, data: tasks }
+      : { asOfSeq: 0, data: items }
     const columns: Record<TaskColumn, TaskSummary[]> = {
       planned: [],
       working: [],
@@ -91,7 +97,7 @@ export function registerTaskRoutes(
       done: [],
     }
     for (const task of read.data) columns[task.column].push(task)
-    return { asOfSeq: read.asOfSeq, columns }
+    return { asOfSeq: read.asOfSeq, columns, ...(unreadable ? { unreadable } : {}) }
   })
   app.get('/api/tasks/:taskId', async (request) => {
     const { taskId } = ParamsSchema.parse(request.params)
@@ -113,7 +119,7 @@ export function registerTaskRoutes(
         })
       : task
   })
-  // Creating a task: the idempotency key is passed to Hermes too, so a retried create never makes a second task.
+  // Creating a task: the idempotency key is stored with it, so a retried create never makes a second task.
   app.post('/api/tasks', creates, async (request, reply) => {
     const req = TaskCreateRequestSchema.parse(request.body)
     if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
@@ -130,10 +136,10 @@ export function registerTaskRoutes(
       .parse(request.headers['idempotency-key'] ?? randomUUID())
     const { start, ...fields } = req
     let created = await port.createTask(fields, key)
-    // The task exists once Hermes made it: a failed start leaves it Planned (with its Start button) and the answer is
-    // still 201, so a retry never makes a second task.
+    // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
+    // retry never makes a second task. A retry may find that it was started, or done, since the first time.
     let startFailed = false
-    if (start === 'now') {
+    if (start === 'now' && created.column === 'planned') {
       try {
         await port.taskAction(
           TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' }),
