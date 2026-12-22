@@ -34,7 +34,7 @@ export async function openChildStore(
   deps: ChildStoreDeps,
   child: ChildSession,
   input: string,
-): Promise<{ store: ClosableTurnStore; lastText(): string }> {
+): Promise<{ store: ClosableTurnStore; lastText(): string; calls: readonly number[] }> {
   const { parent, childId, roomId, jobId } = child
   const { runId } = parent
   const own: RunRef = { ...parent, sessionId: childId }
@@ -52,6 +52,7 @@ export async function openChildStore(
 
   let starting: number | null = null
   let last = ''
+  const calls: number[] = []
   const store = createTurnStore(
     {
       ...deps,
@@ -76,8 +77,14 @@ export async function openChildStore(
   const alive = () => store.think('')
   return {
     lastText: () => last,
+    calls,
     store: {
       ...store,
+      async beginCall(target, purpose) {
+        const n = await store.beginCall(target, purpose)
+        calls.push(n)
+        return n
+      },
       show: alive,
       think: alive,
       async commitStep(n, step) {

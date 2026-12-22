@@ -99,6 +99,16 @@ test('no control for what the Score engine lacks, and its own editors are there'
   )
 })
 
+test('RT.R4-9: its memory, skills and helpers are on its page, as its engine has them', async () => {
+  openScoreAgent()
+  await screen.findByRole('button', { name: 'Open memory' })
+  expect(screen.getByRole('button', { name: 'Manage skills' })).toBeDefined()
+  expect(document.querySelectorAll('#agent-memory-skills')).toHaveLength(1)
+  expect(
+    within(document.getElementById('agent-model')!).getByRole('heading', { name: 'Subagents' }),
+  ).toBeDefined()
+})
+
 test('the same patterns do find those controls on a Hermes agent’s page', async () => {
   open('/b/agents/builder')
   await screen.findByRole('link', { name: 'Its screen' })

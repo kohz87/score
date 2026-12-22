@@ -86,6 +86,17 @@ test('an at-once number above the contract’s limit can’t be saved', async ()
   expect(puts).toEqual([])
 })
 
+test('an agent on Score’s own engine: on or off and how many at once, and nothing else is shown or sent', async () => {
+  const puts = stub(ceiling({ maxIterations: null }))
+  const builder = { id: 'builder', name: 'builder', engine: 'score' } as unknown as AgentDetail
+  renderInRoom(<SubagentsCard agent={builder} />)
+  fireEvent.change(await screen.findByLabelText('At once'), { target: { value: '2' } })
+  for (const label of ['Model', 'Steps for each', /Time for each/])
+    expect(screen.queryByLabelText(label)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(puts).toEqual([{ enabled: true, maxConcurrent: 2 }]))
+})
+
 test('Claude Code (on_off): the on/off line only, and it saves only Allow subagents', async () => {
   const puts = stub(ceiling({ control: 'on_off' }))
   renderInRoom(<SubagentsCard agent={lead} />)

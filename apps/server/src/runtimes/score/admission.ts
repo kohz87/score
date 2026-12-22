@@ -3,17 +3,25 @@ import { agentAdmits } from '../../domain/agent-lifecycle.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import { sessionFor } from '../../domain/job-sessions.ts'
 import { attachRunMessage } from '../../domain/message-runs.ts'
+import { memorySection } from '../../domain/score-agents/memory.ts'
 import { getScoreAgent, profileTexts, type ScoreAgentRow } from '../../domain/score-agents/store.ts'
+import { skillsSection } from '../../domain/skills/store.ts'
+import { subagentRule } from '../../domain/subagents.ts'
 import type { AgentEngine } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redactKeys } from '../../redact-keys.ts'
 import { ONLY_PICTURES, picturesOf } from './pictures.ts'
+import { hasOpenRun } from './run-row.ts'
+import { helperJob } from './sub-agents/limits.ts'
 import { addEntry, upsertSession } from './transcript.ts'
 import type { RunRef } from './turn-store.ts'
 import type { ModelTarget, TurnSpec } from './types.ts'
 
 export type StartRequest = Parameters<AgentEngine['startRun']>[0]
+
+/** Nothing of the turn was stored or sent: the executor of a job may try it again. */
+export const NOTHING_SENT = { notDispatched: true }
 
 const refuse = (code: string, notice: string): never => {
   throw new HttpError(422, code, notice, { notice })
@@ -80,6 +88,23 @@ function targetsOf(
   }))
 }
 
+/** What Score itself puts into the system text for an agent. A key goes to no provider as text, whoever wrote it there. */
+export function agentTexts(
+  sqlite: DatabaseSync,
+  agentId: string,
+  /** Whose limits hold for its helpers. */
+  jobId: string | null,
+): Required<Pick<TurnSpec, 'persona' | 'instructions' | 'skills' | 'memory' | 'helpers'>> {
+  const { persona, instructions } = profileTexts(sqlite, agentId)
+  return {
+    persona: redactKeys(persona.text),
+    instructions: redactKeys(instructions.text),
+    skills: redactKeys(skillsSection(sqlite, agentId)),
+    memory: memorySection(sqlite, agentId),
+    helpers: subagentRule(sqlite, agentId, jobId),
+  }
+}
+
 /** What the turn runs on, read once: a change of the profile counts from the next turn. */
 export function planTurn(
   sqlite: DatabaseSync,
@@ -89,16 +114,13 @@ export function planTurn(
   run: { runId: string; signal: AbortSignal },
 ): { ref: RunRef; spec: TurnSpec } {
   const sessionId = req.sessionId ?? sessionFor(sqlite, { roomId, jobId, agentId: agent.id })
-  const texts = profileTexts(sqlite, agent.id)
   return {
     ref: { agentId: agent.id, sessionId, runId: run.runId, turnId: req.turnId },
     spec: {
       runId: run.runId,
       turnId: req.turnId,
-      // A key goes to no provider as text, whoever wrote it there.
       input: redactKeys(req.input),
-      persona: redactKeys(texts.persona.text),
-      instructions: redactKeys(texts.instructions.text),
+      ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId)),
       targets: targetsOf(agent, req, windowOf),
       effort: req.effort ?? agent.effort,
       signal: run.signal,
@@ -113,6 +135,14 @@ export function admitTurn(
   { roomId, jobId }: Admissible,
   now: string,
 ): DomainEventDraft[] {
+  // The dispatcher holds turns back meanwhile; others may start one too. Its history would change under it.
+  if (hasOpenRun(sqlite, ref, 'hand'))
+    throw new HttpError(
+      429,
+      'no_place',
+      'A summary of this chat is being written. This turn waits for that.',
+      NOTHING_SENT,
+    )
   // Never `queued`: a limit of the job takes every other state than `running` for a run that ended without a cost.
   const { changes } = sqlite
     .prepare(

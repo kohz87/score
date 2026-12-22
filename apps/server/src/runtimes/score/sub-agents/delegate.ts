@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { redactKeys } from '../../../redact-keys.ts'
 import { take } from '../tools/allowed.ts'
+import { callTotals } from '../run-row.ts'
 import { TURN_STOPPED } from '../tools/ask-person.ts'
 import { checkedArguments, parametersOf } from '../tools/checked-arguments.ts'
 import type { GateFacts } from '../tools/gate-rules.ts'
@@ -10,12 +11,13 @@ import { ownCaller } from '../tools/own-tools.ts'
 import { toolText } from '../tools/tool-text.ts'
 import type { ToolResult, ToolRunner } from '../tools/types.ts'
 import type { OwnTool } from '../tool-specs.ts'
-import type { EngineTools } from '../turn-tools.ts'
+import { withoutSecrets, type EngineTools } from '../turn-tools.ts'
 import type { ProviderFor, TurnSpec } from '../types.ts'
 import type { ChildGates } from './child-gate.ts'
 import { AllWaiting, helperPlaces } from './child-places.ts'
 import type { ChildStoreDeps } from './child-store.ts'
 import { runChild, type ChildEnd } from './child-turn.ts'
+import { admitChild, endChild, helperJob, helperLimits, HELPERS_OFF } from './limits.ts'
 
 // `delegate`: small tasks for helpers that work side by side inside one call, so the turn's own loop still runs one call at
 // a time (RT.R4-7).
@@ -66,7 +68,12 @@ export interface ParentTurn {
   busy: boolean
 }
 
-type Answer = ChildEnd | { state: 'not started'; text: string }
+interface Answer {
+  state: ChildEnd['state'] | 'not started'
+  text: string
+}
+/** Two tries to store an end, as the engine does it for a run. After that the end of the run ends the card. */
+const END_RETRY_MS = 100
 
 /** Without keys first: half a key has no shape. */
 function shortened(text: string, most: number): string {
@@ -93,6 +100,51 @@ export function resultOf(answers: readonly Answer[]): ToolResult {
   }
 }
 
+type Stores = Pick<ChildStoreDeps, 'db' | 'ingest' | 'clock' | 'onError'>
+
+/** Null: it is counted and has its card. Else why not. */
+async function admit(
+  { ingest }: Stores,
+  child: Parameters<typeof admitChild>[1],
+): Promise<string | null> {
+  let reason: string | null = null
+  await ingest.submit({
+    source: `score:${child.agentId}`,
+    identity: `score:${child.id}:admitted`,
+    apply({ sqlite, now }) {
+      const answer = admitChild(sqlite, child, now)
+      if (answer.start) return answer.drafts
+      reason = answer.reason
+      return []
+    },
+  })
+  return reason
+}
+
+async function ended(
+  { ingest, clock, onError }: Stores,
+  { runId, childId }: { runId: string; childId: string },
+  state: ChildEnd['state'],
+  calls: readonly number[],
+): Promise<void> {
+  for (const last of [false, true])
+    try {
+      return void (await ingest.submit({
+        source: 'score:runs',
+        identity: `score:${childId}:end`,
+        apply({ sqlite, now }) {
+          const { costUsd: usd, inputTokens, outputTokens } = callTotals(sqlite, runId, calls)
+          const tokens =
+            inputTokens === null || outputTokens === null ? null : inputTokens + outputTokens
+          return endChild(sqlite, childId, { state, usd, tokens }, now)
+        },
+      }))
+    } catch (error) {
+      onError(withoutSecrets(error))
+      if (!last) await clock.sleep(END_RETRY_MS, new AbortController().signal)
+    }
+}
+
 export function createDelegate(
   deps: ChildStoreDeps & {
     turns: ReadonlyMap<string, ParentTurn>
@@ -109,14 +161,18 @@ export function createDelegate(
       if (call.tool !== 'own' || call.name !== DELEGATE)
         throw new Error('This runner is for delegate only')
       const { runId, agentId, place, requestId } = allowed
-      const { from, sessionId } = deps.db.read((sqlite) => ({
-        from: ownCaller(sqlite, allowed),
-        sessionId: sqlite.prepare('SELECT session_id FROM runs WHERE id = ?').get(runId)?.[
-          'session_id'
-        ],
-      }))
+      const { from, sessionId, limitsOf } = deps.db.read((sqlite) => {
+        const from = ownCaller(sqlite, allowed)
+        return {
+          from,
+          sessionId: sqlite.prepare('SELECT session_id FROM runs WHERE id = ?').get(runId)?.[
+            'session_id'
+          ],
+          limitsOf: from && helperJob(sqlite, from.turnId),
+        }
+      })
       const turn = deps.turns.get(runId)
-      if (signal.aborted || !from || !turn) return refused(TURN_STOPPED)
+      if (signal.aborted || !from || limitsOf === null || !turn) return refused(TURN_STOPPED)
       if (turn.busy) return refused('A helper has no helpers.')
       const checked = checkedArguments(INPUT, call.args)
       if (!checked.ok) return refused(checked.text)
@@ -132,16 +188,23 @@ export function createDelegate(
         turn.waiting,
       )
       const { roomId, jobId } = from
+      const limits = () =>
+        deps.db.read((sqlite) => helperLimits(sqlite, { jobId: limitsOf, agentId }))
+      if (!limits().enabled) return refused(HELPERS_OFF)
       const own = { ...deps, turn, places, waiting, place, from: { roomId, jobId, step, call: at } }
-      const work = async ({
-        childId,
-        goal,
-        context = '',
-      }: (typeof tasks)[number]): Promise<Answer> => {
+      type Task = (typeof tasks)[number]
+      /** It has a place. It never rejects. */
+      const work = async ({ childId, goal, context = '' }: Task): Promise<Answer> => {
         try {
-          await places.again(childId, signal).catch(() => undefined)
           if (signal.aborted) return { state: 'not started', text: 'the turn was stopped.' }
-          return await runChild({ parent, childId, goal, context }, own, signal)
+          const reason = await admit(deps, { id: childId, jobId: limitsOf, agentId, goal })
+          if (reason !== null) return { state: 'not started', text: reason }
+          const { calls, ...end } = await runChild({ parent, childId, goal, context }, own, signal)
+          await ended(deps, { runId, childId }, end.state, calls)
+          return end
+        } catch (error) {
+          deps.onError(withoutSecrets(error))
+          return { state: 'not started', text: 'Score could not store it.' }
         } finally {
           places.give(childId)
           waiting.finished(childId)
@@ -149,8 +212,31 @@ export function createDelegate(
       }
       turn.busy = true
       try {
+        const answers: Promise<Answer>[] = []
+        const working = new Set<Promise<Answer>>()
+        const full = () => working.size > 0 && working.size >= limits().atOnce
+        for (const [index, task] of tasks.entries()) {
+          const rest = tasks.slice(index).map(({ childId }) => childId)
+          while (!signal.aborted) {
+            if (full()) {
+              waiting.held(rest, true)
+              await Promise.race(working)
+              waiting.held(rest, false)
+              continue
+            }
+            await places.again(task.childId, signal).catch(() => undefined)
+            // The person may have made the limit smaller meanwhile. A place is never kept while waiting for another helper:
+            // that one may need it to go on.
+            if (!full()) break
+            places.give(task.childId)
+          }
+          const answer = work(task)
+          answers.push(answer)
+          working.add(answer)
+          void answer.then(() => working.delete(answer))
+        }
         // None of them rejects, so the call ends only when every helper has.
-        return resultOf(await Promise.all(tasks.map(work)))
+        return resultOf(await Promise.all(answers))
       } finally {
         turn.busy = false
       }

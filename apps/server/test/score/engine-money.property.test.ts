@@ -132,11 +132,11 @@ test('spend: an own call of unknown cost stops the run until it is accepted, and
           .run(cap, accepted === null ? null : at(accepted))
         const cost = calls.reduce((sum, { row }) => sum + (row.costUsd ?? 0), 0)
         const unknown = calls.some(({ row, start, takes }) => {
-          const known = row.outcome === 'started' ? start : start + takes
+          // One that still runs is no unknown cost yet: a helper beside this one may be at it (RT.R4-7).
           return (
-            row.outcome !== 'rejected' &&
+            !['rejected', 'started'].includes(row.outcome) &&
             row.costUsd === null &&
-            (accepted === null || known > accepted)
+            (accepted === null || start + takes > accepted)
           )
         })
         expect(spendState(db.sqlite, 'sr_now')).toBe(

@@ -8,12 +8,21 @@ import { getScoreAgent } from '../../domain/score-agents/store.ts'
 import type { ScoreEngine } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
 import type { Ingest } from '../../hub/ingest.ts'
-import { admissible, admitTurn, planTurn, runOfTurn, type StartRequest } from './admission.ts'
+import {
+  admissible,
+  admitTurn,
+  NOTHING_SENT,
+  planTurn,
+  runOfTurn,
+  type StartRequest,
+} from './admission.ts'
 import { finishRun, type RunEnd } from './finish.ts'
 import { leadProblem } from './lead-ready.ts'
 import { Places } from './places.ts'
 import { recoverRuns } from './recovery.ts'
+import { createSessionCalls } from './session-calls.ts'
 import { agentIsStopping, runIsStopping } from './tool-rows.ts'
+import { toolSpecs } from './tool-specs.ts'
 import {
   turnTools,
   workspaceTexts,
@@ -52,8 +61,6 @@ export interface ScoreEngineDeps {
   onError(this: void, error: unknown): void
 }
 
-/** Nothing of the turn was stored or sent: the executor of a job may try it again. */
-const NOTHING_SENT = { notDispatched: true }
 /** Without tools there is no place to ask for. */
 const NO_PLACE: Place = { sandbox: 'docker', network: false, folder: '' }
 
@@ -97,6 +104,15 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
     },
   })
 
+  const sessions = createSessionCalls({ ...deps, places }, (agentId) => {
+    const place = tools?.placeOf(db.sqlite, agentId) ?? NO_PLACE
+    const nobody = { agentId, sessionId: '', runId: '', turnId: '', jobId: '', place }
+    return {
+      workspace: place.folder === '' ? null : { network: place.network },
+      tools: tools ? toolSpecs(tools.facts(nobody)).specs : [],
+    }
+  })
+
   /** Ends what the run left running. An error says nothing about a command, so it isn't known to be gone. */
   const stopSandboxes = async (runId: string): Promise<'stopped' | 'unconfirmed'> => {
     if (!tools) return 'stopped'
@@ -124,7 +140,12 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
   ): Promise<{ spec: TurnSpec; offered: TurnTools }> => {
     const texts = await workspaceTexts(parts, turn, spec.signal, onError)
     const offered = turnTools(parts, { db, onError }, turn, store, (told) => (run.waiting = told))
-    return { spec: { ...spec, ...texts }, offered }
+    const offer = () => {
+      const now = offered.offer()
+      sessions.sent(turn.agentId, { ...texts, tools: now.specs })
+      return now
+    }
+    return { spec: { ...spec, ...texts }, offered: { offer } }
   }
 
   /** The turn's own answer; after a stop only for as long as it is worth waiting for. */
@@ -344,8 +365,9 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
     // `answered` reads the row by its id and compares the digest there: the delivery itself has none.
     deliverDecision: (req) => Promise.resolve(tools?.gate.answered(req) ?? 'not_pending'),
     answerQuestion: (req) => tools?.answerQuestion?.(req) ?? Promise.resolve('not_pending'),
-    rewindSession: () => Promise.resolve({ status: 'skipped', reason: 'no_session' }),
-    sessionContext: () => Promise.resolve(null),
+    rewindSession: sessions.rewindSession,
+    compactSession: sessions.compactSession,
+    sessionContext: sessions.sessionContext,
     async recover() {
       try {
         await tools?.cleanUp()
@@ -359,7 +381,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       closed = true
       for (const run of active.values()) abort(run, 'close')
       await Promise.allSettled(admitting.values())
-      await Promise.allSettled([...active.values()].map((run) => run.done))
+      await Promise.allSettled([sessions.close(), ...[...active.values()].map((run) => run.done)])
       tools?.close?.()
     },
   }

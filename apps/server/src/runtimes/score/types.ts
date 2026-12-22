@@ -196,6 +196,10 @@ export interface TurnSpec {
   /** Where the tools work, and its AGENTS.md: for the system text. */
   workspace?: { network: boolean } | null
   rules?: { text: string | null; problem: string | null } | null
+  /** The sections of that name in the system text; empty or missing: no section. */
+  skills?: string
+  memory?: string
+  helpers?: string
 }
 
 /**

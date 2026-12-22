@@ -20,7 +20,7 @@ import { ended, engineOn, realClock, turnFor } from './engine-helpers.ts'
 import { DOCKER } from './gate-helpers.ts'
 import type { Script } from './team-helpers.ts'
 
-/** The capability as it is once RT.R4 is joined, for a whole file. */
+/** The capability as it is since RT.R4, whatever a test beside it sets, for a whole file. */
 export function withMemory(): void {
   const score = ENGINE_CAPABILITIES.score as { memory: boolean }
   const before = score.memory
@@ -28,7 +28,7 @@ export function withMemory(): void {
   afterAll(() => void (score.memory = before))
 }
 
-/** The real engine, loop, gate and memory tools, put together as RT.R4-9 joins them; only the model is made up. */
+/** The real engine, loop, gate and memory tools, put together as the server joins them; only the model is made up. */
 export function memoryEngine(
   { db, ingest }: { db: ScoreDb; ingest: Ingest },
   script: Script,

@@ -35,6 +35,8 @@ export interface ChildDeps extends ChildStoreDeps {
 export interface ChildEnd {
   state: 'done' | 'failed'
   text: string
+  /** The numbers of its model calls. */
+  calls: readonly number[]
 }
 
 const TURN_MINUTES = 15
@@ -58,7 +60,7 @@ const OWN_WORDS: Partial<Record<TurnErrorCode, string>> = {
   not_allowed: "It stopped, because the person didn't allow what it tried.",
 }
 
-function endOf({ status, code }: TurnEnd, text: string): ChildEnd {
+function endOf({ status, code }: TurnEnd, text: string): Omit<ChildEnd, 'calls'> {
   if (status === 'cancelled') return { state: 'failed', text: STOPPED }
   if (code !== null) return { state: 'failed', text: OWN_WORDS[code] ?? sentenceOf(code) }
   return text.trim() === ''
@@ -77,6 +79,7 @@ export async function runChild(
   /** The helper's own working time. */
   let told: ((on: boolean) => void) | null = null
   let store: ClosableTurnStore | null = null
+  let calls: readonly number[] = []
   const { gate, close } = deps.gates.open(
     { childId, runId, agentId },
     {
@@ -97,7 +100,7 @@ export async function runChild(
       context.trim() === '' ? goal : `${goal}\n\nWhat you need for it:\n\n${context}`,
     )
     const opened = await openChildStore(deps, { parent, childId, ...from }, input)
-    store = opened.store
+    ;({ store, calls } = opened)
     // The parent's session: a "for this session" is about the chat that the person sees.
     const run: ToolRun = { runId, turnId, agentId, sessionId, jobId: from.jobId, place }
     const tools = turnTools(
@@ -118,11 +121,11 @@ export async function runChild(
     const { provider } = turn
     const end = await play({ ...turn.spec, input, signal }, { provider, store, clock, tools })
     await store.close()
-    return endOf(end, opened.lastText())
+    return { ...endOf(end, opened.lastText()), calls }
   } catch (error) {
-    if (signal.aborted) return { state: 'failed', text: STOPPED }
+    if (signal.aborted) return { state: 'failed', text: STOPPED, calls }
     onError(withoutSecrets(error))
-    return { state: 'failed', text: FAILED }
+    return { state: 'failed', text: FAILED, calls }
   } finally {
     close()
     // What couldn't be stored was reported above.

@@ -1,6 +1,6 @@
 import { actsInProcess, isCodingId, isCodingRuntime } from '../../engines/engine-of.ts'
 import { runSubagentRule } from './subagent-scope.ts'
-import { ENGINE_CAPABILITIES, ORCH_CAPACITY, ORC_CAPABILITY_PLACEHOLDER } from '@score/contract'
+import { ORCH_CAPACITY, ORC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { z } from 'zod'
 import { agentAdmits, agentPausedAt, lifecycleOf } from '../agent-lifecycle.ts'
 import { teamPausedAt } from '../team-pause.ts'
@@ -129,8 +129,8 @@ export const admissionMethods = {
           check: this.leadCheck(sqlite, o.id),
           helperLines: [
             ...helperLines(sqlite, o),
-            // Score's own agents have no subagents until RT.R4: they aren't told of any.
-            ...(o.lead_agent_id && (!inProcess || ENGINE_CAPABILITIES.score.subagents)
+            // Score's own agents have it in their system text.
+            ...(o.lead_agent_id && !inProcess
               ? [runSubagentRule(sqlite, o.id, o.lead_agent_id)]
               : []),
           ],

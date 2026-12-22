@@ -33,7 +33,8 @@ export function createLiveRuns<T>(
     async run(request) {
       const { runId } = request
       // The last command may have outlived its time limit: until it is known to be gone, it may still change the workspace.
-      if (ending.openOf(runId).length > 0) return UNAVAILABLE
+      // One that is just being removed belongs to a helper beside this one, which waits for that itself.
+      if (ending.leftOf(runId).length > 0) return UNAVAILABLE
       const stop = new AbortController()
       const { promise: over, resolve } = Promise.withResolvers<void>()
       const entry = { runId, stop, over }

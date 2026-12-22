@@ -1,6 +1,6 @@
 import { AgentDetailSchema, MemoryPageSchema, type MemoryItem } from '@score/contract'
+import { memorySection } from '../../src/domain/score-agents/memory.ts'
 import { expect, test, vi } from 'vitest'
-import { memorySection, removeAllNotes } from '../../src/domain/score-agents/memory.ts'
 import {
   addProvider,
   eventsOf,
@@ -135,8 +135,6 @@ test('a removed Score agent has no memory page, and no write brings it back', as
   expect(
     world.env.db.sqlite.prepare("SELECT 1 FROM agents_proj WHERE id = 'writer'").all(),
   ).toEqual([])
-  // Called by lifecycle.ts from RT.R4-9 on.
-  removeAllNotes(world.env.db.sqlite, 'writer')
   expect(tablesWith('Ships on Fridays')).toEqual([])
 })
 

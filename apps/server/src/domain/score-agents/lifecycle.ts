@@ -7,6 +7,7 @@ import { readAgent } from '../agents.ts'
 import { removeCodingAgent } from '../../runtimes/coding/store.ts'
 import { removeAllTicks } from '../skills/store.ts'
 import { syncTeamRoomMembers } from '../team-room.ts'
+import { removeAllNotes } from './memory.ts'
 import { getScoreAgent, removeScoreAgent } from './store.ts'
 
 export const noSuchAgent = () => new HttpError(404, 'not_found', 'Couldn’t find that agent.')
@@ -35,7 +36,7 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
         throw new HttpError(409, 'agent_busy', 'This agent is working. Stop it first.')
       const previous = readAgent(sqlite, agentId)
       removeScoreAgent(sqlite, agentId, now)
-      // `removeAllNotes` goes here too, from RT.R4-9 on.
+      removeAllNotes(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       // Also the row it kept from another engine, and its MCP access.
       removeCodingAgent(sqlite, agentId, now)

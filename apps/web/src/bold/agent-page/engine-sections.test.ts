@@ -7,10 +7,8 @@ import { agentCan, agentEngine, sectionGap } from './engine-sections.ts'
 const LINES: Record<string, Partial<Record<string, string>>> = {
   hermes: {},
   codex: { 'agent-memory-skills': 'Codex agents don’t have memory or skills in Score.' },
-  // RT.R3-16: its place, its Never rules and its connectors are on the page.
-  score: {
-    'agent-memory-skills': 'Score agents don’t have memory or skills in Score.',
-  },
+  // RT.R3-16: its place, its Never rules and its connectors are on the page; since RT.R4-9 its memory and skills too.
+  score: {},
 }
 
 test('each section of each engine has its content or its one line', () => {

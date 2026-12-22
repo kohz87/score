@@ -188,3 +188,45 @@ test('fake mode with tools: a call when the tool is there, words when it is not,
   ])
   expect((await answer({ ...steps('done'), tools: [] })).calls).toEqual([])
 })
+
+test('fake mode with memory, skills, helpers and a full window (RT.R4-9): what is asked for, only with the tool for it', async () => {
+  const tools = ['remember', 'load_skill', 'delegate', 'shell'].map((name) => ({
+    ...{ name, description: '', parameters: {} },
+  }))
+  const callsOf = async (text: string, offered = tools) => {
+    const { events } = await play(new FakeProvider(undefined, { sleep }), {
+      ...ask(text),
+      tools: offered,
+    })
+    return events.flatMap((event) =>
+      event.kind === 'finish' ? event.calls.map(({ name, args }) => ({ name, args })) : [],
+    )
+  }
+  expect(await callsOf('[fake:remember Ships on Friday]')).toEqual([
+    { name: 'remember', args: { text: 'Ships on Friday', about: 'work' } },
+  ])
+  expect(await callsOf('[fake:skill notes]')).toEqual([
+    { name: 'load_skill', args: { name: 'notes' } },
+  ])
+  const goals = (word: string) => ({
+    tasks: [{ goal: `Part 1 [fake:${word}]` }, { goal: 'Part 2 [fake:tool]' }],
+  })
+  expect(await callsOf('[fake:delegate 2]')).toEqual([{ name: 'delegate', args: goals('tool') }])
+  expect(await callsOf('[fake:delegate-asks 2]')).toEqual([
+    { name: 'delegate', args: goals('dangerous') },
+  ])
+  for (const word of ['remember x', 'skill notes', 'delegate 2'])
+    expect(await callsOf(`[fake:${word}]`, [])).toEqual([])
+
+  const full = new FakeProvider(undefined, { sleep })
+  expect((await play(full, ask('[fake:full]'))).error).toMatchObject({ code: 'context_full' })
+  expect((await play(full, ask('[fake:full]'))).error).toBeNull()
+})
+
+test('the words by which fake mode knows a request for a summary are those of the real one', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = (name: string) =>
+    readFileSync(new URL(`../../src/runtimes/score/${name}`, import.meta.url), 'utf8')
+  const begins = /SUMMARY_TASK = '([^']+)'/.exec(source('fake-provider.ts'))![1]!
+  expect(source('compact.ts')).toContain(begins)
+})

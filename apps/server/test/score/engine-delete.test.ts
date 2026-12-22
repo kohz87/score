@@ -13,6 +13,8 @@ import {
   rows,
   turnFor,
 } from './engine-helpers.ts'
+import { delegate, helpersWorld } from './sub-agents-helpers.ts'
+import { step } from './tools-loop-helpers.ts'
 
 engineSuite()
 
@@ -31,6 +33,20 @@ test('13 #33: deleting the room takes sessions and entries along and leaves the 
   expect(entriesOf(db, runId)).toEqual([])
   expect(entriesOf(db, kept.runId)).toHaveLength(2)
   expect(rows(db, 'SELECT run_id FROM model_calls')).toHaveLength(2)
+  expect(rows(db, 'PRAGMA foreign_key_check')).toEqual([])
+})
+
+test('13 #33: a room takes the transcripts and cards of the helpers in it along (RT.R4-9)', async () => {
+  const world = helpersWorld([step('', delegate(['one', 'two']))], {})
+  const { db } = world
+  const runId = await world.start()
+  await world.over(runId)
+  expect(rows(db, 'SELECT 1 FROM score_sessions')).toHaveLength(3)
+  db.sqlite.exec("UPDATE rooms SET kind = 'room', role = 'room' WHERE id = 'direct-builder'")
+  db.tx((sqlite) => deleteRoom(sqlite, 'direct-builder', 'builder', AT))
+  for (const table of ['score_sessions', 'score_entries', 'subagents'])
+    expect([table, rows(db, `SELECT * FROM ${table}`)]).toEqual([table, []])
+  expect(rows(db, 'SELECT 1 FROM model_calls')).toHaveLength(4)
   expect(rows(db, 'PRAGMA foreign_key_check')).toEqual([])
 })
 

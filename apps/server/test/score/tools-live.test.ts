@@ -7,6 +7,7 @@ import { ASK_PERSON } from '../../src/runtimes/score/tools/ask-person.ts'
 import { modelName, nameTable } from '../../src/runtimes/score/tools/names.ts'
 import { SYSTEMCTL } from '../../src/runtimes/coding/unit-systemd-types.ts'
 import type { ToolRun } from '../../src/runtimes/score/turn-tools.ts'
+import { createHelpers } from '../../src/runtimes/score/sub-agents/helpers.ts'
 import { buildScoreTools } from '../../src/start-server-score-tools.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { copyOf, engineSuite, rows } from './engine-helpers.ts'
@@ -18,6 +19,7 @@ import { madeUpLive } from './tools-live-helpers.ts'
 // The live parts as they are joined, on a made-up Docker and computer.
 
 engineSuite()
+const priceCall = () => ({ kind: 'unknown' as const })
 beforeEach(() => {
   vi.stubEnv('DOCKER_HOST', undefined)
   vi.stubEnv('XDG_RUNTIME_DIR', undefined)
@@ -32,6 +34,7 @@ function live() {
   const tools = buildScoreTools({
     ...{ ...made, clock, programs, home, fake: false, installationId: INSTALLATION },
     policy: defaultRootPolicy([home]),
+    helpers: createHelpers({ ...made, clock, priceCall, onError: (e) => void errors.push(e) }),
     secrets: mcpSecrets(() => {
       throw new Error('No secret here')
     }),

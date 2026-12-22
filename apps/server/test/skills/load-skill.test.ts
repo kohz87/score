@@ -65,7 +65,7 @@ const load = (
     signal ?? new AbortController().signal,
   )
 
-/** The real engine, loop and gate, with this one tool of Score's own; RT.R4-9 joins it with the others. */
+/** The real engine, loop and gate, with this one tool of Score’s own. `join-offered.property.test.ts` has it with the others. */
 function world(
   { db, ingest }: { db: ScoreDb; ingest: Ingest },
   script: (request: ModelRequest, n: number) => FakeStep[],
@@ -80,7 +80,7 @@ function world(
     { db, ingest },
     {
       provider: () => provider,
-      // What the admission will read (RT.R4-9).
+      // As the admission reads it.
       runTurn(spec, deps) {
         const told = { ...spec, skills: skillsSection(db.sqlite, 'builder') }
         return runTurn(told, deps)

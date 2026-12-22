@@ -71,16 +71,24 @@ export function endSubagentRow(
   return changed ? rowEvent(sqlite, id) : []
 }
 
-/** A run ended before its subagent said so (Stop, a crash): nothing of it is still running. */
+/**
+ * A run ended before its subagent said so (Stop, a crash): nothing of it is still running. With `runId`, a helper that another
+ * run of a Score agent has a session for stays as it is.
+ */
 export function endRunningSubagentsOf(
   sqlite: DatabaseSync,
   jobId: string,
   profile: string,
   now: string,
+  runId: string | null = null,
 ): DomainEventDraft[] {
   const running = sqlite
-    .prepare("SELECT id FROM subagents WHERE job_id = ? AND profile = ? AND state = 'running'")
-    .all(jobId, profile) as { id: string }[]
+    .prepare(
+      `SELECT id FROM subagents s WHERE job_id = ?1 AND profile = ?2 AND state = 'running'
+       AND NOT EXISTS (SELECT 1 FROM score_entries e
+                       WHERE e.agent_id = s.profile AND e.session_id = s.id AND e.run_id != ?3)`,
+    )
+    .all(jobId, profile, runId) as { id: string }[]
   return running.flatMap(({ id }) => endSubagentRow(sqlite, id, 'failed', now))
 }
 
@@ -88,7 +96,7 @@ export function setSubagentCost(
   sqlite: DatabaseSync,
   id: string,
   usd: number | null,
-  tokens: number,
+  tokens: number | null,
 ): DomainEventDraft[] {
   const changed = sqlite
     .prepare(

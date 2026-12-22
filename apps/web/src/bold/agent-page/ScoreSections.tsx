@@ -1,5 +1,8 @@
 import type { AgentDetail } from '@score/contract'
+import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { AgentConnectorsSection } from './AgentConnectorsSection.tsx'
+import { agentCan, sectionGap } from './engine-sections.ts'
+import { MemorySection } from './MemorySection.tsx'
 import { personaWords } from './persona-model.ts'
 import { useProfile } from './profile-queries.ts'
 import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
@@ -57,10 +60,15 @@ export function ScoreSections({
             {agent.model?.fallback && ` If it’s unavailable: ${agent.model.fallback}.`}
           </p>
         )}
+        {agentCan(agent, 'subagents') && <SubagentsCard agent={agent} />}
       </section>
       <ScoreSafetySection agent={agent} profile={profile.data} initialOpen={initialOpen} />
       <AgentConnectorsSection agent={agent} />
-      <SectionGap agent={agent} section="agent-memory-skills" />
+      {sectionGap(agent, 'agent-memory-skills') === null ? (
+        <MemorySection agent={agent} initialOpen={initialOpen} />
+      ) : (
+        <SectionGap agent={agent} section="agent-memory-skills" />
+      )}
       <WorkSection
         agent={agent}
         coding

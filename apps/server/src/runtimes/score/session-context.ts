@@ -1,7 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ContextPart, ContextPartKind, SessionContextReading } from '@score/contract'
 import { getScoreAgent } from '../../domain/score-agents/store.ts'
-import { estimateTokens, fitHistory, historyBytes, outputLimit, requestTokens } from './context.ts'
+import {
+  estimateTokens,
+  fitHistory,
+  historyBytes,
+  outputLimit,
+  requestTokens,
+  specBytes,
+} from './context.ts'
 import { buildSystem, type SystemTexts } from './prompt.ts'
 import { pairTools } from './tool-pairs.ts'
 import { liveEntries, type SessionKey } from './transcript.ts'
@@ -42,9 +49,10 @@ export function sessionContextOf(
   // No run has this id, so every entry is an earlier one.
   const { entries } = liveEntries(sqlite, facts, '', share)
   const { messages } = fitHistory({
-    // As the loop calls it, without the size of the tools: what is left out here must be what is left out there.
+    // As the loop calls it: what is left out here must be what is left out there.
     ...{ system: buildSystem(facts.system), history: entries, input: '', windowTokens: window },
     ...{ maxOutputTokens: outputLimit(window), drop: 'none' },
+    toolBytes: specBytes(facts.tools),
   })
   const parts = partsOf(facts.system, facts.tools, messages)
   const estimate = parts.reduce((sum, part) => sum + part.tokens, 0)

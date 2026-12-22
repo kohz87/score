@@ -4,6 +4,7 @@ import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records
 import { completeRunMessage, MessageRunSchema } from '../../domain/message-runs.ts'
 import { flushHeld } from '../../domain/message-runs-stream.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
+import { endHelpersOf } from './sub-agents/limits.ts'
 import { joinsRooms } from '../../domain/room-agents.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
@@ -109,6 +110,7 @@ export async function finishRun(
         .run(end.status === 'cancelled' ? 'cancelled' : 'failed', end.code, now, runId)
       endUnknown(sqlite, runId, TOOL_CUT[end.status], now)
       const drafts: DomainEventDraft[] = closeRunQuestions(sqlite, runId, now)
+      drafts.push(...endHelpersOf(sqlite, { runId, agentId: run.profile }, now))
       let reply = replyOf(sqlite, runId)
       if (reply === null || lastCallCut(sqlite, runId)) {
         // Of a call that wasn't committed, what the person has read is what the model said. It comes from the chat, also when
@@ -120,8 +122,10 @@ export async function finishRun(
           reply = (reply ?? '') + (reply?.trim() ? STEP_GAP : '') + partial
           const own = sqlite
             .prepare(
-              `SELECT agent_id AS agentId, session_id AS sessionId, turn_id AS turnId FROM score_entries
-               WHERE run_id = ? AND role = 'user'`,
+              // Its own session: a helper of it has a user entry too.
+              `SELECT e.agent_id AS agentId, e.session_id AS sessionId, e.turn_id AS turnId
+               FROM runs r JOIN score_entries e ON e.agent_id = r.profile AND e.session_id = r.session_id AND e.run_id = r.id
+               WHERE r.id = ? AND e.role = 'user'`,
             )
             .get(runId) as { agentId: string; sessionId: string; turnId: string } | undefined
           if (own) addEntry(sqlite, { ...own, runId, role: 'assistant', text: partial }, now)

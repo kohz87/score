@@ -129,8 +129,12 @@ test('two Score agents hand work to each other for as long as they like, until t
     { state: 'working' },
   ])
   expect(rows(world.db, 'SELECT xtc_hash FROM message_runs WHERE xtc_hash IS NOT NULL')).toEqual([])
-  for (const request of world.requests)
-    expect(JSON.stringify(request)).not.toMatch(/capability|xtc_|subagent/i)
+  for (const request of world.requests) {
+    expect(JSON.stringify(request)).not.toMatch(/capability|xtc_/i)
+    // Its helpers are named once, in the system text (RT.R4-9), and never in what the room says.
+    expect(request.system.match(/You may use subagents/g)).toHaveLength(1)
+    expect(JSON.stringify(request.messages)).not.toMatch(/subagent/i)
+  }
 
   const jobId = String(rows(world.db, "SELECT id FROM jobs WHERE room_id = 'team'")[0]!['id'])
   world.db.tx((sqlite) => stopJob(sqlite, jobId, new Date().toISOString()))

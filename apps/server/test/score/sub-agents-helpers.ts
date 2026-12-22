@@ -1,7 +1,9 @@
+import { SUBAGENT_LIMITS } from '@score/contract'
 import { expect } from 'vitest'
+import { setCeiling } from '../../src/domain/subagents.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import type { ModelRequest, ToolCall } from '../../src/runtimes/score/types.ts'
-import { rows, type Row } from './engine-helpers.ts'
+import { copyOf, rows, type Row } from './engine-helpers.ts'
 import {
   step,
   toolsWorld,
@@ -45,6 +47,9 @@ export function helpersWorld(
   helpers: Scripts,
   options: Partial<WorldOptions> = {},
 ) {
+  const made = options.made ?? copyOf()
+  // As many at once as a call can name. A test of the limits sets its own afterwards.
+  setCeiling(made.db.sqlite, 'builder', { maxConcurrent: SUBAGENT_LIMITS.maxConcurrent })
   const [turnLeft, left] = [[...turn], structuredClone(helpers)]
   const requests: { task: string; helper: boolean; request: ModelRequest }[] = []
   const world = toolsWorld({
@@ -56,6 +61,7 @@ export function helpersWorld(
       return turnLeft.shift() ?? step('All done.')
     },
     ...options,
+    made,
   })
   return {
     ...world,

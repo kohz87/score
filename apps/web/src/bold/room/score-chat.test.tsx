@@ -1,10 +1,11 @@
 import type { AgentSummary, Message } from '@score/contract'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { ContextMeter } from '../../routes/chat/ContextMeter.tsx'
 import { RewindDialog } from '../../routes/chat/RewindDialog.tsx'
 import { useModelChoices } from '../models/use-model-choices.ts'
 import { ByAgentTable } from '../BoldUsageAgentTable.tsx'
+import { scoreCan } from '../engine-can-test-helpers.ts'
 import { provider, refusal, serve } from '../providers/providers-test-utils.tsx'
 import { reportFixture } from '../../test/reports-fixtures.ts'
 import { BoldMessage } from './BoldMessage.tsx'
@@ -150,32 +151,36 @@ test('NEW-5: its context has no Compact, and the words are not Hermes’s', asyn
   expect(panel.textContent).not.toMatch(/compact|Hermes/i)
 })
 
-test('NEW-5: deleting a message offers the one thing there is: hiding it in Score', async () => {
-  const { by } = serve({
-    'GET rooms/r/messages/m/rewind-plan': () => Response.json(plan),
-    'GET rooms/r/shares': () => Response.json({ items: [] }),
-    'POST rooms/r/messages/m/rewind': () => Response.json({}),
+// Since RT.R4-9 a Score agent can be taken back: the rule is for an engine that can't.
+describe('with an engine that never rewinds', () => {
+  scoreCan({ rewind: 'no' })
+  test('NEW-5: deleting a message offers the one thing there is: hiding it in Score', async () => {
+    const { by } = serve({
+      'GET rooms/r/messages/m/rewind-plan': () => Response.json(plan),
+      'GET rooms/r/shares': () => Response.json({ items: [] }),
+      'POST rooms/r/messages/m/rewind': () => Response.json({}),
+    })
+    const plan = {
+      hiddenCount: 2,
+      agents: [{ agentId: 'helper', turns: 1, cannot: 'no_session' }],
+      blocked: null,
+    }
+    renderInRoom(
+      <RewindDialog
+        roomId="r"
+        messageId="m"
+        mode="delete"
+        agents={roster}
+        onDone={() => undefined}
+        onClose={() => undefined}
+      />,
+    )
+    expect(await screen.findByText(/helper will still remember it/)).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Rewind/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide in Score' }))
+    await waitFor(() => expect(by('POST')).toHaveLength(1))
+    expect(by('POST')[0]!.body).toMatchObject({ scoreOnly: true })
   })
-  const plan = {
-    hiddenCount: 2,
-    agents: [{ agentId: 'helper', turns: 1, cannot: 'no_session' }],
-    blocked: null,
-  }
-  renderInRoom(
-    <RewindDialog
-      roomId="r"
-      messageId="m"
-      mode="delete"
-      agents={roster}
-      onDone={() => undefined}
-      onClose={() => undefined}
-    />,
-  )
-  expect(await screen.findByText(/helper will still remember it/)).toBeDefined()
-  expect(screen.queryByRole('button', { name: /Rewind/ })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Hide in Score' }))
-  await waitFor(() => expect(by('POST')).toHaveLength(1))
-  expect(by('POST')[0]!.body).toMatchObject({ scoreOnly: true })
 })
 
 test('NEW-6: missing cache figures are laid at the engine that gave none', () => {
