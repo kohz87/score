@@ -52,7 +52,7 @@ const UNRESOLVED_INSTALLATION = '00000000-0000-4000-8000-000000000000'
 
 export async function startServer(
   config: Config,
-  { logger, listen, listenBridge, webDirectory }: StartServerOptions = {},
+  { logger, listen, listenBridge, webDirectory, codingUnits }: StartServerOptions = {},
 ) {
   // First of all: no process started from here on may inherit a key (docs/invariants/v2-runtime.md R2-12b).
   const environment = takeEnvironmentKeys(process.env)
@@ -152,7 +152,7 @@ export async function startServer(
     const codingJournal = new CodingJournal(journal, () => database.sqlite.isTransaction)
     let orchestrator: Orchestrator | undefined = undefined
     const unit =
-      config.mode === 'live'
+      config.mode === 'live' || codingUnits
         ? new UnitBackend({
             db: database,
             journal: codingJournal,
@@ -168,6 +168,7 @@ export async function startServer(
             onEnded: () => orchestrator?.kick(),
             ...(forcedFallback ? { forced: true } : {}),
             onError: (error) => app?.log.error({ err: error }, 'Coding unit backend failed'),
+            ...(config.mode === 'fake' ? codingUnits : {}),
           })
         : undefined
     if (unit) {

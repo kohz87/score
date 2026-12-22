@@ -6,6 +6,12 @@ import type { ScoreEngineDeps } from '../../src/runtimes/score/engine.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { runTurn } from '../../src/runtimes/score/loop.ts'
 import { take } from '../../src/runtimes/score/tools/allowed.ts'
+import {
+  ASK_PERSON,
+  createAskPerson,
+  type AskPerson,
+} from '../../src/runtimes/score/tools/ask-person.ts'
+import { ownRight } from '../../src/runtimes/score/tools/own-tools.ts'
 import type { ToolResult, ToolRunner } from '../../src/runtimes/score/tools/types.ts'
 import type { ToolFacts } from '../../src/runtimes/score/tool-specs.ts'
 import type { EngineTools } from '../../src/runtimes/score/turn-tools.ts'
@@ -43,6 +49,12 @@ export const FACTS: ToolFacts = {
   mcp: [{ ...MCP, label: 'Files', description: 'Lists', parameters: { type: 'object' } }],
 }
 
+const ASK_SPEC = {
+  name: ASK_PERSON.name,
+  description: ASK_PERSON.description,
+  parameters: { type: 'object' as const },
+}
+
 export interface WorldOptions {
   made?: { db: ScoreDb; ingest: Ingest }
   /** The n-th request of the whole world, from 1. */
@@ -58,6 +70,8 @@ export interface WorldOptions {
   output?: (command: string) => ToolResult
   /** Tools other than the shell go on until they are told to stop. */
   slowTools?: boolean
+  /** With the real `ask_person`, on the engine's own places. */
+  askPerson?: boolean
 }
 
 export function toolsWorld(options: WorldOptions) {
@@ -147,8 +161,21 @@ export function toolsWorld(options: WorldOptions) {
   }
 
   let gateWorld!: ReturnType<typeof gateOn>
+  let asking!: AskPerson
   const tools: ScoreEngineDeps['tools'] = (hooks) => {
-    gateWorld = gateOn({ db: watchedDb, ingest: watchedIngest }, { clock, ...hooks })
+    const shared = { db: watchedDb, ingest: watchedIngest, clock, ...hooks }
+    gateWorld = gateOn(shared, {
+      ...{ clock, ...hooks },
+      ...(options.askPerson ? { ownRight } : {}),
+    })
+    asking = createAskPerson({ ...shared, onError: (error) => wrong.push(String(error)) })
+    const question: ToolRunner = {
+      run(allowed, signal) {
+        const { args } = take(allowed) as unknown as { args: { question: string } }
+        const { agentId, runId, requestId } = allowed
+        return asking.ask({ agentId, runId, requestId, assertOpen: () => undefined }, args, signal)
+      },
+    }
     return {
       gate: gateWorld.gate,
       runners: {
@@ -156,7 +183,8 @@ export function toolsWorld(options: WorldOptions) {
         ...{ edit_file: runner, web_fetch: runner, mcp: runner, own: runner },
       },
       placeOf: () => DOCKER,
-      facts: () => options.facts ?? FACTS,
+      facts: () => options.facts ?? (options.askPerson ? { ...FACTS, own: [ASK_SPEC] } : FACTS),
+      ...(options.askPerson ? { ownRunners: new Map([[ASK_PERSON.name, question]]) } : {}),
       async stopSandboxes(runId) {
         kills.get(runId)?.()
         await Promise.allSettled(
@@ -204,6 +232,7 @@ export function toolsWorld(options: WorldOptions) {
   return {
     ...{ db, ingest, clock, engine, errors, provider, seen, wrong, status, isOver, until },
     gate: gateWorld,
+    asking,
     start: async (agentId = 'builder', input = 'hello') =>
       (await engine.startRun(turnFor(db, agentId, input))).runId,
     stop(runId: string, agentId = 'builder') {

@@ -1,6 +1,7 @@
 import { isContainerId, listArgs } from './docker-args.ts'
 import { askDocker, waited, type DockerClient } from './docker-client.ts'
-import { createRemover, retryMs } from './removal.ts'
+import { createRemover } from './removal.ts'
+import { retryMs } from './until-gone.ts'
 
 // What an earlier server left: every container with this installation's label, and every row that is still open. It runs
 // once, before any turn is admitted (RT-runtime.md 3.5).
@@ -59,7 +60,7 @@ export async function cleanUp(deps: CleanUpDeps): Promise<CleanUp> {
         if (deps.signal.aborted) return
         const row = rows.get(id)
         // It goes on trying by itself.
-        await remover.remove({ id: row?.id ?? null, runId: row?.runId ?? null, containerId: id })
+        await remover.end({ id: row?.id ?? null, runId: row?.runId ?? null, containerId: id })
       }
     }
     await Promise.all(Array.from({ length: TOGETHER }, next))

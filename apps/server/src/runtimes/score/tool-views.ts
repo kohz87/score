@@ -4,6 +4,7 @@ import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
 import { framesForTool, recordFrame } from '../../domain/watch-frames.ts'
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-output.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { jsonWithoutKeys } from '../../redact-keys.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { setRun } from './run-row.ts'
 import type { CheckedCall, ToolResult } from './tools/types.ts'
@@ -47,7 +48,7 @@ function previewOf(call: CheckedCall): string {
       return `${call.pattern} in ${call.path}`
     case 'mcp':
     case 'own':
-      return JSON.stringify(call.args)
+      return jsonWithoutKeys(call.args)
   }
 }
 

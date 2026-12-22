@@ -150,7 +150,7 @@ test('units an earlier server left are killed first, and only those; until syste
     deaf: 0,
   })
   const pid = computer.add()
-  const process = { pid, startTime: computer.startOf(pid)! }
+  const process = { pid, startTime: computer.started(pid)! }
   rows.made({ id: 'a', runId: 'run', agentId: 'builder', process })
   let answers = false
   const units = new Set(['old'])

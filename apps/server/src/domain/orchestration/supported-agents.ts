@@ -1,4 +1,5 @@
 import { engineOfRuntime, isCodingRuntime } from '../../engines/engine-of.ts'
+import { engineLabel } from '../../engines/labels.ts'
 import { ENGINE_CAPABILITIES, type AgentSummary, type WorkerReadiness } from '@score/contract'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
 import { HttpError } from '../../errors.ts'
@@ -42,6 +43,14 @@ export const forbiddenPermissionError = (agentIds: readonly string[]): HttpError
 /** Coding runtimes that can take orchestration steps (7.7b §1). Antigravity may leave scheduled work behind its run. */
 export const WORKER_RUNTIMES: readonly string[] = ['claude-code', 'codex']
 
+/** "a Hermes or Score agent": the engines that can do this, for a sentence. The table of capabilities decides. */
+export function agentsThat(can: 'lead' | 'worker'): string {
+  const names = Object.entries(ENGINE_CAPABILITIES).flatMap(([engine, able]) =>
+    able[can] ? [engineLabel(engine)] : [],
+  )
+  return `a ${names.join(', ').replace(/, ([^,]*)$/, ' or $1')} agent`
+}
+
 /**
  * Whether the agent's engine can't do this yet (RT-runtime.md 2.5). Coding agents have rules and sentences of their own. A
  * missing engine is read from the runtime; one this version doesn't run can do nothing. An agent that isn't on the team is
@@ -72,7 +81,7 @@ export function assertOrchestrationWorkers(
     throw new HttpError(
       422,
       'unsupported_agent',
-      `${leadId} is a coding agent. The lead of an orchestration has to be a Hermes agent.`,
+      `${leadId} is a coding agent, which can’t lead a job. The lead has to be ${agentsThat('lead')}.`,
     )
   if (engineLacks(byId.get(leadId), 'lead'))
     throw new HttpError(422, 'unsupported_agent', `${leadId} can’t lead a job yet.`)
@@ -88,7 +97,7 @@ export function assertOrchestrationWorkers(
     throw new HttpError(
       422,
       'unsupported_agent',
-      `${unsupported.join(', ')} can’t take orchestration steps. Choose Hermes or Codex agents.`,
+      `${unsupported.join(', ')} can’t take orchestration steps. Choose ${agentsThat('worker')}.`,
     )
   const full = coding.filter((id) => isForbiddenPermission(facts!.agent(id)!.permission))
   if (full.length > 0) throw forbiddenPermissionError(full)

@@ -135,42 +135,28 @@ test('deltas append to one reply, finish with tools and concurrent receipts star
   ).toMatchObject({ parts: complete.parts })
 })
 
-test('reply mentions hand off and stop A to B to A with a visible notice', async () => {
-  replies.lead = '@builder please continue'
-  replies.builder = '@lead please review'
+// Until decision 197 the first of these stopped at once and the second after four hand-offs.
+test.each([
+  ['two agents', ['lead', 'builder']],
+  ['a longer cycle', ['lead', 'builder', 'reviewer', 'designer']],
+])('reply mentions hand off without a limit until Stop: %s', async (_, cycle) => {
+  cycle.forEach((id, at) => {
+    replies[id] = `@${cycle[(at + 1) % cycle.length]} please continue`
+  })
   const run = vi.spyOn(port, 'startRun')
   await send({ text: 'hello' })
-  await advance(2400)
-  expect(run.mock.calls.map(([req]) => req.agentId)).toEqual(['lead', 'builder'])
-  expect(events().filter((event) => event.type === 'handoff.created')).toHaveLength(1)
-  expect(
-    messages().find(
-      (message) => message.author.kind === 'agent' && message.author.agentId === 'builder',
-    )!.parts,
-  ).toContainEqual({ kind: 'text', text: 'Hand-off limit reached' })
-})
-
-test('a longer directed cycle stops after four hand-offs', async () => {
-  replies.lead = '@builder continue'
-  replies.builder = '@reviewer continue'
-  replies.reviewer = '@designer continue'
-  replies.designer = '@lead continue'
-  const run = vi.spyOn(port, 'startRun')
-  await send({ text: 'hello' })
-  await advance(6000)
-  expect(run.mock.calls.map(([req]) => req.agentId)).toEqual([
-    'lead',
-    'builder',
-    'reviewer',
-    'designer',
-    'lead',
-  ])
-  expect(events().filter((event) => event.type === 'handoff.created')).toHaveLength(4)
-  expect(
-    messages().filter((message) =>
-      message.parts.some((part) => part.kind === 'text' && part.text === 'Hand-off limit reached'),
-    ),
-  ).toHaveLength(1)
+  await advance(12_000)
+  const ran = () => run.mock.calls.map(([req]) => req.agentId)
+  expect(ran().length).toBeGreaterThan(8)
+  expect(ran()).toEqual(ran().map((_id, at) => cycle[at % cycle.length]))
+  const { id } = db.sqlite.prepare('SELECT id FROM jobs WHERE room_id = ?').get(roomId) as {
+    id: string
+  }
+  const stopped = await app.inject({ method: 'POST', url: `/api/jobs/${id}/stop`, headers })
+  expect(stopped.statusCode).toBeLessThan(300)
+  const before = ran().length
+  await advance(12_000)
+  expect(ran()).toHaveLength(before)
 })
 
 test('same-room turns serialize, build bounded redacted context at admission and survive dispatcher restart', async () => {

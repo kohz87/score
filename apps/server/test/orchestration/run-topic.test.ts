@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
+import { approvalRoomIds } from '../../src/domain/approval-store.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { create, harness, type Harness } from './harness.ts'
 import { agent, definition, edge, end, start, wfHarness } from '../workflows/wf-harness.ts'
@@ -54,6 +55,38 @@ test('an orchestration with a topic makes the run and its linked topic in one ca
   const plain = await h.orch.create(create())
   expect(plain.topicId).toBeUndefined()
   expect(topics(h, roomId)).toHaveLength(1)
+})
+
+test('the card of a job’s worker belongs to the chat of the job too', async () => {
+  h = await harness()
+  const roomId = chat(h)
+  const { orchestration, topicId } = await h.orch.create(
+    create({ topic: { roomId, title: 'Release notes' } }),
+  )
+  const hidden = `room-${orchestration.id}`
+  const insert = h.db.sqlite.prepare(
+    `INSERT INTO message_runs (message_id, run_id, room_id, agent_id, chain_id, hop, turn_id, parent_message_id, input, agents, state, created_at)
+     VALUES (?, ?, ?, 'builder', ?, 0, ?, ?, 'Example', '["builder"]', 'completed', ?)`,
+  )
+  const goal = `orc-goal:${orchestration.id}`
+  const at = new Date().toISOString()
+  for (const [turn, runId, room] of [
+    ['one', 'run-worker', hidden],
+    ['two', 'run-chat', roomId],
+  ] as const) {
+    h.db.sqlite
+      .prepare(
+        `INSERT INTO runs (id, profile, origin, status, started_at, updated_at)
+         VALUES (?, 'builder', 'score', 'completed', ?, ?)`,
+      )
+      .run(runId, at, at)
+    insert.run(`reply-${turn}`, runId, room, goal, `turn-${turn}`, goal, at)
+  }
+  expect(approvalRoomIds(h.db.sqlite, 'approval-1', 'run-worker')).toEqual([roomId, hidden].sort())
+  // A run of the chat itself stays the chat's, and a deleted job shows nothing in its chat.
+  expect(approvalRoomIds(h.db.sqlite, 'approval-2', 'run-chat')).toEqual([roomId])
+  h.db.sqlite.prepare('UPDATE jobs SET deleted_at = ? WHERE id = ?').run('2026-12-23', topicId!)
+  expect(approvalRoomIds(h.db.sqlite, 'approval-1', 'run-worker')).toEqual([hidden])
 })
 
 test('a topic that can’t be made (no such chat) leaves no run behind', async () => {

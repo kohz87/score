@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Orchestrator } from '../../../domain/orchestration/executor.ts'
 import type { ToolName } from '../../../domain/orchestration/commands.ts'
 import { ORCHESTRATION_TOOLS } from '../../../mcp/handlers/orchestration.ts'
+import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import { forgetKnownSecret, redact, registerKnownSecret } from '../../../redact.ts'
 import type { OwnTool } from '../tool-specs.ts'
 import type { Clock } from '../types.ts'
@@ -112,7 +113,7 @@ export function createLeadTools(deps: {
               await deps.clock.sleep(PENDING_WAIT_MS, signal).catch(() => undefined)
               continue
             }
-            return answer(receipt.status === 'ok' ? 'ok' : 'error', JSON.stringify(receipt))
+            return answer(receipt.status === 'ok' ? 'ok' : 'error', jsonWithoutKeys(receipt))
           }
         } catch (error) {
           // For the log, which must not have the capability either: it is still known here.

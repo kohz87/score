@@ -255,3 +255,25 @@ test('a delivery that fails after the run ended closes the question instead of s
   ).json()
   expect(final).toMatchObject({ status: 'withdrawn', delivery: 'failed', answer: null })
 })
+
+test('NEW-3: the write that ends an answer is tried again until it goes through', async () => {
+  expect((await send('@builder ask me to pick a branch')).statusCode).toBe(200)
+  await advance(2000)
+  const [question] = await pending()
+  const submit = ingest.submit.bind(ingest)
+  let failures = 0
+  let writes = 0
+  vi.spyOn(ingest, 'submit').mockImplementation((observation) => {
+    // The first is the answer itself; the next two are its end.
+    if (observation.source === 'questions' && ++writes > 1 && failures < 2) {
+      failures += 1
+      return Promise.reject(new Error('disk full'))
+    }
+    return submit(observation)
+  })
+  expect((await post(`/api/questions/${question!.id}/answer`, { answer: 'main' })).statusCode).toBe(202) // prettier-ignore
+  const row = () =>
+    db.sqlite.prepare('SELECT status, delivery FROM agent_questions').get() as object
+  await vi.waitFor(() => expect(row()).toEqual({ status: 'answered', delivery: 'applied' }), 5000)
+  expect(failures).toBe(2)
+})

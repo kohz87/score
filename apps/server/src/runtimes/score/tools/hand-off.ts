@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
 import { stageAction, turnById } from '../../../domain/exchanges/actions.ts'
 import { joinsRooms } from '../../../domain/room-agents.ts'
+import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool } from '../tool-specs.ts'
 import { take } from './allowed.ts'
 import { TURN_STOPPED } from './ask-person.ts'
@@ -137,7 +138,7 @@ export function createHandOffTools(deps: {
       })
       if (!receipt) return answer('error', TURN_STOPPED)
       return receipt.status === 'staged'
-        ? answer('ok', JSON.stringify(receipt))
+        ? answer('ok', jsonWithoutKeys(receipt))
         : answer('error', receipt.message)
     },
   }

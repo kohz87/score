@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { checkCommand } from '../../domain/engine/command-check/check.ts'
+import type { CommandCheck } from '../../domain/engine/command-check/types.ts'
 import { mcpLevel } from '../../domain/mcp-servers/tools.ts'
 import { readBaseline, readOverrides } from '../../domain/team-rules.ts'
+import { hidesKeyInJson } from '../../redact-keys.ts'
 import { redact } from '../../redact.ts'
 import { liveGrants } from './grants.ts'
 import { shownCompletely } from './tools/card.ts'
@@ -17,6 +19,12 @@ export interface Facts extends GateFacts {
   /** The approval behind each key of `grants`. */
   approvalOf: ReadonlyMap<string, string>
 }
+
+/** What a card can show. A key that JSON writes with a backslash is found by no redactor, so such a call is refused. */
+export const shownOn = (call: CheckedCall, command: CommandCheck | null): GateFacts['shown'] =>
+  call.tool !== 'shell' && hidesKeyInJson(call)
+    ? { ok: false, why: 'hidden_text' }
+    : shownCompletely(call, redact, command)
 
 export function readFacts(
   sqlite: DatabaseSync,
@@ -37,6 +45,6 @@ export function readFacts(
     approvalOf: new Map(grants.map((grant) => [grant.grantKey, grant.approvalId])),
     mcp: call.tool === 'mcp' ? mcpLevel(sqlite, who.agentId, call) : null,
     own: call.tool === 'own' ? ownRight(sqlite, who.agentId, call.name) : null,
-    shown: shownCompletely(call, redact, command),
+    shown: shownOn(call, command),
   }
 }

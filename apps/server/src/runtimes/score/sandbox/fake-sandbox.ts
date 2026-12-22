@@ -3,7 +3,7 @@ import type { FileAnswer, FileRequest } from '../tools/file-request-types.ts'
 import { answerWord } from '../tools/file-request.ts'
 import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
-import type { DockerSandbox } from './docker-run.ts'
+import type { DockerSandbox } from './live-runs.ts'
 
 // The sandbox of fake mode: a few files in memory for each workspace and answers for a few commands. It starts no process,
 // opens no file and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23).

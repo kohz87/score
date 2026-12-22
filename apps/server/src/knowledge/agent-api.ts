@@ -2,6 +2,7 @@ import type { KnowledgeSearchHit } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
+import { redactKeys } from '../redact-keys.ts'
 import { redact } from '../redact.ts'
 import { isDocumentPath } from './doc-types.ts'
 import { hasNoteImages, restoreImages, withPlaceholders } from './note-images.ts'
@@ -155,14 +156,7 @@ export class KnowledgeAgentApi {
     }
     const note = await this.vault.readNote(path)
     // Agents see `[image: alt, 240 KB]`, never the base64 (PLAN 6.8).
-    let body = withPlaceholders(note.body)
-    let truncated = false
-    if (Buffer.byteLength(body) > AGENT_READ_BYTES) {
-      // Cut on a character boundary: decoding a byte slice drops the partial trailing sequence.
-      body = new TextDecoder('utf-8').decode(Buffer.from(body).subarray(0, AGENT_READ_BYTES))
-      body = body.replace(/�+$/, '')
-      truncated = true
-    }
+    const { body, truncated } = this.cut(withPlaceholders(note.body))
     return {
       path: note.path,
       title: note.title,
@@ -176,7 +170,10 @@ export class KnowledgeAgentApi {
 
   private cut(text: string): { body: string; truncated: boolean } {
     if (Buffer.byteLength(text) <= AGENT_READ_BYTES) return { body: text, truncated: false }
-    const body = new TextDecoder('utf-8').decode(Buffer.from(text).subarray(0, AGENT_READ_BYTES))
+    // Keys first: the half of one that a cut leaves behind has no shape, so nothing would find it later.
+    const bytes = Buffer.from(redactKeys(text)).subarray(0, AGENT_READ_BYTES)
+    // On a character boundary: decoding a byte slice drops the partial trailing sequence.
+    const body = new TextDecoder('utf-8').decode(bytes)
     return { body: body.replace(/�+$/, ''), truncated: true }
   }
 
@@ -220,6 +217,16 @@ export class KnowledgeAgentApi {
       // Placeholders the agent kept stand for the images it read; they go back in (the etag check still applies).
       const current =
         expectedEtag === null ? null : await this.vault.readNote(path).catch(() => null)
+      // The agent was shown only the start of this one, so what it writes would lose the rest.
+      if (
+        current?.etag === expectedEtag &&
+        this.cut(withPlaceholders(current?.body ?? '')).truncated
+      )
+        throw new HttpError(
+          409,
+          'too_long_to_replace',
+          'This note is longer than 256 KB, so you saw only a part of it and can’t replace it. Write a new note instead.',
+        )
       const text = current ? restoreImages(redact(body), current.body) : redact(body)
       const request = { body: text, etag: expectedEtag }
       return await this.vault.writeNote(path, request, { agentId }, false, () => {

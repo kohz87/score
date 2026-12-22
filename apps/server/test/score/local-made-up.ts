@@ -14,6 +14,7 @@ interface Process {
   start: string
   /** The other one of the pair: bwrap and the first process inside. */
   inside?: number
+  parent?: number
   over(): void
 }
 
@@ -55,15 +56,18 @@ export class MadeUpComputer implements Processes {
     this.processes.delete(pid!)
     process.over()
     const inside = process.inside === undefined ? undefined : this.processes.get(process.inside)
-    if (inside !== undefined && Number.isFinite(this.plan.lingers))
+    // The number of the first process inside may be somebody else's by now.
+    if (inside?.parent === pid && Number.isFinite(this.plan.lingers))
       void this.clock.after(this.plan.lingers).then(() => {
         if (this.processes.get(process.inside!) === inside) this.remove(process.inside)
       })
   }
 
   bootId = () => this.boot
-  startOf = (pid: number) => this.processes.get(pid)?.start ?? null
-  lives = ({ pid, startTime }: MemberIdentity) => this.startOf(pid) === startTime
+  started = (pid: number) => this.processes.get(pid)?.start ?? null
+  startOf = (pid: number, parent: number) =>
+    this.processes.get(pid)?.parent === parent ? this.started(pid) : null
+  lives = ({ pid, startTime }: MemberIdentity) => this.started(pid) === startTime
   end = (process: MemberIdentity) => {
     // The real one looks again while it holds the process. This one notes that it was asked for a wrong one.
     if (!this.lives(process)) return void this.wrong.push(process)
@@ -90,6 +94,7 @@ export class MadeUpComputer implements Processes {
       }
       if (begins === 'no helper') return end(127)
       process.inside = this.add()
+      this.processes.get(process.inside)!.parent = pid
       const first = `{ "child-pid": ${process.inside}, "net-namespace": 1 }\n`
       say(first)
       if (begins === 'no walls') return end(1)
@@ -103,7 +108,7 @@ export class MadeUpComputer implements Processes {
         })
     }
     return {
-      identity: pid === null ? null : { pid, startTime: this.startOf(pid)! },
+      identity: pid === null ? null : { pid, startTime: this.started(pid)! },
       onOutput: () => undefined,
       onStatus: (listener) => void (say = listener),
       ended,

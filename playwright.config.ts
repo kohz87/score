@@ -18,7 +18,7 @@ const attemptsSpec = /attempts\.spec\.ts$/
 // screenshot of another spec changes.
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
-const scoreAgentSpec = /score-(?:agent|tools|card|settings)\.spec\.ts$/
+const scoreAgentSpec = /score-(?:agent|tools|team|card|settings)\.spec\.ts$/
 // The screens that make endpoints, keys and a Score agent: the same, and it sets a security password.
 const providersPort = String(Number(webPort) + 3)
 const providersURL = `http://127.0.0.1:${providersPort}`
@@ -144,7 +144,7 @@ export default defineConfig({
           timeout: 300_000,
         },
         {
-          command: `rm -rf ${scoreAgentHome} ${join(runDir, 'score-agent-paired.lock')} ${join(runDir, 'score-agent-paired-session.json')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'score-agent.log')}`,
+          command: `rm -rf ${scoreAgentHome} ${scoreAgentHome}-person ${scoreAgentHome}-run ${join(runDir, 'score-agent-paired.lock')} ${join(runDir, 'score-agent-paired-session.json')}; node e2e/score-agent-server.mjs 2>&1 | tee ${join(runDir, 'score-agent.log')}`,
           env: {
             SCORE_HOME: scoreAgentHome,
             TMPDIR: scratch,

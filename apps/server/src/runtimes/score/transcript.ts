@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { redactKeys } from '../../redact-keys.ts'
+import { redactKeys, valueWithoutKeys } from '../../redact-keys.ts'
 import { STEP_GAP, type Entry, type History, type ToolCall } from './types.ts'
 
 // What the model said and heard (RT-runtime.md 8.1): the real text without keys. The chat has a redaction of its own.
@@ -23,22 +23,12 @@ export function upsertSession(
     .run(session.agentId, session.sessionId, session.roomId, session.jobId, now)
 }
 
-/** Every text in plain data without its keys. The names of fields are a model's words too. */
-function plainWithoutKeys(value: unknown): unknown {
-  if (typeof value === 'string') return redactKeys(value)
-  if (typeof value !== 'object' || value === null) return value
-  if (Array.isArray(value)) return value.map(plainWithoutKeys)
-  return Object.fromEntries(
-    Object.entries(value).map(([name, item]) => [redactKeys(name), plainWithoutKeys(item)]),
-  )
-}
-
 /** The calls as they are stored, and as the next request repeats them. */
 export const callsWithoutKeys = (calls: readonly ToolCall[]): ToolCall[] =>
   calls.map(({ callId, name, args }) => ({
     callId: redactKeys(callId),
     name: redactKeys(name),
-    args: plainWithoutKeys(args),
+    args: valueWithoutKeys(args),
   }))
 
 interface NewEntry extends SessionKey {

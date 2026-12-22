@@ -25,6 +25,7 @@ export interface RunRef extends SessionKey {
 }
 /** The loop's store, what the tools of the turn write, and `close`: the engine calls it when the turn is over. */
 export interface ClosableTurnStore extends TurnStore {
+  /** It throws when the run is over: then the tool must not run. */
   toolStarted(call: AskedCall, checked: CheckedCall): Promise<void>
   /** The result, once per call. `callId`: the vendor's. It throws when the run is over: then nothing was stored. */
   toolDone(call: AskedCall & { callId: string }, result: ToolResult): Promise<void>
@@ -236,9 +237,10 @@ export function createTurnStore(
       shownCalls.set(call.requestId, checked)
       const { runId, agentId } = run
       const { step, call: at } = call
-      await observe((sqlite, now) =>
+      const shown = await observe((sqlite, now) =>
         showStart(sqlite, { runId, agentId, step, call: at }, checked, now),
       )
+      if (!shown) throw new Error('This run is over, so its tool was not started')
     },
     async toolDone(call, result) {
       assertOpen()

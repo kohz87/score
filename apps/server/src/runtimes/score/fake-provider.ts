@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
-import { toolReply, type FakeToolWord } from './fake-tools.ts'
+import { toolReply, toolWord } from './fake-tools.ts'
 import {
   LIMITS,
   ModelError,
@@ -121,12 +121,15 @@ export function fakeModeProviders(): () => FakeProvider {
   return () => new FakeProvider(scripts)
 }
 
-/** What fake mode answers to a whole request. The last `[fake:…]` word counts here too, whichever kind it is. */
+/** Between two agents that hand over for ever, so that a person can follow, and press Stop. */
+const HANDOFF_MS = 400
+
+/** What fake mode answers to a whole request. */
 function replyTo(request: ModelRequest, n: number): FakeStep[] {
   const input = lastInput(request)
-  const word = [...input.matchAll(/\[fake:([a-z-]+)\]/g)].at(-1)?.[1]
-  if (word !== 'tool' && word !== 'dangerous' && word !== 'lead') return scriptFor(input, n)
-  const reply = toolReply(word satisfies FakeToolWord, input, request)
+  const word = toolWord(input, request)
+  if (word === null) return scriptFor(input, n)
+  const reply = toolReply(word, input, request)
   if ('say' in reply) return [say(reply.say), finish(USAGE)]
   // Another id for each step, as vendors give them.
   const calls = reply.call.map((call, i) => ({
@@ -134,6 +137,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
     callId: `fake-${request.messages.length}-${i + 1}`,
   }))
   return [
+    ...(word === 'handoff' ? [{ wait: HANDOFF_MS }] : []),
     say('I use a tool for that.'),
     { event: { kind: 'finish', reason: 'tool_calls', calls, usage: USAGE, state: null } },
   ]

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { StopOutcome } from '../../../domain/engine/stop-outcome.ts'
 import type { FileRequest } from '../tools/file-request-types.ts'
 import { SHELL_TIMEOUT_MAX_MS } from '../tools/limits.ts'
-import type { Sandbox, SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import {
   containerName,
   createArgs,
@@ -12,6 +11,7 @@ import {
   type DockerTarget,
 } from './docker-args.ts'
 import { askDocker, keepOutput, startDocker, waited, type DockerClient } from './docker-client.ts'
+import { abortOf, createLiveRuns, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
 import { createRemover } from './removal.ts'
 import { hasHooks } from './workspace-hooks.ts'
 
@@ -42,31 +42,15 @@ export interface DockerDeps extends DockerClient {
   leftoversListed(): boolean
 }
 
-export interface DockerSandbox extends Sandbox {
-  /** Ends every sandbox of the run. `stopped` only when Docker says that each is gone. */
-  stop(runId: string): Promise<Extract<StopOutcome, 'stopped' | 'unconfirmed'>>
-  /** No more tries to remove what is left: the next start does it. Stop the runs first. */
-  close(): void
-}
-
 export const OUTPUT_MAX_BYTES = 1024 * 1024
 export const CREATE_TIMEOUT_MS = 30_000
 const STATE_TIMEOUT_MS = 10_000
-export const STOP_WAIT_MS = 15_000
 
 const NOTHING = Buffer.alloc(0)
-const UNAVAILABLE: SandboxEnd = { kind: 'unavailable' }
 const STATE = /^(\S+) (created|running|paused|restarting|removing|exited|dead) (\d{1,3})$/
-
-const abortOf = (signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted) resolve()
-    else signal.addEventListener('abort', () => resolve(), { once: true })
-  })
 
 export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
   const remover = createRemover(deps, (id) => deps.store.gone(id))
-  const live = new Set<{ runId: string; stop: AbortController; over: Promise<void> }>()
 
   /**
    * What the program's exit code was. The code of `docker start` isn't enough: 1 is also its word for "it never started"
@@ -161,44 +145,10 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
       leave = attached.leave
       return attached.end
     } finally {
-      await remover.remove({ id, runId, containerId })
+      await remover.end({ id, runId, containerId })
       leave()
     }
   }
 
-  return {
-    async run(request) {
-      const stop = new AbortController()
-      const { promise: over, resolve } = Promise.withResolvers<void>()
-      const entry = { runId: request.runId, stop, over }
-      live.add(entry)
-      try {
-        return await execute(request, AbortSignal.any([request.signal, stop.signal]))
-      } catch {
-        return UNAVAILABLE
-      } finally {
-        live.delete(entry)
-        resolve()
-      }
-    },
-
-    async stop(runId) {
-      const left = remover.openOf(runId)
-      const running = [...live].filter((entry) => entry.runId === runId)
-      for (const entry of running) entry.stop.abort()
-      const timer = new AbortController()
-      const all = Promise.all([
-        ...running.map((entry) => entry.over),
-        ...left.map((container) => remover.remove(container)),
-      ])
-      const inTime = await Promise.race([
-        all.then(() => true),
-        waited(deps.clock, STOP_WAIT_MS, timer.signal).then(() => false),
-      ])
-      timer.abort()
-      return inTime && remover.openOf(runId).length === 0 ? 'stopped' : 'unconfirmed'
-    },
-
-    close: () => remover.close(),
-  }
+  return createLiveRuns(deps.clock, remover, execute)
 }

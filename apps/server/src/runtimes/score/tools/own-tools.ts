@@ -8,6 +8,7 @@ import { KNOWLEDGE_TOOLS } from '../../../mcp/handlers/knowledge.ts'
 import { assertSwitches, refusalText } from '../../../mcp/handlers/rights.ts'
 import { ROOM_TOOLS } from '../../../mcp/handlers/rooms.ts'
 import type { Caller, HandlerDeps, OwnTool } from '../../../mcp/handlers/types.ts'
+import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool as OwnToolSpec } from '../tool-specs.ts'
 import { take, type Allowed } from './allowed.ts'
 import { ASK_PERSON, TURN_STOPPED, type AskPerson } from './ask-person.ts'
@@ -37,6 +38,8 @@ const DESCRIPTIONS: Partial<Record<string, string>> = {
     'Post a message into another Score room you are in. It appears as written by you. It does not wake other agents, and @mentions in it are not routed. Your reply already goes to the chat you are answering in, so don’t post there.',
 }
 
+type Note = Awaited<ReturnType<NonNullable<HandlerDeps['knowledge']>['read']>>
+
 /** Whose words an answer holds. The model gets them under `content`, apart from this. */
 const AUTHORS: Partial<Record<string, string>> = {
   'rooms.list': 'The people and agents of these rooms; `from` names who wrote a message.',
@@ -46,6 +49,10 @@ const AUTHORS: Partial<Record<string, string>> = {
 
 const NOT_AVAILABLE = "This tool isn't available to you."
 const FAILED = 'The tool failed.'
+const NOT_WHOLE =
+  'You can’t see all of this note: it is too long, or a key was taken out of it. So you can’t replace it. Write a new note instead.'
+/** In the answer to a read: no etag, so nobody is led to replace what they didn't see. */
+const CUT_NOTE = { etag: null, truncated: true, notice: NOT_WHOLE }
 const SAME_CHAT = 'Your reply already goes to this chat.'
 
 /**
@@ -131,6 +138,19 @@ export function createOwnTools({
     state,
     text: toolText(Buffer.from(text)),
   })
+  /** Whether the agent gets every character of the note: none cut off, and no key taken out. */
+  const isWhole = (note: Note): boolean => {
+    const text = JSON.stringify({ author: AUTHORS['knowledge.read'], content: note })
+    return !note.truncated && toolText(Buffer.from(jsonWithoutKeys(JSON.parse(text)))) === text
+  }
+  const seesWhole = async (agentId: string, path: string): Promise<boolean> => {
+    const note = await handlers.knowledge!.read(agentId, path).catch((error: unknown) => {
+      // The write itself says what is wrong with the path.
+      if (error instanceof HttpError) return null
+      throw error
+    })
+    return note === null || isWhole(note)
+  }
   return {
     async run(allowed, signal) {
       const call = take(allowed)
@@ -167,9 +187,18 @@ export function createOwnTools({
       try {
         // The person may have turned a switch since the gate looked; a write looks once more in its own transaction.
         assertSwitches(handlers.access.get(agentId), tool.writes)
+        if (tool.name === 'knowledge.write' && typeof checked.args['expectedEtag'] === 'string') {
+          const { path } = checked.args as { path: string }
+          // Asked for the note as it is now; when it changed since the agent read it, the etag says so.
+          if (!(await seesWhole(agentId, path))) return answer('error', NOT_WHOLE)
+        }
         const result = await tool.run(caller, checked.args, handlers)
         const author = AUTHORS[tool.name]
-        return answer('ok', JSON.stringify(author ? { author, content: result } : result))
+        const given = (content: unknown) =>
+          answer('ok', jsonWithoutKeys(author ? { author, content } : content))
+        if (tool.name !== 'knowledge.read') return given(result)
+        const note = result as Note
+        return isWhole(note) ? given(note) : given({ ...note, ...CUT_NOTE })
       } catch (error) {
         if (error instanceof HttpError) return answer('error', refusalText(error))
         onError(error)

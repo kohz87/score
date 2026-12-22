@@ -19,7 +19,8 @@ import { SHELL_TIMEOUT_MAX_MS } from '../tools/limits.ts'
 import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import { keepOutput, waited } from './docker-client.ts'
-import { OUTPUT_MAX_BYTES, STOP_WAIT_MS, type DockerSandbox } from './docker-run.ts'
+import { OUTPUT_MAX_BYTES } from './docker-run.ts'
+import { abortOf, createLiveRuns, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
 import { createEnder, type LocalProcess, type Processes } from './local-ending.ts'
 import type { LocalStore } from './local-store.ts'
 import { withLimits, type Command, type LocalUnits } from './local-unit.ts'
@@ -51,7 +52,6 @@ export interface LocalDeps {
 }
 
 const NOTHING = Buffer.alloc(0)
-const UNAVAILABLE: SandboxEnd = { kind: 'unavailable' }
 const STOPPED: SandboxEnd = { kind: 'stopped', out: NOTHING, err: NOTHING, cut: true }
 
 const Status = z.object({ 'child-pid': z.number().int(), 'exit-code': z.number().int() }).partial()
@@ -70,15 +70,8 @@ export function readStatus(text: string): { inside: number | null; code: number 
   return said
 }
 
-const abortOf = (signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted) resolve()
-    else signal.addEventListener('abort', () => resolve(), { once: true })
-  })
-
 export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
   const ender = createEnder(deps, (id) => deps.store.gone(id))
-  const live = new Set<{ runId: string; stop: AbortController; over: Promise<void> }>()
 
   function confinementOf(
     { place, program: asked, requestId }: SandboxRequest,
@@ -146,7 +139,8 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
       const known = said.inside
       said = readStatus(text)
       if (known !== null || said.inside === null) return
-      const startTime = deps.processes.startOf(said.inside)
+      // The program may have ended before this is read, and its number may be a stranger's by now.
+      const startTime = deps.processes.startOf(said.inside, target.processes[0]!.pid)
       if (startTime !== null) target.processes.push({ pid: said.inside, startTime })
     })
     child.go()
@@ -200,39 +194,5 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
     }
   }
 
-  return {
-    async run(request) {
-      const stop = new AbortController()
-      const { promise: over, resolve } = Promise.withResolvers<void>()
-      const entry = { runId: request.runId, stop, over }
-      live.add(entry)
-      try {
-        return await execute(request, AbortSignal.any([request.signal, stop.signal]))
-      } catch {
-        return UNAVAILABLE
-      } finally {
-        live.delete(entry)
-        resolve()
-      }
-    },
-
-    async stop(runId) {
-      const left = ender.openOf(runId)
-      const running = [...live].filter((entry) => entry.runId === runId)
-      for (const entry of running) entry.stop.abort()
-      const timer = new AbortController()
-      const all = Promise.all([
-        ...running.map((entry) => entry.over),
-        ...left.map((target) => ender.end(target)),
-      ])
-      const inTime = await Promise.race([
-        all.then(() => true),
-        waited(deps.clock, STOP_WAIT_MS, timer.signal).then(() => false),
-      ])
-      timer.abort()
-      return inTime && ender.openOf(runId).length === 0 ? 'stopped' : 'unconfirmed'
-    },
-
-    close: () => ender.close(),
-  }
+  return createLiveRuns(deps.clock, ender, execute)
 }

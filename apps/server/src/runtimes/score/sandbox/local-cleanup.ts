@@ -4,7 +4,7 @@ import { waited } from './docker-client.ts'
 import { createEnder, type Processes } from './local-ending.ts'
 import type { LocalStore } from './local-store.ts'
 import type { LocalUnits } from './local-unit.ts'
-import { retryMs } from './removal.ts'
+import { retryMs } from './until-gone.ts'
 
 // What local commands an earlier server left. They end with it (`--die-with-parent`); this makes sure, before any turn is
 // admitted, beside `cleanUp` for Docker.

@@ -81,7 +81,7 @@ the code assumes, in plain words, with where it lives, a status and the evidence
 | 47 | `addDays` on calendar keys inverts itself and moves exactly one day at a time (every day of 2026–2028) | `apps/server/src/domain/reports-time.ts` | PROVEN (exhaustive) | apps/server/test/domain/reports-time.invariants.test.ts |
 | 48 | A report window (today, 7d, 30d) never runs backwards, lists consecutive days ending today, and starts at the first day's start (one instant, 13:05 local, on every day of 2026–2028, five zones) | `apps/server/src/domain/reports-time.ts` | PROVEN (exhaustive) | apps/server/test/domain/reports-time.invariants.test.ts |
 | 49 | Message pages partition a room's messages: no gaps, no overlaps, each page within its limit, newest first, the last page has no cursor | `apps/server/src/domain/rooms-pages.ts` | PROPERTY-TESTED | apps/server/test/http/messages-paging.invariants.test.ts |
-| 50 | Hand-offs between agents never target the sender, never repeat a target, never bounce straight back, and never pass the hop or edge limit (4) | `apps/server/src/domain/routing.ts` | PROPERTY-TESTED | apps/server/test/domain/routing.invariants.test.ts |
+| 50 | Hand-offs between agents never target the sender and never repeat a target. Until decision 197 they also never went straight back nor past four; see NT-13 in `v2-runtime.md` | `apps/server/src/domain/routing.ts` | PROPERTY-TESTED | apps/server/test/domain/routing.invariants.test.ts |
 | 51 | `parseMessage` never throws; its mentions are known agents, listed once, and unknown ones are reported as unknown | `apps/server/src/domain/parse.ts` | PROPERTY-TESTED | apps/server/test/domain/routing.invariants.test.ts |
 | 52 | A stored idempotency receipt decodes to the response it came from and never exceeds its table limit (64 KB, 512 KB for tasks and workflows) | `apps/server/src/receipt-codec.ts` | PROPERTY-TESTED | apps/server/test/receipt-codec.invariants.test.ts |
 | 53 | Work under one keyed lock runs one at a time in call order, even when some of it fails; other keys are not blocked | `apps/server/src/keyed-lock.ts` | PROPERTY-TESTED | apps/server/test/keyed-lock.invariants.test.ts |
@@ -123,7 +123,7 @@ Stated so nobody reads silence as proof. These were on the brief's list and have
   tool-call lifecycle, the guarded upsert and the approval CHECKs are covered).
 - Approval transitions in `domain/approval-store.ts` (the database CHECKs on `phase` and `status` are covered, the order
   of transitions is not).
-- Quotas and limits other than the hand-off limit and the receipt size.
+- Quotas and limits other than the receipt size.
 - `terminal/manager.ts` computes `durationMs` as `clock() - openedAt` with no clamp; with a wall clock that steps back it
   could be negative. Not checked.
 - Redaction of private keys, AWS key ids and `Authorization` headers is covered by `redact.test.ts` examples only; the

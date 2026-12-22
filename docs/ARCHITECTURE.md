@@ -220,9 +220,9 @@ its turn lease. Rooms with `routing = 'exchanges'` build per-job input instead (
 
 **D3.2 @mention routing** (rooms with `routing = 'mentions'`, every room until 11.11):
 - An unaddressed message goes to the room's lead agent; `@agent` starts a turn for that agent.
-- An agent reply that @mentions another agent is a hand-off. Hand-offs stop at 4 hops per human message
-  (`HANDOFF_HOP_LIMIT`), and a reverse hand-off (B → A after A → B) in the same chain is refused; the reply then shows
-  "Hand-off limit reached". (Earlier drafts said 6 hops and "a pair at most 2 times"; the code was always this.)
+- An agent reply that @mentions another agent is a hand-off, without a limit (decision 197; until then four per human
+  message, and none straight back). Stop ends the chain. So does a turn limit or spend cap the person set for the job: the
+  reply then says to whom the work was not handed on, and why (`domain/mention-handoffs.ts`).
 
 **D3.3 Exchanges** (team room and one-to-ones, PLAN 11.1b): explicit agent actions (hand off, ask, review, approve,
 send back, reply) bound to the turn by a per-turn capability, applied when the turn completes, with no turn limit

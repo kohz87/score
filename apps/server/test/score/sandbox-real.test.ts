@@ -154,7 +154,7 @@ process.stdin.on('data', (part) => hash.update(part)).on('end', () => console.lo
       const end = await sandbox.run(command('', { program: { kind: 'files', request } }))
       expect(end).toEqual({ kind: 'unavailable' })
       const unknown = { id: null, runId: null, containerId: 'c'.repeat(64) }
-      expect(await createRemover(deps, () => undefined).remove(unknown)).toBe(true)
+      expect(await createRemover(deps, () => undefined).end(unknown)).toBe(true)
     })
 
     test('the next start of the server ends what a dead one left', async () => {

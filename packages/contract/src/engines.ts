@@ -44,13 +44,13 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     ownProviders: false,
     rewind: 'yes',
   },
-  // R3 adds rooms, lead, worker and approvals; R4 rewind, compact, memory, skills and subagents; R5 tasks and schedules;
+  // R4 adds rewind, compact, memory, skills and subagents; R5 tasks and schedules;
   // R6 the screen.
   score: {
-    rooms: false,
-    lead: false,
-    worker: false,
-    approvals: false,
+    rooms: true,
+    lead: true,
+    worker: true,
+    approvals: true,
     compact: false,
     memory: false,
     skills: false,

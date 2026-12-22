@@ -241,9 +241,9 @@ function denialTaskRefs(
 }
 
 /**
- * The rooms an approval belongs to: the room its run answers in, and the room that holds its card. One rule for the
- * refs the approval carries, the sidebar and the room stage, so they cannot disagree. Empty means no room (a gateway
- * approval).
+ * The rooms an approval belongs to: the room its run answers in, the room that holds its card and, when that is the
+ * hidden room of a job's run, the chat the job is in, where the person answers it. One rule for the refs the approval
+ * carries, the sidebar and the room stage, so they cannot disagree. Empty means no room (a gateway approval).
  */
 export function approvalRoomIds(
   sqlite: DatabaseSync,
@@ -253,8 +253,11 @@ export function approvalRoomIds(
   const rows = z.array(z.object({ room_id: z.string() })).parse(
     sqlite
       .prepare(
-        `SELECT room_id FROM messages WHERE id = ? AND deleted_at IS NULL
-           UNION SELECT room_id FROM message_runs WHERE run_id = ?`,
+        `WITH own (room_id) AS (SELECT room_id FROM messages WHERE id = ? AND deleted_at IS NULL
+           UNION SELECT room_id FROM message_runs WHERE run_id = ?)
+         SELECT room_id FROM own
+           UNION SELECT j.room_id FROM own JOIN orchestrations o ON o.room_id = own.room_id
+             JOIN jobs j ON j.recipe_ref = o.id AND j.deleted_at IS NULL`,
       )
       .all(`approval:${approvalId}`, runId ?? ''),
   )

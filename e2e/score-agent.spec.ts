@@ -73,10 +73,10 @@ test('a Score agent answers in its direct chat, stops, comes back after a reload
     { timeout: 20_000 },
   )
 
-  // Agents of Score's own runtime don't join rooms yet, so not the room of everyone either.
+  // It is in the room of everyone, as every agent.
   const answer = await page.request.get('/api/team-rooms')
   const { items } = (await answer.json()) as { items: { everyone?: boolean; members: string[] }[] }
   const everyone = items.find((room) => room.everyone)
   expect(everyone?.members).toContain('lead')
-  expect(everyone?.members).not.toContain('helper')
+  expect(everyone?.members).toContain('helper')
 })

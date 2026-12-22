@@ -319,7 +319,7 @@ export const BridgeKnowledgeReadResponseSchema = z.object({
   title: z.string(),
   body: z.string(),
   etag: z.string(),
-  /** The body was cut at 256 KiB; the etag is still the whole note's. */
+  /** The body was cut at 256 KiB. The etag is the whole note's, but such a note can't be replaced (`409 too_long_to_replace`). */
   truncated: z.boolean(),
   /** `document`: `body` is the extracted text of an uploaded file (PDF, DOCX, ...), '' when none was available. */
   kind: z.enum(['note', 'document']).default('note'),

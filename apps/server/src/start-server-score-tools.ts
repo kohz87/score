@@ -18,8 +18,9 @@ import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.t
 import { take } from './runtimes/score/tools/allowed.ts'
 import { createFileTools } from './runtimes/score/tools/file-tools.ts'
 import { createMcpTool } from './runtimes/score/tools/mcp-tool.ts'
-import { createOwnTools, ownRight, ownToolSpecs } from './runtimes/score/tools/own-tools.ts'
+import { createOwnTools } from './runtimes/score/tools/own-tools.ts'
 import { createSeenFiles } from './runtimes/score/tools/seen-files.ts'
+import { createTeamTools } from './runtimes/score/team-tools.ts'
 import { createShellTool } from './runtimes/score/tools/shell-tool.ts'
 import { toolText } from './runtimes/score/tools/tool-text.ts'
 import type { Place, ToolRunner } from './runtimes/score/tools/types.ts'
@@ -115,7 +116,12 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   const engineTools = (hooks: WaitHooks): EngineTools => {
     const { sandbox } = sandboxes
     const common = { db, ingest, clock, onError, ...hooks }
-    const gate = createGate({ ...common, placeOf, ownRight })
+    const team = createTeamTools({
+      ...{ db, clock, toolText: text, onError },
+      // Leading is offered only by a turn of the orchestrator, so it is there by then.
+      orchestrator: () => handlers.orchestrator!,
+    })
+    const gate = createGate({ ...common, placeOf, ownRight: team.ownRight })
     const askPerson = createAskPerson(common)
     const files = createFileTools({ sandbox, redactKeys, seen })
     return {
@@ -132,15 +138,21 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
           : createMcpTool({ db, secrets, toolText: text, net }),
         own: createOwnTools({ handlers, askPerson, toolText: text, onError }),
       },
+      ownRunners: team.ownRunners,
+      leadBegan: team.leadBegan,
       placeOf,
       facts({ agentId, runId, place }) {
-        const served = new Set([ASK_PERSON.name, ...ownTools(handlers).map(({ name }) => name)])
+        const served = new Set([
+          ASK_PERSON.name,
+          ...ownTools(handlers).map(({ name }) => name),
+          ...team.ownRunners.keys(),
+        ])
         const hasWorkspace = place.folder !== ''
         return {
           hasWorkspace,
           sandboxReady: hasWorkspace && sandboxes.ready(place),
           webFetch: true,
-          own: ownToolSpecs(db.sqlite, { agentId }).filter(({ name }) => served.has(name)),
+          own: team.ownSpecs(db.sqlite, { agentId, runId }).filter(({ name }) => served.has(name)),
           mcp: listed.get(runId) ?? [],
         }
       },
@@ -164,6 +176,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       runEnded(runId) {
         seen.forget(runId)
         listed.delete(runId)
+        team.runEnded(runId)
       },
       close: () => sandboxes.close(),
     }

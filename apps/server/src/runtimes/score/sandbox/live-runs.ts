@@ -1,0 +1,70 @@
+import type { StopOutcome } from '../../../domain/engine/stop-outcome.ts'
+import type { Sandbox, SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import type { Clock } from '../types.ts'
+import { waited } from './docker-client.ts'
+import type { UntilGone } from './until-gone.ts'
+
+// The commands that run now, whatever their sandbox is made of: one at a time for a run, and Stop.
+
+export interface DockerSandbox extends Sandbox {
+  /** Ends every sandbox of the run. `stopped` only when each is known to be gone. */
+  stop(runId: string): Promise<Extract<StopOutcome, 'stopped' | 'unconfirmed'>>
+  /** No more tries to remove what is left: the next start does it. Stop the runs first. */
+  close(): void
+}
+
+export const STOP_WAIT_MS = 15_000
+export const UNAVAILABLE: SandboxEnd = { kind: 'unavailable' }
+
+export const abortOf = (signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) resolve()
+    else signal.addEventListener('abort', () => resolve(), { once: true })
+  })
+
+export function createLiveRuns<T>(
+  clock: Clock,
+  ending: UntilGone<T>,
+  /** What it throws is thrown before the start, so nothing ran. */
+  execute: (request: SandboxRequest, signal: AbortSignal) => Promise<SandboxEnd>,
+): DockerSandbox {
+  const live = new Set<{ runId: string; stop: AbortController; over: Promise<void> }>()
+  return {
+    async run(request) {
+      const { runId } = request
+      // The last command may have outlived its time limit: until it is known to be gone, it may still change the workspace.
+      if (ending.openOf(runId).length > 0) return UNAVAILABLE
+      const stop = new AbortController()
+      const { promise: over, resolve } = Promise.withResolvers<void>()
+      const entry = { runId, stop, over }
+      live.add(entry)
+      try {
+        return await execute(request, AbortSignal.any([request.signal, stop.signal]))
+      } catch {
+        return UNAVAILABLE
+      } finally {
+        live.delete(entry)
+        resolve()
+      }
+    },
+
+    async stop(runId) {
+      const left = ending.openOf(runId)
+      const running = [...live].filter((entry) => entry.runId === runId)
+      for (const entry of running) entry.stop.abort()
+      const timer = new AbortController()
+      const all = Promise.all([
+        ...running.map((entry) => entry.over),
+        ...left.map((target) => ending.end(target)),
+      ])
+      const inTime = await Promise.race([
+        all.then(() => true),
+        waited(clock, STOP_WAIT_MS, timer.signal).then(() => false),
+      ])
+      timer.abort()
+      return inTime && ending.openOf(runId).length === 0 ? 'stopped' : 'unconfirmed'
+    },
+
+    close: () => ending.close(),
+  }
+}
