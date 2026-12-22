@@ -88,6 +88,22 @@ export const waited = (clock: Clock, ms: number, signal: AbortSignal): Promise<b
     () => false,
   )
 
+/** What `work` says; null when that takes longer than `ms`, or `signal` ends the wait. The work itself goes on. */
+export async function inTime<T>(
+  clock: Clock,
+  work: Promise<T>,
+  ms: number,
+  signal?: AbortSignal,
+): Promise<T | null> {
+  const timer = new AbortController()
+  const ends = signal ? AbortSignal.any([signal, timer.signal]) : timer.signal
+  try {
+    return await Promise.race([work, waited(clock, ms, ends).then(() => null)])
+  } finally {
+    timer.abort()
+  }
+}
+
 export interface DockerAnswer {
   code: number
   out: string

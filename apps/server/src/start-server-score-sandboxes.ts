@@ -8,7 +8,7 @@ import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { localPrograms } from './runtimes/confine/open-bound.ts'
 import { confinementState, testConfinement } from './runtimes/confine/state.ts'
 import { cleanUp } from './runtimes/score/sandbox/cleanup.ts'
-import { waited, type StartDocker } from './runtimes/score/sandbox/docker-client.ts'
+import { inTime, type StartDocker } from './runtimes/score/sandbox/docker-client.ts'
 import { dockerProbe, type DockerProbe } from './runtimes/score/sandbox/docker-probe.ts'
 import { createDockerSandbox } from './runtimes/score/sandbox/docker-run.ts'
 import { createFakeSandbox } from './runtimes/score/sandbox/fake-sandbox.ts'
@@ -75,6 +75,9 @@ const REAL: SandboxPrograms = {
 }
 
 const STILL_LOOKING = 'Score is still looking at what an earlier start left.'
+/** systemd didn't list its units in the time the start waits for that. The questions go on, and an answer makes it ready. */
+const NO_LIST =
+  'This computer’s systemd doesn’t tell Score what an earlier start left, so no command runs here. Look at “systemctl --user status”, or restart the computer. Score goes on asking.'
 const UNRESOLVED = 'Score doesn’t know yet which installation this is, so no command runs.'
 /** A turn and a page don't wait longer for Docker. The answer still counts when it comes later. */
 const LOOK_MS = 10_000
@@ -113,6 +116,7 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
   let local: DockerSandbox | null = null
   let limited = () => false
   let localListed = () => false
+  let localWaited = false
   const known = isInstallationId(installationId)
   const notYet = { ready: false as const, reason: known ? STILL_LOOKING : UNRESOLVED }
   let dockerState: DockerProbe = notYet
@@ -131,12 +135,8 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       )
       .get(runId) !== undefined
 
-  const soon = async (work: Promise<unknown>, signal: AbortSignal): Promise<void> => {
-    const timer = new AbortController()
-    const ends = AbortSignal.any([signal, closed.signal, timer.signal])
-    await Promise.race([work, waited(clock, LOOK_MS, ends)])
-    timer.abort()
-  }
+  const soon = (work: Promise<unknown>, signal: AbortSignal) =>
+    inTime(clock, work, LOOK_MS, AbortSignal.any([signal, closed.signal]))
   /** Waits for a new answer only while the last one was "no". */
   const lookAtDocker = async (signal: AbortSignal): Promise<void> => {
     if (!known) return
@@ -147,7 +147,9 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
   }
   const offer = (network: boolean): LocalOffer =>
     local === null || !localListed()
-      ? notYet
+      ? localWaited
+        ? { ready: false, reason: NO_LIST }
+        : notYet
       : localOffer(programs.confine.state(), network, limited())
 
   async function cleanUpDocker(id: string): Promise<void> {
@@ -199,7 +201,10 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
     const cleaned = cleanUpLocal({
       ...{ store, processes, clock, signal: closed.signal },
       units: runtimeDir && existsSync(SYSTEMCTL) ? units : null,
-    }).then((answer) => void (localListed = answer.listed))
+    }).then((answer) => {
+      localListed = answer.listed
+      localWaited = true
+    })
     const tested = cleaned
       .then(() => units.test())
       .then(() => confine.test({ home, forbidden, runtimeDir }))

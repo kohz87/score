@@ -1,4 +1,3 @@
-import type { JSONSchema7 } from 'json-schema'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../../errors.ts'
@@ -12,6 +11,7 @@ import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool as OwnToolSpec } from '../tool-specs.ts'
 import { take, type Allowed } from './allowed.ts'
 import { ASK_PERSON, TURN_STOPPED, type AskPerson } from './ask-person.ts'
+import { checkedArguments, parametersOf } from './checked-arguments.ts'
 import type { GateFacts } from './gate-rules.ts'
 import type { ToolResult, ToolRunner } from './types.ts'
 
@@ -77,14 +77,8 @@ export function ownToolSpecs(
     .map(({ name, description, input }) => ({
       name,
       description: DESCRIPTIONS[name] ?? description,
-      parameters: parametersOf(input),
+      parameters: parametersOf(z.strictObject(input)),
     }))
-}
-
-function parametersOf(input: z.ZodRawShape): JSONSchema7 {
-  const made = z.toJSONSchema(z.strictObject(input), { target: 'draft-7', io: 'input' })
-  delete made.$schema
-  return made as JSONSchema7
 }
 
 const CallerRow = z.object({ jobId: z.string(), roomId: z.string(), turnId: z.string() })
@@ -103,20 +97,6 @@ export function ownCaller(
     )
     .get(runId, agentId)
   return row === undefined ? null : { agentId, runId, ...CallerRow.parse(row) }
-}
-
-/** The handler's own schema, and nothing beside it. The text names the field and the rule, never a value. */
-function checkedArguments(
-  input: z.ZodRawShape,
-  args: Record<string, unknown>,
-): { ok: true; args: Record<string, unknown> } | { ok: false; text: string } {
-  const checked = z.strictObject(input).safeParse(args)
-  if (checked.success) return { ok: true, args: checked.data }
-  const issue = checked.error.issues[0]!
-  // The model made the name of an unknown field up, so it isn't repeated.
-  if (issue.code === 'unrecognized_keys')
-    return { ok: false, text: 'The arguments hold a field that this tool does not have.' }
-  return { ok: false, text: `\`${issue.path.join('.')}\`: ${issue.message}.` }
 }
 
 export interface OwnToolParts {
@@ -164,11 +144,14 @@ export function createOwnTools({
       if (signal.aborted || !from) return answer('error', TURN_STOPPED)
 
       if (call.name === ASK_PERSON.name) {
-        const checked = checkedArguments(ASK_PERSON.input, call.args)
+        const checked = checkedArguments(z.strictObject(ASK_PERSON.input), call.args)
         if (!checked.ok) return answer('error', checked.text)
-        const args = z.object(ASK_PERSON.input).parse(checked.args)
         try {
-          const said = await askPerson.ask({ agentId, runId, requestId, assertOpen }, args, signal)
+          const said = await askPerson.ask(
+            { agentId, runId, requestId, assertOpen },
+            checked.args,
+            signal,
+          )
           return answer(said.state, said.text)
         } catch (error) {
           if (error instanceof HttpError) return answer('error', refusalText(error))
@@ -179,7 +162,7 @@ export function createOwnTools({
       // Also only what these parts can serve: without a knowledge base there are no knowledge tools.
       const tool = ownTools(handlers).find(({ name }) => name === call.name && OFFERED.has(name))
       if (!tool) return answer('error', NOT_AVAILABLE)
-      const checked = checkedArguments(tool.input, call.args)
+      const checked = checkedArguments(z.strictObject(tool.input), call.args)
       if (!checked.ok) return answer('error', checked.text)
       if (tool.name === 'rooms.post' && checked.args['roomId'] === from.roomId)
         return answer('error', SAME_CHAT)

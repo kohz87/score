@@ -71,7 +71,7 @@ export function registerAgentEngineRoutes(
       if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
       real = checked.real
     } else if (isCodingRuntime(to))
-      real = await makeAgentWorkspace(deps.workspaceBase(), agentId, policy, 0o700)
+      real = await makeAgentWorkspace(deps.workspaceBase(), agentId, policy, { mode: 0o700 })
 
     let changed: EngineChanged | undefined
     await ingest.submit({

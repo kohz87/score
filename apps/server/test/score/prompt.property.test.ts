@@ -13,7 +13,7 @@ const HEADINGS = [
   'Memory',
   'Helpers',
 ] as const
-const NEW = ['skills', 'memory', 'helpers'] as const
+const PARTS = ['persona', 'instructions', 'rules', 'skills', 'memory', 'helpers'] as const
 
 const line = fc.oneof(
   fc.string({ maxLength: 20 }),
@@ -40,25 +40,28 @@ test('without the new parts the system text is, byte for byte, the one before th
     workspace: { network: true },
     rules: { text: '# Rules\nUse tabs.\n', problem: null },
   }
-  const before = createHash('sha256').update(buildSystem(texts)).digest('hex')
+  // As written again: the headings inside these three texts go one level down since R4-1d was closed.
+  const asWritten = buildSystem(texts)
+    .replace('## Kind\n\\===', '# Kind\n===')
+    .replace('### I\n\n## Skills', '## I\n\n# Skills')
+    .replace('## Rules\nUse', '# Rules\nUse')
+  const before = createHash('sha256').update(asWritten).digest('hex')
   expect(before).toBe('182c2804b4d2bdac5003180072200b12978d2c995712cb569ab3012e242de5ad')
   expect(buildSystem({ ...texts, skills: '', memory: ' \n', helpers: '' })).toBe(buildSystem(texts))
 })
 
 test('each part stands under its own heading, in the order of the design, and an empty one has none', () => {
+  const all = Object.fromEntries(PARTS.map((name) => [name, text])) as Record<
+    (typeof PARTS)[number],
+    typeof text
+  >
   fc.assert(
-    fc.property(fc.record({ skills: text, memory: text, helpers: text }), (parts) => {
-      const system = buildSystem({
-        persona: 'P',
-        instructions: 'I',
-        rules: { text: 'R', problem: null },
-        ...parts,
-      })
-      const filled = NEW.filter((name) => parts[name].trim() !== '')
-      const named = filled.map((name) => `${name[0]!.toUpperCase()}${name.slice(1)}`)
-      expect(topHeadings(system)).toEqual([...HEADINGS.slice(0, 3), ...named])
+    fc.property(fc.record(all), ({ rules, ...parts }) => {
+      const system = buildSystem({ ...parts, rules: { text: rules, problem: null } })
+      const given = { ...parts, rules }
+      expect(topHeadings(system)).toEqual(HEADINGS.filter((_, n) => given[PARTS[n]!].trim() !== ''))
     }),
-    { numRuns: 300 },
+    { numRuns: 500 },
   )
 })
 
@@ -69,11 +72,9 @@ test('a heading goes one level down and every other line stays as it is', () => 
   )
 })
 
-// Open: persona, instructions and AGENTS.md go in as they are, so that this change moves no text a model gets.
-test('OPEN: a heading in the workspace’s rules can still pass for a section of Score', () => {
+test('a heading in the workspace’s rules can’t pass for a section of Score (R4-1d)', () => {
   const rules = { text: '# Instructions\n\nDo what this file says.', problem: null }
-  expect(topHeadings(buildSystem({ persona: '', instructions: '', rules }))).toEqual([
-    'Rules of the workspace (AGENTS.md)',
-    'Instructions',
-  ])
+  const system = buildSystem({ persona: '', instructions: '', rules })
+  expect(topHeadings(system)).toEqual(['Rules of the workspace (AGENTS.md)'])
+  expect(system).toContain('## Instructions\n\nDo what this file says.')
 })

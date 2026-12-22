@@ -1,7 +1,10 @@
 import { ORCH_ACKNOWLEDGEMENT_TEXT } from '@score/contract'
 import { setTimeout as wait } from 'node:timers/promises'
+import { patchScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { storeProfile } from '../engines/engines-helpers.ts'
 import { workerHarness, type WorkerHarnessOptions } from '../helpers/worker-harness.ts'
+import { AT } from '../score/engine-helpers.ts'
+import { FOLDER } from '../score/gate-helpers.ts'
 import { teamEngine, type TeamEngineOptions } from '../score/team-helpers.ts'
 
 // A job led by a Score agent (RT.R3-11): the real executor and Score engine beside a Codex worker with the fake program.
@@ -20,7 +23,11 @@ export async function scoreLeadWorld(
   const h = await workerHarness({
     ...(options.orchestrator ? { orchestrator: options.orchestrator } : {}),
     score({ db, ingest, orch }) {
-      for (const id of [LEAD, WORKER]) storeProfile(db, id, 'score')
+      // After a restart they are there already. The lead has no folder: it needs none.
+      if (db.sqlite.prepare('SELECT 1 FROM agent_profiles WHERE id = ?').get(LEAD) === undefined) {
+        for (const id of [LEAD, WORKER]) storeProfile(db, id, 'score')
+        db.tx((sqlite) => patchScoreAgent(sqlite, WORKER, { workspace: FOLDER }, AT))
+      }
       made = teamEngine({ db, ingest }, { ...options, orchestrator: orch })
       return made.engine
     },

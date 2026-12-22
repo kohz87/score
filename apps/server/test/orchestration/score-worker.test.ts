@@ -58,10 +58,58 @@ test('a worker waiting for a card waits, and isn’t lost; Stop closes the card 
 
   await h.orch.stop(id)
   await world.until(() => workerRuns(world!)[0]?.status === 'cancelled')
-  // As for Hermes, a cancelled run is no proof to the executor: the person says whether to wait on.
-  await world.until(() => h.rows("SELECT 1 FROM orc_attempts WHERE state = 'unknown'").length === 1)
+  // Unlike Hermes, Score knows that its own run is over, so nobody is asked whether to wait on.
+  await world.until(
+    () =>
+      h.rows("SELECT 1 FROM orc_attempts WHERE step_id IS NOT NULL AND state = 'terminated'")
+        .length === 1,
+  )
+  expect(h.rows("SELECT 1 FROM orc_attempts WHERE state = 'unknown'")).toEqual([])
   expect(cards(world).filter(({ status }) => status === 'pending')).toEqual([])
   expect(h.rows("SELECT 1 FROM runs WHERE runtime = 'score' AND ended_at IS NULL")).toEqual([])
+})
+
+test('a restart in the middle of a step: the step has failed, its lead is told what is unknown, and goes on (NEW-3)', async () => {
+  let restarted = false
+  world = await scoreLeadWorld({
+    script(request, input) {
+      if (!isLead(input))
+        return restarted
+          ? reply('Built.')
+          : [...reply('I begin.').slice(0, 1), { wait: 60_000 }, ...reply('Built.')]
+      if (answersIn(request).length > 0) return reply('That is all for now.')
+      if (!/^- s1 \[/m.test(input) || (/^- s1 \[failed/m.test(input) && !/^- s2 \[/m.test(input)))
+        return reply('I hand it out.', ['orch_assign', { agent: WORKER, instruction: 'Build it.' }])
+      return /^- s2 \[succeeded/m.test(input)
+        ? reply('Done.', ['orch_finish', { outcome: 'success', summary: 'It is built.' }])
+        : reply('I wait.')
+    },
+  })
+  const { h } = world
+  const id = await world.start()
+  await world.until(() => workerRuns(world!)[0]?.status === 'running')
+  // A command of it that isn't known to be gone is no proof yet.
+  const run = workerRuns(world)[0]!.id
+  h.db.sqlite
+    .prepare(
+      `INSERT INTO score_sandboxes (id, run_id, agent_id, kind, container_id, created_at)
+       VALUES ('box', ?, ?, 'docker', 'made-up', ?)`,
+    )
+    .run(run, WORKER, new Date().toISOString())
+  await h.restart({ beforeStart: () => void (restarted = true) })
+  const first = () =>
+    h.rows<{ state: string }>('SELECT state FROM orc_attempts WHERE run_id = ?', run)[0]!.state
+  await world.until(() => first() === 'unknown')
+  expect(workerRuns(world)[0]!.status).toBe('interrupted')
+  h.db.sqlite.prepare('UPDATE score_sandboxes SET gone_at = ?').run(new Date().toISOString())
+  h.orch.kick()
+  await world.until(() => world!.status(id) === 'succeeded')
+  expect(first()).toBe('terminated')
+  expect(world.steps(id)[0]).toMatchObject({
+    status: 'failed',
+    result: expect.stringMatching(/Score restarted.*is unknown: look before you repeat it/s),
+  })
+  expect(workerRuns(world)).toHaveLength(2)
 })
 
 test('with approvals off the same worker is asked nothing, and the job ends', async () => {

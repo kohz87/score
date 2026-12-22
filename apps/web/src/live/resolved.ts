@@ -1,4 +1,4 @@
-import type { Approval, ApprovalChoice } from '@score/contract'
+import type { Approval, ApprovalChoice, ApprovalClosedReason } from '@score/contract'
 
 // PLAN 5.39: a decision does not vanish. It becomes a compact chip where the question was.
 
@@ -27,10 +27,18 @@ const SCORE_ANSWER: Record<ApprovalChoice, string> = {
 }
 export const TOO_LATE = 'This was no longer waiting, so nothing was run.'
 const HOUR_MS = 3_600_000
+/** Why nobody was asked any more. `expired` has words of its own. */
+const CLOSED: Record<Exclude<ApprovalClosedReason, 'expired'>, string> = {
+  stopped: 'The agent was stopped before you answered, so nothing was run.',
+  restarted: 'Score restarted before you answered, so nothing was run.',
+  settings_changed: 'The agent’s settings changed before you answered, so nothing was run.',
+  run_ended: 'The agent’s turn ended before you answered, so nothing was run.',
+  cancelled: 'Something went wrong in Score, so this was closed and nothing was run.',
+}
 
-/** The end of a Score agent's question. Why one was closed isn't in the contract, so every cause there is stands here. */
+/** The end of a Score agent's question. Without a reason from the server, every cause there is stands here. */
 function scoreChip(approval: Approval): Chip | null {
-  const { decision, delivery, status } = approval
+  const { closedReason, decision, delivery, status } = approval
   if (delivery === 'intent' || delivery === 'delivering') return null
   const neutral = (text: string): Chip => ({ tone: 'neutral', text, at: decision?.at ?? null })
   if (delivery === 'not_pending') return neutral(TOO_LATE)
@@ -50,7 +58,9 @@ function scoreChip(approval: Approval): Chip | null {
   }
   if (status === 'withdrawn')
     return neutral(
-      'This ended without an answer: the agent was stopped, its settings changed or Score restarted.',
+      closedReason && closedReason !== 'expired'
+        ? CLOSED[closedReason]
+        : 'This ended without an answer: the agent was stopped, its settings changed or Score restarted.',
     )
   return status === 'pending' ? null : neutral('This is no longer waiting.')
 }

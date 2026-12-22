@@ -1,8 +1,11 @@
+import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { mcpSecrets } from '../../src/domain/mcp-servers/store.ts'
 import { patchScoreAgent } from '../../src/domain/score-agents/store.ts'
 import type { SandboxStatus } from '@score/contract'
-import { nameTable } from '../../src/runtimes/score/tools/names.ts'
+import { ASK_PERSON } from '../../src/runtimes/score/tools/ask-person.ts'
+import { modelName, nameTable } from '../../src/runtimes/score/tools/names.ts'
+import { SYSTEMCTL } from '../../src/runtimes/coding/unit-systemd-types.ts'
 import type { ToolRun } from '../../src/runtimes/score/turn-tools.ts'
 import { buildScoreTools } from '../../src/start-server-score-tools.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
@@ -46,6 +49,15 @@ function live() {
     const open = openRun(made.db, runId)
     return { ...open, turnId: 't', place: parts.placeOf(made.db.sqlite, 'builder')! }
   }
+  const asks = (run: ToolRun, name: string, args: object, step = 1) => {
+    const requestId = `${run.runId}:${step}:1`
+    const table = nameTable(['shell', 'read_file', ASK_PERSON.name])
+    return parts.gate.ask(
+      { ...{ requestId, runId: run.runId, step, call: 1 }, name, args },
+      { ...run, table },
+      new AbortController().signal,
+    )
+  }
   const call = async (run: ToolRun, name: 'shell' | 'read_file', args: object, step = 1) => {
     const signal = new AbortController().signal
     const requestId = `${run.runId}:${step}:1`
@@ -55,7 +67,7 @@ function live() {
     if (answer.do !== 'run') throw new Error(JSON.stringify(answer))
     return clock.until(parts.runners[name].run(answer.allowed, signal))
   }
-  return { ...world, ...made, tools, parts, place, begin, call }
+  return { ...world, ...made, tools, parts, place, begin, asks, call }
 }
 
 test('a command runs where the agent’s settings say, and nowhere else when that isn’t there', async () => {
@@ -91,6 +103,55 @@ test('a command runs where the agent’s settings say, and nowhere else when tha
   expect(parts.facts(here).sandboxReady).toBe(true)
   parts.close!()
 })
+
+test('an agent without a folder has every tool but commands and files (NEW-1)', async () => {
+  const { parts, begin, asks, place, docker } = live()
+  const run = begin('run-1')
+  expect(run.place).toEqual({ sandbox: 'docker', network: false, folder: '' })
+  expect(parts.facts(run)).toMatchObject({ hasWorkspace: false, sandboxReady: false })
+  expect(parts.facts(run).own.map(({ name }) => name)).toContain(ASK_PERSON.name)
+  const question = { question: 'Which one?', options: ['One', 'Two'] }
+  expect(await asks(run, modelName(ASK_PERSON.name), question)).toMatchObject({ do: 'run' })
+  for (const [step, name, args] of [
+    [2, 'shell', { command: 'ls' }],
+    [3, 'read_file', { path: 'a.txt' }],
+  ] as const)
+    expect(await asks(run, name, args, step)).toEqual({
+      do: 'refused',
+      text: expect.stringContaining('no folder'),
+    })
+  // One that is gone, or was given a folder meanwhile, still gets nothing.
+  place({ workspace: '/work' })
+  expect(await asks(run, modelName(ASK_PERSON.name), question, 4)).toMatchObject({ do: 'refused' })
+  expect(docker.started).toEqual([])
+  parts.close!()
+})
+
+test.skipIf(!existsSync(SYSTEMCTL))(
+  'a systemd that never lists its units gives a reason after ten seconds, and an answer still counts (NEW-5)',
+  async () => {
+    vi.stubEnv('XDG_RUNTIME_DIR', '/made-up')
+    const { parts, clock, tools, programs, confined } = live()
+    confined.off = passed
+    let answers = false
+    programs.runTool = () => Promise.resolve({ code: answers ? 0 : 1, stdout: '', stderr: '' })
+    await parts.cleanUp()
+    const reason = () => {
+      const offer = tools.sandboxes.localOffer(false)
+      return offer.ready ? null : offer.reason
+    }
+    expect(reason()).toContain('still looking')
+    await clock.pass(10_100)
+    expect(reason()).toContain('systemctl --user status')
+    // It isn't taken for an empty list.
+    await clock.pass(600_000)
+    expect(reason()).toContain('systemctl --user status')
+    answers = true
+    await clock.pass(60_100)
+    expect(reason()).toBeNull()
+    parts.close!()
+  },
+)
 
 test('what a page and a turn are told of Docker is what the last look said, with a reason and no path', async () => {
   const { parts, place, begin, workspace, docker, clock, tools, home } = live()

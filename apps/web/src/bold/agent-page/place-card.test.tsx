@@ -120,6 +120,34 @@ test('a folder: made by Score, or a path; the warning stands there either way', 
   )
 })
 
+test('on this computer another folder needs the password, one made by Score too', async () => {
+  const start: AgentProfile = { ...profile, sandbox: 'local' }
+  const { by } = open(
+    {
+      'POST agents/helper/profile/workspace': () =>
+        Response.json({ ...start, workspace: '/data/helper' }),
+    },
+    start,
+  )
+  await network()
+  expect(button('Make a folder').disabled).toBe(true)
+  fireEvent.change(field('Security password'), { target: { value: 'the-right-one' } })
+  fireEvent.click(button('Make a folder'))
+  expect(await screen.findByText('Made a folder for it.')).toBeDefined()
+  expect(by('POST').map(({ body }) => body)).toEqual([{ password: 'the-right-one' }])
+  expect(screen.queryByLabelText('Security password')).toBeNull()
+  fireEvent.change(field('Folder'), { target: { value: 'other' } })
+  fireEvent.change(field('Path of the folder'), { target: { value: '/home/you/site' } })
+  expect(button('Save').disabled).toBe(true)
+  fireEvent.change(field('Security password'), { target: { value: 'the-right-one' } })
+  fireEvent.click(button('Save'))
+  await waitFor(() =>
+    expect(by('PATCH').map(({ body }) => body)).toEqual([
+      { workspace: '/home/you/site', password: 'the-right-one' },
+    ]),
+  )
+})
+
 const place = fc.record<Place>({
   sandbox: fc.constantFrom('docker', 'local'),
   network: fc.boolean(),
@@ -132,8 +160,10 @@ test('a change holds exactly what differs, and asks for the password only when i
       expect({ ...from, ...change }).toEqual(to)
       for (const [key, value] of Object.entries(change ?? {}))
         expect(from[key as keyof Place]).not.toBe(value)
-      expect(needsPassword(change)).toBe(
-        (to.sandbox === 'local' && from.sandbox !== 'local') || (to.network && !from.network),
+      const otherFolder = to.workspace !== null && to.workspace !== from.workspace
+      expect(needsPassword(from, change)).toBe(
+        (to.sandbox === 'local' && (from.sandbox !== 'local' || otherFolder)) ||
+          (to.network && !from.network),
       )
     }),
     { numRuns: 100 },

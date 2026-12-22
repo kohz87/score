@@ -145,6 +145,19 @@ describe('how it ended', () => {
     ['refused', answered('deny'), /You didn’t allow this/],
     ['an hour passed', { ...over, status: 'expired' }, /Nobody answered within an hour\./],
     ['ended with its job', { ...over, status: 'withdrawn' }, /ended without an answer/],
+    ...(
+      [
+        ['stopped', /^The agent was stopped/],
+        ['restarted', /^Score restarted/],
+        ['settings_changed', /settings changed/],
+        ['run_ended', /turn ended/],
+        ['cancelled', /went wrong in Score/],
+      ] as const
+    ).map(([closedReason, words]): [string, Partial<Approval>, RegExp] => [
+      `closed: ${closedReason}`,
+      { ...over, status: 'withdrawn', closedReason },
+      words,
+    ]),
     ['a late answer', { ...over, delivery: 'not_pending' }, new RegExp(TOO_LATE)],
   ])('%s', (_name, state, words) => {
     const { text } = show(scoreApproval(state))

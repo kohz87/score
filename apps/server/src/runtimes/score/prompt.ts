@@ -38,9 +38,9 @@ export function buildSystem({
     section('Persona', persona),
     section('Instructions', instructions),
     section('Rules of the workspace (AGENTS.md)', rulesText),
-    section('Skills', nested(skills)),
-    section('Memory', nested(memory)),
-    section('Helpers', nested(helpers)),
+    section('Skills', skills),
+    section('Memory', memory),
+    section('Helpers', helpers),
   ]
     .filter((part) => part !== '')
     .join('\n\n')
@@ -59,6 +59,6 @@ const nested = (text: string) =>
     .replace(/^([^\S\r\n]*)(=+[^\S\r\n]*)$/gm, '$1\\$2')
 
 function section(heading: string, text: string): string {
-  const body = text.trim()
+  const body = nested(text).trim()
   return body === '' ? '' : `# ${heading}\n\n${body}`
 }

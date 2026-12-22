@@ -1,6 +1,7 @@
 import {
   AgentProfileSchema,
   CHAT_EFFORT_LEVELS,
+  MakeAgentFolderRequestSchema,
   PROFILE_TEXT_MAX_BYTES,
   PatchAgentProfileRequestSchema,
   ProfileSectionSchema,
@@ -10,7 +11,7 @@ import {
   type AgentProfile,
   type ModelChoice,
 } from '@score/contract'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -52,6 +53,10 @@ const TEXT_BODY_LIMIT = 6 * PROFILE_TEXT_MAX_BYTES + 1024
 const badRequest = (message: string, status = 400) => new HttpError(status, 'bad_request', message)
 const idExists = () => new HttpError(409, 'conflict', 'An agent with this ID already exists.')
 const noFolder = (reason: string) => new HttpError(422, 'workspace_unavailable', reason)
+const folderNeedsPassword = () =>
+  badRequest(
+    'This agent’s commands run on this computer, so another folder needs the security password.',
+  )
 const textTooLong = () => new HttpError(413, 'too_large', 'This text is longer than 256 KB.')
 
 /** Name and role are shown in one line. SQLite would keep half a surrogate pair as another character. */
@@ -192,8 +197,24 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
     return db.read((sqlite) => profileOf(sqlite, scoreAgent(sqlite, agentId)))
   })
 
-  /** Changes the agent in one write. When it now works elsewhere, what waits for the person is closed with it. */
-  async function change(agentId: string, patch: ScoreAgentPatch): Promise<AgentProfile> {
+  /** Whether the person gave the security password; a wrong one throws. */
+  async function confirmed(request: FastifyRequest, password: string | undefined) {
+    if (password === undefined) return false
+    const security = deps.security()
+    if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
+    await security.verify(password, sessionKey(request.headers.cookie))
+    return true
+  }
+
+  /**
+   * Changes the agent in one write. When it now works elsewhere, what waits for the person is closed with it. `withPassword`
+   * is asked for here, beside the settings of this moment: another request may have made the agent `local` meanwhile.
+   */
+  async function change(
+    agentId: string,
+    patch: ScoreAgentPatch,
+    withPassword: boolean,
+  ): Promise<AgentProfile> {
     let profile: AgentProfile | undefined
     await ingest.submit({
       source: 'score-agents',
@@ -207,9 +228,14 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
         const moved = (['sandbox', 'network', 'workspace'] as const).some(
           (field) => next[field] !== current[field],
         )
-        if (moved && next.sandbox === 'local') {
-          const offer = deps.localOffer(next.network)
-          if (!offer.ready) throw new HttpError(422, 'sandbox_unavailable', offer.reason)
+        if (next.sandbox === 'local') {
+          const otherFolder = next.workspace !== null && next.workspace !== current.workspace
+          if (otherFolder && !withPassword) throw folderNeedsPassword()
+          // Only what gives more needs a sandbox that works: rights can be taken away whatever the last test said.
+          if (current.sandbox !== 'local' || (next.network && !current.network)) {
+            const offer = deps.localOffer(next.network)
+            if (!offer.ready) throw new HttpError(422, 'sandbox_unavailable', offer.reason)
+          }
         }
         patchScoreAgent(sqlite, agentId, patch, now())
         // A name given through PATCH /api/agents/:id is shown before the profile's; the newest name has to win.
@@ -246,21 +272,22 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
       patch.workspace = checked.real
     }
     // The contract refuses `local` and the network without it.
-    if (body.password !== undefined) {
-      const security = deps.security()
-      if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
-      await security.verify(body.password, sessionKey(request.headers.cookie))
-    }
-    return change(agentId, patch)
+    return change(agentId, patch, await confirmed(request, body.password))
   })
 
   // "Make a folder": only when the person asks, so an agent has no folder before.
   app.post('/api/agents/:agentId/profile/workspace', profileMutation, async (request) => {
     const { agentId } = Params.parse(request.params)
-    z.strictObject({}).parse(request.body ?? {})
-    db.read((sqlite) => scoreAgent(sqlite, agentId))
-    const workspace = await makeAgentWorkspace(deps.workspaceBase(), agentId, deps.policy, 0o700)
-    return change(agentId, { workspace })
+    const { password } = MakeAgentFolderRequestSchema.parse(request.body ?? {})
+    const agent = db.read((sqlite) => scoreAgent(sqlite, agentId))
+    const withPassword = await confirmed(request, password)
+    // Before anything is made.
+    if (agent.sandbox === 'local' && !withPassword) throw folderNeedsPassword()
+    const workspace = await makeAgentWorkspace(deps.workspaceBase(), agentId, deps.policy, {
+      mode: 0o700,
+      onlyNew: { own: agent.workspace },
+    })
+    return change(agentId, { workspace }, withPassword)
   })
 
   app.put(

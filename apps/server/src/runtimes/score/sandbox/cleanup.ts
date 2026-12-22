@@ -1,5 +1,5 @@
 import { isContainerId, listArgs } from './docker-args.ts'
-import { askDocker, waited, type DockerClient } from './docker-client.ts'
+import { askDocker, inTime, waited, type DockerClient } from './docker-client.ts'
 import { createRemover } from './removal.ts'
 import { retryMs } from './until-gone.ts'
 
@@ -66,8 +66,6 @@ export async function cleanUp(deps: CleanUpDeps): Promise<CleanUp> {
     await Promise.all(Array.from({ length: TOGETHER }, next))
   }
 
-  const timer = new AbortController()
-  await Promise.race([work(), waited(deps.clock, FIRST_ANSWER_MS, timer.signal)])
-  timer.abort()
+  await inTime(deps.clock, work(), FIRST_ANSWER_MS)
   return { blocked: new Set(deps.store.open().map((row) => row.agentId)), listed: () => listed }
 }

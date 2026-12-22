@@ -1,5 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { approvalView, readApprovalRow } from '../../src/domain/approval-store.ts'
 import { storeRun } from '../engines/engines-helpers.ts'
 import { registerKnownSecret } from '../../src/redact.ts'
 import { anyKey, shapedKey } from '../helpers/made-up-keys.ts'
@@ -44,6 +45,12 @@ test('a card that was open is closed for the person, and an answer to it afterwa
   expect(rows(after.db, 'SELECT closed_reason FROM approvals')).toEqual([
     { closed_reason: 'run_ended' },
   ])
+  // The card says what ended the run, in the event too.
+  expect(approvalView(after.db.sqlite, readApprovalRow(after.db.sqlite, id)!).closedReason).toBe(
+    'restarted',
+  )
+  const told = rows(after.db, "SELECT data FROM events WHERE type = 'approval.updated'").at(-1)!
+  expect(JSON.parse(String(told['data']))).toMatchObject({ id, closedReason: 'restarted' })
   expect(await after.gate.decide(id, 'once')).toBe(false)
   expect(
     await after.engine.deliverDecision({

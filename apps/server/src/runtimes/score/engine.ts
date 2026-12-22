@@ -54,6 +54,7 @@ export interface ScoreEngineDeps {
 
 /** Nothing of the turn was stored or sent: the executor of a job may try it again. */
 const NOTHING_SENT = { notDispatched: true }
+/** Without tools there is no place to ask for. */
 const NO_PLACE: Place = { sandbox: 'docker', network: false, folder: '' }
 
 /** How long a turn that was told to stop may take to say how its call ended. Then it ends without it. */
@@ -272,7 +273,6 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       active.set(runId, run)
       if (closed) abort(run, 'close')
       const { agentId, sessionId } = turn.ref
-      // Without a workspace there is no folder, and no tool that needs one is offered.
       const place = tools?.placeOf(db.sqlite, agentId) ?? NO_PLACE
       const { jobId } = where
       const known = { runId, turnId: req.turnId, agentId, sessionId, jobId, place }

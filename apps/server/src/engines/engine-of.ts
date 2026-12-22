@@ -74,6 +74,10 @@ export function capabilitiesOf(sqlite: DatabaseSync, agentId: string): EngineCap
   return engine === null ? null : ENGINE_CAPABILITIES[engine]
 }
 
+/** Whether runs of this runtime live in this process: then Score's own word that one ended is proof, a restart included. */
+export const runsInProcess = (runtime: string | null | undefined): boolean =>
+  engineOfRuntime(runtime) === 'score'
+
 /** Whether the agent's tools run inside Score: it hands work on and leads without a capability in its text. */
 export const actsInProcess = (sqlite: DatabaseSync, agentId: string): boolean =>
   engineOf(sqlite, agentId) === 'score'
