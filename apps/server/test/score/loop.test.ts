@@ -361,8 +361,12 @@ test('the system text leaves out empty parts', () => {
 })
 
 test('the loop imports only its own pure parts, and none of them has an effect', () => {
-  const allowed = ['./types.ts', './prompt.ts', './context.ts', './retry.ts', './tool-pairs.ts']
-  for (const file of ['loop', 'retry', 'prompt', 'context', 'tool-pairs']) {
+  const files = ['loop', 'read-reply', 'retry', 'prompt', 'context', 'tool-pairs']
+  files.push('make-room', 'compact', 'compaction-plan')
+  const allowed = ['./types.ts', ...files.map((file) => `./${file}.ts`)]
+  // Takes keys out of a text, and does nothing else.
+  allowed.push('../../redact-keys.ts')
+  for (const file of files) {
     const source = readFileSync(
       new URL(`../../src/runtimes/score/${file}.ts`, import.meta.url),
       'utf8',

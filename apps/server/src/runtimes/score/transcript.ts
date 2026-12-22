@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redactKeys, valueWithoutKeys } from '../../redact-keys.ts'
+import { summaryEntry } from './compaction-plan.ts'
+import { entryBytes } from './context.ts'
 import { STEP_GAP, type Entry, type History, type ToolCall } from './types.ts'
 
 // What the model said and heard (RT-runtime.md 8.1): the real text without keys. The chat has a redaction of its own.
@@ -56,29 +58,69 @@ export function addResult(
   entry: NewEntry & { step: number; call: number; callId: string; ok: boolean; text: string },
   now: string,
 ): void {
-  const { runId, step, call, callId, ok, text } = entry
+  const { agentId, sessionId, runId, step, call, callId, ok, text } = entry
   const there = sqlite
     .prepare(
-      `SELECT 1 FROM score_entries WHERE run_id = ? AND role = 'tool' AND step = ? AND json_extract(parts, '$[0].call') = ?`,
+      `SELECT 1 FROM score_entries WHERE agent_id = ? AND session_id = ? AND run_id = ? AND role = 'tool' AND step = ?
+       AND json_extract(parts, '$[0].call') = ?`,
     )
-    .get(runId, step, call)
+    .get(agentId, sessionId, runId, step, call)
   if (there) return
   insert(sqlite, entry, 'tool', now, [
     { kind: 'tool_result', call, callId: redactKeys(callId), ok, text: redactKeys(text) },
   ])
 }
 
+/**
+ * A summary in the place of everything up to `coversTo`. False when it can't count, and then nothing is stored: since it was
+ * begun, what it covers or the turn it was made in was taken back, or another summary covers as much; or it would cover part
+ * of a turn, or of the run that asks for it. Call it inside a transaction.
+ */
+export function addSummary(
+  sqlite: DatabaseSync,
+  summary: {
+    session: SessionKey
+    runId: string
+    /** Null for one a person asked for: it belongs to no turn. */
+    turnId: string | null
+    text: string
+    coversTo: number
+  },
+  now: string,
+): boolean {
+  const { session, runId, turnId, text, coversTo } = summary
+  const { agentId, sessionId } = session
+  const fits = sqlite
+    .prepare(
+      `WITH live AS (SELECT seq, run_id, turn_id, role, covers_to FROM score_entries
+         WHERE agent_id = ?1 AND session_id = ?2 AND rewound_at IS NULL),
+       said AS (SELECT * FROM live WHERE role != 'summary')
+       SELECT 1 WHERE EXISTS (SELECT 1 FROM said WHERE seq = ?3)
+         AND (SELECT turn_id FROM said WHERE seq = ?3)
+           IS NOT (SELECT turn_id FROM said WHERE seq > ?3 ORDER BY seq LIMIT 1)
+         AND NOT EXISTS (SELECT 1 FROM live WHERE covers_to >= ?3)
+         AND NOT EXISTS (SELECT 1 FROM said WHERE run_id = ?4 AND seq <= ?3)
+         AND (?5 IS NULL OR EXISTS (SELECT 1 FROM said WHERE turn_id = ?5))`,
+    )
+    .get(agentId, sessionId, coversTo, runId, turnId)
+  if (!fits) return false
+  insert(sqlite, { ...session, runId, turnId, coversTo }, 'summary', now, [
+    { kind: 'text', text: redactKeys(text) },
+  ])
+  return true
+}
+
 function insert(
   sqlite: DatabaseSync,
-  entry: NewEntry,
-  role: Entry['role'],
+  entry: Omit<NewEntry, 'turnId'> & { turnId: string | null; coversTo?: number },
+  role: Entry['role'] | 'summary',
   now: string,
   parts: object[],
 ): void {
   sqlite
     .prepare(
-      `INSERT INTO score_entries (agent_id, session_id, seq, run_id, turn_id, step, role, parts, created_at)
-       SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8
+      `INSERT INTO score_entries (agent_id, session_id, seq, run_id, turn_id, step, role, parts, created_at, covers_to)
+       SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9
        FROM score_entries WHERE agent_id = ?1 AND session_id = ?2`,
     )
     .run(
@@ -90,6 +132,7 @@ function insert(
       role,
       JSON.stringify(parts),
       now,
+      entry.coversTo ?? null,
     )
 }
 
@@ -148,22 +191,22 @@ function entryOf(sqlite: DatabaseSync, row: unknown): Entry {
   return entry
 }
 
-/** Never more than the request counts for it (`sizeOf` in context.ts), so nothing is left out here that would have fitted. */
-function bytesOf({ text, calls = [], results = [] }: Entry): number {
-  let bytes = calls.length > 0 && text.trim() === '' ? 0 : Buffer.byteLength(text)
-  for (const { name, args } of calls)
-    bytes += Buffer.byteLength(name) + Buffer.byteLength(JSON.stringify(args) ?? '')
-  for (const result of results) bytes += Buffer.byteLength(result.text)
-  return bytes
-}
-
 const TurnIdSchema = z.object({ turn_id: z.string() })
-const TurnSchema = TurnIdSchema.extend({ first: z.int() })
+const TurnSchema = z.object({
+  turn_id: z.string().nullable(),
+  /** Its first entry, summaries aside. */
+  first: z.int().nullable(),
+  replied: z.union([z.literal(0), z.literal(1)]),
+  /** The newest summary that was made in it. */
+  summary: z.int().nullable(),
+})
+const SummarySchema = z.object({ parts: PartsSchema, covers_to: z.int() })
 
 /**
- * What the model gets before `runId`'s own entries: the newest whole turns that have at most `maxBytes` of text together, or
- * all of them. No text older than that is parsed. A turn without a reply is left out: the next input repeats its messages
- * (`lastReply` in domain/exchanges/context.ts), and a request the provider refused isn't sent again and again.
+ * What the model gets before `runId`'s own entries: the newest live summary, then the newest whole turns after the point it
+ * covers that have at most `maxBytes` of text together with it, or all of them. No text older than that is parsed. A turn
+ * without a reply is left out: the next input repeats its messages (`lastReply` in domain/exchanges/context.ts), and a request
+ * the provider refused isn't sent again and again. The summary may be one that this very run made.
  */
 export function liveEntries(
   sqlite: DatabaseSync,
@@ -171,30 +214,52 @@ export function liveEntries(
   runId: string,
   maxBytes: number | null,
 ): History {
-  const live = `agent_id = ? AND session_id = ? AND rewound_at IS NULL AND role IN ('user', 'assistant', 'tool')`
-  /** Where each turn with a reply begins. One pass over the chat: `rewound_at` lies behind the text, so a pass costs time. */
-  const begins = new Map(
-    sqlite
-      .prepare(
-        `SELECT turn_id, MIN(seq) AS first FROM score_entries WHERE ${live}
-         GROUP BY turn_id HAVING TOTAL(role = 'assistant') > 0`,
-      )
-      .all(agentId, sessionId)
-      .map((row) => TurnSchema.parse(row))
-      .map(({ turn_id, first }) => [turn_id, first]),
-  )
+  const live = 'agent_id = ? AND session_id = ? AND rewound_at IS NULL'
+  /** One pass over the chat: `rewound_at` lies behind the text, so a pass costs time. */
+  const turns = sqlite
+    .prepare(
+      `SELECT turn_id, MIN(seq) FILTER (WHERE role != 'summary') AS first, MAX(role = 'assistant') AS replied,
+         MAX(seq) FILTER (WHERE role = 'summary') AS summary
+       FROM score_entries WHERE ${live} GROUP BY turn_id`,
+    )
+    .all(agentId, sessionId)
+    .map((row) => TurnSchema.parse(row))
+  const newest = Math.max(0, ...turns.map((turn) => turn.summary ?? 0))
+  const found = sqlite
+    .prepare(
+      'SELECT parts, covers_to FROM score_entries WHERE agent_id = ? AND session_id = ? AND seq = ?',
+    )
+    .get(agentId, sessionId, newest)
+  const { covers_to: covered, parts } = found
+    ? SummarySchema.parse(found)
+    : { covers_to: 0, parts: [] }
+  /** Where each turn with a reply begins that the summary doesn't cover. */
+  const begins = new Map<string, number>()
+  let standsFor = 0
+  for (const { turn_id, first, replied } of turns) {
+    if (!replied || turn_id === null || first === null) continue
+    if (first > covered) begins.set(turn_id, first)
+    else standsFor += 1
+  }
+  const summary = found ? [summaryEntry(newest, textOf(parts), standsFor)] : []
+
   const newestFirst: Entry[] = []
-  let bytes = 0
+  let bytes = summary.reduce((sum, entry) => sum + entryBytes(entry), 0)
+  // A helper writes under its parent's run in a session of its own, with numbers of its own. A run that has said nothing here
+  // yet has everything before it.
   const rows = sqlite
     .prepare(
       `SELECT seq, run_id, turn_id, step, role, parts FROM score_entries
-       WHERE ${live} AND seq < (SELECT MIN(seq) FROM score_entries WHERE run_id = ?) ORDER BY seq DESC`,
+       WHERE ${live} AND role != 'summary' AND seq > ? AND seq < COALESCE(
+         (SELECT MIN(seq) FROM score_entries WHERE agent_id = ? AND session_id = ? AND run_id = ? AND role != 'summary'),
+         9223372036854775807)
+       ORDER BY seq DESC`,
     )
-    .iterate(agentId, sessionId, runId)
+    .iterate(agentId, sessionId, covered, agentId, sessionId, runId)
   for (const row of rows) {
     if (!begins.has(TurnIdSchema.parse(row).turn_id)) continue
     const entry = entryOf(sqlite, row)
-    bytes += bytesOf(entry)
+    bytes += entryBytes(entry)
     if (maxBytes === null || bytes <= maxBytes) {
       newestFirst.push(entry)
       continue
@@ -202,21 +267,34 @@ export function liveEntries(
     // This entry's turn doesn't fit, so none of it is sent.
     const older = (turnId: string) => begins.get(turnId)! <= entry.seq
     return {
-      entries: newestFirst.filter(({ turnId }) => !older(turnId)).reverse(),
+      entries: [...summary, ...newestFirst.filter(({ turnId }) => !older(turnId)).reverse()],
       olderTurns: [...begins.keys()].filter(older).length,
     }
   }
-  return { entries: newestFirst.reverse(), olderTurns: 0 }
+  return { entries: [...summary, ...newestFirst.reverse()], olderTurns: 0 }
+}
+
+/** The session a run was started in. Its helpers have others. */
+function sessionOf(sqlite: DatabaseSync, runId: string): SessionKey {
+  const run = sqlite.prepare('SELECT profile, session_id FROM runs WHERE id = ?').get(runId)
+  return { agentId: String(run?.['profile']), sessionId: String(run?.['session_id']) }
 }
 
 /**
  * The run's reply as the transcript has it: the texts of its steps, joined as the chat shows them. Null when it said nothing
  * and asked for nothing yet; empty when it only used tools.
  */
-export function replyOf(sqlite: DatabaseSync, runId: string): string | null {
+export function replyOf(
+  sqlite: DatabaseSync,
+  runId: string,
+  { agentId, sessionId }: SessionKey = sessionOf(sqlite, runId),
+): string | null {
   const steps = sqlite
-    .prepare("SELECT parts FROM score_entries WHERE run_id = ? AND role = 'assistant' ORDER BY seq")
-    .all(runId)
+    .prepare(
+      `SELECT parts FROM score_entries WHERE agent_id = ? AND session_id = ? AND run_id = ? AND role = 'assistant'
+       ORDER BY seq`,
+    )
+    .all(agentId, sessionId, runId)
   if (steps.length === 0) return null
   let reply = ''
   for (const row of steps) {
@@ -224,6 +302,17 @@ export function replyOf(sqlite: DatabaseSync, runId: string): string | null {
     if (text !== '') reply += reply.trim() === '' ? text : STEP_GAP + text
   }
   return reply
+}
+
+/** Whether a summary was stored in this run's own session while it ran. */
+export function madeSummary(sqlite: DatabaseSync, runId: string): boolean {
+  const { agentId, sessionId } = sessionOf(sqlite, runId)
+  const row = sqlite
+    .prepare(
+      `SELECT 1 FROM score_entries WHERE agent_id = ? AND session_id = ? AND run_id = ? AND role = 'summary' LIMIT 1`,
+    )
+    .get(agentId, sessionId, runId)
+  return row !== undefined
 }
 
 /** Before the room's `jobs`, which the sessions point at. `model_calls` stay: reports need them and they hold no text. */

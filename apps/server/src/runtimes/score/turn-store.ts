@@ -1,3 +1,4 @@
+import { COMPACT_KEEP_RECENT_DEFAULT } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import { appendRunMessage, noteRunProgress } from '../../domain/message-runs.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
@@ -8,7 +9,7 @@ import { setRun, totalsOf } from './run-row.ts'
 import { spendState } from './spend.ts'
 import { showEnd, showStart, thinkingSeq } from './tool-views.ts'
 import type { AskedCall, CheckedCall, ToolResult } from './tools/types.ts'
-import { addEntry, addResult, liveEntries, type SessionKey } from './transcript.ts'
+import { addEntry, addResult, addSummary, liveEntries, type SessionKey } from './transcript.ts'
 import type { CallCost, Clock, ModelTarget, PriceCall, TurnStore, Usage } from './types.ts'
 
 /** Pieces of a reply that arrive within this time are stored together. */
@@ -147,7 +148,11 @@ export function createTurnStore(
       assertOpen()
       return Promise.resolve(db.read((sqlite) => liveEntries(sqlite, run, run.runId, maxBytes)))
     },
-    async beginCall(target) {
+    wholeHistory: () => {
+      assertOpen()
+      return Promise.resolve(db.read((sqlite) => liveEntries(sqlite, run, run.runId, null).entries))
+    },
+    async beginCall(target, purpose = 'turn') {
       assertOpen()
       await flush(true)
       // On disk before the paid call is made: after a power cut nothing may look as if it was never sent.
@@ -160,11 +165,12 @@ export function createTurnStore(
         sqlite
           .prepare(
             `INSERT INTO model_calls (run_id, n, purpose, provider_id, model, outcome, started_at)
-             VALUES (?, ?, 'turn', ?, ?, 'started', ?)`,
+             VALUES (?, ?, ?, ?, ?, 'started', ?)`,
           )
           .run(
             run.runId,
             next.n,
+            purpose,
             target.providerId,
             target.model,
             new Date(clock.now()).toISOString(),
@@ -230,6 +236,26 @@ export function createTurnStore(
         setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model: target.model })
         return [runDraft(sqlite, run.runId)]
       })
+    },
+    async saveSummary({ text, coversTo, before, after }) {
+      assertOpen()
+      await flush(true)
+      const { runId, turnId, agentId, sessionId } = run
+      let stored = false
+      await observe((sqlite, now) => {
+        stored = addSummary(sqlite, { session: run, runId, turnId, text, coversTo }, now)
+        if (!stored) return []
+        const { room_id: roomId } = sqlite
+          .prepare('SELECT room_id FROM score_sessions WHERE agent_id = ? AND session_id = ?')
+          .get(agentId, sessionId) as { room_id: string }
+        const data = {
+          ...{ commandId: `score:${runId}:${coversTo}`, agentId, sessionId, roomId },
+          ...{ status: 'compacted' as const, reason: null, before, after, memoryNote: null },
+          keepRecent: COMPACT_KEEP_RECENT_DEFAULT,
+        }
+        return [{ type: 'session.compacted', data }]
+      })
+      return stored
     },
     async toolStarted(call, checked) {
       assertOpen()
