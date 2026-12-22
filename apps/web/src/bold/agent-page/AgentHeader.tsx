@@ -4,9 +4,10 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { agentDisplayName, agentMood, agentStateLabel, canTalkTo } from '../bold-agents.ts'
 import { boldAgentScreenLink } from '../bold-links.ts'
+import { agentCan } from './engine-sections.ts'
 import { AgentMoreMenu } from './AgentMoreMenu.tsx'
 
-/** Header (mock-up 26): look, name, role, Edit; one status line; Message, Pause and the ⋯ menu. */
+/** Header (mock-up 26): look, name, role, Edit; one status line; Message, Pause, Its screen and the ⋯ menu. */
 export function AgentHeader({
   agent,
   agents,
@@ -44,7 +45,7 @@ export function AgentHeader({
   const manager = agents.find((item) => item.id === agent.reportsTo)
   const paused = agent.status === 'paused'
   const engine = runtimeLabel(agent.runtime) ?? 'Hermes'
-  const screen = agent.served && (!agent.runtime || agent.runtime === 'hermes')
+  const screen = agent.served && agentCan(agent, 'screen')
   const pauseLabel = failed
     ? `${failed === 'pause' ? 'Pause' : 'Resume'} again`
     : paused
@@ -123,20 +124,15 @@ export function AgentHeader({
             {pauseLabel}
           </button>
         )}
-        {(screen || (terminalOffered && canTalkTo(agent)) || canRemove) && (
+        {screen && (
+          <Link className="btn ghost bold-agent-watch" to={boldAgentScreenLink(agent.id)}>
+            Its screen
+          </Link>
+        )}
+        {((terminalOffered && canTalkTo(agent)) || canRemove) && (
           <AgentMoreMenu>
             {(close) => (
               <>
-                {screen && (
-                  <Link
-                    role="menuitem"
-                    className="bold-agent-watch"
-                    to={boldAgentScreenLink(agent.id)}
-                    onClick={close}
-                  >
-                    Look at its screen
-                  </Link>
-                )}
                 {/* 3.11.0 (owner): the agent's own CLI in Score's Terminal (same password/passkey lock). */}
                 {terminalOffered && canTalkTo(agent) && (
                   <Link

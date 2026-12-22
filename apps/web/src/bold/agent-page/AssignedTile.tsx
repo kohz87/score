@@ -11,8 +11,8 @@ import {
 import { allTasksQuery } from '../room/task-queries.ts'
 
 /**
- * Work's read-only "Assigned" line (decision 183): the repeating jobs, recipe steps and open tasks set to this agent.
- * Nothing is edited here; Open in Tasks and Start a repeating job go to the Tasks screens.
+ * Work's read-only "Assigned" line (decision 183): the scheduled jobs, workflow steps and open tasks set to this agent.
+ * Nothing is edited here; Open schedules and New schedule go to Workflows › Scheduled.
  */
 export function AssignedTile({ agent }: { agent: AgentDetail }) {
   const assigned = useAgentAssigned(agent.id)
@@ -37,14 +37,17 @@ export function AssignedTile({ agent }: { agent: AgentDetail }) {
             {names.length > 0 && <p>{names.join(' · ')}</p>}
           </div>
           <p className="bold-assigned-links">
-            <Link className="link" to={`/b/tasks/repeating?agent=${encodeURIComponent(agent.id)}`}>
-              Open in Tasks
+            <Link
+              className="link"
+              to={`/b/workflows/scheduled?agent=${encodeURIComponent(agent.id)}`}
+            >
+              Open schedules
             </Link>
             <Link
               className="link"
-              to={`/b/tasks/repeating?new=1&agent=${encodeURIComponent(agent.id)}`}
+              to={`/b/workflows/scheduled?new=1&agent=${encodeURIComponent(agent.id)}`}
             >
-              Start a repeating job
+              New schedule
             </Link>
           </p>
         </>

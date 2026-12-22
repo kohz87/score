@@ -261,7 +261,7 @@ for (const { name, viewport } of sizes) {
     }) => {
       // 3.28.0: the team room already has two active jobs, so a new one is refused (409 job_running); share into the
       // seeded Activity feed job instead.
-      // Other specs add teams; with two the share menu is "Share to a team", so this page sees the team room only.
+      // Other specs add teams; with two the share menu is "Share to a room", so this page sees the team room only.
       await onlyTeams(page, [await teamRoomId(page)])
       const jobTitle = 'Activity feed'
       const team = (await (await page.request.get('/api/team-room')).json()) as {

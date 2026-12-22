@@ -35,10 +35,10 @@ export function assignedCounts(assigned: AgentAssigned, tasks: TaskSummary[]) {
 const some = (count: number, one: string) =>
   count ? [`${count} ${one}${count === 1 ? '' : 's'}`] : []
 
-/** "1 repeating job · 2 tasks": only what there is, or that there is nothing. */
+/** "1 scheduled job · 2 tasks": only what there is, or that there is nothing. */
 export function assignedWords({ repeating, tasks }: { repeating: number; tasks: number }): string {
   return (
-    [...some(repeating, 'repeating job'), ...some(tasks, 'task')].join(' · ') || 'Nothing assigned.'
+    [...some(repeating, 'scheduled job'), ...some(tasks, 'task')].join(' · ') || 'Nothing assigned.'
   )
 }
 

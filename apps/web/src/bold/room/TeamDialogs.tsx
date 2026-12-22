@@ -12,7 +12,7 @@ const NO_AGENTS: AgentSummary[] = []
 /** A team's name is plain text (1–80 characters, no control characters), unlike an older room's slug. */
 export function teamNameProblem(text: string): string | null {
   const name = text.trim()
-  if (!name) return 'Give the team a name.'
+  if (!name) return 'Give the room a name.'
   if (name.length > 80) return 'Use 80 characters or fewer.'
   // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
   if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) return 'Use plain text without control characters.'
@@ -106,7 +106,7 @@ export function NewTeamDialog({
     const problem = teamNameProblem(name)
     if (problem) return setError(problem)
     if (members.length === 0) return setError('Pick at least one agent.')
-    if (!leadId) return setError('Choose a lead from the members.')
+    if (!leadId) return setError('Choose a lead from who is in it.')
     setBusy(true)
     setError(null)
     try {
@@ -119,7 +119,7 @@ export function NewTeamDialog({
       onCreated(room)
     } catch (failure) {
       setBusy(false)
-      setError(failureText(failure, 'Couldn’t make the team. Try again.'))
+      setError(failureText(failure, 'Couldn’t make the room. Try again.'))
     }
   }
   return (
@@ -134,9 +134,9 @@ export function NewTeamDialog({
         if (!busy) onClose()
       }}
     >
-      <h2 id={titleId}>New team</h2>
+      <h2 id={titleId}>New room</h2>
       <p className="small muted">
-        A team room of its own, with the agents you pick. An agent can be in several teams.
+        A room of its own, with the agents you pick. An agent can be in several rooms.
       </p>
       <label className="chat-delete-confirm">
         <span>Name</span>
@@ -160,7 +160,7 @@ export function NewTeamDialog({
         />
       </label>
       <div className="chat-delete-confirm">
-        <span id={membersId}>Members</span>
+        <span id={membersId}>Who is in it</span>
         <MemberChecklist
           agents={agents}
           chosen={members}
@@ -183,7 +183,7 @@ export function NewTeamDialog({
           }}
         >
           <option value="">
-            {leadOptions.length === 0 ? 'Pick members first' : 'Choose a lead'}
+            {leadOptions.length === 0 ? 'Pick who is in it first' : 'Choose a lead'}
           </option>
           {leadOptions.map((agent) => (
             <option key={agent.id} value={agent.id}>
@@ -207,7 +207,7 @@ export function NewTeamDialog({
           disabled={busy || !name.trim() || members.length === 0 || !leadId}
           onClick={() => void create()}
         >
-          {busy ? 'Making…' : 'Create team'}
+          {busy ? 'Making…' : 'Create room'}
         </button>
       </div>
     </dialog>

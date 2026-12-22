@@ -2,6 +2,7 @@ import { CODING_INSTRUCTIONS_MAX, CodingAgentSchema, type CodingAgent } from '@s
 import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
+import { personaWords } from '../../bold/agent-page/persona-model.ts'
 import { Markdown } from '../chat/Markdown.tsx'
 import '../chat/chat.css'
 
@@ -15,7 +16,7 @@ function conflictOf(details: unknown): Conflict | null {
 }
 
 /**
- * A coding agent's "Personality" card (PLAN 8.8, decision 94): the role line and the rendered instructions, with an
+ * A coding agent's "Personality and instructions" card (PLAN 8.8, decision 94): the role line and the rendered instructions, with an
  * editor that saves against the etag it started from (like a Hermes agent's SOUL.md).
  */
 export function CodingPersonality({
@@ -37,7 +38,7 @@ export function CodingPersonality({
     >
       <div className="team-personality-text">
         <div className="team-card-heading">
-          <h2 id="coding-personality">Personality</h2>
+          <h2 id="coding-personality">{personaWords(coding).title}</h2>
           <span className="team-muted">Given to the CLI at the start of each session</span>
         </div>
         {editing ? (

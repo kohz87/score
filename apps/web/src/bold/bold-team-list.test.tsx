@@ -20,6 +20,9 @@ test('Team cards show state, a Watch glimpse, Message and a way to open the agen
   const coderCard = screen.getByRole('link', { name: 'coder' }).closest('article')!
   expect(within(coderCard).queryByRole('img', { name: /coder.s screen/ })).toBeNull()
   expect(within(coderCard).getByText('Codex')).toBeDefined()
+  expect(within(card).getByText('Next model')).toBeDefined()
+  // Neither the tasks nor the week's report could be read: no figure, never a 0.
+  expect(document.querySelector('.bold-agentcard-figures')).toBeNull()
 })
 
 test('Team says so when there are no agents and when the list cannot load', async () => {

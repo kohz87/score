@@ -57,7 +57,7 @@ function render() {
 test('while the jobs are being read the change can’t be saved', async () => {
   stub({ routines: [new Promise<Response>(() => undefined)] })
   render()
-  const button = screen.getByRole('button', { name: 'Checking repeating jobs…' })
+  const button = screen.getByRole('button', { name: 'Checking scheduled jobs…' })
   expect((button as HTMLButtonElement).disabled).toBe(true)
 })
 

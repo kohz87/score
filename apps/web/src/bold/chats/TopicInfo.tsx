@@ -41,7 +41,7 @@ function RecipeRunCard({ recipe, agents }: { recipe: JobRecipe; agents: AgentSum
   const kind = recipe.kind === 'workflow' ? 'Workflow run' : 'Orchestration'
   const status = match ? statusLabel[match.summary.status] : null
   return (
-    <section className="bold-thread-recipe" aria-label="Recipe run">
+    <section className="bold-thread-recipe" aria-label="Workflow run">
       <div className="bold-thread-recipe-head">
         <span className="bold-thread-eyebrow">{kind}</span>
         <b>{title}</b>

@@ -57,7 +57,7 @@ test('the agent page: the tiles of a row are equally high, and the two Tools col
   expect(safety).toHaveLength(4)
   expect(safety[0]).toBe(safety[1])
   expect(safety[2]).toBe(safety[3])
-  for (const row of ['#agent-memory-skills > .bold-agent-tile', '#agent-work .bold-agent-tile'])
+  for (const row of ['#agent-memory-skills .bold-agent-tile', '#agent-work .bold-agent-tile'])
     expect(new Set(await heights(page.locator(row))).size, row).toBe(1)
   expect(new Set(await heights(page.locator('.bold-agent-tools > *'))).size).toBe(1)
 })

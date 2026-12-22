@@ -60,13 +60,77 @@
   padding-block: var(--s2);
 }
 
-.bold-settings-page .bold-connect-name {
+/* Above the shared .grow, whose zero basis broke a long row's name into letters on a phone. */
+.bold-settings-page .bold-connect-row > .bold-connect-name {
   flex: 1 1 140px;
   overflow-wrap: anywhere;
 }
 
 .bold-settings-page .bold-connect-name[data-missing='true'] {
   color: var(--muted);
+}
+
+/* Models in pickers, from a shared part drawn denser: the rows, boxes and buttons of the cards around it. */
+.bold-settings-page .ms-block {
+  gap: var(--s3);
+  padding: 0;
+  background: none;
+}
+
+.bold-settings-page .ms-block + .ms-block {
+  margin-top: var(--s4);
+}
+
+.bold-settings-page .ms-list {
+  gap: 0;
+}
+
+.bold-settings-page .ms-row {
+  min-height: 48px;
+  padding: var(--s2) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.bold-settings-page .ms-check {
+  flex: 1 1 140px;
+  align-self: stretch;
+  gap: var(--s3);
+}
+
+.bold-settings-page .ms-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--ink);
+}
+
+.bold-settings-page .ms-row-name {
+  font-weight: 400;
+}
+
+.bold-settings-page .ms-field :is(input, select),
+.bold-settings-page .ms-block .model-picker input {
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: var(--r-in);
+  background: var(--field);
+}
+
+.bold-settings-page .ms-button {
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  border: 0;
+  background: var(--field);
+  font-size: 0.87em;
+}
+
+.bold-settings-page .ms-button[data-primary] {
+  background: var(--hi-bg);
+  color: var(--hi-ink);
 }
 
 .bold-settings-page .bold-connect-panel,

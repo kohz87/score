@@ -84,6 +84,27 @@
   }
 }
 
+/* RT.U1-7: what the chat's messages and message box carry: the thread and aside pills, a file, the reply's Stop, the
+   context meter. `body` outranks the 30 to 40px each has in its own sheet for a mouse. */
+@media (max-width: 600px), (pointer: coarse) {
+  body
+    [data-ui='bold']
+    :is(
+      .bold-capsule-thread,
+      .bold-capsule-aside-row .chip,
+      .chat-file-chip,
+      .bold-context-meter,
+      .bold-coding .team-text-action
+    ) {
+    min-height: 44px;
+  }
+
+  body [data-ui='bold'] .chat-stop-reply {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* The controls the pages took from the older screens, which have small heights of their own. */
 @media (max-width: 600px), (pointer: coarse) {
   [data-ui='bold']

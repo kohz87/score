@@ -130,7 +130,7 @@ export function ModelChangeForm({ agent }: { agent: AgentDetail }) {
         )}
         <div className="team-style-actions">
           <button type="submit" className="team-primary" disabled={change.isPending || checking}>
-            {change.isPending ? 'Saving…' : checking ? 'Checking repeating jobs…' : 'Change model'}
+            {change.isPending ? 'Saving…' : checking ? 'Checking scheduled jobs…' : 'Change model'}
           </button>
         </div>
         {change.isPending && (

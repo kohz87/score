@@ -110,8 +110,8 @@ export function DirectEffortBlock({ agent, roomId }: { agent: AgentSummary; room
         )}
       </div>
       <p className="bold-effort-this-note">
-        Only this chat. {name}’s other chats, and its group chats, keep its own model and effort.
-        Back to its own clears both; each tag clears one.
+        Only this chat. {name}’s other chats, and its rooms, keep its own model and effort. Back to
+        its own clears both; each tag clears one.
       </p>
     </section>
   )

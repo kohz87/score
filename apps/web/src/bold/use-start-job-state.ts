@@ -69,7 +69,8 @@ export function useStartJobState(options: StartJobOptions | undefined, refs: Sta
   // SA.3: the lead's own subagents for this job. `subagentsAt` null = the lead's limit (capped at four).
   const [subagentsOn, setSubagentsOn] = useState(true)
   const [subagentsAt, setSubagentsAt] = useState<number | null>(null)
-  const [subagentsTotal, setSubagentsTotal] = useState('20')
+  // Empty: a job has no total unless a person sets one (decision 197).
+  const [subagentsTotal, setSubagentsTotal] = useState('')
   const [checkEachStep, setCheckEachStep] = useState(false)
   const [checkMinutes, setCheckMinutes] = useState('10')
   const [authNeeded, setAuthNeeded] = useState(false)

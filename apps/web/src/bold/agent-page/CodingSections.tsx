@@ -1,5 +1,7 @@
 import type { AgentDetail } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useLocation } from 'react-router'
 import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { EffortChatsCard } from '../efforts/EffortChatsCard.tsx'
 import { ModelChatsCard } from '../models/ModelChatsCard.tsx'
@@ -11,12 +13,14 @@ import { CodingModelCard } from '../../routes/team/CodingModelCard.tsx'
 import { CodingPersonality } from '../../routes/team/CodingPersonality.tsx'
 import { AgentQuota } from '../../routes/team/QuotaMeters.tsx'
 import { turnedOffReason } from '../../routes/team/turned-off.ts'
+import { hashTarget, scrollToTarget } from './agent-sections.ts'
+import { SectionGap } from './SectionGap.tsx'
 import { ToolsSection } from './ToolsSection.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
 /**
- * A coding agent's sections: the same menu as a Hermes agent's, leaving out what doesn't apply (no memory or skills,
- * no plugins or channels, no repeating jobs). Removing it goes through the page's one Remove flow.
+ * A coding agent's sections: the same menu as a Hermes agent's, with one line for the memory and skills it
+ * lacks, and no plugins, channels or schedules. Removing it goes through the page's one Remove flow.
  */
 export function CodingSections({
   agent,
@@ -32,6 +36,13 @@ export function CodingSections({
   const queryClient = useQueryClient()
   const list = useQuery(codingAgentsQuery)
   const coding = list.data?.find((item) => item.id === agent.id)
+  // The page scrolls to a link's section when the agent is read, and these sections come after that: once more here.
+  const { hash } = useLocation()
+  const shown = Boolean(coding)
+  useEffect(() => {
+    const target = shown && hashTarget(hash)
+    if (target) scrollToTarget(target.id)
+  }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps -- a later hash is the page's own
   if (list.isPending) return <p role="status">Loading…</p>
   if (!coding)
     return (
@@ -90,6 +101,7 @@ export function CodingSections({
         </>
       )}
       <ToolsSection agent={agent} coding />
+      {!turnedOff && <SectionGap agent={agent} section="agent-memory-skills" />}
       <WorkSection
         agent={agent}
         coding

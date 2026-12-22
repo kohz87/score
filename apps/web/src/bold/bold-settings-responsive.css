@@ -1,8 +1,22 @@
-@media (max-width: 860px) {
+/* No room for a list beside the content: a wrapping row on top. */
+@media (max-width: 900px) {
+  .bold-settings-page .setgrid {
+    flex-direction: column;
+    min-height: 0;
+    padding-right: 0;
+  }
+
   .bold-settings-page .setnav {
-    flex-basis: 100%;
+    flex: none;
     flex-direction: row;
     flex-wrap: wrap;
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .main > .bold-settings-page:first-child .setnav {
+    margin-block: 0;
+    padding-top: 0;
   }
 
   .bold-settings-page .setnav h1 {
@@ -15,9 +29,11 @@
   }
 
   .bold-settings-page .setmain {
-    flex-basis: 100%;
+    width: 100%;
   }
+}
 
+@media (max-width: 860px) {
   .bold-settings-page .bold-look-modes {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -73,7 +89,7 @@
 
 /* A phone: a row's name has a line of its own, and a choice's hint stands under it. */
 @media (max-width: 600px) {
-  .bold-settings-page .bold-connect-name {
+  .bold-settings-page .bold-connect-row > .bold-connect-name {
     flex-basis: calc(100% - var(--s6));
   }
 

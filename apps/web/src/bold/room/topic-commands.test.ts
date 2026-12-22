@@ -295,10 +295,10 @@ test('/run with a job already running asks first (the busy dialog) and does not 
   expect(busy).toHaveLength(1)
 })
 
-test('/run in a direct chat says runs start in a group chat', async () => {
+test('/run in a direct chat says runs start in a room', async () => {
   const opened: unknown[] = []
   await expect(
     run('run', '', { room: { ...chat, kind: 'direct' }, startRun: (o) => opened.push(o) }),
-  ).rejects.toThrow('Runs start in a group chat.')
+  ).rejects.toThrow('Runs start in a room.')
   expect(opened).toEqual([])
 })

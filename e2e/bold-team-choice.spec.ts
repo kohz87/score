@@ -65,7 +65,7 @@ test('a trigger starts jobs in the second team, and a one-to-one reply is shared
     await expect(seeded.reply).toBeVisible()
     // The hover row appears over the reply; Share is one of its actions.
     await clickAction(seeded.reply, /^Share message from .* to the team room/)
-    const menu = page.getByRole('dialog', { name: 'Share to a team' })
+    const menu = page.getByRole('dialog', { name: 'Share to a room' })
     await expect(menu).toHaveAttribute('data-protected', 'block')
     await menu.getByLabel('Team').selectOption({ label: teamName })
     // The confirmation appears once the share is answered; wait for that answer, then point at the reply again.

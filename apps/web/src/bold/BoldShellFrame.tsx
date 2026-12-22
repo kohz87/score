@@ -182,10 +182,9 @@ export function BoldShellFrame() {
     moreOpen: moreAt !== null,
     onMore: () => setMoreAt(location.key),
   }
-  // Tool screens (the room, Knowledge's notes and editor) and the Customizer keep the full width; other pages sit in
-  // the centred frame.
-  const wide =
-    fit || view === 'knowledge' || location.pathname.startsWith('/b/settings/look/customize')
+  // Tool screens (the room, Knowledge's notes and editor) and Settings, whose list stands beside the rail, keep the full
+  // width; other pages sit in the centred frame.
+  const wide = fit || view === 'knowledge' || location.pathname.startsWith('/b/settings')
 
   return (
     <StartJobContext value={startContext}>

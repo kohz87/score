@@ -6,21 +6,22 @@ import { sectionsFor, scrollToId } from './agent-sections.ts'
  * a phone. "Remove {agent}" closes it; the person confirms in the Remove panel, so this only opens it.
  */
 export function AgentSectionMenu({
-  coding,
+  personaLabel,
   turnedOff = false,
   name,
   canRemove,
   removing,
   onRemove,
 }: {
-  coding: boolean
+  /** An agent with one text has another title for its first section (persona-model.ts). */
+  personaLabel: string
   turnedOff?: boolean
   name: string
   canRemove: boolean
   removing: boolean
   onRemove: () => void
 }) {
-  const sections = sectionsFor(coding, turnedOff)
+  const sections = sectionsFor(turnedOff)
   const [current, setCurrent] = useState<string>(sections[0]!.id)
   // Follows the scroll where the browser can tell us (jsdom has no IntersectionObserver).
   useEffect(() => {
@@ -56,7 +57,7 @@ export function AgentSectionMenu({
             scrollToId(section.id)
           }}
         >
-          {section.label}
+          {section.id === 'agent-personality' ? personaLabel : section.label}
         </a>
       ))}
       {canRemove && (

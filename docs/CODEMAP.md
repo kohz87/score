@@ -54,7 +54,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/SubagentSetupCard.test.tsx` — subagent setup card responses, Apply filtering, dismissal and errors.
 - `apps/web/src/bold/bold-team.css` — Team and one-agent style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-team-cards.css` — Team agent-card grid, identity, actions, screen previews and subagent setup.
-- `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Personality/Asks cards and classic editor recolours (header: `agent-page/agent-head.css`; menu and sections: `agent-page/agent-page.css`).
+- `apps/web/src/bold/agent-figures.ts` — the figures of an agent's card: open tasks, done and runs in 7 days, only where counted.
+- `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Persona/Asks cards and classic editor recolours (header: `agent-page/agent-head.css`; menu and sections: `agent-page/agent-page.css`).
 - `apps/web/src/bold/bold-team-responsive.css` — narrow and portrait-tablet layouts for Team pages and cards.
 - `apps/web/src/bold/bold-team-status.css` — where-it-works badges, removal panel and setup/removal status cards.
 - `apps/web/src/bold/bold-workbench.css` — Workbench style entry; imports the area stylesheets in cascade order.
@@ -69,13 +70,17 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/recipe-model-helpers.ts` — shared recipe fixtures and graph-versus-validator comparison helpers.
 - `apps/web/src/bold/BoldAgent.tsx` — one agent's page (decision 180): data, pause, Remove, hash links; composes the header, section menu and sections.
 - `apps/web/src/bold/agent-page/` — the tidied agent page (mock-up 26): header and ⋯ menu, section menu, one component per section, the coding agent's sections.
-- `apps/web/src/bold/agent-page/AgentHeader.tsx` — look, name, role, Edit, one status line, Message, Pause and the ⋯ menu.
+- `apps/web/src/bold/agent-page/AgentHeader.tsx` — look, name, role, Edit, one status line, Message, Pause, Its screen and the ⋯ menu.
 - `apps/web/src/bold/agent-page/AgentMoreMenu.tsx` — the ⋯ menu: opens on click, closes on Escape or a click outside.
 - `apps/web/src/bold/agent-page/AgentEditPanel.tsx` — the header's Edit: Name and role plus Looks, side by side.
 - `apps/web/src/bold/agent-page/AgentSectionMenu.tsx` — the sticky section menu (a chip row on a phone) and "Remove {agent}".
 - `apps/web/src/bold/agent-page/agent-sections.ts` — the section list, the old `#agent-…` hash targets and the scroll helpers.
-- `apps/web/src/bold/agent-page/PersonalitySection.tsx` — Personality: one section, the heading and the SOUL.md / AGENTS.md toggles on one row.
-- `apps/web/src/bold/agent-page/ModelSection.tsx` — Model summary rows; each button opens that row's form in place, one at a time.
+- `apps/web/src/bold/agent-page/PersonalitySection.tsx` — Persona: one section, the heading and the Persona / Instructions toggles on one row.
+- `apps/web/src/bold/agent-page/persona-model.ts` — the words for an agent's texts by engine: Persona and Instructions, or one text.
+- `apps/web/src/bold/agent-page/engine-sections.ts` — what an agent's engine can do on its page, and the one line for a section it lacks.
+- `apps/web/src/bold/agent-page/SectionGap.tsx` — such a section: its title and that line.
+- `apps/web/src/bold/agent-page/ScoreSections.tsx` — a Score agent's sections, as text until its editors come (RT.R2-13).
+- `apps/web/src/bold/agent-page/ModelSection.tsx` — Runs on: summary rows; each button opens that row's form in place, one at a time.
 - `apps/web/src/bold/agent-page/ModelRow.tsx` — one Model row: label, value, button, the form under it.
 - `apps/web/src/bold/agent-page/ModelChangeForm.tsx` — the Model row's picker form (moved from the Team Model tab).
 - `apps/web/src/bold/agent-page/model-summaries.ts` — the one-line summaries for fallback, aliases, voice and subagents.
@@ -92,11 +97,12 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/WorkSection.tsx` — Work: Recent runs, Assigned and Todo as summaries, and the Files panel (opened by a `?path=` link).
 - `apps/web/src/bold/agent-page/RunsTile.tsx` — Recent runs: the last two runs, one line each; All runs opens the full card.
 - `apps/web/src/bold/agent-page/WorkTiles.tsx` — Todo: one line and the action that opens the full card.
-- `apps/web/src/bold/agent-page/AssignedTile.tsx` — Assigned: a read-only line of the agent's repeating jobs, recipe steps and open tasks, with Open in Tasks and Start a repeating job.
+- `apps/web/src/bold/agent-page/AssignedTile.tsx` — Assigned: a read-only line of the agent's scheduled jobs, workflow steps and open tasks, with Open schedules and New schedule.
 - `apps/web/src/bold/agent-page/use-agent-files.ts` — whether the Files panel is open, from the `?path=` link.
-- `apps/web/src/bold/agent-page/CodingSections.tsx` — a coding agent's sections: Personality, Model, Safety, Tools, Work.
+- `apps/web/src/bold/agent-page/CodingSections.tsx` — a coding agent's sections: Personality and instructions, Runs on, Safety, Tools, the line for memory and skills, Work.
 - `apps/web/src/bold/agent-page/agent-page.css` — section menu (sticky; chips on a phone), sections, tiles and Model rows.
 - `apps/web/src/bold/agent-page/agent-head.css` — the page's header, its edit form and ⋯ menu, and its order on a phone.
+- `apps/web/src/bold/bold-team-agent-engines.test.tsx` — a Score agent's page, its own routes for Remove and name, and every link into the page.
 - `apps/web/src/bold/bold-team-agent-sections.test.tsx` — the section menu, Model rows, summaries that open cards, Remove, the coding page and the phone chips.
 - `apps/web/src/bold/bold-team-agent-tiles.test.tsx` — the tidied page's Tools lines, Safety tiles, Recent runs summary, Personality row and the phone toggles.
 - `apps/web/src/bold/agent-more/` — per-agent detail cards for settings, access, routines and removal, with feature-split tests.
@@ -272,6 +278,7 @@ likely to be the entry point for a change.
 - `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 640px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
 - `e2e/v2-panel-decisions.spec.ts` — a waiting card is never under the panel, the chat list is out of reach behind it, and 44px for a finger on every decision button.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
+- `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
 - `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
 - `e2e/chat-picker.ts` — opening another chat through the head’s picker.
 - `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.

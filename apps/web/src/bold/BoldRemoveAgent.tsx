@@ -18,12 +18,15 @@ export function BoldRemoveAgent({
   agentId,
   name,
   coding,
+  own = false,
   lifecycle,
   onClose,
 }: {
   agentId: string
   name: string
   coding: boolean
+  /** An agent of Score's own engine: it asks like a coding agent and has a route of its own. */
+  own?: boolean
   lifecycle?: AgentSummary['lifecycle']
   onClose: () => void
 }) {
@@ -41,7 +44,10 @@ export function BoldRemoveAgent({
   }, [])
   const removeCoding = useMutation({
     mutationFn: () =>
-      apiFetch(`coding-agents/${encodeURIComponent(agentId)}`, { method: 'DELETE' }),
+      apiFetch(`${own ? 'score' : 'coding'}-agents/${encodeURIComponent(agentId)}`, {
+        method: 'DELETE',
+        ...(own ? { headers: { 'Idempotency-Key': newId() } } : {}),
+      }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['team'] })
       void client.invalidateQueries({ queryKey: ['chat', 'agents'] })

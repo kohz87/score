@@ -340,10 +340,10 @@ export function BoldFirstRun() {
             </li>
 
             <li className="bold-first-run-card">
-              <h2>Starter recipes</h2>
+              <h2>Starter workflows</h2>
               <p className="small muted">
-                Add a ready-made recipe you can run from the team room. You can edit or remove it
-                later in the recipe editor.
+                Add a ready-made workflow you can run from the team room. You can edit or remove it
+                later in the workflow editor.
               </p>
               <ul className="bold-first-run-recipes">
                 {options.map(({ recipe, unmappedSteps, exists }) => {
@@ -365,7 +365,7 @@ export function BoldFirstRun() {
                           {!exists &&
                             unmappedSteps.map((step) => (
                               <span key={step} className="small muted">
-                                You pick the agent for {step} in the recipe editor
+                                You pick the agent for {step} in the workflow editor
                               </span>
                             ))}
                         </span>

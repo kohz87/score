@@ -25,7 +25,7 @@ import {
 type RowId = 'model' | 'effort' | 'fallback' | 'aliases' | 'voice' | 'subagents'
 
 /**
- * Model (mock-up 26): one summary row per setting, each opening today's form for it in place. Rows open independently,
+ * Runs on (mock-up 26, RT.U1-7): one summary row per setting, each opening today's form for it in place. Rows open independently,
  * so opening one never drops another's unsaved draft.
  */
 export function ModelSection({ agent, initialOpen }: { agent: AgentDetail; initialOpen?: string }) {
@@ -38,7 +38,7 @@ export function ModelSection({ agent, initialOpen }: { agent: AgentDetail; initi
   const efforts = useAgentEfforts(agent.id).data
   const subagents = useAgentSubagents(agent.id).data
   const modelDiffering = useAgentChatModels(agent.id).data?.chats.length ?? 0
-  // Repeating jobs with no model of their own follow the agent's, so they change when the agent's model does.
+  // Scheduled jobs with no model of their own follow the agent's, so they change when the agent's model does.
   const following = (useRoutines(agent.id).data ?? []).filter((routine) => !routine.model).length
   const data: ModelSettings | undefined = settings.data
   const isOpen = (row: RowId) => open.has(row) || (row === 'subagents' && subagentsLinked)
@@ -65,7 +65,7 @@ export function ModelSection({ agent, initialOpen }: { agent: AgentDetail; initi
   const differing = efforts?.chats.length ?? 0
   return (
     <section className="bold-agent-section" id="agent-model" aria-labelledby="agent-model-title">
-      <h2 id="agent-model-title">Model</h2>
+      <h2 id="agent-model-title">Runs on</h2>
       <div className="bold-model-rows">
         <ModelRow
           id="agent-model-model"
@@ -84,7 +84,7 @@ export function ModelSection({ agent, initialOpen }: { agent: AgentDetail; initi
                 {following > 0 && (
                   <>
                     {' '}
-                    {following} repeating {following === 1 ? 'job follows' : 'jobs follow'} it.
+                    {following} scheduled {following === 1 ? 'job follows' : 'jobs follow'} it.
                   </>
                 )}
                 {modelDiffering > 0 && (

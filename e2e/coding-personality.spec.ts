@@ -31,13 +31,13 @@ test('edit a coding agent’s personality, then the fake CLI reports that it rec
     })
 
     await page.goto(`/b/agents/${encodeURIComponent(id)}`)
-    const card = page.getByRole('region', { name: 'Personality' })
+    const card = page.getByRole('region', { name: 'Personality and instructions' })
     await expect(card).toContainText('Reviews build scripts')
     await expect(card).toContainText('No instructions yet')
 
     await card.getByRole('button', { name: 'Edit personality' }).click()
     await card
-      .getByLabel('Personality and instructions')
+      .getByRole('textbox', { name: 'Personality and instructions' })
       .fill('## Style\n\nAnswer in **rhyme**. Never touch the lockfile.')
     await card.getByLabel('Role').fill('Lead builder')
     if (shotsFolder) await card.screenshot({ path: `${shotsFolder}/edit.png` })

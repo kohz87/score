@@ -5,7 +5,7 @@ import { open, teamState } from './bold-team-helpers.tsx'
 test('the agent page is one column of sections, with the section menu beside it and no More toggle', async () => {
   open('/b/agents/builder')
   expect(await screen.findByRole('heading', { name: 'builder', level: 1 })).toBeDefined()
-  expect(screen.getByRole('heading', { name: 'Personality', level: 2 })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Persona', level: 2 })).toBeDefined()
   expect(await screen.findByRole('textbox', { name: 'SOUL.md contents' })).toBeDefined()
   expect(screen.getByText('Hermes')).toBeDefined()
   expect(screen.getByText('Next model')).toBeDefined()
@@ -26,8 +26,7 @@ test('the agent page is one column of sections, with the section menu beside it 
   expect(screen.queryByRole('heading', { name: 'Workspace' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Message' }).getAttribute('href')).toBe('/b?with=builder')
   expect(screen.getByRole('button', { name: 'Pause builder' })).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-  expect(screen.getByRole('menuitem', { name: 'Look at its screen' }).getAttribute('href')).toBe(
+  expect(screen.getByRole('link', { name: 'Its screen' }).getAttribute('href')).toBe(
     '/b/screen/builder',
   )
   expect(screen.queryByRole('button', { name: 'Open builder in its own window' })).toBeNull()

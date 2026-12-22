@@ -118,7 +118,6 @@ const WEB_PLACES = {
   'bold/BoldRecipeRoute.tsx': 2,
   'bold/BoldRecipeText.tsx': 2,
   'bold/BoldWorkspaces.tsx': 2,
-  'bold/agent-page/AgentHeader.tsx': 2,
   'bold/bold-recipe-inspector-model.ts': 2,
   'bold/direct/DirectHeader.tsx': 2,
   'bold/hermes-updates/hermes-update-model.ts': 2,

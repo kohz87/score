@@ -34,6 +34,12 @@
   font-weight: 600;
 }
 
+/* A link inside the sentence is a word of it, not a button's height: on its line, at every width. */
+[data-ui='bold'] .bold-agent-line .link {
+  display: inline;
+  font-size: inherit;
+}
+
 /* Edit sits on the name's baseline, with the role (mock-up 26), not centred on the tall name. */
 [data-ui='bold'] .bold-agent-edit-btn {
   min-height: 32px;
@@ -129,11 +135,5 @@
   [data-ui='bold'] .bold-agent-role {
     order: 1;
     flex: 1 0 100%;
-  }
-
-  /* A link inside the sentence is a word of it, not a button's height. */
-  [data-ui='bold'] .bold-agent-line .link {
-    display: inline;
-    font-size: inherit;
   }
 }

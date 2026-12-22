@@ -99,7 +99,7 @@ test('the Model and Access cards edit in place and each saves only its own field
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const model = await screen.findByRole('region', { name: 'Model' })
+  const model = await screen.findByRole('region', { name: 'Runs on' })
   expect(model.textContent).toContain('sonnet')
   fireEvent.click(within(model).getByRole('button', { name: 'Change model' }))
   const field = await within(model).findByRole('textbox', { name: /^Model/ })
@@ -176,7 +176,7 @@ test('Cancel drops the drafts and the typed password: reopening shows the saved 
   await waitFor(() => expect(patches).toEqual([{ quotaFloorPercent: 20 }]))
 
   // The Model card does the same.
-  const model = () => screen.getByRole('region', { name: 'Model' })
+  const model = () => screen.getByRole('region', { name: 'Runs on' })
   fireEvent.click(within(model()).getByRole('button', { name: 'Change model' }))
   fireEvent.change(await within(model()).findByRole('textbox', { name: /^Model/ }), {
     target: { value: 'opus' },

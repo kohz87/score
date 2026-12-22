@@ -122,11 +122,11 @@ export function ShareMenu({
       tabIndex={-1}
       className="bold-dm-share-menu"
       role="dialog"
-      aria-label={choice.several ? 'Share to a team' : 'Share to the team room'}
+      aria-label={choice.several ? 'Share to a room' : 'Share to the team room'}
       data-protected="block"
     >
       <div className="bold-dm-share-head">
-        <b>{choice.several ? 'Share to a team' : 'Share to the team room'}</b>
+        <b>{choice.several ? 'Share to a room' : 'Share to the team room'}</b>
         <button
           type="button"
           className="icon-btn sm"

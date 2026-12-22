@@ -3,16 +3,28 @@
 
 .bold-settings-page .setgrid {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s5) var(--s7);
-  align-items: flex-start;
+  gap: var(--s5) var(--s6);
+  align-items: stretch;
+  /* The list's line runs down the page. The room right of the content is the room left of it, so it is centred. */
+  min-height: calc(100dvh - var(--page-top) - var(--s5));
+  padding-right: var(--s4);
 }
 
 .bold-settings-page .setnav {
-  flex: 0 0 232px;
+  flex: 0 0 230px;
+  box-sizing: border-box;
+  padding-right: var(--s4);
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: var(--s1);
+}
+
+/* The line runs from the window's top to its foot, unless a notice stands over the page. */
+.main > .bold-settings-page:first-child .setnav {
+  margin-top: calc(-1 * var(--page-top));
+  margin-bottom: calc(-1 * var(--s5));
+  padding-top: var(--page-top);
 }
 
 .bold-settings-page .setnav h1 {
@@ -41,7 +53,7 @@
 }
 
 .bold-settings-page .setnav button.on b {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .bold-settings-page .setnav button span {
@@ -52,11 +64,12 @@
   clip: rect(0 0 0 0);
 }
 
-/* The section's column: 860px, as in the prototype. */
+/* The section's column: 860px, centred in the room beside the list, as in the prototype. */
 .bold-settings-page .setmain {
-  flex: 999 1 480px;
+  flex: 1;
   min-width: 0;
   max-width: 860px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: var(--gap-page);
@@ -83,14 +96,17 @@
 }
 
 /* Every card's title is one size, whoever draws the card. */
-.bold-settings-page :is(.card, .setmain) :is(h2:not([id^='settings-'], .cz-title), h3) {
+.bold-settings-page :is(.card, .setmain) :is(h2:not([id^='settings-'], .cz-title), h3),
+.bold-settings-page .setmain :is(.card, .bold-system .settings-card) h2[id^='settings-'] {
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 /* A section's title is the page's title. */
-.bold-settings-page .setmain :is(h2[id^='settings-'], .bold-system > h2) {
+.bold-settings-page
+  .setmain
+  :is(h2[id^='settings-']:not(.card h2, .bold-system h2), .bold-system > h2) {
   min-height: var(--btn-h);
   margin: 0;
   display: flex;

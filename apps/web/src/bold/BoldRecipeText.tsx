@@ -318,8 +318,8 @@ export function RecipeInspector({
             </button>
           </fieldset>
           <p className="small muted">
-            Every branch needs an otherwise path. A recipe only moves forward, so a path can lead to
-            any later step, never back to an earlier one.
+            Every branch needs an otherwise path. A workflow only moves forward, so a path can lead
+            to any later step, never back to an earlier one.
           </p>
         </>
       )}
