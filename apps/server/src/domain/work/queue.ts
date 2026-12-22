@@ -1,0 +1,203 @@
+import { randomBytes } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import { JobSourceSchema, type QueueItem } from '@score/contract'
+import { z } from 'zod'
+import { HttpError } from '../../errors.ts'
+import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { activeJob } from '../exchanges/store.ts'
+import { roomChanged } from '../rooms.ts'
+import { workKind, type WorkOptions } from './kinds.ts'
+import { callRefusal, chatRefusal, sourceOf, startWork, type WorkCall } from './start-work.ts'
+
+// 3.28.0 (decision 164): a group chat runs one job at a time. Work that arrives while its job runs waits here (Next up),
+// oldest first, and starts when the job ends; the person can skip it. `trigger_id` and `webhook_id` are the two names of
+// any call since RT.R5-2 (`WorkRef`); which kind it is stands in its source.
+
+const QueueRowSchema = z.object({
+  id: z.string(),
+  room_id: z.string(),
+  trigger_id: z.string(),
+  webhook_id: z.string(),
+  title: z.string(),
+  source: z.string().transform((value) => JobSourceSchema.parse(JSON.parse(value))),
+  opening: z.string(),
+  created_at: z.string(),
+})
+type QueueRow = z.infer<typeof QueueRowSchema>
+
+export type TakenCall =
+  | { started: true; jobId: string; drafts: DomainEventDraft[] }
+  | { started: false; queueId: string; drafts: DomainEventDraft[] }
+
+const kindOf = (row: QueueRow) => row.source.kind ?? 'trigger'
+const refOf = (row: QueueRow) => ({
+  startedBy: row.trigger_id,
+  callId: row.webhook_id,
+  roomId: row.room_id,
+})
+
+/** Puts a call in its room's queue (Next up): it starts when the room's running job ends. */
+function enqueueCall(sqlite: DatabaseSync, call: WorkCall, now: string): string {
+  const id = `q_${randomBytes(12).toString('hex')}`
+  sqlite
+    .prepare(
+      `INSERT INTO room_queue (id, room_id, trigger_id, webhook_id, title, source, opening, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      id,
+      call.roomId,
+      call.startedBy,
+      call.callId,
+      call.title,
+      JSON.stringify(sourceOf(call)),
+      call.opening,
+      now,
+    )
+  return id
+}
+
+/**
+ * A call starts now when its room is free and nothing older waits; otherwise it goes to the back of the queue, and a free
+ * room starts its oldest waiting call. A Direct chat has no queue of jobs: the turn waits behind the others there. Throws
+ * the reason when the call can't be taken, before anything is written.
+ */
+export function takeCall(
+  sqlite: DatabaseSync,
+  call: WorkCall,
+  now: string,
+  options: WorkOptions = {},
+): TakenCall {
+  const shut = chatRefusal(sqlite, call.roomId, options)
+  if (shut) throw shut
+  const terms = workKind(call.kind, options).wanted(sqlite, call)
+  if ('dropped' in terms) throw new HttpError(409, 'conflict', terms.dropped)
+  const free = !activeJob(sqlite, call.roomId)
+  const refused = callRefusal(sqlite, call)
+  // A lead that isn't ready yet may be by the time the running job ends.
+  if (refused && (free || !refused.passes)) throw refused.error
+  let drafts: DomainEventDraft[] = []
+  if (free) {
+    const older = startOldest(sqlite, call.roomId, now, options)
+    drafts = older.drafts
+    if (!older.started && !older.stuck) {
+      const made = startWork(sqlite, call, now, options)
+      drafts.push(...made.drafts, ...(older.found ? roomChanged(sqlite, call.roomId, now) : []))
+      return { started: true, jobId: made.jobId, drafts }
+    }
+  }
+  const queueId = enqueueCall(sqlite, call, now)
+  return { started: false, queueId, drafts: [...drafts, ...roomChanged(sqlite, call.roomId, now)] }
+}
+
+function rows(sqlite: DatabaseSync, roomId: string): QueueRow[] {
+  return sqlite
+    .prepare('SELECT * FROM room_queue WHERE room_id = ? ORDER BY rowid')
+    .all(roomId)
+    .map((row) => QueueRowSchema.parse(row))
+}
+
+export function listQueue(sqlite: DatabaseSync, roomId: string): QueueItem[] {
+  return rows(sqlite, roomId).map(({ id, room_id, title, source, created_at }) => ({
+    id,
+    roomId: room_id,
+    title,
+    source: {
+      app: source.app,
+      ref: source.ref,
+      title: source.title,
+      triggerId: source.triggerId,
+    },
+    createdAt: created_at,
+  }))
+}
+
+/** Skip: the call is dropped, starts nothing and doesn't come back by itself. */
+export function skipQueued(
+  sqlite: DatabaseSync,
+  roomId: string,
+  itemId: string,
+  now: string,
+  options: WorkOptions = {},
+): DomainEventDraft[] {
+  const found = sqlite
+    .prepare('SELECT * FROM room_queue WHERE id = ? AND room_id = ?')
+    .get(itemId, roomId)
+  if (!found) throw new HttpError(404, 'not_found', 'That call is no longer waiting.')
+  const row = QueueRowSchema.parse(found)
+  const kind = workKind(kindOf(row), options)
+  sqlite.prepare('DELETE FROM room_queue WHERE id = ?').run(itemId)
+  return [
+    ...kind.dropped(sqlite, refOf(row), { by: 'person' }, now),
+    ...roomChanged(sqlite, roomId, now),
+  ]
+}
+
+/** Whether a room has calls waiting (cheap: read before taking a write transaction). */
+export function hasQueued(sqlite: DatabaseSync, roomId: string): boolean {
+  return Boolean(sqlite.prepare('SELECT 1 FROM room_queue WHERE room_id = ? LIMIT 1').get(roomId))
+}
+
+/**
+ * Starts the oldest waiting call when the room has no job running. A call nobody wants any more, or that can't start here
+ * now, is dropped and told why. Returns `started` so the caller dispatches the turn.
+ */
+export function startQueued(
+  sqlite: DatabaseSync,
+  roomId: string,
+  now: string,
+  options: WorkOptions = {},
+): { started: boolean; drafts: DomainEventDraft[] } {
+  if (activeJob(sqlite, roomId) || !hasQueued(sqlite, roomId)) return { started: false, drafts: [] }
+  if (chatRefusal(sqlite, roomId, options)) return { started: false, drafts: [] }
+  const { started, stuck, drafts } = startOldest(sqlite, roomId, now, options)
+  // The call stays first and is tried again at the next job end or call.
+  if (stuck) throw stuck
+  // Nobody wanted what waited: the queue emptied, so the room's Next up changed.
+  return { started, drafts: started ? drafts : [...drafts, ...roomChanged(sqlite, roomId, now)] }
+}
+
+/** The caller has checked that the room is free. `stuck`: the oldest call has to wait for its lead; nothing was written. */
+function startOldest(
+  sqlite: DatabaseSync,
+  roomId: string,
+  now: string,
+  options: WorkOptions,
+): { started: boolean; found: boolean; stuck: HttpError | null; drafts: DomainEventDraft[] } {
+  // Looked through first and written after, so that a call that is stuck leaves no half-emptied queue.
+  const gone: { row: QueueRow; reason: string }[] = []
+  let next: { row: QueueRow; call: WorkCall } | null = null
+  for (const row of rows(sqlite, roomId)) {
+    const kind = kindOf(row)
+    const terms = workKind(kind, options).wanted(sqlite, refOf(row))
+    if ('dropped' in terms) {
+      gone.push({ row, reason: terms.dropped })
+      continue
+    }
+    const { title, opening, source } = row
+    const call = { ...refOf(row), ...terms, kind, title, opening, source }
+    const refused = callRefusal(sqlite, call)
+    if (refused?.passes) return { started: false, found: true, stuck: refused.error, drafts: [] }
+    if (refused) {
+      gone.push({ row, reason: refused.error.message })
+      continue
+    }
+    next = { row, call }
+    break
+  }
+  const drafts: DomainEventDraft[] = []
+  const leave = (row: QueueRow) => sqlite.prepare('DELETE FROM room_queue WHERE id = ?').run(row.id)
+  for (const { row, reason } of gone) {
+    leave(row)
+    drafts.push(
+      ...workKind(kindOf(row), options).dropped(sqlite, refOf(row), { by: 'score', reason }, now),
+    )
+  }
+  if (!next) return { started: false, found: gone.length > 0, stuck: null, drafts }
+  leave(next.row)
+  drafts.push(
+    ...startWork(sqlite, next.call, now, options).drafts,
+    ...roomChanged(sqlite, roomId, now),
+  )
+  return { started: true, found: true, stuck: null, drafts }
+}
