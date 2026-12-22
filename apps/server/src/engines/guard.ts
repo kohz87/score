@@ -42,7 +42,7 @@ const noTasks: Refusal = (agentId, facts) =>
     422,
     'unsupported',
     facts.joinsRooms(agentId)
-      ? 'Coding agents can only take room work for now, not tasks.'
+      ? `${facts.engineName(agentId)} agents can only take room work for now, not tasks.`
       : DIRECT_ONLY([agentId], 'take tasks'),
   )
 

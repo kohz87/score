@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { AnswerQuestionRequestSchema, type AgentQuestion } from '@score/contract'
@@ -23,6 +24,7 @@ const QuerySchema = z.object({
   status: z.enum(['pending', 'all']).default('pending'),
   room: z.string().min(1).max(200).optional(),
 })
+const RETRY_MS = [100, 1000, 5000, 60_000]
 const ParamsSchema = z.object({ questionId: z.string().min(1).max(200) })
 
 export function registerQuestionRoutes(
@@ -54,6 +56,29 @@ export function registerQuestionRoutes(
     const { questionId } = ParamsSchema.parse(request.params)
     return db.read((sqlite) => readQuestion(sqlite, questionId))
   })
+
+  const closing = new AbortController()
+  app.addHook('onClose', async () => closing.abort())
+  /** Until it is written: the agent waits for this row, and the person can't answer again while it says "delivering". */
+  const finish = async (questionId: string, outcome: Parameters<typeof finishAnswer>[2]) => {
+    // One identity: a write that went through but reported an error isn't done twice.
+    const identity = randomUUID()
+    for (let attempt = 0; !closing.signal.aborted; attempt++)
+      try {
+        await ingest.submit({
+          source: 'questions',
+          identity,
+          apply: ({ sqlite, now }) => finishAnswer(sqlite, questionId, outcome, now),
+        })
+        return
+      } catch (error) {
+        onError(error)
+        // The question is gone, with its room.
+        if (error instanceof HttpError) return
+        const wait = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]
+        await sleep(wait, undefined, { signal: closing.signal, ref: false }).catch(() => undefined)
+      }
+  }
 
   const receipts = requestIdempotency(db, clock)
   app.post(
@@ -94,13 +119,7 @@ export function registerQuestionRoutes(
             return 'failed' as const
           },
         )
-        .then((outcome) =>
-          ingest.submit({
-            source: 'questions',
-            identity: randomUUID(),
-            apply: ({ sqlite, now }) => finishAnswer(sqlite, questionId, outcome, now),
-          }),
-        )
+        .then((outcome) => finish(questionId, outcome))
         .catch(onError)
       return reply.code(202).send(result)
     },

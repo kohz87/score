@@ -115,6 +115,22 @@ test('an answer that was on its way when the hour ended still counts', async () 
   expect((await asked).text).toContain('just in time')
 })
 
+test('NEW-3: an answer whose arrival nobody announces is found soon after the hour', async () => {
+  const world = questionWorld()
+  const asked = world.ask()
+  await settled()
+  // On its way when the hour ends; then its last write goes through, but no event says so.
+  world.db.sqlite.exec("UPDATE agent_questions SET delivery = 'delivering', answer = '\"late\"'")
+  world.clock.step()
+  await settled()
+  world.db.sqlite.exec(
+    "UPDATE agent_questions SET status = 'answered', delivery = 'applied', answered_by = 'you'",
+  )
+  expect(world.clock.step()).toBe(true)
+  expect((await asked).text).toContain('late')
+  expect(world.clock.now() - Date.parse(AT)).toBe(HOUR + 5000)
+})
+
 test('Stop closes the question, and an answer after it or on its way is not taken', async () => {
   for (const when of ['before', 'on its way'] as const) {
     const world = questionWorld()

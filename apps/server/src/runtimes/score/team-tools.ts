@@ -9,8 +9,7 @@ import { ownRight, ownToolSpecs } from './tools/own-tools.ts'
 import type { EngineTools } from './turn-tools.ts'
 import type { Clock } from './types.ts'
 
-// What a Score agent has as a member of a team, beside the tools of RT.R3-10: handing work on, and leading. RT.R3-15 puts
-// the answer into `EngineTools`, `ToolFacts.own` and the gate's `ownRight`.
+// What a Score agent has as a member of a team, beside the tools of RT.R3-10: handing work on, and leading.
 
 export interface TeamTools extends Required<
   Pick<EngineTools, 'ownRunners' | 'leadBegan' | 'runEnded'>

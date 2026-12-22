@@ -1002,9 +1002,9 @@ likely to be the entry point for a change.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
-- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (run, Stop), `removal.ts` (remove until gone, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
+- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
-- `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap: run, Stop.
+- `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
 - `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start.
@@ -1016,6 +1016,8 @@ likely to be the entry point for a change.
 - `apps/server/src/http/sandbox-status.ts` — `GET /api/settings/sandbox`.
 - `apps/server/test/score/tools-join*.ts`, `tools-live*.ts`, `tools-start.property.test.ts`, `tools-keys.property.test.ts` — the tools as joined: a fake server, a made-up Docker, a start after a crash, the key search.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
+- `apps/server/src/runtimes/score/tools/lost-place.ts` — the error that ends a turn which got no place to work again.
+- `apps/server/test/score/own-tools-keys.property.test.ts` — keys and cut notes in Score's own tools; `apps/server/test/score/tools-loop-ask.test.ts` — a question inside a real turn; `apps/server/test/score/sandbox-next-command.test.ts` — after a command that could not be ended.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.
@@ -1043,12 +1045,12 @@ likely to be the entry point for a change.
 
 - `apps/server/src/index.ts` — process entry and signal handling.
 - `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets, and finds one that a text stops in the middle of. The plugin's `redact.py` has the same shapes.
-- `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep.
+- `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
-- `apps/server/src/start-server-options.ts` — startup options and the removed insecure-flag message.
+- `apps/server/src/start-server-options.ts` — startup options (one is for e2e: made-up coding units) and the removed insecure-flag message.
 - `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), tools, engine, price job.
 - `apps/server/src/start-server-score-tools.ts` — `buildScoreTools`: the only maker of the gate, the sandboxes, the runners and the MCP client; gives them to the engine.
 - `apps/server/src/start-server-score-sandboxes.ts` — Docker, this computer or fake mode's memory: clean-up, probes, what is ready.
@@ -1246,7 +1248,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
-- `apps/server/src/domain/message-runs-complete.ts` — reply completion, plans, hand-offs, summaries and exchange settlement.
+- `apps/server/src/domain/message-runs-complete.ts` — reply completion, plans, summaries and exchange settlement.
+- `apps/server/src/domain/mention-handoffs.ts` — hand-offs of a reply in a room that routes by @mention.
 - `apps/server/src/domain/message-runs-context.ts` — room context input for a run.
 - `apps/server/src/domain/message-runs-failure.ts` — failed turn notices and exchange settlement.
 - `apps/server/src/domain/profiles.ts` — profile operations facade: class state, get and method installation.
@@ -1509,6 +1512,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
+- `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
 - `apps/server/test/engines/pass-wakes.test.ts` — a turn queued as a pass ends starts another pass.
 - `apps/server/test/http/pass-not-awaited.test.ts` — no request and no listener waits for a pass or answers with a turn's error.
@@ -1769,7 +1773,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts` and `score-agent.spec.ts` each have a server and home of their own.
+- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts` has, and the three `score-*` specs share, a server and home of their own.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.
 - `e2e/subagents.spec.ts` — subagent limits end to end: `/subagents`, Start a job, voters alone, agent settings, phone.
 - `e2e/customizer-editing.spec.ts` — customizer build, save, export, keyboard, discard, contrast and accessibility flows.
@@ -1808,6 +1812,8 @@ likely to be the entry point for a change.
 - `e2e/workflow-fixtures.ts` — workflow definitions and runs for e2e.
 - `e2e/workflow-fixtures.ts` — fixture barrel and fake API route map for workflows and runs.
 - `e2e/score-tools.spec.ts` — a Score agent's commands: run, ask, Stop, reload, 390px; on the server of `score-agent.spec.ts`.
+- `e2e/score-team.spec.ts` — Score agents as a team: a job with a Score and a Codex worker, a worker's card, a talk until Stop.
+- `e2e/score-agent-server.mjs` — the server of the three `score-*` specs: fake mode with a made-up service manager.
 - `e2e/workflow-fixtures-helpers.ts` — shared workflow fixture factories.
 - `e2e/workflow-fixtures-definitions.ts` — workflow definitions, versions, details, validation and preflight fixtures.
 - `e2e/workflow-fixtures-runs.ts` — workflow run summary, snapshot and event fixtures.

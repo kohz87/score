@@ -1,33 +1,18 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { HANDOFF_HOP_LIMIT, decideHandoffs } from '../../src/domain/routing.ts'
+import { handoffTargets } from '../../src/domain/routing.ts'
 import { parseMessage } from '../../src/domain/parse.ts'
 
 const agent = fc.constantFrom('lead', 'builder', 'reviewer', 'designer')
 
-// PROPERTY-TESTED: a hand-off chain between agents cannot run away.
-test('hand-offs never target the sender, never repeat a target, never bounce straight back, and never exceed the hop or edge limit', () => {
+test('hand-offs go to every agent that is mentioned, once each, and never to the sender', () => {
   fc.assert(
-    fc.property(
-      agent,
-      fc.array(agent, { maxLength: 8 }),
-      fc.integer({ min: 0, max: 8 }),
-      fc.array(fc.record({ from: agent, to: agent }), { maxLength: 6 }),
-      (from, mentions, hop, edges) => {
-        const { targets, stopped } = decideHandoffs({ from, mentions, hop, edges })
-        expect(targets).not.toContain(from)
-        expect(new Set(targets).size).toBe(targets.length)
-        for (const target of targets)
-          expect(edges.some((edge) => edge.from === target && edge.to === from)).toBe(false)
-        if (hop >= HANDOFF_HOP_LIMIT) expect(targets).toEqual([])
-        if (targets.length > 0)
-          expect(edges.length + targets.length).toBeLessThanOrEqual(HANDOFF_HOP_LIMIT)
-        expect(targets.every((target) => mentions.some((mention) => mention === target))).toBe(true)
-        // A mention that was dropped for a reason other than "it is the sender" says so.
-        const dropped = new Set(mentions.filter((m) => m !== from && !targets.includes(m)))
-        if (dropped.size > 0) expect(stopped).toBe(true)
-      },
-    ),
+    fc.property(agent, fc.array(agent, { maxLength: 8 }), (from, mentions) => {
+      const targets = handoffTargets(from, mentions)
+      expect(targets).not.toContain(from)
+      expect(new Set(targets).size).toBe(targets.length)
+      expect(new Set(targets)).toEqual(new Set(mentions.filter((each) => each !== from)))
+    }),
     { numRuns: 300 },
   )
 })

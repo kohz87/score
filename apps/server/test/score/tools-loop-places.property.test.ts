@@ -4,7 +4,7 @@ import { Places } from '../../src/runtimes/score/places.ts'
 import type { ModelRequest } from '../../src/runtimes/score/types.ts'
 import { AGENTS, closeAll, engineSuite } from './engine-helpers.ts'
 import { tick } from './gate-helpers.ts'
-import { nothingOpen, shell, step, toolsWorld } from './tools-loop-helpers.ts'
+import { nothingOpen, shell, step, toolsWorld, type ToolsWorld } from './tools-loop-helpers.ts'
 
 engineSuite()
 
@@ -81,7 +81,7 @@ const wordsOf = ({ messages }: ModelRequest): string[] => {
 }
 
 test('R3-9b: 20 turns on 8 places with waits, errors and Stops: at most 8 work, each ends, no place is lost', async () => {
-  let [most, waits] = [0, 0]
+  let [most, waits, tight] = [0, 0, 0]
   await fc.assert(
     fc.asyncProperty(
       fc.array(
@@ -93,7 +93,26 @@ test('R3-9b: 20 turns on 8 places with waits, errors and Stops: at most 8 work, 
       ),
       fc.array(fc.nat(), { minLength: 20, maxLength: 20 }),
       async (turns, order) => {
-        const world = toolsWorld({
+        const made: { world?: ToolsWorld } = {}
+        const seenOf = () => made.world?.seen
+        const tooMany: string[][] = []
+        /** Those that called their model or began a tool since they were last over, or waiting for the person. */
+        const busy = new Set<string>()
+        const nowBusy = () => {
+          for (const runId of busy)
+            if (world.isOver(runId) || world.pending(runId).length > 0) busy.delete(runId)
+          return busy.size
+        }
+        let events = 0
+        const world: ToolsWorld = toolsWorld({
+          point() {
+            for (const each of seenOf()?.slice(events) ?? [])
+              if (each.what === 'request' || each.what === 'start') busy.add(each.runId)
+            events = seenOf()?.length ?? 0
+            if (events === 0) return
+            tight = Math.max(tight, nowBusy())
+            if (busy.size > 8) tooMany.push([...busy])
+          },
           script(_, request) {
             const [name, kind] = wordsOf(request)
             if (request.messages.at(-1)!.role === 'tool') return step('Done.')
@@ -102,6 +121,7 @@ test('R3-9b: 20 turns on 8 places with waits, errors and Stops: at most 8 work, 
             return step('', shell(`${command} ${name}`), shell(`wait ${name} again`))
           },
         })
+        made.world = world
         const runs: { runId: string; end: string; agentId: string }[] = []
         const answered = new Set<string>()
         let next = 0
@@ -151,6 +171,7 @@ test('R3-9b: 20 turns on 8 places with waits, errors and Stops: at most 8 work, 
         await tick(4)
         nothingOpen(world.db)
         expect(world.wrong).toEqual([])
+        expect(tooMany).toEqual([])
         // Every answered turn went on: its command ran, and after a "yes" the one that was asked about.
         turns.forEach(({ kind, end }, i) => {
           const started = world.starts().filter((command) => command.split(' ').includes(`t${i}`))
@@ -171,5 +192,7 @@ test('R3-9b: 20 turns on 8 places with waits, errors and Stops: at most 8 work, 
     { numRuns: 12 },
   )
   expect(most).toBeGreaterThan(4)
+  // All eight were really in use, so a ninth would have been seen.
+  expect(tight).toBe(8)
   expect(waits).toBeGreaterThan(50)
 }, 60_000)

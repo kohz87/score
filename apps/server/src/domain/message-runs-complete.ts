@@ -4,17 +4,15 @@ import type { Message, MessagePart } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact, redactBounded } from '../redact.ts'
-import { agentAdmits } from './agent-lifecycle.ts'
 import { jobState, settleExchangeTurn } from './exchanges/apply.ts'
 import { jobEvent, updateJob } from './exchanges/store.ts'
+import { handOn } from './mention-handoffs.ts'
 import { activityParts, toolsSummary } from './message-runs-cards.ts'
 import { clampReply, flushHeld, readPending } from './message-runs-stream.ts'
-import { MessageRunSchema, reserveMessageRun, type MessageRun } from './message-runs-turns.ts'
-import { parseMessage } from './parse.ts'
+import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
 import { parsePlanSteps, planPart } from './plan.ts'
 import { messageFromRow, updateMessage } from './rooms.ts'
 import { sanitizeSummaryText } from './room-summaries.ts'
-import { decideHandoffs } from './routing.ts'
 import { runSpeedJson } from './run-speed.ts'
 import { markStaleSummaries, visibleSummaries } from './summary-stale.ts'
 import { closeIfAnswered } from './triggers/close-when-answered.ts'
@@ -179,38 +177,7 @@ export function completeRunMessage(
             .filter((part) => part.kind === 'text')
             .map((part) => redact(part.text))
             .join('\n')
-    const edges = z
-      .array(z.object({ from: z.string(), to: z.string() }))
-      .parse(
-        sqlite
-          .prepare(
-            'SELECT from_agent_id AS "from", agent_id AS "to" FROM message_runs WHERE chain_id = ? AND hop > 0',
-          )
-          .all(mapping.chain_id),
-      )
-    const decision = decideHandoffs({
-      from: mapping.agent_id,
-      mentions: parseMessage(text, mapping.agents).mentions,
-      hop: mapping.hop,
-      edges,
-    })
-    // The contract currently has no system message part; keep the visible notice as text.
-    if (decision.stopped) message.parts.push({ kind: 'text', text: 'Hand-off limit reached' })
-    for (const agentId of decision.targets.filter((id) => agentAdmits(sqlite, id)))
-      reserveMessageRun(
-        sqlite,
-        {
-          parentMessageId: message.id,
-          roomId: mapping.room_id,
-          agentId,
-          chainId: mapping.chain_id,
-          hop: mapping.hop + 1,
-          input: text,
-          agents: mapping.agents,
-          fromAgentId: mapping.agent_id,
-        },
-        now,
-      )
+    message.parts.push(...handOn(sqlite, mapping, message.id, text, now))
   }
   sqlite
     .prepare('UPDATE messages SET parts = ?, speed = ? WHERE id = ?')

@@ -8,6 +8,7 @@ import {
 import { mcpLevel } from '../../../domain/mcp-servers/tools.ts'
 import { callMcpTool, isObject, MCP_SAID } from '../../../net/mcp-client.ts'
 import type { PinnedDeps } from '../../../net/pinned-client.ts'
+import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import { take } from './allowed.ts'
 import type { ToolResult, ToolRunner } from './types.ts'
 
@@ -49,7 +50,7 @@ function partText(part: unknown): string {
 
 function written(value: unknown): string {
   try {
-    return JSON.stringify(value)
+    return jsonWithoutKeys(value)
   } catch {
     // Too many levels to walk.
     return NOT_SHOWN

@@ -128,9 +128,11 @@ test('13 #15: a key in the arguments, the output or a file is in no row, event, 
     fc.asyncProperty(
       fc.oneof(
         anyKey.map((key) => ({ key, known: true })),
+        // JSON writes these two with a backslash, so the key looks different in the arguments of a call.
+        anyKey.map((key) => ({ key: `${key.slice(0, 9)}"\\${key.slice(9)}`, known: true })),
         shapedKey.map((key) => ({ key, known: false })),
       ),
-      fc.constantFrom('output', 'command', 'broken', 'file', 'stop'),
+      fc.constantFrom('output', 'command', 'broken', 'file', 'stop', 'own', 'mcp', 'web'),
       async ({ key, known }, where) => {
         if (known) registerKnownSecret(key)
         const calls = {
@@ -139,17 +141,22 @@ test('13 #15: a key in the arguments, the output or a file is in no row, event, 
           broken: shell(`boom ${key}`),
           file: { callId: 'v', name: 'write_file', args: { path: 'a.txt', text: `a ${key} b` } },
           stop: shell(`hang ${key}`),
+          own: { callId: 'v', name: 'ask_person', args: { question: `Is it ${key} now?` } },
+          mcp: { callId: 'v', name: 'mcp_files_list', args: { [key]: [{ deep: `a ${key}` }] } },
+          web: { callId: 'v', name: 'web_fetch', args: { url: `https://example.com/?q=${key}` } },
         }
         const world = toolsWorld({
           script: (n) => (n === 1 ? step('I look. ', calls[where]) : step('Done.')),
           output: () => ({ state: 'ok', text: `found ${key} there` }),
+          askPerson: true,
         })
         const runId = await world.start()
-        if (where === 'file')
+        if (['file', 'mcp', 'web'].includes(where))
           await world.until(() => world.isOver(runId) || world.pending().length > 0)
         if (world.pending().length > 0) await world.answer(runId, 'once')
-        if (where === 'stop') {
-          await world.until(() => world.isOver(runId) || world.starts().length > 0)
+        if (where === 'stop' || where === 'own') {
+          const waits = () => world.starts().length > 0 || world.asking.waiting(runId)
+          await world.until(() => world.isOver(runId) || waits())
           await world.stop(runId)
         }
         await world.over(runId)
@@ -176,7 +183,7 @@ test('13 #15: a key in the arguments, the output or a file is in no row, event, 
         await closeAll()
       },
     ),
-    { numRuns: 80 },
+    { numRuns: 130 },
   )
   expect(ran).toBeGreaterThan(50)
 }, 30_000)

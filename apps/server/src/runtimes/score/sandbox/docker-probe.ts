@@ -124,7 +124,7 @@ async function wallsHold(
       return false
     }
     const said = await askDocker(deps, startArgs(containerId), PROGRAM_MS)
-    const removed = await remover.remove({ id: null, runId: null, containerId })
+    const removed = await remover.end({ id: null, runId: null, containerId })
     return (
       removed &&
       said?.code === 0 &&

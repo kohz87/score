@@ -2096,7 +2096,8 @@ truncated }` (body ≤ 256 KiB); `list {folder?}` → `{ folders; notes: {path; 
 `write {path; body; expectedEtag | null}` (null creates) → `{ etag; path }`; `append {path; text}` → `{ etag; path }` (server-side,
 creates a missing note). Errors use the standard envelope: `403 knowledge_off` (global or per-agent switch off; message
 "Knowledge is turned off for agents"), `404 not_found`, `400 bad_path|not_a_note`, `409 conflict` / `409 exists` with
-`details.etag` (the current etag, so the model re-reads), `413 payload_too_large` (> 256 KiB per write),
+`details.etag` (the current etag, so the model re-reads), `409 too_long_to_replace` (the note is over 256 KiB, so `read` gave
+only its start; `write` never replaces such a note), `413 payload_too_large` (> 256 KiB per write),
 `429 rate_limited` (60 writes/hour/agent; `details.retryAfterSeconds`). Agent text passes through `redact()` before it is
 stored; commits are authored `<agentId> (agent)` and `knowledge.changed` carries `by: { agentId }`. There is no delete or
 move for agents.
@@ -3276,8 +3277,8 @@ agent's profile) or to a recipe (a schedule Score runs). A schedule is a 5-field
 
 ## 23. Score agents and model providers (RT.R2; schemas in `packages/contract/src/model-providers.ts`, `agent-profiles.ts` and `prices.ts`; design docs/design/RT-runtime.md 5, 6, 9 and 12.2)
 
-A Score agent runs on Score's own runtime: its engine is `score`, and its models come from the person's own model providers. In
-RT.R2 it answers in Direct chats only.
+A Score agent runs on Score's own runtime: its engine is `score`, and its models come from the person's own model providers. It
+answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 `/api/settings/providers/*` (§10) stays Hermes's.
 
 **Model providers and keys**

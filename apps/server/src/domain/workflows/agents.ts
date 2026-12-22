@@ -2,6 +2,7 @@ import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { AgentSummary, ValidationIssue, ValidationResult } from '@score/contract'
 import { DIRECT_ONLY } from '../room-agents.ts'
 import {
+  agentsThat,
   engineLacks,
   WORKER_RUNTIMES,
   type CodingWorkerFacts,
@@ -69,7 +70,7 @@ export function validateWorkflowAgents(
       issue(
         'coding_agent_unsupported',
         node.nodeId,
-        `${node.agentId} is ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} agent, which can’t take workflow steps. Choose a Hermes or Codex agent.`,
+        `${node.agentId} is ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} agent, which can’t take workflow steps. Choose ${agentsThat('worker')}.`,
       )
       continue
     }

@@ -1,5 +1,6 @@
 import type { Gate, GateRun } from './gate.ts'
 import { MAX_CALLS_PER_STEP } from './tools/limits.ts'
+import { LostPlace } from './tools/lost-place.ts'
 import type { AskedCall, CheckedCall, ToolResult, ToolRunner } from './tools/types.ts'
 
 // The calls of one reply, in order and one at a time: ask the gate, run, store (RT-runtime.md 3.1, step 6).
@@ -48,7 +49,8 @@ const OTHER_SIDE: ToolResult = {
 
 /**
  * `stopped` and `not_allowed` leave the calls that are left without a result: the request builder gives them one. What
- * `gate.ended` or `results` throws is thrown on, so no further call runs after a result that isn't stored.
+ * `gate.ended` or `results` throws is thrown on, so no further call runs after a result that isn't stored; so is
+ * `LostPlace`, since the turn no longer has the right to work.
  */
 export async function runStep(
   calls: readonly AskedCall[],
@@ -72,6 +74,7 @@ export async function runStep(
     const { allowed } = answer
     let result = FAILED
     let began = false
+    let lost: LostPlace | undefined
     try {
       // Before the tool: what the chat can't show isn't run.
       await deps.results.started(call, allowed.call)
@@ -84,13 +87,15 @@ export async function runStep(
         result = await (own ?? deps.runners[checked.tool]).run(allowed, signal)
       }
     } catch (error) {
-      deps.onError(error)
+      if (error instanceof LostPlace) lost = error
+      else deps.onError(error)
     }
     // A page may have been asked for before the connection was cut.
     const cut = began && signal.aborted && result.state === 'error'
     if (cut && allowed.call.tool === 'web_fetch') result = OTHER_SIDE
     deps.gate.ended(call.requestId, result.state)
     await deps.results.done(call, result)
+    if (lost) throw lost
   }
   return signal.aborted ? 'stopped' : 'done'
 }

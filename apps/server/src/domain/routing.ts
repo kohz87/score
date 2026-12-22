@@ -3,8 +3,6 @@ import type { Room } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { COMMANDS, parseMessage } from './parse.ts'
 
-export const HANDOFF_HOP_LIMIT = 4
-
 export function routeMessage(
   text: string,
   to: string[],
@@ -47,33 +45,9 @@ export function routeMessage(
   return { parsed, routedTo, input, model: command?.kind === 'model' ? command.model : undefined }
 }
 
-export function decideHandoffs({
-  from,
-  mentions,
-  hop,
-  edges,
-  limit = HANDOFF_HOP_LIMIT,
-}: {
-  from: string
-  mentions: string[]
-  hop: number
-  edges: { from: string; to: string }[]
-  limit?: number
-}): { targets: string[]; stopped: boolean } {
-  const targets: string[] = []
-  let stopped = false
-  for (const to of new Set(mentions)) {
-    if (to === from) continue
-    if (
-      hop >= limit ||
-      edges.length + targets.length >= limit ||
-      edges.some((edge) => edge.from === to && edge.to === from)
-    )
-      stopped = true
-    else targets.push(to)
-  }
-  return { targets, stopped }
-}
+/** Whom a reply hands the work to: each agent it mentions, once. No number of hand-offs ends the talk (decision 197). */
+export const handoffTargets = (from: string, mentions: readonly string[]): string[] =>
+  [...new Set(mentions)].filter((to) => to !== from)
 
 /** `retry` makes a further turn for the same message and agent (PLAN 5.24); without it the id is the original turn's. */
 export function messageTurnId(messageId: string, agentId: string, retry?: string): string {

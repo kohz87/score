@@ -145,3 +145,22 @@ function withoutPrivateKeys(text: string): string {
 export function redactKeys(text: string): string {
   return withoutShapes(withoutPrivateKeys(withoutKnownSecrets(text)))
 }
+
+/** Every text in plain data, one by one. The names of fields are somebody's words too. */
+function eachText(value: unknown, change: (text: string) => string): unknown {
+  if (typeof value === 'string') return change(value)
+  if (typeof value !== 'object' || value === null) return value
+  if (Array.isArray(value)) return value.map((item) => eachText(item, change))
+  return Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [change(name), eachText(item, change)]),
+  )
+}
+
+/** `redactKeys` for plain data. Before it is written as JSON: a key with a `"` or a `\` is escaped there and no longer found. */
+export const valueWithoutKeys = (value: unknown): unknown => eachText(value, redactKeys)
+export const jsonWithoutKeys = (value: unknown): string => JSON.stringify(valueWithoutKeys(value))
+
+/** Whether the JSON of the value would show a key that no redactor finds in it. */
+export const hidesKeyInJson = (value: unknown): boolean =>
+  withoutKnownSecrets(JSON.stringify(value)) !==
+  JSON.stringify(eachText(value, withoutKnownSecrets))

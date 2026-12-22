@@ -41,6 +41,12 @@ export function processStart(pid: number): string | null {
   return statFields(pid)?.[19] ?? null
 }
 
+/** The same for a child of `parent` only: a number that was given out again belongs to another one's child. */
+export function childStart(pid: number, parent: number): string | null {
+  const fields = statFields(pid)
+  return fields?.[1] === String(parent) ? fields[19]! : null
+}
+
 export function procAvailable(): boolean {
   return processStart(process.pid) !== null
 }

@@ -12,9 +12,11 @@ import {
 } from '../../../domain/questions.ts'
 import { HttpError } from '../../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
+import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import { redactBounded } from '../../../redact.ts'
 import type { Clock } from '../types.ts'
 import { APPROVAL_WAIT_MS } from './limits.ts'
+import { LostPlace } from './lost-place.ts'
 import type { ToolResult } from './types.ts'
 
 // A question of a Score agent to the person (RT-runtime.md 3.4). It lives in the question table and never in the approvals:
@@ -24,6 +26,7 @@ const OPTIONS = 4
 /** What the table keeps of an option. A longer one would be cut, and the person would pick something else than was asked. */
 const OPTION_BYTES = 512
 const QUESTION_BYTES = 8192
+const LOOK_AGAIN_MS = 5000
 
 export const ASK_PERSON = {
   name: 'ask_person',
@@ -56,7 +59,7 @@ export interface AskPersonDeps {
 }
 
 export interface AskPerson {
-  /** Throws an `HttpError` when the question can't be asked, and what `resume` throws: without a place no turn goes on. */
+  /** Throws an `HttpError` when the question can't be asked, and `LostPlace`: without a place no turn goes on. */
   ask(asking: Asking, args: Arguments, signal: AbortSignal): Promise<ToolResult>
   /** The engine's `answerQuestion`. `applied` only while this very question waits here. */
   answered(req: { agentId: string; runId: string; promptId: string }): 'applied' | 'not_pending'
@@ -164,7 +167,9 @@ export function createAskPerson(deps: AskPersonDeps): AskPerson {
           continue
         }
         const timer = new AbortController()
-        if (left > 0) void clock.sleep(left, timer.signal).then(look, () => undefined)
+        // Past the hour an answer is on its way. Whether it arrived is in the row, also when nobody says so.
+        const wait = left > 0 ? left : LOOK_AGAIN_MS
+        void clock.sleep(wait, timer.signal).then(look, () => undefined)
         await woken
         timer.abort()
       }
@@ -194,7 +199,7 @@ export function createAskPerson(deps: AskPersonDeps): AskPerson {
         await deps.resume(runId, signal)
       } catch (caught) {
         if (signal.aborted) return error(TURN_STOPPED)
-        throw caught
+        throw new LostPlace(caught)
       }
       if (signal.aborted) return error(TURN_STOPPED)
       if (failed) return error('The tool failed.')
@@ -202,7 +207,7 @@ export function createAskPerson(deps: AskPersonDeps): AskPerson {
       if (question?.status === 'answered')
         return {
           state: 'ok',
-          text: JSON.stringify({ author: 'the person', content: question.answer }),
+          text: jsonWithoutKeys({ author: 'the person', content: question.answer }),
         }
       return error(question?.status === 'expired' ? NOBODY : CLOSED)
     },

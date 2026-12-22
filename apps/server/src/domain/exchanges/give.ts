@@ -70,8 +70,7 @@ export function makeGive(
         roomId: from.room_id,
         agentId,
         chainId: from.chain_id,
-        // hop counts @mention hand-offs (D3.2, at most 4); exchanges are bounded only by what the person set (budget.ts),
-        // so a turn an agent starts here is simply "not the person's" (hop > 0).
+        // Not a count: "not the person's". Only what the person set ends a talk (budget.ts).
         hop: 1,
         input,
         agents: from.agents,

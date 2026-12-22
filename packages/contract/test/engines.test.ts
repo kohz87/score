@@ -20,9 +20,16 @@ test('the known lists hold every offered one', () => {
   }
 })
 
-test('every engine has a row; Score’s own can do nothing yet but call the models of its own providers', () => {
+test('every engine has a row; Score’s own works in rooms, leads and asks, on models of its own providers', () => {
   expect(Object.keys(ENGINE_CAPABILITIES).sort()).toEqual([...EngineSchema.options].sort())
-  const { apiCost, ownProviders, rewind, ...rest } = ENGINE_CAPABILITIES.score
+  const { apiCost, ownProviders, rewind, rooms, lead, worker, approvals, ...rest } =
+    ENGINE_CAPABILITIES.score
+  expect({ rooms, lead, worker, approvals }).toEqual({
+    rooms: true,
+    lead: true,
+    worker: true,
+    approvals: true,
+  })
   expect({ apiCost, ownProviders, rewind }).toEqual({
     apiCost: true,
     ownProviders: true,
