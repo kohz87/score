@@ -46,6 +46,7 @@ export function completeRunMessage(
     error,
     reply,
     exitReason,
+    notice,
   }: {
     output?: string | null
     handoffs?: boolean
@@ -58,6 +59,8 @@ export function completeRunMessage(
      * rest of what was streamed (commentary, earlier messages). `null` = there is none, so nothing is parsed.
      */
     reply?: string | null
+    /** Score's own words under the reply, whatever the status; they take the place of the sentence made from `error`. */
+    notice?: string
   } = {},
 ): DomainEventDraft[] {
   const value = sqlite.prepare('SELECT * FROM message_runs WHERE run_id = ?').get(runId)
@@ -106,8 +109,8 @@ export function completeRunMessage(
     part.kind === 'text' ? { ...part, text: redact(part.text) } : part,
   )
   // A run that did not complete would otherwise end as an empty or truncated bubble with no explanation.
-  if (status !== 'completed')
-    message.parts.push({ kind: 'text', text: failureNotice(status, error, exitReason) })
+  if (notice !== undefined || status !== 'completed')
+    message.parts.push({ kind: 'text', text: notice ?? failureNotice(status, error, exitReason) })
   if (mapping.purpose === 'summary')
     return [...drafts, ...finishSummaryRun(sqlite, mapping, message, status, now)]
   const tools = z
