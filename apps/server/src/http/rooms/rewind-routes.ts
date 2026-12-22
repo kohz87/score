@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { RewindRequestSchema, type RewindPlan, type RewindSkipReason } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { BEHIND_CHANGE, isBehindChange } from '../../domain/engine-change/points.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { clearRoomHold, holdRoomUntil, persistRoomHold } from '../../domain/room-rewinding.ts'
 import { roomRow } from '../../domain/rooms.ts'
@@ -30,10 +31,21 @@ export function registerRewindRoutes(app: FastifyInstance, deps: RoomRouteDeps):
   async function rewindPlan(roomId: string, messageId: string) {
     const found = db.read((sqlite) => {
       const anchor = rewindableMessage(sqlite, roomId, messageId)
-      return { anchor, scope: rewindScope(sqlite, roomId, anchor) }
+      const scope = rewindScope(sqlite, roomId, anchor)
+      return {
+        anchor,
+        scope,
+        // Their sessions of that time belong to another engine. Hiding in Score only touches no session.
+        behind: new Set(
+          scope.agents
+            .map((agent) => agent.agentId)
+            .filter((agentId) => isBehindChange(sqlite, { roomId, agentId, messageId: anchor.id })),
+        ),
+      }
     })
     const checks = await Promise.all(
       found.scope.agents.map(async (agent) => {
+        if (found.behind.has(agent.agentId)) return { agent, cannot: 'no_session' as const }
         const result = await port.engines.engineOfRun(null, agent.agentId).rewindSession({
           agentId: agent.agentId,
           sessionId: agent.sessionId,
@@ -80,8 +92,9 @@ export function registerRewindRoutes(app: FastifyInstance, deps: RoomRouteDeps):
     // A command nobody answered may still be claimed by the plugin: the room stays held until it has expired.
     let uncertainUntil: number | null = null
     try {
-      const { anchor, scope, checks } = await rewindPlan(roomId, messageId)
+      const { anchor, scope, checks, behind } = await rewindPlan(roomId, messageId)
       if (scope.blocked) throw new HttpError(409, 'conflict', scope.blocked)
+      if (!body.scoreOnly && behind.size > 0) throw new HttpError(409, 'conflict', BEHIND_CHANGE)
       const skipped: { agentId: string; reason: RewindSkipReason }[] = body.scoreOnly
         ? scope.agents.map((agent) => ({ agentId: agent.agentId, reason: 'score_only' }))
         : checks.flatMap(({ agent, cannot }) =>

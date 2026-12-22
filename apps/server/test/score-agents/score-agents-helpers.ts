@@ -13,6 +13,7 @@ import { ensureTeamRoom, teamRoomId } from '../../src/domain/team-room.ts'
 import { enginePort, type EnginePort, type ScoreEngine } from '../../src/engines/registry.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
+import { registerAgentEngineRoutes } from '../../src/http/agent-engine.ts'
 import { registerScoreAgentRoutes } from '../../src/http/score-agents.ts'
 import type { LocalOffer } from '../../src/runtimes/score/sandbox/local-unit.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
@@ -118,6 +119,12 @@ export function scoreAgentsSuite(): void {
       policy: defaultRootPolicy([env.home]),
       workspaceBase: () => join(workspace, 'agents'),
       localOffer: (network) => offers[network ? 'on' : 'off'],
+    })
+    registerAgentEngineRoutes(app, {
+      ...{ db: env.db, ingest: env.ingest, port },
+      security: () => security,
+      policy: defaultRootPolicy([env.home]),
+      workspaceBase: () => join(workspace, 'agents'),
     })
     const paired = await app.inject({
       method: 'POST',

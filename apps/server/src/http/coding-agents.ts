@@ -22,6 +22,7 @@ import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
+import { removeProfile } from '../domain/engine-change/profile-rows.ts'
 import { syncTeamRoomMembers } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
 import { isIdTaken } from '../engines/engine-of.ts'
@@ -276,7 +277,11 @@ export function registerCodingAgentRoutes(
         'agent_busy',
         'This agent still has work Score can’t call finished. Stop it and wait until it has ended first.',
       )
-    db.tx((sqlite) => removeCodingAgent(sqlite, agentId, new Date(clock()).toISOString()))
+    db.tx((sqlite) => {
+      const now = new Date(clock()).toISOString()
+      removeCodingAgent(sqlite, agentId, now)
+      removeProfile(sqlite, agentId, now)
+    })
     // Gone from Team and Reports (their lists read the projection); browsers hear it as a removed agent.
     await ingest.submit({
       source: `coding:${agentId}`,

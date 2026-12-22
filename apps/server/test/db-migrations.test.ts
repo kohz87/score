@@ -63,6 +63,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'coding_sessions',
     'command_intents',
     'credentials',
+    'engine_changes',
     'events',
     'exchange_actions',
     'exchanges',

@@ -13,6 +13,7 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { hasLeftCoding } from '../../engines/engine-of.ts'
 
 const RowSchema = z.object({
   id: z.string(),
@@ -71,6 +72,7 @@ const toAgent = (value: unknown): StoredCodingAgent => {
   }
 }
 
+// An agent on another engine keeps its row for the way back (RT.R3-13), but is no coding agent meanwhile.
 export function listCodingAgents(sqlite: DatabaseSync, withRemoved = false): StoredCodingAgent[] {
   return sqlite
     .prepare(
@@ -78,6 +80,7 @@ export function listCodingAgents(sqlite: DatabaseSync, withRemoved = false): Sto
     )
     .all()
     .map(toAgent)
+    .filter((agent) => withRemoved || !hasLeftCoding(sqlite, agent.id))
 }
 export function getCodingAgent(
   sqlite: DatabaseSync,
@@ -86,12 +89,13 @@ export function getCodingAgent(
 ): StoredCodingAgent | null {
   const row = sqlite.prepare('SELECT * FROM coding_agents WHERE id = ?').get(id)
   const agent = row === undefined ? null : toAgent(row)
-  return agent && (withRemoved || agent.removedAt === null) ? agent : null
+  if (!agent || withRemoved) return agent
+  return agent.removedAt === null && !hasLeftCoding(sqlite, id) ? agent : null
 }
 export function isCodingAgent(sqlite: DatabaseSync, id: string): boolean {
   return (
     sqlite.prepare('SELECT 1 FROM coding_agents WHERE id = ? AND removed_at IS NULL').get(id) !==
-    undefined
+      undefined && !hasLeftCoding(sqlite, id)
   )
 }
 export function insertCodingAgent(
