@@ -81,14 +81,12 @@ export {
   SkillNameSchema,
   ToolIdSchema,
 } from './agent-tabs.ts'
+export { drifted, expectedConfig, goAheadRule, type ApprovalConfig } from './approvals.ts'
 export {
-  drifted,
-  expectedConfig,
-  goAheadRule,
+  ALWAYS_BLOCKED_KEYS,
   isKnownPatternKey,
-  type ApprovalConfig,
-} from './approvals.ts'
-export { ALWAYS_BLOCKED_KEYS, KNOWN_PATTERN_KEYS } from './pattern-keys.ts'
+  KNOWN_PATTERN_KEYS,
+} from '../domain/engine/pattern-keys.ts'
 export { ProfileInventorySchema } from './profile-management.ts'
 // 3.15.0: updating Hermes from Settings › System.
 export type { HermesUpdates } from './live/updates.ts'

@@ -1,0 +1,50 @@
+[
+  {
+    "command": "bash -c 'ls'",
+    "reason": "the text of `bash -c` is read and its own categories are named too; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "bash -lc 'pnpm test'",
+    "reason": "the text of `bash -c` is read and its own categories are named too; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "python3 -c 'print(1)'",
+    "reason": "a script in another language, which Score doesn't read; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "python3 - <<'EOF'\nprint(1)\nEOF",
+    "reason": "a script in another language, which Score doesn't read; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "node -e 'console.log(1)'",
+    "reason": "a script in another language, which Score doesn't read; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "perl -ne 'print' a.txt",
+    "reason": "a script in another language, which Score doesn't read; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "deno eval '1'",
+    "reason": "a script in another language, which Score doesn't read; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "rg --pre cat foo",
+    "reason": "a read-only tool that is told to run a program; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "sort --compress-program=gzip a.txt",
+    "reason": "a read-only tool that is told to run a program; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "man -P cat ls",
+    "reason": "a read-only tool that is told to run a program; Hermes' key for it is no category a rule can hold"
+  },
+  {
+    "command": "grep 'unclosed",
+    "reason": "the brief makes unbalanced quotes a match, where Hermes blocks: the shell runs nothing of it"
+  },
+  {
+    "command": "chmod -R a+rwx data",
+    "reason": "Hermes' expression misses `a+rwx`, which lets everyone write"
+  }
+]

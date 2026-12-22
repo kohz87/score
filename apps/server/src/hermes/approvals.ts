@@ -5,8 +5,8 @@ import {
   type AgentOverrides,
   type Baseline,
 } from '../domain/engine/approval-rules.ts'
+import { isKnownPatternKey, KNOWN_PATTERN_KEYS } from '../domain/engine/pattern-keys.ts'
 import { HttpError } from '../errors.ts'
-import { KNOWN_PATTERN_KEYS } from './pattern-keys.ts'
 
 // Hermes approval settings as Score uses them (docs/reviews/2026-10-08-2.18-design-lead.md). Exactly three
 // Hermes config keys are ever written: command_allowlist, approvals.deny and approvals.mode.
@@ -25,8 +25,6 @@ export const APPROVAL_WRITE_KEYS = [
 export type ApprovalWriteKey = (typeof APPROVAL_WRITE_KEYS)[number]
 
 export const MAX_MERGE_ATTEMPTS = 3
-const KNOWN = new Set(KNOWN_PATTERN_KEYS)
-export const isKnownPatternKey = (key: string): boolean => KNOWN.has(key)
 
 export function goAheadRule(key: string): Rule {
   return { id: key, label: patternLabel(key), pattern: key, readOnly: !isKnownPatternKey(key) }

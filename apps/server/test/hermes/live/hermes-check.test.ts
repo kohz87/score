@@ -12,7 +12,7 @@ import {
   PRIVATE_APPROVAL_API,
   type SourceFacts,
 } from '../../../src/hermes/live/source-facts.ts'
-import { KNOWN_PATTERN_KEYS } from '../../../src/hermes/pattern-keys.ts'
+import { KNOWN_PATTERN_KEYS } from '../../../src/domain/engine/pattern-keys.ts'
 import { setup } from './gateway/helpers.ts'
 
 // Task 5.6: "Check this Hermes version". Everything runs on fixtures: a throwaway Hermes home, the fake gateway and

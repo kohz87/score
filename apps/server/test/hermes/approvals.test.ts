@@ -8,7 +8,7 @@ import {
   type ApprovalConfig,
   type ApprovalIo,
 } from '../../src/hermes/approvals.ts'
-import { KNOWN_PATTERN_KEYS } from '../../src/hermes/pattern-keys.ts'
+import { KNOWN_PATTERN_KEYS } from '../../src/domain/engine/pattern-keys.ts'
 
 const clone = (config: ApprovalConfig): ApprovalConfig => structuredClone(config)
 
