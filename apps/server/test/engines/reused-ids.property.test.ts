@@ -4,6 +4,12 @@ import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { readAgent, storeAgent as project } from '../../src/domain/agents.ts'
 import { removeProfile } from '../../src/domain/engine-change/profile-rows.ts'
+import {
+  addNote,
+  memorySection,
+  notesOf,
+  removeAllNotes,
+} from '../../src/domain/score-agents/memory.ts'
 import { removeScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { engineOf, isIdTaken } from '../../src/engines/engine-of.ts'
 import { getCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
@@ -85,13 +91,16 @@ test('any order of create, remove and create again: one engine serves the id, th
       const { sqlite } = world
       sqlite.exec(
         `DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;
-         DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;`,
+         DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;
+         DELETE FROM score_memory;`,
       )
       // Brings the provider of a changed agent.
       storeProfile(world, 'provider-only', 'score', true)
       let codingRow = false
       let live: string | null = null
       let owner = 'hermes'
+      /** How many agents had the id before this one. */
+      let agents = 0
       for (const op of ops) {
         if (op === 'rename') {
           // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
@@ -101,6 +110,13 @@ test('any order of create, remove and create again: one engine serves the id, th
           const next: 'codex' | 'score' = live === 'codex' ? 'score' : 'codex'
           changeNow(world, ID, next)
           live = owner = next
+          // RT.R4-5: a Score agent keeps notes, also while Codex runs it for a time.
+          if (live === 'score')
+            addNote(
+              sqlite,
+              { agentId: ID, about: 'work', text: `Of agent ${agents}`, by: { kind: 'person' } },
+              NOW,
+            )
         } else if (op === 'remove') {
           if (live === null) continue
           if (live === 'score') {
@@ -117,7 +133,9 @@ test('any order of create, remove and create again: one engine serves the id, th
             removeProfile(sqlite, ID, NOW)
             sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
           }
+          removeAllNotes(sqlite, ID)
           live = null
+          agents += 1
         } else if (live !== null) continue
         else if (op.startsWith('add ')) {
           // A coding row keeps its id for good; 3.x already refused a second one.
@@ -138,6 +156,9 @@ test('any order of create, remove and create again: one engine serves the id, th
           project(sqlite, detail(ID))
         }
       }
+      // No note of an earlier agent is left for this one.
+      expect(notesOf(sqlite, ID).every(({ text }) => text === `Of agent ${agents}`)).toBe(true)
+      if (live === null) expect(memorySection(sqlite, ID)).toBe('')
       // The update. Hermes has a profile of that name whatever happened: the worst case.
       const hermes = recordingPort({ listAgents: [detail(ID)], listAgentDetails: [detail(ID)] })
       const coding = recordingCoding(

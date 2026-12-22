@@ -10,14 +10,14 @@ type Body = Record<string, unknown>
 export function textsOutsideReceipts(
   store: onSendHookHandler,
   /** The answer without its texts, or null when it has none. */
-  cut: (body: Body) => Body | null,
+  cut: (body: Body, request: FastifyRequest) => Body | null,
   /** The answer whole again, for a repeated request. */
   fill: (request: FastifyRequest, body: Body) => Body,
 ): onSendHookHandler[] {
   const whole = new WeakMap<FastifyRequest, string>()
   const before: onSendHookHandler<unknown> = async (request, _reply, payload) => {
     if (typeof payload !== 'string') return payload
-    const body = cut(JSON.parse(payload) as Body)
+    const body = cut(JSON.parse(payload) as Body, request)
     if (!body) return payload
     whole.set(request, payload)
     return JSON.stringify({ ...body, textsLeftOut: true })
