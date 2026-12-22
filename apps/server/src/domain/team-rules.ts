@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { ApprovalModeSchema, type AgentDetail } from '@score/contract'
-import { isKnownPatternKey, neverId, type AgentOverrides, type Baseline } from '../hermes/index.ts'
+import { isKnownPatternKey } from '../hermes/index.ts'
+import { neverId, type AgentOverrides, type Baseline } from './engine/approval-rules.ts'
 
 // Team baseline + per-agent stricter-only deltas (task 2.18). The Hermes config itself is written through the
 // adapter; this is only Score's record of what the team asked for.

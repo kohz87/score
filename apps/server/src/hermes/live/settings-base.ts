@@ -10,7 +10,7 @@ import {
 import { SignInManager } from './sign-in.ts'
 import { ProfileLocks } from './profile-locks.ts'
 import { resolveHermesHome } from './paths.ts'
-import type { ProviderBase } from '../port.ts'
+import type { ProviderBase } from '../../domain/engine/provider-base.ts'
 import { CATALOG, FREE_TIER, HEADER, READ_TIMEOUT_MS, ROW, title } from './settings-catalog.ts'
 
 export abstract class LiveSettingsBase {

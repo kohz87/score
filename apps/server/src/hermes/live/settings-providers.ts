@@ -6,7 +6,7 @@ import type {
 } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import { redactBounded } from '../../redact.ts'
-import type { ProviderBase } from '../port.ts'
+import type { ProviderBase } from '../../domain/engine/provider-base.ts'
 import { LiveSettingsBase } from './settings-base.ts'
 import {
   CATALOG,

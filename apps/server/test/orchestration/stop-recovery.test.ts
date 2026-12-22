@@ -359,7 +359,7 @@ test('an uncertain Hermes error makes the attempt unknown (never retried)', asyn
 
 test('a refusal raised before anything was sent is retried later, not turned into unknown', async () => {
   h = await harness()
-  const { notDispatched } = await import('../../src/hermes/port.ts')
+  const { notDispatched } = await import('../../src/domain/engine/dispatch-marks.ts')
   const { HttpError } = await import('../../src/errors.ts')
   const original = h.port.startRun.bind(h.port)
   let calls = 0

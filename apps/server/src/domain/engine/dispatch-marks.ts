@@ -1,4 +1,4 @@
-import { HttpError } from '../errors.ts'
+import { HttpError } from '../../errors.ts'
 
 /** Marks a refusal raised before anything was sent to Hermes (callers may conclude nothing was dispatched). */
 export function notDispatched(error: unknown): unknown {

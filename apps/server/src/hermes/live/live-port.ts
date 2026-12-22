@@ -25,7 +25,6 @@ import { LiveSettings } from './settings.ts'
 import { LiveTasks } from './tasks.ts'
 import type { RunMetrics } from './translate.ts'
 
-export { FIRST_STATUS_WAIT_MS } from './live-port-types.ts'
 export type { LivePortOptions } from './live-port-types.ts'
 
 const LivePortCore = class LivePort {

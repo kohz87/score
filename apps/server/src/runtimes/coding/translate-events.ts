@@ -5,7 +5,7 @@ import { appendRunMessage, liveActivityDraft, noteRunProgress } from '../../doma
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-frames.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
-import { readRun, runDraft, runLifecycle } from '../../hermes/index.ts'
+import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { boundEvent, MAX_REMEMBERED_IDS, redactNote } from './note.ts'
 import { chargeObservation } from '../../domain/orchestration/ops.ts'
 import { rememberCliSession } from './store.ts'

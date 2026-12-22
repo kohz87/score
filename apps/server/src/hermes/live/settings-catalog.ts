@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ProviderBase } from '../port.ts'
+import type { ProviderBase } from '../../domain/engine/provider-base.ts'
 
 // The first reads after a start run several cold Python processes at once; 8 s timed out (2026-10-08 live).
 export const READ_TIMEOUT_MS = 20_000

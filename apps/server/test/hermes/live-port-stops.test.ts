@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { readRun } from '../../src/hermes/live/translate.ts'
+import { readRun } from '../../src/domain/engine/run-records.ts'
 import { createLivePort, installLivePortHooks, type LivePortEnv } from './live-port-helpers.ts'
 
 let env: LivePortEnv

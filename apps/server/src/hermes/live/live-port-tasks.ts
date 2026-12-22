@@ -7,12 +7,12 @@ import {
 } from '../../domain/tasks.ts'
 import { HttpError } from '../../errors.ts'
 import {
-  ApprovalDeliveryError,
   DecisionDeliveryRequestSchema,
   TaskFilterSchema,
   matchesTask,
   type HermesPort,
 } from '../port.ts'
+import { ApprovalDeliveryError } from '../../domain/engine/approval-delivery-error.ts'
 import { CredentialsUnavailable } from './credentials.ts'
 import { assertThawed } from './freeze.ts'
 import { HermesHttpError } from './gateway.ts'
@@ -21,7 +21,7 @@ import { listOutsideSessions, readOutsideSession } from './outside-sessions.ts'
 import { readProfileSessionCosts, readReportFacts } from './report-facts.ts'
 import { taskAction, taskReader } from './task-actions.ts'
 import { createTask, patchTask } from './task-writes.ts'
-import { readRun } from './translate.ts'
+import { readRun } from '../../domain/engine/run-records.ts'
 import type { LivePortRuntime } from './live-port-runtime.ts'
 
 export const taskMethods = {

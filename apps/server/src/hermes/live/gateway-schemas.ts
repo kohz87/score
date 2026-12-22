@@ -1,8 +1,7 @@
-import { RunSummarySchema } from '@score/contract'
+import { RunStatusSchema } from '../../domain/engine/run-records.ts'
 import { z } from 'zod'
 import { ProfileNameSchema } from './paths.ts'
 
-export const RunStatusSchema = RunSummarySchema.shape.status
 const UpstreamStatusSchema = z
   .union([RunStatusSchema, z.literal('started'), z.literal('stopping')])
   .transform((status) =>

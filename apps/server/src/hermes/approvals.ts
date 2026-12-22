@@ -1,4 +1,10 @@
 import type { AgentDetail, ApprovalMode, Rule } from '@score/contract'
+import {
+  neverId,
+  patternLabel,
+  type AgentOverrides,
+  type Baseline,
+} from '../domain/engine/approval-rules.ts'
 import { HttpError } from '../errors.ts'
 import { KNOWN_PATTERN_KEYS } from './pattern-keys.ts'
 
@@ -22,33 +28,11 @@ export const MAX_MERGE_ATTEMPTS = 3
 const KNOWN = new Set(KNOWN_PATTERN_KEYS)
 export const isKnownPatternKey = (key: string): boolean => KNOWN.has(key)
 
-export const NEVER_PREFIX = 'never:'
-export const neverId = (glob: string): string => `${NEVER_PREFIX}${glob}`
-
-export function patternLabel(key: string): string {
-  return key.charAt(0).toUpperCase() + key.slice(1)
-}
 export function goAheadRule(key: string): Rule {
   return { id: key, label: patternLabel(key), pattern: key, readOnly: !isKnownPatternKey(key) }
 }
-export function neverRule(glob: string): Rule {
-  return { id: neverId(glob), label: glob, pattern: glob, readOnly: false }
-}
-
 const unique = (items: readonly string[]): string[] => [...new Set(items)]
 
-/** The expected Hermes config of a profile: team baseline, minus the agent's own go-ahead removals, plus its extra Nevers. */
-export interface Baseline {
-  mode: ApprovalMode
-  goAhead: string[]
-  never: string[]
-}
-export interface AgentOverrides {
-  /** Go-ahead keys this agent has taken back (stricter than the team). */
-  withoutGoAhead: string[]
-  /** Never globs only this agent has. */
-  extraNever: string[]
-}
 export function expectedConfig(
   current: ApprovalConfig,
   baseline: Baseline,

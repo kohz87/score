@@ -33,7 +33,8 @@ import {
   ToolCompletedSchema,
   ToolStartedSchema,
 } from './translate-payloads.ts'
-import { readRun, runDraft, runLifecycle, updateRun } from './translate-runs.ts'
+import { updateRun } from './translate-runs.ts'
+import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { MAX_THINKING_CHARS, type RunContext, type RunMetrics } from './translate-types.ts'
 
 export function translateRunEvent(

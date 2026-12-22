@@ -299,11 +299,6 @@ export function applyOps(raw: RawSettings, ops: Op[]): RawSettings {
   return next as unknown as RawSettings
 }
 
-/** "gpt-x, then claude-y": the agent card's "falls back to" text. */
-export function fallbackText(fallbacks: ModelRef[]): string | null {
-  return fallbacks.length ? fallbacks.map((ref) => ref.model).join(', then ') : null
-}
-
 /** Command-line arguments (after `-p <profile>`) for one write. */
 export function opArgs(op: Op): string[] {
   return op.kind === 'set' ? ['config', 'set', op.key, op.value] : ['config', 'unset', op.key]

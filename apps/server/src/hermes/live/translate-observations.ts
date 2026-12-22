@@ -7,7 +7,8 @@ import type { Observation } from '../../hub/ingest.ts'
 import { redactBounded, redactValue } from '../../redact.ts'
 import { GatewayRunSchema, redactRunPayload, type GatewayRun } from './gateway.ts'
 import { ApprovalSchema } from './translate-payloads.ts'
-import { readRun, runDraft, runLifecycle, updateRun } from './translate-runs.ts'
+import { updateRun } from './translate-runs.ts'
+import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import type { RunContext } from './translate-types.ts'
 
 /**
