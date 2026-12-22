@@ -6,6 +6,7 @@ import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { agentAdmits } from '../domain/agent-lifecycle.ts'
 import { COMMANDS } from '../domain/parse.ts'
+import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
 import { refreshRooms, staleRoomIds } from '../domain/rooms.ts'
 import { RoutingDispatcher } from '../domain/routing-dispatch.ts'
 import { HttpError } from '../errors.ts'
@@ -85,9 +86,12 @@ export function registerRoomRoutes(
       .parse(await port.engines.listAgents())
       .filter((agent) => agentAdmits(db.sqlite, agent.id))
   async function validateAgents(ids: string[]) {
-    const known = new Set((await agents()).map((agent) => agent.id))
+    const known = new Map((await agents()).map((agent) => [agent.id, agent.name]))
     if (ids.some((id) => !known.has(id)))
       throw new HttpError(400, 'bad_request', 'Couldn’t find that agent.')
+    const direct = db.read((sqlite) => [...new Set(ids)].filter((id) => !joinsRooms(sqlite, id)))
+    if (direct.length > 0)
+      throw new HttpError(422, 'unsupported_agent', DIRECT_ONLY(direct.map((id) => known.get(id)!)))
   }
   const refresh = () =>
     ingest.submit({

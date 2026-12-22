@@ -1007,6 +1007,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/brief-links.ts` — brief creation, task links and flow edges.
 - `apps/server/src/domain/brief-holds.ts` — arrival holds for paused briefs, agents and the team.
 - `apps/server/src/domain/brief-events.ts` — ingest hook that keeps brief links and blocks in step with events.
+- `apps/server/src/domain/room-agents.ts` — `joinsRooms` (may this agent be in rooms and act there) and the `DIRECT_ONLY` sentence.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
 - `apps/server/src/domain/reports-types.ts` — report fact, input, run, attempt, approval and window types.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.

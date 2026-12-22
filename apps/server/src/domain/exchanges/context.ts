@@ -115,11 +115,12 @@ function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): str
 /**
  * The admission input of a turn in an exchanges room. `capability`: the turn may act through the bridge tools (a
  * Hermes agent), so the input carries the placeholder the dispatcher fills in; coding agents act with a block.
+ * `actions: false`: an agent that can only answer is told nothing about routing work or subagents.
  */
 export function jobRunInput(
   sqlite: DatabaseSync,
   turn: MessageRun,
-  { coding }: { coding: boolean },
+  { coding, actions = true }: { coding: boolean; actions?: boolean },
 ): string {
   const job = turn.job_id ? jobRow(sqlite, turn.job_id) : null
   if (!job) return turn.input
@@ -131,8 +132,7 @@ export function jobRunInput(
     `[Score] You are ${turn.agent_id}, working on the job "${redact(job.title)}" in ${redact(room.name)}.`,
     role(sqlite, turn),
     exchange ? `This exchange has used ${exchange.turns_used} of ${exchange.budget} turns.` : '',
-    howToAct(coding, !coding),
-    subagentRule(sqlite, turn.agent_id, job.id),
+    ...(actions ? [howToAct(coding, !coding), subagentRule(sqlite, turn.agent_id, job.id)] : []),
   ]
     .filter(Boolean)
     .join('\n')

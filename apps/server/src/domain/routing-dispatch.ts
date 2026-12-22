@@ -10,6 +10,7 @@ import { enginePort, type EnginePort } from '../engines/registry.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { HttpError } from '../errors.ts'
+import { joinsRooms } from './room-agents.ts'
 import { requestSummary, shouldAutoSummarise } from './room-summaries.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from './room-rewinding.ts'
 import { continuationFor, markSummarySent } from './outside-sessions.ts'
@@ -134,7 +135,9 @@ export class RoutingDispatcher {
         (row) =>
           !attempted.has(row.turn_id) &&
           !rewindingRooms.has(row.room_id) &&
-          !compactingSessions.has(compactingKey(row.room_id, row.agent_id)),
+          !compactingSessions.has(compactingKey(row.room_id, row.agent_id)) &&
+          // Its engine is full: the turn stays queued, untried, and the next pass asks again. Those behind it go on.
+          this.port.engines.hasPlace(row.agent_id),
       )
       if (!job) break
       attempted.add(job.turn_id)
@@ -150,7 +153,10 @@ export class RoutingDispatcher {
             // plan-first turn only proposes a plan, so it gets the room's context and no actions.
             let input =
               exchangesRoom(sqlite, job.room_id) && !job.plan_first
-                ? jobRunInput(sqlite, job, { coding: isCodingId(sqlite, job.agent_id) })
+                ? jobRunInput(sqlite, job, {
+                    coding: isCodingId(sqlite, job.agent_id),
+                    actions: joinsRooms(sqlite, job.agent_id),
+                  })
                 : roomRunInput(
                     sqlite,
                     job.room_id,
@@ -230,7 +236,8 @@ export class RoutingDispatcher {
           (sqlite) =>
             exchangesRoom(sqlite, job.room_id) &&
             !job.plan_first &&
-            !isCodingId(sqlite, job.agent_id),
+            !isCodingId(sqlite, job.agent_id) &&
+            joinsRooms(sqlite, job.agent_id),
         )
           ? mintXtc()
           : null

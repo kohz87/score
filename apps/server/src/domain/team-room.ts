@@ -4,12 +4,13 @@ import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { agentAdmits } from './agent-lifecycle.ts'
 import { readAgentNames } from './agents.ts'
+import { joinsRooms } from './room-agents.ts'
 import { retireAgentFromRooms, roomChanged } from './rooms.ts'
 
 // The always-on team room of the new shell (since 3.4.0, decision 136, the "everyone" one; other team rooms hold chosen
-// agents and are made by the person) (PLAN 11.1b, docs/briefs/11.0-bold.md §3.1): every agent is a member, jobs
-// are its threads, agents route work with exchange actions. Its lead stays unset until the person picks one (first
-// run, 11.10b); Score never guesses which agent leads. The classic shell leaves the room out.
+// agents and are made by the person) (PLAN 11.1b, docs/briefs/11.0-bold.md §3.1): every agent that may be in rooms is a
+// member, jobs are its threads, agents route work with exchange actions. Its lead stays unset until the person picks one
+// (first run, 11.10b); Score never guesses which agent leads. The classic shell leaves the room out.
 
 export const TEAM_ROOM_NAME = 'Team room'
 
@@ -31,16 +32,17 @@ function freeName(sqlite: DatabaseSync): string {
 }
 
 /**
- * Creates the team room once, and keeps its members equal to the team's agents (sorted). Called at startup with the
- * agents the adapter lists; an empty list (Hermes not reachable yet) changes nothing.
+ * Creates the team room once, and keeps its members equal to the team's agents that may be in rooms (sorted). Called at
+ * startup with the agents the adapter lists; an empty list (Hermes not reachable yet) changes nothing.
  */
 export function ensureTeamRoom(
   sqlite: DatabaseSync,
   agentIds: readonly string[],
   now: string,
 ): DomainEventDraft[] {
-  if (agentIds.length === 0) return []
-  const members = JSON.stringify([...new Set(agentIds)].sort())
+  const ids = [...new Set(agentIds)].filter((agent) => joinsRooms(sqlite, agent)).sort()
+  if (ids.length === 0) return []
+  const members = JSON.stringify(ids)
   const id = teamRoomId(sqlite)
   if (id === null) {
     const roomId = randomUUID()
@@ -63,8 +65,8 @@ export function ensureTeamRoom(
 }
 
 /**
- * Keeps the team room's members equal to the projected team that admits work (Hermes profiles and coding agents that
- * are ready; not setting up, needs attention, deleting or removed), after an agent was added, removed or changed
+ * Keeps the team room's members equal to the projected team that admits work (ready; not setting up, needs attention,
+ * deleting or removed) and may be in rooms, after an agent was added, removed or changed
  * state. An agent that is gone (`removed` here, or removed/deleting in the projection) also stops leading and has its
  * pending turns failed. An empty projection leaves the room as it is (the projection may not be read yet); only an
  * explicit removal empties it. Does nothing before the room exists (startup makes it).
@@ -99,7 +101,9 @@ export function syncTeamRoomMembers(
         // The lead stays a member while it is briefly not ready (only leaving the team unseats it).
         .filter(
           (agent) =>
-            !gone.has(agent) && (agent === room.lead_agent_id || agentAdmits(sqlite, agent)),
+            !gone.has(agent) &&
+            joinsRooms(sqlite, agent) &&
+            (agent === room.lead_agent_id || agentAdmits(sqlite, agent)),
         ),
     ),
   ].sort()

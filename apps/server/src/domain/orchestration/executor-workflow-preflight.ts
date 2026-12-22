@@ -91,7 +91,7 @@ export const workflowPreflightMethods = {
   async validateWorkflow(
     this: OrchestratorRuntime,
     definition: WorkflowDefinition,
-    agents?: Pick<AgentSummary, 'id' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'runtime' | 'engine'>[],
   ): Promise<ValidationResult> {
     const team = agents ?? (await this.port.engines.listAgents())
     return withAgentIssues(
@@ -104,7 +104,7 @@ export const workflowPreflightMethods = {
     this: OrchestratorRuntime,
     workflowId: string,
     version: number,
-    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime' | 'engine'>[],
     maxConcurrentSteps?: number,
   ): Promise<WorkflowPreflight> {
     return (await this.workflowPreflightWith(workflowId, version, agents, maxConcurrentSteps))
@@ -116,7 +116,7 @@ export const workflowPreflightMethods = {
     this: OrchestratorRuntime,
     workflowId: string,
     version: number,
-    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime' | 'engine'>[],
     maxConcurrentSteps: number = ORCH_DEFAULTS.maxConcurrentSteps,
   ): Promise<{ preflight: WorkflowPreflight; reports: Map<string, WorkerReport> }> {
     const { port } = this
