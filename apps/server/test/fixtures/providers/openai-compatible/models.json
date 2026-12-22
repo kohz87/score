@@ -1,0 +1,15 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "made-up/large",
+      "object": "model",
+      "name": "Made-up Large",
+      "context_length": 200000
+    },
+    {
+      "id": "made-up/small",
+      "object": "model"
+    }
+  ]
+}

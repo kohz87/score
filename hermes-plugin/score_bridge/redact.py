@@ -80,13 +80,15 @@ def credential_key(key: str) -> bool:
 # AWS key ids with no word boundaries (a glued one is still caught), applied after the assignment pass so that in
 # `API_KEY_AKIA…=value` the name still reads as a credential name when the value is judged (EG review).
 _AWS_KEY_ID = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
+# Google and xAI keys (RT.R2-2), last for the same reason. `redact.ts` has the same shapes.
+_GOOGLE_OR_XAI_KEY = re.compile(r"AIza[A-Za-z0-9_-]{35}|xai-[A-Za-z0-9]{20,}")
 
 
 def local_redact(text: str) -> str:
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
     text = _ASSIGNMENT.sub(lambda m: m[1] + _REDACTED if credential_key(m[2]) else m[0], text)
-    return _AWS_KEY_ID.sub(_REDACTED, text)
+    return _GOOGLE_OR_XAI_KEY.sub(_REDACTED, _AWS_KEY_ID.sub(_REDACTED, text))
 
 
 def digest(raw: str) -> str:

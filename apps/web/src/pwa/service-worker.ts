@@ -38,9 +38,10 @@ export function registerServiceWorker(): void {
   })
 }
 
-export function applyUpdate(): void {
+/** To the waiting build when there is one, else the page again: it asks the server first (public/sw.js). */
+export function reload(): void {
   const worker = waiting
-  if (!worker) return
+  if (!worker) return window.location.reload()
   let reloading = false
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloading) return

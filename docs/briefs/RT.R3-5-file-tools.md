@@ -24,7 +24,7 @@ export function relativePath(input: string): string | null
 - Search: fixed text, or a pattern with a 5 s limit inside the script; skips `.git`, `node_modules`, links and files over 1 MB.
 - Write: a new file beside the old one (`O_EXCL`, same mode), `fsync`, rename; the hash is compared with `expect` right before the rename, else `changed`. Missing folders are made. A hard link count above 1 is refused as `link`.
 
-**3. `file-tools.ts`**: `createFileTools({ sandbox, redactKeys, seen }): ToolRunner` for the four calls. First line `take(allowed)`.
+**3. `file-tools.ts`**: `createFileTools({ sandbox, redactKeys, seen }): ToolRunner` for the four calls. First line `take(allowed)`. The sandbox request gets `runId` and `agentId` from `allowed`. An answer `{ ok: false }` is `state: 'error'`; a write whose sandbox ended by time-out or Stop is `unknown`.
 - `edit_file` is read, change, write in two sandbox runs with the hash in between: `old` must occur exactly once; else "The text to replace was found N times." or "… wasn't found."
 - `write_file` on an existing file needs that this session read it and that it is unchanged (`seen`: path to hash, per run): "Read this file first." and "This file changed since you read it. Read it again."
 - **The `[redacted]` rule (8.1):** count `[redacted]` in the file as it is on disk and in the text to write. More in the new text: refused, "This text holds [redacted] where the file has the real value. Leave that part as it is, with edit_file." For an edit: `new` may not hold more marks than `old`. The count is taken inside the same sandbox run that writes, so the file can't change in between: `expect` guards it.

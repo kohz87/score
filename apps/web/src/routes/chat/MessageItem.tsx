@@ -52,7 +52,7 @@ export function MessageItem({
     shared && shared.kind === 'shared'
       ? agents.find((item) => item.id === shared.from.agentId)
       : undefined
-  const name = you ? 'You' : (agent?.name ?? (author.kind === 'agent' ? author.agentId : 'Agent'))
+  const name = you ? 'You' : (agent?.name ?? author.name ?? author.agentId)
   const shownName =
     bold && sharedAgent ? `${sharedAgent.name}, shared from a one-to-one with you` : name
   const shownGlyph = bold && sharedAgent ? sharedAgent : !you ? agent : undefined

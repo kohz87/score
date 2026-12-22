@@ -184,7 +184,7 @@ likely to be the entry point for a change.
 - `apps/web/src/live/` — live status, activity and recently-resolved widgets.
 - `apps/web/src/motion/` — animation helpers and arrival/tween components.
 - `apps/web/src/notifications/` — browser notifications, preferences and click routing.
-- `apps/web/src/pwa/` — service worker and update banner.
+- `apps/web/src/pwa/` — service worker, the check for a server newer than this tab, and the update banner.
 - `apps/web/src/routes/` — destination pages mounted by the app router.
 - `apps/web/src/routes/attempts/` — attempt detail and replay page.
 - `apps/web/src/routes/chat/` — classic chat page, composer, message rendering (parts, tools, actions, stop), context meter, dialogs and ordered stylesheets.
@@ -630,6 +630,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/bold-room-job-bar.css` — job bar, Next up, busy dialog and job-strip states.
 - `apps/web/src/data/api.ts` — API request wrapper and session handling.
 - `apps/web/src/data/stream.ts` — resumable browser SSE client.
+- `apps/web/src/data/unread-approvals.ts` — reads approvals one by one; those this tab is too old to read are skipped and counted.
 - `apps/web/src/data/query-client.ts` — query client and stream context.
 - `apps/web/src/data/stream-helpers.ts` — shared fake EventSource, stream fixtures and query-registry setup for the stream tests.
 - `apps/web/src/routes/chat/Composer.tsx` — classic chat composer and send flow.
@@ -865,6 +866,7 @@ likely to be the entry point for a change.
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
+- `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
 - `apps/server/src/domain/` — room, task, approval, report, profile and other domain rules.
 - `apps/server/src/domain/model-provider-ref.ts` — `providerRef`: what the rest of Score may know of a model provider, never its key.
@@ -876,8 +878,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/stop-outcome.ts` — what a Stop request found.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
+- `apps/server/src/domain/engine/command-check/` — what a shell command is judged as; `types.ts` holds the answer (`CommandCheck`).
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
-- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf` and `isIdTaken`.
+- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
@@ -914,9 +917,26 @@ likely to be the entry point for a change.
 - `apps/server/src/locks/` — OS-level lock helpers.
 - `apps/server/src/mcp/` — MCP access control, routes and tools.
 - `apps/server/src/media/` — upload storage, multipart parsing and type sniffing.
+- `apps/server/src/net/` — outgoing requests: `guarded-fetch.ts` (`guardedFetch`: one origin, no redirect, size, silence and total time limits) and `address-problem.ts` (`addressProblem`: why a typed address can't be used).
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
+- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `recovery.ts`.
+- `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices), `cost.ts` (one call), `job.ts` (the daily check).
+- `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
+- `apps/server/test/prices/` — price tests; every list is made up.
+- `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
+- `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
+- `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Nothing calls the probe at start yet (RT.R2-12 does).
+- `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
+- `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
+- `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
+- `apps/server/src/runtimes/score/tools/sandbox.ts` — the types of a sandbox run, whatever it is made of.
+- `apps/server/src/runtimes/score/tools/file-request-types.ts` — what the file tools ask the program in the sandbox, its answers and error codes.
+- `apps/server/src/runtimes/score/tools/names.ts` — tool names as a model sees them, and the table back.
+- `apps/server/src/runtimes/score/tools/host-key.ts` — the scheme, host and port of an address, for grants.
+- `apps/server/src/runtimes/score/tools/limits.ts` — the limits of a turn with tools.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.
 - `apps/server/src/themes/` — theme packages, built-ins, CSS validation and split storage.
@@ -929,6 +949,10 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent; `direct-only-*` hold that a Score agent works in its Direct chat only (`score-stub.ts` stands in for its engine), `engine-lacks.test.ts` who may lead and take steps.
+- `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
+- `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime.
+- `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
+- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, and the gaps that are open (`open-gaps.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -938,6 +962,8 @@ likely to be the entry point for a change.
 ### Key files
 
 - `apps/server/src/index.ts` — process entry and signal handling.
+- `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets. The plugin's `redact.py` has the same shapes.
+- `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
@@ -1032,6 +1058,10 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/brief-holds.ts` — arrival holds for paused briefs, agents and the team.
 - `apps/server/src/domain/brief-events.ts` — ingest hook that keeps brief links and blocks in step with events.
 - `apps/server/src/domain/room-agents.ts` — `joinsRooms` (may this agent be in rooms and act there), `turnRefusal` (may it take this turn) and the sentences `DIRECT_ONLY` and `NO_HANDOFFS`.
+- `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
+- `apps/server/src/http/score-agents.ts` — create, remove, profile and text routes of Score agents.
+- `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
+- `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
 - `apps/server/src/domain/reports-types.ts` — report fact, input, run, attempt, approval and window types.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
@@ -1045,7 +1075,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/rooms-read.ts` — room, room-list and room-id reads.
 - `apps/server/src/domain/rooms-write.ts` — room names, inserts, agent retirement and room-update events.
 - `apps/server/src/domain/rooms-events.ts` — changed-room detection and ingest-driven room updates.
-- `apps/server/src/domain/rooms-messages.ts` — message row mapping and store, update, delete and clear lifecycle.
+- `apps/server/src/domain/rooms-messages.ts` — message row mapping (with the name of a removed author) and store, update, delete and clear lifecycle.
 - `apps/server/src/domain/rooms-pages.ts` — message cursors, pages, unread-job reads and mark-read updates.
 - `apps/server/src/domain/watch-frames.ts` — public Watch frame facade for the split domain modules.
 - `apps/server/src/domain/watch-types.ts` — frame, tool input, watch info and replay page types.
@@ -1361,6 +1391,11 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-proof.ts` — stopping a unit and proving it ended: stop receipts, identity, manager and boot checks.
 - `apps/server/src/runtimes/coding/unit-backend-lifecycle.ts` — settling runs and launches, holds, reaping and ending records.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
+- `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
+- `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
+- `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace.
+- `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
+- `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
 
 ## apps/server/test
 
@@ -1383,11 +1418,16 @@ likely to be the entry point for a change.
 - `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
-- `apps/server/test/no-turn-limit-migration.test.ts` — migration 0118: which turn limits an older job keeps.
+- `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
+- `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
+- `apps/server/test/db-score-approvals.test.ts` — the rebuild of the approvals table on a used database and on random rows; its CHECKs and its trigger.
+- `apps/server/test/domain/score-approval-closed.property.test.ts` — a Score agent's approval that ended takes no answer; its place and grant on the card.
+- `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
+- `apps/server/test/score/` — tests of Score's own tools: permissions, tool names and host keys.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
-- `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration copy and event helpers for the split database suites.
+- `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
 - `apps/server/test/runtimes/coding-units-runtime-helpers.ts` — shared runtime harness, boot helpers, row readers and seeded recovery fixtures.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
@@ -1459,6 +1499,9 @@ likely to be the entry point for a change.
 - `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
 - `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
+- `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
+- `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
+- `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
@@ -1517,6 +1560,8 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-exchanges.test.ts` — jobs, exchanges, triggers and queues schema tests.
 - `packages/contract/test/schemas-cases-score-agents.ts` — model provider, Score agent profile and price cases.
 - `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
+- `packages/contract/test/schemas-cases-score-tools.ts` — sandbox, engine change and MCP server cases.
+- `packages/contract/test/schemas-score-tools.test.ts` — sandbox, engine change, MCP server and Score approval schema tests; no answer holds a secret.
 
 ## hermes-plugin/score_bridge
 
@@ -1563,6 +1608,8 @@ likely to be the entry point for a change.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
+- `scripts/score-runtime-static.test.mjs` — who may ask for a provider's key, the test setup without a network, and where `@ai-sdk/*` may be imported.
+- `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and only to call it; every tool runner calls `take` before anything else.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.

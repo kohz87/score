@@ -10,7 +10,7 @@ import {
 } from './kanban-attempts.ts'
 import { buildLanes, type LaneAttemptInput, type LaneTaskInput } from './lanes.ts'
 import { pathFromPreview } from './room-panels.ts'
-import { messageFromRow } from './rooms.ts'
+import { messagesToRead } from './rooms.ts'
 import { projectedTasks } from './tasks.ts'
 import { PAUSED_HEADLINE, teamPausedAt } from './team-pause.ts'
 
@@ -199,13 +199,14 @@ export function readNow(sqlite: DatabaseSync, options: NowOptions): Omit<NowSnap
   const thread = latest
     ? (() => {
         const roomId = z.object({ room_id: z.string() }).parse(latest).room_id
-        const messages: Message[] = sqlite
-          .prepare(
-            'SELECT * FROM messages WHERE room_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 3',
-          )
-          .all(roomId)
-          .map(messageFromRow)
-          .reverse()
+        const messages: Message[] = messagesToRead(
+          sqlite,
+          sqlite
+            .prepare(
+              'SELECT * FROM messages WHERE room_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 3',
+            )
+            .all(roomId),
+        ).reverse()
         return { roomId, messages }
       })()
     : null

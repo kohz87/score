@@ -1,0 +1,142 @@
+import { setTimeout as wait } from 'node:timers/promises'
+import {
+  ModelError,
+  type Clock,
+  type ModelErrorCode,
+  type ModelEvent,
+  type ModelOption,
+  type ModelProvider,
+  type ModelRequest,
+  type Usage,
+} from './types.ts'
+
+/**
+ * One step of a scripted reply. `cut` is a stream that broke off, as an adapter reports it. A script that just ends without
+ * a `finish` event ends the stream the same way, for tests of a reader that must not take that as good.
+ */
+export type FakeStep =
+  | { event: ModelEvent }
+  | { wait: number }
+  | { fail: ModelErrorCode; retryAfterMs?: number }
+  | { cut: true }
+  | { hang: true }
+
+/** The n-th request (from 1) plays the n-th script, or whatever the function answers for it. */
+export type FakeScripts =
+  readonly (readonly FakeStep[])[] | ((request: ModelRequest, n: number) => readonly FakeStep[])
+
+/** The status a vendor would answer with when it refuses before any reply. */
+const STATUS: Partial<Record<ModelErrorCode, number>> = {
+  rate_limit: 429,
+  overloaded: 503,
+  model_unavailable: 404,
+  context_full: 400,
+  auth: 401,
+  bad_request: 400,
+}
+const USAGE: Usage = {
+  input: 120,
+  cachedInput: 0,
+  cacheWrite: 0,
+  output: 24,
+  reasoning: 0,
+  reportedUsd: null,
+}
+const MODELS: ModelOption[] = [
+  { model: 'fake-large', label: 'Fake large', contextTokens: 200_000 },
+  { model: 'fake-small', label: 'Fake small', contextTokens: 8_000 },
+]
+
+/** A provider without a network. Without scripts it is the one of fake mode, steered by words in the message. */
+export class FakeProvider implements ModelProvider {
+  /** Every request, as it was when it was made. */
+  readonly requests: ModelRequest[] = []
+  private readonly scripts: FakeScripts
+  private readonly sleep: Clock['sleep']
+
+  constructor(
+    scripts: FakeScripts = (request, n) => scriptFor(lastInput(request), n),
+    options: { sleep?: Clock['sleep'] } = {},
+  ) {
+    this.scripts = scripts
+    this.sleep = options.sleep ?? realSleep
+  }
+
+  async *stream(req: ModelRequest): AsyncGenerator<ModelEvent> {
+    // The caller may go on using its message list; the signal can't be cloned.
+    const { signal, ...rest } = req
+    this.requests.push({ ...structuredClone(rest), signal })
+    const n = this.requests.length
+    const script = typeof this.scripts === 'function' ? this.scripts(req, n) : this.scripts[n - 1]
+    if (!script) throw new Error(`FakeProvider has no script for request ${n}`)
+    let answered = false
+    for (const step of script) {
+      signal.throwIfAborted()
+      if ('event' in step) {
+        answered = true
+        yield step.event
+      } else if ('wait' in step) await this.sleep(step.wait, signal)
+      else if ('hang' in step) await untilAborted(signal)
+      else if ('cut' in step) throw new ModelError('incomplete')
+      else
+        throw new ModelError(step.fail, {
+          // Once a reply has begun its status was 200: an error then comes inside the stream.
+          status: answered ? null : (STATUS[step.fail] ?? null),
+          retryAfterMs: step.retryAfterMs ?? null,
+        })
+    }
+    signal.throwIfAborted()
+  }
+
+  async listModels(signal: AbortSignal): Promise<ModelOption[]> {
+    signal.throwIfAborted()
+    return structuredClone(MODELS)
+  }
+}
+
+const say = (text: string): FakeStep => ({ event: { kind: 'text', text } })
+const finish = (usage: Usage | null): FakeStep => ({
+  event: { kind: 'finish', reason: 'stop', calls: [], usage, state: null },
+})
+
+/**
+ * What fake mode answers. The last `[fake:…]` word counts, because the input also quotes earlier messages. `n` is the
+ * provider's request number: a rate limit lets the second try through.
+ */
+export function scriptFor(input: string, n = 1): FakeStep[] {
+  const word = [...input.matchAll(/\[fake:(slow|cut|rate-limit|no-usage)\]/g)].at(-1)?.[1]
+  if (word === 'slow')
+    return [
+      ...Array.from({ length: 20 }, (_, i) => [say(`Part ${i + 1}. `), { wait: 500 }]).flat(),
+      finish(USAGE),
+    ]
+  if (word === 'cut') return [say('This reply breaks off in the'), { cut: true }]
+  if (word === 'rate-limit' && n === 1) return [{ fail: 'rate_limit', retryAfterMs: 1000 }]
+  return [
+    say('This is a made-up reply. '),
+    say('No model was asked.'),
+    finish(word === 'no-usage' ? null : USAGE),
+  ]
+}
+
+function lastInput(request: ModelRequest): string {
+  const last = request.messages.findLast((message) => message.role === 'user')
+  return (last?.parts ?? []).map((part) => (part.kind === 'text' ? part.text : '')).join('\n')
+}
+
+async function realSleep(ms: number, signal: AbortSignal): Promise<void> {
+  try {
+    await wait(ms, undefined, { signal })
+  } catch (error) {
+    // Node throws an AbortError of its own; the caller expects the reason it gave.
+    signal.throwIfAborted()
+    throw error
+  }
+}
+
+function untilAborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) reject(signal.reason)
+    else signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+}

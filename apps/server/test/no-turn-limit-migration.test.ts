@@ -7,15 +7,15 @@ import { decideExchange } from '../src/domain/exchanges/decisions.ts'
 import { jobFromRow, jobRow, listExchanges } from '../src/domain/exchanges/store.ts'
 import { dir, migrationDir, open } from './db-helpers.ts'
 
-// Decision 197, migration 0118: only a limit a person chose stays; the old defaults 8 and 40 become no limit.
+// Decision 197, migration 0121: only a limit a person chose stays; the old defaults 8 and 40 become no limit.
 
 const AT = '2026-12-22T00:00:00.000Z'
 
 test('a job keeps the limits a person chose; 8 and 40 become no limit, and so do the exchanges under them', () => {
-  const old = join(dir, 'up-to-0117')
+  const old = join(dir, 'up-to-0120')
   mkdirSync(old)
   for (const name of readdirSync(migrationDir))
-    if (name.endsWith('.sql') && name < '0118') cpSync(join(migrationDir, name), join(old, name))
+    if (name.endsWith('.sql') && name < '0121') cpSync(join(migrationDir, name), join(old, name))
   const db = open()
   const { sqlite } = db
   migrate(db, old)

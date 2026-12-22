@@ -4,6 +4,7 @@ export {
   clearDirectThread,
   deleteMessage,
   messageFromRow,
+  messagesToRead,
   storeMessage,
   updateMessage,
 } from './rooms-messages.ts'

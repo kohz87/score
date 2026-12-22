@@ -15,6 +15,7 @@ import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { KnowledgeAgentApi } from '../../src/knowledge/agent-api.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
+import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
 export let dir: string
 export let db: ScoreDb
@@ -181,6 +182,7 @@ export async function connect(token: string): Promise<Client> {
   const client = new Client({ name: 'test', version: '1' })
   await client.connect(
     new StreamableHTTPClientTransport(url, {
+      fetch: loopbackFetch,
       requestInit: { headers: { Authorization: `Bearer ${token}` } },
     }),
   )
@@ -197,7 +199,7 @@ export async function call(client: Client, name: string, args: Record<string, un
   return { error: result.isError === true, text, json: result.isError ? null : JSON.parse(text) }
 }
 export const post = (token: string | null, headers: Record<string, string> = {}) =>
-  fetch(url, {
+  loopbackFetch(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

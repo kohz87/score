@@ -26,7 +26,7 @@ A blocker is anything the new engine can't do, by `ENGINE_CAPABILITIES`, never b
 
 Labels are the names a person knows ("Release notes"), at most 50 blockers and "and 12 more". An unknown kind of reference must not pass quietly: a static test lists every table column that holds an agent's id, with "checked", "moves along" or "history only" for each; a new column fails the test.
 
-**2. `domain/engine-change/apply.ts`**: `changeEngine(sqlite, { agentId, to, model? }, now): DomainEventDraft[]`, one transaction, in which the blockers are **read again**:
+**2. `domain/engine-change/apply.ts`**: `changeEngine(sqlite, { agentId, to, model? }, now): { drafts: DomainEventDraft[]; changed: EngineChanged }`, one transaction, in which the blockers are **read again**:
 
 | | Codex to Score | Score to Codex |
 |---|---|---|
@@ -35,18 +35,20 @@ Labels are the names a person knows ("Release notes"), at most 50 blockers and "
 | Sessions | the Codex session of each chat is forgotten | the Score transcript stays, marked as before the change |
 | Always | an outside Hermes session that a room continues ends; `endGrants`; the first turn in each chat gets a recap | the same |
 
-- **Rights never grow by a change.** Network off, sandbox `docker`, no grants, MCP ticks don't carry over; coming back, the old network and `local` choice are **not** restored. The answer lists what was reset.
-- Coming back to Score: name, role, workspace and instructions are those of the profile, unless they were changed on the Codex side after the change; then the newer text wins and the older one is kept as a revision. Say which in the answer.
+- **Rights never grow by a change.** Network off, sandbox `docker`, no grants, MCP ticks don't carry over; coming back, the old network and `local` choice are **not** restored. The answer lists what was reset (`EngineChanged.reset`, contract section 24).
+- Coming back to Score: name, role, workspace and instructions are those of the profile, unless they were changed on the Codex side after the change; then the newer value wins. **The older one isn't kept:** 0116 holds only the current text of each section. The answer names each field and the side it came from (`EngineChanged.taken`).
 - Instructions too long for Codex: refused with the numbers; nothing is cut.
 - Workspace: `checkRoot` for the new engine's rules; not allowed: refused with its sentence.
 - The recap is made as for imported rooms today (`domain/routing-dispatch.ts:157-167`): a flag on the chat, used once by the first turn that is admitted, and not used up by a turn that never started. It is text from the chat, with the chat's redaction.
 - An old run keeps its engine: Stop, decisions and answers go by `runs.runtime` (13 #3).
 
 **3. `http/agent-engine.ts`**: `GET /api/agents/:id/engine?to=codex` (preview), `PUT /api/agents/:id/engine`. Paired browser, idempotency key, the security password when the target can do more with the machine than before (to Codex, always). Task 15 registers it.
-Answers: 409 `engine_change_blocked` with the blockers, "This agent still has work that the new engine can't do."; 409 `agent_busy` "This agent is working. Try again when it is done."; 422 for a missing model; a Hermes agent: 422 "An agent that runs on Hermes can't be changed yet."
+Answers: `EngineChanged`; 409 `engine_change_blocked` with the blockers, "This agent still has work that the new engine can't do."; 409 `agent_busy` "This agent is working. Try again when it is done."; 422 for a missing model; a Hermes agent: 422 "An agent that runs on Hermes can't be changed yet."
+
+**4. A migration of this task's own**, with the next free number, given by the lead at the start: one small table with the point of the last change per chat. Proposed: `engine_changes(room_id, agent_id, after_message_id, from_engine, to_engine, changed_at)`, key (room, agent), a reference to `rooms` with an index for deletes, and no other column. The lead checks it against the schema of that day; its rehearsal is a used database before and after. `domain/room-delete.ts` (task 7's file) must delete its rows: report the line.
 
 ## Part B: edits
-None in a file of another task. If `engineOf` readers keep an answer for longer than a call, report it: a kept answer after a change is a bug to fix at its place (row 35 of `v2-runtime.md` asks to settle this now: rewind and compaction follow the **agent's** engine; after a change they would meet a session of the other engine). Here: rewind behind the change is refused, "This part of the chat was written on another engine.", with the point of the change stored per chat.
+None in a file of another task. If `engineOf` readers keep an answer for longer than a call, report it: a kept answer after a change is a bug to fix at its place (row 35 of `v2-runtime.md` asks to settle this now: rewind and compaction follow the **agent's** engine; after a change they would meet a session of the other engine). Here: rewind behind the change is refused, "This part of the chat was written on another engine.", with the point of the change from the table of part A, 4.
 
 ## Tests (`apps/server/test/engines/engine-change*.test.ts`)
 - **Property:** random teams, rooms, runs, triggers and workflows, then random changes back and forth with turns in between: always one engine per agent; every chat, room, job and message as before; the next turn goes to the new engine; Stop on an old run goes to the old one; no old grant matches.

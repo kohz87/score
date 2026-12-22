@@ -43,7 +43,7 @@ export interface SandboxStore {              // part B implements it
 1. An image and a `docker` program exist. `find` looks in `/usr/bin`, `/usr/local/bin`, `/bin`, never in `PATH`.
 2. `checkRoot(place.folder)` again, now, for every command; the real path is what is mounted. `folderProblem`.
 3. `docker create`. Answer: one container id. Anything else: `unavailable`.
-4. `store.made(…)`: the id is on record **before** the start.
+4. `store.made(…)`, with the request's `runId` and `agentId`: the id is on record **before** the start.
 5. `runIsOpen(runId)` and the signal: a run that ended in between removes the container and answers `stopped`.
 6. `docker start --attach --interactive`, input on stdin, then stdin is closed. Output is kept up to 1 MB per stream; the rest is read and thrown away, `cut: true`, so the program never blocks on a full pipe.
 7. At the time limit or Stop: `rm --force`. Always at the end: `rm --force`, then `gone` **only when Docker says it is removed or unknown to it**. Else the row stays open and the clean-up goes on trying: 1, 5, 30 s, then every minute.

@@ -9,7 +9,7 @@ export * from './agent-tabs.ts'
 export * from './briefs.ts'
 export * from './profiles.ts'
 
-export const CONTRACT_VERSION = 1
+export const CONTRACT_VERSION = 2
 export * from './watch.ts'
 export * from './workspace.ts'
 export * from './workspaces.ts'
@@ -46,4 +46,7 @@ export * from './triggers.ts'
 export * from './questions.ts'
 export * from './model-providers.ts'
 export * from './agent-profiles.ts'
+export * from './sandbox.ts'
+export * from './engine-change.ts'
+export * from './mcp-servers.ts'
 export * from './prices.ts'

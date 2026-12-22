@@ -1,4 +1,5 @@
 import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
+import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
 import { RoutineSummarySchema } from './routines.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
@@ -138,7 +139,7 @@ export type ApprovalChoice = z.infer<typeof ApprovalChoiceSchema>
 
 export const ApprovalSchema = z.object({
   id: z.string().min(1),
-  origin: z.enum(['score-run', 'gateway', 'kanban']),
+  origin: z.enum(['score-run', 'gateway', 'kanban', 'score-agent']),
   phase: z.enum([
     'guardian_evaluating',
     'escalated',
@@ -160,6 +161,7 @@ export const ApprovalSchema = z.object({
   cwd: z.string().nullable(),
   description: z.string(),
   choices: z.array(ApprovalChoiceSchema),
+  ...SCORE_AGENT_APPROVAL_FIELDS,
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime().nullable(),
   decision: z
@@ -438,7 +440,8 @@ export const MessageSchema = z.object({
   roomId: z.string().min(1),
   author: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('you') }),
-    z.object({ kind: z.literal('agent'), agentId: AgentIdSchema }),
+    /** `name`: only when the agent was removed, so an old message keeps it (`GET /api/agents` no longer lists it). */
+    z.object({ kind: z.literal('agent'), agentId: AgentIdSchema, name: z.string().optional() }),
   ]),
   to: z.array(AgentIdSchema),
   parts: z.array(MessagePartSchema),

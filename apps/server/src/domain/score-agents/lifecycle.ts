@@ -1,0 +1,56 @@
+import { AgentSummarySchema } from '@score/contract'
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import { HttpError } from '../../errors.ts'
+import type { Ingest } from '../../hub/ingest.ts'
+import { readAgent } from '../agents.ts'
+import { syncTeamRoomMembers } from '../team-room.ts'
+import { getScoreAgent, removeScoreAgent } from './store.ts'
+
+export const noSuchAgent = () => new HttpError(404, 'not_found', 'Couldn’t find that agent.')
+
+/** A turn that waits in a chat, or a run that hasn't ended. */
+const isBusy = (sqlite: DatabaseSync, agentId: string): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM message_runs WHERE agent_id = ? AND state IN ('pending','active')
+       UNION ALL
+       SELECT 1 FROM runs WHERE profile = ? AND status IN ('queued','running','waiting_for_approval') LIMIT 1`,
+    )
+    .get(agentId, agentId) !== undefined
+
+/**
+ * Takes a Score agent out of the team, in one write with the check that nothing of it is waiting or running. Its Direct chat,
+ * runs and transcript stay, and so does its id.
+ */
+export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: string): Promise<void> {
+  await ingest.submit({
+    source: `score-agent:${agentId}`,
+    identity: `removed:${agentId}:${randomUUID()}`,
+    apply({ sqlite, now }) {
+      if (!getScoreAgent(sqlite, agentId)) throw noSuchAgent()
+      if (isBusy(sqlite, agentId))
+        throw new HttpError(409, 'agent_busy', 'This agent is working. Stop it first.')
+      const previous = readAgent(sqlite, agentId)
+      removeScoreAgent(sqlite, agentId, now)
+      sqlite.prepare('DELETE FROM mcp_access WHERE agent_id = ?').run(agentId)
+      sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(agentId)
+      return [
+        ...(previous
+          ? [
+              {
+                type: 'agent.updated' as const,
+                data: AgentSummarySchema.parse({
+                  ...previous,
+                  served: false,
+                  status: 'offline',
+                  lifecycle: { state: 'removed', incarnationId: randomUUID(), operationId: null },
+                }),
+              },
+            ]
+          : []),
+        ...syncTeamRoomMembers(sqlite, now, [agentId]),
+      ]
+    },
+  })
+}

@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "api_error",
+    "message": "Service unavailable"
+  },
+  "request_id": "req-1"
+}

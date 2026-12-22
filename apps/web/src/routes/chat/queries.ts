@@ -1,6 +1,5 @@
 import {
   AgentsSnapshotSchema,
-  ApprovalsPageSchema,
   type Approval,
   MessagePageSchema,
   RoomsSnapshotSchema,
@@ -11,6 +10,7 @@ import {
 } from '@score/contract'
 import { apiFetch } from '../../data/api.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
+import { readApprovalsPage } from '../../data/unread-approvals.ts'
 
 const MessagesSnapshotSchema = MessagePageSchema
 
@@ -211,9 +211,7 @@ export function messagesQuery(roomId: string, before: string | null = null) {
 export const approvalsQuery = defineStreamQuery<Approval[]>({
   key: ['chat', 'approvals'],
   async fetch(signal) {
-    const { asOfSeq, items } = ApprovalsPageSchema.parse(
-      await apiFetch('approvals?status=all', { signal }),
-    )
+    const { asOfSeq, items } = readApprovalsPage(await apiFetch('approvals?status=all', { signal }))
     return { asOfSeq, data: items }
   },
   types: ['approval.requested', 'approval.updated'],

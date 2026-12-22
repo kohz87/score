@@ -14,6 +14,7 @@ import { subagentCases } from './schemas-cases-subagents.ts'
 import { chatModelCases } from './schemas-cases-chat-models.ts'
 import { repeatingCases } from './schemas-cases-repeating.ts'
 import { scoreAgentCases } from './schemas-cases-score-agents.ts'
+import { scoreToolCases } from './schemas-cases-score-tools.ts'
 
 export const cases = [
   ...agentCases,
@@ -32,4 +33,5 @@ export const cases = [
   ...themeCases,
   ...exchangeCases,
   ...scoreAgentCases,
+  ...scoreToolCases,
 ] as const
