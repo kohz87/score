@@ -22,6 +22,7 @@ import { getSystemStatus as defaultSystemStatus } from './system-status.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { BuildAppOptions } from './app-options.ts'
 import { routePort } from './app-route-port.ts'
+import { enginePort } from './engines/registry.ts'
 import { registerDataRoutes } from './app-routes-data.ts'
 import { registerCollaborationRoutes } from './app-routes-collaboration.ts'
 import { registerTaskHoldParking } from './app-task-parking.ts'
@@ -57,6 +58,7 @@ export function buildApp({
   webAssets,
   security,
   coding,
+  score,
   orchestrator,
   terminal,
 }: BuildAppOptions): FastifyInstance {
@@ -176,6 +178,7 @@ export function buildApp({
     knowledge,
     workspaces,
     ownsHome,
+    score,
     getSecurityPassword: () => securityPassword,
   })
   const collaboration = registerCollaborationRoutes({
@@ -230,7 +233,10 @@ export function buildApp({
     db,
     ingest,
     port,
+    // Without the directory of routePort, which answers from what Score last knew.
+    freshPort: enginePort({ port: hermes, db, coding }),
     coding,
+    score,
     clock,
     securityPassword,
     getSystemStatus,

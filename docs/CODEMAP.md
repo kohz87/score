@@ -939,7 +939,7 @@ likely to be the entry point for a change.
 - `apps/server/test/prices/` — price tests; every list is made up.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
-- `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Nothing calls the probe at start yet (RT.R2-12 does).
+- `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Nothing calls the probe before RT.R3-14.
 - `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
 - `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
 - `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
@@ -976,7 +976,7 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent; `direct-only-*` hold that a Score agent works in its Direct chat only (`score-stub.ts` stands in for its engine), `engine-lacks.test.ts` who may lead and take steps.
-- `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
+- `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `route-tree.ts` (every route of a server, from Fastify's printed tree), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
 - `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, and the gaps that are open (`open-gaps.test.ts`).
@@ -996,6 +996,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
 - `apps/server/src/start-server-options.ts` — startup options and the removed insecure-flag message.
+- `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), engine, price job.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app and route registration.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
@@ -1453,6 +1454,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/score-approval-closed.property.test.ts` — a Score agent's approval that ended takes no answer; its place and grant on the card.
 - `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
 - `apps/server/test/score/` — tests of Score's own tools: permissions, tool names and host keys.
+- `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
@@ -1695,7 +1697,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `playwright.config.ts` — main end-to-end configuration.
+- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts` and `score-agent.spec.ts` each have a server and home of their own.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.
 - `e2e/subagents.spec.ts` — subagent limits end to end: `/subagents`, Start a job, voters alone, agent settings, phone.
 - `e2e/customizer-editing.spec.ts` — customizer build, save, export, keyboard, discard, contrast and accessibility flows.

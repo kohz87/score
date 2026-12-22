@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
-import { guardedFetch, GuardedFetchError } from '../../net/guarded-fetch.ts'
+import { guardedFetch, GuardedFetchError, TOTAL_MS } from '../../net/guarded-fetch.ts'
 import { acceptPrices } from './accept.ts'
 import { parsePriceList } from './parse.ts'
 import { createPriceStore, type PriceListSource } from './store.ts'
@@ -13,8 +13,6 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const RETRY_MS = [HOUR, 6 * HOUR]
-/** The guard stops a silent server; this stops one that sends a byte now and then, which would block every later check. */
-const WHOLE_REPLY_MS = MINUTE
 
 export const UNREACHABLE = "The price list couldn't be reached."
 export const TOO_LARGE = 'The price list is too large.'
@@ -50,7 +48,14 @@ export function createPriceJob(options: {
   const { db, onError, clock = Date.now, random = Math.random, bundledFile = BUNDLED } = options
   const store = createPriceStore(db)
   const get = guardedFetch(
-    { origin: ORIGIN, maxBytes: 20 * 1024 * 1024, firstByteMs: 10_000, idleMs: 10_000 },
+    {
+      origin: ORIGIN,
+      maxBytes: 20 * 1024 * 1024,
+      firstByteMs: 10_000,
+      idleMs: 10_000,
+      // A server that sends a byte now and then would block every later check.
+      totalMs: TOTAL_MS.priceList,
+    },
     options.fetch,
   )
   // A random minute of the day (UTC), so that not every installation asks at once.
@@ -84,18 +89,13 @@ export function createPriceJob(options: {
   }
 
   async function download(abort: AbortController): Promise<string> {
-    const limit = setTimeout(() => abort.abort(new GuardedFetchError('timeout')), WHOLE_REPLY_MS)
-    try {
-      const response = await get(LIST_URL, {
-        headers: { 'User-Agent': 'Score' },
-        signal: abort.signal,
-      })
-      if (response.ok) return await response.text()
-      await response.body?.cancel()
-      throw new GuardedFetchError('network')
-    } finally {
-      clearTimeout(limit)
-    }
+    const response = await get(LIST_URL, {
+      headers: { 'User-Agent': 'Score' },
+      signal: abort.signal,
+    })
+    if (response.ok) return await response.text()
+    await response.body?.cancel()
+    throw new GuardedFetchError('network')
   }
 
   function judge(source: PriceListSource, text: string, at: string): PriceCheck {

@@ -9,7 +9,12 @@ import { expect, test } from 'vitest'
 
 const SCORE = fileURLToPath(new URL('../../src/runtimes/score/', import.meta.url))
 /** Files that may import the file system, each with its reason. */
-const ALLOWED: Record<string, string> = {}
+const ALLOWED: Record<string, string> = {
+  'sandbox/start-process.ts': 'finds the docker program and makes the empty folder of its client',
+  'sandbox/docker-probe.ts': 'its canary file outside the sandbox',
+  'sandbox/workspace-hooks.ts':
+    'looks whether the workspace has a hooks folder; opens nothing in it',
+}
 
 function opens(rel: string, text: string): string[] {
   const found: string[] = []

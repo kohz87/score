@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { HttpError } from '../errors.ts'
 
 // Score's own secrets at rest (PLAN 11.1d): a webhook trigger's signing secret must be kept in plaintext form to check
 // signatures, so it is sealed with AES-256-GCM under a local key file (`sealing.key`, owner-only, made once like
@@ -101,5 +102,36 @@ export function sealer(key: Buffer): Sealer {
         return null
       }
     },
+  }
+}
+
+/**
+ * The sealer of a home, opened when it is first needed and then kept. A key file that can't be read stops no start: nothing
+ * opens then (`unseal` answers null, as for a value of another machine), nothing can be sealed, and a repaired file counts at
+ * once. `problem` tries it now and says what is wrong.
+ */
+export function homeSealer(home: string): Sealer & { problem(): unknown } {
+  let opened: Sealer | null = null
+  const open = () => (opened ??= sealer(loadSealingKey(home)))
+  const problem = (): unknown => {
+    try {
+      open()
+      return null
+    } catch (error) {
+      return error
+    }
+  }
+  return {
+    problem,
+    seal(plaintext, context) {
+      if (problem() !== null)
+        throw new HttpError(
+          503,
+          'security_store_unavailable',
+          'Can’t read the file that protects saved secrets, so nothing was saved. Check `sealing.key` in Score’s folder.',
+        )
+      return open().seal(plaintext, context)
+    },
+    unseal: (sealed, context) => (problem() === null ? open().unseal(sealed, context) : null),
   }
 }

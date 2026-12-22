@@ -8,6 +8,8 @@ import type { HermesPort } from './hermes/index.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
+import type { PriceJob } from './domain/prices/job.ts'
+import type { ScoreEngine } from './engines/registry.ts'
 
 interface DualServer {
   server: Server
@@ -33,7 +35,9 @@ export class ServerLifecycle {
   orchestrator: Orchestrator | undefined
   outbox: ApprovalOutbox | undefined
   port: HermesPort | undefined
+  priceJob: PriceJob | undefined
   retention: NodeJS.Timeout | undefined
+  score: ScoreEngine | undefined
   spendSnapshots: NodeJS.Timeout | undefined
   stopping = false
   private closing: Promise<void> | undefined
@@ -63,6 +67,8 @@ export class ServerLifecycle {
     if (this.holdRecovery) this.track(this.holdRecovery.stop())
     clearInterval(this.spendSnapshots)
     clearInterval(this.deliverySweep)
+    // Joined too: a check that is running ends its request now and writes nothing more.
+    if (this.priceJob) this.track(this.priceJob.stop())
     try {
       await this.knowledge?.close()
       if (this.fakeVaultDir) rmSync(this.fakeVaultDir, { recursive: true, force: true })
@@ -72,6 +78,7 @@ export class ServerLifecycle {
     try {
       try {
         await this.orchestrator?.close()
+        await this.score?.close()
         await this.coding?.close()
         await this.outbox?.stop()
       } finally {

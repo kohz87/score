@@ -3274,7 +3274,7 @@ agent's profile) or to a recipe (a schedule Score runs). A schedule is a 5-field
 ## 23. Score agents and model providers (RT.R2; schemas in `packages/contract/src/model-providers.ts`, `agent-profiles.ts` and `prices.ts`; design docs/design/RT-runtime.md 5, 6, 9 and 12.2)
 
 A Score agent runs on Score's own runtime: its engine is `score`, and its models come from the person's own model providers. In
-RT.R2 it answers in Direct chats only. The routes below are added by the tasks of RT.R2; until then they answer `404`.
+RT.R2 it answers in Direct chats only.
 `/api/settings/providers/*` (§10) stays Hermes's.
 
 **Model providers and keys**

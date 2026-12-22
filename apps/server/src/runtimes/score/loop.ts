@@ -5,6 +5,7 @@ import {
   LIMITS,
   ModelError,
   TurnError,
+  type Clock,
   type Entry,
   type ModelEvent,
   type ModelProvider,
@@ -109,7 +110,7 @@ async function callUntilDone(
       return unsent
     }
     leftOutTurns = fitted.leftOutTurns
-    const reply = await readReply(provider, store, halt, {
+    const reply = await readReply(provider, { store, clock }, halt, {
       model: target.model,
       system,
       messages: fitted.messages,
@@ -157,10 +158,13 @@ async function callUntilDone(
   }
 }
 
-/** Reads one reply and hands it to the store piece by piece. It always lets go of the call before it answers. */
+/**
+ * Reads one reply and hands it to the store piece by piece. It always lets go of the call before it answers. The wait for
+ * each event is timed here: a server that only keeps the connection alive sends bytes, but no event.
+ */
 async function readReply(
   provider: ModelProvider,
-  store: TurnStore,
+  { store, clock }: { store: TurnStore; clock: Clock },
   halt: AbortSignal,
   request: Omit<ModelRequest, 'signal'>,
 ): Promise<Reply> {
@@ -177,7 +181,8 @@ async function readReply(
       try {
         signal.throwIfAborted()
         events ??= provider.stream({ ...request, signal })[Symbol.asyncIterator]()
-        result = await unlessAborted(signal, events.next())
+        const patience = begun ? LIMITS.silenceMs : LIMITS.firstEventMs
+        result = await inTime(clock, patience, call, unlessAborted(signal, events.next()))
         if (result.done) throw new ModelError('incomplete')
       } catch (error) {
         return { kind: 'error', error, begun, textShown: text !== '' }
@@ -222,6 +227,25 @@ function problemOf(finish: Finish, text: string): TurnErrorCode | null {
       return 'refused'
     case 'tool_calls':
       return 'protocol'
+  }
+}
+
+/** Aborts the call as `timeout` when the work takes longer. The time the store needs is not part of it. */
+async function inTime<T>(
+  clock: Clock,
+  ms: number,
+  call: AbortController,
+  work: Promise<T>,
+): Promise<T> {
+  const came = new AbortController()
+  clock.sleep(ms, came.signal).then(
+    () => call.abort(new ModelError('timeout')),
+    () => {},
+  )
+  try {
+    return await work
+  } finally {
+    came.abort()
   }
 }
 

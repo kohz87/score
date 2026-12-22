@@ -14,6 +14,11 @@ const baseURL = `http://127.0.0.1:${webPort}`
 const attemptsPort = String(Number(webPort) + 1)
 const attemptsURL = `http://127.0.0.1:${attemptsPort}`
 const attemptsSpec = /attempts\.spec\.ts$/
+// The spec of Score's own agents makes a provider and an agent, so it has a server of its own too: no count, list or
+// screenshot of another spec changes.
+const scoreAgentPort = String(Number(webPort) + 2)
+const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
+const scoreAgentSpec = /score-agent\.spec\.ts$/
 // E2E never touches the developer's real Score home (~/.score): each run gets a throwaway one. Everything a run creates
 // (server homes, logs, and the temp folders specs and servers make) lives under one folder in /tmp that globalTeardown
 // removes, so a run leaves nothing behind. The name is fixed per web port because Playwright evaluates this config in
@@ -21,6 +26,7 @@ const attemptsSpec = /attempts\.spec\.ts$/
 const runDir = process.env.SCORE_E2E_HOME ?? join(tmpdir(), `score-e2e-${webPort}`)
 const scoreHome = join(runDir, 'home')
 const attemptsHome = join(runDir, 'attempts-home')
+const scoreAgentHome = join(runDir, 'score-agent-home')
 const scratch = join(runDir, 'tmp')
 for (const dir of [runDir, scratch]) mkdirSync(dir, { recursive: true })
 
@@ -45,7 +51,7 @@ export default defineConfig({
     // `pnpm screenshots`) is excluded here.
     {
       name: 'chromium',
-      testIgnore: [attemptsSpec, /e2e\/readme\//],
+      testIgnore: [attemptsSpec, scoreAgentSpec, /e2e\/readme\//],
       use: { ...devices['Desktop Chrome'] },
     },
     ...(process.env.SCORE_E2E_DEV
@@ -55,6 +61,11 @@ export default defineConfig({
             name: 'attempts',
             testMatch: attemptsSpec,
             use: { ...devices['Desktop Chrome'], baseURL: attemptsURL },
+          },
+          {
+            name: 'score-agent',
+            testMatch: scoreAgentSpec,
+            use: { ...devices['Desktop Chrome'], baseURL: scoreAgentURL },
           },
         ]),
   ],
@@ -119,6 +130,23 @@ export default defineConfig({
             SCORE_PRINT_PAIR_LINK: '1',
           },
           url: attemptsURL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 300_000,
+        },
+        {
+          command: `rm -rf ${scoreAgentHome}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'score-agent.log')}`,
+          env: {
+            SCORE_HOME: scoreAgentHome,
+            TMPDIR: scratch,
+            SCORE_MODE: 'fake',
+            SCORE_CODING_FAKE_CLI: fakeCodingCli,
+            CODEX_HOME: join(runDir, 'score-agent-codex-home'),
+            SCORE_SERVE_WEB: '1',
+            SCORE_PORT: scoreAgentPort,
+            SCORE_WEB_ORIGIN: scoreAgentURL,
+            SCORE_PRINT_PAIR_LINK: '1',
+          },
+          url: scoreAgentURL,
           reuseExistingServer: !process.env.CI,
           timeout: 300_000,
         },

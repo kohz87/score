@@ -22,6 +22,7 @@ test('startup opens and migrates the configured database before building and lis
     // The composite port (Hermes plus coding agents), built once and shared with the executor (7.7b §2).
     port: expect.any(Object),
     coding: expect.any(Object),
+    score: expect.any(Object),
     knowledge: expect.any(Object),
     orchestrator: expect.any(Object),
     outbox: mocks.outbox,

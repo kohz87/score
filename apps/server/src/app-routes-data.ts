@@ -7,6 +7,7 @@ import type { EnginePort } from './engines/registry.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
+import type { ScoreParts } from './start-server-score.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 import { KnowledgeAgentApi } from './knowledge/agent-api.ts'
 import { ZipStaging } from './knowledge/staging.ts'
@@ -17,11 +18,13 @@ import { registerCurrencyRoutes } from './http/currency.ts'
 import { registerKnowledgeAgentRoutes } from './http/knowledge-agents.ts'
 import { registerKnowledgeRoutes } from './http/knowledge.ts'
 import { registerMcpAccessRoutes } from './http/mcp-access.ts'
+import { registerPriceRoutes } from './http/prices.ts'
 import { registerProfileRoutes } from './http/profiles.ts'
 import { registerReportRoutes } from './http/reports.ts'
 import { registerRoutineRoutes } from './http/routines.ts'
 import { registerRulesRoutes } from './http/rules.ts'
 import { registerRunsOnRoutes } from './http/agent-runs-on.ts'
+import { registerScoreAgentRoutes } from './http/score-agents.ts'
 import { registerSettingsRoutes } from './http/settings.ts'
 import { registerTaskRoutes } from './http/tasks.ts'
 import { registerThemeRoutes } from './http/themes.ts'
@@ -38,6 +41,7 @@ export interface DataRouteDeps {
   knowledge: KnowledgeVault | undefined
   workspaces: AgentWorkspaces
   ownsHome: boolean
+  score: ScoreParts | undefined
   getSecurityPassword: () => SecurityPassword | undefined
 }
 
@@ -52,6 +56,7 @@ export function registerDataRoutes({
   knowledge,
   workspaces,
   ownsHome,
+  score,
   getSecurityPassword,
 }: DataRouteDeps): void {
   registerTaskRoutes(app, port, ingest, db, clock)
@@ -65,6 +70,10 @@ export function registerDataRoutes({
       config,
       ...(clock ? { clock } : {}),
     })
+  if (score && db && ingest) {
+    registerScoreAgentRoutes(app, { db, ingest, port, clock })
+    registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
+  }
   registerAgentTabRoutes(app, port, ingest, db, clock)
   registerRunsOnRoutes(app, port, db, clock)
   registerWorkspaceRoutes(app, port, config, undefined, workspaces)
