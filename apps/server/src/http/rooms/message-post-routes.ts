@@ -12,6 +12,7 @@ import { reserveMessageRun } from '../../domain/message-runs.ts'
 import { resolveAlias } from '../../domain/model-aliases.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { PLAN_FIRST_ADDENDUM } from '../../domain/plan.ts'
+import { turnRefusal } from '../../domain/room-agents.ts'
 import { messageFromRow, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
 import { routeMessage, modelCommand } from '../../domain/routing.ts'
 import { editableMessage, markEdited } from '../../domain/versions.ts'
@@ -105,12 +106,19 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
           ? room.leadAgentId
           : route.routedTo[0]
         : undefined
+    // A turn that will be refused never takes the job from whoever has it (they couldn't ask for a review any more).
+    const recipients = planner ? [planner] : route.routedTo
+    const works = (agentId: string) =>
+      port.engines.offReason(agentId) === null &&
+      db.read((sqlite) => turnRefusal(sqlite, { agent_id: agentId, room_id: roomId, hop: 0 })) ===
+        null
+    const holder = recipients.some(works) ? route.routedTo.find(works) : undefined
     // What each addressed agent is told about the attachments (and, for documents, saving them into its workspace).
     const notes = new Map<string, string>()
     const notices: string[] = []
     const day = new Date(clock()).toISOString().slice(0, 10)
     if (attached.documents.length || attached.references.length)
-      for (const agentId of planner ? [planner] : route.routedTo) {
+      for (const agentId of recipients) {
         const made = await attachmentNote({
           agentId,
           documents: attached.documents,
@@ -158,22 +166,15 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
         const drafts = storeMessage(sqlite, message, now)
         message = messageFromRow(sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
         // In an exchanges room the agent the person addresses has the work (PLAN 11.1b).
-        if (room.routing === 'exchanges' && message.jobId && route.routedTo[0])
-          drafts.push(
-            ...updateJob(
-              sqlite,
-              message.jobId,
-              { holder: route.routedTo[0], state: 'working' },
-              now,
-            ),
-          )
+        if (room.routing === 'exchanges' && message.jobId && holder)
+          drafts.push(...updateJob(sqlite, message.jobId, { holder, state: 'working' }, now))
         if (original) drafts.push(...markEdited(sqlite, roomId, original, id, now))
         // Plan first admits only the planner; the others are named in its prompt and start from the plan.
         const team = route.routedTo.filter((agentId) => agentId !== planner)
         const teamNote = team.length
           ? `\n\nThe request was addressed to the team: ${route.routedTo.map((id) => `@${id}`).join(', ')}.`
           : ''
-        for (const agentId of planner ? [planner] : route.routedTo)
+        for (const agentId of recipients)
           reserveMessageRun(
             sqlite,
             {

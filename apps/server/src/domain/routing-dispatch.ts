@@ -10,11 +10,17 @@ import { enginePort, type EnginePort } from '../engines/registry.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { HttpError } from '../errors.ts'
-import { joinsRooms } from './room-agents.ts'
+import { joinsRooms, turnRefusal } from './room-agents.ts'
 import { requestSummary, shouldAutoSummarise } from './room-summaries.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from './room-rewinding.ts'
 import { continuationFor, markSummarySent } from './outside-sessions.ts'
-import { failMessageRun, MessageRunSchema, retryReply, roomRunInput } from './message-runs.ts'
+import {
+  failMessageRun,
+  MessageRunSchema,
+  retryReply,
+  roomRunInput,
+  type MessageRun,
+} from './message-runs.ts'
 import { isSuccessorSession, retireSession, sessionFor, usesRoomSession } from './job-sessions.ts'
 import { hashXtc, mintXtc, withXtc } from './exchanges/capability.ts'
 import { jobRunInput } from './exchanges/context.ts'
@@ -137,12 +143,16 @@ export class RoutingDispatcher {
           !rewindingRooms.has(row.room_id) &&
           !compactingSessions.has(compactingKey(row.room_id, row.agent_id)) &&
           // Its engine is full: the turn stays queued, untried, and the next pass asks again. Those behind it go on.
-          this.port.engines.hasPlace(row.agent_id),
+          // A turn that will be refused needs no place: it is refused now.
+          (this.port.engines.hasPlace(row.agent_id) || this.refusal(row) !== null),
       )
       if (!job) break
       attempted.add(job.turn_id)
       let sessionId: string | undefined
       try {
+        const refused = this.refusal(job)
+        if (refused !== null)
+          throw new HttpError(422, 'unsupported_agent', refused, { notice: refused })
         // Freeze the admission context once: a crash retry must match the adapter's intent payload.
         await this.ingest.submit({
           source: 'routing',
@@ -370,6 +380,10 @@ export class RoutingDispatcher {
       }
     }
     if (failure) throw failure
+  }
+
+  private refusal(turn: MessageRun): string | null {
+    return this.db.read((sqlite) => turnRefusal(sqlite, turn))
   }
 
   // Only the person's own message carries images; hand-offs between agents send none.

@@ -1,5 +1,6 @@
 import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { AgentSummary, ValidationIssue, ValidationResult } from '@score/contract'
+import { DIRECT_ONLY } from '../room-agents.ts'
 import {
   engineLacks,
   WORKER_RUNTIMES,
@@ -60,11 +61,7 @@ export function validateWorkflowAgents(
   const byId = new Map(team.map((agent) => [agent.id, agent]))
   for (const { id, kind, agentId } of definition.nodes)
     if (kind === 'agent' && agentId !== undefined && engineLacks(byId.get(agentId), 'worker'))
-      issue(
-        'coding_agent_unsupported',
-        id,
-        `${agentId} works in its Direct chat only for now, so it can’t take workflow steps.`,
-      )
+      issue('coding_agent_unsupported', id, DIRECT_ONLY([agentId], 'take workflow steps'))
   for (const node of codingNodesOf(definition, team)) {
     const label = LABELS[node.runtime] ?? node.runtime
     const agent = facts?.agent(node.agentId)

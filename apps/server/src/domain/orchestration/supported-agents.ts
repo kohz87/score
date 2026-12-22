@@ -1,4 +1,4 @@
-import { isCodingRuntime } from '../../engines/engine-of.ts'
+import { engineOfRuntime, isCodingRuntime } from '../../engines/engine-of.ts'
 import { ENGINE_CAPABILITIES, type AgentSummary, type WorkerReadiness } from '@score/contract'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
 import { HttpError } from '../../errors.ts'
@@ -43,16 +43,18 @@ export const forbiddenPermissionError = (agentIds: readonly string[]): HttpError
 export const WORKER_RUNTIMES: readonly string[] = ['claude-code', 'codex']
 
 /**
- * Whether the agent's engine can't do this yet (RT-runtime.md 2.5). Coding agents have rules and sentences of their own; an
- * agent without an engine on it is Hermes's, as everywhere on the wire.
+ * Whether the agent's engine can't do this yet (RT-runtime.md 2.5). Coding agents have rules and sentences of their own. A
+ * missing engine is read from the runtime; one this version doesn't run can do nothing. An agent that isn't on the team is
+ * the preflight's to refuse.
  */
 export const engineLacks = (
   agent: Pick<AgentSummary, 'runtime' | 'engine'> | undefined,
   what: 'lead' | 'worker',
-): boolean =>
-  agent?.engine != null &&
-  !isCodingRuntime(agent.runtime) &&
-  !ENGINE_CAPABILITIES[agent.engine][what]
+): boolean => {
+  if (agent === undefined || isCodingRuntime(agent.runtime)) return false
+  const engine = agent.engine ?? engineOfRuntime(agent.runtime)
+  return engine === null || !ENGINE_CAPABILITIES[engine][what]
+}
 
 /**
  * The orchestration guard (7.7b §1): the lead is never a coding agent, and its engine can lead; step agents may be Claude

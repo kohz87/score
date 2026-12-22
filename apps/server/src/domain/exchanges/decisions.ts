@@ -7,6 +7,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { allowMoreSubagents } from '../subagents.ts'
 import { failMessageRun, reserveMessageRun } from '../message-runs.ts'
+import { joinsRooms, NO_HANDOFFS } from '../room-agents.ts'
 import { storeMessage } from '../rooms.ts'
 import { roomMembers } from './actions.ts'
 import { z } from 'zod'
@@ -19,6 +20,7 @@ import {
   pauseOptions,
   updateExchange,
   updateJob,
+  type ExchangeRow,
 } from './store.ts'
 
 // The person's answer to a paused or stuck exchange (docs/briefs/11.1c-budgets.md). Only the options the exchange
@@ -27,6 +29,31 @@ import {
 export interface Decided {
   drafts: DomainEventDraft[]
   running: { agentId: string; runId: string }[]
+}
+
+/** The agent this choice gives a turn to, or null. */
+function takerOf(
+  sqlite: DatabaseSync,
+  exchange: ExchangeRow,
+  decision: ExchangeDecisionRequest,
+  lead: string | null,
+): string | null {
+  switch (decision.option) {
+    case 'stop':
+    case 'close':
+      return null
+    case 'reassign':
+      return decision.to
+    case 'lead_decides':
+    case 'answer_to_lead':
+      return lead
+    case 'send_back':
+      return exchange.from_agent_id
+    case 'ask_again':
+      return exchange.pause_reason === 'no_decision' ? exchange.to_agent_id : exchange.from_agent_id
+    default:
+      return heldTurn(sqlite, exchange.id)?.agentId ?? null
+  }
 }
 
 export function decideExchange(
@@ -39,9 +66,17 @@ export function decideExchange(
   if (!exchange) throw new HttpError(404, 'not_found', 'Couldn’t find that exchange.')
   // A closed or deleted job takes no decisions: reopen it (or undo the delete) first.
   assertJobOpen(sqlite, exchange.job_id)
+  const job = jobRow(sqlite, exchange.job_id)!
+  const lead = (
+    sqlite.prepare('SELECT lead_agent_id FROM rooms WHERE id = ?').get(job.room_id) as {
+      lead_agent_id: string | null
+    }
+  ).lead_agent_id
+  const taker = takerOf(sqlite, exchange, decision, lead)
+  if (taker !== null && !joinsRooms(sqlite, taker))
+    throw new HttpError(422, 'unsupported_agent', NO_HANDOFFS(taker))
   if (!pauseOptions(sqlite, exchange).includes(decision.option))
     throw new HttpError(409, 'conflict', 'That choice isn’t open for this exchange right now.')
-  const job = jobRow(sqlite, exchange.job_id)!
   // The person decided while the lead was still deciding: the lead's turn stops (it could no longer act anyway).
   const deciding = exchange.decider_turn_id
     ? z
@@ -57,11 +92,6 @@ export function decideExchange(
   const leadRunning = stopTurns(sqlite, deciding, now)
   if (exchange.decider_turn_id) updateExchange(sqlite, exchange.id, { decider_turn_id: null }, now)
   const done = (drafts: DomainEventDraft[]): Decided => ({ drafts, running: leadRunning })
-  const lead = (
-    sqlite.prepare('SELECT lead_agent_id FROM rooms WHERE id = ?').get(job.room_id) as {
-      lead_agent_id: string | null
-    }
-  ).lead_agent_id
   const turn = (agentId: string, input: string) =>
     reserveMessageRun(
       sqlite,

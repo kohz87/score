@@ -21,7 +21,7 @@ import {
   wfHarness,
   type Harness,
 } from '../workflows/wf-harness.ts'
-import { ONLY_DIRECT, scoreStub } from './score-stub.ts'
+import { scoreStub } from './score-stub.ts'
 
 // RT.R2-9: every way to give an agent work outside its Direct chat, tried with an agent of an engine without rooms.
 
@@ -59,6 +59,10 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
+  // Settling a turn clears its capability, so each one made is written down as it is stored.
+  h.db.sqlite.exec(`CREATE TEMP TABLE minted (agent_id TEXT);
+    CREATE TEMP TRIGGER minting AFTER UPDATE OF xtc_hash ON main.message_runs WHEN NEW.xtc_hash IS NOT NULL
+    BEGIN INSERT INTO minted VALUES (NEW.agent_id); END`)
   await reconcileAgents(h.ingest, await port.engines.listAgentDetails())
   const everyone = (await port.engines.listAgents()).map((one) => one.id)
   expect(everyone).toEqual(expect.arrayContaining(SCORE))
@@ -93,6 +97,8 @@ const DIRECT = (id: string) => `${id} works in its Direct chat only for now.`
 const STEP = (id: string) =>
   `${id} works in its Direct chat only for now, so it can’t take workflow steps.`
 
+const TASK = (id: string) => `${id} works in its Direct chat only for now, so it can’t take tasks.`
+
 type Way = (id: string, others: string[]) => Promise<void>
 const refuses =
   (
@@ -108,7 +114,7 @@ const refuses =
     expect(answer.json().error.code).toBe(code)
     expect(answer.body).toContain(words(id))
   }
-/** The message is taken; the engine refuses the turn, and the reply in the room says why. */
+/** The message is taken; the turn is refused before any engine is asked, and the reply in the room says why. */
 const says =
   (body: (id: string) => object): Way =>
   async (id) => {
@@ -116,15 +122,15 @@ const says =
     expect(answer.statusCode, answer.body).toBe(200)
     const reply = h.db.sqlite
       .prepare(
-        `SELECT m.parts, r.state, r.xtc_hash FROM message_runs r JOIN messages m ON m.id = r.message_id
+        `SELECT m.parts, r.state FROM message_runs r JOIN messages m ON m.id = r.message_id
          WHERE r.parent_message_id = ? AND r.agent_id = ?`,
       )
       .get(answer.json().message.id as string, id)
     expect(reply).toMatchObject({
-      parts: expect.stringContaining(ONLY_DIRECT) as string,
+      parts: expect.stringContaining(DIRECT(id)) as string,
       state: 'failed',
-      xtc_hash: null,
     })
+    expect(stub.refused).toEqual([])
   }
 
 const WAYS: Record<string, Way> = {
@@ -281,6 +287,20 @@ const WAYS: Record<string, Way> = {
     expect(fired.statusCode, fired.body).toBe(409)
     expect(fired.json().error.message).toContain('can’t start as it is')
   },
+  'a task': refuses(
+    'POST',
+    () => '/api/tasks',
+    (id) => ({ title: 'Write it', assignee: id }),
+    TASK,
+    'unsupported',
+  ),
+  'a task from a room': refuses(
+    'POST',
+    () => `/api/rooms/${plainRoom}/messages`,
+    (id) => ({ text: `/assign @${id} Write it` }),
+    TASK,
+    'unsupported',
+  ),
   'an @mention in a room it isn’t in': says((id) => ({ text: `@${id} have a look` })),
   'a message addressed to it in a room it isn’t in': says((id) => ({
     text: 'Have a look',
@@ -319,11 +339,58 @@ test('no way in gives a Score agent work outside its Direct chat', async () => {
     { numRuns: 40 },
   )
   expect(tried.size).toBe(Object.keys(WAYS).length)
-  expect(stub.refused.length).toBeGreaterThan(0)
+  expect(stub.refused).toEqual([])
   // In its own chat it works, and the turn is told nothing about acting.
   const sent = await call('POST', `/api/rooms/${direct['score-a']!}/messages`, { text: 'Hello' })
   expect(sent.statusCode, sent.body).toBe(200)
   expect(stub.started).toMatchObject([{ agentId: 'score-a', roomId: direct['score-a'] }])
+  // No Score turn ever had a capability; a Hermes agent's in the same room gets one, so the list would show it.
+  await call('POST', `/api/rooms/${plainRoom}/messages`, { text: '@builder have a look' })
+  const minted = h.db.sqlite.prepare('SELECT DISTINCT agent_id FROM minted').all()
+  expect(minted).toEqual([{ agent_id: 'builder' }])
+})
+
+test('a mention that will be refused never takes the job from its holder', async () => {
+  const holder = () =>
+    h.rows('SELECT holder_agent_id AS id FROM jobs WHERE room_id = ? AND is_default = 1', plainRoom)
+  const say = async (text: string, more: object = {}) => {
+    const answer = await call('POST', `/api/rooms/${plainRoom}/messages`, { text, ...more })
+    expect(answer.statusCode, answer.body).toBe(200)
+  }
+  await say('@score-a have a look')
+  expect(holder()).toEqual([{ id: null }])
+  await say('@builder build it')
+  expect(holder()).toEqual([{ id: 'builder' }])
+  await say('@score-a have a look')
+  await say('Have a look', { to: ['score-b', 'score-a'] })
+  // Plan first gives only the planner a turn, here the one that is refused.
+  await say('@score-a @reviewer plan it', { planFirst: true })
+  expect(holder()).toEqual([{ id: 'builder' }])
+  await say('@score-a @reviewer have a look')
+  expect(holder()).toEqual([{ id: 'reviewer' }])
+  // An agent whose program is turned off is refused too.
+  port.engines.offReason = (id) => (id === 'designer' ? 'It is turned off.' : null)
+  await say('@designer draw it')
+  expect(holder()).toEqual([{ id: 'reviewer' }])
+})
+
+test('nobody can be added to a Direct chat, whoever its agent is; one who is in it already may stay or go', async () => {
+  for (const [owner, id] of Object.entries(direct)) {
+    const url = `/api/rooms/${id}`
+    const other = owner === 'builder' ? 'reviewer' : 'builder'
+    const refused = await call('PATCH', url, { members: [owner, other] })
+    expect(refused.statusCode, refused.body).toBe(409)
+    expect(refused.json().error.message).toBe('Nobody can be added to a Direct chat.')
+    expect((await call('PATCH', url, { members: [owner], pinned: true })).json()).toMatchObject({
+      members: [owner],
+      pinned: true,
+    })
+    h.db.sqlite
+      .prepare('UPDATE rooms SET members = ? WHERE id = ?')
+      .run(JSON.stringify([owner, other]), id)
+    expect((await call('PATCH', url, { members: [owner, other] })).statusCode).toBe(200)
+    expect((await call('PATCH', url, { members: [owner] })).json().members).toEqual([owner])
+  }
 })
 
 test('the everyone room of a server with Score agents holds the others', () => {

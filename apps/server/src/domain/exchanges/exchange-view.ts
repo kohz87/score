@@ -7,16 +7,19 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { joinsRooms } from '../room-agents.ts'
 import { exchangeRow } from './row-reads.ts'
 import type { ExchangeRow } from './row-schemas.ts'
 
 /** What the person can do about a paused exchange (docs/briefs/11.1c-budgets.md). */
 export function pauseOptions(sqlite: DatabaseSync, row: ExchangeRow): ExchangeOption[] {
-  const lead = (
+  const leads = (
     sqlite
       .prepare('SELECT r.lead_agent_id FROM rooms r JOIN jobs j ON j.room_id = r.id WHERE j.id = ?')
       .get(row.job_id) as { lead_agent_id: string | null } | undefined
   )?.lead_agent_id
+  // A lead that can only answer the person can neither decide nor take an answer over.
+  const lead = leads && joinsRooms(sqlite, leads) ? leads : null
   const leadMayDecide =
     lead &&
     lead !== row.from_agent_id &&

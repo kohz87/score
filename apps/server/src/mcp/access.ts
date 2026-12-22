@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
+import { isRemovedProfile } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 
 const HOUR = 60 * 60 * 1000
@@ -56,6 +57,8 @@ export class McpAccessStore {
 
   /** True while the agent exists in the incarnation the row was made for and is ready. */
   private current(agentId: string, stored: string | null): boolean {
+    // First: renaming such an agent left it a lifecycle row that still says ready.
+    if (this.db.read((sqlite) => isRemovedProfile(sqlite, agentId))) return false
     const life = this.db.read((sqlite) => lifecycleOf(sqlite, agentId))
     if (!life) {
       // Coding agents have no lifecycle row: a removed one has no access.

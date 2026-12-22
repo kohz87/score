@@ -31,7 +31,7 @@ export const createMethods = {
   async create(
     this: OrchestratorRuntime,
     body: OrchestrationCreate,
-    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime' | 'engine'>[],
   ): Promise<OrchestrationCreated> {
     // 3.13.1: without a launch limit, one is sized for coding helpers, voters and advisor (each consult is a launch).
     if (body.codingSteps === undefined && (body.helpers || body.advisorAgentId !== undefined)) {

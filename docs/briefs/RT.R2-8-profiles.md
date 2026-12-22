@@ -23,7 +23,8 @@ export function removeScoreAgent(sqlite, id, now): void              // sets rem
 **2. `domain/score-agents/detail.ts`**: `scoreAgentDetails(sqlite, providerLabel): AgentDetail[]`, what the engine's `agents()` answers (task 12 hands it over). `runtime` and `engine` are `score`; `served` true; `model.via` the provider's label, "Provider removed" when
 it is gone; `model.fallback` the first fallback's name; `personality` the first lines of Persona with source `profile`; no tools, skills or memory; `worksIn` null; the style from `agent_styles`. Status and activity as `domain/agent-status.ts` derives them from runs.
 
-**3. `domain/score-agents/lifecycle.ts`**: `removeAgent(...)`, in one `ingest.submit`: `removed_at` set, its lifecycle and projection set as removing a coding agent does today, `syncTeamRoomMembers(sqlite, now, [id])`. Its Direct chat, runs and transcript stay.
+**3. `domain/score-agents/lifecycle.ts`**: `removeAgent(...)`, in one `ingest.submit`: `removed_at` set, its lifecycle and projection set as removing a coding agent does today, `syncTeamRoomMembers(sqlite, now, [id])`,
+and its `mcp_access` row deleted, as `runtimes/coding/store.ts` does (a Hermes agent that takes the id later must not find its token). Its Direct chat, runs and transcript stay.
 
 **4. `http/score-agents.ts`**: `registerScoreAgentRoutes(app, { db, ingest, port, clock, onRemoved })`
 
