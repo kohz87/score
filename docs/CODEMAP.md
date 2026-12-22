@@ -919,7 +919,13 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
-- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode).
+- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `recovery.ts`.
+- `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices), `cost.ts` (one call), `job.ts` (the daily check).
+- `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
+- `apps/server/test/prices/` — price tests; every list is made up.
+- `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
+- `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
 - `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Nothing calls the probe at start yet (RT.R2-12 does).
 - `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
 - `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
