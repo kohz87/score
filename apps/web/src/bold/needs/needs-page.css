@@ -2,20 +2,12 @@
    styles. */
 [data-ui='bold'] .bold-needs-page.page {
   max-width: 860px;
-  gap: 14px;
-  padding-top: 0;
+  gap: var(--s6);
 }
 
-[data-ui='bold'] .bold-needs-page h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
+/* The sentence belongs to the title, not to the first section. */
 [data-ui='bold'] .bold-needs-lede {
-  margin: -10px 0 6px;
-  font-size: 14px;
+  margin: calc(-1 * var(--s5)) 0 0;
   color: var(--muted);
 }
 
@@ -28,9 +20,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-  font-size: 13px;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+  font-size: 15px;
 }
 
 [data-ui='bold'] .bold-needs-run {
@@ -38,11 +30,11 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-  padding: 14px 16px;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+  padding: var(--card-y) var(--card-x);
   border: 1px solid var(--line);
-  border-radius: calc(20px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--panel);
 }
 

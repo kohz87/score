@@ -86,8 +86,7 @@
 }
 
 /* Visually hidden text still reaches assistive technology (live announcements and labelled controls). */
-[data-ui='bold'] .bold-sr-only,
-[data-ui='bold'] .sr-only {
+[data-ui='bold'] :is(.bold-sr-only, .sr-only, .sr, .bold-search-sr, .bold-wfp-sr) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -115,28 +114,27 @@
 [data-ui='bold'] .btn {
   border: 0;
   border-radius: 999px;
-  min-height: 44px;
-  padding: 0 calc(18px * var(--bold-d, 1));
-  font-weight: 700;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  font-weight: 600;
   font-size: 0.93em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   background: var(--field);
   color: var(--ink);
+  text-decoration: none;
   white-space: nowrap;
 }
 
 [data-ui='bold'] .btn.sm {
-  min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
   font-size: 0.87em;
 }
 
 [data-ui='bold'] .icon-btn {
-  width: 44px;
-  height: 44px;
+  width: var(--btn-h);
+  height: var(--btn-h);
   border-radius: 999px;
   border: 0;
   background: var(--field);

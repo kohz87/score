@@ -1,19 +1,12 @@
 .bold-settings-page .usage {
   display: flex;
   flex-direction: column;
-  gap: calc(16px * var(--bold-d, 1));
+  gap: var(--gap-page);
   min-width: 0;
 }
 
 .bold-settings-page .usage-head {
-  gap: calc(10px * var(--bold-d, 1));
-}
-
-.bold-settings-page .usage-head h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  gap: var(--s3);
 }
 
 .bold-settings-page .usage-head > a.btn {
@@ -24,13 +17,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 .bold-settings-page .usage-custom label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -38,7 +31,7 @@
 
 .bold-settings-page .usage-custom input {
   height: 40px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
@@ -70,13 +63,13 @@
 .bold-settings-page .usage-agent-cell {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .bold-settings-page .usage-body {
   display: flex;
   flex-direction: column;
-  gap: calc(16px * var(--bold-d, 1));
+  gap: var(--s4);
   transition: opacity 0.15s;
 }
 
@@ -85,7 +78,7 @@
 }
 
 .bold-settings-page .usage-stats {
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .usage-stat {
@@ -95,7 +88,7 @@
 .bold-settings-page .usage-stat b {
   font-family: var(--font-d);
   font-size: 42px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -106,7 +99,7 @@
 }
 
 .bold-settings-page .usage-figure-head {
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   align-items: baseline;
 }
 
@@ -132,8 +125,8 @@
 }
 
 .bold-settings-page .usage-error {
-  padding: calc(14px * var(--bold-d, 1)) calc(18px * var(--bold-d, 1));
-  border-radius: calc(18px * var(--bold-r, 1));
+  padding: var(--s4) var(--s5);
+  border-radius: var(--r-in);
   background: var(--panel);
 }
 
@@ -155,7 +148,7 @@
 .bold-settings-page .usage-jobs-chart {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   min-width: 0;
 }
 
@@ -178,9 +171,9 @@
 }
 
 .bold-settings-page .usage-jobs-value {
-  margin-bottom: calc(4px * var(--bold-d, 1));
+  margin-bottom: var(--s1);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
@@ -202,7 +195,7 @@
 .bold-settings-page .usage-jobs-labels {
   display: flex;
   gap: 2px;
-  padding: 0 calc(4px * var(--bold-d, 1));
+  padding: 0 var(--s1);
   color: var(--muted);
   font-size: 12px;
   text-align: center;
@@ -223,7 +216,7 @@
 
 .bold-settings-page .usage-table th,
 .bold-settings-page .usage-table td {
-  padding: calc(6px * var(--bold-d, 1));
+  padding: var(--s2);
   border-top: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
@@ -240,7 +233,7 @@
 }
 
 .bold-settings-page .usage-table caption {
-  padding-bottom: calc(6px * var(--bold-d, 1));
+  padding-bottom: var(--s2);
   color: var(--muted);
   text-align: left;
 }
@@ -261,14 +254,14 @@
 .bold-settings-page .usage-spend {
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
-  padding-top: calc(6px * var(--bold-d, 1));
+  gap: var(--s4);
+  padding-top: var(--s2);
 }
 
 .bold-settings-page .usage-spend-row {
   display: flex;
   align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
   min-width: 0;
 }
 
@@ -277,7 +270,7 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -289,7 +282,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .usage-spend-bar {

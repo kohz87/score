@@ -144,6 +144,15 @@
   }
 }
 
+/* The waiting cards while the panel lies over the chat (BoldRoom.tsx NeedsCover). */
+[data-ui='bold'] .bold-panel-needs {
+  flex: none;
+  max-height: 60%;
+  overflow-y: auto;
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line2);
+}
+
 /* The panel's own ground, edge to edge, and one scrolling body under the tabs. */
 [data-ui='bold'] .roomgrid.bold-chats .side {
   background: var(--deep);
@@ -162,7 +171,8 @@
 }
 
 /* Full screen keeps a readable measure, in the middle, like the shell's own pages. */
-[data-ui='bold'] .bold-panel-full .bold-panel-body > .sidebody > * {
+[data-ui='bold'] .bold-panel-full .bold-panel-body > .sidebody > *,
+[data-ui='bold'] .bold-panel-full .bold-panel-needs > * {
   width: 100%;
   max-width: 860px;
   margin-inline: auto;
@@ -345,7 +355,8 @@
     padding: 0 var(--s3);
   }
 
-  [data-ui='bold'] .bold-panel-body > .sidebody {
+  [data-ui='bold'] .bold-panel-body > .sidebody,
+  [data-ui='bold'] .bold-panel-needs {
     padding: var(--s4);
   }
 }

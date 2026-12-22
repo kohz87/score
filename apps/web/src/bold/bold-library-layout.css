@@ -8,14 +8,14 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 /* Wide panel (the owner's is about 1500px): the four panels form a right-hand rail beside the editor; the editor
    takes the rest of the width and its text keeps a readable line length. */
 [data-ui='bold'] .bold-library[data-width='wide'] .kn-note {
   grid-template-columns: minmax(0, 1fr) 280px;
-  gap: calc(16px * var(--bold-d, 1));
+  gap: var(--s4);
   align-items: start;
 }
 [data-ui='bold'] .bold-library[data-width='wide'] .kn-side {

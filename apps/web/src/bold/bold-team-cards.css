@@ -1,11 +1,11 @@
 /* Team cards */
 [data-ui='bold'] .agentcard {
   background: var(--panel);
-  border-radius: calc(26px * var(--bold-r, 1));
-  padding: calc(20px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   text-align: left;
   border: 0;
   color: var(--ink);
@@ -17,14 +17,14 @@
 }
 
 [data-ui='bold'] .bold-team-grid .agentcard {
-  min-height: 248px;
+  min-height: 220px;
   min-width: 0;
 }
 
 [data-ui='bold'] .bold-agentcard-top {
   display: flex;
   align-items: flex-start;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   min-height: 52px;
 }
 
@@ -43,8 +43,8 @@
 
 [data-ui='bold'] .bold-agentcard-name a {
   font-family: var(--font-d);
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 600;
   line-height: 1.15;
   color: inherit;
   text-decoration: none;
@@ -64,9 +64,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   margin-top: auto;
-  padding-top: calc(8px * var(--bold-d, 1));
+  padding-top: var(--s2);
 }
 
 [data-ui='bold'] .bold-glimpse {
@@ -81,8 +81,8 @@
   background: var(--code-bg);
   display: flex;
   flex-direction: column;
-  gap: calc(5px * var(--bold-d, 1));
-  padding: calc(9px * var(--bold-d, 1));
+  gap: var(--s2);
+  padding: var(--s2);
   flex: none;
   overflow: hidden;
 }
@@ -96,7 +96,7 @@
 [data-ui='bold'] .thumb img {
   width: calc(100% + 18px);
   height: calc(100% + 18px);
-  margin: -9px;
+  margin: calc(-1 * var(--s2));
   object-fit: cover;
 }
 
@@ -113,20 +113,20 @@
 }
 
 [data-ui='bold'] .bold-team-status {
-  padding: calc(22px * var(--bold-d, 1)) calc(24px * var(--bold-d, 1));
+  padding: var(--s5) var(--s5);
 }
 
 [data-ui='bold'] .bold-team-status h2 {
-  font-size: 22px;
+  font-size: 18px;
 }
 
 /* SA.1: the Agents page's setup offer. Values come from mockups/24-subagents-agent-settings.dc.html's light card. */
 [data-ui='bold'] .bold-subagent-setup {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
-  padding: calc(18px * var(--bold-d, 1)) calc(22px * var(--bold-d, 1));
-  border-radius: calc(24px * var(--bold-r, 1));
+  gap: var(--s3);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
   background: var(--hi-bg);
   color: var(--hi-ink);
 }
@@ -134,7 +134,7 @@
 [data-ui='bold'] .bold-subagent-setup h2 {
   font-family: var(--font-b);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-subagent-setup-copy {
@@ -161,7 +161,7 @@
 [data-ui='bold'] .bold-subagent-setup-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-subagent-setup .btn.primary {

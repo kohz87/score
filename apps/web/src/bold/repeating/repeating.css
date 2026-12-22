@@ -2,15 +2,15 @@
 [data-ui='bold'] .bold-rs-col {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--s4);
   min-width: 0;
 }
 [data-ui='bold'] .bold-rs {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px;
-  border-radius: 24px;
+  gap: var(--s3);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
   background: var(--panel);
   font-size: 0.93em;
   min-width: 0;
@@ -26,22 +26,22 @@
 [data-ui='bold'] .bold-rs-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
 }
 [data-ui='bold'] .bold-rs-head h2 {
   flex: 1;
 }
 [data-ui='bold'] .bold-rs-state {
-  padding: 3px 10px;
+  padding: 3px var(--s3);
   border-radius: 999px;
   background: var(--field);
   font-size: 0.8em;
-  font-weight: 700;
+  font-weight: 600;
 }
 [data-ui='bold'] .bold-rs-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s2);
 }
 [data-ui='bold'] .bold-rs-actions .btn {
   min-height: 36px;
@@ -49,20 +49,20 @@
 [data-ui='bold'] .bold-rs-note {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 16px;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   background: var(--field);
 }
 [data-ui='bold'] .bold-rs-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
 }
 [data-ui='bold'] .bold-rs-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
   font-weight: 600;
 }
 [data-ui='bold'] .bold-rs-runs {
@@ -71,7 +71,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
 }
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-rs-actions .btn,
@@ -84,7 +84,7 @@
 [data-ui='bold'] .bold-rn {
   display: none;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
   min-width: 0;
 }
 [data-ui='bold'] .bold-rn ul {
@@ -93,14 +93,14 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
 }
 [data-ui='bold'] .bold-rn-item {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 12px 14px;
-  border-radius: 18px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   background: var(--panel);
   color: var(--ink);
   text-decoration: none;
@@ -123,7 +123,7 @@
   background: var(--hi-bg);
   color: var(--hi-ink);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* The Designer: the list at 220px, the editor, and its step settings (340px; 300px at 1280px and below). The Repeats
@@ -132,7 +132,7 @@
 [data-ui='bold'] .bold-rt-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--s4);
   align-items: start;
 }
 @media (min-width: 901px) {

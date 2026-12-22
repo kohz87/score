@@ -1,18 +1,7 @@
-/* 3.18.0: the Screens page. Colours, radii and spacing follow the approved mock-up
-   (docs/design/bold/mockups/15-screens*.dc.html) and the shell's tokens. */
-[data-ui='bold'] .bold-sc {
-  max-width: 1392px;
-  gap: calc(18px * var(--bold-d, 1));
-}
-
 [data-ui='bold'] .bold-sc-head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-[data-ui='bold'] .bold-sc-head h1 {
-  margin: 0;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-sc-head p,
@@ -22,8 +11,8 @@
 }
 
 [data-ui='bold'] .bold-sc-none-yet {
-  padding: calc(24px * var(--bold-d, 1));
-  border-radius: calc(24px * var(--bold-r, 1));
+  padding: var(--s5);
+  border-radius: var(--r-card);
   background: var(--panel);
   text-align: center;
   margin: 0;
@@ -32,16 +21,16 @@
 [data-ui='bold'] .bold-sc-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--sc-min, 300px), 1fr));
-  gap: 16px;
+  gap: var(--gap-card);
 }
 
 [data-ui='bold'] .bold-sc-card {
   background: var(--panel);
-  border-radius: calc(26px * var(--bold-r, 1));
-  padding: 14px;
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
   min-width: 0;
 }
 
@@ -49,7 +38,7 @@
   position: relative;
   display: block;
   aspect-ratio: 16 / 10;
-  border-radius: 16px;
+  border-radius: var(--r-in);
   overflow: hidden;
   background: #1c2633;
 }
@@ -110,10 +99,10 @@
 }
 
 [data-ui='bold'] .bold-sc-page {
-  padding: 8px;
+  padding: var(--s2);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-sc-page span {
@@ -136,7 +125,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: var(--s5);
   text-align: center;
   font-size: 14px;
   line-height: 1.4;
@@ -156,13 +145,13 @@
   top: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
   border-radius: 999px;
   background: var(--hi-bg);
   color: var(--hi-ink);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-sc-badge[data-tone='control'] {
@@ -197,7 +186,7 @@
 [data-ui='bold'] .bold-sc-who {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-sc-text {
@@ -208,7 +197,7 @@
 }
 
 [data-ui='bold'] .bold-sc-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-sc-doing {
@@ -221,7 +210,7 @@
 
 [data-ui='bold'] .bold-sc-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
   flex-wrap: wrap;
 }
 
@@ -230,7 +219,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   text-decoration: none;
   font-size: 14px;
@@ -239,7 +228,7 @@
 [data-ui='bold'] .bold-sc-open {
   background: var(--hi-bg);
   color: var(--hi-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-sc-take {
@@ -252,15 +241,15 @@
 [data-ui='bold'] .bold-sc-rows {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-sc-row {
   display: flex;
-  gap: 12px;
+  gap: var(--s3);
   align-items: center;
-  padding: 10px;
-  border-radius: 22px;
+  padding: var(--s3);
+  border-radius: var(--r-card);
   background: var(--panel);
   color: var(--ink);
   text-decoration: none;
@@ -270,7 +259,7 @@
 [data-ui='bold'] .bold-sc-row .bold-sc-mini {
   flex: none;
   width: 128px;
-  border-radius: 12px;
+  border-radius: var(--r-in);
 }
 
 [data-ui='bold'] .bold-sc-row .bold-sc-doing {
@@ -283,13 +272,13 @@
 }
 
 [data-ui='bold'] .bold-sc-row .bold-sc-hidden {
-  font-size: 10px;
-  padding: 6px;
+  font-size: 12px;
+  padding: var(--s2);
 }
 
 [data-ui='bold'] .bold-sc-row .bold-sc-none {
-  font-size: 11px;
-  padding: 6px;
+  font-size: 12px;
+  padding: var(--s2);
 }
 
 [data-ui='bold'] .bold-sc-row .bold-sc-code {
@@ -306,7 +295,7 @@
 
 [data-ui='bold'] .bold-sc-state {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--muted);
 }
 

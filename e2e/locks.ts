@@ -48,8 +48,16 @@ export async function withLock<T>(name: LockName, work: () => Promise<T>): Promi
 /** For a whole spec file that only reads the team: each test runs while no spec is adding an agent. */
 export function holdLockPerTest(name: LockName): void {
   let release: (() => void) | undefined
-  test.beforeEach(async () => {
+  // Waiting for the lock is not the test's own time: without this, one test that hung with the lock held made the next
+  // ones run out before they began, and a wait cut short that way could still take the lock and never give it back.
+  // `acquireLock` ends its own wait after two minutes.
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(async ({}, info) => {
+    const own = info.timeout
+    const from = Date.now()
+    info.setTimeout(own + 130_000)
     release = await acquireLock(name)
+    info.setTimeout(own + Date.now() - from)
   })
   test.afterEach(() => {
     release?.()

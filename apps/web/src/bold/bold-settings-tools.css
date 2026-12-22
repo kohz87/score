@@ -7,9 +7,9 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   min-height: 48px;
-  padding-block: calc(6px * var(--bold-d, 1));
+  padding-block: var(--s2);
   border-top: 1px solid var(--line);
 }
 
@@ -26,15 +26,15 @@
 .bold-settings-page .bold-tool-agents {
   display: inline-flex;
   align-items: center;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
 }
 
 .bold-settings-page .bold-tool-add {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: calc(8px * var(--bold-d, 1));
-  padding-top: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
+  padding-top: var(--s2);
 }
 
 .bold-settings-page .bold-tool-add label {
@@ -65,40 +65,19 @@
   cursor: default;
 }
 
-.bold-settings-page .chip {
-  border: 0;
-  border-radius: 999px;
-  min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
-  font-size: 0.87em;
-  font-weight: 700;
-  background: var(--field);
-  color: var(--ink2);
-  display: inline-flex;
-  align-items: center;
-  gap: calc(7px * var(--bold-d, 1));
-}
-
 .bold-settings-page textarea.field {
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
+  padding: var(--s3) var(--s4);
   resize: vertical;
   min-height: 90px;
 }
 
-/* Rail pages: the title sits at the same height as the other pages'. */
-.bold-settings-page.bold-connectors.page {
-  padding-top: 0;
-}
-
-.bold-connectors h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
 .bold-connectors-lede {
-  margin: 4px 0 20px;
-  font-size: 14px;
+  /* The sentence belongs to the title. */
+  margin: calc(-1 * var(--s4)) 0 var(--s2);
   color: var(--muted);
+}
+
+/* A chip on a card needs a ground of its own. */
+.bold-settings-page .card .chip:not(.on) {
+  background: var(--field);
 }

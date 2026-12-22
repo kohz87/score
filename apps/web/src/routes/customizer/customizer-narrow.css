@@ -1,8 +1,5 @@
 /* Narrow windows: one pane at a time */
 @media (width < 900px) {
-  .cz-title {
-    font-size: 30px;
-  }
   .cz-sep {
     display: none;
   }
@@ -11,9 +8,6 @@
   }
   .cz-body {
     display: block;
-  }
-  .cz-controls {
-    max-width: none;
   }
   .cz[data-pane='edit'] .cz-preview,
   .cz[data-pane='preview'] .cz-controls {
@@ -33,5 +27,12 @@
   }
   .cz-modal {
     padding: var(--space-4);
+  }
+}
+
+/* Under the preview (no room beside it), the controls are as wide as the preview. */
+@media (width < 1100px) {
+  .cz-controls {
+    max-width: none;
   }
 }

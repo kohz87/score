@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
   flex-wrap: wrap;
 }
 
@@ -15,15 +15,15 @@
 .bold-settings-page .bold-security-pill-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   flex-wrap: wrap;
 }
 
 .bold-settings-page .bold-security-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4);
   border-radius: 999px;
   /* Theme colours (owner, 3.14.3): the theme's ink on its panel, "ok" on the ring and the lock mark (green text on a green
      tint read 4.2:1 in the light look). */
@@ -41,24 +41,24 @@
 .bold-settings-page .bold-security-first {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--s4);
   max-width: 620px;
   background: var(--panel);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 28px;
-  padding: 36px 40px;
+  border-radius: var(--r-card);
+  padding: var(--s6) var(--s7);
 }
 
 .bold-settings-page .bold-security-first {
-  padding: 32px 36px;
-  gap: 14px;
+  padding: var(--s6) var(--s6);
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-security-lock h2,
 .bold-settings-page .bold-security-first h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 18px;
   line-height: 1.2;
 }
 
@@ -100,33 +100,32 @@
 .bold-settings-page .bold-security-first form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-security-lock label,
 .bold-settings-page .bold-security-first label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   font-size: 14px;
   font-weight: 600;
 }
 
 .bold-settings-page .bold-security-lock-row {
   display: flex;
-  gap: 10px;
+  gap: var(--s3);
   flex-wrap: wrap;
 }
 
 .bold-settings-page .bold-security-lock input,
 .bold-settings-page .bold-security-first input {
-  flex: 1 1 260px;
-  min-height: 48px;
-  border-radius: 16px;
+  min-height: 44px;
+  border-radius: var(--r-in);
   border: 1px solid var(--line);
   background: var(--field);
   color: var(--ink);
-  padding: 0 16px;
+  padding: 0 var(--s4);
   font: 500 16px var(--font-b, 'Hanken Grotesk', system-ui, sans-serif);
 }
 
@@ -134,7 +133,7 @@
 .bold-settings-page .bold-security-first button {
   align-self: flex-start;
   min-height: 48px;
-  padding: 0 26px;
+  padding: 0 var(--s5);
   border-radius: 999px;
   border: 0;
   background: var(--hi-bg);
@@ -159,18 +158,18 @@
 /* The unlocked section: two columns, stacked on a phone. */
 .bold-settings-page .bold-security-open {
   display: grid;
-  margin-top: 16px;
+  margin-top: var(--s4);
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-security-card {
   background: var(--panel);
-  border-radius: 24px;
-  padding: 20px 22px;
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
   min-width: 0;
 }
 
@@ -180,7 +179,7 @@
 
 .bold-settings-page .bold-security-card h3 {
   margin: 0;
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .bold-settings-page .bold-security-card p {
@@ -192,14 +191,14 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--s3);
   flex-wrap: wrap;
 }
 
 .bold-settings-page .bold-security-card-title {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .bold-settings-page .bold-security-rows {
@@ -208,17 +207,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-security-device,
 .bold-settings-page .bold-security-passkey {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--s3);
   align-items: center;
-  padding: 12px 14px;
-  border-radius: 18px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   background: var(--bg);
 }
 
@@ -232,7 +231,7 @@
 
 .bold-settings-page .bold-security-device-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-security-tag {
@@ -250,7 +249,7 @@
 
 .bold-settings-page .bold-security-actions {
   display: flex;
-  gap: 10px;
+  gap: var(--s3);
   flex-wrap: wrap;
   align-items: center;
 }
@@ -267,7 +266,7 @@
 
 .bold-settings-page .bold-security-btn {
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   border: 1px solid var(--line);
   background: transparent;
@@ -278,7 +277,7 @@
 
 .bold-settings-page .bold-security-btn.lg {
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 var(--s5);
   font-size: 14px;
 }
 
@@ -286,7 +285,7 @@
   border-color: transparent;
   background: var(--hi-bg);
   color: var(--hi-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .bold-settings-page .bold-security-btn:disabled {
@@ -309,14 +308,14 @@
   margin: 0;
   padding: 0;
   display: flex;
-  gap: 14px;
+  gap: var(--s4);
   flex-wrap: wrap;
   font-size: 14px;
 }
 
 .bold-settings-page .bold-security-link {
   display: flex;
-  gap: 14px;
+  gap: var(--s4);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -324,7 +323,7 @@
 .bold-settings-page .bold-security-link-text {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   min-width: 0;
   flex: 1 1 160px;
 }
@@ -341,7 +340,7 @@
 .bold-settings-page .bold-security-change {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--s3);
   align-items: end;
 }
 
@@ -349,7 +348,7 @@
 .bold-settings-page .bold-security-passkey-add label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   font-size: 13px;
   font-weight: 600;
 }
@@ -357,11 +356,11 @@
 .bold-settings-page .bold-security-change input,
 .bold-settings-page .bold-security-passkey-add input {
   min-height: 44px;
-  border-radius: 14px;
+  border-radius: var(--r-in);
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--ink);
-  padding: 0 12px;
+  padding: 0 var(--s3);
 }
 
 .bold-settings-page .bold-security-change .bold-security-btn {
@@ -370,7 +369,7 @@
 
 .bold-settings-page .bold-security-passkey-add {
   display: flex;
-  gap: 10px;
+  gap: var(--s3);
   flex-wrap: wrap;
   align-items: flex-end;
 }
@@ -381,16 +380,16 @@
 
 .bold-settings-page .bold-security-https summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
   min-height: 28px;
 }
 
 .bold-settings-page .bold-security-https {
-  padding: 16px 22px;
+  padding: var(--s4) var(--s5);
 }
 
 .bold-settings-page .bold-security-https p {
-  margin-top: 10px;
+  margin-top: var(--s3);
 }
 
 @media (max-width: 860px) {
@@ -406,8 +405,8 @@
 @media (max-width: 640px) {
   .bold-settings-page .bold-security-lock,
   .bold-settings-page .bold-security-first {
-    padding: 22px 20px;
-    border-radius: 24px;
+    padding: var(--card-y) var(--card-x);
+    border-radius: var(--r-card);
   }
 
   .bold-settings-page .bold-security-lock button,
@@ -434,8 +433,8 @@
   }
 
   .bold-settings-page .bold-security-card {
-    border-radius: 22px;
-    padding: 16px;
+    border-radius: var(--r-card);
+    padding: var(--card-y) var(--card-x);
   }
 }
 
@@ -443,4 +442,8 @@
   .bold-settings-page .bold-security-passkey .bold-security-btn {
     min-height: 44px;
   }
+}
+
+.bold-settings-page .bold-security-lock input {
+  flex: 1 1 260px;
 }

@@ -53,9 +53,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/SubagentSetupCard.tsx` — the Agents page's subagent setup card: GET, Apply, Not now and errors.
 - `apps/web/src/bold/SubagentSetupCard.test.tsx` — subagent setup card responses, Apply filtering, dismissal and errors.
 - `apps/web/src/bold/bold-team.css` — Team and one-agent style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-team-page.css` — page frame, grids, cards, buttons, fields and compact controls.
 - `apps/web/src/bold/bold-team-cards.css` — Team agent-card grid, identity, actions, screen previews and subagent setup.
-- `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Personality/Asks cards and classic editor recolours (header, menu and sections: `agent-page/agent-page.css`).
+- `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Personality/Asks cards and classic editor recolours (header: `agent-page/agent-head.css`; menu and sections: `agent-page/agent-page.css`).
 - `apps/web/src/bold/bold-team-responsive.css` — narrow and portrait-tablet layouts for Team pages and cards.
 - `apps/web/src/bold/bold-team-status.css` — where-it-works badges, removal panel and setup/removal status cards.
 - `apps/web/src/bold/bold-workbench.css` — Workbench style entry; imports the area stylesheets in cascade order.
@@ -96,7 +95,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/AssignedTile.tsx` — Assigned: a read-only line of the agent's repeating jobs, recipe steps and open tasks, with Open in Tasks and Start a repeating job.
 - `apps/web/src/bold/agent-page/use-agent-files.ts` — whether the Files panel is open, from the `?path=` link.
 - `apps/web/src/bold/agent-page/CodingSections.tsx` — a coding agent's sections: Personality, Model, Safety, Tools, Work.
-- `apps/web/src/bold/agent-page/agent-page.css` — header, section menu (sticky; chips on a phone), sections, tiles and Model rows.
+- `apps/web/src/bold/agent-page/agent-page.css` — section menu (sticky; chips on a phone), sections, tiles and Model rows.
+- `apps/web/src/bold/agent-page/agent-head.css` — the page's header, its edit form and ⋯ menu, and its order on a phone.
 - `apps/web/src/bold/bold-team-agent-sections.test.tsx` — the section menu, Model rows, summaries that open cards, Remove, the coding page and the phone chips.
 - `apps/web/src/bold/bold-team-agent-tiles.test.tsx` — the tidied page's Tools lines, Safety tiles, Recent runs summary, Personality row and the phone toggles.
 - `apps/web/src/bold/agent-more/` — per-agent detail cards for settings, access, routines and removal, with feature-split tests.
@@ -270,6 +270,9 @@ likely to be the entry point for a change.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
 - `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 640px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
+- `e2e/v2-panel-decisions.spec.ts` — a waiting card is never under the panel, the chat list is out of reach behind it, and 44px for a finger on every decision button.
+- `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
+- `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
 - `e2e/chat-picker.ts` — opening another chat through the head’s picker.
 - `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
 - `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
@@ -349,6 +352,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldRoom.tsx` — team-room page composition, address state and chat/panel coordination.
 - `apps/web/src/bold/BoldRoomChatColumn.tsx` — direct or team chat column and its viewer sheet.
 - `apps/web/src/bold/BoldRoomSidePanel.tsx` — the side panel: its Results, Activity, Info and Graph tabs and the Elsewhere view, beside the chat or as a sheet; what Results and Activity read.
+- `apps/web/src/bold/BoldRoomSidePanel.test.tsx` — which form of the panel reads the messages, and how often.
 - `apps/web/src/bold/bold-room-types.ts` — what the side panel shows: one of its tabs, or Elsewhere.
 - `apps/web/src/bold/BoldScreen.tsx` — agent screen page data, replay state and composition.
 - `apps/web/src/bold/BoldScreenApproval.tsx` — screen approval bar and needs-you ask panel.
@@ -361,6 +365,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width.
+- `apps/web/src/bold/bold-page.css` — what every page is made of: its column, title, grids, cards, chips, fields, switches, dialogs. Loaded first (`main.tsx`), so a page's own sheet only writes what differs.
+- `apps/web/src/bold/bold-page.test.ts` — the shared parts are written once; page titles and password boxes keep their size.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
@@ -575,6 +581,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — conversation rendering, seeking, history and follow behaviour.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.
 - `apps/web/src/bold/room/room-message-pages.tsx` — message page state keys and latest, earlier and seek collectors.
+- `apps/web/src/bold/room/use-message-pages.ts` — `useMessagePages`: a chat's loaded pages as one list, for the stream and the side panel; `use-message-pages.test.ts` its property.
 - `apps/web/src/bold/room/use-room-job-lifecycle.ts` — remote deletion, close, reopen, stop, rename/delete cache and undo handling.
 - `apps/web/src/bold/room/use-room-live-cards.ts` — the three newest live run-card ids.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — room message stream rendering and follow behaviour.
@@ -590,6 +597,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/needs-chip.test.ts` — static check: the jump chip is hidden only by the rule that matches the job line’s link.
 - `apps/web/src/bold/room/message-model.ts` — message text, author name, retryable replies, and `isCardPointer` (a reply that only points at drawn cards).
 - `apps/web/src/bold/room/use-needs-jump.ts` — `useNeedsJump`: the nearest needs-you card out of view, for the chip and the job line.
+- `apps/web/src/bold/room/needs-waits.test.tsx` — the ways to a waiting card out of view: the job line's link, the chip, and the panel over the chat; its room and boxes are in `needs-inline-helpers.tsx`.
 - `apps/web/src/bold/room/NeedsFocusTracker.tsx` — document focus tracking for cards outside the React tree.
 - `apps/web/src/bold/room/RunSafetyRequests.tsx` — routes recipe jobs to their orchestration or workflow request cards.
 - `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows; `workflowNeeds`, the one filter of what a workflow run still asks.

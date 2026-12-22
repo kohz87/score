@@ -7,6 +7,7 @@ import { agentsQuery } from '../routes/chat/queries.ts'
 import type { BoldSheetState } from './bold-ui.ts'
 import { BoldRoomChatColumn } from './BoldRoomChatColumn.tsx'
 import { BoldRoomSidePanel } from './BoldRoomSidePanel.tsx'
+import { NeedsCover } from './room/needs-slots.tsx'
 import { PanelResizer } from './chats/PanelResizer.tsx'
 import type { PanelTab } from './chats/PanelTabs.tsx'
 import { PANEL_MIN, type PanelMode } from './chats/panel-model.ts'
@@ -48,6 +49,8 @@ export function BoldRoom() {
     sheetOpen,
     setSheetOpen,
   )
+
+  const [cover, setCover] = useState<HTMLElement | null>(null)
 
   const directId = params.get('with')
   const directAgent = directId ? agents.find((item) => item.id === directId) : undefined
@@ -231,6 +234,7 @@ export function BoldRoom() {
           ready={chatLists.ready}
           selected={selectedChat}
           hidden={panel.full}
+          covered={sheet && sheetOpen}
         />
       )}
       {deletedNotice && (
@@ -238,24 +242,28 @@ export function BoldRoom() {
           {deletedNotice}
         </p>
       )}
-      <BoldRoomChatColumn
-        directMode={directMode}
-        directAgent={directAgent}
-        agents={agents}
-        agentsPending={agentsState.status === 'pending'}
-        phone={phone}
-        sheet={sheet}
-        covered={sheet && sheetOpen}
-        hidden={panel.full}
-        head={head}
-        viewerOpen={viewerOpen}
-        currentJob={currentJob}
-        onChatInfo={showInfo}
-        onOpenElsewhere={openElsewhere}
-        onOpenThread={openThread}
-        onShowGraph={showGraph}
-        onCloseViewer={() => setSheetOpen(false)}
-      />
+      {/* Over the chat or full screen, the panel holds the waiting cards. An open viewer lies over both and counts the
+          cards in the conversation: they stay there for it. */}
+      <NeedsCover element={((sheet && sheetOpen) || panel.full) && !viewerOpen ? cover : null}>
+        <BoldRoomChatColumn
+          directMode={directMode}
+          directAgent={directAgent}
+          agents={agents}
+          agentsPending={agentsState.status === 'pending'}
+          phone={phone}
+          sheet={sheet}
+          covered={sheet && sheetOpen}
+          hidden={panel.full}
+          head={head}
+          viewerOpen={viewerOpen}
+          currentJob={currentJob}
+          onChatInfo={showInfo}
+          onOpenElsewhere={openElsewhere}
+          onOpenThread={openThread}
+          onShowGraph={showGraph}
+          onCloseViewer={() => setSheetOpen(false)}
+        />
+      </NeedsCover>
 
       {!sheet && !panel.hidden && (
         <PanelResizer
@@ -281,6 +289,7 @@ export function BoldRoom() {
         width={sheet || panel.full ? null : panel.width}
         sideRef={sideRef}
         phoneCloseRef={phoneCloseRef}
+        needsRef={setCover}
         shownMode={shownMode}
         elsewhereAgent={elsewhereAgent}
         label={label}

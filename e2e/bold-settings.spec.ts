@@ -196,10 +196,10 @@ test.describe('bold Settings', () => {
         '+never: rm -rf /tmp/*',
       )
       const saveRules = rulesRegion.getByRole('button', { name: 'Save for the whole team' })
-      await expectMinHeight(saveRules, viewport.width <= 640 ? 44 : 36)
+      await expectMinHeight(saveRules, viewport.width <= 640 ? 44 : 40)
       await expectMinHeight(
         rulesRegion.getByRole('button', { name: 'Discard' }),
-        viewport.width <= 640 ? 44 : 36,
+        viewport.width <= 640 ? 44 : 40,
       )
       await saveRules.click()
       await expect(rulesRegion.getByText('Saved for the whole team.')).toBeVisible()
@@ -333,10 +333,10 @@ test.describe('bold Settings', () => {
       await expect(pending.getByLabel('Changes preview')).toContainText('+agent.max_turns: 61')
       const apply = pending.getByRole('button', { name: 'Apply' })
       await expect(apply).toBeEnabled()
-      await expectMinHeight(apply, viewport.width <= 640 ? 44 : 36)
+      await expectMinHeight(apply, viewport.width <= 640 ? 44 : 40)
       await expectMinHeight(
         pending.getByRole('button', { name: 'Discard agent.max_turns' }),
-        viewport.width <= 640 ? 44 : 36,
+        viewport.width <= 640 ? 44 : 40,
       )
       await expectNoOverflow(page, 'Advanced')
 
@@ -376,11 +376,11 @@ test.describe('bold Settings', () => {
       await expect(pause).toHaveAttribute('data-protected', 'flex')
       const pauseButton = pause.getByRole('button', { name: 'Pause everyone' })
       await expect(pauseButton).toBeVisible()
-      await expectMinHeight(pauseButton, viewport.width <= 640 ? 44 : 36)
+      await expectMinHeight(pauseButton, viewport.width <= 640 ? 44 : 40)
       await pauseButton.click()
       const resumeButton = pause.getByRole('button', { name: 'Resume everyone' })
       await expect(resumeButton).toBeVisible()
-      await expectMinHeight(resumeButton, viewport.width <= 640 ? 44 : 36)
+      await expectMinHeight(resumeButton, viewport.width <= 640 ? 44 : 40)
       await resumeButton.click()
       await expect(pause.getByRole('button', { name: 'Pause everyone' })).toBeVisible()
       await page.reload()

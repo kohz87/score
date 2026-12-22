@@ -27,3 +27,15 @@ export function jumpTarget(view: { top: number; bottom: number }, cards: JumpCar
   }
   return nearest ? { count, direction: nearest.direction, key: nearest.card.key } : null
 }
+
+/**
+ * Whether a way to `own` (one job's cards) leads to everything that is out of view: no other card is. The jump chip may
+ * be hidden only then.
+ */
+export function coversAll(
+  view: { top: number; bottom: number },
+  all: JumpCard[],
+  own: JumpCard[],
+): boolean {
+  return (jumpTarget(view, all)?.count ?? 0) <= (jumpTarget(view, own)?.count ?? 0)
+}

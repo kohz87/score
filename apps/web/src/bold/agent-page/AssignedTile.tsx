@@ -2,7 +2,12 @@ import type { AgentDetail } from '@score/contract'
 import { Link } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { useAgentAssigned } from '../assigned/assigned-queries.ts'
-import { assignedCounts, assignedNames, assignedTasks } from '../assigned/assigned-model.ts'
+import {
+  assignedCounts,
+  assignedNames,
+  assignedTasks,
+  assignedWords,
+} from '../assigned/assigned-model.ts'
 import { allTasksQuery } from '../room/task-queries.ts'
 
 /**
@@ -17,20 +22,20 @@ export function AssignedTile({ agent }: { agent: AgentDetail }) {
   const tasks = assignedTasks(tasksState.data?.tasks ?? [], agent.id)
   const counts = assigned.data ? assignedCounts(assigned.data, tasks) : null
   const names = assigned.data ? assignedNames(assigned.data) : []
-  const heading = counts
-    ? `Assigned · ${counts.repeating} repeating, ${counts.tasks} tasks`
-    : 'Assigned'
   return (
     <section
       className="bold-agent-summary bold-agent-tile bold-assigned-tile"
       aria-labelledby="agent-assigned-title"
     >
-      <h3 id="agent-assigned-title">{heading}</h3>
+      <h3 id="agent-assigned-title">Assigned</h3>
       {pending && <p className="small muted">Loading what’s assigned…</p>}
       {failed && <p className="small muted">Couldn’t load what’s assigned.</p>}
       {!pending && !failed && counts && (
         <>
-          <p className="small">{names.length ? names.join(' · ') : 'Nothing assigned.'}</p>
+          <div className="bold-agent-summary-text">
+            {assignedWords(counts)}
+            {names.length > 0 && <p>{names.join(' · ')}</p>}
+          </div>
           <p className="bold-assigned-links">
             <Link className="link" to={`/b/tasks/repeating?agent=${encodeURIComponent(agent.id)}`}>
               Open in Tasks

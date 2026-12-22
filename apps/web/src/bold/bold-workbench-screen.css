@@ -2,20 +2,20 @@
 [data-ui='bold'] .bold-bench-screen {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-bench-screen-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
+  gap: var(--s2) var(--s3);
 }
 
 [data-ui='bold'] .bold-bench-screen-who {
   display: inline-flex;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   min-width: 0;
 }
 
@@ -31,7 +31,7 @@
 [data-ui='bold'] .bold-bench-screen-frame {
   min-height: 340px;
   height: min(54vh, 440px);
-  border-radius: calc(20px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   overflow: hidden;
   background: var(--code-bg);
   display: flex;

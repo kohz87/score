@@ -43,7 +43,7 @@ for (const viewport of sizes) {
       ).toEqual({ choice: 'session' })
     })
 
-    test(`the stream shows no second Allow, and no pointer above the card,, at ${label}`, async ({
+    test(`the stream shows no second Allow, and no pointer above the card, at ${label}`, async ({
       page,
     }) => {
       await openBoldRoom(page, { jobs: roomJobs(), exchanges: [] })

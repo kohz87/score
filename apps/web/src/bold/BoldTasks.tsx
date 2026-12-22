@@ -108,10 +108,10 @@ export function BoldTasksPage() {
         aside={
           needsCount > 0 ? (
             <span className="bold-tb-pill" data-protected="inline-flex">
-              {needsCount} need you
+              {needsCount} {needsCount === 1 ? 'task needs' : 'tasks need'} you
             </span>
           ) : (
-            <span className="bold-tb-quiet">Nothing needs you</span>
+            <span className="bold-tb-quiet">No task needs you</span>
           )
         }
       >

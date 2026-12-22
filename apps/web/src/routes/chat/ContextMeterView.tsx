@@ -185,11 +185,7 @@ export function MeterView({
       >
         {variant === 'bar' ? (
           <>
-            Context{' '}
-            <span className="bold-context-track" aria-hidden="true">
-              <span style={{ width: `${Math.round((fraction ?? 0) * 100)}%` }} />
-            </span>
-            <span>{fraction !== null ? `${Math.round(fraction * 100)}%` : '–'}</span>
+            Context <span>{fraction !== null ? `${Math.round(fraction * 100)}%` : '–'}</span>
           </>
         ) : (
           <RingFace fraction={fraction} used={used} />

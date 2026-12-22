@@ -1,5 +1,5 @@
 import type { AgentSummary, Message } from '@score/contract'
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { activityRows, type ActivityRow } from './step-activity.ts'
 
@@ -16,6 +16,24 @@ const STATUS_WORD: Record<ActivityRow['status'], string> = {
   error: 'Failed',
 }
 
+/** One step. Its props are plain values, so a streamed word redraws only the steps it changed. */
+const Step = memo(function Step({
+  agent,
+  verb,
+  target,
+  status,
+}: Omit<ActivityRow, 'key' | 'agentId'> & { agent: AgentSummary | undefined }) {
+  return (
+    <li className={`bold-activity-row is-${status}`}>
+      {agent && <AgentGlyph agent={agent} size="xs" />}
+      <span className="bold-activity-verb">{verb}</span>
+      <span className="bold-activity-target">{target}</span>
+      <span className="bold-activity-mark" aria-hidden="true" />
+      <span className="bold-sr-only">{STATUS_WORD[status]}</span>
+    </li>
+  )
+})
+
 /** Activity: every tool step of the chat so far, one line each, with the agent that took it. */
 export function ActivityTab({ messages, agents, older }: ActivityTabProps) {
   const rows = useMemo(() => activityRows(messages), [messages])
@@ -27,18 +45,9 @@ export function ActivityTab({ messages, agents, older }: ActivityTabProps) {
           <p className="bold-activity-empty">No steps yet.</p>
         ) : (
           <ol className="bold-activity-list">
-            {rows.map((row) => {
-              const agent = agents.find((candidate) => candidate.id === row.agentId)
-              return (
-                <li key={row.key} className={`bold-activity-row is-${row.status}`}>
-                  {agent && <AgentGlyph agent={agent} size="xs" />}
-                  <span className="bold-activity-verb">{row.verb}</span>
-                  <span className="bold-activity-target">{row.target}</span>
-                  <span className="bold-activity-mark" aria-hidden="true" />
-                  <span className="bold-sr-only">{STATUS_WORD[row.status]}</span>
-                </li>
-              )
-            })}
+            {rows.map(({ key, agentId, ...step }) => (
+              <Step key={key} {...step} agent={agents.find((agent) => agent.id === agentId)} />
+            ))}
           </ol>
         )}
         {older && (

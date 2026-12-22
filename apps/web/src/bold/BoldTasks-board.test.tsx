@@ -47,7 +47,7 @@ test('five columns with counts, cards with key, room, badge, progress and agent'
   expect(screen.getByRole('button', { name: 'T5 Task t5' }).textContent).toContain('No room')
   const needs = screen.getByRole('button', { name: 'T4 Task t4' })
   expect(needs.hasAttribute('data-protected')).toBe(true)
-  expect(screen.getByText('1 need you').hasAttribute('data-protected')).toBe(true)
+  expect(screen.getByText('1 task needs you').hasAttribute('data-protected')).toBe(true)
 })
 
 test('filters by agent, and shows the room filter only across two rooms', async () => {

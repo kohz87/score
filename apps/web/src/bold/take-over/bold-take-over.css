@@ -7,7 +7,7 @@
   border: 1px solid #3a3e4a;
   border-radius: 999px;
   min-height: 40px;
-  padding: 0 18px;
+  padding: 0 var(--s5);
   font-weight: 600;
 }
 
@@ -20,10 +20,10 @@
 [data-ui='bold'] .bold-to-confirm {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--s4);
   max-width: 640px;
-  padding: 24px 26px;
-  border-radius: 24px;
+  padding: var(--s5) var(--s5);
+  border-radius: var(--r-card);
   background: #eceef2;
   color: #12131a;
 }
@@ -32,15 +32,15 @@
   margin: 0;
   font-family: var(--font-heading);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-to-confirm ul {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--s5);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   line-height: 1.45;
   font-size: 14px;
   color: #2a2d36;
@@ -54,7 +54,7 @@
 [data-ui='bold'] .bold-to-confirm input {
   min-height: 46px;
   min-width: 0;
-  padding: 0 16px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   border: 1px solid #b8bcc6;
   background: #ffffff;
@@ -78,17 +78,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--s2) var(--s4);
 }
 
 [data-ui='bold'] .bold-to-primary {
   min-height: 46px;
-  padding: 0 22px;
+  padding: 0 var(--s5);
   border-radius: 999px;
   border: 0;
   background: #12131a;
   color: #eceef2;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
   cursor: pointer;
 }
@@ -119,13 +119,13 @@
 [data-ui='bold'] .bold-to-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
   border-radius: 999px;
   background: #d93a3a;
   color: #ffffff;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-to-dot {
@@ -157,24 +157,24 @@
   align-items: center;
   margin-left: auto;
   min-height: 44px;
-  padding: 0 22px;
+  padding: 0 var(--s5);
   border-radius: 999px;
   border: 0;
   background: #eceef2;
   color: #12131a;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
   cursor: pointer;
 }
 
 [data-ui='bold'] .bold-to-frame {
-  border-radius: 20px;
-  padding: 6px;
+  border-radius: var(--r-card);
+  padding: var(--s2);
   background: #d93a3a;
 }
 
 [data-ui='bold'] .bold-to-screen {
-  border-radius: 15px;
+  border-radius: var(--r-in);
   overflow: hidden;
   cursor: text;
   touch-action: none;
@@ -203,7 +203,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   font-size: 14px;
   color: #c9cdd6;
 }
@@ -219,7 +219,7 @@
 
 [data-ui='bold'] .bold-to-tool {
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   border: 1px solid #3a3e4a;
   background: transparent;
@@ -246,15 +246,15 @@
   display: flex;
   flex-direction: column;
   min-width: 140px;
-  padding: 6px;
-  border-radius: 16px;
+  padding: var(--s2);
+  border-radius: var(--r-in);
   background: #22252e;
   border: 1px solid #3a3e4a;
 }
 
 [data-ui='bold'] .bold-to-menu-list button {
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--s3);
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -272,7 +272,7 @@
 [data-ui='bold'] .bold-to-type {
   flex-basis: 100%;
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-to-type label {
@@ -285,7 +285,7 @@
   flex: 1;
   min-width: 0;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   border: 1px solid #3a3e4a;
   background: #12131a;
@@ -308,8 +308,8 @@
 [data-ui='bold'] .bold-to-status {
   display: block;
   margin: 0;
-  padding: 12px 16px;
-  border-radius: 18px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   background: #1f3a2e;
   color: #4fd1a5;
   font-weight: 600;
@@ -324,9 +324,9 @@
 [data-ui='bold'] .bold-screen-human {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 28px;
-  border-radius: 20px;
+  gap: var(--s2);
+  padding: var(--s6);
+  border-radius: var(--r-card);
   background: #22252e;
   color: #eceef2;
 }
@@ -334,7 +334,7 @@
 [data-ui='bold'] .bold-screen-human h3 {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-screen-human p {
@@ -361,6 +361,6 @@
     margin-left: 0;
   }
   [data-ui='bold'] .bold-to-confirm {
-    padding: 20px;
+    padding: var(--s5);
   }
 }

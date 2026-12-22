@@ -55,6 +55,7 @@ export function ChatList({
   ready,
   selected,
   hidden = false,
+  covered = false,
 }: {
   lists: ChatLists
   ready: boolean
@@ -62,6 +63,8 @@ export function ChatList({
   selected: string | null
   /** Full screen keeps the list mounted but out of sight. */
   hidden?: boolean
+  /** The panel lies over it, so nothing in it takes focus. */
+  covered?: boolean
 }) {
   const [search, setSearch] = useState('')
   // The search box is one press away (the magnifier beside New room), so it does not push the list down.
@@ -79,7 +82,7 @@ export function ChatList({
   const isOn = (entry: ChatEntry) => selected === `${entry.kind}:${entry.id}`
 
   return (
-    <aside className="bold-chat-list" aria-label="Chats" hidden={hidden}>
+    <aside className="bold-chat-list" aria-label="Chats" hidden={hidden} inert={covered}>
       {searching && (
         <input
           type="search"

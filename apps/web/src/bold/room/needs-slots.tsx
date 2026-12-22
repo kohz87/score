@@ -41,6 +41,22 @@ export function withoutSlot(
 
 const SlotsContext = createContext<Slots | null>(null)
 
+/**
+ * While the side panel lies over the conversation (or fills the screen), the panel's own place for the waiting cards (null otherwise): a
+ * decision never lies under the panel. The panel is outside the conversation, so it is handed in from above both.
+ */
+const CoverContext = createContext<HTMLElement | null>(null)
+
+export function NeedsCover({
+  element,
+  children,
+}: {
+  element: HTMLElement | null
+  children: ReactNode
+}) {
+  return <CoverContext value={element}>{children}</CoverContext>
+}
+
 export function useNeedsSlotsOuter(): Slots | null {
   return useContext(SlotsContext)
 }
@@ -102,9 +118,11 @@ export function useNeedsTarget(anchor: PinAnchor | undefined): {
   target: HTMLElement | null
 } {
   const slots = useContext(SlotsContext)
+  const cover = useContext(CoverContext)
   if (!slots) return { inSlots: false, target: null }
   const { elements } = slots
   const target =
+    cover ??
     (anchor?.message ? elements.get(slotIds.message(anchor.message)) : undefined) ??
     (anchor?.job ? elements.get(slotIds.topic(anchor.job)) : undefined) ??
     elements.get(slotIds.end) ??

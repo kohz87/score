@@ -104,7 +104,10 @@ for (const size of sizes) {
       await goTo(page, 'Tasks')
       await expect(page).toHaveURL(/\/b\/tasks$/)
       await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible()
-      await expect(page.getByText('1 need you')).toHaveAttribute('data-protected', 'inline-flex')
+      await expect(page.getByText('1 task needs you')).toHaveAttribute(
+        'data-protected',
+        'inline-flex',
+      )
       if (phone) {
         await expect(page.getByRole('region', { name: 'Needs you' })).toContainText('Task T-40')
         await page.getByRole('tab', { name: /^Planned/ }).click()

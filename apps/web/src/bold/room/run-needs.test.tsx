@@ -147,7 +147,7 @@ const READS: Record<string, [count: number, why: string]> = {
   'bold/chats/ChatInfo.tsx': [3, "a job's flag"],
   'bold/direct/DirectInfo.tsx': [1, "a chat's flag"],
   'bold/needs/needs-model.ts': [1, "a job's flag"],
-  'bold/room/JobBar.tsx': [4, "a job's flag"],
+  'bold/room/JobBar.tsx': [5, "a job's flag"],
   'bold/room/room-model.ts': [1, "a job's flag"],
   'bold/room/topic-divider.tsx': [1, "a job's flag"],
 }

@@ -170,7 +170,7 @@ function JobBarBody({
   onStopped: ((job: Job) => void) | undefined
 }) {
   const stop = useStopJob(job, { onStopped: () => onStopped?.(job) })
-  const { jump } = useNeedsJump(0, job.id)
+  const { jump, others } = useNeedsJump(job.needsYou ? 1 : 0, job.id)
   return (
     <>
       <div className="bold-job-bar-row">
@@ -195,6 +195,7 @@ function JobBarBody({
             type="button"
             className="bold-job-bar-needs"
             data-protected="inline-flex"
+            data-covers={others ? 'job' : 'all'}
             onClick={() => goToCard(jump.key)}
           >
             Show what waits

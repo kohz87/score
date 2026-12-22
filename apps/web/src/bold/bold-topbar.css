@@ -25,17 +25,16 @@
 /* Pages sit in one centred frame. The percentage resolves against .bold-frame, which holds the rail too, so
    the rail is taken off first. */
 [data-ui='bold'] .main {
-  --frame: 1200px;
   flex: 1;
   min-width: 0;
-  padding: 18px
-    max(24px, env(safe-area-inset-right, 0px), calc((100% - var(--rail-w) - var(--frame)) / 2)) 28px
-    max(24px, calc((100% - var(--rail-w) - var(--frame)) / 2));
+  --frame: 1200px;
+  --side: max(var(--col-x), calc((100% - var(--rail-w) - var(--frame)) / 2));
+  padding: var(--page-top) max(env(safe-area-inset-right, 0px), var(--side)) var(--s7) var(--side);
 }
 
-/* The room and the Customizer keep the full width. */
+/* The room, Knowledge and the Customizer keep the full width; their columns carry room of their own. */
 [data-ui='bold'] .main.bold-main-wide {
-  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 24px 16px;
+  padding: var(--page-top) max(var(--s4), env(safe-area-inset-right, 0px)) var(--s5) var(--s4);
 }
 
 [data-ui='bold'] .bold-home-loading {
@@ -45,7 +44,7 @@
 @media (max-width: 600px) {
   [data-ui='bold'] .main,
   [data-ui='bold'] .main.bold-main-wide {
-    padding: 20px max(16px, env(safe-area-inset-right, 0px))
-      calc(76px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    padding: var(--page-top) max(16px, env(safe-area-inset-right, 0px))
+      calc(92px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   }
 }

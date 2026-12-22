@@ -107,28 +107,6 @@
   padding: calc(14px * var(--bold-d, 1)) 2px calc(4px * var(--bold-d, 1)) 0;
 }
 
-[data-ui='bold'] .bold-page {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
-}
-
-[data-ui='bold'] .bold-page h1 {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-[data-ui='bold'] .bold-page p {
-  margin: 0;
-  color: var(--muted);
-}
-
 /* side panel */
 [data-ui='bold'] .side {
   flex: 1;
@@ -164,9 +142,5 @@
 }
 
 [data-ui='bold'] .side-privacy {
-  margin-left: auto;
-}
-
-[data-ui='bold'] .sideclose {
   margin-left: auto;
 }

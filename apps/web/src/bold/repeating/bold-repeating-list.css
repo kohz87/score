@@ -1,14 +1,14 @@
 /* TR.2: the Repeating list: header button, table, phone cards. Mock-ups 28-tasks-main, 28-tasks-phone. */
 [data-ui='bold'] .bold-rj-new {
   height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border: 0;
   border-radius: 999px;
   background: var(--hi-bg);
   color: var(--hi-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -19,7 +19,7 @@
 [data-ui='bold'] .bold-rj-layout {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
+  gap: var(--s5);
 }
 
 [data-ui='bold'] .bold-rj-main {
@@ -32,15 +32,15 @@
   width: 560px;
   max-width: 45%;
   box-sizing: border-box;
-  padding: calc(28px * var(--bold-d, 1));
-  border-radius: calc(28px * var(--bold-r, 1));
+  padding: var(--s6);
+  border-radius: var(--r-card);
   background: var(--panel);
 }
 
 [data-ui='bold'] .bold-rj-table-wrap {
-  padding: 6px 12px;
+  padding: var(--s2) var(--s3);
   overflow-x: auto;
-  border-radius: calc(28px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--panel);
 }
 
@@ -50,16 +50,16 @@
 }
 
 [data-ui='bold'] .bold-rj-table th {
-  padding: 12px 10px;
+  padding: var(--s3) var(--s3);
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 1px;
   text-align: left;
 }
 
 [data-ui='bold'] .bold-rj-table td {
-  padding: 14px 10px;
+  padding: var(--s4) var(--s3);
   border-top: 1px solid var(--line);
   font-size: 14px;
   vertical-align: top;
@@ -86,7 +86,7 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   text-decoration: none;
 }
@@ -94,7 +94,7 @@
 [data-ui='bold'] .bold-rj-assigned {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-rj-assigned a {
@@ -113,12 +113,12 @@
 
 [data-ui='bold'] .bold-rj-model {
   display: inline-block;
-  padding: 3px 10px;
+  padding: 3px var(--s3);
   border-radius: 999px;
   background: var(--field);
   color: var(--ink);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -145,9 +145,9 @@
 
 [data-ui='bold'] .bold-rj-problem {
   display: block;
-  margin-top: 6px;
-  padding: 8px 12px;
-  border-radius: calc(14px * var(--bold-r, 1));
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-in);
   background: var(--hi-bg);
   color: var(--hi-ink);
   font-size: 12px;
@@ -161,7 +161,7 @@
 
 [data-ui='bold'] .bold-rj-actions {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-rj-actions button,
@@ -170,14 +170,14 @@
   display: inline-flex;
   align-items: center;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border: 0;
   border-radius: 999px;
   background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -191,7 +191,7 @@
 [data-ui='bold'] .bold-rj-cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -200,9 +200,9 @@
 [data-ui='bold'] .bold-rj-cards li {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: calc(20px * var(--bold-r, 1));
+  gap: var(--s2);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
   background: var(--panel);
 }
 
@@ -211,7 +211,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s2);
   flex-wrap: wrap;
 }
 
@@ -268,7 +268,7 @@
 /* RT.U1-3: the on/off switch of an agent's job is the state itself, made pressable. */
 [data-ui='bold'] .bold-rj-switch {
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border: 0;
   border-radius: 999px;
   background: var(--field);

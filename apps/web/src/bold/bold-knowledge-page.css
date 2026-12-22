@@ -12,7 +12,6 @@
   /* The frame's own padding above and below: there is no top bar (RT.U1-1). */
   min-height: calc(100vh - 40px);
   padding: 0;
-  border-top: 1px solid var(--line);
   /* The page scrolls, not this box: with overflow auto the note toolbar's sticky top stuck to a box that never scrolls.
      `clip` (not a scroll container, so sticky still works) keeps a wide note or table from pushing the page sideways. */
   overflow: visible;
@@ -26,12 +25,12 @@
 }
 
 [data-ui='bold'] .is-page > .bold-knowledge-rail {
-  flex: 0 0 240px;
+  flex: 0 0 256px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(4px * var(--bold-d, 1));
-  padding: calc(16px * var(--bold-d, 1));
+  gap: var(--s1);
+  padding: 0 var(--s4) var(--s4);
   border-right: 1px solid var(--line);
   box-sizing: border-box;
 }
@@ -40,19 +39,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: calc(8px * var(--bold-d, 1));
+  margin-bottom: var(--s4);
 }
 
 [data-ui='bold'] .bold-knowledge-railhead h1 {
   margin: 0;
-  font-family: var(--font-d);
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 700;
 }
 
 [data-ui='bold'] .bold-knowledge-plus {
-  width: 40px;
-  height: 40px;
+  width: var(--btn-h);
+  height: var(--btn-h);
   display: grid;
   place-items: center;
   border: 0;
@@ -71,12 +69,12 @@
 [data-ui='bold'] .bold-knowledge-folder {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 38px;
+  gap: var(--s2);
+  min-height: var(--btn-h);
   align-items: center;
-  padding: 0 12px;
+  padding: 0 var(--s3);
   border: 0;
-  border-radius: calc(12px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: transparent;
   color: var(--ink2);
   font: inherit;
@@ -159,12 +157,12 @@
 [data-ui='bold'] .bold-knowledge-newfolder {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  margin-top: 4px;
-  padding: 0 12px;
+  gap: var(--s2);
+  min-height: var(--btn-h);
+  margin-top: var(--s1);
+  padding: 0 var(--s3);
   border: 1px dashed var(--line);
-  border-radius: calc(12px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: transparent;
   color: var(--ink2);
   font: inherit;
@@ -173,7 +171,7 @@
 }
 
 [data-ui='bold'] .bold-knowledge-newfolder-hint {
-  margin: 4px 12px 0;
+  margin: var(--s1) var(--s3) 0;
   color: var(--muted);
   font-size: 12px;
 }

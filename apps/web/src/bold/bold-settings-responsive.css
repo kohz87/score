@@ -1,22 +1,23 @@
 @media (max-width: 860px) {
   .bold-settings-page .setnav {
-    max-width: none;
+    flex-basis: 100%;
     flex-direction: row;
     flex-wrap: wrap;
   }
 
   .bold-settings-page .setnav h1 {
     flex: 0 0 100%;
-    margin-bottom: calc(8px * var(--bold-d, 1));
+    margin: 0 0 var(--s2);
+  }
+
+  .bold-settings-page .setnav button:not(.on) {
+    background: var(--panel);
   }
 
   .bold-settings-page .setmain {
     flex-basis: 100%;
   }
 
-  .bold-settings-page .grid2,
-  .bold-settings-page .grid3,
-  .bold-settings-page .grid4,
   .bold-settings-page .bold-look-modes {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -25,18 +26,8 @@
     margin-left: 0;
   }
 
-  .bold-settings-page .span2,
-  .bold-settings-page .bold-system .system-logs,
-  .bold-settings-page .system-pause {
-    grid-column: auto;
-  }
-
   .bold-settings-page .rules-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bold-settings-page .usage-head h1 {
-    flex-basis: 100%;
   }
 
   .bold-settings-page .usage-spend-name {
@@ -44,24 +35,12 @@
   }
 }
 
-@media (max-width: 640px) {
-  .bold-settings-page .settings-pill,
-  .bold-settings-page .settings-primary,
-  .bold-settings-page .rules-pill,
-  .bold-settings-page .rules-primary,
-  .bold-settings-page .system-pause .btn,
-  .bold-settings-page .rules-save .rules-link,
-  .bold-settings-page .advanced-tray .settings-link {
-    min-height: 44px;
-  }
-}
-
 .bold-settings-page .bold-remove-confirm {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
-  padding: calc(14px * var(--bold-d, 1)) calc(16px * var(--bold-d, 1));
-  border-radius: calc(20px * var(--bold-r, 1));
+  gap: var(--s3);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
   background: var(--deep);
   border: 1px solid var(--line);
 }
@@ -84,7 +63,7 @@
     align-items: center;
     align-self: flex-start;
     min-height: 44px;
-    padding: 0 calc(14px * var(--bold-d, 1)) 0 0;
+    padding: 0 var(--s4) 0 0;
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -92,15 +71,19 @@
   }
 }
 
-/* 3.7.0: a portrait tablet is wide enough for two cards per row (the phone rule above stacks them one per row). */
-@media (min-width: 601px) and (max-width: 860px) {
-  .bold-settings-page .grid2,
-  .bold-settings-page .grid3,
-  .bold-settings-page .grid4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* A phone: a row's name has a line of its own, and a choice's hint stands under it. */
+@media (max-width: 600px) {
+  .bold-settings-page .bold-connect-name {
+    flex-basis: calc(100% - var(--s6));
   }
 
-  .bold-settings-page .span2 {
-    grid-column: span 2;
+  .bold-settings-page .settings-check {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .bold-settings-page .settings-check > .settings-muted {
+    flex: 1 0 100%;
+    padding-left: var(--s6);
   }
 }

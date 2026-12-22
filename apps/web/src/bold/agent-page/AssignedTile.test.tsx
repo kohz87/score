@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { assignedFixture, repeatingJob, snapshot, task } from '../assigned/assigned-test-data.ts'
 import { agent } from '../agent-more/agent-more-helpers.tsx'
 import { disposeRoomTest, jsonResponse, mockFetch, renderInRoom } from '../room/room-test-utils.tsx'
+import { assignedWords } from '../assigned/assigned-model.ts'
 import { AssignedTile } from './AssignedTile.tsx'
 
 afterEach(() => {
@@ -30,12 +31,10 @@ function renderTile() {
   return renderInRoom(<AssignedTile agent={agent} />, ['/b/agents/builder'])
 }
 
-test('nothing assigned says so, with the counts at zero', async () => {
+test('nothing assigned says so, and counts nothing', async () => {
   stub(assignedFixture())
   renderTile()
-  expect(
-    await screen.findByRole('heading', { name: 'Assigned · 0 repeating, 0 tasks', level: 3 }),
-  ).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Assigned', level: 3 })).toBeDefined()
   expect(screen.getByText('Nothing assigned.')).toBeDefined()
 })
 
@@ -52,9 +51,8 @@ test('repeating jobs and recipe steps are listed by name and counted together', 
     }),
   )
   renderTile()
-  expect(
-    await screen.findByRole('heading', { name: 'Assigned · 3 repeating, 0 tasks', level: 3 }),
-  ).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Assigned', level: 3 })).toBeDefined()
+  expect(screen.getByText('3 repeating jobs')).toBeDefined()
   expect(
     screen.getByText('Morning summary · Dependency check · Release notes (Draft)'),
   ).toBeDefined()
@@ -68,9 +66,17 @@ test('open tasks count, done ones and other agents’ do not', async () => {
     task({ id: 't4', title: 'Lead’s', column: 'working', assignee: 'lead' }),
   ])
   renderTile()
-  expect(
-    await screen.findByRole('heading', { name: 'Assigned · 0 repeating, 2 tasks', level: 3 }),
-  ).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Assigned', level: 3 })).toBeDefined()
+  expect(screen.getByText('2 tasks')).toBeDefined()
+})
+
+test.each([
+  [0, 0, 'Nothing assigned.'],
+  [0, 1, '1 task'],
+  [1, 0, '1 repeating job'],
+  [2, 3, '2 repeating jobs · 3 tasks'],
+])('%i repeating and %i tasks read “%s”', (repeating, tasks, words) => {
+  expect(assignedWords({ repeating, tasks })).toBe(words)
 })
 
 test('Open in Tasks and Start a repeating job link into Tasks', async () => {

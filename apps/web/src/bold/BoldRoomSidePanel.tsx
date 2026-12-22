@@ -30,6 +30,8 @@ type Props = {
   width: number | null
   sideRef: RefObject<HTMLElement | null>
   phoneCloseRef: RefObject<HTMLButtonElement | null>
+  /** The place for the waiting cards while the panel lies over the chat or fills the screen. */
+  needsRef: (element: HTMLElement | null) => void
   shownMode: SideMode
   elsewhereAgent: AgentSummary | undefined
   label: string
@@ -110,6 +112,7 @@ function PanelFrame({
   width,
   sideRef,
   phoneCloseRef,
+  needsRef,
   shownMode,
   elsewhereAgent,
   label,
@@ -155,7 +158,7 @@ function PanelFrame({
     )
   else if (shownMode === 'activity')
     body = chat.source ? (
-      <ChatActivity source={chat.source} agents={agents} />
+      visible && <ChatActivity source={chat.source} agents={agents} onCount={setSteps} />
     ) : (
       <div className="sidebody">
         <p className="bold-chat-note">No steps yet.</p>
@@ -225,6 +228,7 @@ function PanelFrame({
             </span>
           </div>
         )}
+        <div className="bold-needs-slot bold-panel-needs" data-protected ref={needsRef} />
         <div
           className="bold-panel-body"
           id="bold-panel-body"
@@ -234,7 +238,10 @@ function PanelFrame({
         >
           {body}
         </div>
-        {chat.source && <StepCount source={chat.source} onCount={setSteps} />}
+        {/* Activity counts its own rows; a panel out of sight counts nothing. */}
+        {chat.source && visible && shownMode !== 'activity' && (
+          <StepCount source={chat.source} onCount={setSteps} />
+        )}
       </aside>
     </div>
   )

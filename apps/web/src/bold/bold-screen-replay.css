@@ -2,8 +2,8 @@
 [data-ui='bold'] .bold-screen .watch-replay {
   background: var(--panel);
   border: 0;
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: calc(14px * var(--bold-d, 1)) calc(18px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
 }
 
 [data-ui='bold'] .bold-screen .watch-replay__buttons button {

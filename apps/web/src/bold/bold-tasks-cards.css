@@ -3,19 +3,14 @@
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border-radius: calc(20px * var(--bold-r, 1));
-  border: 2px solid transparent;
-  background: var(--field);
+  gap: var(--s2);
+  padding: var(--s4);
+  border-radius: var(--r-card);
+  border: 1px solid var(--line);
+  background: var(--panel);
   color: var(--ink);
   font-size: 14px;
   min-width: 0;
-}
-
-[data-ui='bold'] .bold-tb-phone-list .bold-tb-card {
-  background: var(--panel);
-  padding: 14px 16px;
 }
 
 [data-ui='bold'] .bold-tb-card[aria-pressed='true'] {
@@ -27,41 +22,36 @@
   outline-offset: 2px;
 }
 
-/* Needs you is the shell's light "for you" object. */
+/* A task that waits for the person: the amber of every other "needs you" card. */
 [data-ui='bold'] .bold-tb-need {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  --agent-violet-name: #4a2fd9;
-  --agent-jade-name: #00694f;
-  --agent-saffron-name: #8a5a00;
-  --agent-coral-name: #b01e43;
-}
-
-[data-ui='bold'][data-look='light'] .bold-tb-need {
-  --agent-violet-name: #b3a6ff;
-  --agent-jade-name: #5ee3bf;
-  --agent-saffron-name: #ffc94d;
-  --agent-coral-name: #ff97ae;
-}
-
-[data-ui='bold'] .bold-tb-need .bold-tb-card-top,
-[data-ui='bold'] .bold-tb-need .bold-tb-time {
-  color: var(--hi-sub);
+  border-color: var(--need-line);
+  background: var(--need-bg);
 }
 
 [data-ui='bold'] .bold-tb-need--phone {
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: 16px;
-  gap: 10px;
+  border-radius: var(--r-card);
+  padding: var(--s4);
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-tb-card-top {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s2);
   font-family: var(--font-m);
   font-size: 12px;
   color: var(--muted);
+}
+
+/* The number stays whole; a long room name is the one that gives way. */
+[data-ui='bold'] .bold-tb-card-top > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-ui='bold'] .bold-tb-card-top > :first-child {
+  flex: none;
 }
 
 [data-ui='bold'] .bold-tb-card-title {
@@ -71,12 +61,12 @@
 
 [data-ui='bold'] .bold-tb-badge {
   align-self: flex-start;
-  padding: 3px 10px;
+  padding: 3px var(--s3);
   border-radius: 999px;
   background: #2b3242;
   color: #b3d4ff;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-tb-badge--triage,
@@ -87,8 +77,8 @@
 
 [data-ui='bold'] .bold-tb-badge--blocked,
 [data-ui='bold'] .bold-tb-badge--needs_you {
-  background: var(--hi-ink);
-  color: var(--hi-bg);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
 }
 
 [data-ui='bold'][data-look='light'] .bold-tb-badge--starts_after {
@@ -119,8 +109,9 @@
 
 [data-ui='bold'] .bold-tb-card-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   font-size: 13px;
   font-weight: 600;
 }
@@ -129,13 +120,14 @@
   margin-left: auto;
   color: var(--muted);
   font-weight: 500;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 [data-ui='bold'] .bold-tb-agent {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   font-weight: 600;
 }
 
@@ -144,7 +136,7 @@
 }
 
 [data-ui='bold'] .bold-tb-empty {
-  margin: 8px 4px;
+  margin: var(--s2) var(--s1);
   color: var(--muted);
   font-size: 13px;
 }

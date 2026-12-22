@@ -2,16 +2,16 @@
   width: min(760px, calc(100vw - 32px));
   max-height: calc(100dvh - 80px);
   overflow: auto;
-  margin: 40px auto;
-  padding: calc(26px * var(--bold-d, 1));
+  margin: var(--s7) auto;
+  padding: var(--s5);
   border: 0;
-  border-radius: calc(30px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--panel);
   color: var(--ink);
   box-shadow: 0 30px 80px rgb(0 0 0 / 50%);
   display: flex;
   flex-direction: column;
-  gap: calc(18px * var(--bold-d, 1));
+  gap: var(--s5);
 }
 
 [data-ui='bold'] .bold-add-dialog::backdrop {
@@ -21,12 +21,12 @@
 [data-ui='bold'] .bold-add-head {
   display: flex;
   align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-add-head h2 {
   flex: 1;
-  font-size: 32px;
+  font-size: 18px;
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
@@ -36,15 +36,15 @@
   flex-wrap: wrap;
   align-self: flex-start;
   max-width: 100%;
-  gap: calc(4px * var(--bold-d, 1));
-  padding: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
+  padding: var(--s1);
   border-radius: 999px;
   background: var(--field);
 }
 
 [data-ui='bold'] .bold-add-from button {
   min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
+  padding: 0 var(--s4);
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -53,7 +53,7 @@
 }
 
 [data-ui='bold'] .bold-add-from button b {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-add-from button.on {
@@ -71,12 +71,12 @@
 [data-ui='bold'] .bold-add-form {
   display: flex;
   flex-direction: column;
-  gap: calc(18px * var(--bold-d, 1));
+  gap: var(--s5);
 }
 
 [data-ui='bold'] .bold-add-main {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: calc(22px * var(--bold-d, 1));
+  gap: var(--s5);
 }

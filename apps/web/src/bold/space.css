@@ -1,14 +1,18 @@
-/* RT.U1-8: the one spacing scale of the v2 shell, and the sizes each width takes from it. Every page of the shell may use
-   these; spacing is written from --s1…--s7, never a new number. The widths are the shell's own breakpoints
-   (bold-shell-model.ts): 1181 and wider, 601 to 1180, and the phone. */
+/* RT.U1-8 and U1-9: the one spacing scale of the v2 shell, and the sizes each width takes from it. Every page of the
+   shell may use these; spacing is written from --s1…--s7, never a new number. Each step follows the Customizer's
+   density. The widths are the shell's own breakpoints (bold-shell-model.ts): 1181 and wider, 601 to 1180, the phone. */
 [data-ui='bold'] {
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 24px;
-  --s6: 32px;
-  --s7: 48px;
+  --s1: calc(4px * var(--bold-d, 1));
+  --s2: calc(8px * var(--bold-d, 1));
+  --s3: calc(12px * var(--bold-d, 1));
+  --s4: calc(16px * var(--bold-d, 1));
+  --s5: calc(24px * var(--bold-d, 1));
+  --s6: calc(32px * var(--bold-d, 1));
+  --s7: calc(48px * var(--bold-d, 1));
+
+  /* Corners: a card, and what sits inside one. */
+  --r-card: calc(16px * var(--bold-r, 1));
+  --r-in: calc(12px * var(--bold-r, 1));
 
   --rail-w: 88px;
   --rail-item-h: 56px;
@@ -23,10 +27,14 @@
   /* Between two people's blocks, and between a name and its text or one step and the next. */
   --gap-block: var(--s6);
   --gap-line: var(--s2);
+  /* Between the parts of a page, and between its cards. */
+  --gap-page: var(--s5);
   --gap-card: 20px;
-  --card-y: 20px;
+  --card-y: calc(20px * var(--bold-d, 1));
   --card-x: var(--s5);
   --btn-h: 40px;
+  /* A page's title is centred on the line the chat's head is centred on. */
+  --page-top: calc((var(--head-h) - var(--btn-h)) / 2);
   --box-pad: 20px;
   --box-y: var(--s5);
   --text: 16px;
@@ -42,7 +50,8 @@
     --head-x: var(--s5);
     /* The whole width, in line with the head above it. */
     --col-w: 100vw;
-    --col-x: var(--s5);
+    /* Fixed, not a step: the panel's fit beside a 640px chat column is counted from it (panel-model.test.ts). */
+    --col-x: 24px;
     --col-top: var(--s5);
     --gap-block: 28px;
     --box-pad: var(--s4);
@@ -64,5 +73,12 @@
     --box-pad: var(--s3);
     --box-y: var(--s3);
     --text: 16px;
+  }
+}
+
+/* A finger needs 44px at any width. */
+@media (pointer: coarse) {
+  [data-ui='bold'] {
+    --btn-h: 44px;
   }
 }

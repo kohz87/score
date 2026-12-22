@@ -2,9 +2,9 @@
   [data-ui='bold'] .bold-add-dialog {
     width: min(760px, calc(100vw - 32px));
     max-height: calc(100dvh - 80px);
-    margin: 40px auto;
-    padding: calc(26px * var(--bold-d, 1));
-    border-radius: calc(30px * var(--bold-r, 1));
+    margin: var(--s7) auto;
+    padding: var(--s5);
+    border-radius: var(--r-card);
   }
 
   [data-ui='bold'] .bold-add-grid2,

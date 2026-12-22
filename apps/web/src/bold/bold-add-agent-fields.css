@@ -3,7 +3,7 @@
   min-width: 260px;
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .bold-add-fields > label,
@@ -12,16 +12,16 @@
 [data-ui='bold'] .bold-add-dialog .model-picker > label {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-add-dialog .field,
 [data-ui='bold'] .bold-add-dialog .model-picker input {
   width: 100%;
   min-height: 46px;
-  padding: 0 calc(14px * var(--bold-d, 1));
+  padding: 0 var(--s4);
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -30,14 +30,14 @@
 
 [data-ui='bold'] .bold-add-dialog textarea.field {
   min-height: 90px;
-  padding: calc(12px * var(--bold-d, 1)) calc(16px * var(--bold-d, 1));
-  border-radius: calc(16px * var(--bold-r, 1));
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   resize: vertical;
 }
 
 [data-ui='bold'] .bold-add-dialog .bold-add-name {
   min-height: 50px;
-  padding: 0 calc(16px * var(--bold-d, 1));
+  padding: 0 var(--s4);
   font-size: 18px;
 }
 
@@ -53,20 +53,20 @@
 [data-ui='bold'] .bold-add-grid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
   align-items: start;
 }
 
 [data-ui='bold'] .bold-add-works {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-add-ssh {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-add-ssh .span2 {

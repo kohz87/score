@@ -1,20 +1,12 @@
-/* 3.16.0: the Tasks board. Colours, radii and spacing follow the approved mock-up
-   (docs/design/bold/mockups/13-tasks-board*.dc.html) and the shell's tokens; the light objects are the shell's
-   "for you" objects (--hi-bg / --hi-ink). */
-[data-ui='bold'] .bold-tb {
-  max-width: 1392px;
-  gap: calc(18px * var(--bold-d, 1));
-}
-
 [data-ui='bold'] .bold-tb-pill {
   display: inline-flex;
   align-items: center;
-  padding: 7px 14px;
+  padding: var(--s1) var(--s3);
   border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-tb-quiet {
@@ -24,8 +16,8 @@
 }
 
 [data-ui='bold'] .bold-tb-none {
-  padding: calc(24px * var(--bold-d, 1));
-  border-radius: calc(24px * var(--bold-r, 1));
+  padding: var(--s5);
+  border-radius: var(--r-card);
   background: var(--panel);
   text-align: center;
 }
@@ -33,7 +25,7 @@
 [data-ui='bold'] .bold-tb-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 20px;
+  gap: var(--s3) var(--s6);
   align-items: center;
 }
 
@@ -41,13 +33,13 @@
    the last chip clear of it when everything fits. */
 [data-ui='bold'] .bold-tb-chips {
   display: flex;
-  gap: 6px;
+  gap: var(--s2);
   flex-wrap: nowrap;
   align-items: center;
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
-  padding-right: 28px;
+  padding-right: var(--s6);
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
@@ -65,19 +57,15 @@
 [data-ui='bold'] .bold-tb-chips button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
+  gap: var(--s2);
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
   border-radius: 999px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
   font-size: 14px;
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-tb-chips--room button {
-  min-height: 36px;
+  font-weight: 500;
 }
 
 [data-ui='bold'] .bold-tb-chips button[aria-pressed='true'] {
@@ -87,7 +75,7 @@
 
 [data-ui='bold'] .bold-tb-layout {
   display: flex;
-  gap: 20px;
+  gap: var(--s5);
   flex-wrap: wrap;
   align-items: flex-start;
 }
@@ -96,7 +84,7 @@
   flex: 999 1 760px;
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 10px;
+  padding-bottom: var(--s3);
   scroll-snap-type: x proximity;
   scroll-padding-inline: 2px;
   scrollbar-width: thin;
@@ -109,10 +97,10 @@
 
 [data-ui='bold'] .bold-tb-grid {
   display: grid;
-  /* Columns are never narrower than 240px; when five do not fit, the board scrolls inside its own box (snap, and the
+  /* Columns are never narrower than 200px (prototype); when five do not fit, the board scrolls inside its own box (snap, and the
      next column peeks in) instead of being cut off or squeezing the cards. */
-  grid-template-columns: repeat(5, minmax(240px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(5, minmax(200px, 1fr));
+  gap: var(--s4);
   min-width: 0;
 }
 
@@ -122,29 +110,29 @@
 
 [data-ui='bold'] .bold-tb-col {
   background: var(--panel);
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: 14px;
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
   min-height: 420px;
   min-width: 0;
 }
 
 [data-ui='bold'] .bold-tb-phone-list .bold-tb-col {
   min-height: 0;
+  border: 0;
   background: transparent;
   padding: 0;
 }
 
 [data-ui='bold'] .bold-tb-col h2 {
-  margin: 0 4px 2px;
+  margin: 0 var(--s1) 2px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-tb-phone-list .bold-tb-col h2 {
@@ -154,7 +142,7 @@
 [data-ui='bold'] .bold-tb-count {
   min-width: 26px;
   text-align: center;
-  padding: 2px 8px;
+  padding: 2px var(--s2);
   border-radius: 999px;
   background: var(--field);
   color: var(--ink2);

@@ -6,7 +6,7 @@
     'ask main'
     'steps main';
   align-items: start;
-  column-gap: calc(20px * var(--bold-d, 1));
+  column-gap: var(--s5);
 }
 
 [data-ui='bold'] .bold-screen-ask {
@@ -15,7 +15,7 @@
 }
 
 [data-ui='bold'] .bold-screen-ask:not(:empty) {
-  margin-bottom: calc(12px * var(--bold-d, 1));
+  margin-bottom: var(--s3);
 }
 
 [data-ui='bold'] .bold-screen-log {
@@ -23,7 +23,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-screen-log-title {
@@ -39,7 +39,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
   /* One bounded scroll area, so a long history never pushes the replay controls away. */
   max-height: 440px;
   overflow-y: auto;
@@ -48,20 +48,20 @@
 [data-ui='bold'] .bold-screen-steps--nested {
   max-height: none;
   overflow: visible;
-  margin: 4px 0 0 6px;
-  padding-left: calc(10px * var(--bold-d, 1));
+  margin: var(--s1) 0 0 var(--s2);
+  padding-left: var(--s3);
   border-left: 2px solid var(--line);
 }
 
 [data-ui='bold'] .bold-screen-group {
-  padding: calc(4px * var(--bold-d, 1)) 0;
+  padding: var(--s1) 0;
 }
 
 [data-ui='bold'] .bold-screen-dot {
   flex: 0 0 10px;
   width: 10px;
   height: 10px;
-  margin-top: calc(7px * var(--bold-d, 1));
+  margin-top: var(--s2);
   border-radius: 999px;
 }
 
@@ -70,7 +70,7 @@
   border: 0;
   border-radius: 999px;
   min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
+  padding: 0 var(--s4);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -88,13 +88,13 @@
   width: 100%;
   min-height: 46px;
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: var(--deep);
   color: var(--ink);
   display: flex;
   align-items: flex-start;
-  gap: calc(10px * var(--bold-d, 1));
-  padding: calc(10px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
+  padding: var(--s3) var(--s3);
   text-align: left;
   font: inherit;
   cursor: pointer;

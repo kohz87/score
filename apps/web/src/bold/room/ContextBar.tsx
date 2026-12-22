@@ -178,8 +178,7 @@ export function ContextBar({
       )}
       {filling && (
         <span className="bold-context-hint">
-          <code>/compress</code>
-          <span className="bold-context-hint-more"> when it fills up</span>
+          <code>/compress</code> when it fills up
         </span>
       )}
     </div>

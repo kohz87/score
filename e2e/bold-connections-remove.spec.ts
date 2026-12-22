@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
-// 2.0.3: removing a provider, tool server or messaging connection from Settings, and "Remove {name}" on the agent
+// 2.0.3: removing a provider or messaging connection from Settings, a tool server from Connectors (RT.U1-6), and "Remove {name}" on the agent
 // page (2.0.5: the panel opens in place). Fake adapter only. The fake keeps its tool servers and messaging rows for the life of the server, so the
 // phone run only opens and cancels those confirms; the desktop run removes them (issue-tracker and telegram are
 // not used by other specs).
@@ -86,7 +86,8 @@ for (const viewport of sizes) {
   }) => {
     await page.setViewportSize(viewport)
     await pair(page)
-    await openSettings(page, 'tools')
+    await page.goto('/b/connectors')
+    await expect(page.getByRole('heading', { name: 'Tool servers' })).toBeVisible()
     const id = desktop ? 'issue-tracker' : 'files'
     const row = page.locator(`[data-tool-server="${id}"]`)
     await row.getByRole('button', { name: `Remove ${id}` }).click()
