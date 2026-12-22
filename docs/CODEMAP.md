@@ -53,7 +53,6 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/SubagentSetupCard.tsx` — the Agents page's subagent setup card: GET, Apply, Not now and errors.
 - `apps/web/src/bold/SubagentSetupCard.test.tsx` — subagent setup card responses, Apply filtering, dismissal and errors.
 - `apps/web/src/bold/bold-team.css` — Team and one-agent style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-team-page.css` — page frame, grids, cards, buttons, fields and compact controls.
 - `apps/web/src/bold/bold-team-cards.css` — Team agent-card grid, identity, actions, screen previews and subagent setup.
 - `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Personality/Asks cards and classic editor recolours (header, menu and sections: `agent-page/agent-page.css`).
 - `apps/web/src/bold/bold-team-responsive.css` — narrow and portrait-tablet layouts for Team pages and cards.
@@ -361,6 +360,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width.
+- `apps/web/src/bold/bold-page.css` — what every page is made of: its column, title, grids, cards, chips, fields, switches, dialogs. Loaded first (`main.tsx`), so a page's own sheet only writes what differs.
+- `apps/web/src/bold/bold-page.test.ts` — the shared parts are written once; page titles and password boxes keep their size.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.

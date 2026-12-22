@@ -11,24 +11,24 @@
 }
 
 .bold-settings-page .bold-look-subhead {
-  margin-top: calc(4px * var(--bold-d, 1));
+  margin-top: var(--s1);
 }
 
 .bold-settings-page .bold-look-modes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-look-mode {
   border: 0;
-  border-radius: calc(24px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--panel);
   color: var(--ink);
-  padding: calc(14px * var(--bold-d, 1));
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   text-align: left;
   font: inherit;
 }
@@ -42,15 +42,15 @@
 }
 
 .bold-settings-page .bold-look-mode .small {
-  margin-top: -8px;
+  margin-top: calc(-1 * var(--s2));
 }
 
 .bold-settings-page .bold-look-mode-preview {
   height: 110px;
-  border-radius: calc(16px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   display: flex;
-  gap: calc(8px * var(--bold-d, 1));
-  padding: calc(12px * var(--bold-d, 1));
+  gap: var(--s2);
+  padding: var(--s3);
   background: #12131a;
 }
 
@@ -67,7 +67,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-look-mode-preview[data-preview='dark'] .bold-look-mode-line {
@@ -106,17 +106,17 @@
 .bold-settings-page .bold-look-fieldset {
   border: 0;
   margin: 0;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
   min-width: 0;
 }
 
 .bold-settings-page .bold-look-fieldset legend {
   float: left;
   padding: 0;
-  margin-bottom: calc(8px * var(--bold-d, 1));
+  margin-bottom: var(--s2);
   font-family: var(--font-d);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .bold-settings-page .bold-look-fieldset .seg {
@@ -126,7 +126,7 @@
 .bold-settings-page .bold-look-scale {
   display: flex;
   align-items: center;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
   min-height: 52px;
   clear: both;
 }
@@ -150,7 +150,7 @@
 .bold-settings-page .bold-look-themes,
 .bold-settings-page .bold-look-shared,
 .bold-settings-page .bold-look-sendkey {
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-look-reset {
@@ -160,18 +160,18 @@
 .bold-settings-page .bold-look-theme-list {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-look-theme {
   border: 0;
   border-radius: 999px;
   min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
+  padding: 0 var(--s4);
   background: var(--field);
   color: var(--ink2);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.87em;
 }
 
@@ -185,7 +185,7 @@
 }
 
 .bold-settings-page .bold-look-shared-fields {
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-look-sendkey .seg,
@@ -196,17 +196,17 @@
 .bold-settings-page .bold-look > .plugins-card.plugins-currency {
   background: var(--panel);
   border: 0;
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: calc(18px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   align-items: stretch;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   color: var(--ink);
 }
 
 .bold-settings-page .bold-look > .plugins-card.plugins-currency .plugins-card-name {
   font-family: var(--font-d);
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .bold-settings-page .bold-look > .plugins-card.plugins-currency label {
@@ -218,7 +218,7 @@
 .bold-settings-page .bold-look > .plugins-card.plugins-currency input {
   background: var(--field);
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   color: var(--ink);
   height: 40px;
 }
@@ -227,4 +227,9 @@
   align-self: flex-start;
   background: var(--field);
   color: var(--ink);
+}
+
+.bold-settings-page .bold-look-customize {
+  align-items: flex-start;
+  gap: var(--s4);
 }

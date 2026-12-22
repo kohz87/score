@@ -1,6 +1,6 @@
 @media (max-width: 860px) {
   [data-ui='bold'] .bold-screen {
-    gap: calc(16px * var(--bold-d, 1));
+    gap: var(--s4);
   }
 
   [data-ui='bold'] .bold-screen-head {
@@ -36,7 +36,7 @@
       'ask'
       'main'
       'steps';
-    row-gap: calc(16px * var(--bold-d, 1));
+    row-gap: var(--s4);
   }
 
   [data-ui='bold'] .bold-screen-ask:not(:empty) {
@@ -45,7 +45,7 @@
 
   [data-ui='bold'] .bold-screen-stage {
     min-height: 480px;
-    padding: calc(12px * var(--bold-d, 1));
+    padding: var(--s3);
   }
 
   [data-ui='bold'] .bold-screen-stage-head {
@@ -59,11 +59,11 @@
   }
 
   [data-ui='bold'] .bold-screen .watch-replay {
-    padding: calc(12px * var(--bold-d, 1));
+    padding: var(--s3);
   }
 
   [data-ui='bold'] .bold-screen .watch-replay__legend {
-    gap: calc(10px * var(--bold-d, 1));
+    gap: var(--s3);
   }
 }
 

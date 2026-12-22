@@ -1,25 +1,6 @@
 @media (max-width: 860px) {
-  [data-ui='bold'] .grid2,
-  [data-ui='bold'] .grid3,
-  [data-ui='bold'] .grid4 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-ui='bold'] .span2 {
-    grid-column: auto;
-  }
-
-  [data-ui='bold'] .bold-team .pagehead {
-    align-items: center;
-  }
-
-  [data-ui='bold'] .bold-team .pagehead h1.big {
-    font-size: 26px;
-    letter-spacing: -0.03em;
-  }
-
   [data-ui='bold'] .bold-team-grid {
-    gap: calc(10px * var(--bold-d, 1));
+    gap: var(--s3);
   }
 
   [data-ui='bold'] .bold-team-grid .agentcard {
@@ -28,9 +9,9 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
-    gap: 2px calc(14px * var(--bold-d, 1));
-    border-radius: calc(22px * var(--bold-r, 1));
-    padding: calc(14px * var(--bold-d, 1));
+    gap: 2px var(--s4);
+    border-radius: var(--r-card);
+    padding: var(--card-y) var(--card-x);
   }
 
   [data-ui='bold'] .bold-agentcard-top {
@@ -78,15 +59,11 @@
   [data-ui='bold'] .bold-pause {
     flex-direction: column;
     align-items: stretch;
-    gap: calc(12px * var(--bold-d, 1));
+    gap: var(--s3);
   }
 
   [data-ui='bold'] .bold-pause .btn {
     width: 100%;
-  }
-
-  [data-ui='bold'] .bold-agent .pagehead .big {
-    font-size: 34px;
   }
 
   [data-ui='bold'] .bold-agent-role {

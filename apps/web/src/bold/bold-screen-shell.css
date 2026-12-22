@@ -22,12 +22,11 @@
   --watch-bright: #e8eaf0;
   --watch-tree: #171922;
   --watch-live: var(--live);
-  gap: calc(18px * var(--bold-d, 1));
 }
 
 [data-ui='bold'] .bold-screen-head {
   align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-screen-title {
@@ -37,23 +36,13 @@
   min-width: 0;
 }
 
-[data-ui='bold'] .bold-screen-title h1 {
-  margin: 0;
-  font-family: var(--font-d);
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
 [data-ui='bold'] .bold-screen-actions {
   margin-left: auto;
   display: flex;
   flex-wrap: wrap;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-screen-terminal {
-  min-height: 40px;
   text-decoration: none;
 }

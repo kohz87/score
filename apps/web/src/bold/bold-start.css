@@ -14,145 +14,37 @@
     max(16px, env(safe-area-inset-left, 0px));
 }
 
-[data-ui='bold'] .dialog {
-  width: 100%;
-  max-width: 760px;
-  background: var(--panel);
-  border-radius: calc(30px * var(--bold-r, 1));
-  padding: calc(26px * var(--bold-d, 1));
-  display: flex;
-  flex-direction: column;
-  gap: calc(18px * var(--bold-d, 1));
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-}
-
 [data-ui='bold'] .dialog .inner {
   background: var(--deep);
-  border-radius: calc(20px * var(--bold-r, 1));
-  padding: calc(16px * var(--bold-d, 1));
-}
-
-[data-ui='bold'] .dialog:focus {
-  outline: none;
-}
-
-[data-ui='bold'] .start-title {
-  font-size: 32px;
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
 }
 
 [data-ui='bold'] .lab {
   display: block;
-  margin-bottom: calc(6px * var(--bold-d, 1));
+  margin-bottom: var(--s2);
   font-size: 0.87em;
   font-weight: 600;
   color: var(--muted);
-}
-
-[data-ui='bold'] .field {
-  min-height: 46px;
-  width: 100%;
-  padding: 0 calc(14px * var(--bold-d, 1));
-  border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
-  background: var(--field);
-  color: var(--ink);
-}
-
-[data-ui='bold'] textarea.field {
-  min-height: 90px;
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-  resize: vertical;
 }
 
 [data-ui='bold'] .start-what {
   font-size: 17px;
 }
 
-[data-ui='bold'] .chip {
-  min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
-  border: 0;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: calc(7px * var(--bold-d, 1));
-  font-size: 0.87em;
-  font-weight: 700;
-  background: var(--panel);
-  color: var(--ink2);
-}
-
-[data-ui='bold'] .chip.on {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
-[data-ui='bold'] .link {
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 0.93em;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-[data-ui='bold'] .link:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-[data-ui='bold'] .btn.primary {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
-[data-ui='bold'] .btn.ghost {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-[data-ui='bold'] .btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-[data-ui='bold'] .check {
-  display: flex;
-  align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
-  min-height: 44px;
-}
-
-[data-ui='bold'] .check input {
-  width: 20px;
-  height: 20px;
-  /* The browser's default checkbox margin pushed the box below its label (owner, 3.14.7). */
-  margin: 0;
-  accent-color: var(--ink);
-  flex: none;
-}
-
 /* A small check keeps its box beside the first line of a long label; the padding centres a one-line label in the 44px
    row instead of leaving the space under it (owner, 3.14.7). */
 [data-ui='bold'] .check.small {
   align-items: flex-start;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   line-height: 20px;
-  padding-block: 12px;
+  padding-block: var(--s3);
   min-height: 0;
-}
-
-[data-ui='bold'] .grid3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(14px * var(--bold-d, 1));
 }
 
 [data-ui='bold'] .start-controls {
   display: grid;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .start-controls--1 {
@@ -185,20 +77,20 @@
 [data-ui='bold'] .start-field {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-trigger-fields {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
-  margin-top: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
+  margin-top: var(--s2);
 }
 
 [data-ui='bold'] .start-limits {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-limits input[type='range'] {
@@ -215,7 +107,7 @@
 [data-ui='bold'] .start-save-recipe {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-confirm {
@@ -245,16 +137,16 @@
 [data-ui='bold'] .bold-agent-pick {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   margin: 0;
-  padding: calc(16px * var(--bold-d, 1));
+  padding: var(--card-y) var(--card-x);
   border: 0;
-  border-radius: calc(20px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--deep);
 }
 
 [data-ui='bold'] .start-pick {
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-pick-note {
@@ -262,26 +154,26 @@
 }
 
 [data-ui='bold'] .start-lead {
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-recipe-preview {
   display: flex;
   flex-direction: column;
-  gap: calc(4px * var(--bold-d, 1));
-  margin-top: calc(10px * var(--bold-d, 1));
+  gap: var(--s1);
+  margin-top: var(--s3);
 }
 
 [data-ui='bold'] .start-inputs {
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .start-checks {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-checks ul,
@@ -291,7 +183,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-dot {
@@ -302,14 +194,14 @@
 }
 
 [data-ui='bold'] .start-ack {
-  margin-top: calc(6px * var(--bold-d, 1));
+  margin-top: var(--s2);
 }
 
 [data-ui='bold'] .start-reach {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
-  padding-top: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
+  padding-top: var(--s2);
   border-top: 1px solid var(--line);
 }
 
@@ -320,13 +212,13 @@
 /* 3.7.9: Reload MCP under the tool check's line. */
 [data-ui='bold'] .start-check-action {
   display: block;
-  margin-top: 6px;
+  margin-top: var(--s2);
 }
 [data-ui='bold'] .bold-reload-mcp {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-error {
@@ -335,7 +227,7 @@
 }
 
 [data-ui='bold'] .start-actions {
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .start-cancel {
@@ -345,11 +237,11 @@
 [data-ui='bold'] .start-result {
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .start-result h3 {
-  font-size: 26px;
+  font-size: 18px;
 }
 
 [data-ui='bold'] .start-result p {
@@ -359,21 +251,12 @@
 [data-ui='bold'] .start-secret {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
 [data-ui='bold'] .start-secret code {
   overflow-wrap: anywhere;
-}
-
-[data-ui='bold'] .sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 @media (max-width: 860px) {
@@ -394,7 +277,6 @@
     font-size: 28px;
   }
 
-  [data-ui='bold'] .grid3,
   [data-ui='bold'] .start-controls--2,
   [data-ui='bold'] .start-controls--3 {
     grid-template-columns: minmax(0, 1fr);
@@ -404,10 +286,10 @@
 /* 3.13: the check section and its confirmation. Long commands scroll inside the field, never the page. */
 [data-ui='bold'] .start-check summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
 [data-ui='bold'] .start-check .start-clear {
-  margin-top: calc(8px * var(--bold-d, 1));
+  margin-top: var(--s2);
 }
 [data-ui='bold'] .start-check-command {
   font-family: var(--font-m, ui-monospace, monospace);
@@ -417,5 +299,15 @@
 [data-ui='bold'] .start-check-auth {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
+}
+
+/* The one plain list here takes the look of the other fields. */
+[data-ui='bold'] .start-advisor select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-in);
+  background: var(--field);
 }

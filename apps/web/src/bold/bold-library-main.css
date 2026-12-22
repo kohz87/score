@@ -7,7 +7,7 @@
   background: transparent;
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-library-main > .kn-banner,
@@ -21,7 +21,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   text-align: center;
   color: var(--muted);
 }
@@ -40,21 +40,21 @@
 /* Reuse the classic editor and note panels without the classic page's outer cards. */
 [data-ui='bold'] .bold-library .kn-note {
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .bold-library .kn-note-main {
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-library .kn-note-head {
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-library .kn-note h2 {
   font-family: var(--font-d);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-library .kn-note-head .kn-path {
@@ -63,9 +63,9 @@
 
 [data-ui='bold'] .bold-library .kn-edit-area {
   min-height: 180px;
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
+  padding: var(--s3) var(--s4);
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: var(--field);
 }
 
@@ -80,19 +80,19 @@
 }
 
 [data-ui='bold'] .bold-library .kn-side {
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-library .kn-panel {
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--line);
-  border-radius: calc(18px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: var(--panel);
   font-size: 13px;
 }
 
 [data-ui='bold'] .bold-library .kn-panel h3 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--s2);
   font-family: var(--font-d);
   font-size: 15px;
 }

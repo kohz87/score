@@ -1,7 +1,7 @@
 [data-ui='bold'] .bold-recipes-route {
   display: inline-flex;
   align-items: center;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
   min-width: 0;
   color: var(--muted);
   font-size: 0.87em;
@@ -14,8 +14,8 @@
   width: 100%;
   min-height: 46px;
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
-  padding: 0 calc(14px * var(--bold-d, 1));
+  border-radius: var(--r-in);
+  padding: 0 var(--s4);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -25,8 +25,8 @@
   width: 100%;
   min-height: 90px;
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
+  border-radius: var(--r-in);
+  padding: var(--s3) var(--s4);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -40,7 +40,7 @@
 
 [data-ui='bold'] .bold-lab {
   display: block;
-  margin-bottom: calc(6px * var(--bold-d, 1));
+  margin-bottom: var(--s2);
   color: var(--muted);
   font-size: 0.87em;
   font-weight: 600;
@@ -66,7 +66,7 @@
 [data-ui='bold'] .bold-recipes-inspector .wf-template__bar {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(4px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
+  gap: var(--s1) var(--s3);
 }
 
 [data-ui='bold'] .bold-recipes-inspector .wf-template__bar button,
@@ -84,7 +84,7 @@
 [data-ui='bold'] .bold-recipes-inspector-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .bold-recipes-hint {
@@ -94,9 +94,9 @@
 [data-ui='bold'] .bold-recipes-gate {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
-  padding: calc(12px * var(--bold-d, 1));
-  border-radius: calc(16px * var(--bold-r, 1));
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--r-in);
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -104,14 +104,14 @@
 [data-ui='bold'] .bold-recipes-rules {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-recipes-rule {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-recipes-rule select,
@@ -121,7 +121,7 @@
 
 [data-ui='bold'] .bold-recipes-details summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-recipes-details-fields {
@@ -145,7 +145,7 @@
 [data-ui='bold'] .bold-recipes-graphnote {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-recipes-conflict p,
@@ -169,7 +169,7 @@
 [data-ui='bold'] .bold-recipes-graph .wf-canvas__viewport {
   max-height: 540px;
   background: var(--deep);
-  border-radius: calc(14px * var(--bold-r, 1));
+  border-radius: var(--r-in);
 }
 
 [data-ui='bold'] .bold-recipes-graph .orch-node--edit {

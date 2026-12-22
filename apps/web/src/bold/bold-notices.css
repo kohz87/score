@@ -3,10 +3,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(10px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-  margin: 0 0 14px;
-  padding: calc(12px * var(--bold-d, 1)) calc(16px * var(--bold-d, 1));
-  border-radius: calc(20px * var(--bold-r, 1));
+  gap: var(--s3) var(--s4);
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-card);
   background: var(--hi-bg);
   color: var(--hi-ink);
   font-weight: 600;
@@ -16,13 +16,12 @@
 [data-ui='bold'] .update-banner {
   flex: none;
   align-self: center;
-  margin: 8px 16px 0;
+  margin: var(--s2) var(--s4) 0;
   max-width: calc(100% - 32px);
   display: flex;
   align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
-  padding: calc(8px * var(--bold-d, 1)) calc(8px * var(--bold-d, 1)) calc(8px * var(--bold-d, 1))
-    calc(20px * var(--bold-d, 1));
+  gap: var(--s3);
+  padding: var(--s2) var(--s2) var(--s2) var(--s5);
   border-radius: 999px;
   background: var(--hi-bg);
   color: var(--hi-ink);
@@ -32,11 +31,11 @@
 
 [data-ui='bold'] .update-banner button {
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   border: 0;
   border-radius: 999px;
   min-height: 36px;
-  padding: 0 calc(16px * var(--bold-d, 1));
+  padding: 0 var(--s4);
   background: var(--hi-ink);
   color: var(--hi-bg);
   cursor: pointer;
@@ -46,28 +45,28 @@
 [data-ui='bold'] .bold-room-project-colours {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 8px 0;
+  gap: var(--s2);
+  margin: var(--s2) 0;
 }
 
 [data-ui='bold'] .bold-room-project-option {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-room-archived {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   /* On a narrow phone header it wraps under the title instead of squeezing it. */
   flex: 0 1 auto;
   min-width: 0;
 }
 
 [data-ui='bold'] .bold-room-kind-badge {
-  padding: 2px 10px;
+  padding: 2px var(--s3);
   border-radius: 999px;
   background: var(--field);
   color: var(--muted);

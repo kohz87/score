@@ -1,7 +1,7 @@
 [data-ui='bold'] .bold-library-folder-toggle {
   display: inline-flex;
   align-items: center;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -18,13 +18,13 @@
 [data-ui='bold'] .bold-library-chevron {
   width: 16px;
   justify-content: center;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 [data-ui='bold'] .bold-library-folder {
   display: flex;
   align-items: center;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
 }
 
 [data-ui='bold'] .bold-library-empty {
@@ -36,12 +36,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   width: 100%;
   min-height: 44px;
-  padding: 0 calc(16px * var(--bold-d, 1));
+  padding: var(--card-y) var(--card-x);
   border: 1px solid var(--line);
-  border-radius: calc(22px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--field);
   color: var(--ink);
   font: inherit;

@@ -1,7 +1,6 @@
 /* PLAN 11.8b: Team and one agent on the bold shell. Values come from docs/design/bold/prototype.html's vTeam(),
    vAgent() and their CSS; classic Team editors keep their markup and are recoloured to the bold tokens here. */
 
-@import './bold-team-page.css';
 @import './bold-team-cards.css';
 @import './bold-team-agent.css';
 @import './bold-team-responsive.css';

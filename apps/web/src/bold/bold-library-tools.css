@@ -1,13 +1,13 @@
 [data-ui='bold'] .bold-library-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(4px * var(--bold-d, 1));
-  margin-top: calc(10px * var(--bold-d, 1));
+  gap: var(--s1);
+  margin-top: var(--s3);
 }
 
 [data-ui='bold'] .bold-library-tools button {
   min-height: 36px;
-  padding: 0 calc(12px * var(--bold-d, 1));
+  padding: 0 var(--s3);
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -15,9 +15,9 @@
   color: var(--ink2);
   display: inline-flex;
   align-items: center;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
   font-size: 0.87em;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-library-tools button:hover,
@@ -36,7 +36,7 @@
 }
 
 [data-ui='bold'] .bold-library-results > p {
-  margin: 8px 10px;
+  margin: var(--s2) var(--s3);
 }
 
 [data-ui='bold'] .bold-library-results ul {
@@ -47,7 +47,7 @@
 
 [data-ui='bold'] .bold-library-results button {
   width: 100%;
-  padding: calc(8px * var(--bold-d, 1)) calc(10px * var(--bold-d, 1));
+  padding: var(--s2) var(--s3);
   border: 0;
   border-radius: calc(10px * var(--bold-r, 1));
   background: transparent;
@@ -67,7 +67,7 @@
 }
 
 [data-ui='bold'] .bold-library-results .kn-path {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 [data-ui='bold'] .bold-library-snippet {

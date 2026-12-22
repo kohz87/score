@@ -1,12 +1,12 @@
 .terminal-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
+  gap: var(--s4);
+  padding: 0;
 }
 .terminal-page h1 {
   margin: 0;
-  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 28px;
 }
 .terminal-notice {
   margin: 0;
@@ -26,8 +26,8 @@
   font-weight: 600;
 }
 .terminal-auth input {
-  height: 40px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 var(--s4);
   border-radius: var(--radius-14);
   border: 1px solid var(--hairline);
   background: var(--card);

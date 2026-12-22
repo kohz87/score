@@ -4,10 +4,10 @@
   flex: 1 1 300px;
   min-width: 260px;
   max-width: 360px;
-  padding: calc(16px * var(--bold-d, 1));
+  padding: 0 var(--s4) var(--s4);
   border-right: 1px solid var(--line);
   box-sizing: border-box;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .sidebody.bold-library.is-page > .bold-library-nav[hidden] {
@@ -20,13 +20,13 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--panel);
-  padding: 0 calc(16px * var(--bold-d, 1));
+  padding: 0 var(--s4);
 }
 
 [data-ui='bold'] .bold-knowledge-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 [data-ui='bold'] .bold-knowledge-row {
@@ -36,9 +36,9 @@
   min-width: 0;
   /* Long names wrap between words and break inside a long word; never past the column. */
   overflow-wrap: anywhere;
-  padding: 12px 14px;
+  padding: var(--s3) var(--s4);
   border: 0;
-  border-radius: calc(16px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -63,7 +63,7 @@
 [data-ui='bold'] .sidebody.bold-library.is-page > .bold-library-main {
   flex: 999 1 420px;
   min-width: 0;
-  padding: calc(8px * var(--bold-d, 1)) calc(24px * var(--bold-d, 1));
+  padding: var(--s2) var(--s5);
   box-sizing: border-box;
 }
 
@@ -73,15 +73,15 @@
 
 [data-ui='bold'] .bold-knowledge-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
   justify-content: flex-end;
-  margin-bottom: calc(8px * var(--bold-d, 1));
+  margin-bottom: var(--s2);
 }
 
 [data-ui='bold'] .bold-knowledge-actions button,
 [data-ui='bold'] .bold-knowledge-back {
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--s4);
   border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
@@ -100,9 +100,9 @@
   border-color: transparent;
   background: var(--hi-bg);
   color: var(--hi-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-knowledge-back {
-  margin-bottom: calc(8px * var(--bold-d, 1));
+  margin-bottom: var(--s2);
 }

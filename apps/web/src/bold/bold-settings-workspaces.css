@@ -2,22 +2,15 @@
 .bold-settings-page .bold-workspaces {
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-ws-top {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 16px;
+  gap: var(--s4);
   flex-wrap: wrap;
-}
-
-.bold-settings-page .bold-ws-top h2 {
-  font-size: 38px;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  margin: 0 0 6px;
 }
 
 .bold-settings-page .bold-ws-top p {
@@ -29,27 +22,27 @@
 .bold-settings-page .bold-ws-new {
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-ws-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--s3);
   flex-wrap: wrap;
 }
 
 .bold-settings-page .bold-ws-title {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
   min-width: 0;
 }
 
 .bold-settings-page .bold-ws-title h3 {
   margin: 0;
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .bold-settings-page .bold-ws-path {
@@ -61,23 +54,23 @@
 
 .bold-settings-page .bold-ws-agents {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
   flex-wrap: wrap;
 }
 
 .bold-settings-page .bold-ws-agent {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   flex-wrap: wrap;
 }
 
 .bold-settings-page .bold-ws-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   border: 1px solid var(--line);
   background: transparent;

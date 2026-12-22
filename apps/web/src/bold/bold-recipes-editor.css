@@ -27,7 +27,7 @@
   --shadow-rgb: 0 0 0;
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
   min-width: 0;
   color: var(--ink);
 }
@@ -47,7 +47,7 @@
 [data-ui='bold'] .bold-rp-editor {
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
   min-width: 0;
 }
 
@@ -59,7 +59,7 @@
 [data-ui='bold'] .bold-rp-body {
   display: flex;
   align-items: flex-start;
-  gap: calc(18px * var(--bold-d, 1));
+  gap: var(--s5);
   min-width: 0;
 }
 
@@ -68,17 +68,17 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
   background: var(--panel);
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: calc(22px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
 }
 
 [data-ui='bold'] .bold-rp-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(4px * var(--bold-d, 1)) calc(10px * var(--bold-d, 1));
+  gap: var(--s1) var(--s3);
 }
 
 [data-ui='bold'] .bold-rp-title,
@@ -86,7 +86,7 @@
   margin: 0;
   font-family: var(--font-d);
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--ink);
 }
@@ -94,8 +94,8 @@
 [data-ui='bold'] .bold-rp-name {
   background: transparent;
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
-  padding: 0 calc(8px * var(--bold-d, 1));
+  border-radius: var(--r-in);
+  padding: 0 var(--s2);
   min-width: 0;
   flex: 0 1 auto;
   field-sizing: content;
@@ -109,6 +109,11 @@
   background: var(--field);
 }
 
+[data-ui='bold'] :not(.bold-rp-head) > .bold-rp-back {
+  align-self: flex-start;
+  justify-self: start;
+}
+
 [data-ui='bold'] .bold-rp-back,
 [data-ui='bold'] .bold-rp-pill,
 [data-ui='bold'] .bold-rp-dots,
@@ -116,7 +121,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
+  height: var(--btn-h);
   border: 0;
   border-radius: 999px;
   font: inherit;
@@ -131,11 +136,11 @@
   background: var(--panel);
   color: var(--ink);
   font-weight: 600;
-  padding: 0 14px;
+  padding: 0 var(--s4);
 }
 
 [data-ui='bold'] .bold-rp-dots {
-  width: 40px;
+  width: var(--btn-h);
   padding: 0;
   font-size: 18px;
 }
@@ -143,8 +148,8 @@
 [data-ui='bold'] .bold-rp-save {
   background: var(--hi-bg);
   color: var(--hi-ink);
-  font-weight: 700;
-  padding: 0 18px;
+  font-weight: 600;
+  padding: 0 var(--s5);
 }
 
 [data-ui='bold'] .bold-rp-pill:disabled,
@@ -168,8 +173,8 @@
 /* Problems: one line under the header (mock-up 23-recipes-edit), the first one and a way to it. */
 [data-ui='bold'] .bold-rp-problem {
   margin: 0;
-  padding: calc(10px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-  border-radius: calc(14px * var(--bold-r, 1));
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   background: rgba(255, 151, 174, 0.12);
   color: var(--ink);
   font-size: 14px;
@@ -180,10 +185,10 @@
 }
 
 [data-ui='bold'] .bold-rp-problem ul {
-  margin: calc(8px * var(--bold-d, 1)) 0 0;
-  padding-left: 18px;
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
   display: grid;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
 }
 
 [data-ui='bold'] .bold-rp-problem b {
@@ -193,7 +198,7 @@
 [data-ui='bold'] .bold-rp-problem button.bold-link {
   min-height: 0;
   padding: 0;
-  border-radius: 0;
+  border: 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -204,7 +209,7 @@
 
 [data-ui='bold'] .bold-rp-morerow {
   display: flex;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-rp-more {
@@ -220,9 +225,9 @@
   width: 260px;
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
-  padding: calc(14px * var(--bold-d, 1));
-  border-radius: calc(20px * var(--bold-r, 1));
+  gap: var(--s3);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
   background: var(--panel);
   box-shadow:
     0 0 0 1px var(--line),
@@ -233,7 +238,7 @@
 [data-ui='bold'] .bold-rp-graph {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   min-width: 0;
   font-size: 14px;
 }
@@ -247,11 +252,11 @@
   max-height: calc(100vh - 150px);
   overflow-y: auto;
   background: var(--panel);
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: calc(20px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
   min-width: 0;
   box-sizing: border-box;
 }
@@ -263,7 +268,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-rp-aside input,
@@ -273,8 +278,8 @@
   box-sizing: border-box;
   min-height: 44px;
   border: 0;
-  border-radius: calc(14px * var(--bold-r, 1));
-  padding: 0 calc(14px * var(--bold-d, 1));
+  border-radius: var(--r-in);
+  padding: 0 var(--s4);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -282,7 +287,7 @@
 }
 
 [data-ui='bold'] .bold-rp-aside textarea {
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
+  padding: var(--s3) var(--s4);
   resize: vertical;
 }
 
@@ -298,10 +303,10 @@
   background: var(--field);
   color: var(--ink);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13px;
-  min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
 }
 
 [data-ui='bold'] .bold-rp-aside button.orch-danger,
@@ -322,14 +327,14 @@
 [data-ui='bold'] .bold-rp-aside h3,
 [data-ui='bold'] .bold-rp-aside h4 {
   font-family: var(--font-d);
-  font-size: 20px;
+  font-size: 18px;
   margin: 0;
 }
 
 [data-ui='bold'] .bold-rp-aside .orch-field {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
   margin: 0;
 }
 
@@ -350,14 +355,14 @@
 [data-ui='bold'] .bold-rp-text {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-rp .wf-live {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 @media (max-width: 860px) {
@@ -374,11 +379,11 @@
   }
 
   [data-ui='bold'] .bold-rp-main {
-    padding: calc(14px * var(--bold-d, 1));
+    padding: var(--s4);
   }
 
   [data-ui='bold'] .bold-rp-head {
-    gap: calc(8px * var(--bold-d, 1));
+    gap: var(--s2);
   }
 
   [data-ui='bold'] .bold-rp-spacer {

@@ -1,8 +1,6 @@
 /* Agent page (header, sections and rows: agent-page/agent-page.css) */
 [data-ui='bold'] .bold-agent,
 [data-ui='bold'] .bold-team {
-  /* The page header sits where Tasks' and Screens' do: the frame's own top padding, nothing more. */
-  padding-top: 0;
   /* The classic Team components keep their markup; these tokens make them read as bold cards. */
   --card: var(--panel);
   --hairline: var(--line);
@@ -76,19 +74,19 @@
 [data-ui='bold'] .bold-agent .team-card {
   background: var(--panel);
   border: 0;
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: calc(18px * var(--bold-d, 1));
-  gap: calc(10px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-agent .team-stack {
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .bold-agent .team-card > h2 {
   font-family: var(--font-d);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -169,18 +167,18 @@
 [data-ui='bold'] .bold-coding {
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .bold-coding .team-overview-grid {
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 [data-ui='bold'] .bold-coding .team-card {
   background: var(--panel);
   border: 0;
-  border-radius: calc(24px * var(--bold-r, 1));
-  padding: calc(18px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
 }
 
 [data-ui='bold'] .bold-coding .team-text-action {

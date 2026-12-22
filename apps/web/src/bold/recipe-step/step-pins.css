@@ -2,18 +2,18 @@
 [data-ui='bold'] .bold-pins {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s2);
 }
 [data-ui='bold'] .bold-pin {
   min-height: 36px;
-  padding: 0 12px;
+  padding: 0 var(--s3);
   border: 0;
   border-radius: 999px;
   background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 0.87em;
-  font-weight: 700;
+  font-weight: 600;
 }
 [data-ui='bold'] .bold-pin--set {
   background: rgba(242, 179, 61, 0.16);

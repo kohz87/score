@@ -1,17 +1,17 @@
 [data-ui='bold'] .bold-live-screen {
-  border-radius: calc(26px * var(--bold-r, 1));
+  border-radius: var(--r-card);
   background: var(--code-bg);
-  padding: calc(14px * var(--bold-d, 1)) calc(16px * var(--bold-d, 1));
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   min-width: 0;
 }
 
 [data-ui='bold'] .bold-live-screen-head {
   display: flex;
   align-items: center;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 /* The card is always the dark code surface (like the replay below it), so its text takes the replay's light inks in
@@ -33,7 +33,7 @@
   width: 100%;
   height: auto;
   max-width: 100%;
-  border-radius: calc(16px * var(--bold-r, 1));
+  border-radius: var(--r-in);
   background: #000;
   user-select: none;
   pointer-events: none;

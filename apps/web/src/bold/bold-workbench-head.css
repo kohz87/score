@@ -22,7 +22,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-bench-head > div {
@@ -33,26 +33,24 @@
 }
 
 [data-ui='bold'] .bold-bench-head h2 {
-  font-size: 24px;
+  font-size: 18px;
   line-height: 1.15;
 }
 
 [data-ui='bold'] .bold-bench-kicker {
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-bench-status,
 [data-ui='bold'] .bold-bench-live {
   display: inline-flex;
   align-items: center;
-  gap: calc(7px * var(--bold-d, 1));
+  gap: var(--s2);
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -72,7 +70,7 @@
 [data-ui='bold'] .bold-bench-tabs {
   display: flex;
   align-items: center;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
   flex-wrap: wrap;
 }
 
@@ -109,7 +107,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
   color: var(--bad);
 }
 

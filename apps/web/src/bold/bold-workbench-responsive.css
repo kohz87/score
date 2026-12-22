@@ -23,15 +23,15 @@
 
   [data-ui='bold'] .bold-bench-no {
     width: 38px;
-    padding-right: calc(10px * var(--bold-d, 1));
+    padding-right: var(--s3);
   }
 
   [data-ui='bold'] .bold-bench-tx {
-    padding-left: calc(10px * var(--bold-d, 1));
+    padding-left: var(--s3);
   }
 
   [data-ui='bold'] .bold-bench-comment-row {
-    padding-left: calc(48px * var(--bold-d, 1));
+    padding-left: var(--s7);
   }
 
   [data-ui='bold'] .bold-bench-screen-head .btn {

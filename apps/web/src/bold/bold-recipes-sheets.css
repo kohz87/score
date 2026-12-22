@@ -18,10 +18,10 @@
   margin-top: max(70px, env(safe-area-inset-top, 0px));
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
   background: var(--panel);
-  padding: calc(24px * var(--bold-d, 1));
-  border-radius: calc(26px * var(--bold-r, 1));
+  padding: var(--s5);
+  border-radius: var(--r-card);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
 }
 
@@ -32,15 +32,15 @@
 
 /* 3.26.0: where the step sits, and the add menu in the settings. */
 [data-ui='bold'] .rl-where {
-  margin: 0 0 calc(10px * var(--bold-d, 1));
+  margin: 0 0 var(--s3);
 }
 [data-ui='bold'] .rl-aside-add {
-  margin-top: calc(10px * var(--bold-d, 1));
+  margin-top: var(--s3);
 }
 [data-ui='bold'] .rl-plus--text {
   width: auto;
   height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -59,15 +59,15 @@
   overflow-y: auto;
   margin: 0;
   padding: 12px 16px max(20px, env(safe-area-inset-bottom, 0px));
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
   background: var(--panel);
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
 }
 [data-ui='bold'] .bold-rp-sheet-head {
   display: flex;
   justify-content: center;
-  margin: 0 0 8px;
-  padding: 0 0 4px;
+  margin: 0 0 var(--s2);
+  padding: 0 0 var(--s1);
 }
 [data-ui='bold'] .bold-rp-sheet-grip {
   width: 40px;
@@ -102,26 +102,24 @@
 [data-ui='bold'] .rl-sheet {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
 }
 [data-ui='bold'] .rl-sheet-title {
-  padding-right: 52px;
+  padding-right: var(--s7);
 }
 [data-ui='bold'] .rl-sheet-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  gap: var(--s2);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--rl-agent, var(--ink2));
 }
 [data-ui='bold'] .rl-sheet-title h3 {
   margin: 2px 0 0;
   font-family: var(--font-d);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 [data-ui='bold'] .rl-sheet-field {
@@ -132,7 +130,7 @@
 }
 [data-ui='bold'] .rl-sheet-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 [data-ui='bold'] .rl-sheet-btn {
   flex: 1;

@@ -15,13 +15,13 @@
 .bold-settings-page .bold-trigger-list {
   display: flex;
   flex-direction: column;
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-trigger-card {
   background: var(--field);
-  border-radius: calc(20px * var(--bold-r, 1));
-  padding: calc(16px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
 }
 
 .bold-settings-page .bold-trigger-url {
@@ -46,11 +46,11 @@
   width: 100%;
   max-width: 760px;
   background: var(--panel);
-  border-radius: calc(30px * var(--bold-r, 1));
-  padding: calc(26px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--s5);
   display: flex;
   flex-direction: column;
-  gap: calc(18px * var(--bold-d, 1));
+  gap: var(--s5);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
 }
 
@@ -59,7 +59,7 @@
 }
 
 .bold-settings-page .bold-trigger-wizard-head h3 {
-  font-size: 26px;
+  font-size: 18px;
 }
 
 .bold-settings-page .bold-trigger-steps {
@@ -68,16 +68,15 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-steps li {
   display: inline-flex;
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   border-radius: 999px;
-  padding: calc(4px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1)) calc(4px * var(--bold-d, 1))
-    calc(4px * var(--bold-d, 1));
+  padding: var(--s1) var(--s4) var(--s1) var(--s1);
   background: var(--field);
   color: var(--muted);
   font-size: 13px;
@@ -117,7 +116,7 @@
 .bold-settings-page .bold-trigger-template {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-trigger-form label,
@@ -130,7 +129,7 @@
 .bold-settings-page .bold-trigger-form label {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-close-copy {
@@ -145,33 +144,33 @@
 .bold-settings-page .bold-trigger-report {
   display: flex;
   flex-direction: column;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-trigger-inner {
   background: var(--deep);
-  border-radius: calc(20px * var(--bold-r, 1));
-  padding: calc(16px * var(--bold-d, 1));
+  border-radius: var(--r-card);
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-trigger-inner p {
-  margin: 6px 0 0;
+  margin: var(--s2) 0 0;
 }
 
 .bold-settings-page .bold-trigger-secret {
   background: var(--deep);
   box-shadow: inset 0 0 0 1.5px var(--ink);
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-trigger-secret-value {
   display: block;
   overflow-wrap: anywhere;
-  padding: calc(12px * var(--bold-d, 1));
-  border-radius: calc(14px * var(--bold-r, 1));
+  padding: var(--s3);
+  border-radius: var(--r-in);
   background: var(--field);
 }
 
@@ -179,13 +178,13 @@
   background: var(--field);
   align-items: center;
   text-align: center;
-  gap: calc(12px * var(--bold-d, 1));
-  padding: calc(28px * var(--bold-d, 1));
+  gap: var(--s3);
+  padding: var(--s6);
 }
 
 .bold-settings-page .bold-trigger-dots {
   display: inline-flex;
-  gap: calc(6px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-dots span {
@@ -227,8 +226,8 @@
   max-height: 260px;
   overflow: auto;
   margin: 0;
-  padding: calc(12px * var(--bold-d, 1));
-  border-radius: calc(14px * var(--bold-r, 1));
+  padding: var(--s3);
+  border-radius: var(--r-in);
   background: var(--deep);
   color: var(--ink2);
   font-family: var(--font-m);
@@ -241,13 +240,13 @@
 .bold-settings-page .bold-trigger-mapgrid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s4);
 }
 
 .bold-settings-page .bold-trigger-payload {
   max-height: 420px;
   overflow: auto;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
 }
 
 .bold-settings-page .bold-trigger-leaf {
@@ -255,10 +254,10 @@
   background: transparent;
   color: var(--ink);
   border-radius: calc(10px * var(--bold-r, 1));
-  padding: calc(7px * var(--bold-d, 1)) calc(8px * var(--bold-d, 1));
+  padding: var(--s2) var(--s2);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
   align-items: center;
   text-align: left;
   overflow-wrap: anywhere;
@@ -281,27 +280,27 @@
 
 .bold-settings-page .bold-trigger-leaf-slot {
   border-radius: 999px;
-  padding: 2px calc(8px * var(--bold-d, 1));
+  padding: 2px var(--s2);
   background: var(--hi-bg);
   color: var(--hi-ink);
   font-family: var(--font-b);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .bold-settings-page .bold-trigger-slots {
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-slot {
   display: flex;
   align-items: center;
-  gap: calc(4px * var(--bold-d, 1));
+  gap: var(--s1);
   background: var(--deep);
-  border-radius: calc(16px * var(--bold-r, 1));
-  padding-right: calc(6px * var(--bold-d, 1));
+  border-radius: var(--r-in);
+  padding-right: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-slot.on {
@@ -318,8 +317,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: calc(10px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
-  border-radius: calc(16px * var(--bold-r, 1));
+  padding: var(--s3) var(--s3);
+  border-radius: var(--r-in);
   min-height: 52px;
 }
 
@@ -338,27 +337,27 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-modes legend {
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
-  margin-bottom: calc(6px * var(--bold-d, 1));
+  margin-bottom: var(--s2);
 }
 
 .bold-settings-page .bold-trigger-mode {
   display: flex;
   align-items: flex-start;
-  gap: calc(10px * var(--bold-d, 1));
-  padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-  border-radius: calc(16px * var(--bold-r, 1));
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
   background: var(--field);
 }
 
 .bold-settings-page .bold-trigger-mode input {
-  margin-top: calc(4px * var(--bold-d, 1));
+  margin-top: var(--s1);
   accent-color: var(--ink);
 }
 
@@ -373,8 +372,8 @@
   max-width: 520px;
   margin-top: max(70px, env(safe-area-inset-top, 0px));
   background: var(--panel);
-  padding: calc(24px * var(--bold-d, 1));
-  border-radius: calc(26px * var(--bold-r, 1));
+  padding: var(--s5);
+  border-radius: var(--r-card);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
 }
 
@@ -390,11 +389,11 @@
 
   .bold-settings-page .bold-trigger-scrim {
     padding-top: max(20px, env(safe-area-inset-top, 0px));
-    padding-inline: calc(12px * var(--bold-d, 1));
+    padding-inline: var(--s3);
   }
 
   .bold-settings-page .bold-trigger-dialog {
-    padding: calc(20px * var(--bold-d, 1));
-    border-radius: calc(24px * var(--bold-r, 1));
+    padding: var(--card-y) var(--card-x);
+    border-radius: var(--r-card);
   }
 }

@@ -2,25 +2,14 @@
    classic tokens come from data-pack="score" + data-theme (styles/tokens.css), which beat the bold values inherited
    from [data-ui='bold'] because they are declared on this element itself. */
 [data-ui='bold'] .bold-classic-page {
-  background: var(--ground);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--body-size);
   line-height: 1.5;
-  border-radius: calc(28px * var(--bold-r, 1));
-  padding: calc(24px * var(--bold-d, 1)) calc(20px * var(--bold-d, 1));
   min-width: 0;
-  margin-top: calc(8px * var(--bold-d, 1));
 }
 
 /* Bold's element resets (bold.css) skip this wrapper, so the classic ones apply as drawn. */
-
-@media (max-width: 860px) {
-  [data-ui='bold'] .bold-classic-page {
-    padding: calc(16px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
-    border-radius: calc(22px * var(--bold-r, 1));
-  }
-}
 
 /* 2.1.3: the terminal page's Back, in the classic paper's own tokens. */
 [data-ui='bold'] .bold-classic-page .bold-terminal-back {
@@ -30,7 +19,7 @@
   font: inherit;
   font-weight: 600;
   min-height: 44px;
-  padding: 0 calc(12px * var(--bold-d, 1)) 0 0;
+  padding: 0 var(--s3) 0 0;
   cursor: pointer;
   border-radius: 999px;
 }

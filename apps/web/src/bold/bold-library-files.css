@@ -7,14 +7,14 @@
 
 [data-ui='bold'] .bold-library .kn-files,
 [data-ui='bold'] .bold-library .kn-doc {
-  gap: calc(12px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-library .kn-files h2,
 [data-ui='bold'] .bold-library .kn-doc h2 {
   font-family: var(--font-d);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-library .kn-table-wrap {

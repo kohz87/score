@@ -2,27 +2,20 @@
 [data-ui='bold'] .bold-th {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
 }
 [data-ui='bold'] .bold-th-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px 16px;
-}
-[data-ui='bold'] .bold-th h1 {
-  margin: 0;
-  /* As tall as the action button beside it. */
-  min-height: 44px;
-  display: flex;
-  align-items: center;
+  gap: var(--s3) var(--s4);
 }
 [data-ui='bold'] .bold-th-gap {
   flex: 1;
 }
 [data-ui='bold'] .bold-th-sub {
   margin: 0;
-  max-width: 640px;
+  max-width: 720px;
 }
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-th-sub {
