@@ -1,0 +1,196 @@
+import { AgentIdSchema, type TaskDetail, type TaskSummary } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import { HttpError } from '../../errors.ts'
+import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { parseSteps } from '../steps.ts'
+import { projectedTasks, projectTask, taskSummary, taskWithApproval } from '../tasks.ts'
+import { badgeOf, columnOf, TASK_STATES } from './states.ts'
+
+// Reading the tasks Score keeps, and `project`, which puts a row's picture into `task_projections`.
+
+const SHOWN_LINES = 200
+
+const TaskRowSchema = z.object({
+  id: z.string(),
+  n: z.int(),
+  title: z.string(),
+  body: z.string(),
+  status: z.enum(TASK_STATES),
+  assignee: AgentIdSchema.nullable(),
+  room_id: z.string().nullable(),
+  created_by: z.string(),
+  origin: z.enum(['person', 'agent', 'plan', 'hermes']),
+  wanted: z.int().transform((value) => value === 1),
+  job_id: z.string().nullable(),
+  message_id: z.string().nullable(),
+  run_id: z.string().nullable(),
+  tries: z.int(),
+  note: z.string().nullable(),
+  revision: z.int(),
+  answer: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  started_at: z.string().nullable(),
+  completed_at: z.string().nullable(),
+})
+export type TaskRow = z.infer<typeof TaskRowSchema>
+
+const LinkRowSchema = z.object({ id: z.string(), n: z.int(), open: z.int() })
+
+export function readTaskRow(sqlite: DatabaseSync, id: string): TaskRow | undefined {
+  const row = sqlite.prepare('SELECT * FROM score_tasks WHERE id = ?').get(id)
+  return row === undefined ? undefined : TaskRowSchema.parse(row)
+}
+export function needTask(sqlite: DatabaseSync, id: string): TaskRow {
+  const row = readTaskRow(sqlite, id)
+  if (!row) throw new HttpError(404, 'not_found', 'Couldn’t find that task.')
+  return row
+}
+const rowsWhere = (sqlite: DatabaseSync, where: string): TaskRow[] =>
+  z.array(TaskRowSchema).parse(sqlite.prepare(`SELECT * FROM score_tasks WHERE ${where}`).all())
+
+/** What may start now, oldest first. */
+export const readyTasks = (sqlite: DatabaseSync): TaskRow[] =>
+  rowsWhere(sqlite, "status = 'ready' ORDER BY created_at, n")
+export const runningTasks = (sqlite: DatabaseSync): TaskRow[] =>
+  rowsWhere(sqlite, "status = 'running' ORDER BY n")
+
+// A task that was done stays done for the others when it is archived later: `completed_at` keeps that.
+export const parentsOf = (sqlite: DatabaseSync, id: string) =>
+  z.array(LinkRowSchema).parse(
+    sqlite
+      .prepare(
+        `SELECT t.id, t.n, t.completed_at IS NULL AS open FROM score_task_links l
+         JOIN score_tasks t ON t.id = l.depends_on WHERE l.task_id = ? ORDER BY t.n`,
+      )
+      .all(id),
+  )
+export const childrenOf = (sqlite: DatabaseSync, id: string): TaskRow[] =>
+  z.array(TaskRowSchema).parse(
+    sqlite
+      .prepare(
+        `SELECT t.* FROM score_task_links l JOIN score_tasks t ON t.id = l.task_id
+         WHERE l.depends_on = ? ORDER BY t.n`,
+      )
+      .all(id),
+  )
+export const isOpen = (sqlite: DatabaseSync, id: string) =>
+  parentsOf(sqlite, id).some((parent) => parent.open === 1)
+
+export const agentIdOf = (author: string) => (author === 'score' ? null : author)
+
+function activityOf(sqlite: DatabaseSync, id: string): TaskDetail['activity'] {
+  return z
+    .array(z.object({ at: z.string(), author: z.string(), text: z.string() }))
+    .parse(
+      sqlite
+        .prepare(
+          `SELECT at, author, text FROM score_task_activity WHERE task_id = ? ORDER BY n DESC LIMIT ${SHOWN_LINES}`,
+        )
+        .all(id),
+    )
+    .map((line) => ({ at: line.at, agentId: agentIdOf(line.author), text: line.text }))
+}
+
+/** How long the last try took, or has taken so far; the wait for a person afterwards isn't work. */
+function elapsedOf(sqlite: DatabaseSync, row: TaskRow, now: string): number | null {
+  if (row.started_at === null) return null
+  const { at } = z
+    .object({ at: z.string().nullable() })
+    .parse(
+      sqlite
+        .prepare(
+          "SELECT max(at) AS at FROM score_task_activity WHERE task_id = ? AND kind IN ('finish', 'fail')",
+        )
+        .get(row.id),
+    )
+  const end = row.status === 'running' ? now : (at ?? row.updated_at)
+  return Math.max(0, Math.floor((Date.parse(end) - Date.parse(row.started_at)) / 1000))
+}
+
+function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
+  const parents = parentsOf(sqlite, row.id)
+  const steps = parseSteps(row.body)
+  return {
+    id: row.id,
+    key: `T-${row.n}`,
+    title: row.title,
+    column: columnOf(row.status),
+    hermesStatus: row.status,
+    assignee: row.assignee,
+    reviewer: null,
+    roomId: row.room_id,
+    badge: badgeOf(
+      row.status,
+      parents.filter((parent) => parent.open === 1).map((parent) => `T-${parent.n}`),
+    ),
+    progress:
+      row.status === 'running' && steps.length
+        ? steps.filter((step) => step.done).length / steps.length
+        : null,
+    elapsedSec: elapsedOf(sqlite, row, now),
+    note: row.note,
+    updatedAt: row.updated_at,
+    by: 'score',
+    body: row.body,
+    createdBy: row.created_by,
+    steps,
+    activity: activityOf(sqlite, row.id),
+    pendingApproval: null,
+    dependsOn: parents.map((parent) => parent.id),
+    blocks: childrenOf(sqlite, row.id).map((child) => child.id),
+    runIds: row.run_id === null ? [] : [row.run_id],
+    completedAt: row.completed_at,
+  }
+}
+
+export function getTask(sqlite: DatabaseSync, id: string, now: string): TaskDetail | undefined {
+  const row = readTaskRow(sqlite, id)
+  return row && taskWithApproval(sqlite, detailOf(sqlite, row, now), Date.parse(now))
+}
+
+export interface ScoreTaskFilter {
+  room?: string | undefined
+  agent?: string | undefined
+  needsYou?: boolean | undefined
+  column?: TaskSummary['column'] | undefined
+  includeArchived?: boolean | undefined
+}
+export function listTasks(
+  sqlite: DatabaseSync,
+  filter: ScoreTaskFilter,
+  now: string,
+): TaskSummary[] {
+  const ids = z
+    .array(z.object({ id: z.string() }))
+    .parse(
+      sqlite
+        .prepare(
+          `SELECT id FROM score_tasks WHERE (?1 IS NULL OR room_id = ?1) AND (?2 IS NULL OR assignee = ?2)
+             AND (?3 = 1 OR status != 'archived')`,
+        )
+        .all(filter.room ?? null, filter.agent ?? null, filter.includeArchived ? 1 : 0),
+    )
+    .map((row) => row.id)
+  // The column comes after the approvals: a task with an open card is in Needs you, whatever its row says.
+  return projectedTasks(sqlite, Date.parse(now), ids)
+    .filter(
+      (task) =>
+        (!filter.needsYou || task.column === 'needs_you') &&
+        (!filter.column || task.column === filter.column),
+    )
+    .map(taskSummary)
+}
+
+export function project(sqlite: DatabaseSync, id: string, now: string): DomainEventDraft {
+  sqlite.prepare('UPDATE score_tasks SET revision = revision + 1 WHERE id = ?').run(id)
+  const row = needTask(sqlite, id)
+  const detail = detailOf(sqlite, row, now)
+  if (!projectTask(sqlite, detail, row.revision, null))
+    throw new Error(`The picture of ${id} is newer than its row`)
+  return {
+    type: 'task.upserted',
+    data: taskSummary(taskWithApproval(sqlite, detail, Date.parse(now))),
+  }
+}

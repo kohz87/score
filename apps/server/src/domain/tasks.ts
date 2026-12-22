@@ -8,7 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { ApprovalRowSchema, approvalView } from './approval-store.ts'
 import type { DeriveEvents, DomainEventDraft } from '../hub/ingest.ts'
-import { stampHistoryId } from './ownership.ts'
+import { isScoreTask, stampHistoryId } from './ownership.ts'
 
 const RowSchema = z.object({
   detail: z.string(),
@@ -24,6 +24,8 @@ export function projectTask(
 ): boolean {
   if (!sqlite.isTransaction) throw new Error('Task projections require a transaction')
   const task = TaskDetailSchema.parse(input)
+  // A board can't change the picture of a task Score keeps, whatever ids it holds.
+  if (incarnation !== null && isScoreTask(task.id)) return false
   const value = sqlite
     .prepare('SELECT detail, revision, incarnation FROM task_projections WHERE id = ?')
     .get(task.id)
@@ -37,7 +39,7 @@ export function projectTask(
     ON CONFLICT (id) DO UPDATE SET detail = excluded.detail, revision = excluded.revision, incarnation = excluded.incarnation,
       history_id = COALESCE(excluded.history_id, task_projections.history_id)`,
     )
-    .run(task.id, JSON.stringify(task), revision, incarnation, stampHistoryId(sqlite))
+    .run(task.id, JSON.stringify(task), revision, incarnation, stampHistoryId(sqlite, task.id))
   return true
 }
 
@@ -89,12 +91,20 @@ export function taskWithApproval(
   return withApproval(task, pendingApprovalViews(sqlite, now))
 }
 
-export function projectedTasks(sqlite: DatabaseSync, now = Date.now()): TaskDetail[] {
+/** All tasks, or only those named. */
+export function projectedTasks(
+  sqlite: DatabaseSync,
+  now = Date.now(),
+  ids?: string[],
+): TaskDetail[] {
   // Pending approvals are the same for every task; build their views once, not once per task.
   const views = pendingApprovalViews(sqlite, now)
   return sqlite
-    .prepare('SELECT detail, revision, incarnation FROM task_projections ORDER BY id')
-    .all()
+    .prepare(
+      `SELECT detail, revision, incarnation FROM task_projections
+       ${ids ? 'WHERE id IN (SELECT value FROM json_each(?))' : ''} ORDER BY id`,
+    )
+    .all(...(ids ? [JSON.stringify(ids)] : []))
     .map((row) =>
       withApproval(TaskDetailSchema.parse(JSON.parse(RowSchema.parse(row).detail)), views),
     )
