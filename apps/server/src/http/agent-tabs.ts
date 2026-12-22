@@ -48,7 +48,7 @@ export function registerAgentTabRoutes(
     return ModelSettingsSchema.parse(await port.updateModelSettings(agentId, update))
   })
 
-  registerAgentSkillRoutes(app, port, support)
+  registerAgentSkillRoutes(app, port, support, db && ingest && { db, ingest, clock })
 
   app.get('/api/agents/:agentId/channels', async (request) => {
     const { agentId } = AgentParams.parse(request.params)
