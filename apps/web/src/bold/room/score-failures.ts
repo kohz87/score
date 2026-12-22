@@ -35,6 +35,8 @@ export const SCORE_FAILURES: Readonly<Record<string, Remedy>> = {
 export const SCORE_ENDINGS: readonly string[] = [
   'The reply reached its length limit and stops here.',
   'I stopped after 30 minutes. Send "continue" to keep going.',
+  'I stopped after 50 steps. Send "continue" to keep going.',
+  "I stopped, because you didn't allow what I tried.",
 ]
 
 /** The failure this reply ended with, or undefined: the sentence alone, or with the notices the server puts under it. */
