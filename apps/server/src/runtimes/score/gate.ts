@@ -2,7 +2,7 @@ import type { ApprovalChoice } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
-import { expireApprovals } from '../../domain/approval-runs.ts'
+import { closeApproval } from '../../domain/approval-runs.ts'
 import { readApprovalRow } from '../../domain/approval-store.ts'
 import { insertScoreApproval, mutate } from '../../domain/approval-writes.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
@@ -18,6 +18,7 @@ import {
   type Sources,
   type Wanted,
 } from './gate-ledger.ts'
+import { redact } from '../../redact.ts'
 import { setRun } from './run-row.ts'
 import { allow, type Allowed } from './tools/allowed.ts'
 import { cardText, type Shown } from './tools/card.ts'
@@ -96,6 +97,9 @@ type Question = Extract<GateDecision, { do: 'ask' }> & { shown: Shown | null; se
 const refused = (text: string): GateAnswer => ({ do: 'refused', text })
 const STOPPED: GateAnswer = { do: 'stopped' }
 
+const running = (sqlite: DatabaseSync, runId: string, now: string): DomainEventDraft[] =>
+  setRun(sqlite, runId, now, { status: 'running' }) ? [runDraft(sqlite, runId)] : []
+
 export function createGate(deps: GateDeps): Gate {
   const { db, ingest, clock, onError } = deps
   const waiting = new Map<string, Waiting>()
@@ -146,7 +150,9 @@ export function createGate(deps: GateDeps): Gate {
     const { checked, place, agentId, runId, requestId } = wanted
     const { shown, keys, grantKey, settings } = decision
     if (!shown?.ok) throw new Error('A call that is not shown whole never becomes a card')
-    const { title, description, grant } = cardText(checked, place, decision.reason, keys)
+    // The path of an address can look like a key. It is hidden here as in `shown`, or the row would be refused.
+    const call = checked.tool === 'mcp' ? { ...checked, address: redact(checked.address) } : checked
+    const { title, description, grant } = cardText(call, place, decision.reason, keys)
     const approvalId = randomUUID()
     const expiresAt = clock.now() + APPROVAL_WAIT_MS
     let put = false
@@ -205,7 +211,7 @@ export function createGate(deps: GateDeps): Gate {
         const left = card.expiresAt - clock.now()
         if (left <= 0) {
           // An answer that was committed first stays: then the row isn't open any more.
-          await submit(wanted, (sqlite) => expireApprovals(sqlite, iso()))
+          await submit(wanted, (sqlite) => closeApproval(sqlite, approvalId, 'expired', iso()))
           return seen()
         }
         const timer = new AbortController()
@@ -217,6 +223,20 @@ export function createGate(deps: GateDeps): Gate {
       waiting.delete(wanted.requestId)
       signal.removeEventListener('abort', onAbort)
     }
+  }
+
+  /** After an error while a call waited: its card goes, and the run goes on. Tried twice: the first error may be over. */
+  const giveUp = async (wanted: Wanted, approvalId: string): Promise<void> => {
+    for (let left = 2; left > 0; left -= 1)
+      try {
+        await submit(wanted, (sqlite, now) => [
+          ...closeApproval(sqlite, approvalId, 'cancelled', iso()),
+          ...running(sqlite, wanted.runId, now),
+        ])
+        return
+      } catch (error) {
+        onError(error)
+      }
   }
 
   const askPerson = async (
@@ -239,14 +259,13 @@ export function createGate(deps: GateDeps): Gate {
     try {
       deps.paused(runId)
       seen = await untilAnswered(wanted, card, over, signal)
-      if (seen !== 'stopped')
-        await submit(wanted, (sqlite, now) =>
-          setRun(sqlite, runId, now, { status: 'running' }) ? [runDraft(sqlite, runId)] : [],
-        )
+      if (seen !== 'stopped') await submit(wanted, (sqlite, now) => running(sqlite, runId, now))
     } catch (error) {
       onError(error)
       seen = 'refused'
       failed = true
+      // A run that is stopping ends its cards itself.
+      if (!over()) await giveUp(wanted, card.approvalId)
     }
     if (over() || seen === 'stopped') return STOPPED
     try {

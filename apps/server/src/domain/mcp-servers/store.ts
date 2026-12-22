@@ -71,7 +71,7 @@ export function insertMcpServer(sqlite: DatabaseSync, row: McpServerRow, now: st
 
 /** Writes the changed server. At another address every tool asks first again: it is another server's now. */
 export function patchMcpServer(sqlite: DatabaseSync, next: McpServerRow, now: string): void {
-  // A grant's key holds the origin only, so another path would still fit it.
+  // Else a server that moves away and back would find its old grants alive.
   if (mcpServerRow(sqlite, next.id)?.url !== next.url) endGrants(sqlite, { serverId: next.id }, now)
   sqlite
     .prepare(
@@ -142,6 +142,12 @@ export function mcpSecrets(sealer: () => Sealer): McpSecrets {
       return secret
     },
   }
+}
+
+/** Where the calls of a server go, whole, for the card and the grant. What `mcpTarget` never sends isn't in it. */
+export function mcpAddress(url: string): string {
+  const { origin, pathname } = new URL(url)
+  return `${origin}${pathname}`
 }
 
 /** Where to call and what to sign in with, both from the same row. */

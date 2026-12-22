@@ -99,9 +99,9 @@ export function checkCall(
     return { ok: false, text: `The arguments must be at most ${ARGUMENTS_MAX_BYTES} bytes long.` }
   const copy = structuredClone(args)
   if (typeof tool === 'string') return { ok: true, call: { tool: 'own', name: tool, args: copy } }
-  const { serverId, origin, toolDigest } = tool
+  const { serverId, address, toolDigest } = tool
   return {
     ok: true,
-    call: { tool: 'mcp', serverId, origin, name: tool.name, toolDigest, args: copy },
+    call: { tool: 'mcp', serverId, address, name: tool.name, toolDigest, args: copy },
   }
 }

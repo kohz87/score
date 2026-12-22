@@ -95,8 +95,8 @@ export function grantKey(call: CheckedCall, place: Place, keys: readonly string[
       return key('host', host)
     }
     case 'mcp': {
-      const { serverId, origin, name, toolDigest } = call
-      return key('mcp', { serverId, origin, name, toolDigest })
+      const { serverId, address, name, toolDigest } = call
+      return key('mcp', { serverId, address, name, toolDigest })
     }
     case 'read_file':
     case 'search_files':

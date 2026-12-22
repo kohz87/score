@@ -946,7 +946,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
 - `apps/server/src/runtimes/score/providers/sdk-replay.ts` — vendor data that goes back within a turn.
 - `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
-- `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, and their name table.
+- `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, their size and their name table.
+- `apps/server/src/runtimes/score/tool-schema.ts` — what a model sees of the schema of an outside server's tool: its shape, without the server's prose.
 - `apps/server/src/runtimes/score/gate.ts` — asks, waits, looks again, starts; alone calls `allow`.
 - `apps/server/src/runtimes/score/tool-step.ts` — one reply's calls: ask, run, store, in order.
 - `apps/server/src/runtimes/score/team-tools.ts` — joins hand-offs and leading.
@@ -1132,7 +1133,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/approval-schemas.ts` — gate signal and approval signal row schemas.
 - `apps/server/src/domain/approval-writes.ts` — approval row insertion, change journal and choice recording.
 - `apps/server/src/domain/approval-signals.ts` — bridge signal application, hidden-card folding, replay and tool completion claims.
-- `apps/server/src/domain/approval-runs.ts` — Score-run approval request, response, close and expiry.
+- `apps/server/src/domain/approval-runs.ts` — Score-run approval request, response, close and expiry; `closeApproval` ends one row.
 - `apps/server/src/domain/briefs.ts` — brief public surface and re-exports.
 - `apps/server/src/domain/brief-types.ts` — brief, task-link and turn row schemas and types.
 - `apps/server/src/domain/brief-queries.ts` — brief, task and turn reads plus title and actionability helpers.

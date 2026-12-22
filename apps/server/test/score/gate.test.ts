@@ -270,9 +270,10 @@ test('an MCP tool asks by its level, its tick, and what the model was shown', as
   let step = 0
   const use = () => world.ask(run, 'mcp_files_list', {}, { step: (step += 1) })
   expect(await use()).toMatchObject({ do: 'refused' })
-  const { serverId, origin, name, toolDigest } = MCP
+  const { serverId, address: url, name, toolDigest } = MCP
+  const { origin } = new URL(url)
   const times = { created_at: AT, updated_at: AT }
-  insertRow(db.sqlite, 'mcp_servers', { id: serverId, label: 'x', url: origin, origin, ...times })
+  insertRow(db.sqlite, 'mcp_servers', { id: serverId, label: 'x', url, origin, ...times })
   insertRow(db.sqlite, 'mcp_server_tools', {
     ...{ server_id: serverId, name, input_schema: '{}', digest: toolDigest, level: 'run' },
     seen_at: AT,
@@ -294,9 +295,16 @@ test('an MCP tool asks by its level, its tick, and what the model was shown', as
   expect(await asked).toMatchObject({ do: 'run' })
   expect(await use()).toMatchObject({ do: 'run' })
   expect(world.toolRows().map((row) => row['allowed_by'])).toEqual(['profile', 'approval', 'grant'])
-  db.sqlite.exec("UPDATE mcp_servers SET origin = 'https://other.example'")
+  db.sqlite.exec(
+    "UPDATE mcp_servers SET url = 'https://other.example/mcp', origin = 'https://other.example'",
+  )
   expect(await use()).toMatchObject({ do: 'refused' })
-  db.sqlite.exec(`UPDATE mcp_servers SET origin = '${origin}', removed_at = '${AT}'`)
+  // Another path of the same host is another address too, whether or not somebody ended the grant.
+  db.sqlite.exec(`UPDATE mcp_servers SET url = '${origin}/other', origin = '${origin}'`)
+  expect(await use()).toMatchObject({ do: 'refused' })
+  db.sqlite.exec(`UPDATE mcp_servers SET url = '${url}'`)
+  expect(await use()).toMatchObject({ do: 'run' })
+  db.sqlite.exec(`UPDATE mcp_servers SET removed_at = '${AT}'`)
   expect(await use()).toMatchObject({ do: 'refused' })
 })
 

@@ -6,7 +6,7 @@ const place = (): Place => ({ sandbox: 'docker', network: false, folder: '/work/
 const mcp = () => ({
   tool: 'mcp' as const,
   serverId: 'example',
-  origin: 'https://tools.example',
+  address: 'https://tools.example/mcp',
   name: 'search',
   toolDigest: 'b'.repeat(64),
   args: { query: 'one', nested: { list: [1, 2, { deep: 'x' }] } },

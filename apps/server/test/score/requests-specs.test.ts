@@ -24,7 +24,7 @@ const mcp = (name: string, change: Partial<McpTool> = {}): McpTool => ({
   serverId: 'notes',
   label: 'Notes',
   name,
-  origin: 'https://tools.invalid:443',
+  address: 'https://tools.invalid/mcp',
   toolDigest: `digest of ${name}`,
   description: `Does ${name}.`,
   parameters: { type: 'object' },
@@ -53,7 +53,7 @@ test('the table has each tool as it was when the list was made, and only listed 
   expect(table.fromModel('mcp_notes_look')).toEqual({
     serverId: 'notes',
     name: 'look',
-    origin: 'https://tools.invalid:443',
+    address: 'https://tools.invalid/mcp',
     toolDigest: 'digest of look',
   })
   expect(table.fromModel('orch_start')).toBe('orch.start')
@@ -86,14 +86,19 @@ test('at most 128 tools and 256 KB: the last MCP tools go, and are named', () =>
     fc.property(fc.array(fc.nat(9000), { maxLength: 200 }), fc.boolean(), (sizes, doubled) => {
       const tools = sizes.map((size, n) =>
         mcp(`t${String(n).padStart(3, '0')}`, {
-          parameters: { type: 'object', title: 'x'.repeat(size) },
+          // 100 characters each: a longer value would be cut.
+          parameters: {
+            type: 'object',
+            enum: Array.from({ length: Math.ceil(size / 100) }, (_, i) => `${i}`.padEnd(100, 'x')),
+          },
         }),
       )
       const given = doubled ? tools.flatMap((tool) => [tool, tool]) : tools
-      const { specs, table, leftOut } = toolSpecs(facts({ own: [own], mcp: given }))
+      const { specs, bytes: counted, table, leftOut } = toolSpecs(facts({ own: [own], mcp: given }))
       expect(specs.length).toBeLessThanOrEqual(MAX_TOOLS)
       const bytes = specs.reduce((sum, s) => sum + Buffer.byteLength(JSON.stringify(s)), 0)
       expect(bytes).toBeLessThanOrEqual(MAX_SPEC_BYTES)
+      expect(counted).toBe(bytes)
       expect(specs.slice(0, 7).map((s) => s.name)).toEqual([...names(), 'orch_start'])
       const kept = specs.slice(7).map((s) => table.fromModel(s.name))
       const all = [...kept, ...leftOut].map((tool) =>

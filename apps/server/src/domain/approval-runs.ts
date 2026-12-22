@@ -88,55 +88,36 @@ export function respondRunApproval(
     if (row) recordChoice(sqlite, row.id, choice, at)
   })
 }
-export function closeRunApprovals(
-  sqlite: DatabaseSync,
-  runId: string,
-  at: string,
-): DomainEventDraft[] {
-  return mutate(sqlite, at, {}, () => {
-    for (const { id } of z
-      .array(IdSchema)
-      .parse(
-        sqlite
-          .prepare(
-            `SELECT id FROM approvals WHERE run_id = ? AND phase IN ('guardian_evaluating', 'human_pending')`,
-          )
-          .all(runId),
-      ))
-      patchApproval(sqlite, id, { closed_reason: 'run_ended', closed_at: at }, at)
-  })
-}
 /** Where the agent works was changed: what waits was asked for the old place. Told apart from the person's "no". */
 export const SETTINGS_CHANGED = 'settings_changed'
-export function closeAgentApprovals(
+/** Ends the approvals that still wait and fit `which`, a condition with one value. One that was answered stays as it is. */
+function closeWaiting(
   sqlite: DatabaseSync,
-  agentId: string,
+  which: 'id = ?' | 'run_id = ?' | 'expires_at <= ?' | "profile = ? AND origin = 'score-agent'",
+  value: string,
+  reason: 'run_ended' | 'expired' | 'cancelled' | typeof SETTINGS_CHANGED,
   at: string,
 ): DomainEventDraft[] {
   return mutate(sqlite, at, {}, () => {
-    for (const { id } of z
-      .array(IdSchema)
-      .parse(
-        sqlite
-          .prepare(
-            `SELECT id FROM approvals WHERE profile = ? AND origin = 'score-agent' AND phase = 'human_pending'`,
-          )
-          .all(agentId),
-      ))
-      patchApproval(sqlite, id, { closed_reason: SETTINGS_CHANGED, closed_at: at }, at)
+    const waiting = sqlite
+      .prepare(
+        `SELECT id FROM approvals WHERE phase IN ('guardian_evaluating', 'human_pending') AND ${which}`,
+      )
+      .all(value)
+    for (const { id } of z.array(IdSchema).parse(waiting))
+      patchApproval(sqlite, id, { closed_reason: reason, closed_at: at }, at)
   })
 }
-export function expireApprovals(sqlite: DatabaseSync, at: string): DomainEventDraft[] {
-  return mutate(sqlite, at, {}, () => {
-    for (const { id } of z
-      .array(IdSchema)
-      .parse(
-        sqlite
-          .prepare(
-            `SELECT id FROM approvals WHERE phase IN ('guardian_evaluating', 'human_pending') AND expires_at <= ?`,
-          )
-          .all(at),
-      ))
-      patchApproval(sqlite, id, { closed_reason: 'expired', closed_at: at }, at)
-  })
-}
+export const closeRunApprovals = (sqlite: DatabaseSync, runId: string, at: string) =>
+  closeWaiting(sqlite, 'run_id = ?', runId, 'run_ended', at)
+export const expireApprovals = (sqlite: DatabaseSync, at: string) =>
+  closeWaiting(sqlite, 'expires_at <= ?', at, 'expired', at)
+export const closeAgentApprovals = (sqlite: DatabaseSync, agentId: string, at: string) =>
+  closeWaiting(sqlite, "profile = ? AND origin = 'score-agent'", agentId, SETTINGS_CHANGED, at)
+/** Only this one: its time is over, or nobody waits for its answer any more. */
+export const closeApproval = (
+  sqlite: DatabaseSync,
+  id: string,
+  reason: 'expired' | 'cancelled',
+  at: string,
+) => closeWaiting(sqlite, 'id = ?', id, reason, at)

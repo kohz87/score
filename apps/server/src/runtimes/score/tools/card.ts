@@ -46,12 +46,8 @@ export function callText(call: CheckedCall): string {
     case 'web_fetch':
       return call.url
     case 'mcp': {
-      const { serverId, origin, name, args } = call
-      return JSON.stringify(
-        { server: serverId, address: origin, tool: name, arguments: args },
-        null,
-        2,
-      )
+      const { serverId, address, name, args } = call
+      return JSON.stringify({ server: serverId, address, tool: name, arguments: args }, null, 2)
     }
     case 'read_file':
     case 'search_files':
@@ -94,7 +90,7 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
     case 'web_fetch':
       return `Every page of ${hostKeyOf(call.url) ?? 'no address'}`
     case 'mcp':
-      return `The tool ${call.name} of the server ${call.serverId} at ${call.origin}, with any arguments, until the tool changes`
+      return `The tool ${call.name} of the server ${call.serverId} at ${call.address}, with any arguments, until the tool changes`
     case 'read_file':
     case 'search_files':
     case 'write_file':

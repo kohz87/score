@@ -24,7 +24,7 @@ export const DOCKER: Place = { sandbox: 'docker', network: false, folder: FOLDER
 export const DANGEROUS = 'rm -rf build'
 export const MCP = {
   serverId: 'files',
-  origin: 'https://tools.example',
+  address: 'https://tools.example/mcp',
   name: 'list',
   toolDigest: 'c'.repeat(64),
 }

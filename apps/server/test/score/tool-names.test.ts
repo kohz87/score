@@ -8,7 +8,7 @@ import {
   type ToolName,
 } from '../../src/runtimes/score/tools/names.ts'
 
-const shown = { origin: 'https://tools.example', toolDigest: 'a'.repeat(64) }
+const shown = { address: 'https://tools.example/mcp', toolDigest: 'a'.repeat(64) }
 
 test('a name is spelled with the letters every vendor takes', () => {
   expect(modelName('shell')).toBe('shell')

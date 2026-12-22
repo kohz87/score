@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest'
+import { mcpServerRow, patchMcpServer } from '../../src/domain/mcp-servers/store.ts'
+import { mcpToolsFor } from '../../src/domain/mcp-servers/tools.ts'
 import { addOverride } from '../../src/domain/team-rules.ts'
+import { nameTable } from '../../src/runtimes/score/tools/names.ts'
 import { AT, engineSuite } from './engine-helpers.ts'
-import { DANGEROUS, gateOn, openRun, tick } from './gate-helpers.ts'
+import { DANGEROUS, DOCKER, gateOn, openRun, tick } from './gate-helpers.ts'
 
 // Each condition for a start, alone: the person said yes, the call waits for its place, and then one thing isn't true.
 
@@ -57,23 +60,58 @@ test.each([
   expect(await approvedThen(change)).not.toBe('run')
 })
 
-test('a tool that stopped being available while its card waited doesn’t start', async () => {
-  let level: 'ask' | 'off' = 'ask'
+/** A call of an outside tool whose card waits. */
+async function toolAsked(path = 'mcp') {
   const world = gateOn()
   const { sqlite } = world.db
   const at = '2026-12-22T00:00:00.000Z'
   sqlite.exec(`
     INSERT INTO mcp_servers (id, label, url, origin, created_at, updated_at)
-      VALUES ('files', 'x', 'https://tools.example', 'https://tools.example', '${at}', '${at}');
+      VALUES ('files', 'x', 'https://tools.example/${path}', 'https://tools.example', '${at}', '${at}');
     INSERT INTO mcp_server_tools (server_id, name, input_schema, digest, level, seen_at)
-      VALUES ('files', 'list', '{}', '${'c'.repeat(64)}', '${level}', '${at}');
+      VALUES ('files', 'list', '{}', '${'c'.repeat(64)}', 'ask', '${at}');
     INSERT INTO mcp_server_agents VALUES ('files', 'builder')`)
-  const asked = world.ask(openRun(world.db, 'r'), 'mcp_files_list', {})
+  const [tool] = mcpToolsFor(sqlite, 'builder')
+  const run = { ...openRun(world.db, 'r'), place: DOCKER, table: nameTable([tool!]) }
+  const call = {
+    requestId: 'r:1:1',
+    runId: 'r',
+    step: 1,
+    call: 1,
+    name: 'mcp_files_list',
+    args: {},
+  }
+  const asked = world.gate.ask(call, run, new AbortController().signal)
   await tick()
-  level = 'off'
-  sqlite.exec(`UPDATE mcp_server_tools SET level = '${level}'`)
+  return { world, sqlite, asked, at }
+}
+
+test('a tool that stopped being available while its card waited doesn’t start', async () => {
+  const { world, sqlite, asked } = await toolAsked()
+  sqlite.exec("UPDATE mcp_server_tools SET level = 'off'")
   await world.answer('once')
   expect(await asked).toMatchObject({ do: 'refused' })
+})
+
+test('a yes to a card of one path doesn’t start the tool at another path of the host', async () => {
+  const { world, sqlite, asked, at } = await toolAsked()
+  const [card] = world.cards()
+  expect(JSON.parse(String(card!['command']))).toMatchObject({
+    address: 'https://tools.example/mcp',
+  })
+  expect(card!['grant_text']).toContain('at https://tools.example/mcp, with')
+  patchMcpServer(sqlite, { ...mcpServerRow(sqlite, 'files')!, url: 'https://tools.example/b' }, at)
+  expect(await world.answer('session')).toBe(true)
+  expect(await asked).toMatchObject({ do: 'refused' })
+})
+
+test('a path that looks like a key is hidden on the card, and the tool can still be allowed', async () => {
+  const { world, asked } = await toolAsked(['sk', '-or-', 'a1'.repeat(16)].join(''))
+  const [card] = world.cards()
+  expect(card!['command']).toContain('"address": "https://tools.example/[redacted]"')
+  expect(card!['grant_text']).toContain('at https://tools.example/[redacted], with')
+  await world.answer('once')
+  expect(await asked).toMatchObject({ do: 'run' })
 })
 
 test.each([
