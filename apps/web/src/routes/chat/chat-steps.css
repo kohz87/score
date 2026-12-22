@@ -1,0 +1,197 @@
+/* RT.U1-2: one-line steps. A tool call is one line that opens on click; a run of calls shares one coloured rail.
+   Both the classic pages and the bold room draw these, so every bold-only token falls back to a classic one. */
+
+.chat-message-parts {
+  --chat-parts-gap: 10px;
+}
+
+[data-ui='bold'] .bold-message .chat-message-parts {
+  --chat-parts-gap: calc(6px * var(--bold-d, 1));
+}
+
+/* In Score's own look the bold shell picks dark or light by itself, so the classic card border (which follows the
+   device) can be a light line on a dark ground. A custom look or a pack keeps the token the Customizer sets. */
+:root:not([data-look='custom']):not([data-pack]:not([data-pack='score']))
+  [data-ui='bold']
+  :is(.chat-step, .chat-step-head) {
+  --chat-card-border: var(--line);
+}
+
+/* The room's .chat-card (bold-room-messages.css) gives a border and background; this selector outweighs it. */
+.chat-message-parts details.chat-step.chat-card {
+  flex: 1 1 100%;
+  align-self: stretch;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 3px 0;
+}
+
+/* A step of a run: on the rail, pulled up over the parts' gap so the line is unbroken. A sub-agent's nested calls
+   have no rail of their own (their list already draws one). */
+.chat-message-parts details.chat-step.chat-card.chat-step--run {
+  margin-top: calc(-1 * var(--chat-parts-gap));
+  border-left: 2px solid var(--step-color);
+  padding-left: 14px;
+}
+
+.chat-step-head {
+  flex: 1 1 100%;
+  align-self: stretch;
+  border-left: 2px solid var(--step-color);
+  padding: 0 0 3px 14px;
+  font-size: 13px;
+  color: var(--muted, var(--ink-muted));
+}
+
+.chat-step-head .chat-step-spin {
+  margin: 0 3px;
+}
+
+.chat-step.chat-card > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--chat-card-border);
+  background: var(--panel, var(--card));
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.chat-step.chat-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-step.chat-card > summary:hover {
+  background: var(--field, var(--subtle));
+}
+
+.chat-step.chat-card > summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.chat-step-mark {
+  flex: 0 0 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.chat-tool--ok > summary .chat-step-mark {
+  color: var(--ok, var(--agent-jade-text));
+}
+
+.chat-tool--error > summary .chat-step-mark,
+.chat-tool--error > summary .chat-tool-status {
+  color: var(--bad, var(--agent-coral-text));
+}
+
+.chat-step-verb {
+  flex: 0 0 66px;
+  font-family: var(--font-m, var(--font-code));
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-step-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink2, var(--chat-secondary));
+}
+
+/* Only "Failed" is shown; "Done" and "Running" are read out, the mark already shows them. */
+.chat-tool-status {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chat-step:not(.chat-tool--error) > summary .chat-tool-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chat-step-chevron {
+  flex: none;
+  color: var(--muted, var(--ink-muted));
+}
+
+.chat-step-chevron::before {
+  content: '›';
+}
+
+.chat-step[open] > summary .chat-step-chevron::before {
+  content: '⌄';
+}
+
+.chat-step-detail {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--chat-card-border);
+  background: var(--bg, var(--subtle));
+  font-family: var(--font-m, var(--font-code));
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.chat-tool-body {
+  margin: 6px 0 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.chat-step-spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--chat-card-border);
+  border-top-color: var(--ok, var(--agent-jade-text));
+  vertical-align: -2px;
+  animation: chat-step-turn 1s linear infinite;
+}
+
+@keyframes chat-step-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-step-spin {
+    animation: none;
+  }
+}
+
+/* Touch targets: a closed step is at least 44px high on coarse pointers. */
+@media (pointer: coarse) {
+  .chat-step.chat-card > summary {
+    min-height: 44px;
+  }
+}
+
+/* On a phone the sub-agent chip leaves its line almost no room; the line itself starts with "Sub-agent". */
+@media (max-width: 600px) {
+  .chat-tool--subagent > summary .chat-subagent-label {
+    display: none;
+  }
+}

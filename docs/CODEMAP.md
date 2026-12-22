@@ -587,7 +587,14 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ContextMeterCountdown.tsx` — animated compaction token countdown.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
 - `apps/web/src/routes/chat/message-item-types.ts` — expansion and tool-part types shared by message rendering.
-- `apps/web/src/routes/chat/MessageToolCard.tsx` — tool and sub-agent call card.
+- `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; arguments and result inside).
+- `apps/web/src/routes/chat/step-model.ts` — one-line steps: the verb for a tool name and where each call sits in its run (pure).
+- `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the step verb and run places.
+- `apps/web/src/routes/chat/StepHead.tsx` — the head drawn once above a run of steps (agent, working or done, count).
+- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows, the coloured rail, the detail panel and the spinner (classic and bold).
+- `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
+- `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
+- `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/MessageActions.tsx` — finished-message action row, retry and rewind controls.
 - `apps/web/src/routes/chat/MessageStopReply.tsx` — streaming stop control and stalled-reply line.
@@ -1448,7 +1455,7 @@ likely to be the entry point for a change.
 - `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc; on 12+ cores the server tests get 6 workers and web 3), serial otherwise. Tested by `check.test.mjs`.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
-- `scripts/engine-boundary.mjs` — `runtimes/` imports from `hermes/` only what its shrinking allowlist names, and `domain/engine/` never reaches `hermes/`; run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/engine-boundary.mjs` — `runtimes/` takes from `hermes/` only the types its shrinking allowlist names, `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
@@ -1520,6 +1527,7 @@ likely to be the entry point for a change.
 - `e2e/bold-connections-look-helpers.ts` — shared setup and journey helpers for the bold Connections, Tools and Look specs.
 - `e2e/bold-library-editor-helpers.ts` — shared library-editor navigation, note creation and zip-reading helpers.
 - `e2e/bold-library-helpers.ts` — shared bold Library navigation, note, file and zip helpers.
+- `e2e/v2-steps.spec.ts` — one-line steps in the room at 1440, 1000 and 390px, dark and light: height, ellipsis, keyboard, rail, sub-agent, reduced motion.
 - `e2e/bold-chat-quota.spec.ts` — a coding agent's direct chat: quota pill, Chat info section and `/status` (decision 186).
 - `e2e/bold-room-fixtures.ts` — rooms and agents used by bold-room specs.
 - `e2e/bold-needs-you-helpers.ts` — shared needs-you room jobs, approvals, exchanges and orchestration/workflow run fixtures.

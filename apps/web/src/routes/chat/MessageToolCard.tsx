@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { subagentLine, subagentReport } from '../../components/subagent.ts'
 import type { Expansion, ToolPart } from './message-item-types.ts'
+import { stepVerb, type StepPlace } from './step-model.ts'
 
 const STATUS_LABEL = { running: 'Running', ok: 'Done', error: 'Failed' } as const
 
@@ -12,6 +13,7 @@ export function ToolCard({
   live,
   nested = [],
   agent,
+  place,
 }: {
   part: ToolPart
   expansion: Expansion
@@ -19,6 +21,8 @@ export function ToolCard({
   /** The calls a sub-agent made under this Agent call (PLAN 8.7), shown inside the card. */
   nested?: ToolPart[]
   agent?: AgentSummary | undefined
+  /** Set for a call drawn in the reply itself (on its run's rail); a sub-agent's nested calls have none. */
+  place?: StepPlace | undefined
 }) {
   const [open, setOpen] = useState(false)
   const [seen, setSeen] = useState(expansion.version)
@@ -30,33 +34,43 @@ export function ToolCard({
   // A tool that never reported back in a finished reply is not "running" any more.
   const status = part.status === 'running' && !live ? 'ok' : part.status
   const sub = part.subagent
+  const taskLine = sub && part.args
   return (
     <details
-      className={`chat-card chat-tool chat-tool--${status}${sub ? ' chat-tool--subagent' : ''}`}
+      className={`chat-card chat-tool chat-tool--${status}${sub ? ' chat-tool--subagent' : ''} chat-step${place ? ' chat-step--run' : ''}`}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>
-        {sub ? (
+      <summary title={part.tool}>
+        <span className="chat-step-mark" aria-hidden>
+          {status === 'running' ? (
+            <span className="chat-step-spin" />
+          ) : status === 'error' ? (
+            '✕'
+          ) : (
+            '✓'
+          )}
+        </span>
+        <span className="chat-step-verb">{stepVerb(part.tool)}</span>
+        {sub && (
           <>
             {agent && <AgentGlyph agent={agent} size="xs" decorative />}
             <span className="chat-subagent-label">sub-agent</span>
-            <span className="chat-tool-args">
-              {subagentLine(
-                sub.status === 'running' && !live ? { ...sub, status: 'done' } : sub,
-                nested.length,
-              )}
-            </span>
-          </>
-        ) : (
-          <>
-            <code className="chat-tool-name">{part.tool}</code>
-            <span className="chat-tool-args">{part.args}</span>
           </>
         )}
+        <span className="chat-step-target">
+          {sub
+            ? subagentLine(
+                sub.status === 'running' && !live ? { ...sub, status: 'done' } : sub,
+                nested.length,
+              )
+            : // Codex sends MCP calls with no arguments: the full name is then the only thing that tells them apart.
+              part.args || part.tool}
+        </span>
         <span className="chat-tool-status">{STATUS_LABEL[status]}</span>
+        <span className="chat-step-chevron" aria-hidden />
       </summary>
-      {sub && part.args && (
+      {taskLine && (
         <p className="chat-subagent-task">
           <code className="chat-tool-name">{part.tool}</code> {part.args}
         </p>
@@ -68,15 +82,20 @@ export function ToolCard({
           ))}
         </div>
       )}
-      {!sub && part.args && (
-        <pre className="chat-tool-body" aria-label="Arguments">
-          {part.args}
-        </pre>
-      )}
-      {part.result && (
-        <pre className="chat-tool-body" aria-label="Result">
-          {sub ? subagentReport(part.result) : part.result}
-        </pre>
+      {(!taskLine || part.result) && (
+        <div className="chat-step-detail">
+          {!taskLine && <code className="chat-tool-name">{part.tool}</code>}
+          {!sub && part.args && (
+            <pre className="chat-tool-body" aria-label="Arguments">
+              {part.args}
+            </pre>
+          )}
+          {part.result && (
+            <pre className="chat-tool-body" aria-label="Result">
+              {sub ? subagentReport(part.result) : part.result}
+            </pre>
+          )}
+        </div>
       )}
     </details>
   )

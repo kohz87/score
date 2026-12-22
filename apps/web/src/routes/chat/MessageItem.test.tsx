@@ -42,7 +42,8 @@ test('text parts render as Markdown', () => {
 
 test('a tool part is a collapsed card that opens to its arguments and result', () => {
   render(<MessageItem message={make([tool('terminal')])} agents={[]} />)
-  const summary = screen.getByText('terminal').closest('summary')!
+  const summary = screen.getByTitle('terminal')
+  expect(summary.tagName).toBe('SUMMARY')
   const details = summary.closest('details')!
   expect(details.open).toBe(false)
   expect(screen.getByText('Done')).toBeTruthy()
@@ -86,8 +87,8 @@ test('a sub-agent card nests the sub-agent’s calls, collapsed, with a one-line
   expect(screen.getByText('sub-agent')).toBeTruthy()
   // The nested call lives inside the Agent card; the orphan stays beside it.
   expect(details.textContent).toContain('Bash')
-  expect(screen.getByText('Read').closest('details')).not.toBe(details)
-  expect(details.contains(screen.getByText('Read'))).toBe(false)
+  expect(screen.getByTitle('Read').closest('details')).not.toBe(details)
+  expect(details.contains(screen.getByTitle('Read'))).toBe(false)
   expect(screen.getAllByText('Bash')).toHaveLength(1)
 })
 

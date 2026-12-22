@@ -48,6 +48,7 @@ Results; needs-you cards (same components) onto a page as well. Graph, Info, tak
 | Settings › Usage limits | R6 | Section not listed |
 | Room status line "today $" | R6 | Not drawn |
 | Undo these changes | R3 | Not drawn |
+| Watch screen on a working group of steps (`chat.js:45`) | No PLAN task: owner to place | Not drawn |
 
 Rule (RT-runtime 2.5): a whole section an engine lacks stays with one plain line; a single control it lacks is not drawn.
 
