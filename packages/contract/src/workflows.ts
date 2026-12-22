@@ -899,7 +899,7 @@ export const WorkflowRunCreateSchema = z
     /** Required for every coding agent whose reach goes beyond its workspace (`409 reach_not_acknowledged`). */
     acknowledgeCodingReach: WorkflowCodingReachAcknowledgementSchema.optional(),
     /** Sources whose unknown cost is accepted from the start (with `unknownSpend: 'pause'`; 'continue' accepts all). */
-    acceptUnknownCost: z.array(CostSourceSchema).max(3).optional(),
+    acceptUnknownCost: z.array(CostSourceSchema).max(4).optional(),
     /** How many coding launches the run may release (default: the coding step nodes × their tries, at most 100). */
     codingSteps: z.int().min(1).max(ORCH_LIMITS.maxCodingSteps).optional(),
     /** 8.6: the quota floor for every coding agent of this run; omitted = each agent's own floor. */

@@ -7,7 +7,14 @@ import type { CodingRuntime } from '../runtimes/coding/service.ts'
 import { getCodingAgent } from '../runtimes/coding/store.ts'
 import { absentEngine } from './absent-engine.ts'
 import { codingEngine } from './coding-engine.ts'
-import { engineOf, engineOfRuntime, isCodingRuntime, runtimeOfAgent } from './engine-of.ts'
+import {
+  engineOf,
+  engineOfRuntime,
+  hasLeftCoding,
+  isCodingRuntime,
+  isRemovedProfile,
+  runtimeOfAgent,
+} from './engine-of.ts'
 import { guardHermes } from './guard.ts'
 import { hermesEngine } from './hermes-engine.ts'
 import { engineLabel, engineOffSentence } from './labels.ts'
@@ -33,6 +40,16 @@ export interface AgentEngine {
   sessionContext(req: { agentId: string; sessionId: string }): Promise<SessionContextReading | null>
 }
 
+/** Score's own runtime (RT.R2). Until it is built the registry stands an absent engine in for it. */
+export interface ScoreEngine extends AgentEngine {
+  readonly engine: 'score'
+  /** Whether another turn can start now. */
+  hasPlace(): boolean
+  workspaceOf(agentId: string): string | null
+  recover(): Promise<void>
+  close(): Promise<void>
+}
+
 export interface EngineRegistry {
   /** Who runs the agent's new turns; null for an agent of an engine this version doesn't run. */
   engineOf(agentId: string): Engine | null
@@ -43,6 +60,8 @@ export interface EngineRegistry {
    * agent's session) the agent's own. An engine that no longer starts anything still settles what it started.
    */
   engineOfRun(runId: string | null, agentId: string): AgentEngine
+  /** Whether its engine can start another turn now; only Score's own has a limit of its own. */
+  hasPlace(agentId: string): boolean
   /** Why the agent can't run (its engine is turned off), or null. */
   offReason(agentId: string): string | null
   /** The whole team, each agent once, from its own engine. */
@@ -61,6 +80,7 @@ interface Parts {
   raw: HermesPort
   db: ScoreDb | undefined
   coding: CodingRuntime | undefined
+  score: ScoreEngine | undefined
   layer: ((guarded: HermesPort) => HermesPort) | undefined
 }
 const parts = new WeakMap<object, Parts>()
@@ -75,6 +95,7 @@ export function enginePort(options: {
   port: Partial<HermesPort>
   db?: ScoreDb | undefined
   coding?: CodingRuntime | undefined
+  score?: ScoreEngine | undefined
   layer?: Parts['layer']
 }): EnginePort {
   const known = parts.get(options.port)
@@ -82,9 +103,16 @@ export function enginePort(options: {
     raw: known?.raw ?? (options.port as HermesPort),
     db: options.db ?? known?.db,
     coding: options.coding ?? known?.coding,
+    score: options.score ?? known?.score,
     layer: options.layer ?? known?.layer,
   }
-  if (known && known.db === next.db && known.coding === next.coding && known.layer === next.layer)
+  if (
+    known &&
+    known.db === next.db &&
+    known.coding === next.coding &&
+    known.score === next.score &&
+    known.layer === next.layer
+  )
     return options.port as EnginePort
   const guarded = guardHermes(next.raw, {
     isHermes: (id) => next.db === undefined || engineOf(next.db.sqlite, id) === 'hermes',
@@ -100,7 +128,7 @@ export function enginePort(options: {
   return port
 }
 
-function registry({ raw, db, coding }: Parts, hermes: HermesPort): EngineRegistry {
+function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): EngineRegistry {
   const ofHermes = hermesEngine(raw, hermes)
   const ofCoding = coding ? codingEngine(coding) : undefined
   const runtimeOf = (agentId: string) => (db ? runtimeOfAgent(db.sqlite, agentId) : 'hermes')
@@ -116,13 +144,24 @@ function registry({ raw, db, coding }: Parts, hermes: HermesPort): EngineRegistr
   const keeper = (runtime: string): AgentEngine => {
     if (runtime === 'hermes') return ofHermes
     if (isCodingRuntime(runtime)) return ofCoding ?? absentEngine(runtime, 'codex')
-    return absentEngine(runtime, 'score')
+    // Any other name is an engine this version doesn't know: its run isn't Score's to touch.
+    return runtime === 'score' && score ? score : absentEngine(runtime, 'score')
   }
+
+  /** The coding agents that still are one: a profile may give an id to another engine while its coding row stays. */
+  const codingAgents = async (): Promise<AgentDetail[]> =>
+    ((await ofCoding?.agents()) ?? []).filter(
+      ({ id }) => db === undefined || !hasLeftCoding(db.sqlite, id),
+    )
 
   return {
     engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId)),
     engineFor(agentId) {
-      if (db && isCodingRuntime(runtimeOf(agentId)) && !getCodingAgent(db.sqlite, agentId)) {
+      if (
+        db &&
+        (isRemovedProfile(db.sqlite, agentId) ||
+          (isCodingRuntime(runtimeOf(agentId)) && !getCodingAgent(db.sqlite, agentId)))
+      ) {
         const message = 'This agent was removed, so it can’t take new work.'
         throw new HttpError(422, 'agent_removed', message, { notice: message })
       }
@@ -145,12 +184,17 @@ function registry({ raw, db, coding }: Parts, hermes: HermesPort): EngineRegistr
       return keeper(run?.runtime ?? runtimeOf(agentId))
     },
     offReason,
+    hasPlace: (agentId) => runtimeOf(agentId) !== 'score' || (score?.hasPlace() ?? true),
     async listAgents() {
       const own = (await hermes.listAgents()).map((agent) => ({
         ...agent,
         engine: 'hermes' as const,
       }))
-      return [...own, ...((await coding?.details()) ?? []).map(summaryOf)]
+      return [
+        ...own,
+        ...(await codingAgents()).map(summaryOf),
+        ...((await score?.agents()) ?? []).map(summaryOf),
+      ]
     },
     async listAgentDetails() {
       const own = (await ofHermes.agents()).map((agent) => ({
@@ -159,13 +203,16 @@ function registry({ raw, db, coding }: Parts, hermes: HermesPort): EngineRegistr
       }))
       return [
         ...own,
-        ...((await ofCoding?.agents()) ?? []).map((agent) => ({
+        ...(await codingAgents()).map((agent) => ({
           ...agent,
           engine: engineOfRuntime(agent.runtime),
         })),
+        ...((await score?.agents()) ?? []).map((agent) => ({ ...agent, engine: 'score' as const })),
       ]
     },
     async workspaceOf(agentId) {
+      if (runtimeOf(agentId) === 'score')
+        return { cwd: score?.workspaceOf(agentId) ?? null, backend: null }
       if (!isCodingRuntime(runtimeOf(agentId))) return hermes.readWorkspaceConfig(agentId)
       return { cwd: getCodingAgent(db!.sqlite, agentId)?.workspace ?? null, backend: null }
     },

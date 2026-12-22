@@ -23,7 +23,13 @@ export function CliBadge({ runtime }: { runtime: AgentSummary['runtime'] }) {
 }
 
 export const sourceName = (source: CostSource): string =>
-  source === 'claude-code' ? 'Claude Code' : source === 'codex' ? 'Codex' : 'Hermes agents'
+  source === 'claude-code'
+    ? 'Claude Code'
+    : source === 'codex'
+      ? 'Codex'
+      : source === 'score'
+        ? 'Score agents'
+        : 'Hermes agents'
 
 export function ErrorLine({ error }: { error: unknown }) {
   return error ? (

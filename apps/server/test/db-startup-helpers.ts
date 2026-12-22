@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { afterEach, beforeEach, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => {
@@ -160,6 +160,8 @@ export function setupStartup(feature: string): string {
     // Live starts record the journal root in the home; each file's fixed home must not carry one from an earlier run
     // (it would name another state folder and correctly refuse the start).
     rmSync(`${home}/journal-root`, { force: true })
+    // The mocked lock doesn't make the home, as the real one does; a new home is marked before its first migration.
+    mkdirSync(home, { recursive: true })
     vi.stubEnv('SCORE_VAULT', `${home}/vault`) // the vault is mocked here; no temp folder
     vi.stubEnv('SCORE_PORT', '8740')
     vi.stubEnv('SCORE_HOST', '127.0.0.1')
