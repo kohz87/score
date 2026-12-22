@@ -159,6 +159,7 @@ export function LoadedDirect({
 
   const menu = (
     <ChatMenu
+      offerNewRoom={head.newRoomInMenu}
       showDeleted={showDeleted}
       onToggleDeleted={() => setShowDeleted(room.id, !showDeleted)}
       // A room's own thread follows the room: the server refuses to delete it, so it is cleared instead.

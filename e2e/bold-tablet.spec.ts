@@ -284,4 +284,11 @@ test('a big team and a long name never push the chat head past the screen on a p
   const title = await page.locator('[data-phone-chat-title]').boundingBox()
   expect(title!.x).toBeGreaterThanOrEqual(head.x)
   expect(title!.x + title!.width).toBeLessThanOrEqual(head.x + head.width)
+  // Neither box lies on the other.
+  const apart =
+    title!.x + title!.width <= info!.x ||
+    info!.x + info!.width <= title!.x ||
+    title!.y + title!.height <= info!.y ||
+    info!.y + info!.height <= title!.y
+  expect(apart).toBe(true)
 })

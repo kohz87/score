@@ -13,30 +13,6 @@
 @media (max-width: 600px) {
   /* PLAN 11.10a: board 18's job list, then board 03's full-screen job chat. The shell's tab bar stays under both. */
 
-  [data-ui='bold'] .bold-phone-chat-id {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    line-height: 1.25;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-id b {
-    font-family: var(--font-d);
-    font-size: 18px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  [data-ui='bold'] .bold-phone-chat-id > span {
-    color: var(--muted);
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   [data-ui='bold'] .bold-room-composer .chat-composer-box--room .chat-attach,
   [data-ui='bold'] .bold-room-composer .chat-composer-box--room .chat-send {
     width: 44px;

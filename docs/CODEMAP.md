@@ -253,8 +253,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/needs-badge.ts` — the Chats needs-you count and the button name that explains it.
 - `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
-- `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths.
-- `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard, focus rings.
+- `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
+- `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
 - `e2e/chat-picker.ts` — opening another chat through the head’s picker.
 - `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
 - `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
@@ -353,7 +353,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-agent-colours.test.ts` — contrast of the agent colours in both shell looks.
 - `apps/web/src/bold/bold-motion.css` — live and pulse animations with the reduced-motion reset.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
-- `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the room's own phone layout (860px) and touch screens.
+- `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the panel sheet (900px), tablet widths and touch screens.
 - `apps/web/src/bold/bold-notices.css` — fence and update notices, project and archive surfaces, and the classic primary-button fix.
 - `apps/web/src/bold/bold-screen.css` — Agent screen style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-screen-shell.css` — Agent screen page frame, title, actions and terminal link.
@@ -577,7 +577,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomMenu.tsx` — room actions menu and its organised-room dialogs.
 - `apps/web/src/bold/room/JobMenu.tsx` — job actions menu.
 - `apps/web/src/bold/room/RoomTitle.tsx` — a room’s head: kicker, title, older and archived badges, chips, menu and switcher.
-- `apps/web/src/bold/room/ChatMenu.tsx` — one-to-one chat actions menu.
+- `apps/web/src/bold/room/ChatMenu.tsx` — one-to-one chat actions menu, with "New room…" where the list is hidden.
 - `apps/web/src/bold/room/ChatDialogs.tsx` — delete and clear one-to-one chat dialogs.
 - `apps/web/src/bold/room/use-needs-you.ts` — needs-you selection and state.
 - `apps/web/src/bold/room/bold-room.css` — team-room style entry; imports the area stylesheets in cascade order.
@@ -813,7 +813,8 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-violation.ts` — protected-surface scans, glyph-shape comparison and theme-off baseline measurement.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
-- `apps/web/src/styles/protected-setup.css` — the subagent setup card's protected colours.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card and the chat picker.
+- `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
 - `apps/web/src/components/agent-shapes.ts` — the nine drawn bodies, `drawnShape` (the other 13 names map to one of them) and `shapeName`.

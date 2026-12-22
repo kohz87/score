@@ -63,3 +63,25 @@ test('no screen shortcut for a coding agent or an agent Hermes isn’t serving',
   await screen.findByRole('heading', { name: 'builder' })
   expect(screen.queryByRole('link', { name: /screen/ })).toBeNull()
 })
+
+test('where the list is hidden the head offers a new room, before and after the chat exists', async () => {
+  for (const exists of [true, false]) {
+    if (exists) stub()
+    else stub([], undefined, null)
+    const view = renderInRoom(
+      <DirectChat
+        agent={builder}
+        agents={agents}
+        head={{ picker: null, panel: null, newRoomInMenu: true }}
+        onChatInfo={() => undefined}
+      />,
+      ['/b?with=builder'],
+    )
+    if (exists) await screen.findByText('Sockets go both ways.')
+    else await screen.findByRole('heading', { name: 'Just you and builder' })
+    fireEvent.click(screen.getByRole('button', { name: 'Chat menu' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New room…' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    view.unmount()
+  }
+})

@@ -196,6 +196,74 @@
   display: none;
 }
 
+/* The choice reads as part of the line, not as a pill. */
+[data-ui='bold'] .roomgrid.bold-chats .bold-context-bar .bold-subagents-button {
+  padding: 0 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* One line: only who it goes to and the model give way; nothing is clipped that holds a control. */
+@media (min-width: 1000px) {
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+    flex-wrap: nowrap;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  /* What opens from the line wraps as usual. */
+  [data-ui='bold']
+    .roomgrid.bold-chats
+    .bold-context-bar
+    :is(.chat-ctx-panel, [role='menu'], [role='alert'], .bold-me-menu) {
+    white-space: normal;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-to,
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-ui='bold']
+    .roomgrid.bold-chats
+    .bold-context-bar
+    > :not(.bold-context-to, .bold-context-model) {
+    flex: none;
+  }
+
+  /* The model gives way long before the recipient does. */
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-to {
+    flex: 0 1 auto;
+    min-width: 8ch;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
+    flex: 0 100 auto;
+  }
+
+  /* A column narrower than the whole line (cqw: the chat column): the meter keeps its figure, the hint its command. */
+  @container (max-width: 900px) {
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar .bold-context-track,
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-hint-more {
+      display: none;
+    }
+  }
+
+  /* Narrower still, the model goes too: the effort tag and the meter's details name it. */
+  @container (max-width: 700px) {
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+      gap: 8px;
+    }
+
+    [data-ui='bold'] .roomgrid.bold-chats .bold-context-model {
+      display: none;
+    }
+  }
+}
+
 @media (pointer: coarse) {
   [data-ui='bold'] .bold-room-chip,
   [data-ui='bold'] .bold-chat-select,
@@ -208,6 +276,22 @@
   [data-ui='bold'] .bold-room-head {
     gap: 8px;
     padding: 10px 14px;
+  }
+
+  /* The older-chats list spans the head: hung from the ⋯ button it ran off the left edge. */
+  [data-ui='bold'] .bold-room-head {
+    position: relative;
+  }
+
+  [data-ui='bold'] .bold-room-head-menu {
+    position: static;
+  }
+
+  [data-ui='bold'] .bold-room-head-menu .bold-room-switch {
+    left: 14px;
+    right: 14px;
+    top: 100%;
+    width: auto;
   }
 
   /* Two rows: the title, then the picker taking what the menu and the panel button leave. */

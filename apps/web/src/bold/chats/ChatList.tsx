@@ -36,7 +36,7 @@ function Row({ entry, selected }: { entry: ChatEntry; selected: boolean }) {
     >
       <Tile entry={entry} />
       <span className="bold-chat-top">
-        <b>{entry.name}</b>
+        <b title={entry.name}>{entry.name}</b>
         {entry.kind === 'direct' && entry.room && entry.agent && (
           <ChatRowEffort roomId={entry.room.id} agentId={entry.agent.id} />
         )}

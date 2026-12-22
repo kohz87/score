@@ -7,6 +7,7 @@ import { boldAgentScreenLink } from '../bold-links.ts'
 import { AgentChips } from '../chats/AgentChips.tsx'
 import { RoomHead } from '../chats/RoomHead.tsx'
 import type { HeadSlots } from '../chats/room-head-slots.ts'
+import { ChatMenu } from '../room/ChatMenu.tsx'
 import { PrivacyNote } from './direct-parts.tsx'
 
 /** A Hermes agent's Bot Desktop; coding agents have no screen to show. */
@@ -53,7 +54,8 @@ export function DirectBar({
       menu={
         <>
           <ScreenShortcut agent={agent} />
-          {menu}
+          {/* A chat with no menu of its own yet still offers a new room where the list is hidden. */}
+          {menu ?? (head.newRoomInMenu && <ChatMenu offerNewRoom />)}
         </>
       }
       panel={head.panel}

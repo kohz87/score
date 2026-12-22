@@ -68,7 +68,6 @@ test('names who the message goes to, the owner mark and the topic', async () => 
     />,
   )
   expect(bar().textContent).toContain('To lead (owner) · in Activity feed')
-  expect(bar().textContent).toContain('/compress when it fills up')
 })
 
 test('one job per chat: with showTopic off the bar names no job, but the meter still reads that job’s session', () => {
@@ -347,4 +346,30 @@ test('/compress (the signal) opens the meter on its compaction confirmation for 
   fireEvent.click(screen.getByRole('button', { name: 'bump' }))
   expect(await screen.findByRole('dialog', { name: 'lead context details' })).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /Compact/ }).length).toBeGreaterThan(0)
+})
+
+// The line stays one line: the hint is only worth its width once the window is filling.
+test.each([
+  [142_000, 200_000, true],
+  [140_000, 200_000, false],
+  [null, 200_000, false],
+  [142_000, null, false],
+])('the /compress hint with %s of %s used: shown %s', async (used, window, shown) => {
+  stubContext(
+    { model: null, tokens: null, costUsd: null, contextLength: null },
+    { 'score-room-1-lead': { used, window, model: 'model-a' } },
+  )
+  renderInRoom(
+    <ContextBar
+      roomId="room-1"
+      to={[]}
+      subjectId="lead"
+      agents={agents}
+      ownerId="lead"
+      topic={makeJob({ isDefault: true })}
+    />,
+  )
+  // The session's model arrives with the figures, so the read is in before the hint is judged.
+  await screen.findByText('model-a')
+  expect(Boolean(screen.queryByText('/compress'))).toBe(shown)
 })

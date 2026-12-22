@@ -109,3 +109,56 @@ test('property: every chat is an option exactly once, and each pick returns that
     { numRuns: 25 },
   )
 })
+
+/** jsdom has no showPicker: stand one in, as the browsers that walk a closed select have it. */
+function withPicker(showPicker: (() => void) | undefined) {
+  render(<ChatSelect lists={lists} selected="group:r1" onPick={() => {}} />)
+  const select = screen.getByRole('combobox', { name: 'Chat' })
+  Object.defineProperty(select, 'showPicker', { value: showPicker, configurable: true })
+  return select
+}
+
+test('property: a key that would walk the closed picker opens the list instead, and no other key does', () => {
+  const walking = fc.oneof(
+    fc.constantFrom(
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+    ),
+    fc.string({ minLength: 1, maxLength: 1 }).filter((key) => key !== ' '),
+  )
+  const other = fc.constantFrom('Tab', 'Enter', ' ', 'Escape', 'Shift', 'F5')
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        walking.map((k) => [k, true] as const),
+        other.map((k) => [k, false] as const),
+      ),
+      ([key, walks]) => {
+        cleanup()
+        const showPicker = vi.fn()
+        const select = withPicker(showPicker)
+        // fireEvent returns false when the default was prevented.
+        expect(fireEvent.keyDown(select, { key })).toBe(!walks)
+        expect(showPicker).toHaveBeenCalledTimes(walks ? 1 : 0)
+      },
+    ),
+    { numRuns: 40 },
+  )
+})
+
+test('shortcuts, keys inside the open list and browsers without showPicker are left alone', () => {
+  const showPicker = vi.fn()
+  const select = withPicker(showPicker)
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
+    expect(fireEvent.keyDown(select, { key: 'ArrowDown', [modifier]: true })).toBe(true)
+  expect(fireEvent.keyDown(select.querySelector('option')!, { key: 'ArrowDown' })).toBe(true)
+  expect(showPicker).not.toHaveBeenCalled()
+  cleanup()
+  expect(fireEvent.keyDown(withPicker(undefined), { key: 'ArrowDown' })).toBe(true)
+})

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { makeDirectChat, makeRoom, say } from './bold-chat-helpers.ts'
+import { makeTeam } from './one-job-helpers.ts'
 import { pair } from './pair.ts'
+import { mockThemes } from './themes-fixtures.ts'
 
 // RT.U1-4: the chat list, the room head and the one 820px column, at the prototype's widths, dark and light.
 
@@ -142,22 +144,23 @@ for (const scheme of ['dark', 'light'] as const) {
       await expect(picker).toHaveValue(`group:${room.id}`)
       await expectOneColumn(page)
 
-      // Arrow keys on the closed picker open the neighbouring chat, and the focus stays on it, through a switch between
-      // a room and a direct chat too. (Other tests add chats meanwhile, so walk by kind, not by position.)
+      // Keys never walk the closed picker (that would mark every chat passed as read): they open the list, and Enter
+      // takes the one chosen. The focus stays on the picker. (Escape after arrowing inside the list is Chromium's own
+      // and keeps the highlighted row: invariant row in v2-runtime.md.)
       await picker.focus()
+      const here = page.url()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Escape')
+      await expect(picker).toHaveValue(`group:${room.id}`)
+      expect(page.url()).toBe(here)
       await expect(picker).toBeFocused()
-      const walkTo = async (key: 'ArrowDown' | 'ArrowUp', kind: 'direct' | 'group') => {
-        for (let i = 0; i < 60 && !(await picker.inputValue()).startsWith(`${kind}:`); i += 1) {
-          const before = await picker.inputValue()
-          await page.keyboard.press(key)
-          await expect(picker).not.toHaveValue(before)
-          await expect(picker).toBeFocused()
-        }
-        await expect(picker).toHaveValue(new RegExp(`^${kind}:`))
-      }
-      await walkTo('ArrowDown', 'direct')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('End')
+      expect(page.url()).toBe(here)
+      await page.keyboard.press('Enter')
       await expect(page).toHaveURL(/with=/)
-      await walkTo('ArrowUp', 'group')
+      await expect(picker).toHaveValue(/^direct:/)
+      await expect(picker).toBeFocused()
       await noSideScroll(page)
     })
 
@@ -188,3 +191,109 @@ for (const scheme of ['dark', 'light'] as const) {
     })
   })
 }
+
+/** The tallest and lowest middle of the line under the message box: one line has one. */
+const barLines = (page: Page) =>
+  page.locator('.bold-context-bar').evaluate((bar) => {
+    const middles = [...bar.children]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+      .map((r) => r.top + r.height / 2)
+    return {
+      spread: Math.max(...middles) - Math.min(...middles),
+      over: bar.scrollWidth - bar.clientWidth,
+    }
+  })
+
+for (const width of [1000, 1440]) {
+  test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
+    page,
+  }) => {
+    await page.route('**/api/agents/*/sessions/*/context', (route) =>
+      route.fulfill({
+        json: {
+          window: 200_000,
+          used: 170_000,
+          measuredAt: null,
+          model: 'a-provider/a-very-long-model-name-that-goes-on-and-on-2026',
+          source: 'provider_usage',
+          parts: null,
+          autoCompactAt: null,
+          compactions: 0,
+          asOfSeq: 0,
+        },
+      }),
+    )
+    await pair(page)
+    // A job gives the line its subagents choice; `/effort` its tag.
+    const room = await makeTeam(page, `OneLine${width}`)
+    const started = await page.request.post(`/api/rooms/${room.id}/jobs`, {
+      headers: { 'x-score-client': 'web', 'Idempotency-Key': `one-line-${room.id}` },
+      data: { title: 'A job with a rather long title for the line' },
+    })
+    expect(started.status()).toBe(201)
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`/b?room=${room.id}`)
+    const composer = page.getByRole('combobox', { name: /^Message / })
+    await composer.fill('/effort high')
+    await composer.press('Enter')
+    const bar = page.locator('.bold-context-bar')
+    await expect(bar.getByText('/compress')).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Subagents: up to 4' })).toBeVisible()
+    await expect(bar.locator('.bold-effort-choice')).toBeVisible()
+    await expect(page.locator('.bold-sidecol')).toBeVisible()
+    await expect.poll(async () => (await barLines(page)).spread).toBeLessThanOrEqual(3)
+    expect((await barLines(page)).over).toBeLessThanOrEqual(1)
+    // Who it goes to is still there to read.
+    expect((await bar.locator('.bold-context-to').boundingBox())!.width).toBeGreaterThanOrEqual(40)
+    // What opens from the line wraps inside itself and stays on screen.
+    await bar.locator('.chat-ctx-bar-trigger').click()
+    const details = page.locator('.chat-ctx-panel')
+    await expect(details).toBeVisible()
+    expect(await details.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    const box = (await details.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+  })
+}
+
+for (const width of [360, 390]) {
+  test(`${width}px: the older-chats list and the room menu stay on the screen`, async ({
+    page,
+  }) => {
+    const room = await chatWithMessages(page)
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`/b?room=${room.id}`)
+    const inside = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!
+      expect(box.x, selector).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, selector).toBeLessThanOrEqual(width)
+    }
+    await page.getByRole('button', { name: 'Room menu' }).click()
+    await inside('.bold-room-menu')
+    await page.getByRole('menuitem', { name: 'Older, imported and elsewhere chats…' }).click()
+    await expect(page.locator('.bold-room-switch')).toBeVisible()
+    await inside('.bold-room-switch')
+  })
+}
+
+test('1000px: a hostile theme can’t hide or repaint the chat picker', async ({ page }) => {
+  const room = await chatWithMessages(page)
+  const css = `.bold-chat-select { opacity: 0; }
+select { opacity: 0; visibility: hidden; color: transparent; background: #12131a; font-size: 1px; }
+option { color: transparent; }`
+  await mockThemes(page, [{ id: 'hostile', name: 'Hostile', css }], {
+    active: 'hostile',
+    mode: 'dark',
+  })
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(`/b?room=${room.id}`)
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+  const picker = page.getByRole('combobox', { name: 'Chat', exact: true })
+  await expect(picker).toBeVisible()
+  const paint = await picker.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return [style.opacity, style.visibility, style.color, style.backgroundColor, style.fontSize]
+  })
+  expect(paint).toEqual(['1', 'visible', 'rgb(18, 19, 26)', 'rgb(236, 236, 241)', '13px'])
+})
