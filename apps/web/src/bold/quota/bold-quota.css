@@ -264,11 +264,7 @@
     padding: 0 4px;
   }
 
-  /* The phone footer keeps the words, not the two bars (30-quota-phone). */
-  [data-ui='bold'] .bold-context-bar .bold-context-track {
-    display: none;
-  }
-
+  /* The phone footer keeps the words, not the quota's bar (30-quota-phone). */
   [data-ui='bold'] .bold-context-bar .bold-quota-pill {
     /* One line that shrinks with an ellipsis rather than widening the page. */
     display: block;

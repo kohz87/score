@@ -3,7 +3,6 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { useStreamQuery } from '../../data/query-client.ts'
 import './bold-thread.css'
 import { approvalsQuery } from '../../routes/chat/queries.ts'
-import { usePendingDeletes } from '../../routes/chat/message-deletion.ts'
 import { type VersionView } from '../../routes/chat/versions.tsx'
 import { authorName, BoldMessage, buildMessageNodes, retryableIds } from './BoldMessage.tsx'
 import { approvalPointerSet, holdsSeveralJobs } from './room-model.ts'
@@ -26,8 +25,8 @@ import {
   MessageSeekCollector,
   pageKey,
   seekMarker,
-  type PageState,
 } from './room-message-pages.tsx'
+import { useMessagePages } from './use-message-pages.ts'
 import { useReportOlder } from '../chats/loaded-pages.ts'
 import { RoomTyping } from './RoomTyping.tsx'
 import { useRoomLiveCards } from './use-room-live-cards.ts'
@@ -88,7 +87,6 @@ export function RoomMessageStream({
     ) : null
   const [older, setOlder] = useState<string[]>([])
   useReportOlder(roomId, older)
-  const [pageStates, setPageStates] = useState<Record<string, PageState>>({})
   const seeked = useRef<string | null>(null)
   const [messageNotice, setMessageNotice] = useState('')
   // The newest message time seen so far: only agent messages after it are news. Ids alone would call a tab switch, an
@@ -104,20 +102,6 @@ export function RoomMessageStream({
     [],
   )
 
-  const reportPage = useCallback((key: string, state: PageState) => {
-    setPageStates((current) => {
-      const previous = current[key]
-      if (
-        previous &&
-        previous.data === state.data &&
-        previous.status === state.status &&
-        previous.error === state.error
-      )
-        return current
-      return { ...current, [key]: state }
-    })
-  }, [])
-
   const pageRefs = useMemo(() => [null, ...older], [older])
 
   const allRefs = useMemo(
@@ -125,23 +109,14 @@ export function RoomMessageStream({
     [pageRefs, seek],
   )
 
+  // The merged conversation shows every topic, closed ones too: their divider says how they ended.
+  const { pages: pageStates, onPage: reportPage, allItems, items } = useMessagePages(allRefs)
   const states = allRefs.map((ref) => pageStates[pageKey(ref)])
   const status = states.some((state) => state?.status === 'success')
     ? 'success'
     : states.some((state) => state?.status === 'error')
       ? 'error'
       : 'pending'
-
-  const allItems = useMemo(() => {
-    const byId = new Map<string, Message>()
-    for (const ref of allRefs) {
-      const page = pageStates[pageKey(ref)]?.data
-      for (const message of page?.items ?? []) byId.set(message.id, message)
-    }
-    return [...byId.values()].sort(
-      (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-    )
-  }, [allRefs, pageStates])
 
   const retryable = useMemo(() => retryableIds(allItems), [allItems])
   const lastReplyId = useMemo(
@@ -163,14 +138,8 @@ export function RoomMessageStream({
     () => approvalPointerSet(approvalsData ?? [], roomId),
     [approvalsData, roomId],
   )
-  const hidden = usePendingDeletes().hidden
   const [branch, setView] = useState<VersionView>(null)
 
-  // The merged conversation shows every topic, closed ones too: their divider says how they ended.
-  const items = useMemo(
-    () => allItems.filter((message) => !hidden.has(message.id)),
-    [allItems, hidden],
-  )
   const subagentCards = useSubagentCards(jobs, allItems)
 
   useEffect(() => {

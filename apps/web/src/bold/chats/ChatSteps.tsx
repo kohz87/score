@@ -1,10 +1,10 @@
 import type { AgentSummary, Message } from '@score/contract'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { usePendingDeletes } from '../../routes/chat/message-deletion.ts'
-import { MessagePageCollector, pageKey, type PageState } from '../room/room-message-pages.tsx'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { MessagePageCollector, pageKey } from '../room/room-message-pages.tsx'
+import { useMessagePages } from '../room/use-message-pages.ts'
 import { ActivityTab } from './ActivityTab.tsx'
 import { useLoadedOlder } from './loaded-pages.ts'
-import { activityRows } from './step-activity.ts'
+import { stepCount } from './step-activity.ts'
 
 /** The chat whose messages the panel reads. */
 export type ChatSource = { roomId: string; defaultJobId: string | null }
@@ -17,23 +17,7 @@ function LoadedMessages({
 }: ChatSource & { children: (messages: Message[], older: boolean) => ReactNode }) {
   const cursors = useLoadedOlder(roomId)
   const refs = useMemo(() => [null, ...cursors], [cursors])
-  const [pages, setPages] = useState<Record<string, PageState>>({})
-  const onPage = useCallback((key: string, state: PageState) => {
-    setPages((current) =>
-      current[key]?.data === state.data && current[key]?.status === state.status
-        ? current
-        : { ...current, [key]: state },
-    )
-  }, [])
-  const hidden = usePendingDeletes().hidden
-  const messages = useMemo(() => {
-    const byId = new Map<string, Message>()
-    for (const ref of refs)
-      for (const message of pages[pageKey(ref)]?.data?.items ?? []) byId.set(message.id, message)
-    return [...byId.values()]
-      .filter((message) => !hidden.has(message.id))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
-  }, [hidden, pages, refs])
+  const { pages, onPage, items } = useMessagePages(refs)
   const older = Boolean(pages[pageKey(refs.at(-1) ?? null)]?.data?.nextCursor)
   return (
     <>
@@ -46,35 +30,38 @@ function LoadedMessages({
           onPage={onPage}
         />
       ))}
-      {children(messages, older)}
+      {children(items, older)}
     </>
   )
 }
 
-function Report({ count, onCount }: { count: number; onCount: (count: number) => void }) {
+type Counted = { source: ChatSource; onCount: (count: number) => void }
+
+function Report({ messages, onCount }: { messages: Message[]; onCount: Counted['onCount'] }) {
+  const count = stepCount(messages)
   useEffect(() => onCount(count), [count, onCount])
   return null
 }
 
 /** Draws nothing: only the number of steps reaches the tab row, so a streamed word never redraws the panel. */
-export function StepCount({
-  source,
-  onCount,
-}: {
-  source: ChatSource
-  onCount: (n: number) => void
-}) {
+export function StepCount({ source, onCount }: Counted) {
   return (
     <LoadedMessages key={source.roomId} {...source}>
-      {(messages) => <Report count={activityRows(messages).length} onCount={onCount} />}
+      {(messages) => <Report messages={messages} onCount={onCount} />}
     </LoadedMessages>
   )
 }
 
-export function ChatActivity({ source, agents }: { source: ChatSource; agents: AgentSummary[] }) {
+/** The Activity tab. It reports its own count, so the messages are read once while it is open. */
+export function ChatActivity({ source, agents, onCount }: Counted & { agents: AgentSummary[] }) {
   return (
     <LoadedMessages key={source.roomId} {...source}>
-      {(messages, older) => <ActivityTab messages={messages} agents={agents} older={older} />}
+      {(messages, older) => (
+        <>
+          <ActivityTab messages={messages} agents={agents} older={older} />
+          <Report messages={messages} onCount={onCount} />
+        </>
+      )}
     </LoadedMessages>
   )
 }

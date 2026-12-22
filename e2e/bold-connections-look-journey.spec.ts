@@ -40,10 +40,16 @@ test.describe('bold Connections, Tools and Look', () => {
         fullPage: true,
       })
 
+      // RT.U1-6: tool servers have a page of their own; the triggers stay in Settings, which links to it.
       await openBoldSettings(page, 'tools')
       await expect(page.getByRole('heading', { name: 'Tools and triggers' })).toBeVisible()
+      await page.locator('.setgrid').getByRole('link', { name: 'Connectors' }).click()
+      await expect(page).toHaveURL('/b/connectors')
+      await expect(page.getByRole('heading', { name: 'Tool servers' })).toBeVisible()
       await expect(page.getByText('files', { exact: true })).toBeVisible()
       await addToolServer(page)
+      await expectNoOverflow(page, 'Connectors')
+      await openBoldSettings(page, 'tools')
       const trigger = await addTriggerThroughFourSteps(page)
       await rotateTrigger(page, trigger)
       const triggerCard = page.locator(`[data-trigger-id="${trigger.id}"]`)

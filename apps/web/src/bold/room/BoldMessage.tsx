@@ -377,7 +377,7 @@ export function BoldMessage({
         </div>
       )}
       {saving &&
-        // The stream is masked (its top fade), which would clip a fixed dialog inside it: render it at the shell.
+        // Drawn at the shell, not inside the scrolling conversation, so nothing there can clip or cover the dialog.
         createPortal(
           <SaveToKnowledge
             message={message}

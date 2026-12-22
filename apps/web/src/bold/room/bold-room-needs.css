@@ -427,8 +427,8 @@
   color: var(--bad);
 }
 
-/* While the job line offers "Show what waits", the chip would only say it a second time. It keeps its row (the row's
-   height must not follow what is in view) and is only hidden. */
-[data-ui='bold'] .roomcol:has(.bold-job-bar-needs) .bold-needs-jump {
+/* While the job line's "Show what waits" leads to every card out of view, the chip would only say it a second time. It
+   keeps its row (the row's height must not follow what is in view) and is only hidden. */
+[data-ui='bold'] .roomcol:has(.bold-job-bar-needs[data-covers='all']) .bold-needs-jump {
   visibility: hidden;
 }

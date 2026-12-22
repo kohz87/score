@@ -1,0 +1,139 @@
+/* The agent page's head: the way back, look, name, role, Edit, state, the buttons and the ⋯ menu, and the edit form under it. */
+[data-ui='bold'] .bold-agent-head {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+/* The row centres its items, so the link's text is centred in its 32px touch box too, level with the "/". */
+[data-ui='bold'] .bold-agent-head > .bold-agent-back {
+  align-items: center;
+}
+
+[data-ui='bold'] .bold-agent-who {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-agent-namerow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+}
+
+[data-ui='bold'] .bold-agent-line {
+  margin-top: var(--s2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-agent-line a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* Edit sits on the name's baseline, with the role (mock-up 26), not centred on the tall name. */
+[data-ui='bold'] .bold-agent-edit-btn {
+  min-height: 32px;
+}
+
+[data-ui='bold'] .bold-agent-more {
+  position: relative;
+}
+
+[data-ui='bold'] .bold-agent-more-btn {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 18px;
+}
+
+[data-ui='bold'] .bold-agent-more-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s2);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+[data-ui='bold'] .bold-agent-more-list > a,
+[data-ui='bold'] .bold-agent-more-list > button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: var(--r-in);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-agent-more-list > button.bold-agent-remove {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .bold-agent-edit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+[data-ui='bold'] .bold-agent-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+  width: 100%;
+}
+
+/* A phone: the way back on a line of its own, then the look with the name and Edit beside it, then the role and state
+   over the full width left, so no line holds a word or two. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-agent-head {
+    align-items: flex-start;
+  }
+
+  /* The "/" stays level with the way back, and takes what is left of the line. */
+  [data-ui='bold'] .bold-agent-slash {
+    align-self: center;
+    flex: 1 0 calc(100% - 100px);
+  }
+
+  [data-ui='bold'] .bold-agent-namerow {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  [data-ui='bold'] .bold-agent-namerow h1 {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-ui='bold'] .bold-agent-role {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  /* A link inside the sentence is a word of it, not a button's height. */
+  [data-ui='bold'] .bold-agent-line .link {
+    display: inline;
+    font-size: inherit;
+  }
+}

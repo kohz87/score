@@ -129,7 +129,3 @@
   align-items: center;
   gap: var(--s2);
 }
-
-[data-ui='bold'] .bold-context-track {
-  display: none;
-}

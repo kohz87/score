@@ -6,6 +6,11 @@
   border-radius: var(--radius-20);
   background: var(--subtle);
 }
+/* A block inside a block is a part of it, on the same edge: no second box, no second inset. */
+.ms-block .ms-block {
+  padding: 0;
+  background: none;
+}
 .ms-block h3 {
   margin: 0;
   font-size: 16px;

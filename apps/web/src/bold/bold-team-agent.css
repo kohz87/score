@@ -100,7 +100,8 @@
 [data-ui='bold'] .bold-agent .team-file-actions button,
 [data-ui='bold'] .bold-agent .team-pill-button {
   background: var(--field);
-  border: 0;
+  /* An edge too: at half strength (nothing to preview yet) the fill alone fades into the panel. */
+  border: 1px solid var(--faint);
   color: var(--ink);
 }
 

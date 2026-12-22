@@ -1,108 +1,5 @@
-/* The agent page (mock-up 26, decision 180): header, section menu, one column of sections. Values from the mock-up;
+/* The agent page (mock-up 26, decision 180): section menu, one column of sections; the header is agent-head.css. Values from the mock-up;
    tokens only from the bold ground. */
-[data-ui='bold'] .bold-agent-head {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s3);
-}
-
-/* The row centres its items, so the link's text is centred in its 32px touch box too, level with the "/". */
-[data-ui='bold'] .bold-agent-head > .bold-agent-back {
-  align-items: center;
-}
-
-[data-ui='bold'] .bold-agent-who {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-
-[data-ui='bold'] .bold-agent-namerow {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--s2) var(--s3);
-}
-
-[data-ui='bold'] .bold-agent-line {
-  margin-top: var(--s2);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
-[data-ui='bold'] .bold-agent-line a {
-  color: inherit;
-  font-weight: 600;
-}
-
-/* Edit sits on the name's baseline, with the role (mock-up 26), not centred on the tall name. */
-[data-ui='bold'] .bold-agent-edit-btn {
-  min-height: 32px;
-}
-
-[data-ui='bold'] .bold-agent-more {
-  position: relative;
-}
-
-[data-ui='bold'] .bold-agent-more-btn {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--field);
-  color: var(--ink);
-  font-size: 18px;
-}
-
-[data-ui='bold'] .bold-agent-more-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 5;
-  min-width: 220px;
-  display: flex;
-  flex-direction: column;
-  padding: var(--s2);
-  border-radius: var(--r-card);
-  background: var(--panel);
-  box-shadow: 0 0 0 1px var(--line);
-}
-
-[data-ui='bold'] .bold-agent-more-list > a,
-[data-ui='bold'] .bold-agent-more-list > button {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: var(--r-in);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  text-decoration: none;
-}
-
-[data-ui='bold'] .bold-agent-more-list > button.bold-agent-remove {
-  color: var(--bad);
-}
-
-[data-ui='bold'] .bold-agent-edit {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s3);
-  margin-bottom: var(--s4);
-}
-
-[data-ui='bold'] .bold-agent-edit-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s4);
-  width: 100%;
-}
-
 /* Menu and sections */
 [data-ui='bold'] .bold-agent-body {
   display: flex;
@@ -181,14 +78,26 @@
   background: var(--panel);
 }
 
-/* Cards inside a section are tiles on the panel, not panels on a panel. */
-[data-ui='bold'] .bold-agent-section .card,
-[data-ui='bold'] .bold-agent-section .team-card {
-  background: var(--field);
+/* Cards inside a section are tiles on the panel, not panels on a panel. A tile wears the colour that buttons, boxes and
+   rows have on a panel, so inside it the two colours change places: whatever sits on a tile keeps a surface of its own. */
+[data-ui='bold'] .bold-agent-section {
+  --tile: var(--field);
+  --on-tile: var(--panel);
 }
 
-[data-ui='bold'] .bold-agent-section > .card,
+[data-ui='bold'] .bold-agent-section :is(.card, .team-card, .bold-agent-tile) {
+  --panel: var(--tile);
+  --field: var(--on-tile);
+  background: var(--panel);
+}
+
 [data-ui='bold'] .bold-agent-section.card {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-agent-section > .card {
+  --panel: var(--on-tile);
+  --field: var(--tile);
   background: var(--panel);
 }
 
@@ -196,7 +105,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s4);
-  align-items: start;
+  /* The tiles of a row are one height, their buttons on one line. */
+  align-items: stretch;
 }
 
 [data-ui='bold'] .bold-agent-tiles-3 {
@@ -206,8 +116,8 @@
 [data-ui='bold'] .bold-agent-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s5);
-  align-items: start;
+  gap: var(--s4);
+  align-items: stretch;
 }
 
 [data-ui='bold'] .bold-agent-summary,
@@ -237,7 +147,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s4);
-  align-items: start;
+  align-items: stretch;
 }
 
 [data-ui='bold'] .bold-agent-stack {
@@ -247,11 +157,32 @@
   gap: var(--s4);
 }
 
+/* The three share what height Can use has beyond theirs, so neither column leaves a hole. */
+[data-ui='bold'] .bold-agent-stack > .bold-agent-tile {
+  flex: 1 0 auto;
+}
+
 /* A safety or work tile: a title, one line of state, one action. An open card spans the row. */
 [data-ui='bold'] .bold-agent-tile {
   padding: var(--card-y) var(--card-x);
   border-radius: var(--r-card);
-  background: var(--field);
+}
+
+[data-ui='bold'] .bold-agent-tile > :is(.btn, .bold-assigned-links) {
+  margin-top: auto;
+}
+
+/* The words stand off the button, also in the tallest tile of the row. */
+[data-ui='bold'] .bold-agent-tile > .bold-agent-summary-text:not(:last-child) {
+  margin-bottom: var(--s2);
+}
+
+[data-ui='bold'] .bold-agent-tile .bold-never-add {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-agent-tile p {
+  margin: 0;
 }
 
 [data-ui='bold'] .bold-open-card {

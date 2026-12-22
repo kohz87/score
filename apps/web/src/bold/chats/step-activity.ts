@@ -9,6 +9,14 @@ export type ActivityRow = {
   status: 'running' | 'ok' | 'error'
 }
 
+/** How many steps the messages hold, without building their rows. */
+export function stepCount(messages: readonly Message[]): number {
+  let count = 0
+  for (const message of messages)
+    for (const part of message.parts) if (part.kind === 'tool') count += 1
+  return count
+}
+
 /**
  * Every tool call of the messages, in message then part order. A call still marked running in a message that is no
  * longer streaming has finished, so it reads ok.

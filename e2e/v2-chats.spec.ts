@@ -226,7 +226,7 @@ const barLines = (page: Page) =>
     }
   })
 
-// 1040 and 1440: the panel is beside the chat (at 1040 the column has its least, 640px); at the others it is a sheet.
+// Only at 1440 is the panel beside the chat; at the others the column would fall under 640px, so it is a sheet.
 for (const width of [1000, 1040, 1200, 1440]) {
   test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
     page,

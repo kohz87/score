@@ -14,10 +14,21 @@
     max(16px, env(safe-area-inset-left, 0px));
 }
 
+/* One left edge: headings, words and controls of every section stand on the dialog itself, not in boxes with edges of
+   their own. Only what must stand out keeps a box: a confirmation and a secret shown once. */
 [data-ui='bold'] .dialog .inner {
+  padding: 0;
+}
+
+[data-ui='bold'] .dialog .inner:is(.start-confirm, .start-secret) {
   background: var(--deep);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);
+}
+
+/* A browser's own legend is 2px in. */
+[data-ui='bold'] .dialog legend {
+  padding: 0;
 }
 
 [data-ui='bold'] .lab {
@@ -44,7 +55,7 @@
 
 [data-ui='bold'] .start-controls {
   display: grid;
-  gap: var(--s4);
+  gap: var(--s5);
 }
 
 [data-ui='bold'] .start-controls--1 {
@@ -78,6 +89,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+}
+
+[data-ui='bold'] .start-field > .lab {
+  margin: 0;
 }
 
 [data-ui='bold'] .start-trigger-fields {
@@ -139,10 +154,12 @@
   flex-direction: column;
   gap: var(--s2);
   margin: 0;
-  padding: var(--card-y) var(--card-x);
+  padding: 0;
   border: 0;
-  border-radius: var(--r-card);
-  background: var(--deep);
+}
+
+[data-ui='bold'] .bold-agent-pick .chip {
+  background: var(--field);
 }
 
 [data-ui='bold'] .start-pick {
@@ -155,6 +172,12 @@
 
 [data-ui='bold'] .start-lead {
   gap: var(--s2);
+}
+
+/* Who plans is a fact here, not a choice. */
+[data-ui='bold'] .start-lead > .chip {
+  padding: 0;
+  background: none;
 }
 
 [data-ui='bold'] .start-recipe-preview {

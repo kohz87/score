@@ -38,6 +38,8 @@ export const protectedClasses = [
   'bold-viewer-needs',
   // 3.24.0: the slots a needs-you card is drawn into inside the conversation, and the host that wraps the card
   'bold-needs-slot',
+  // RT.U1-9: the slot in the side panel, where the cards are while the panel lies over the chat
+  'bold-panel-needs',
   'bold-needs-host',
   // PLAN 11.12c: a replay cannot answer an approval, so it hands the person back to the live screen
   'bold-screen-needs-live',

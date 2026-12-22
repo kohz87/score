@@ -204,7 +204,9 @@ export function AskChoices({ view }: { view: StartJobView }) {
 export function StartJobAdvisor({ view }: { view: StartJobView }) {
   return (
     <div className="start-field start-advisor">
-      <label htmlFor="start-advisor-select">Advisor</label>
+      <label className="lab" htmlFor="start-advisor-select">
+        Advisor
+      </label>
       <select
         id="start-advisor-select"
         aria-describedby="start-advisor-help"

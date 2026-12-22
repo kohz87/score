@@ -37,6 +37,11 @@ test('settings shows providers and connections and the command to run for a sign
   await expect(page.getByRole('region', { name: 'Channels' }).getByText('Telegram')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Tools and triggers' })).toHaveCount(0)
   await nav.getByRole('button', { name: /^Tools and triggers/ }).click()
+  await expect(page.getByRole('heading', { name: 'Tools and triggers' })).toBeVisible()
+  await expect(page.getByText('Coming soon.')).toHaveCount(0)
+  // RT.U1-6: the tool servers are on the Connectors page, one link away.
+  await page.locator('.setgrid').getByRole('link', { name: 'Connectors' }).click()
+  await expect(page).toHaveURL('/b/connectors')
   await expect(page.getByText('web-search')).toBeVisible()
   await expect(page.getByText('Coming soon.')).toHaveCount(0)
 })

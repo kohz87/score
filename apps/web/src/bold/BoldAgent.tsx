@@ -29,6 +29,7 @@ import { useAgentFiles } from './agent-page/use-agent-files.ts'
 import { WorkSection } from './agent-page/WorkSection.tsx'
 import './bold-team.css'
 import './agent-more/agent-more.css'
+import './agent-page/agent-head.css'
 import './agent-page/agent-page.css'
 
 /** One agent on the bold shell (mock-up 26): the header, a section menu, and one column of sections. */

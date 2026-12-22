@@ -1,7 +1,7 @@
 import type { Message, MessagePart } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { activityRows } from './step-activity.ts'
+import { activityRows, stepCount } from './step-activity.ts'
 
 function message(over: Partial<Message> & Pick<Message, 'id'>, parts: MessagePart[]): Message {
   return {
@@ -34,6 +34,20 @@ test('rows: every tool call in message then part order, with its agent and verb'
     { key: 'm1:2', agentId: 'builder', verb: 'Read', target: 'src/a.ts', status: 'ok' },
     { key: 'm2:0', agentId: null, verb: 'Command', target: 'ls', status: 'ok' },
   ])
+})
+
+test('the count of the tab is the number of rows, whatever the messages hold', () => {
+  const part = fc.constantFrom<MessagePart>(
+    { kind: 'text', text: 'hi' },
+    tool(),
+    tool({ tool: 'bash' }),
+  )
+  fc.assert(
+    fc.property(fc.array(fc.array(part, { maxLength: 6 }), { maxLength: 6 }), (parts) => {
+      const messages = parts.map((list, index) => message({ id: `m${index}` }, list))
+      expect(stepCount(messages)).toBe(activityRows(messages).length)
+    }),
+  )
 })
 
 test('a running call in a finished message reads ok; in a streaming one it stays running', () => {

@@ -112,7 +112,12 @@ function RoomRequestsInner({
         const next = ordered[Math.min(Math.max(lostIndex, 0), ordered.length - 1)]
         const target = next
           ? document.querySelector<HTMLElement>(`[data-pin-key=${JSON.stringify(next.key)}]`)
-          : document.querySelector<HTMLElement>('.bold-room-composer textarea')
+          : [
+              ...document.querySelectorAll<HTMLElement>(
+                // Under the panel the message box takes no focus: the panel's own tab does.
+                '.bold-room-composer textarea, #bold-side-panel [role="tab"][tabindex="0"]',
+              ),
+            ].find((element) => !element.closest('[inert]'))
         target?.focus()
         focusedKey.current = null
       }

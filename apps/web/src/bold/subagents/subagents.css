@@ -245,9 +245,6 @@
 }
 
 [data-ui='bold'] .bold-start-voters {
-  padding: calc(14px * var(--bold-d, 1)) calc(18px * var(--bold-d, 1));
-  border-radius: calc(20px * var(--bold-r, 1));
-  background: var(--panel);
   display: flex;
   flex-direction: column;
   gap: 8px;

@@ -189,7 +189,9 @@ test('an agent.updated event reloads the coding list, so a changed floor shows',
 test('on a phone the footer keeps the words, drops the bars and gives the quota a 44px target', () => {
   const css = readFileSync(join(import.meta.dirname, 'bold-quota.css'), 'utf8')
   const phone = /@media \(max-width: 860px\) \{([\s\S]*)\}\s*$/.exec(css)?.[1] ?? ''
-  expect(phone).toMatch(/\.bold-context-bar \.bold-context-track \{\s*display: none;/)
+  // The context's own bar is drawn nowhere any more (RT.U1-8), so there is none to drop.
+  const meter = join(import.meta.dirname, '../../routes/chat/ContextMeterView.tsx')
+  expect(readFileSync(meter, 'utf8')).not.toMatch(/bold-context-track/)
   expect(phone).toMatch(/\.bold-context-bar \.bold-quota-pill \{[\s\S]*min-height: 44px;/)
   expect(phone).toMatch(
     /\.bold-quota-pill \.bold-quota-track,[\s\S]*\.bold-quota-left-word,[\s\S]*\.bold-quota-group \{\s*display: none;/,
