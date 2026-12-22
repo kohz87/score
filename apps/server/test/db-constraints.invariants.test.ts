@@ -103,7 +103,7 @@ test('a command intent has one of five states and a unique idempotency key', () 
     db.sqlite.prepare(insert).run(`s-${state}`, `k-${state}`, state, T, T)
 })
 
-test('an approval comes from one of three origins and shows one of two stages', () => {
+test('an approval comes from one of four origins and shows one of two stages', () => {
   const columns = (
     db.sqlite.prepare('PRAGMA table_info(approvals)').all() as {
       name: string
@@ -140,17 +140,36 @@ test('an approval comes from one of three origins and shows one of two stages', 
   expect(() => insert({ ...good, id: 'a4', target_kind: 'other' })).toThrow(/CHECK/)
   expect(() => insert({ ...good, id: 'a5', phase: 'half' })).toThrow(/CHECK/)
   expect(() => insert({ ...good, id: 'a6', status: 'maybe' })).toThrow(/CHECK/)
+  // The fourth origin: a Score agent's own tool, with all it needs (`db-score-approvals.test.ts` has every pair).
+  const own = {
+    ...good,
+    id: 'a7',
+    origin: 'score-agent',
+    target_kind: 'score_tool',
+    run_id: 'run',
+    request_id: 'run:1:1',
+    command_digest: 'x',
+    expires_at: T,
+  }
+  expect(() => insert(own)).not.toThrow()
+  expect(() => insert({ ...own, id: 'a8', request_id: 'run:1:2', target_kind: 'none' })).toThrow(
+    /CHECK/,
+  )
 })
 
-test('the approval statuses the database accepts are exactly the statuses the contract can send', () => {
+test('the approval statuses, origins and phases the database accepts are exactly those the contract can send', () => {
   const sql = (
     db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = 'approvals'").get() as {
       sql: string
     }
   ).sql
-  const inDb = /status TEXT NOT NULL CHECK \(status IN \(([^)]*)\)\)/
-    .exec(sql)![1]!
-    .split(',')
-    .map((item) => item.trim().replaceAll("'", ''))
-  expect(inDb.toSorted()).toEqual([...ApprovalSchema.shape.status.options].toSorted())
+  const inDb = (column: string) =>
+    new RegExp(`${column} TEXT NOT NULL CHECK \\(${column} IN \\(([^)]*)\\)\\)`)
+      .exec(sql)![1]!
+      .split(',')
+      .map((item) => item.trim().replaceAll("'", ''))
+      .toSorted()
+  expect(inDb('status')).toEqual([...ApprovalSchema.shape.status.options].toSorted())
+  expect(inDb('origin')).toEqual([...ApprovalSchema.shape.origin.options].toSorted())
+  expect(inDb('phase')).toEqual([...ApprovalSchema.shape.phase.options].toSorted())
 })

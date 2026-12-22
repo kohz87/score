@@ -1,4 +1,5 @@
 import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
+import { ApprovalPlaceSchema } from './sandbox.ts'
 import { z } from 'zod'
 import { RoutineSummarySchema } from './routines.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
@@ -138,7 +139,7 @@ export type ApprovalChoice = z.infer<typeof ApprovalChoiceSchema>
 
 export const ApprovalSchema = z.object({
   id: z.string().min(1),
-  origin: z.enum(['score-run', 'gateway', 'kanban']),
+  origin: z.enum(['score-run', 'gateway', 'kanban', 'score-agent']),
   phase: z.enum([
     'guardian_evaluating',
     'escalated',
@@ -160,6 +161,9 @@ export const ApprovalSchema = z.object({
   cwd: z.string().nullable(),
   description: z.string(),
   choices: z.array(ApprovalChoiceSchema),
+  /** These two only for `score-agent`. Without `grant` (what `session` would cover, in words) `session` isn't offered. */
+  sandbox: ApprovalPlaceSchema.optional(),
+  grant: z.string().nullable().optional(),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime().nullable(),
   decision: z

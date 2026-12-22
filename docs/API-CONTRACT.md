@@ -92,7 +92,7 @@ type Ref =
 type ApprovalChoice = 'once' | 'session' | 'always' | 'deny'
 type Approval = {
   id: string /* Score operation id */
-  origin: 'score-run' | 'gateway' | 'kanban'
+  origin: 'score-run' | 'gateway' | 'kanban' | 'score-agent' /* score-agent: a tool of Score's own agent (§24) */
   phase:
     | 'guardian_evaluating'
     | 'escalated'
@@ -111,7 +111,9 @@ type Approval = {
   command: string /* redacted (two layers) */
   cwd: string | null
   description: string /* why it was flagged / which rule */
-  choices: ApprovalChoice[] /* kanban: ['once','always','deny'] */
+  choices: ApprovalChoice[] /* kanban: ['once','always','deny']; score-agent: never 'always' */
+  sandbox?: { kind: 'docker' | 'local' | null; network: boolean; folder: string | null } /* score-agent: where it would run; kind null: not known */
+  grant?: string | null /* score-agent: what 'session' would cover, in words; without it 'session' isn't offered */
   createdAt: string
   expiresAt: string | null
   decision: {
@@ -3302,11 +3304,11 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 | `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
 | `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id |
 | `GET /api/agents/:id/profile` | | | `AgentProfile` |
-| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks`; `effort: null` is the model's own) | `AgentProfile` |
+| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
 | `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
 
 - `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace }`. `sandbox`,
-  `network` and `workspace` are read-only in RT.R2: a request that names one is refused. At most 3 `fallbacks`.
+  `network` and `workspace` say where its tools run (§24). At most 3 `fallbacks`.
 - The profile routes are for Score agents. For another engine's agent: `409 unsupported`.
 - `422 provider_missing` for a provider that doesn't exist or was removed. A provider without a key is allowed.
 - A text may have 262,144 bytes of UTF-8 (`413 too_large` above); from 32,768 the screen warns. A save names the revision it was
@@ -3329,3 +3331,53 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 - Unknown cost is never a number: a run's `costUsd` is null with `costKind: 'unknown'`, and Reports counts it in
   `spendUnknownRuns`. A cost source may be `score` wherever unknown cost is accepted (§14, §15).
 - `ENGINE_CAPABILITIES[engine].ownProviders` is true for `score` only: its models are listed here, not by `/api/models`.
+
+## 24. Tools of Score agents (RT.R3; schemas in `packages/contract/src/sandbox.ts`, `agent-profiles.ts`, `engine-change.ts` and `mcp-servers.ts`; design docs/design/RT-runtime.md 2.3, 7 and 12.2)
+
+The routes below are added by the tasks of RT.R3; until then they answer `404`.
+
+**Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
+always has `sandbox` and `expiresAt`, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
+completely never becomes an approval.
+
+**Where tools run**
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason } }`; `reason` is a sentence, and null while `ready` |
+| `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'` and for `network: true` | `sandbox`, `network`, `workspace` | `AgentProfile` |
+
+- `sandbox` is `docker` (a new container for each command) or `local` (a sandbox on this computer). `network` is off at first.
+  `workspace: null`: no shell and no file tools.
+- A request with `sandbox: 'local'` or `network: true` and no `password` is `400 bad_request`, also when nothing would change.
+- **Until RT.R3-15 the route refuses the three fields with `409 unsupported`.** It never leaves one out quietly.
+
+**Changing the engine** (Codex and Score; a Hermes agent answers `422`)
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/agents/:id/engine?to=score\|codex` | | | `EngineChangePreview` |
+| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password? }` | `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
+
+- `EngineChangePreview` `{ from, to, blockers, instructions }`. A blocker `{ kind, id, label }` is what the new engine can't do or what
+  isn't finished: `room`, `lead`, `schedule`, `workflow` or `run`. While there is one, the change is refused.
+- `instructions` `{ text, bytes, limit }`: the one text Codex would get; null when the change isn't to Codex.
+
+**Outside MCP servers** (over http only; Hermes' own are at `/api/tool-servers`)
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/mcp-servers` | | | `{ items: McpServer[] }` |
+| `POST /api/mcp-servers` | paired browser, Idempotency-Key; the security password with a `secret` | `CreateMcpServerRequest` `{ id, label, url, local, auth, headerName?, secret?, password? }` | `201` `McpServer` |
+| `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password for a new `url` or `secret` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
+| `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
+| `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
+| `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
+| `PUT /api/mcp-servers/:id/tools/:name` | paired browser, Idempotency-Key; the security password for `run` | `PutMcpToolLevelRequest` `{ level, digest, password? }` | `McpTool`; `409 conflict` with the tool in `details` when it isn't the one with this `digest` |
+
+- `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,
+  only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- The secret goes only to the address it was given for: another origin deletes it, sets `auth` to `none` and every tool to `ask`.
+- `McpTool` `{ name, description, digest, level, changed, gone, saysReadOnly }`. `level`: `run` (without asking), `ask` (every tool at
+  first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true
+  until the person chooses again. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.

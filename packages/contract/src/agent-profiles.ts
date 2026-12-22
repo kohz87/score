@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { EffortWordSchema } from './coding.ts'
 import { ModelChoiceSchema } from './model-providers.ts'
 import { ProfileNameSchema } from './profiles.ts'
+import { SandboxKindSchema } from './sandbox.ts'
 import { AgentIdSchema, AgentStyleSchema } from './types.ts'
 
 // The profile of a Score agent (RT-runtime.md 9; contract section 23). Codex and Hermes agents keep their own routes.
@@ -30,9 +31,9 @@ export const AgentProfileSchema = z.object({
   /** Null: the model's own default. */
   effort: EffortWordSchema.nullable(),
   fallbacks: Fallbacks,
-  // Read-only until the agent has tools (RT.R3).
-  sandbox: z.enum(['docker', 'local']),
+  sandbox: SandboxKindSchema,
   network: z.boolean(),
+  /** Null: no shell and no file tools. */
   workspace: z.string().nullable(),
 })
 export type AgentProfile = z.infer<typeof AgentProfileSchema>
@@ -54,8 +55,21 @@ export const PatchAgentProfileRequestSchema = z
     model: ModelChoiceSchema.optional(),
     effort: EffortWordSchema.nullable().optional(),
     fallbacks: Fallbacks.optional(),
+    sandbox: SandboxKindSchema.optional(),
+    network: z.boolean().optional(),
+    workspace: z.string().min(1).max(4096).nullable().optional(),
+    /** The security password, for the two settings that let the agent's commands reach more than its container. */
+    password: z.string().min(1).max(1024).optional(),
   })
-  .refine((changes) => Object.values(changes).some((value) => value !== undefined))
+  // The password alone changes nothing.
+  .refine((changes) =>
+    Object.entries(changes).some(([field, value]) => field !== 'password' && value !== undefined),
+  )
+  .refine(
+    (changes) =>
+      (changes.sandbox !== 'local' && changes.network !== true) || changes.password !== undefined,
+    { path: ['password'] },
+  )
 export type PatchAgentProfileRequest = z.infer<typeof PatchAgentProfileRequestSchema>
 
 /** `baseRevision` is the one the text was read at; a newer one answers 409 and changes nothing. */

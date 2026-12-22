@@ -88,6 +88,22 @@ test('every ordinary table is STRICT, except the listed older ones (no silent ty
   expect(loose.toSorted()).toEqual(LOOSE_TABLES)
 })
 
+test('the tables of Score’s own tools are there, and STRICT', () => {
+  const strict = realTables()
+    .filter((table) => table.strict === 1)
+    .map((table) => table.name)
+  for (const name of [
+    'approvals',
+    'score_grants',
+    'score_tool_runs',
+    'score_sandboxes',
+    'mcp_servers',
+    'mcp_server_tools',
+    'mcp_server_agents',
+  ])
+    expect(strict).toContain(name)
+})
+
 // OPEN: knowledge_links (migration 0030) is a plain STRICT list of links with no key.
 test('every ordinary table has a primary key, except knowledge_links', () => {
   const without = realTables()

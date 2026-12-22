@@ -875,6 +875,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/stop-outcome.ts` — what a Stop request found.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
+- `apps/server/src/domain/engine/command-check/` — what a shell command is judged as; `types.ts` holds the answer (`CommandCheck`).
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
 - `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf` and `isIdTaken`.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
@@ -916,6 +917,14 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
+- `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
+- `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
+- `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
+- `apps/server/src/runtimes/score/tools/sandbox.ts` — the types of a sandbox run, whatever it is made of.
+- `apps/server/src/runtimes/score/tools/file-request-types.ts` — what the file tools ask the program in the sandbox, its answers and error codes.
+- `apps/server/src/runtimes/score/tools/names.ts` — tool names as a model sees them, and the table back.
+- `apps/server/src/runtimes/score/tools/host-key.ts` — the scheme, host and port of an address, for grants.
+- `apps/server/src/runtimes/score/tools/limits.ts` — the limits of a turn with tools.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.
 - `apps/server/src/themes/` — theme packages, built-ins, CSS validation and split storage.
@@ -1377,9 +1386,12 @@ likely to be the entry point for a change.
 - `apps/server/test/score3-home-helpers.ts` — the migrations of Score 3 and a home's database as it leaves it.
 - `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
-- `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
+- `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
+- `apps/server/test/db-score-approvals.test.ts` — the rebuild of the approvals table on a used database and on random rows; its CHECKs and its trigger.
+- `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
+- `apps/server/test/score/` — tests of Score's own tools: permissions, tool names and host keys.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
-- `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration copy and event helpers for the split database suites.
+- `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
 - `apps/server/test/runtimes/coding-units-runtime-helpers.ts` — shared runtime harness, boot helpers, row readers and seeded recovery fixtures.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
@@ -1451,6 +1463,9 @@ likely to be the entry point for a change.
 - `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
 - `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
+- `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
+- `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
+- `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
@@ -1509,6 +1524,8 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-exchanges.test.ts` — jobs, exchanges, triggers and queues schema tests.
 - `packages/contract/test/schemas-cases-score-agents.ts` — model provider, Score agent profile and price cases.
 - `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
+- `packages/contract/test/schemas-cases-score-tools.ts` — sandbox, engine change and MCP server cases.
+- `packages/contract/test/schemas-score-tools.test.ts` — sandbox, engine change, MCP server and Score approval schema tests; no answer holds a secret.
 
 ## hermes-plugin/score_bridge
 
@@ -1555,6 +1572,7 @@ likely to be the entry point for a change.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
+- `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and every tool runner calls `take` first.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
