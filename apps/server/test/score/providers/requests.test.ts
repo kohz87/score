@@ -93,13 +93,25 @@ describe.each(KINDS)('requests of %s', (kind) => {
     }
   })
 
-  test('tools are refused before anything is sent, not left out', async () => {
-    const tool = { name: 'read_file', description: '', parameters: { type: 'object' as const } }
-    const result = { kind: 'tool_result' as const, callId: 'c', ok: true, text: '' }
-    for (const change of [
-      { tools: [tool] },
-      { messages: [{ role: 'tool' as const, parts: [result] }] },
+  test('calls and results that do not fit together are refused before anything is sent, not left out', async () => {
+    const call = (callId: string) => ({
+      role: 'assistant' as const,
+      parts: [{ kind: 'tool_call' as const, callId, name: 'read_file', args: {} }],
+    })
+    const results = (...ids: string[]) => ({
+      role: 'tool' as const,
+      parts: ids.map((callId) => ({ kind: 'tool_result' as const, callId, ok: true, text: '' })),
+    })
+    for (const messages of [
+      [results('c')],
+      [call('c')],
+      [call('c'), call('d'), results('d')],
+      [call('c'), results('d')],
+      [call('c'), results('c', 'c')],
+      [call('c'), results()],
+      [call('c'), results('c'), results('c')],
     ]) {
+      const change = { messages }
       const served = whole()
       expect((await read(kind, served.fetch, { ask: change })).error).toEqual(
         new ModelError('bad_request'),

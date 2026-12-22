@@ -10,6 +10,7 @@ import {
   type Connection,
   type KindAdapter,
 } from './kind.ts'
+import { onlyFields } from './sdk-replay.ts'
 
 const Counts = z
   .object({
@@ -51,6 +52,11 @@ export function google({ baseUrl, key }: Connection): KindAdapter {
     efforts: ['minimal', 'low', 'medium', 'high'],
     options: (effort) =>
       effort === null ? undefined : { google: { thinkingConfig: { thinkingLevel: effort } } },
+    // Any part can be signed, a call above all. Thoughts without a signature are of no use to it.
+    replay: (items) =>
+      items
+        .map((item) => onlyFields(item, 'google', ['thoughtSignature']))
+        .filter((item) => item.type !== 'reasoning' || item.metadata),
     counts: (raw) => Counts.safeParse(raw).data ?? null,
     reportedUsd: () => null,
     list: {

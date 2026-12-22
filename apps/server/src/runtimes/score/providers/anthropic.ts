@@ -10,6 +10,7 @@ import {
   type Connection,
   type KindAdapter,
 } from './kind.ts'
+import { onlyFields } from './sdk-replay.ts'
 
 const Counts = z
   .object({
@@ -44,7 +45,21 @@ export function anthropic({ baseUrl, key }: Connection): KindAdapter {
     model: (id, fetch) =>
       createAnthropic({ baseURL: baseUrl, apiKey: key, name: 'anthropic.messages', fetch })(id),
     efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-    options: (effort) => (effort === null ? undefined : { anthropic: { effort } }),
+    // By default the package asks for arguments piece by piece, not checked by the vendor. Score only takes whole ones.
+    options: (effort) => ({
+      anthropic: { toolStreaming: false, ...(effort !== null && { effort }) },
+    }),
+    // Unsigned thinking is refused.
+    replay: (items) =>
+      items
+        .map((item) =>
+          onlyFields(
+            item,
+            'anthropic',
+            item.type === 'reasoning' ? ['signature', 'redactedData'] : [],
+          ),
+        )
+        .filter((item) => item.type !== 'reasoning' || item.metadata),
     counts: (raw) => Counts.safeParse(raw).data ?? null,
     reportedUsd: () => null,
     list: {

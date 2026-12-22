@@ -1,0 +1,74 @@
+{
+  "generationConfig": {
+    "maxOutputTokens": 8192
+  },
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "Answer briefly."
+      }
+    ]
+  },
+  "contents": [
+    {
+      "role": "user",
+      "parts": [
+        {
+          "text": "Say good morning."
+        }
+      ]
+    },
+    {
+      "role": "model",
+      "parts": [
+        {
+          "text": "I will look."
+        },
+        {
+          "functionCall": {
+            "id": "c1_1",
+            "name": "read_file",
+            "args": {
+              "path": "notes.md"
+            }
+          },
+          "thoughtSignature": "made-up-signature"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "c1_1",
+            "name": "read_file",
+            "response": {
+              "name": "read_file",
+              "content": "Good morning."
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "name": "read_file",
+          "description": "Reads a file.",
+          "parametersJsonSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": ["path"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -361,8 +361,8 @@ test('the system text leaves out empty parts', () => {
 })
 
 test('the loop imports only its own pure parts, and none of them has an effect', () => {
-  const allowed = ['./types.ts', './prompt.ts', './context.ts', './retry.ts']
-  for (const file of ['loop', 'retry', 'prompt', 'context']) {
+  const allowed = ['./types.ts', './prompt.ts', './context.ts', './retry.ts', './tool-pairs.ts']
+  for (const file of ['loop', 'retry', 'prompt', 'context', 'tool-pairs']) {
     const source = readFileSync(
       new URL(`../../src/runtimes/score/${file}.ts`, import.meta.url),
       'utf8',

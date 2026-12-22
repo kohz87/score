@@ -1,6 +1,7 @@
 import type { LanguageModelV4, SharedV4ProviderOptions } from '@ai-sdk/provider'
 import { z } from 'zod'
 import type { ModelOption, ProviderKind, Usage } from '../types.ts'
+import type { ReplyItem } from './sdk-replay.ts'
 
 /** What the four kinds do differently. Everything else is one path: `sdk-request.ts`, `sdk-stream.ts` and `errors.ts`. */
 export interface KindAdapter {
@@ -12,6 +13,11 @@ export interface KindAdapter {
   /** The effort levels this kind knows; another one is not sent. */
   efforts: readonly string[]
   options(effort: string | null): SharedV4ProviderOptions | undefined
+  /**
+   * The pieces of a reply as this vendor needs them back, with nothing but the data it asks for. Reasoning may be left out;
+   * text and calls stay, one for one.
+   */
+  replay(items: readonly ReplyItem[]): ReplyItem[]
   /** Token counts from the vendor's own usage object, not from the package's: that one turns a missing count into 0. */
   counts(raw: unknown): TokenCounts | null
   reportedUsd(reply: { usage: unknown; metadata: unknown }): number | null
