@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { WORKFLOW_LIMITS, type VerdictRecord } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -112,7 +113,7 @@ export function recordRunResult(
     | { attempt: string; generation: number | null; runtime: string; orchestration: string }
     | undefined
   if (!mapping) return
-  const coding = mapping.runtime !== 'hermes'
+  const coding = isCodingRuntime(mapping.runtime)
   // A coding attempt's facts belong to the dispatch generation whose run this is (7.7c §3); Hermes attempts have one row.
   const generation = coding ? (mapping.generation ?? 0) : 0
   const facts = coding ? codingResultFacts(fullReply) : resultFacts(fullReply)

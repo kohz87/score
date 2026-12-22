@@ -44,7 +44,7 @@ import {
   reopenJob,
   restoreJob,
 } from '../domain/exchanges/job-life.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import { freeRoomName, insertRoom, readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
 import { listPins, pinMessage, shareMessage, unpinMessage } from '../domain/exchanges/sharing.ts'
 import { teamRoomId } from '../domain/team-room.ts'
@@ -58,7 +58,7 @@ export function registerJobRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: HermesPort
+    port: EnginePort
     mutation: { preHandler: preHandlerHookHandler[]; onSend: onSendHookHandler }
     /** Starts the turns a decision queued. */
     redispatch: () => Promise<void>
@@ -80,7 +80,9 @@ export function registerJobRoutes(
       },
     })
     // A run that won't stop is reported by its own completion; the exchange is already stopped.
-    await Promise.allSettled(running.map((run) => port.stopRun(run)))
+    await Promise.allSettled(
+      running.map(async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
+    )
     await redispatch()
   }
 
@@ -258,7 +260,7 @@ export function registerJobRoutes(
   app.post('/api/agents/:agentId/chats', mutation, async (request, reply) => {
     const { agentId } = AgentParams.parse(request.params)
     const body = ChatCreateRequestSchema.parse(request.body ?? {})
-    const agent = (await port.listAgents()).find((item) => item.id === agentId)
+    const agent = (await port.engines.listAgents()).find((item) => item.id === agentId)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     let created: unknown
     await ingest.submit({

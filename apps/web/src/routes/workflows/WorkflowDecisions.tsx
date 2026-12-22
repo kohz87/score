@@ -26,6 +26,7 @@ import { NodeGateCard } from './NodeGateCard.tsx'
 import { RefusalCard } from './RefusalCard.tsx'
 import { RetryCard } from './RetryCard.tsx'
 import { WorkflowRemapCard } from './WorkflowRemapCard.tsx'
+import { workflowNeeds } from '../../bold/room/run-safety-entries.ts'
 
 // The decisions a workflow run asks of the person (contract §15). Each one carries the revision the page showed: the
 // run's, plus the node's or gate's own where it names one. A stale page is answered with `409 conflict` and the run is
@@ -57,13 +58,8 @@ export function WorkflowNeeds({
       ),
     [workflowId, version],
   )
-  // Only a running or paused run can be decided on; while it stops or after it ended the server answers 409 not_open,
-  // so only what winding down still needs (unconfirmed attempts, a cancelled step, the fence) is offered.
-  const deciding = run.status === 'running' || run.status === 'paused'
-  const items = run.needsYou.filter(
-    (item) =>
-      deciding || item.kind === 'unknown' || item.kind === 'cancel_fence' || item.kind === 'fence',
-  )
+  // Only a running or paused run can be decided on; while it stops or after it ended the server answers 409 not_open.
+  const items = workflowNeeds(run)
   const openGates = new Set(
     items.flatMap((item) => (item.kind === 'gate' ? [`${item.gateKind}:${item.gateId}`] : [])),
   )

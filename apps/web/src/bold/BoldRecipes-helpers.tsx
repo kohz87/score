@@ -119,7 +119,7 @@ export function setUpRecipeTests(options: RecipeTestOptions = {}) {
     vi.restoreAllMocks()
   })
 
-  function mount(path = '/b/tasks/recipes/wf-release') {
+  function mount(path = '/b/workflows/wf-release') {
     const queryClient = createQueryClient()
     const client = createStreamClient({ EventSourceImpl: Source })
     const queries = createStreamQueryRegistry(queryClient, client)
@@ -130,8 +130,8 @@ export function setUpRecipeTests(options: RecipeTestOptions = {}) {
     })
     const router = createMemoryRouter(
       [
-        { path: '/b/tasks/recipes', Component: BoldRecipesPage },
-        { path: '/b/tasks/recipes/:workflowId', Component: BoldRecipesPage },
+        { path: '/b/workflows', Component: BoldRecipesPage },
+        { path: '/b/workflows/:workflowId', Component: BoldRecipesPage },
         { path: '*', element: <p>elsewhere</p> },
       ],
       { initialEntries: [path] },

@@ -1,3 +1,4 @@
+import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -114,7 +115,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
         .parse(
           this.deps.db.sqlite
             .prepare(
-              "SELECT DISTINCT profile FROM runs WHERE runtime != 'hermes' AND status IN ('queued','running')",
+              `SELECT DISTINCT profile FROM runs WHERE runtime IN ${CODING_RUNTIMES_SQL} AND status IN ('queued','running')`,
             )
             .all(),
         )

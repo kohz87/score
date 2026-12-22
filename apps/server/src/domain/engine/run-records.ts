@@ -1,4 +1,5 @@
 // Run rows, their lifecycle and summaries: one table and one shape for every engine (RT.R1a).
+import { isHermesRuntime } from '../../engines/engine-of.ts'
 import {
   ProfileNameSchema,
   RunSummarySchema,
@@ -66,7 +67,7 @@ export function runSummary(sqlite: DatabaseSync, runId: string): RunSummary {
         ? null
         : { input: row.input_tokens, output: row.output_tokens },
     costUsd: row.cost_usd,
-    ...(row.runtime === 'hermes'
+    ...(isHermesRuntime(row.runtime)
       ? {}
       : { runtime: row.runtime, costKind: row.cost_kind ?? ('unknown' as const) }),
     refs: [],

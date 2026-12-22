@@ -136,13 +136,13 @@ export function useStartJobStartActions(
   }
 
   async function startWorkflow(topic: RunTopicRequest) {
-    if (state.recipe.kind !== 'workflow') throw new Error('The recipe is not ready yet.')
+    if (state.recipe.kind !== 'workflow') throw new Error('The workflow is not ready yet.')
     if (
       !data.workflowDefinition ||
       data.workflowVersion === undefined ||
       !data.workflowPreflight.data
     )
-      throw new Error('The recipe is not ready yet.')
+      throw new Error('The workflow is not ready yet.')
     const preflight = data.workflowPreflight.data
     const codingPolicies = Object.fromEntries(
       model.workflowWorkers.flatMap((worker) =>
@@ -211,10 +211,10 @@ export function useStartJobStartActions(
       await queryClient.invalidateQueries({ queryKey: ['workflows'] })
       if (model.savedRecipes.some((item) => item.name === model.saveName))
         state.setSaveWarning(
-          `Saved “${model.saveName}” again; a recipe with that name already existed.`,
+          `Saved “${model.saveName}” again; a workflow with that name already existed.`,
         )
     } catch (failure) {
-      state.setSaveWarning(`It started, but saving the recipe failed: ${startError(failure)}`)
+      state.setSaveWarning(`It started, but saving the workflow failed: ${startError(failure)}`)
     }
   }
 
@@ -299,7 +299,7 @@ export function useStartJobStartActions(
       } else if (model.isLead) {
         const made = await startOrchestration(runTopic(title))
         if (!made.topicId)
-          throw new Error('The run started but Score didn’t get its topic; open it from Recipes.')
+          throw new Error('The run started but Score didn’t get its topic; open it from Workflows.')
         state.setResult({
           kind: 'job',
           title,

@@ -37,6 +37,16 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, colocated tests and other bold-only styles.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles and other bold-only styles; Team tests are split by feature under `bold-team-*.test.tsx`.
 - `apps/web/src/bold/shell/` — the RT.U1 shell parts: icon rail, phone tab bar, More sheet, rail items and their icons.
+- `apps/web/src/bold/workflows/` — the RT.U1-3 Workflows page: head and views, the Runs list and its model, moved-address table and styles.
+- `apps/web/src/bold/workflows/old-links.ts` — `movedPath`: one table of the old Recipes, Repeating and run addresses and their new ones (query and hash kept).
+- `apps/web/src/bold/workflows/old-links-routes.test.ts` — every old address through the app's routes: one redirect, to a page with no loader.
+- `apps/web/src/bold/workflows/old-links.test.ts` — moved-address properties: one hop, query and hash kept, and the table's examples.
+- `apps/web/src/bold/workflows/runs-model.ts` — `runRows` (workflow and lead-decides runs, newest first) and `took` (the "Took" time, never negative).
+- `apps/web/src/bold/workflows/runs-model.test.ts` — run rows, tones, duplicate ids and the "took" properties.
+- `apps/web/src/bold/workflows/WorkflowsHeader.tsx` — the Workflows title and the Designer, Scheduled and Runs views (plain links; Designer also on a workflow's address).
+- `apps/web/src/bold/workflows/WorkflowRuns.tsx` — the Runs page: the table, Loading, error and empty states.
+- `apps/web/src/bold/workflows/WorkflowRuns.test.tsx` — Runs rows, states and the view that is current.
+- `apps/web/src/bold/workflows/workflows-page.css` — Workflows head, the Runs table and chips (`bold-wfp-` classes).
 - `apps/web/src/bold/bold-team-fixtures.ts` — shared Team test agents, runtimes, operations and response fixtures.
 - `apps/web/src/bold/bold-team-helpers.tsx` — shared Team test fetch stub, render setup, lifecycle state and removal helpers.
 - `apps/web/src/bold/BoldTeam.tsx` — the Agents page: agent cards, Add agent, subagent setup and Pause everyone.
@@ -246,6 +256,8 @@ likely to be the entry point for a change.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard, focus rings.
 - `e2e/chat-picker.ts` — opening another chat through the head’s picker.
+- `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
+- `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
 - `e2e/shell.ts` — shell helpers for specs: `goTo`, `openSearch` and `shellNav`, through the rail or More by width.
 - `apps/web/src/bold/bold-shell-model.ts` — bold shell view types and path-to-view helper.
 - `apps/web/src/bold/BoldTaskEdit.tsx` — New task dialog and the compatibility exports for task edit, moves and archive.
@@ -253,8 +265,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTaskMoves.tsx` — task column moves and their request state.
 - `apps/web/src/bold/BoldTaskArchive.tsx` — in-place archive confirmation and action.
 - `apps/web/src/bold/bold-task-edit-model.ts` — task edit request messages and the ready-agent filter.
-- `apps/web/src/bold/repeating/` — Tasks › Repeating (decision 183): the Tasks tabs, the list of every repeating job (agents' Hermes jobs and recipe schedules), the new / edit panel, phone cards and sheet.
-- `apps/web/src/bold/repeating/BoldRepeating.tsx` — the `/b/tasks/repeating` page: reads, filter chips, table or cards, the panel beside the list or as a sheet.
+- `apps/web/src/bold/repeating/` — Workflows › Scheduled (decisions 183, 190): the list of every schedule (agents' Hermes jobs and workflow schedules), the new / edit panel, phone cards and sheet.
+- `apps/web/src/bold/repeating/BoldRepeating.tsx` — the `/b/workflows/scheduled` page: reads, filter chips, table or cards, an agent job's on/off switch, the panel beside the list or as a sheet.
 - `apps/web/src/bold/repeating/RepeatingList.tsx` — the table and the phone cards.
 - `apps/web/src/bold/repeating/RepeatingCells.tsx` — row cells shared by both: when, assigned to, model pill, state and missed-run note, Run now / Edit.
 - `apps/web/src/bold/repeating/repeating-rows.ts` — jobs and recipe schedules as one row type, the filter and the per-agent counts.
@@ -265,7 +277,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/RepeatingPanel.tsx` — the new / edit panel: save (move first, then patch the new id), Pause/Resume, Delete….
 - `apps/web/src/bold/repeating/RepeatingFields.tsx` — the panel's labelled field and pill radios.
 - `apps/web/src/bold/repeating/RepeatingWhenField.tsx` — When: Every day / Weekdays / Every week / Every month / Custom, time and the zone line.
-- `apps/web/src/bold/repeating/RepeatingAssignField.tsx` — Assigned to: agent chips, and "A recipe…" listing the recipes (links to Tasks › Recipes).
+- `apps/web/src/bold/repeating/RepeatingAssignField.tsx` — Assigned to: agent chips, and "A workflow…" listing the workflows (links to Workflows).
 - `apps/web/src/bold/repeating/RepeatingModelField.tsx` — Model: Its own or Pinned, picked from the agent's aliases and models (`useModelChoices`).
 - `apps/web/src/bold/repeating/RepeatingResultsField.tsx` — Results go to: the agent's direct chat, a picked chat, or nowhere.
 - `apps/web/src/bold/repeating/idempotency-keys.ts` — one Idempotency-Key per action until it succeeds, so a retried click never makes a second job or run.
@@ -276,7 +288,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/bold-repeating-list.css` — header button, table, cards and the phone 44px rules.
 - `apps/web/src/bold/repeating/bold-repeating-panel.css` — the panel, its fields and notes, and the full-height phone sheet.
 - `apps/web/src/bold/repeating/repeating-helpers.tsx` — shared test state, fixtures, fetch stub and mount for the Repeating suites.
-- `apps/web/src/bold/repeating/BoldRepeating-list.test.tsx` — the list, filters, missed runs, unreadable agents, Run now, tabs, phone cards and CSS.
+- `apps/web/src/bold/repeating/BoldRepeating-list.test.tsx` — the list, filters, missed runs, unreadable agents, Run now, the on/off switch, phone cards and CSS.
 - `apps/web/src/bold/repeating/BoldRepeating-panel.test.tsx` — the panel: new, edit-only-changes, model, results, move with and without leftBehind, delete, pause, recipes, sheet.
 - `apps/web/src/bold/repeating/repeating-form.test.ts` — the form's problems and the create and patch bodies.
 - `apps/web/src/bold/repeating/schedule-words.test.ts` — schedule words, round trip, next text and preview.
@@ -337,7 +349,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
 - `apps/web/src/bold/bold-menus.css` — floating menu primitives and room-picker preview rows.
-- `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`; keeps undo toasts and the safe-look banner off the cards.
+- `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`; keeps undo toasts off the cards and ends the shell above the safe-look banner (`.main` then scrolls).
+- `apps/web/src/bold/bold-agent-colours.test.ts` — contrast of the agent colours in both shell looks.
 - `apps/web/src/bold/bold-motion.css` — live and pulse animations with the reduced-motion reset.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
 - `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the room's own phone layout (860px) and touch screens.
@@ -355,7 +368,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-tasks-cards.css` — Task cards, badges, agent attribution, progress and empty states.
 - `apps/web/src/bold/bold-tasks-details.css` — Task details panel, needs/approval, steps, comments, phone tabs and sheets.
 - `apps/web/src/bold/bold-tasks-edit.css` — New task, edit, move, archive and confirm dialog surfaces.
-- `apps/web/src/bold/BoldRecipes.tsx` — Tasks › Recipes route (decision 183): the Tasks header and tabs, the recipes list, the library or the editor, and for a saved recipe its Repeats cards.
+- `apps/web/src/bold/BoldRecipes.tsx` — Workflows › Designer (`/b/workflows`): the Workflows head, the workflows list, the library or the editor, and for a saved workflow its Repeats cards.
 - `apps/web/src/bold/BoldRecipes-helpers.tsx` — shared fetch setup, mount and fixtures helpers for the Recipes test suites.
 - `apps/web/src/bold/BoldRecipeRoute.tsx` — one recipe's loading states, new/built-in choices and editor hand-off.
 - `apps/web/src/bold/BoldRecipeEditor.tsx` — recipe editor composition and export dialog.
@@ -541,7 +554,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/NeedsJumpChip.tsx` — out-of-view needs jump chip, in its own row under the conversation.
 - `apps/web/src/bold/room/NeedsFocusTracker.tsx` — document focus tracking for cards outside the React tree.
 - `apps/web/src/bold/room/RunSafetyRequests.tsx` — routes recipe jobs to their orchestration or workflow request cards.
-- `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows.
+- `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows; `workflowNeeds`, the one filter of what a workflow run still asks.
+- `apps/web/src/bold/room/run-needs.test.tsx` — ended workflow runs never say "Needs you"; lists every read of `needsYou`.
 - `apps/web/src/bold/room/RunSafetyPins.tsx` — run request pin labels, notice flags and card wrapper.
 - `apps/web/src/bold/room/OrchestrationRunRequests.tsx` — orchestration run request cards.
 - `apps/web/src/bold/room/WorkflowRunRequests.tsx` — workflow run request cards.
@@ -822,6 +836,12 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/stop-outcome.ts` — what a Stop request found.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
+- `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
+- `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides.
+- `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
+- `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
+- `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
+- `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, lead commands, human decisions, journal, fences and checks.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, helper and vote machinery, state transitions, journal, fences and checks.
 - `apps/server/src/domain/triggers/` — webhook triggers, signatures, queue and report-back.
@@ -868,6 +888,7 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
+- `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -891,11 +912,14 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-mutations.ts` — write, upload, create, move and remove operations.
 - `apps/server/src/workspace/workspace-reader.ts` — workspace listing and file reads.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
+- `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default.
+- `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
+- `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
-- `apps/server/src/app-route-port.ts` — the route-visible Hermes port with the agent directory and coding agents.
+- `apps/server/src/app-route-port.ts` — the port the routes get: guarded, with the agent directory and the engines.
 - `apps/server/src/app-bridge.ts` — the loopback bridge and MCP Fastify app.
 - `apps/server/src/app-routes-data.ts` — task, agent, profile, workspace, knowledge, MCP, settings and theme routes.
 - `apps/server/src/app-routes-collaboration.ts` — rooms, triggers, workspace, conversation and pause-hold route setup.
@@ -923,6 +947,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-supervisor-helpers.ts` — shared supervisor harness lifecycle, run driver and receipt reader for the coding supervisor tests.
 - `apps/server/test/themes/store-swap-helpers.ts` — shared temporary store, database hooks and fault-injection helpers for the store swap tests.
 - `apps/server/src/config.ts` — environment configuration.
+- `apps/server/src/domain/approval-notifier.ts` — wakes the bridge's long-polls when a decision is ready.
 - `apps/server/src/db/index.ts` — database open and migration surface.
 - `apps/server/test/themes/routes-helpers.ts` — shared Fastify app setup and request helpers for the theme route tests.
 - `apps/server/src/themes/store.ts` — public theme store facade for built-in, imported and custom packages.
@@ -1253,6 +1278,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/codex-helpers.ts` — Codex retry-notice and agent-message detection helpers.
 - `apps/server/src/runtimes/coding/codex-parser.ts` — Codex JSONL parser, loss handling and command, file and search events.
 - `apps/server/src/runtimes/coding/codex-driver.ts` — Codex driver configuration, arguments, help checks and worker policy.
+- `apps/server/src/runtimes/coding/opencode.ts` — names OpenCode for agents stored with it; it has no program.
 - `apps/server/src/runtimes/coding/units.ts` — coding unit lifecycle.
 - `apps/server/src/runtimes/coding/supervisor.mjs` — in-unit supervisor entry point, wire protocol and re-export facade.
 - `apps/server/src/runtimes/coding/supervisor-child.mjs` — child-exit waiting and process-group signals.
@@ -1376,7 +1402,8 @@ likely to be the entry point for a change.
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.
-- `packages/contract/src/run-kinds.ts` — a run's runtime and cost kind.
+- `packages/contract/src/run-kinds.ts` — the known runtimes, the offered engines and a run's cost kind.
+- `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
@@ -1473,7 +1500,8 @@ likely to be the entry point for a change.
 - `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc; on 12+ cores the server tests get 6 workers and web 3), serial otherwise. Tested by `check.test.mjs`.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
-- `scripts/engine-boundary.mjs` — `runtimes/` takes from `hermes/` only the types its shrinking allowlist names, `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/engine-boundary.mjs` — `runtimes/` takes nothing from `hermes/` (its allowlist is empty), `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/engine-comparisons.test.mjs` — every place that names an engine, looks up a coding agent or holds the Hermes port type, with its reason; the lists only shrink.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
@@ -1581,8 +1609,8 @@ likely to be the entry point for a change.
 - `e2e/locks.ts` — cross-worker test locks.
 - `e2e/global-teardown.ts` — shared fake-server teardown.
 - `e2e/now-fixture.ts` — deterministic clock fixture.
-- `apps/web/src/bold/tasks-tabs/` — the Tasks views nav (Board · Repeating · Recipes) every Tasks page renders, and its styles.
-- `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the one header of every Tasks page: title, action and the views on one row.
+- `apps/web/src/bold/tasks-tabs/` — the Tasks board's header and its styles (the views nav left with Workflows, RT.U1-3).
+- `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the Tasks header: title, action, "needs you" and the page's line.
 - `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the side cards (Before each run, Last runs), the recipes list on the left, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.
 - `apps/web/src/bold/BoldRecipes-step-model.test.tsx` — a step's model and effort: pills, choices, saved into the definition, cleared.

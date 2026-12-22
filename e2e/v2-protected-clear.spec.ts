@@ -214,3 +214,127 @@ for (const size of sizes) {
     })
   })
 }
+
+// The pages that scroll (RT.U1): the shell ends above the banner and the page scrolls inside `.main`, so nothing of a
+// page can be under it. A tall filler and a protected card are added at the page's end, so every page has to scroll.
+const pages = ['/b/screens', '/b/tasks', '/b/agents', '/b/settings/security', '/b/settings/usage']
+
+/** The longest text the banner can carry (themes/LookRuntime.tsx): it wraps to the most lines. */
+const longest =
+  'Score switched your theme off because it hid part of an approval or a security screen. Nothing was sent. Look at it again and try once more.'
+
+/** The scroller ends above the banner and the window itself has nothing to scroll. */
+const clearance = (page: Page) =>
+  page.evaluate(() => {
+    const banner = document.querySelector('.look-banner')!.getBoundingClientRect()
+    const main = document.querySelector('main.main')!.getBoundingClientRect()
+    const root = document.documentElement
+    return {
+      under: Math.max(0, main.bottom - banner.top),
+      windowScrolls: Math.max(0, root.scrollHeight - window.innerHeight),
+    }
+  })
+
+/** Scrolls `.main` top to bottom; returns the controls the banner was over, and whether the end card was reached. */
+async function sweepPage(page: Page) {
+  return page.evaluate(async () => {
+    const main = document.querySelector('main.main')!
+    const probe = document.createElement('div')
+    probe.innerHTML =
+      '<div style="height:1500px;flex:none"></div><div data-protected="block" style="flex:none"><button id="end-card" style="height:44px">Approve</button></div>'
+    probe.style.flex = 'none'
+    main.append(probe)
+    const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)))
+    const bad = new Set<string>()
+    let endReached = false
+    const end = () => main.scrollHeight - main.clientHeight
+    for (let top = 0; top <= end() + 39; top += 40) {
+      main.scrollTop = Math.min(top, end())
+      await frame()
+      const view = main.getBoundingClientRect()
+      for (const control of main.querySelectorAll('button, a[href], input, select, textarea')) {
+        const box = control.getBoundingClientRect()
+        if (box.width === 0) continue
+        const x = box.left + box.width / 2
+        for (const y of [box.top + 2, box.top + box.height / 2, box.bottom - 2]) {
+          if (y <= view.top || y >= view.bottom || y >= window.innerHeight) continue
+          const hit = document.elementFromPoint(x, y)
+          if (hit?.closest('.look-banner')) bad.add(control.textContent || control.tagName)
+          if (control.id === 'end-card' && hit === control) endReached = true
+        }
+      }
+    }
+    return { bad: [...bad], endReached, scrolled: main.scrollTop }
+  })
+}
+
+for (const size of sizes) {
+  test.describe(`${size.width}px`, () => {
+    test.use({ viewport: size })
+
+    for (const path of pages)
+      test(`the safe-look banner lies over nothing of ${path}`, async ({ page }) => {
+        await mockThemes(page, [hostile], { active: 'hostile', mode: 'dark' })
+        await page.goto(`${path}?look=safe`)
+        await expect(page.locator('.look-banner')).toBeVisible()
+        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+        await expect.poll(() => clearance(page)).toEqual({ under: 0, windowScrolls: 0 })
+        // A longer text makes a taller banner: the shell follows it.
+        await page.locator('.look-banner span').evaluate((span, text) => {
+          span.textContent = text
+        }, longest)
+        await expect.poll(() => clearance(page)).toEqual({ under: 0, windowScrolls: 0 })
+        const result = await sweepPage(page)
+        expect(result.scrolled).toBeGreaterThan(0)
+        expect(result.endReached).toBe(true)
+        expect(result.bad).toEqual([])
+        // Settings stays on screen beside or under the shorter page.
+        if (size.width > 600)
+          await expect(
+            page
+              .getByRole('navigation', { name: 'Main' })
+              .getByRole('button', { name: 'Settings' }),
+          ).toBeInViewport({ ratio: 1 })
+      })
+  })
+}
+
+// `.main` outlives the page inside it, so under the banner a new page has to be put at its top by the shell.
+test('under the safe-look banner a new page starts at its top', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 500 })
+  await mockThemes(page, [hostile], { active: 'hostile', mode: 'dark' })
+  await page.goto('/b/settings/security?look=safe')
+  await expect(page.locator('.look-banner')).toBeVisible()
+  const top = () => page.evaluate(() => document.querySelector('main.main')!.scrollTop)
+  // Both pages are made long by the stylesheet, with nothing the browser can anchor to: only the shell moves them.
+  await page.addStyleTag({
+    content:
+      "main.main { overflow-anchor: none } main.main::after { content: ''; flex: none; display: block; height: 1500px }",
+  })
+  await page.evaluate(() => {
+    document.querySelector('main.main')!.scrollTop = 600
+  })
+  expect(await top()).toBe(600)
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  await nav.getByRole('button', { name: 'Tasks' }).click()
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible()
+  expect(await top()).toBe(0)
+})
+
+// The banner sits higher on a phone only once the shell is there, after it was first measured.
+test('on a phone, entering by the front door, the shell still ends above the banner', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockThemes(page, [hostile], { active: 'hostile', mode: 'dark' })
+  await page.goto('/?look=safe')
+  await expect(page).toHaveURL(/\/b(\?|$)/)
+  await expect(page.locator('.look-banner')).toBeVisible()
+  await expect.poll(() => clearance(page)).toEqual({ under: 0, windowScrolls: 0 })
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('button', { name: 'Tasks' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible()
+  await expect.poll(() => clearance(page)).toEqual({ under: 0, windowScrolls: 0 })
+})

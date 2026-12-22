@@ -1,3 +1,4 @@
+import { isCodingId, isCodingRuntime } from '../../engines/engine-of.ts'
 import { runSubagentRule } from './subagent-scope.ts'
 import { ORCH_CAPACITY, ORC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { z } from 'zod'
@@ -11,7 +12,6 @@ import { readWorkerPolicy } from './coding-policy.ts'
 import { recoveredOnly } from './admission.ts'
 import { quotaAdmits } from './quota-guard.ts'
 import { getCodingAgent } from '../../runtimes/coding/store.ts'
-import { runtimeOfAgent } from './coding-attempts.ts'
 import {
   activeStepCounts,
   addStored,
@@ -157,7 +157,7 @@ export const admissionMethods = {
     let unsentCoding = attempts.filter(
       (a) =>
         a.kind === 'step' &&
-        a.runtime !== 'hermes' &&
+        isCodingRuntime(a.runtime) &&
         ['created', 'send_started', 'running', 'unknown'].includes(a.state),
     ).length
     for (const step of steps) {
@@ -258,7 +258,7 @@ export const admissionMethods = {
       // A coding step is parked, with nothing prepared or retained, while the run's room for unsent inputs is used up (the
       // slots, or the partition's bytes): it goes on when an attempt is sent or settled, or the person raises the limit
       // that grows the partition (7.7c F1 #6). Retaining it anyway would spill into the control reserve.
-      const codingStep = runtimeOfAgent(sqlite, step.agent_id) !== 'hermes'
+      const codingStep = isCodingId(sqlite, step.agent_id)
       if (codingStep) {
         const fresh = readOrch(sqlite, o.id) ?? o
         if (

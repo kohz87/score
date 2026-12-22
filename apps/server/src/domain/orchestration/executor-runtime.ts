@@ -1,3 +1,4 @@
+import type { EnginePort } from '../../engines/registry.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Ingest } from '../../hub/ingest.ts'
@@ -58,6 +59,7 @@ export interface OrchestratorRuntime
     StopMethods,
     MaintenanceMethods {
   readonly db: ScoreDb
+  readonly port: EnginePort
   readonly ingest: Ingest
   readonly clock: () => number
   readonly spend: SpendReader

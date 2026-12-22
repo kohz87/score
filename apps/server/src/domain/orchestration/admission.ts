@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { runSubagentTotalReached } from './subagent-scope.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { agentAdmits, agentPausedAt, lifecycleOf } from '../agent-lifecycle.ts'
@@ -158,7 +159,7 @@ export function admissionDenial(
     return { cause: 'agent_changed', frozenMapping: true }
   // A coding step runs only under the policy it was approved with: its stored policy, its admission and its current gate
   // must name the same id (DB-only; the CLI's own files are checked by the release check).
-  if (attempt.kind === 'step' && attempt.runtime !== 'hermes' && attempt.step_id !== null) {
+  if (attempt.kind === 'step' && isCodingRuntime(attempt.runtime) && attempt.step_id !== null) {
     const problem = policyBindingProblem(
       sqlite,
       o.id,

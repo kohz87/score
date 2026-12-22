@@ -12,7 +12,7 @@ import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { ceilingOf, setCeiling } from '../domain/subagents.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
@@ -21,10 +21,9 @@ const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
 export function registerSubagentSetupRoutes(
   app: FastifyInstance,
   deps: {
-    /** The port with the coding agents: an agent's program decides what can be controlled. */
-    port: Pick<HermesPort, 'listAgents'>
-    hermes: Pick<
-      HermesPort,
+    port: Pick<
+      EnginePort,
+      | 'engines'
       | 'subagentSetup'
       | 'applySubagentSetup'
       | 'subagentConfig'
@@ -36,31 +35,29 @@ export function registerSubagentSetupRoutes(
     onError?: (error: unknown) => void
   },
 ): void {
-  const { port, hermes, db, ingest } = deps
-  app.get('/api/subagent-setup', async () =>
-    SubagentSetupSchema.parse(await hermes.subagentSetup()),
-  )
+  const { port, db, ingest } = deps
+  app.get('/api/subagent-setup', async () => SubagentSetupSchema.parse(await port.subagentSetup()))
   app.post(
     '/api/subagent-setup/apply',
     { preHandler: humanGuard(app.pairing) },
     async (request) => {
       const { agentIds } = ApplySubagentSetupSchema.parse(request.body)
-      return SubagentSetupSchema.parse(await hermes.applySubagentSetup(agentIds))
+      return SubagentSetupSchema.parse(await port.applySubagentSetup(agentIds))
     },
   )
 
   async function view(agentId: string): Promise<AgentSubagents> {
-    const agent = (await port.listAgents()).find((one) => one.id === agentId)
+    const agent = (await port.engines.listAgents()).find((one) => one.id === agentId)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
-    const runtime = agent.runtime ?? 'hermes'
+    const ownedByHermes = port.engines.engineOf(agentId) === 'hermes'
     const ceiling = db?.read((sqlite) => ceilingOf(sqlite, agentId)) ?? {
       enabled: true,
       maxConcurrent: SUBAGENT_LIMITS.defaultConcurrent,
     }
-    const config = runtime === 'hermes' ? await hermes.subagentConfig(agentId) : null
+    const config = ownedByHermes ? await port.subagentConfig(agentId) : null
     return AgentSubagentsSchema.parse({
       agentId,
-      control: runtime === 'hermes' ? 'limits' : runtime === 'claude-code' ? 'on_off' : 'none',
+      control: ownedByHermes ? 'limits' : agent.runtime === 'claude-code' ? 'on_off' : 'none',
       enabled: ceiling.enabled,
       maxConcurrent: ceiling.maxConcurrent,
       model: config?.model ?? null,
@@ -85,7 +82,7 @@ export function registerSubagentSetupRoutes(
         const config = Object.fromEntries(
           Object.entries(change).filter(([field]) => field !== 'enabled'),
         )
-        if (Object.keys(config).length) await hermes.setSubagentConfig(agentId, config)
+        if (Object.keys(config).length) await port.setSubagentConfig(agentId, config)
       }
       const ceiling = {
         ...(change.enabled === undefined ? {} : { enabled: change.enabled }),
@@ -94,7 +91,7 @@ export function registerSubagentSetupRoutes(
       db?.tx((sqlite) => setCeiling(sqlite, agentId, ceiling))
       // The agent's open jobs get the new ceiling at their next delegate_task, not their next turn.
       for (const jobId of db?.read((sqlite) => jobsOfAgent(sqlite, agentId)) ?? [])
-        hermes.refreshSubagentPolicies(jobId)
+        port.refreshSubagentPolicies(jobId)
       return view(agentId)
     },
   )
@@ -104,7 +101,7 @@ export function registerSubagentSetupRoutes(
     for (const event of events)
       if (event.type === 'subagents.changed') {
         try {
-          hermes.refreshSubagentPolicies(event.data.jobId)
+          port.refreshSubagentPolicies(event.data.jobId)
         } catch (error) {
           deps.onError?.(error)
         }

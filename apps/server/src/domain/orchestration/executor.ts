@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
+import { enginePort, type EnginePort } from '../../engines/registry.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { CheckProcess } from '../../runtimes/check/spawn-check.ts'
 import { makeSpendReader, type SpendReader } from './budget.ts'
@@ -16,6 +17,8 @@ export type { OrchestratorOptions, ReleaseChecks, ReleaseSubject } from './execu
  */
 const OrchestratorCore = class Orchestrator {
   private readonly db: ScoreDb
+  /** The guarded port and the engine registry; a bare port (tests) is guarded here. */
+  private readonly port: EnginePort
   private readonly ingest: Ingest
   private readonly clock: () => number
   private readonly spend: SpendReader
@@ -45,6 +48,7 @@ const OrchestratorCore = class Orchestrator {
 
   constructor(private readonly options: OrchestratorOptions) {
     this.db = options.db
+    this.port = enginePort({ port: options.port, db: options.db })
     this.ingest = options.ingest
     this.clock = options.clock ?? Date.now
     this.spend = options.spend ?? makeSpendReader(options.port.mode !== 'fake')

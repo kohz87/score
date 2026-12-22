@@ -41,7 +41,7 @@ export const dispatchMethods = {
     if (!begun) return false
     const { attempt, capability, coding } = begun
     try {
-      const result = await this.options.port.startRun({
+      const result = await this.port.engines.engineFor(attempt.agent_id).startRun({
         agentId: attempt.agent_id,
         input: attempt.input,
         turnId: coding?.turnId ?? attempt.turn_id,

@@ -6,7 +6,7 @@ import { AgentDetailSchema } from '@score/contract'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { readNow } from '../domain/now.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { headSeq } from '../hub/snapshot.ts'
 
@@ -19,7 +19,7 @@ const QuerySchema = z
 export function registerNowRoutes(
   app: FastifyInstance,
   deps: {
-    port: HermesPort
+    port: EnginePort
     db: ScoreDb
     ingest: Ingest
     disabled: () => readonly string[]
@@ -35,7 +35,7 @@ export function registerNowRoutes(
     const span = Date.parse(to) - Date.parse(from)
     if (span <= 0 || span > MAX_SPAN)
       throw new HttpError(400, 'bad_request', 'Use a window of 0–7 days.')
-    const details = z.array(AgentDetailSchema).parse(await port.listAgentDetails())
+    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
     await reconcileAgents(ingest, details)
     // Not `snapshot()`: that guard caps nesting at 8 and a plan message's lanes go deeper.
     const result = db.read((sqlite) => ({

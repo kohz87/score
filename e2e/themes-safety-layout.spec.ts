@@ -155,6 +155,7 @@ test.describe('layout options never weaken a protected surface', () => {
         'score',
         /^Chats/,
         'Tasks',
+        'Workflows',
         'Knowledge',
         'Screens',
         'Agents',

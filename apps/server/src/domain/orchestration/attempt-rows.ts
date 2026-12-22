@@ -1,6 +1,6 @@
+import { runtimeOfAgent } from '../../engines/engine-of.ts'
 import type { Ctx } from './ctx.ts'
 import { readWorkerPolicy } from './coding-policy.ts'
-import { runtimeOfAgent } from './coding-attempts.ts'
 import type { OrchRow } from './store.ts'
 
 // The rows of a new attempt (shared by admission and by a workflow node's dispatch renewal, 7.7c §4): the attempt itself in

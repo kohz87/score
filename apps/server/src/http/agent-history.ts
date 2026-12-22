@@ -18,7 +18,7 @@ import {
   type KanbanAttempt,
 } from '../domain/kanban-attempts.ts'
 import { readProjectedTask } from '../domain/tasks.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 
 export const HISTORY_PAGE_SIZE = 50
 const NoNul = (value: string) => !value.includes('\0')
@@ -143,14 +143,14 @@ function escapeLike(value: string): string {
 // History is Score's own record of runs (all origins), so it needs no Hermes access: Hermes data never leaves the adapter.
 export function registerAgentHistoryRoutes(
   app: FastifyInstance,
-  deps: { port: HermesPort; db: ScoreDb },
+  deps: { port: EnginePort; db: ScoreDb },
 ): void {
   const { port, db } = deps
   app.get('/api/agents/:agentId/history', async (request) => {
     const { agentId } = ParamsSchema.parse(request.params)
     const query = QuerySchema.parse(request.query)
     // The summary list, not listAgentDetails: the tab refetches every 10 s and details spawn Hermes processes.
-    const known = z.array(AgentSummarySchema).parse(await port.listAgents())
+    const known = z.array(AgentSummarySchema).parse(await port.engines.listAgents())
     // A deleted agent leaves the Hermes roster but its retained runs stay readable while Score still lists it.
     const retained = db.sqlite
       .prepare('SELECT 1 FROM agent_lifecycle WHERE agent_id = ?')

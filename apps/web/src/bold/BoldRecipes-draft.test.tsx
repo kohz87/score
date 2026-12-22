@@ -15,7 +15,7 @@ const { json, mount, requests, saveButton, showText } = setUpRecipeTests({
 test('the release recipe loads as seven numbered steps, is checked live, and undo/redo walks the draft', async () => {
   mount()
   const steps = await showText()
-  const dialog = screen.getByRole('region', { name: 'Recipe editor' })
+  const dialog = screen.getByRole('region', { name: 'Workflow editor' })
   await waitFor(() => expect(within(steps).getAllByRole('listitem')).toHaveLength(7))
   await waitFor(() =>
     expect(requests.some((request) => request.url === '/api/workflows/validate')).toBe(true),
@@ -44,15 +44,15 @@ test('a dirty draft asks before leaving for the library', async () => {
   })
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
-  fireEvent.click(screen.getByRole('link', { name: '‹ Recipes' }))
+  fireEvent.click(screen.getByRole('link', { name: '‹ Workflows' }))
   await waitFor(() =>
     expect(confirm).toHaveBeenCalledWith('You have unsaved changes. Leave without saving?'),
   )
-  expect(router.state.location.pathname).toBe('/b/tasks/recipes/wf-release')
+  expect(router.state.location.pathname).toBe('/b/workflows/wf-release')
 
   confirm.mockReturnValue(true)
-  fireEvent.click(screen.getByRole('link', { name: '‹ Recipes' }))
-  await waitFor(() => expect(router.state.location.pathname).toBe('/b/tasks/recipes'))
+  fireEvent.click(screen.getByRole('link', { name: '‹ Workflows' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/b/workflows'))
 })
 
 test('a failed validation check says so and keeps Save disabled', async () => {
@@ -65,7 +65,7 @@ test('a failed validation check says so and keeps Save disabled', async () => {
   })
   mount()
 
-  expect(await screen.findByText("Couldn't check this recipe")).toBeTruthy()
+  expect(await screen.findByText("Couldn't check this workflow")).toBeTruthy()
   await showText()
   fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Edited' } })
   await waitFor(() => expect(saveButton().disabled).toBe(true))
@@ -161,8 +161,8 @@ test('saving on top of a version someone else saved is explained, keeps the draf
     url === '/api/workflows/wf-release/versions'
       ? json({ error: { code: 'conflict', message: 'stale', details: { latestVersion: 2 } } }, 409)
       : undefined
-  mount('/b/tasks/recipes/wf-release')
-  const name = (await screen.findByRole('textbox', { name: 'Recipe name' })) as HTMLInputElement
+  mount('/b/workflows/wf-release')
+  const name = (await screen.findByRole('textbox', { name: 'Workflow name' })) as HTMLInputElement
   fireEvent.change(name, { target: { value: 'Release notes v2' } })
   const save = screen.getByRole('button', { name: /^Save as version/ }) as HTMLButtonElement
   await waitFor(() => expect(save.disabled).toBe(false))

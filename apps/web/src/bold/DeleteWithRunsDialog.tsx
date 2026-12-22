@@ -52,17 +52,17 @@ export function DeleteWithRunsDialog({
         data-protected="flex"
         role="alertdialog"
         aria-modal="true"
-        aria-label="Delete recipe with its runs"
+        aria-label="Delete workflow with its runs"
       >
         <h3>Delete {name} with its runs?</h3>
         <p>
           {runs > 0
-            ? `This deletes ${runs} ${runs === 1 ? 'run' : 'runs'} of this recipe, with their rooms, and the recipe itself.`
-            : 'This deletes every run of this recipe, with their rooms, and the recipe itself.'}{' '}
+            ? `This deletes ${runs} ${runs === 1 ? 'run' : 'runs'} of this workflow, with their rooms, and the workflow itself.`
+            : 'This deletes every run of this workflow, with their rooms, and the workflow itself.'}{' '}
           It can’t be undone. Archive keeps the runs.
         </p>
         <label className="bold-lab" htmlFor={inputId}>
-          Type the recipe’s name to confirm
+          Type the workflow’s name to confirm
           <input
             ref={input}
             id={inputId}
@@ -87,7 +87,7 @@ export function DeleteWithRunsDialog({
             disabled={pending || typed.trim() !== name.trim()}
             onClick={() => onConfirm(typed.trim())}
           >
-            {pending ? 'Deleting…' : 'Delete recipe and runs'}
+            {pending ? 'Deleting…' : 'Delete workflow and runs'}
           </button>
         </div>
       </section>

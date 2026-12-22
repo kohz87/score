@@ -183,27 +183,27 @@ export function RecipeLibrary() {
   return (
     <div className="bold-rp bold-rl" data-ui-page="recipes">
       <div className="bold-rl-head">
-        <h2 className="bold-rp-h1">Recipes</h2>
+        <h2 className="bold-rp-h1">Workflows</h2>
         <label htmlFor={searchId} className="wf-visually-hidden">
-          Find a recipe
+          Find a workflow
         </label>
         <input
           id={searchId}
           className="bold-rl-find"
           type="search"
-          placeholder="Find a recipe"
+          placeholder="Find a workflow"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <button
           type="button"
           className="bold-rl-new"
-          aria-label="New recipe"
+          aria-label="New workflow"
           onClick={() => void navigate(boldRecipesLink('new'))}
         >
           <PlusIcon />
           <span>
-            New<span className="bold-rl-new-more"> recipe</span>
+            New<span className="bold-rl-new-more"> workflow</span>
           </span>
         </button>
       </div>
@@ -213,23 +213,23 @@ export function RecipeLibrary() {
       </p>
       {deleted && (
         <p className="small muted bold-recipes-notice" role="status">
-          Deleted the recipe.
+          Deleted the workflow.
         </p>
       )}
       {workflows.isError ? (
         <p role="alert" className="bold-error">
-          Couldn’t load recipes.{' '}
+          Couldn’t load workflows.{' '}
           <button type="button" className="bold-link" onClick={() => void workflows.refetch()}>
             Try again
           </button>
         </p>
       ) : workflows.isPending ? (
         <p role="status" className="muted">
-          Loading recipes…
+          Loading workflows…
         </p>
       ) : (
         <>
-          <ul className="bold-rl-grid" aria-label="Recipes">
+          <ul className="bold-rl-grid" aria-label="Workflows">
             {showLead && (
               <li className="bold-rc" aria-label={BUILT_IN}>
                 <div className="bold-rc-head">
@@ -260,13 +260,13 @@ export function RecipeLibrary() {
           </ul>
           {recipes.length === 0 && (
             <p className="small muted">
-              No saved recipes yet. “New recipe” starts one: an agent step, a gate for your approval
-              and an end.
+              No saved workflows yet. “New workflow” starts one: an agent step, a gate for your
+              approval and an end.
             </p>
           )}
           {recipes.length > 0 && matches.length === 0 && !showLead && (
             <p className="small muted" role="status">
-              No recipe matches “{query}”.
+              No workflow matches “{query}”.
             </p>
           )}
           {archivedAll.length > 0 && (
@@ -277,10 +277,10 @@ export function RecipeLibrary() {
                 aria-expanded={showArchived}
                 onClick={() => setShowArchived((value) => !value)}
               >
-                Archived recipes · {archivedAll.length}
+                Archived workflows · {archivedAll.length}
               </button>
               {showArchived && (
-                <ul className="bold-rl-grid" aria-label="Archived recipes">
+                <ul className="bold-rl-grid" aria-label="Archived workflows">
                   {archived.map((recipe) => (
                     <RecipeCard
                       key={recipe.id}

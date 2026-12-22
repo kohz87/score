@@ -84,6 +84,8 @@ export const protectedClasses = [
   'bold-rp-confirm',
   // 2.5.0: a run's step that waits on the person, and the Runs list's Needs you count
   'bold-run-wait',
+  // RT.U1-3: the Runs table's "Needs you" chip
+  'bold-wfp-chip-wait',
   'orch-pill',
   'orch-node__flag',
   'bold-request',

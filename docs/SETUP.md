@@ -312,6 +312,10 @@ Knowledge vault (PLAN 6.2): notes live in `~/score-vault` (override with `SCORE_
 Score creates on first use. It needs `git` on the PATH; without it notes still save but there is no history. Back the folder
 up like any other (it is the source of truth; Score's index of it is disposable). Fake mode uses a temporary seeded vault.
 
+Agent workspaces: a new coding agent without a folder of its own gets `<base>/<agent id>`. The base is `SCORE_WORKSPACES` (a
+full path or `~/…`), else the one saved in Settings, else `~/score-workspaces`. Existing agents keep their folder. It can't be in
+or around the folders of Score, its journal, Hermes, SSH, Codex, Claude or Gemini. Fake mode uses a temporary folder.
+
 Do not `VACUUM` `score.db` by hand. The message search index (`message_fts`) is keyed on the implicit rowid of `messages`,
 which a VACUUM may renumber. Score checks the index at every start and rebuilds it when it no longer matches, but a manual
 VACUUM while Score runs can still leave search wrong until the next start.

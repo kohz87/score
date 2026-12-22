@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { withCodingAgents } from '../../src/runtimes/coding/port.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import type { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import {
   agent,
@@ -46,7 +46,7 @@ beforeEach(async () => {
     logger: false,
     db: h.db,
     ingest: h.ingest,
-    port: withCodingAgents(h.port, fakeCoding),
+    port: enginePort({ port: h.port, db: h.db, coding: fakeCoding }),
     clock: () => h.scheduler.now(),
     orchestrator: h.orch,
   })

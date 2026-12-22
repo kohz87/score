@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AgentOperationSchema, type AgentOperation } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import {
   installProfileOperationMethods,
@@ -17,7 +17,7 @@ const ProfileOperationsCore = class ProfileOperations {
   constructor(
     private readonly db: ScoreDb,
     private readonly ingest: Ingest,
-    private readonly port: HermesPort,
+    private readonly port: EnginePort,
     private readonly clock = Date.now,
     private readonly imports?: ProfileImportStore,
   ) {}
@@ -58,7 +58,7 @@ type ProfileOperationsConstructor = {
   new (
     db: ScoreDb,
     ingest: Ingest,
-    port: HermesPort,
+    port: EnginePort,
     clock?: () => number,
     imports?: ProfileImportStore,
   ): ProfileOperations

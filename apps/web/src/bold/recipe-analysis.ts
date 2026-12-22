@@ -89,19 +89,19 @@ export function analyzeRecipe(definition: WorkflowDefinition): RecipeAnalysis {
   const nodeIds = definition.nodes.map((node) => node.id)
   const byId = new Map(definition.nodes.map((node) => [node.id, node]))
   if (new Set(nodeIds).size !== nodeIds.length)
-    graphOnlyReasons.push('The recipe uses the same step id twice.')
+    graphOnlyReasons.push('The workflow uses the same step id twice.')
   for (const edge of definition.edges) {
     const from = byId.get(edge.from)
     const to = byId.get(edge.to)
     if (!from || !to) {
-      graphOnlyReasons.push(`Edge ${edge.id} points at a step that is not in this recipe.`)
+      graphOnlyReasons.push(`Edge ${edge.id} points at a step that is not in this workflow.`)
     } else if (!portsOf(from).some((port) => port.id === edge.port)) {
       graphOnlyReasons.push(
         `${from.label || from.id} sends “${edge.port}”, which is not one of its routes.`,
       )
     }
   }
-  if (hasCycle(definition)) graphOnlyReasons.push('The recipe contains a loop.')
+  if (hasCycle(definition)) graphOnlyReasons.push('The workflow contains a loop.')
   const rows = order.map((node, index) => {
     const incoming = definition.edges.filter((edge) => edge.to === node.id)
     const routes: RecipeRoute[] = portsOf(node).map((port) => {

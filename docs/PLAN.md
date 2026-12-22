@@ -856,8 +856,13 @@ and protected cards are unchanged.
 **RT.R1a Moves only**. Run records and approval rules leave `hermes/`; dead code found by the audit goes. Done when the line
 comparison shows only moves.
 
-**RT.R1b Engine registry**. One engine per agent with capability flags; screens show clearly what an engine lacks. Also the
-setting for the agents' workspace base folder, which v2 needs before it runs in live mode.
+**RT.R1b Engine registry**. One engine per agent, with the capability table in the contract. Also the setting for the agents'
+workspace base folder, which v2 needs before it runs in live mode.
+
+**RT.R1c What an engine lacks, on the web** (after RT.U1-7). `ENGINE_CAPABILITIES` decides what each screen draws for an agent,
+and the web's own engine comparisons go. Done when every screen that shows an agent says plainly what its engine lacks, the
+list of web comparisons in `scripts/engine-comparisons.test.mjs` is empty or holds only names shown as text, and a missing
+`engine` is looked up, never read as Hermes.
 
 **RT.R2 Model layer and the first Score agent**. Providers, sealed keys, price job, profiles, transcripts, a fake provider,
 a text-only loop. Done when a Score agent answers in a Direct chat with tokens and cost, on recorded fixtures and in one

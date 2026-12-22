@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import {
   WORKFLOW_LIMITS,
   type WorkflowCodingBlock,
@@ -94,7 +95,7 @@ function needsYouOf(
       node.state === 'unresolved' &&
       step &&
       last !== undefined &&
-      last.runtime !== 'hermes' &&
+      isCodingRuntime(last.runtime) &&
       ((step.status === 'cancelled' && step.disposition === 'inputs_withdrawn') ||
         (step.status === 'blocked' && /^input_withdrawn/.test(step.disposition ?? '')))
     )

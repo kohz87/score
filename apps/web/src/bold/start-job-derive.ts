@@ -318,8 +318,8 @@ export function deriveStartJobModel(
   const nameNotice =
     options?.recipeName && !wantedRecipe && data.workflows.data && namedMatches.length !== 1
       ? namedMatches.length > 1
-        ? `More than one recipe is called “${options.recipeName}”. Pick one below.`
-        : `No saved recipe is called “${options.recipeName}”. Pick one below.`
+        ? `More than one workflow is called “${options.recipeName}”. Pick one below.`
+        : `No saved workflow is called “${options.recipeName}”. Pick one below.`
       : null
   const wantedArchived =
     wantedRecipe !== null &&

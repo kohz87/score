@@ -1,3 +1,4 @@
+import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import type { StopOutcome } from '../../domain/engine/stop-outcome.ts'
 import { HttpError } from '../../errors.ts'
 import { CodingRuntimeAdmission } from './service-admission.ts'
@@ -37,8 +38,10 @@ export class CodingRuntimeStops extends CodingRuntimeAdmission {
     }
     const { sqlite } = this.deps.db
     const run = sqlite
-      .prepare('SELECT status, profile FROM runs WHERE id = ? AND runtime != ?')
-      .get(req.runId, 'hermes') as { status: string; profile: string } | undefined
+      .prepare(
+        `SELECT status, profile FROM runs WHERE id = ? AND runtime IN ${CODING_RUNTIMES_SQL}`,
+      )
+      .get(req.runId) as { status: string; profile: string } | undefined
     // A restored database may have lost the run row while the journal still holds its launch (7.7b §2, K4): the launch
     // evidence is resolved before answering, so a missing row never means "not running".
     const known = this.deps.unit?.openLaunchesOf(req.runId, req.agentId) ?? []

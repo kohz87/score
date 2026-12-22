@@ -43,7 +43,7 @@ export function RecipeSidePanels({ workflowId }: { workflowId: string }) {
         <p>
           The run’s card shows the steps with their models, so a costly one is seen before it
           starts. Each step’s model wins for that step; the chat’s /model doesn’t apply to a
-          recipe’s steps.
+          workflow’s steps.
         </p>
       </section>
       <LastRuns workflowId={workflowId} />

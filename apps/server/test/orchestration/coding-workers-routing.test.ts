@@ -29,12 +29,12 @@ const runRow = (id: string) =>
 test('Stop routes by runs.runtime: a queued Chat coding turn of an agent removed meanwhile is stopped by the coding runtime', async () => {
   h = await workerHarness({ lead: { script: idle } })
   h.addAgent()
-  const first = await h.port.startRun({
+  const first = await h.port.engines.engineFor('coder').startRun({
     agentId: 'coder',
     input: '[fixture:slow] hold the turn',
     turnId: 'chat-a',
   })
-  const second = await h.port.startRun({
+  const second = await h.port.engines.engineFor('coder').startRun({
     agentId: 'coder',
     input: '[fixture:basic] wait',
     turnId: 'chat-b',
@@ -44,8 +44,16 @@ test('Stop routes by runs.runtime: a queued Chat coding turn of an agent removed
   // The agent is removed while its turns are still queued: it is no coding agent any more, but its runs are.
   removeCodingAgent(h.db.sqlite, 'coder', new Date().toISOString())
   expect(h.coding.isCodingAgent('coder')).toBe(false)
-  expect(await h.port.stopRun({ agentId: 'coder', runId: second.runId })).toBe('stopped')
-  expect(await h.port.stopRun({ agentId: 'coder', runId: first.runId })).toBe('stopped')
+  expect(
+    await h.port.engines
+      .engineOfRun(second.runId, 'coder')
+      .stopRun({ agentId: 'coder', runId: second.runId }),
+  ).toBe('stopped')
+  expect(
+    await h.port.engines
+      .engineOfRun(first.runId, 'coder')
+      .stopRun({ agentId: 'coder', runId: first.runId }),
+  ).toBe('stopped')
   await h.until(() => runRow(first.runId)?.status === 'cancelled')
   await h.until(() => !['queued', 'running'].includes(runRow(second.runId)?.status ?? 'queued'))
 })
@@ -67,9 +75,17 @@ test('a coding Stop with no run row resolves the launch evidence: unconfirmed, n
     project,
   )
   expect(h.rows('SELECT 1 FROM runs WHERE id = ?', 'cr_ghost')).toHaveLength(0)
-  expect(await h.port.stopRun({ agentId: 'coder', runId: 'cr_ghost' })).toBe('unconfirmed')
+  expect(
+    await h.port.engines
+      .engineOfRun('cr_ghost', 'coder')
+      .stopRun({ agentId: 'coder', runId: 'cr_ghost' }),
+  ).toBe('unconfirmed')
   // A run nobody knows at all is still not running.
-  expect(await h.port.stopRun({ agentId: 'coder', runId: 'cr_nothing' })).toBe('not_running')
+  expect(
+    await h.port.engines
+      .engineOfRun('cr_nothing', 'coder')
+      .stopRun({ agentId: 'coder', runId: 'cr_nothing' }),
+  ).toBe('not_running')
   // The Stop was recorded against the launch.
   expect(journal.state('ghost')!.state.stopCause).toBeDefined()
 })
@@ -97,7 +113,7 @@ test('removing an agent with unresolved work answers 409 agent_busy; once everyt
   }
   const remove = () => app!.inject({ method: 'DELETE', url: '/api/coding-agents/coder', headers })
   // Queued or running.
-  const run = await h.port.startRun({
+  const run = await h.port.engines.engineFor('coder').startRun({
     agentId: 'coder',
     input: '[fixture:slow] hold',
     turnId: 'busy-1',
@@ -106,7 +122,9 @@ test('removing an agent with unresolved work answers 409 agent_busy; once everyt
   let response = await remove()
   expect(response.statusCode).toBe(409)
   expect(response.json().error.code).toBe('agent_busy')
-  await h.port.stopRun({ agentId: 'coder', runId: run.runId })
+  await h.port.engines
+    .engineOfRun(run.runId, 'coder')
+    .stopRun({ agentId: 'coder', runId: run.runId })
   await h.until(() => runRow(run.runId)?.status === 'cancelled')
   // Ended, but a launch that isn't settled yet (or not proven) still blocks.
   await h.until(() => h.rows("SELECT 1 FROM coding_launches WHERE phase != 'settled'").length === 0)

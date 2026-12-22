@@ -9,7 +9,7 @@ import {
   assertOrchestrationWorkers,
   type CodingWorkerFacts,
 } from '../../src/domain/orchestration/supported-agents.ts'
-import { withCodingAgents } from '../../src/runtimes/coding/port.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import type { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import { startServer } from '../../src/start-server.ts'
 
@@ -79,9 +79,9 @@ test('the orchestration guard: Claude Code and Codex may take steps, nothing els
 test('the composite port is built once: wrapping it again returns the same object', () => {
   const runtime = { isCodingAgent: () => false } as unknown as CodingRuntime
   const raw = { mode: 'fake' } as never
-  const composite = withCodingAgents(raw, runtime)
-  expect(withCodingAgents(composite, runtime)).toBe(composite)
-  expect(withCodingAgents(raw, runtime)).not.toBe(raw)
+  const composite = enginePort({ port: raw, coding: runtime })
+  expect(enginePort({ port: composite, coding: runtime })).toBe(composite)
+  expect(enginePort({ port: raw, coding: runtime })).not.toBe(raw)
 })
 
 test('start-server hands the executor the composite port: it sees coding agents and refuses them on a host without units', async () => {

@@ -1,0 +1,190 @@
+import type { AgentDetail, AgentSummary, Engine, SessionContextReading } from '@score/contract'
+import type { ScoreDb } from '../db/index.ts'
+import type { StopOutcome } from '../domain/engine/stop-outcome.ts'
+import { HttpError } from '../errors.ts'
+import type { HermesPort } from '../hermes/index.ts'
+import type { CodingRuntime } from '../runtimes/coding/service.ts'
+import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { absentEngine } from './absent-engine.ts'
+import { codingEngine } from './coding-engine.ts'
+import { engineOf, engineOfRuntime, isCodingRuntime, runtimeOfAgent } from './engine-of.ts'
+import { guardHermes } from './guard.ts'
+import { hermesEngine } from './hermes-engine.ts'
+import { engineLabel, engineOffSentence } from './labels.ts'
+
+/** The turn-shaped calls every engine answers (RT-runtime.md 2.2). Everything else is Hermes's, behind the guard. */
+export interface AgentEngine {
+  readonly engine: Engine
+  agents(): Promise<AgentDetail[]>
+  startRun(req: Parameters<HermesPort['startRun']>[0]): Promise<{ runId: string }>
+  /** Hermes answers nothing when it took the Stop. */
+  stopRun(req: { agentId: string; runId: string }): Promise<StopOutcome | void>
+  deliverDecision(
+    req: Parameters<HermesPort['deliverDecision']>[0],
+  ): ReturnType<HermesPort['deliverDecision']>
+  answerQuestion(
+    req: Parameters<HermesPort['answerQuestion']>[0],
+  ): ReturnType<HermesPort['answerQuestion']>
+  rewindSession(
+    req: Parameters<HermesPort['rewindSession']>[0],
+  ): ReturnType<HermesPort['rewindSession']>
+  /** Absent where the engine can't compact. */
+  readonly compactSession?: HermesPort['compactSession']
+  sessionContext(req: { agentId: string; sessionId: string }): Promise<SessionContextReading | null>
+}
+
+export interface EngineRegistry {
+  /** Who runs the agent's new turns; null for an agent of an engine this version doesn't run. */
+  engineOf(agentId: string): Engine | null
+  /** New work: the agent's engine now. Throws 422 with a sentence (and `details.notice`) when it has none or was removed. */
+  engineFor(agentId: string): AgentEngine
+  /**
+   * Stop, decisions and answers: the engine stored on the run. Without a run (a rewind, a compaction: they are about the
+   * agent's session) the agent's own. An engine that no longer starts anything still settles what it started.
+   */
+  engineOfRun(runId: string | null, agentId: string): AgentEngine
+  /** Why the agent can't run (its engine is turned off), or null. */
+  offReason(agentId: string): string | null
+  /** The whole team, each agent once, from its own engine. */
+  listAgents(): Promise<AgentSummary[]>
+  listAgentDetails(): Promise<AgentDetail[]>
+  /** The folder the agent works in, and the terminal backend of a Hermes one. */
+  workspaceOf(agentId: string): Promise<{ cwd: string | null; backend: string | null }>
+}
+
+/** The guarded Hermes port with the registry beside it: what everything outside `engines/` and `hermes/` is handed. */
+export interface EnginePort extends HermesPort {
+  readonly engines: EngineRegistry
+}
+
+interface Parts {
+  raw: HermesPort
+  db: ScoreDb | undefined
+  coding: CodingRuntime | undefined
+  layer: ((guarded: HermesPort) => HermesPort) | undefined
+}
+const parts = new WeakMap<object, Parts>()
+
+/**
+ * Builds the guarded port over the raw one. Given a port built here it returns the same object, unless a coding runtime or a
+ * layer is added; then it builds again from the same raw port, so a guard never wraps a guard. `layer` puts something that
+ * only knows Hermes (the agent directory of live mode) between the guard and the callers; it never sees the raw port.
+ */
+export function enginePort(options: {
+  /** Tests hand in ports with only the members they need. */
+  port: Partial<HermesPort>
+  db?: ScoreDb | undefined
+  coding?: CodingRuntime | undefined
+  layer?: Parts['layer']
+}): EnginePort {
+  const known = parts.get(options.port)
+  const next: Parts = {
+    raw: known?.raw ?? (options.port as HermesPort),
+    db: options.db ?? known?.db,
+    coding: options.coding ?? known?.coding,
+    layer: options.layer ?? known?.layer,
+  }
+  if (known && known.db === next.db && known.coding === next.coding && known.layer === next.layer)
+    return options.port as EnginePort
+  const guarded = guardHermes(next.raw, {
+    isHermes: (id) => next.db === undefined || engineOf(next.db.sqlite, id) === 'hermes',
+    engineName: (id) => engineLabel(next.db ? runtimeOfAgent(next.db.sqlite, id) : 'hermes'),
+  })
+  const surface = next.layer ? next.layer(guarded) : guarded
+  const engines = registry(next, surface)
+  const port = new Proxy(surface, {
+    get: (target, property) =>
+      property === 'engines' ? engines : (Reflect.get(target, property, target) as unknown),
+  }) as EnginePort
+  parts.set(port, next)
+  return port
+}
+
+function registry({ raw, db, coding }: Parts, hermes: HermesPort): EngineRegistry {
+  const ofHermes = hermesEngine(raw, hermes)
+  const ofCoding = coding ? codingEngine(coding) : undefined
+  const runtimeOf = (agentId: string) => (db ? runtimeOfAgent(db.sqlite, agentId) : 'hermes')
+
+  const offReason = (agentId: string): string | null => {
+    const runtime = runtimeOf(agentId)
+    if (!isCodingRuntime(runtime)) return null
+    // The runtime's own answer: tests of the launcher run every program, a server only the offered ones.
+    if (coding) return coding.turnedOffReason(agentId)
+    return engineOfRuntime(runtime) === null ? engineOffSentence(runtime) : null
+  }
+  /** The engine behind a stored runtime name, also when it starts nothing any more. */
+  const keeper = (runtime: string): AgentEngine => {
+    if (runtime === 'hermes') return ofHermes
+    if (isCodingRuntime(runtime)) return ofCoding ?? absentEngine(runtime, 'codex')
+    return absentEngine(runtime, 'score')
+  }
+
+  return {
+    engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId)),
+    engineFor(agentId) {
+      if (db && isCodingRuntime(runtimeOf(agentId)) && !getCodingAgent(db.sqlite, agentId)) {
+        const message = 'This agent was removed, so it can’t take new work.'
+        throw new HttpError(422, 'agent_removed', message, { notice: message })
+      }
+      const reason = offReason(agentId)
+      if (reason) {
+        const label = engineLabel(runtimeOf(agentId))
+        throw new HttpError(422, 'cli_not_installed', reason, {
+          notice: `${label} can't run: ${reason}`,
+          cause: 'engine_off',
+        })
+      }
+      return keeper(runtimeOf(agentId))
+    },
+    engineOfRun(runId, agentId) {
+      const run =
+        db && runId !== null
+          ? (db.sqlite.prepare('SELECT runtime FROM runs WHERE id = ?').get(runId) as
+              { runtime: string } | undefined)
+          : undefined
+      return keeper(run?.runtime ?? runtimeOf(agentId))
+    },
+    offReason,
+    async listAgents() {
+      const own = (await hermes.listAgents()).map((agent) => ({
+        ...agent,
+        engine: 'hermes' as const,
+      }))
+      return [...own, ...((await coding?.details()) ?? []).map(summaryOf)]
+    },
+    async listAgentDetails() {
+      const own = (await ofHermes.agents()).map((agent) => ({
+        ...agent,
+        engine: 'hermes' as const,
+      }))
+      return [
+        ...own,
+        ...((await ofCoding?.agents()) ?? []).map((agent) => ({
+          ...agent,
+          engine: engineOfRuntime(agent.runtime),
+        })),
+      ]
+    },
+    async workspaceOf(agentId) {
+      if (!isCodingRuntime(runtimeOf(agentId))) return hermes.readWorkspaceConfig(agentId)
+      return { cwd: getCodingAgent(db!.sqlite, agentId)?.workspace ?? null, backend: null }
+    },
+  }
+}
+
+function summaryOf(agent: AgentDetail): AgentSummary {
+  const { id, name, role, style, status, activity, model, served, runtime, runtimeNote } = agent
+  return {
+    id,
+    name,
+    role,
+    style,
+    status,
+    activity,
+    model: model ? { id: model.id, label: model.label } : null,
+    served,
+    engine: engineOfRuntime(runtime),
+    ...(runtime === undefined ? {} : { runtime }),
+    ...(runtimeNote === undefined ? {} : { runtimeNote }),
+  }
+}

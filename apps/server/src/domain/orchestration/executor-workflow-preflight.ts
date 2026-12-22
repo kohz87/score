@@ -93,7 +93,7 @@ export const workflowPreflightMethods = {
     definition: WorkflowDefinition,
     agents?: Pick<AgentSummary, 'id' | 'runtime'>[],
   ): Promise<ValidationResult> {
-    const team = agents ?? (await this.options.port.listAgents())
+    const team = agents ?? (await this.port.engines.listAgents())
     return withAgentIssues(
       validateDefinition(definition),
       validateWorkflowAgents(definition, team, this.options.codingFacts),
@@ -119,7 +119,7 @@ export const workflowPreflightMethods = {
     agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
     maxConcurrentSteps: number = ORCH_DEFAULTS.maxConcurrentSteps,
   ): Promise<{ preflight: WorkflowPreflight; reports: Map<string, WorkerReport> }> {
-    const { port } = this.options
+    const { port } = this
     const fake = port.mode === 'fake'
     const checks: WorkflowPreflight['checks'] = []
     const add = (
@@ -128,7 +128,7 @@ export const workflowPreflightMethods = {
       message: string,
     ) => checks.push({ id, status, message })
     const found = this.db.read((sqlite) => readVersion(sqlite, workflowId, version))
-    const team = agents ?? (await port.listAgents())
+    const team = agents ?? (await port.engines.listAgents())
     const validation = await this.validateWorkflow(found.definition, team)
     add(
       'definition',

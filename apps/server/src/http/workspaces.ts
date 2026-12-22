@@ -1,3 +1,4 @@
+import { rootPolicyFor, type RootPolicyConfig } from '../workspace/root-policy.ts'
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, rmdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -14,15 +15,14 @@ import {
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
-import type { Config } from '../config.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { getSharedWorkspace, listSharedWorkspaces } from '../domain/workspaces.ts'
 import { readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
 import { HttpError } from '../errors.ts'
-import { resolveHermesHome, type HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
-import { isCodingAgent } from '../runtimes/coding/store.ts'
-import { checkRoot, defaultRootPolicy, expandHome, type RootPolicy } from '../workspace/policy.ts'
+import { isCodingId } from '../engines/engine-of.ts'
+import { checkRoot, expandHome, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
 
 const IdParams = z.object({ id: z.string().min(1).max(200) })
@@ -35,18 +35,16 @@ const notFound = () => new HttpError(404, 'not_found', 'Couldn’t find that wor
 export function registerWorkspacesRoutes(
   app: FastifyInstance,
   options: {
-    port: HermesPort
+    port: EnginePort
     db: ScoreDb
     ingest: Ingest
-    config: Pick<Config, 'home' | 'hermesHome'>
+    config: RootPolicyConfig
     policy?: RootPolicy
     clock?: () => number
   },
 ): void {
   const { port, db, ingest } = options
-  const { home, hermesHome } = options.config
-  const policy =
-    options.policy ?? defaultRootPolicy([home, resolveHermesHome(hermesHome), resolveHermesHome()])
+  const policy = options.policy ?? rootPolicyFor(options.config)
   const receipts = requestIdempotency(db, options.clock)
   const guard = { preHandler: [humanGuard(app.pairing)] }
   const mutation = {
@@ -59,7 +57,7 @@ export function registerWorkspacesRoutes(
     const known = new Set(
       z
         .array(AgentSummarySchema)
-        .parse(await port.listAgents())
+        .parse(await port.engines.listAgents())
         .map((agent) => agent.id),
     )
     if (ids.some((id) => !known.has(id)))
@@ -214,7 +212,7 @@ export function registerWorkspacesRoutes(
     if (!workspace) throw notFound()
     if (!workspace.agentIds.includes(agentId))
       throw new HttpError(409, 'not_assigned', 'Assign this agent to the workspace first.')
-    if (db.read((sqlite) => isCodingAgent(sqlite, agentId)))
+    if (db.read((sqlite) => isCodingId(sqlite, agentId)))
       throw new HttpError(
         409,
         'unsupported',

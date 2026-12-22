@@ -1,7 +1,9 @@
 import {
   AgentDetailSchema,
   AgentSummarySchema,
+  type BotScreenStatus,
   BotScreenStatusSchema,
+  ENGINE_CAPABILITIES,
   WatchOverviewSchema,
   type WatchOverviewItem,
   WatchResponseSchema,
@@ -13,7 +15,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { isLive, readWatch } from '../domain/watch-frames.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { sessionKey } from './session.ts'
@@ -63,11 +65,11 @@ function overview(sqlite: DatabaseSync, agentIds: string[]): WatchOverviewItem[]
 // Watch is an event replay (D6): read-only views over the redacted frames stored by the bridge ingest.
 export function registerWatchRoutes(
   app: FastifyInstance,
-  deps: { port: HermesPort; db: ScoreDb; ingest: Ingest },
+  deps: { port: EnginePort; db: ScoreDb; ingest: Ingest },
 ): void {
   const { port, db, ingest } = deps
   async function agentIds(): Promise<string[]> {
-    const details = z.array(AgentDetailSchema).parse(await port.listAgentDetails())
+    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
     await reconcileAgents(ingest, details)
     return details.map((agent) => agent.id)
   }
@@ -104,16 +106,25 @@ export function registerWatchRoutes(
       throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     return agentId
   }
+  /** What the page reads for an agent whose engine has no desktop: an answer, so its card goes on to its last picture. */
+  function withoutScreen(agentId: string): BotScreenStatus | null {
+    const engine = port.engines.engineOf(agentId)
+    if (engine !== null && ENGINE_CAPABILITIES[engine].screen) return null
+    return { state: 'unavailable', reason: 'This agent has no desktop to show.' }
+  }
   app.get('/api/agents/:agentId/bot-screen', async (request, reply) => {
     const agentId = botScreenAgent(request.params)
     reply.header('cache-control', 'no-store')
     return BotScreenStatusSchema.parse(
-      await port.botScreenStatus(agentId, sessionKey(request.headers.cookie)),
+      withoutScreen(agentId) ??
+        (await port.botScreenStatus(agentId, sessionKey(request.headers.cookie))),
     )
   })
   app.get('/api/agents/:agentId/bot-screen/frame', async (request, reply) => {
     const agentId = botScreenAgent(request.params)
-    const frame = await port.botScreenFrame(agentId, sessionKey(request.headers.cookie))
+    const frame =
+      withoutScreen(agentId) ??
+      (await port.botScreenFrame(agentId, sessionKey(request.headers.cookie)))
     if (!('png' in frame))
       throw new HttpError(409, 'conflict', 'The screen isn’t showing right now.', {
         state: BotScreenStatusSchema.parse(frame).state,

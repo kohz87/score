@@ -1,4 +1,4 @@
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { Orchestrator } from './orchestration/executor.ts'
@@ -20,7 +20,7 @@ export function repeatingRunner(deps: {
   orchestrator: Pick<Orchestrator, 'createWorkflowRun'>
   db: ScoreDb
   ingest: Ingest
-  port: Pick<HermesPort, 'listAgents' | 'readRoutineOutputs'>
+  port: Pick<EnginePort, 'engines' | 'readRoutineOutputs'>
   clock: () => number
 }): {
   tick: () => Promise<void>
@@ -52,7 +52,7 @@ export function repeatingRunner(deps: {
     if (refusal) return { outcome: 'failed', reason: refusal }
     try {
       const body = db.read((sqlite) => scheduledRun(sqlite, workflowId, now()))
-      const created = await orchestrator.createWorkflowRun(body, await port.listAgents())
+      const created = await orchestrator.createWorkflowRun(body, await port.engines.listAgents())
       db.tx((sqlite) => noteStarted(sqlite, workflowId, at, created.run.briefId))
       return { outcome: 'started' }
     } catch (error) {

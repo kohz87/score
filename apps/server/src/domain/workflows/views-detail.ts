@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import {
   type AssignmentGateView,
   type ConsumedView,
@@ -53,7 +54,7 @@ export function workflowDetailOf(
   const unsentCoding = attempts.filter(
     (a) =>
       a.kind === 'step' &&
-      a.runtime !== 'hermes' &&
+      isCodingRuntime(a.runtime) &&
       ['created', 'send_started', 'running', 'unknown'].includes(a.state),
   ).length
   const stepNode = new Map(lineage.map((l) => [l.step_id, l.node_id]))

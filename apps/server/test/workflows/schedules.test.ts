@@ -1,3 +1,4 @@
+import { enginePort } from '../../src/engines/registry.ts'
 import { ORCH_ACKNOWLEDGEMENT_TEXT, type RecipeScheduleRequest } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { recipeSchedule, setRecipeSchedule } from '../../src/domain/recipe-schedules.ts'
@@ -52,7 +53,7 @@ const runner = () =>
     orchestrator: h.orch,
     db: h.db,
     ingest: h.ingest,
-    port: h.port,
+    port: enginePort({ port: h.port, db: h.db }),
     clock: () => h.scheduler.now(),
   })
 

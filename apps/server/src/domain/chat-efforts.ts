@@ -1,5 +1,6 @@
+import { isCodingRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import { CODING_EFFORTS, CHAT_EFFORT_LEVELS, type CodingRuntime } from '@score/contract'
+import { CODING_EFFORTS, CHAT_EFFORT_LEVELS } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 
@@ -9,9 +10,8 @@ const RowSchema = z.object({ room_id: z.string(), agent_id: z.string(), effort: 
 
 /** A Hermes agent: what Hermes takes and Score offers. A coding agent: what its CLI takes. */
 export function effortLevelsOf(sqlite: DatabaseSync, agentId: string): readonly string[] {
-  const coding = sqlite.prepare('SELECT runtime FROM coding_agents WHERE id = ?').get(agentId) as
-    { runtime: CodingRuntime } | undefined
-  return coding ? (CODING_EFFORTS[coding.runtime] ?? []) : CHAT_EFFORT_LEVELS
+  const runtime = runtimeOfAgent(sqlite, agentId)
+  return isCodingRuntime(runtime) ? (CODING_EFFORTS[runtime] ?? []) : CHAT_EFFORT_LEVELS
 }
 
 export function isMember(sqlite: DatabaseSync, roomId: string, agentId: string): boolean {

@@ -18,7 +18,7 @@ import {
 } from '../domain/shares.ts'
 import { HttpError } from '../errors.ts'
 import { defaultJobId } from '../domain/job-sessions.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { MediaStore } from '../media/store.ts'
 import { NOT_FOUND_PAGE, renderSharePage, SHARE_HEADERS, TOO_MANY_PAGE } from '../shares/page.ts'
 import { RateLimiter } from '../shares/rate-limit.ts'
@@ -42,7 +42,7 @@ export function registerShareRoutes(
   app: FastifyInstance,
   deps: {
     db: ScoreDb
-    port: HermesPort
+    port: EnginePort
     security: SecurityPassword | undefined
     media: MediaStore | undefined
     /** Where people open Score (the public origin); links are `<origin>/s/<token>`. */
@@ -64,7 +64,7 @@ export function registerShareRoutes(
     if (!security) throw new HttpError(501, 'unsupported', 'Share links aren’t available here.')
     await security.verify(body.password, sessionKey(request.headers.cookie))
     db.read((sqlite) => roomRow(sqlite, roomId))
-    const agents = await port.listAgents().catch(() => [])
+    const agents = await port.engines.listAgents().catch(() => [])
     const names = new Map(agents.map((agent) => [agent.id, agent.name]))
     const token = newShareToken()
     const now = clock()

@@ -5,10 +5,6 @@
   --chat-parts-gap: 10px;
 }
 
-[data-ui='bold'] .bold-message .chat-message-parts {
-  --chat-parts-gap: calc(6px * var(--bold-d, 1));
-}
-
 /* In Score's own look the bold shell picks dark or light by itself, so the classic card border (which follows the
    device) can be a light line on a dark ground. A custom look or a pack keeps the token the Customizer sets. */
 :root:not([data-look='custom']):not([data-pack]:not([data-pack='score']))

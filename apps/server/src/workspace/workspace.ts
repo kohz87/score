@@ -46,7 +46,7 @@ export class Workspace {
     const checked = await checkRoot(root, policy)
     if (!checked.ok) throw new WorkspaceError(409, 'workspace_unavailable', checked.reason)
     const forbidden = new Set<string>()
-    for (const folder of policy.forbidden) {
+    for (const folder of [...policy.forbidden, ...(policy.alsoForbidden ?? [])]) {
       forbidden.add(path.resolve(folder))
       forbidden.add(await fs.realpath(folder).catch(() => path.resolve(folder)))
     }

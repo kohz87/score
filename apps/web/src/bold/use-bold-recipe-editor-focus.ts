@@ -6,6 +6,8 @@ import type { BoldRecipeEditorState } from './use-bold-recipe-editor-state.ts'
 
 // The bold shell's narrow breakpoint: below it the step settings are a bottom sheet (a tablet gets it too).
 const NARROW_QUERY = '(width <= 860px)'
+// The Designer's stacked layout (repeating/repeating.css): the step settings sit under the canvas, not beside it.
+const STACKED_QUERY = '(width <= 900px)'
 
 export function useBoldRecipeEditorFocus(
   state: BoldRecipeEditorState,
@@ -19,7 +21,7 @@ export function useBoldRecipeEditorFocus(
     aside: RefObject<HTMLElement | null>
   },
 ) {
-  const { graphNode, graphDraft, previewing, selectNode } = state
+  const { graphNode, graphDraft, previewing, selectNode, sel } = state
 
   function focusStep(id: string | null, control: 'row' | 'up' | 'down') {
     requestAnimationFrame(() => {
@@ -86,6 +88,15 @@ export function useBoldRecipeEditorFocus(
     // root is stable; the sheet and selected card are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheetOpen, graphId])
+  // Stacked but not a sheet (861-900px): the settings may be off screen, so picking something brings them into view.
+  // `sel` is a new object on each pick, so picking the same step again scrolls again, and typing does not.
+  const stacked = useMediaQuery(STACKED_QUERY) && !narrow
+  useEffect(() => {
+    if (!stacked || sel === null) return
+    aside.current?.scrollIntoView?.({ block: 'nearest' })
+    // aside is a stable ref; the pick is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel])
   // Escape closes the sheet wherever focus is, unless something inside (a menu, a field's suggestions) used it.
   useEffect(() => {
     if (!sheetOpen) return

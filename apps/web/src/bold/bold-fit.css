@@ -56,12 +56,20 @@ body.fit [data-ui='bold'] .stream {
   }
 }
 
-/* The safe-look banner stays fixed (themes/look.css), so the chat screen ends above it. A page that scrolls only gets
-   room at its end: there the banner can still lie over a card until the person scrolls (open in the invariants). */
-body.fit:has(.look-banner) [data-ui='bold'].bold-shell {
-  height: calc(100dvh - 84px);
+/* The safe-look banner stays fixed and always in sight (themes/look.css), so the shell ends above it on every page: the
+   chat screen scrolls inside as before, and every other page scrolls inside `.main` instead of the window.
+   The banner measures its height (themes/LookRuntime.tsx); its distance from the bottom is bold-theme.css's. */
+body:has(.look-banner) [data-ui='bold'].bold-shell {
+  height: calc(100dvh - var(--look-banner-height, 60px) - var(--look-banner-bottom, 16px) - 8px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+body:has(.look-banner) [data-ui='bold'] .bold-rail {
+  height: auto;
 }
 
 body:not(.fit):has(.look-banner) [data-ui='bold'] .main {
-  padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  overflow-y: auto;
 }

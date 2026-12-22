@@ -1,5 +1,6 @@
 import type { Exchange, Job, OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
 import { needsYou } from './room-model.ts'
+import { workflowNeedEntries } from './run-safety-entries.ts'
 
 /**
  * The exchange the header, the decision card, step-in and the capsule all talk about: the one that needs the person
@@ -42,6 +43,14 @@ export function recipeRun(
   }
   const summary = workflows.find((item) => item.id === recipe.ref)
   return summary ? { kind: 'workflow', summary } : null
+}
+
+/** How many decisions a job's run is waiting for. */
+export function recipeNeeds(match: RecipeRunMatch | null | undefined): number {
+  if (!match) return 0
+  return match.kind === 'workflow'
+    ? workflowNeedEntries(match.summary).length
+    : match.summary.needsYou.length
 }
 
 export function recipeSummaryLine(match: RecipeRunMatch): string {

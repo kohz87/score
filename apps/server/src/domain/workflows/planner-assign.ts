@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { agentAdmits, lifecycleOf } from '../agent-lifecycle.ts'
 import { budgetView, canReserve, unknownCostBlocks } from '../orchestration/budget.ts'
@@ -41,7 +42,7 @@ function pendingKind(
     const refunded =
       /^input_withdrawn/.test(last.disposition ?? '') &&
       attempt !== undefined &&
-      attempt.runtime !== 'hermes'
+      isCodingRuntime(attempt.runtime)
     if (!refunded) return { attempt: node.attempts_used, reason: 'remap' }
   }
   return { attempt: node.attempts_used + 1, reason: 'retry' }

@@ -2,9 +2,12 @@ import * as contract from '../src/index.ts'
 
 export const codingCases = [
   // PLAN 7.2: coding agents
-  ['RuntimeSchema', 'claude-code', 'opencode'],
+  ['RuntimeSchema', 'opencode', 'gemini'],
+  ['EngineSchema', 'score', 'claude-code'],
   ['CostKindSchema', 'estimated', 'free'],
-  ['CodingRuntimeSchema', 'codex', 'opencode'],
+  ['CodingRuntimeSchema', 'opencode', 'score'],
+  ['OfferedCodingRuntimeSchema', 'codex', 'claude-code'],
+  ['RequestedCodingRuntimeSchema', 'claude-code', 'opencode'],
   ['CodingPermissionSchema', 'workspace-write', 'root'],
   ['CliStateSchema', 'untested_version', 'broken'],
   [

@@ -123,7 +123,7 @@ test('the graph editor adds, connects and removes steps, keeps keyboard use, and
   await openRecipes(page, 'new')
   await expect(page.getByRole('tab', { name: 'Graph', selected: true })).toBeVisible()
   const name = `Drawn ${Date.now().toString(36)}`
-  await page.getByRole('textbox', { name: 'Recipe name' }).fill(name)
+  await page.getByRole('textbox', { name: 'Workflow name' }).fill(name)
 
   // The starter has one agent step and an end; select the agent step and give it an instruction.
   const nodes = page.locator('[data-node]')
@@ -188,14 +188,14 @@ test('a phone shows the library as one column, the recipe full width and the ste
   await page.emulateMedia({ reducedMotion: 'reduce' })
   // 3.29.0: the library is a column of cards; the editor has no list above it.
   await page.goto('/b/recipes')
-  const cards = page.getByRole('list', { name: 'Recipes', exact: true }).getByRole('listitem')
+  const cards = page.getByRole('list', { name: 'Workflows', exact: true }).getByRole('listitem')
   await expect(cards.first()).toBeVisible()
   const first = await cards.first().boundingBox()
   expect(first!.x + first!.width).toBeLessThanOrEqual(390)
   await openRecipes(page, 'new')
-  await expect(page.getByRole('navigation', { name: 'Recipes' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: '‹ Recipes' })).toBeVisible()
-  const main = await page.getByRole('region', { name: 'Recipe editor' }).boundingBox()
+  await expect(page.getByRole('navigation', { name: 'Workflows', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '‹ Workflows' })).toBeVisible()
+  const main = await page.getByRole('region', { name: 'Workflow editor' }).boundingBox()
   expect(main!.x + main!.width).toBeLessThanOrEqual(390)
   // The step's settings are a sheet from the bottom, only while a card is selected.
   await expect(inspector(page)).toHaveCount(0)

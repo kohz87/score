@@ -20,7 +20,6 @@ import {
   createScreenshotImporter,
   FakePort,
   loadBridgeBootstrap,
-  resolveHermesHome,
   RewindBroker,
   seedFakeTeam,
 } from './hermes/index.ts'
@@ -34,13 +33,13 @@ import { CodingRuntime } from './runtimes/coding/service.ts'
 import { locatorForMode } from './runtimes/coding/cli.ts'
 import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/unit-backend.ts'
 import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
-import { withCodingAgents } from './runtimes/coding/port.ts'
+import { enginePort } from './engines/registry.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
-import { defaultRootPolicy } from './workspace/policy.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
 import { homedir, tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 
@@ -131,7 +130,6 @@ export async function startServer(
         `Orchestration admission is fenced (${fenced.reasons.join(', ')}): review the reconciliation list in Score before lifting it.\n`,
       )
     // Coding agents (PLAN 7.2): fake mode never starts a real CLI (see locatorForMode).
-    const { hermesHome: runtimeHome } = config
     // Coding backend (7.7a). Live mode always gets a UnitBackend: it owns the admission barriers (fences, orphan units,
     // held launches) and the reconciliation of both inventories, whichever backend launches. Whether runs are
     // *supervised* is decided by the capability check; a forced fallback, a missing runtime directory or an unresolved
@@ -210,15 +208,15 @@ export async function startServer(
         ),
       locator: locatorForMode(config.mode, process.env),
       home: config.home,
-      policy: defaultRootPolicy([config.home, resolveHermesHome(runtimeHome), resolveHermesHome()]),
+      policy: rootPolicyFor(config),
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),
     })
     lifecycle.coding = coding
     // A CLI child dies with Score: turns still marked running are interrupted before anything else runs.
     await coding.recover()
-    // The composite port (Hermes agents plus coding agents) is built once and shared by the routes and the executor
-    // (7.7b §2): a step for a coding agent must reach the coding runtime, never Hermes.
-    const composite = withCodingAgents(port, coding)
+    // The guarded port and the engine registry (RT.R1b) are built once: from here on only they hold the raw port, and every
+    // consumer below gets `composite`. A step for a coding agent must reach the coding runtime, never Hermes.
+    const composite = enginePort({ port, db: database, coding })
     const codingRuntime = coding
     const executor = new Orchestrator({
       db: database,
@@ -228,9 +226,7 @@ export async function startServer(
       fence: fenceStore,
       codingFacts: codingRuntime.workerFacts(),
       // 3.13: the oracle runs only in folders the Workspace tab would allow (never Score's or Hermes's homes).
-      checks: makeCheckSpawner(
-        defaultRootPolicy([config.home, resolveHermesHome(runtimeHome), resolveHermesHome()]),
-      ),
+      checks: makeCheckSpawner(rootPolicyFor(config)),
       mcpAvailable: Boolean(config.remote),
       onError: (error) => app?.log.error({ err: error }, 'Orchestration executor failed'),
     })
@@ -241,7 +237,7 @@ export async function startServer(
     const outbox = new ApprovalOutbox({
       db: database,
       ingest,
-      port,
+      port: composite,
       onError: (error) => app?.log.error({ err: error }, 'Approval delivery failed'),
     })
     lifecycle.outbox = outbox
@@ -319,7 +315,7 @@ export async function startServer(
           db: database,
           access: new McpAccessStore(database),
           ingest,
-          port,
+          port: composite,
           orchestrator: executor,
           ...(knowledge ? { knowledge: new KnowledgeAgentApi(knowledge, database) } : {}),
         },
@@ -353,10 +349,9 @@ export async function startServer(
     await executor.start()
     startHoldRecovery(app, lifecycle)
     // Warm the per-profile caches, so the first page load after a restart doesn't wait ~15 s on cold Hermes reads.
-    const warming = coding ? withCodingAgents(port, coding) : port
     const teamIngest = ingest
     const warmTeam = Promise.resolve()
-      .then(() => warming.listAgents())
+      .then(() => composite.engines.listAgents())
       // The team room of the new shell (PLAN 11.1b) exists once the team's agents are known.
       .then(async (agents) => {
         await teamIngest.submit({
@@ -376,7 +371,15 @@ export async function startServer(
     // Fake mode's boards load straight after start, so wait for the seed; live warming stays off the startup path.
     if (config.mode === 'fake') await warmTeam
     await outbox.start()
-    startBackgroundServices({ config, app, db: database, ingest, outbox, port, lifecycle })
+    startBackgroundServices({
+      config,
+      app,
+      db: database,
+      ingest,
+      outbox,
+      port: composite,
+      lifecycle,
+    })
     return {
       app,
       bridgeApp,

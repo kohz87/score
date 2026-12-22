@@ -14,11 +14,10 @@ import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
 import { ExecutionJournal } from '../../src/domain/orchestration/journal.ts'
 import { attachFakeLead, type FakeLeadOptions } from '../../src/hermes/fake/fake-lead.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
-import { withCodingAgents } from '../../src/runtimes/coding/port.ts'
+import { enginePort, type EnginePort } from '../../src/engines/registry.ts'
 import { CodingRuntime, type CodingRuntimeDeps } from '../../src/runtimes/coding/service.ts'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { processStart } from '../../src/runtimes/coding/proc.ts'
@@ -58,7 +57,7 @@ export interface WorkerHarness {
   db: ScoreDb
   ingest: Ingest
   raw: FakePort
-  port: HermesPort
+  port: EnginePort
   fake: FakeSystemd
   journal: ExecutionJournal
   fence: GlobalFenceStore
@@ -194,7 +193,7 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       ...options.coding,
     })
     await coding.recover()
-    const composite = withCodingAgents(raw, coding)
+    const composite = enginePort({ port: raw, db, coding })
     const orch = new Orchestrator({
       db,
       ingest,

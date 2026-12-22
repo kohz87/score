@@ -35,7 +35,9 @@ export function took(startedAt: string, endedAt: string | null, now: Date): stri
 ```
 Types from `@score/contract`. A workflow run's name is `workflowName`; a lead-decides run's is its `title`. If an id is in both lists,
 keep the workflow run. `startedAt` is `createdAt`; `to` is `boldRunLink(run.briefId)` from `../bold-links.ts`; `status` is
-`statusLabel[run.status]` from `../../routes/orchestrations/orch-model.ts`. Tone: `needsYou.length > 0` → `wait`, status "Needs you";
+`statusLabel[run.status]` from `../../routes/orchestrations/orch-model.ts`. Tone: something still asks for the person → `wait`, status "Needs you" (a workflow run: `workflowNeedEntries(run).length > 0` from
+`../room/run-safety-entries.ts`, because a stopped or finished run can still list a retry the server refuses; a lead-decides run:
+`needsYou.length > 0`);
 `succeeded` → ok; `failed` → bad; else quiet. Newest first, ties by id. `took` never returns a negative time.
 
 `apps/web/src/bold/workflows/WorkflowRuns.tsx`: `export function WorkflowRuns()`, the page: `WorkflowsHeader`, then a table with columns
@@ -43,7 +45,7 @@ Workflow, Status (chip), Started, Took and a last column with the link "Open" (a
 `useStreamQuery(workflowRunsQuery)` from `../../routes/workflows/workflow-queries.ts` and `useStreamQuery(orchestrationsQuery)` from
 `../../routes/orchestrations/orchestration-queries.ts`, `useStreamQuery` from `../../data/query-client.ts`; each gives `{ data,
 status }`. States: pending "Loading the runs…" (`role="status"`), error "Couldn’t load the runs. Try again in a moment."
-(`role="alert"`), none "No runs yet. Start one with Run now in Designer.". **No Run # and no Cost column:** the run list has neither.
+(`role="alert"`), none "No runs yet. Start one with Run in a chat… in Designer.". **No Run # and no Cost column:** the run list has neither.
 
 `apps/web/src/bold/workflows/workflows-page.css`, under `[data-ui='bold']`: head min-height 66px, padding 14px 16px 12px, border-bottom
 `var(--line2)`, h1 28px. Below it the view is full width with 16px padding. Table 13px, header 12px `var(--muted)`, rows padded 10px 8px

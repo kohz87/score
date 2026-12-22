@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { isCodingId } from '../engines/engine-of.ts'
+import { enginePort, type EnginePort } from '../engines/registry.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { HttpError } from '../errors.ts'
@@ -27,6 +29,7 @@ function refusalNotice(error: HttpError): string | undefined {
 
 /** Durable queue; only one active turn per (room, agent). */
 export class RoutingDispatcher {
+  private readonly port: EnginePort
   private flight: Promise<void> | undefined
   private closed = false
   /** When each turn first found its continued outside session busy. */
@@ -37,9 +40,11 @@ export class RoutingDispatcher {
   constructor(
     private readonly db: ScoreDb,
     private readonly ingest: Ingest,
-    private readonly port: HermesPort,
+    /** A bare Hermes port (tests) is guarded here. */
+    port: HermesPort,
     private readonly onError: (error: unknown) => void,
   ) {
+    this.port = enginePort({ port, db })
     this.unsubscribe = ingest.onCommitted((events) => {
       const completed = events.flatMap((event) =>
         event.type === 'message.completed' ? [event.data.messageId] : [],
@@ -145,7 +150,7 @@ export class RoutingDispatcher {
             // plan-first turn only proposes a plan, so it gets the room's context and no actions.
             let input =
               exchangesRoom(sqlite, job.room_id) && !job.plan_first
-                ? jobRunInput(sqlite, job, { coding: codingAgent(sqlite, job.agent_id) })
+                ? jobRunInput(sqlite, job, { coding: isCodingId(sqlite, job.agent_id) })
                 : roomRunInput(
                     sqlite,
                     job.room_id,
@@ -181,9 +186,11 @@ export class RoutingDispatcher {
         // Cancelled (the message was edited) while its context was being frozen: do not start it.
         if (frozen.state !== 'pending') continue
         // A room that continues an outside session shares it with another surface: check again before every turn.
-        const continued = this.db.read((sqlite) =>
-          continuationFor(sqlite, job.room_id, job.agent_id),
-        ).sessionId
+        // Only Hermes has such sessions: the guard refuses the question for any other agent, which would be asked forever.
+        const continued =
+          this.port.engines.engineOf(job.agent_id) === 'hermes'
+            ? this.db.read((sqlite) => continuationFor(sqlite, job.room_id, job.agent_id)).sessionId
+            : null
         if (continued) {
           const outside = await this.port.readOutsideSession(job.agent_id, continued)
           if (outside?.session.busy) {
@@ -223,7 +230,7 @@ export class RoutingDispatcher {
           (sqlite) =>
             exchangesRoom(sqlite, job.room_id) &&
             !job.plan_first &&
-            !codingAgent(sqlite, job.agent_id),
+            !isCodingId(sqlite, job.agent_id),
         )
           ? mintXtc()
           : null
@@ -282,7 +289,7 @@ export class RoutingDispatcher {
                 .get(job.turn_id) as { effort: string | null } | undefined
             )?.effort ?? null,
         )
-        await this.port.startRun({
+        await this.port.engines.engineFor(job.agent_id).startRun({
           ...(effort ? { effort } : {}),
           agentId: job.agent_id,
           input: frozen.admission_input!,
@@ -386,12 +393,6 @@ function exchangesRoom(sqlite: DatabaseSync, roomId: string): boolean {
   const row = sqlite.prepare('SELECT routing FROM rooms WHERE id = ?').get(roomId) as
     { routing: string } | undefined
   return row?.routing === 'exchanges'
-}
-
-function codingAgent(sqlite: DatabaseSync, agentId: string): boolean {
-  return Boolean(
-    sqlite.prepare('SELECT 1 FROM coding_agents WHERE id = ? AND removed_at IS NULL').get(agentId),
-  )
 }
 
 /** A reply to the person's own message (not a hand-off, orchestration or other purpose turn): sent again once. */

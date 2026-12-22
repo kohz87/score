@@ -5,7 +5,7 @@ import type {
   AgentPreviewRequest,
 } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { type BeginMethods, beginMethods } from './profiles-begin.ts'
 import { type ControlMethods, controlMethods } from './profiles-controls.ts'
@@ -17,7 +17,7 @@ import type { ProfileImportStore } from './profile-imports.ts'
 export interface ProfileOperationsRuntime {
   readonly db: ScoreDb
   readonly ingest: Ingest
-  readonly port: HermesPort
+  readonly port: EnginePort
   readonly clock: () => number
   readonly imports?: ProfileImportStore
   readonly flights: Map<string, Promise<void>>

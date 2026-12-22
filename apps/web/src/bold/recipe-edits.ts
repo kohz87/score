@@ -86,7 +86,7 @@ export function addRecipeStep(
   agentId = '',
 ): { draft: Draft; id: string } | { error: string } {
   if (draft.nodes.length >= WORKFLOW_LIMITS.maxNodes)
-    return { error: `A recipe can have at most ${WORKFLOW_LIMITS.maxNodes} steps.` }
+    return { error: `A workflow can have at most ${WORKFLOW_LIMITS.maxNodes} steps.` }
   const order = orderNodes(draft)
   const lastIsEnd = order.at(-1)?.kind === 'end'
   const insertAt = kind !== 'end' && lastIsEnd ? order.length - 1 : order.length

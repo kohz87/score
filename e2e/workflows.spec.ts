@@ -51,20 +51,20 @@ test('build a workflow with a gate and a branch in the editor, save it, run it, 
   const unique = uniqueRecipeName('Release notes')
   // Other specs leave their gates pending on the shared server: a gate title of its own (not containing another's, names match as substrings) keeps this run's card unambiguous.
   const gateTitle = `Sign off ${unique.slice(-6)}`
-  await page.goto('/b/tasks/recipes')
-  await expect(page.getByRole('heading', { name: 'Recipes', level: 2 })).toBeVisible()
-  await page.getByRole('button', { name: 'New recipe' }).click()
+  await page.goto('/b/workflows')
+  await expect(page.getByRole('heading', { name: 'Workflows', level: 2 })).toBeVisible()
+  await page.getByRole('button', { name: 'New workflow' }).click()
   // The editor of the recipe that was open is swapped for the new one a render after the address changes: type only into
   // the new one. Only the new recipe offers "version 1" (the old one is at 1 or later and offers the next).
-  await expect(page).toHaveURL(/\/b\/tasks\/recipes\/new$/)
+  await expect(page).toHaveURL(/\/b\/workflows\/new$/)
   await expect(page.getByRole('button', { name: /^Save as version 1$/ })).toBeVisible()
 
   // The editor starts with one step and an end, already connected.
   await expect(page.getByRole('heading', { name: 'Nothing selected' })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Recipe name' }).fill(unique)
+  await page.getByRole('textbox', { name: 'Workflow name' }).fill(unique)
 
   // A start input the steps can read.
-  await page.getByText('Recipe details').click()
+  await page.getByText('Workflow details').click()
   await page.getByRole('button', { name: 'Add an input' }).click()
   const inputs = page.getByRole('region', { name: 'Start inputs' })
   await inputs.getByLabel('Name').fill('topic')
@@ -127,7 +127,7 @@ test('build a workflow with a gate and a branch in the editor, save it, run it, 
   await expect(page.getByRole('status').filter({ hasText: 'Looks good' })).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByRole('textbox', { name: 'Recipe name' })).toHaveValue(unique)
+  await expect(page.getByRole('textbox', { name: 'Workflow name' })).toHaveValue(unique)
   await page.getByRole('button', { name: /^Save as version 1$/ }).click()
   await expect(page.getByText('Saved as version 1.').first()).toBeVisible()
 
@@ -321,7 +321,7 @@ test('saved positions survive an edit in the layered view, and the run view draw
     edges: [{ id: 'e1', from: 'one', port: 'ok', to: 'finish' }],
     layout,
   })
-  await page.goto(`/b/tasks/recipes/${id}`)
+  await page.goto(`/b/workflows/${id}`)
   // The editor is the layered view: cards are buttons, never placed by the saved positions.
   await expect(node(page, 'one')).toBeVisible()
   await expect(page.locator('.wf-node')).toHaveCount(0)

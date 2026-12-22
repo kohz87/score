@@ -9,7 +9,7 @@ import { useBoldTeamRoom } from './bold-search-queries.ts'
 export function BoldHome() {
   const location = useLocation()
   const forced = new URLSearchParams(location.search).get('first') === 'run'
-  // `/b?recipes=1` was the recipe dialog; Recipes is a page now (2.8.0), and old links still land on it.
+  // `/b?recipes=1` was the recipe dialog; Workflows is a page now, and old links still land on it.
   const params = new URLSearchParams(location.search)
   const oldRecipesLink = params.get('recipes') === '1'
   params.delete('recipes')
@@ -24,7 +24,7 @@ export function BoldHome() {
     return (
       <Navigate
         to={{
-          pathname: '/b/tasks/recipes',
+          pathname: '/b/workflows',
           search: params.size ? `?${params}` : '',
           hash: location.hash,
         }}

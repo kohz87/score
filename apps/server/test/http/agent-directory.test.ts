@@ -135,8 +135,8 @@ test('a refresh that started before a save cannot undo it, and the post-save rea
 
 test('live routes see a coding agent created a moment ago (7.7b live check: preflight found no coding worker)', async () => {
   const { routePort } = await import('../../src/app.ts')
-  const { withCodingAgents } = await import('../../src/runtimes/coding/port.ts')
-  type Coding = Parameters<typeof withCodingAgents>[1]
+  const { enginePort } = await import('../../src/engines/registry.ts')
+  type Coding = Parameters<typeof enginePort>[0]['coding']
   const coder = {
     ...details[0]!,
     id: 'coder',
@@ -152,14 +152,14 @@ test('live routes see a coding agent created a moment ago (7.7b live check: pref
   // The composition root hands buildApp the composite (Hermes + coding); live mode adds the directory.
   const port = routePort({
     live: true,
-    port: withCodingAgents(fake, coding),
+    port: enginePort({ port: fake, db: env.db, coding }),
     coding,
     db: env.db,
     ingest: env.ingest,
   })
-  await port.listAgents() // a page load primes the directory's projection
+  await port.engines.listAgents() // a page load primes the directory's projection
   codingAgents.push(coder) // the person creates a coding agent, then starts an orchestration right away
-  const ids = (await port.listAgents()).map((agent) => agent.id)
+  const ids = (await port.engines.listAgents()).map((agent) => agent.id)
   expect(ids).toContain('coder')
   for (const agent of details) expect(ids).toContain(agent.id)
 })

@@ -9,8 +9,8 @@ import { useAgentAssigned } from '../assigned/assigned-queries.ts'
 import { allTasksQuery } from '../room/task-queries.ts'
 
 /**
- * Info's "Assigned to {agent}" (decision 183; mock-up 28-tasks-assigned): the agent's repeating jobs, recipe steps and
- * open tasks, each a link into Tasks. Read here, set in Tasks.
+ * Info's "Assigned to {agent}" (decision 183; mock-up 28-tasks-assigned): the agent's schedules, workflow steps and
+ * open tasks, each a link to where it is set: tasks in Tasks, schedules and workflow steps in Workflows.
  */
 export function DirectAssigned({
   agent,
@@ -53,7 +53,7 @@ export function DirectAssigned({
             return (
               <li key={`job-${job.id}`}>
                 <Link
-                  to={`/b/tasks/repeating?agent=${encodeURIComponent(agent.id)}`}
+                  to={`/b/workflows/scheduled?agent=${encodeURIComponent(agent.id)}`}
                   onClick={onNavigate}
                 >
                   {`${job.title} · ${job.schedule}${next ? ` · ${next}` : ''}`}
@@ -63,11 +63,8 @@ export function DirectAssigned({
           })}
           {data?.recipeSteps.map((step) => (
             <li key={`step-${step.workflowId}-${step.stepLabel}`}>
-              <Link
-                to={`/b/tasks/recipes/${encodeURIComponent(step.workflowId)}`}
-                onClick={onNavigate}
-              >
-                {`${step.recipeName} (${step.stepLabel}) · recipe step${step.schedule ? ` · ${step.schedule}` : ''}`}
+              <Link to={`/b/workflows/${encodeURIComponent(step.workflowId)}`} onClick={onNavigate}>
+                {`${step.recipeName} (${step.stepLabel}) · workflow step${step.schedule ? ` · ${step.schedule}` : ''}`}
               </Link>
             </li>
           ))}
@@ -83,7 +80,14 @@ export function DirectAssigned({
       <Link className="bold-chat-knowledge bold-dm-assigned-all" to="/b/tasks" onClick={onNavigate}>
         All in Tasks
       </Link>
-      <p className="small muted">Read here, set in Tasks.</p>
+      <Link
+        className="bold-chat-knowledge bold-dm-assigned-all"
+        to="/b/workflows"
+        onClick={onNavigate}
+      >
+        All in Workflows
+      </Link>
+      <p className="small muted">Tasks are set in Tasks; schedules and workflows in Workflows.</p>
     </InfoSection>
   )
 }

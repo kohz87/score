@@ -1,3 +1,4 @@
+import { getCodingAgent } from '../runtimes/coding/store.ts'
 import { MCP_POSTS_PER_HOUR, MCP_TOKEN_PATTERN } from '@score/contract'
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
@@ -58,12 +59,10 @@ export class McpAccessStore {
     const life = this.db.read((sqlite) => lifecycleOf(sqlite, agentId))
     if (!life) {
       // Coding agents have no lifecycle row: a removed one has no access.
-      const removed = this.db.read((sqlite) =>
-        sqlite
-          .prepare('SELECT 1 FROM coding_agents WHERE id = ? AND removed_at IS NOT NULL')
-          .get(agentId),
+      const removed = this.db.read(
+        (sqlite) => (getCodingAgent(sqlite, agentId, true)?.removedAt ?? null) !== null,
       )
-      if (removed !== undefined) return false
+      if (removed) return false
       return stored === null
     }
     if (life.state !== 'ready') return false

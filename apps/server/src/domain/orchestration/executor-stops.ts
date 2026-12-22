@@ -1,3 +1,4 @@
+import { isCodingRuntime, isHermesRuntime } from '../../engines/engine-of.ts'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { touch } from './ctx.ts'
@@ -23,7 +24,7 @@ export const stopMethods = {
             .all(),
         ),
     )
-    const owed = frozen ? owedAll.filter((attempt) => attempt.runtime !== 'hermes') : owedAll
+    const owed = frozen ? owedAll.filter((attempt) => isCodingRuntime(attempt.runtime)) : owedAll
     for (const attempt of owed) {
       if (this.closed || this.stopJobs.has(attempt.id)) continue
       const last = this.stopTried.get(attempt.id)
@@ -58,15 +59,16 @@ export const stopMethods = {
       return false
     }
     try {
-      const outcome = await this.options.port.stopRun({
-        agentId: attempt.agent_id,
-        runId: attempt.run_id!,
-      })
+      const outcome = await this.port.engines
+        .engineOfRun(attempt.run_id, attempt.agent_id)
+        .stopRun({
+          agentId: attempt.agent_id,
+          runId: attempt.run_id!,
+        })
       // A coding Stop is acknowledged only by `stopped` or `not_running`; Hermes keeps `void` = acknowledged.
-      const acknowledged =
-        attempt.runtime === 'hermes'
-          ? outcome !== 'unconfirmed'
-          : outcome === 'stopped' || outcome === 'not_running'
+      const acknowledged = isHermesRuntime(attempt.runtime)
+        ? outcome !== 'unconfirmed'
+        : outcome === 'stopped' || outcome === 'not_running'
       if (!acknowledged) return retry()
     } catch (error) {
       if (!(frozen && error instanceof HttpError && error.code === 'execution_frozen'))

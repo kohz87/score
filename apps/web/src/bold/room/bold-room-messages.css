@@ -370,3 +370,8 @@
   font-family: var(--font-d);
   font-size: 20px;
 }
+
+/* The gap between one-line steps (chat-steps.css) follows the look's density. */
+[data-ui='bold'] .bold-message .chat-message-parts {
+  --chat-parts-gap: calc(6px * var(--bold-d, 1));
+}

@@ -68,7 +68,7 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   await expect(assigned).toContainText('Build check')
   await expect(assigned.getByRole('link', { name: 'Start a repeating job' })).toBeVisible()
   await assigned.getByRole('link', { name: 'Open in Tasks' }).click()
-  await expect(page).toHaveURL(/\/b\/tasks\/repeating\?agent=builder/)
+  await expect(page).toHaveURL(/\/b\/workflows\/scheduled\?agent=builder/)
   const row = page.getByRole('row', { name: /Build check/ })
   await expect(row).toContainText('Every 2 hours')
   // Pause and Resume are in the job's panel.
@@ -92,7 +92,7 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   expect(sent).toEqual(['pause', 'resume', 'run'])
   await panel.getByRole('button', { name: 'Delete…' }).click()
   await panel.getByRole('alert').getByRole('button', { name: 'Delete it' }).click()
-  await expect(page.getByText(/No repeating jobs yet/)).toBeVisible()
+  await expect(page.getByText(/No schedules yet/)).toBeVisible()
   expect(sent).toEqual(['pause', 'resume', 'run', 'delete'])
   // A refetch can still be inside a route handler; without this the worker errors and skips the next test.
   await page.unrouteAll({ behavior: 'ignoreErrors' })

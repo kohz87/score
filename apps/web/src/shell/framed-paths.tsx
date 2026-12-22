@@ -23,11 +23,11 @@ function under(path: string, root: string): boolean {
   return path === root || path.startsWith(`${root}/`)
 }
 
-/** 2.8.0: the workflow list and editor became the Recipes page; `/workflows[/:id]` maps there, query and hash kept. */
+/** RT.U1-3: the old workflow list and editor are Workflows now; `/workflows[/:id]` maps there, query and hash kept. */
 function recipesPath(path: string, rest: string): string | null {
-  if (path === '/workflows') return `/b/tasks/recipes${rest}`
+  if (path === '/workflows') return `/b/workflows${rest}`
   if (path.startsWith('/workflows/'))
-    return `/b/tasks/recipes/${path.slice('/workflows/'.length)}${rest}`
+    return `/b/workflows/${path.slice('/workflows/'.length)}${rest}`
   return null
 }
 

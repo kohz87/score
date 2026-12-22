@@ -27,7 +27,7 @@ export function RecipeLayers({
   states,
   edges,
   readOnly = false,
-  ariaLabel = 'Recipe graph',
+  ariaLabel = 'Workflow graph',
 }: {
   draft: Draft
   agents: AgentSummary[]
@@ -143,7 +143,7 @@ export function RecipeLayers({
           </div>
         </section>
       )}
-      {draft.nodes.length === 0 && <span className="rl-sub">This recipe has no steps yet.</span>}
+      {draft.nodes.length === 0 && <span className="rl-sub">This workflow has no steps yet.</span>}
       {editable && draft.nodes.length === 0 && (
         <AddMenu
           label="Add a step"

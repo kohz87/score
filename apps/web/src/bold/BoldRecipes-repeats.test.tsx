@@ -189,29 +189,31 @@ test('Stop repeating asks first; keeping it changes nothing, confirming removes 
   expect(await within(repeats).findByText('Doesn’t repeat.')).toBeDefined()
 })
 
-test('the recipe sits under the Tasks tabs, with Before each run and Last runs beside it', async () => {
+test('the recipe sits under the Workflows views, with Before each run and Last runs beside it', async () => {
   serve(base)
   mount()
-  const tabs = await screen.findByRole('navigation', { name: 'Tasks views' })
-  expect(within(tabs).getByRole('link', { name: 'Recipes' }).getAttribute('aria-current')).toBe(
+  const tabs = await screen.findByRole('navigation', { name: 'Workflows views' })
+  expect(within(tabs).getByRole('link', { name: 'Designer' }).getAttribute('aria-current')).toBe(
     'page',
   )
-  expect(within(tabs).getByRole('link', { name: 'Board' }).getAttribute('href')).toBe('/b/tasks')
-  expect(within(tabs).getByRole('link', { name: 'Repeating' }).getAttribute('href')).toBe(
-    '/b/tasks/repeating',
+  expect(within(tabs).getByRole('link', { name: 'Scheduled' }).getAttribute('href')).toBe(
+    '/b/workflows/scheduled',
+  )
+  expect(within(tabs).getByRole('link', { name: 'Runs' }).getAttribute('href')).toBe(
+    '/b/workflows/runs',
   )
   expect(await screen.findByRole('region', { name: 'Before each run' })).toBeDefined()
   expect(await screen.findByRole('region', { name: 'Last runs' })).toBeDefined()
   // The list on the left: the recipe with its agents and when it repeats.
-  const list = await screen.findByRole('navigation', { name: 'Recipes' })
+  const list = await screen.findByRole('navigation', { name: 'Workflows' })
   expect(await within(list).findByText(/repeats Fridays at 16:00/)).toBeDefined()
   expect(requests.some((request) => request.url === '/api/recipe-schedules')).toBe(true)
 })
 
 test('a new recipe has no Repeats card yet', async () => {
   serve(null)
-  mount('/b/tasks/recipes/new')
-  await screen.findByRole('navigation', { name: 'Tasks views' })
-  await screen.findByRole('region', { name: 'Recipe editor' })
+  mount('/b/workflows/new')
+  await screen.findByRole('navigation', { name: 'Workflows views' })
+  await screen.findByRole('region', { name: 'Workflow editor' })
   expect(screen.queryByRole('region', { name: 'Repeats' })).toBeNull()
 })

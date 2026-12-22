@@ -60,7 +60,9 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
     if (!row) throw new HttpError(404, 'not_found', 'Couldn’t find that message.')
     if (row.state !== 'active' || !row.run_id)
       throw new HttpError(409, 'conflict', 'This reply isn’t being written right now.')
-    await port.stopRun({ agentId: row.agent_id, runId: row.run_id })
+    await port.engines
+      .engineOfRun(row.run_id, row.agent_id)
+      .stopRun({ agentId: row.agent_id, runId: row.run_id })
     return { ok: true }
   })
 }

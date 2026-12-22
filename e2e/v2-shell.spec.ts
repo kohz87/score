@@ -17,6 +17,7 @@ const sizes = [
 
 const titled = [
   { path: '/b/tasks', title: 'Tasks' },
+  { path: '/b/workflows', title: 'Workflows' },
   { path: '/b/agents', title: 'Agents' },
   { path: '/b/screens', title: 'Screens' },
 ] as const
@@ -97,6 +98,7 @@ async function keyboard(page: Page, width: number) {
     await tabsThrough(page, '.bold-rail .word', [
       'Chats',
       'Tasks',
+      'Workflows',
       'Knowledge',
       'Screens',
       'Agents',
@@ -118,7 +120,17 @@ async function keyboard(page: Page, width: number) {
   await page.keyboard.press('Enter')
   await expect(sheet).toBeVisible()
   // Every destination is reachable inside the sheet, in reading order, with the ring drawn.
-  const names = ['Close', 'Chats', 'Tasks', 'Knowledge', 'Screens', 'Agents', 'Settings', 'Search']
+  const names = [
+    'Close',
+    'Chats',
+    'Tasks',
+    'Workflows',
+    'Knowledge',
+    'Screens',
+    'Agents',
+    'Settings',
+    'Search',
+  ]
   await sheet.getByRole('button', { name: 'Close' }).focus()
   for (const name of names.slice(1)) {
     await page.keyboard.press('Tab')

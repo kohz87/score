@@ -1,3 +1,4 @@
+import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { z } from 'zod'
 import { CodingRuntimeStops } from './service-stops.ts'
 import { ProcessRow, TERMINAL_NOTE, UNRESOLVED_NOTE } from './service-types.ts'
@@ -45,7 +46,7 @@ export class CodingRuntime extends CodingRuntimeStops {
       .parse(
         db.sqlite
           .prepare(
-            "SELECT id, profile FROM runs WHERE runtime != 'hermes' AND status IN ('queued','running','waiting_for_approval')",
+            `SELECT id, profile FROM runs WHERE runtime IN ${CODING_RUNTIMES_SQL} AND status IN ('queued','running','waiting_for_approval')`,
           )
           .all(),
       )
