@@ -867,6 +867,8 @@ live check.
 
 **RT.R4 Session, memory, skills, subagents.** **RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
 
+**RT.M The move from 3.x**, after R6: one rehearsed copy with a way back (design section 11). Not part of any other task.
+
 **RT.R7 Agents copied from Hermes, then Hermes removed.** **RT.E2 Unused engine code deleted**, when the owner says so.
 
 Migration numbers: 0114 model_prices, 0115 provider keys, 0116 agent_profiles, 0117 transcripts, 0118 approvals from Score
