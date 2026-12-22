@@ -149,23 +149,6 @@
   font-family: var(--font-code);
   font-weight: 600;
 }
-.chat-tool-args {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-muted);
-  font-family: var(--font-code);
-}
-.chat-tool-status {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 600;
-}
-.chat-tool--error .chat-tool-status {
-  color: var(--agent-coral-text);
-}
 .chat-subagent-label {
   flex: none;
   padding: 1px 8px;
@@ -174,9 +157,6 @@
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
-}
-.chat-tool--subagent > summary .chat-tool-args {
-  font-family: inherit;
 }
 .chat-subagent-task {
   margin: 0;
@@ -191,17 +171,6 @@
   margin: var(--space-2) 14px 10px 24px;
   padding-left: 12px;
   border-left: 2px solid var(--chat-card-border);
-}
-.chat-tool-body {
-  margin: 0;
-  padding: var(--space-2) 14px 10px;
-  border-top: 1px solid var(--chat-card-border);
-  font-family: var(--font-code);
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 220px;
-  overflow: auto;
 }
 .chat-thinking > p {
   margin: 0;

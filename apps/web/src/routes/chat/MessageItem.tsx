@@ -1,5 +1,5 @@
 import type { AgentSummary, Message } from '@score/contract'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { nestSubagentCalls } from '../../components/subagent.ts'
 import { StatusLine } from '../../live/StatusLine.tsx'
@@ -10,6 +10,8 @@ import { Part, partKey } from './MessageParts.tsx'
 import { StopReply } from './MessageStopReply.tsx'
 import type { Expansion, ToolPart } from './message-item-types.ts'
 import { speedLine } from './speed-format.ts'
+import { StepHead } from './StepHead.tsx'
+import { cutRunHead, stepPlaces } from './step-model.ts'
 import type { WorkspaceTarget } from './workspace-link.ts'
 
 export function MessageItem({
@@ -70,6 +72,9 @@ export function MessageItem({
     const { top, children } = nestSubagentCalls(tools)
     return { children, hidden: new Set(tools.filter((tool) => !top.includes(tool))) }
   })()
+  const places = stepPlaces(message.parts, nesting.hidden, message.streaming)
+  const cutHead = cutRunHead(message.parts, places)
+  const stepColor = shownGlyph?.style.color
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
   const status = useStatusLine(author.kind === 'agent' ? author.agentId : null, {
     working: writing,
@@ -114,6 +119,7 @@ export function MessageItem({
           className="chat-message-parts"
           aria-live={message.streaming ? 'polite' : 'off'}
           aria-atomic="false"
+          style={{ '--step-color': stepColor ?? 'var(--agent-unknown)' } as CSSProperties}
         >
           {cards >= 3 && (
             <button
@@ -131,25 +137,39 @@ export function MessageItem({
           )}
           {message.parts.map((part, index) => {
             if (part.kind === 'tool' && nesting.hidden.has(part)) return null
+            const place = places.get(index)
+            // The head and the part keep fixed slots under the part's own key: nothing wraps a run, so a step
+            // that stops or starts being first is not remounted and stays open.
             return (
-              <Part
-                key={partKey(message.parts, index)}
-                workspaceLinkFor={workspaceLinkFor}
-                workspacePrepare={workspacePrepare}
-                approvalPointerIds={approvalPointerIds}
-                nested={
-                  part.kind === 'tool' && part.callId
-                    ? (nesting.children.get(part.callId) ?? [])
-                    : []
-                }
-                part={part}
-                agents={agents}
-                message={message}
-                expansion={expansion}
-                authorName={name}
-                readOnly={readOnly}
-                bold={bold}
-              />
+              <Fragment key={partKey(message.parts, index)}>
+                {place?.first && (
+                  <StepHead
+                    name={shownName}
+                    color={stepColor ? agentTextColor(stepColor) : 'inherit'}
+                    place={place}
+                    cut={index === cutHead}
+                    live={message.streaming}
+                  />
+                )}
+                <Part
+                  workspaceLinkFor={workspaceLinkFor}
+                  workspacePrepare={workspacePrepare}
+                  approvalPointerIds={approvalPointerIds}
+                  nested={
+                    part.kind === 'tool' && part.callId
+                      ? (nesting.children.get(part.callId) ?? [])
+                      : []
+                  }
+                  place={place}
+                  part={part}
+                  agents={agents}
+                  message={message}
+                  expansion={expansion}
+                  authorName={name}
+                  readOnly={readOnly}
+                  bold={bold}
+                />
+              </Fragment>
             )
           })}
         </div>
