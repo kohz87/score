@@ -1,5 +1,5 @@
 /* The room's side panel: the separator that resizes it, its tab row, its cards and the Results and Activity lists.
-   RT.U1-8 scale: every spacing value here is written plain (4, 8, 12, 16, 20, 24) for the lead to swap for the tokens. */
+   Spacing comes from space.css. */
 
 [data-ui='bold'] .bold-panel-resizer {
   flex: 0 0 6px;
@@ -43,19 +43,22 @@
   }
 }
 
-/* 64px in all, so its line meets no other: the head beside it has its own height. */
+/* As high as the chat's head beside it, so the two lines are one. */
 [data-ui='bold'] .bold-panel-tabs {
+  box-sizing: border-box;
+  min-height: var(--head-h);
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
+  gap: var(--s2);
+  padding: var(--s3) var(--s5);
   border-bottom: 1px solid var(--line2);
+  container-type: inline-size;
 }
 
 [data-ui='bold'] .bold-panel-tablist {
   display: flex;
-  gap: 4px;
+  gap: var(--s1);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -63,10 +66,10 @@
 
 [data-ui='bold'] .bold-panel-tab {
   flex: none;
-  min-height: 40px;
+  min-height: var(--btn-h);
   border: 0;
   border-radius: 999px;
-  padding: 0 16px;
+  padding: 0 var(--s4);
   font: inherit;
   font-size: 14px;
   white-space: nowrap;
@@ -92,7 +95,7 @@
 }
 
 [data-ui='bold'] .bold-panel-tab-count {
-  margin-left: 4px;
+  margin-left: var(--s1);
   font-size: 12px;
   opacity: 0.8;
 }
@@ -101,14 +104,14 @@
   flex: none;
   margin-left: auto;
   display: flex;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 [data-ui='bold'] .bold-panel-tool {
   border: 0;
   border-radius: 12px;
-  width: 40px;
-  height: 40px;
+  width: var(--btn-h);
+  height: var(--btn-h);
   font-size: 18px;
   background: transparent;
   color: var(--ink2);
@@ -118,6 +121,27 @@
 [data-ui='bold'] .bold-panel-tool:hover {
   background: var(--field);
   color: var(--ink);
+}
+
+/* A narrow panel (346px at a 1440px window) still shows every tab's whole name. */
+@container (max-width: 340px) {
+  [data-ui='bold'] .bold-panel-tablist {
+    gap: 0;
+  }
+
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 var(--s3);
+  }
+
+  [data-ui='bold'] .bold-panel-tool {
+    width: 32px;
+  }
+}
+
+@container (max-width: 270px) {
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 var(--s2);
+  }
 }
 
 /* The panel's own ground, edge to edge, and one scrolling body under the tabs. */
@@ -133,8 +157,8 @@
 }
 
 [data-ui='bold'] .bold-panel-body > .sidebody {
-  padding: 24px;
-  gap: 20px;
+  padding: var(--s5);
+  gap: var(--gap-card);
 }
 
 /* Full screen keeps a readable measure, in the middle, like the shell's own pages. */
@@ -148,10 +172,14 @@
 [data-ui='bold'] .bold-panel-card {
   flex: none;
   box-sizing: border-box;
-  padding: 20px 24px;
+  padding: var(--card-y) var(--card-x);
   border: 1px solid var(--line);
   border-radius: calc(14px * var(--bold-r, 1));
   background: var(--panel);
+}
+
+[data-ui='bold'] .bold-panel-body .bold-chat-note {
+  margin: 0;
 }
 
 [data-ui='bold'] .bold-panel-card.bold-chat-note {
@@ -160,15 +188,15 @@
 }
 
 [data-ui='bold'] .bold-panel-card h3 {
-  margin: 0 0 12px;
+  margin: 0 0 var(--s3);
   font-size: 14px;
   font-weight: 600;
 }
 
 /* Quiet buttons: outlines, never a second filled one. */
 [data-ui='bold'] .bold-panel-body .btn.sm:not([data-protected] *, [data-protected]) {
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 14px;
@@ -199,18 +227,18 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-width: 0;
   border-top: 1px solid var(--line);
 }
 
 [data-ui='bold'] .bold-panel-agents li {
-  min-height: 40px;
-  padding: 8px 0;
+  min-height: var(--btn-h);
+  padding: var(--s2) 0;
 }
 
 [data-ui='bold'] .bold-activity-row {
-  padding: 12px 0;
+  padding: var(--s3) 0;
   font-size: 13px;
 }
 
@@ -271,7 +299,7 @@
 }
 
 [data-ui='bold'] .bold-activity-older {
-  margin-top: 16px;
+  margin-top: var(--s4);
 }
 
 /* Over the chat: at 900px and below the whole window (bold-responsive.css), wider a sheet at the right with the chat
@@ -310,16 +338,15 @@
 
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-panel-tabs {
-    padding: 8px 16px;
+    padding: var(--s2) var(--s4);
   }
 
   [data-ui='bold'] .bold-panel-tab {
-    padding: 0 12px;
+    padding: 0 var(--s3);
   }
 
-  [data-ui='bold'] .bold-panel-body > .sidebody,
-  [data-ui='bold'] .bold-panel-card {
-    padding: 16px;
+  [data-ui='bold'] .bold-panel-body > .sidebody {
+    padding: var(--s4);
   }
 }
 

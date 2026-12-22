@@ -40,7 +40,9 @@
     --rail-item-h: 52px;
     --head-h: 72px;
     --head-x: var(--s5);
-    --col-x: var(--s3);
+    /* The whole width, in line with the head above it. */
+    --col-w: 100vw;
+    --col-x: var(--s5);
     --col-top: var(--s5);
     --gap-block: 28px;
     --box-pad: var(--s4);

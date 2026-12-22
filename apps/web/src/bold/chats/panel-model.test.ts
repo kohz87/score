@@ -1,5 +1,8 @@
 import fc from 'fast-check'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { NO_LIST } from '../bold-shell-model.ts'
 import {
   clampPanel,
   endsFull,
@@ -116,6 +119,41 @@ test('property: the panel fits exactly when its minimum leaves the room its own'
     ),
     RUNS,
   )
+})
+
+/** The sizes of space.css at a window width: what stands beside the chat column in the real shell. */
+function shellSizes(window: number) {
+  const css = readFileSync(path.join(import.meta.dirname, '../space.css'), 'utf8')
+  const sizes: Record<string, string> = {}
+  for (const [, query, body] of css.matchAll(
+    /(?:@media \(max-width: (\d+)px\) \{\s*)?\[data-ui='bold'\] \{([^}]*)\}/g,
+  ))
+    if (!query || window <= Number(query))
+      for (const [, name, value] of body!.matchAll(/(--[\w-]+):\s*([^;]+);/g)) sizes[name!] = value!
+  const px = (name: string): number => {
+    const value = sizes[name]!
+    const other = /^var\((--[\w-]+)\)$/.exec(value)?.[1]
+    return other ? px(other) : parseFloat(value)
+  }
+  const list = window <= Number(/\d+/.exec(NO_LIST)![0]) ? 0 : px('--list-w')
+  return { main: window - px('--rail-w') - 2 * px('--col-x'), list }
+}
+
+test('every window from 901 to 2560px: the chat column is at least 640px, or the panel is over it', () => {
+  const beside: number[] = []
+  for (let window = 901; window <= 2560; window++) {
+    const { main, list } = shellSizes(window)
+    if (!panelFits(main, list)) continue
+    beside.push(window)
+    for (const width of [0, PANEL_MIN, PANEL_DEFAULT, 5000, Number.NaN])
+      expect(
+        main - list - RESIZER - clampPanel(width, main, list),
+        `${window}px, panel ${width}`,
+      ).toBeGreaterThanOrEqual(640)
+  }
+  // Beside the chat from 1070 to 1180px (no chat list there) and from 1394px; over it everywhere else.
+  const edges = beside.filter((at) => !beside.includes(at - 1) || !beside.includes(at + 1))
+  expect(edges).toEqual([1070, 1180, 1394, 2560])
 })
 
 test('property: panelKey results are always within the limits, and other keys do nothing', () => {

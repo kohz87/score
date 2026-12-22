@@ -191,12 +191,6 @@
   margin-right: calc(2 * var(--side) - 100cqw + 100%);
 }
 
-@media (max-width: 1180px) {
-  [data-ui='bold'] {
-    --col-w: 100vw;
-  }
-}
-
 /* A narrow column keeps the head on one row: a chip is its agent's mark, and the name and state are only read out. */
 @container (max-width: 800px) {
   [data-ui='bold'] .bold-room-head {

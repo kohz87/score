@@ -526,6 +526,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/use-chat-picker.tsx` — the head’s picker: opens the picked chat and keeps keyboard focus when the head is swapped.
 - `apps/web/src/bold/chats/use-room-links.ts` — old and deep-link `/b` addresses (note, library, run, jobs): where each one goes.
 - `apps/web/src/bold/chats/use-room-sheet.ts` — the side panel as a sheet: open, close, Escape and focus.
+- `apps/web/src/bold/chats/use-room-sheet.test.tsx` — a sheet asked for where the panel is none closes again.
 - `apps/web/src/bold/chats/ChatList.tsx` — the chat list: Find a chat, rooms with New room, direct chats and their state.
 - `apps/web/src/bold/chats/chats-list.test.tsx` — the chat list: sections, rows, needs-you, unread, search and New room.
 - `apps/web/src/bold/chats/chats-head.test.tsx` — the head at each width: picker, panel button, sheet and New room in the menu.
@@ -603,7 +604,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomMessageStream-helpers.tsx` — shared stream fixtures, setup, request stubs and DOM probes for the split RoomMessageStream tests.
 - `apps/web/src/bold/room/RoomRequests-helpers.tsx` — shared approval, exchange and task fixtures, setup and request stubs for the split RoomRequests tests.
 - `apps/web/src/bold/room/RoomMenus.tsx` — compatibility barrel for the room, job and chat menu exports.
-- `apps/web/src/bold/room/menu-primitives.tsx` — menu dots, focus and Escape lifecycle, and arrow-key navigation.
+- `apps/web/src/bold/room/menu-primitives.tsx` — menu dots, focus and Escape lifecycle, arrow-key navigation, and `isPersonBusy` (don't take the focus).
 - `apps/web/src/bold/room/room-menu-model.ts` — the older-room predicate shared by the room title and switcher.
 - `apps/web/src/bold/room/RoomSwitcher.tsx` — older, team, imported and elsewhere-session room list.
 - `apps/web/src/bold/room/ArchivedBadge.tsx` — archived-room badge and unarchive action.

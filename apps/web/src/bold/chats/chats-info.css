@@ -1,11 +1,11 @@
 /* The Info tab: a card for each section. 3.27.1: every section folds; its heading is the toggle, the whole width of the
-   card, and the body keeps the section's own column layout. RT.U1-8 scale, written plain as in chats-panel.css. */
+   card, and the body keeps the section's own column layout. Spacing comes from space.css. */
 [data-ui='bold'] .bold-chat-info > section {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px 24px;
+  gap: var(--s3);
+  padding: var(--card-y) var(--card-x);
   border: 1px solid var(--line);
   border-radius: calc(14px * var(--bold-r, 1));
   background: var(--panel);
@@ -13,19 +13,21 @@
 
 /* The toggle is 40px high: it takes its room from the card's own. */
 [data-ui='bold'] .bold-chat-info > section:has(> .bold-info-head) {
-  gap: 4px;
-  padding-block: 12px;
+  gap: var(--s1);
+  padding-block: var(--s3);
 }
 
 [data-ui='bold'] .bold-chat-info > section:has(> .bold-info-body:not([hidden])) {
-  padding-bottom: 20px;
+  padding-bottom: var(--card-y);
 }
 
 [data-ui='bold'] .bold-chat-info .bold-info-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   margin: 0;
+  /* The chat list's headings are set in; these share their card's left edge. */
+  padding: 0;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0;
@@ -37,9 +39,9 @@
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-width: 0;
-  min-height: 40px;
+  min-height: var(--btn-h);
   padding: 0;
   border: 0;
   background: none;
@@ -75,7 +77,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-info-body[hidden] {
@@ -95,34 +97,48 @@
   font-weight: 500;
 }
 
+/* The panel's last line: its words start where the cards' words do (their border is 1px). */
 [data-ui='bold'] .bold-chat-info .bold-chat-knowledge {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h);
+  padding: 0 calc(var(--card-x) + 1px);
   font-size: 14px;
-  color: var(--ink2);
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-chat-info .bold-chat-knowledge:hover {
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 [data-ui='bold'] .bold-info-body .bold-subagents-info {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-chat-info > section :is(.bold-effort-button, .bold-effort-back) {
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
   font-size: 14px;
   font-weight: 500;
 }
 
-[data-ui='bold'] .bold-info-needs {
+/* The chat list's amber tag, in the panel's headings, rows and job status. */
+[data-ui='bold'] .bold-info-needs,
+[data-ui='bold'] .bold-chat-info .orch-pill[data-protected] {
   flex: none;
-  padding: 2px 8px;
+  margin: 0;
+  padding: 2px var(--s2);
   border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -141,13 +157,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-chat-members li {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-chat-members li > span:first-of-type:not(.bold-chat-role) {
@@ -162,7 +178,7 @@
 [data-ui='bold'] .bold-chat-topics a {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   color: var(--ink);
   text-decoration: none;
   font-size: 14px;
@@ -189,12 +205,6 @@
 /* The side column can be closed from the header's Chat info button. A plain `hidden` loses to `display: flex`. */
 [data-ui='bold'] .bold-sidecol[hidden] {
   display: none;
-}
-
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-chat-info > section {
-    padding-inline: 16px;
-  }
 }
 
 @media (max-width: 600px), (pointer: coarse) {

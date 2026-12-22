@@ -171,6 +171,8 @@ test('hiding the panel under an open viewer keeps focus in the viewer, and closi
 })
 
 test('the width is moved by key, kept on this device, and a double-click gives the default back', () => {
+  // Wide enough that the default width and one step more leave the chat column its 640px.
+  vi.stubGlobal('innerWidth', 1680)
   open('/b')
   const separator = () => screen.getByRole('separator', { name: 'Panel width' })
   const now = () => Number(separator().getAttribute('aria-valuenow'))
@@ -184,7 +186,7 @@ test('the width is moved by key, kept on this device, and a double-click gives t
 })
 
 test('a narrow window clamps the width it shows and keeps the one the person chose', () => {
-  vi.stubGlobal('innerWidth', 1300)
+  vi.stubGlobal('innerWidth', 1400)
   window.localStorage.setItem('score.panel.width', '800')
   open('/b')
   const separator = screen.getByRole('separator', { name: 'Panel width' })

@@ -4,7 +4,10 @@ export type PanelMode = 'open' | 'full' | 'hidden'
 
 export const PANEL_DEFAULT = 460
 export const PANEL_MIN = 300
-/** The chat column is never narrower than this beside the panel; without the room for it the panel is a sheet. */
+/**
+ * The chat column is never narrower than this beside the panel; without the room for it the panel is a sheet. Every
+ * `main` below is the main area less the side room at both edges of the column (use-panel.ts).
+ */
 export const ROOM_MIN = 640
 export const RESIZER = 6
 

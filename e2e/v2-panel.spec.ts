@@ -16,6 +16,13 @@ const width = async (page: Page) => Math.round((await panel(page).boundingBox())
 const full = (page: Page) => page.getByRole('button', { name: 'Make the panel full screen' })
 const back = (page: Page) => page.getByRole('button', { name: 'Back to the chat' })
 
+/** The chat column inside its side room (`--col-x` at both edges), as it is on screen. */
+const column = (page: Page) =>
+  page.locator('.roomcol').evaluate((room) => {
+    const side = parseFloat(getComputedStyle(room).getPropertyValue('--col-x'))
+    return room.getBoundingClientRect().width - 2 * side
+  })
+
 /** Drags the separator until the pointer is `wide` px from the room's right edge, which is then the panel's width. */
 async function dragTo(page: Page, wide: number) {
   const box = (await separator(page).boundingBox())!
@@ -106,10 +113,10 @@ for (const scheme of ['dark', 'light'] as const) {
         const usual = Math.min(460, most)
         expect(await width(page)).toBe(usual)
 
-        await dragTo(page, 340)
-        await expect.poll(() => width(page)).toBe(340)
+        await dragTo(page, 320)
+        await expect.poll(() => width(page)).toBe(320)
         await page.reload()
-        await expect.poll(() => width(page)).toBe(340)
+        await expect.poll(() => width(page)).toBe(320)
         await separator(page).dblclick()
         await expect.poll(() => width(page)).toBe(usual)
         await separator(page).focus()
@@ -130,10 +137,9 @@ for (const scheme of ['dark', 'light'] as const) {
         await page.keyboard.press('End')
         await expect.poll(() => width(page)).toBe(most)
         // The room never gets narrower than its own minimum, by key or by drag.
-        const room = async () => (await page.locator('.roomcol').boundingBox())!.width
-        expect(await room()).toBeGreaterThanOrEqual(639.5)
+        expect(await column(page)).toBeGreaterThanOrEqual(639.5)
         await dragTo(page, wide)
-        expect(await room()).toBeGreaterThanOrEqual(639.5)
+        expect(await column(page)).toBeGreaterThanOrEqual(639.5)
         await page.keyboard.press('Enter')
 
         const composer = page.getByRole('combobox', { name: /^Message/ })
@@ -192,15 +198,14 @@ for (const scheme of ['dark', 'light'] as const) {
       page,
     }) => {
       await openRoom(page)
-      for (const wide of [901, 1000, 1181, 1240, 1300, 1440, 2300]) {
+      for (const wide of [901, 1000, 1069, 1070, 1180, 1181, 1300, 1393, 1394, 2300]) {
         await page.setViewportSize({ width: wide, height: 800 })
         const opener = page.getByRole('button', { name: 'Results', exact: true })
         // One or the other, never neither: the separator beside the chat, or the head's button for the sheet.
         await expect(separator(page).or(opener)).toHaveCount(1)
-        const room = (await page.locator('.roomcol').boundingBox())!.width
-        expect(room, `${wide}px`).toBeGreaterThanOrEqual(639.5)
-        if (wide <= 1000) await expect(opener).toBeVisible()
-        if (wide >= 1440) await expect(separator(page)).toBeVisible()
+        const beside = (wide >= 1070 && wide <= 1180) || wide >= 1394
+        await expect(beside ? separator(page) : opener).toBeVisible()
+        expect(await column(page), `${wide}px`).toBeGreaterThanOrEqual(639.5)
         if (!(await opener.isVisible())) continue
         await opener.click()
         await expect(panel(page)).toHaveAttribute('aria-modal', 'true')
@@ -254,6 +259,64 @@ for (const scheme of ['dark', 'light'] as const) {
     })
   })
 }
+
+test('1440px: every tab shows its whole name, and Info’s headings start where their text does', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openRoom(page)
+  const tabs = panel(page).getByRole('tablist')
+  await expect(panel(page).getByRole('tab', { name: 'Activity 12' })).toBeVisible()
+  expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  await panel(page).getByRole('tab', { name: 'Info' }).click()
+  const left = (selector: string) =>
+    panel(page)
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        const words = document.createRange()
+        words.selectNodeContents(el)
+        return Math.round(words.getBoundingClientRect().left)
+      })
+  const text = await left('.bold-topic-info .bold-topic-title')
+  expect(await left('.bold-topic-info .bold-info-toggle > span:not(.bold-info-caret)')).toBe(text)
+  expect(await left('.bold-chat-knowledge')).toBe(text)
+})
+
+// Every width, in parts that run side by side: the sizes come from the real page, not from a model of it.
+for (const [from, to] of [
+  [901, 1315],
+  [1316, 1730],
+  [1731, 2145],
+  [2146, 2560],
+] as const)
+  test(`${from} to ${to}px: at every width the chat column is at least 640px, however wide the panel was`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.addInitScript(() => localStorage.setItem('score.panel.width', '3000'))
+    await page.setViewportSize({ width: from, height: 800 })
+    await openRoom(page)
+    const narrow: string[] = []
+    for (let wide = from; wide <= to; wide++) {
+      await page.setViewportSize({ width: wide, height: 800 })
+      const found = await page.evaluate(
+        () =>
+          new Promise<number>((done) =>
+            // Two frames: the first measures the new width, the second has it drawn.
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                const room = document.querySelector('.roomcol')!
+                const side = parseFloat(getComputedStyle(room).getPropertyValue('--col-x'))
+                done(room.getBoundingClientRect().width - 2 * side)
+              }),
+            ),
+          ),
+      )
+      if (found < 639.5) narrow.push(`${wide}px: ${found}`)
+    }
+    expect(narrow).toEqual([])
+  })
 
 test('1440px, under a hostile look: the waiting approval is the same after full screen', async ({
   page,

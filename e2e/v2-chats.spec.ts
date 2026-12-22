@@ -38,7 +38,12 @@ async function expectOneColumn(page: Page) {
     })
     .toBeLessThanOrEqual(1)
   const { box } = await edges(page)
-  expect(box.width).toBeLessThanOrEqual(860.5)
+  // 860px at most beside the chat list; without it (601 to 1180px) the whole width between the 24px at each side.
+  const window = page.viewportSize()!.width
+  if (window > 600 && window <= 1180) {
+    const room = (await page.locator('.roomcol').boundingBox())!.width
+    expect(Math.abs(box.width - (room - 48))).toBeLessThanOrEqual(1)
+  } else expect(box.width).toBeLessThanOrEqual(860.5)
   return box.width
 }
 
@@ -115,12 +120,19 @@ for (const scheme of ['dark', 'light'] as const) {
       await expect(page.getByRole('combobox', { name: 'Chat', exact: true })).toHaveCount(0)
       await expectOneColumn(page)
       await expectReadableOwnMessage(page)
-      // Narrower, the side panel keeps its 272px: the column's minimum must not squeeze it (the list takes room too).
-      for (const width of [1181, 1280]) {
+      // Narrower, the side panel keeps its 300px, or opens over the chat: neither squeezes the other.
+      const side = page.locator('.bold-sidecol')
+      for (const width of [1394, 1440]) {
         await page.setViewportSize({ width, height: 900 })
         await expect
-          .poll(async () => (await page.locator('.bold-sidecol').boundingBox())!.width)
-          .toBeGreaterThanOrEqual(272)
+          .poll(async () => (await side.boundingBox())?.width ?? 0)
+          .toBeGreaterThanOrEqual(300)
+        await expectOneColumn(page)
+      }
+      for (const width of [1181, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(side).toBeHidden()
+        expect(await expectOneColumn(page)).toBeGreaterThanOrEqual(639.5)
       }
       // With room to spare the column stops at 860px, and stays one column.
       await page.setViewportSize({ width: 1920, height: 1000 })

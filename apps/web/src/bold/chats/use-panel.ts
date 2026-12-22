@@ -13,12 +13,17 @@ import {
   type PanelMode,
 } from './panel-model.ts'
 
-/** The list's and the rail's widths until they are measured. */
-const LIST_WIDTH = 236
-const RAIL_WIDTH = 76
+/** The list, the rail and the chat column's side room (space.css) until they are measured. */
+const LIST_WIDTH = 280
+const WITH_LIST = { rail: 88, side: 40 }
+const WITHOUT_LIST = { rail: 76, side: 24 }
 
-/** The main area and the chat list as they are on screen, so the panel's limits follow the window. */
+/**
+ * The main area and the chat list as they are on screen, so the panel's limits follow the window. The side room the chat
+ * column keeps at both edges (`--col-x`) is taken off the main area: the 640px are the column's own.
+ */
 function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean) {
+  const guess = noList ? WITHOUT_LIST : WITH_LIST
   const [size, setSize] = useState({ main: 0, list: 0 })
   // Before the first paint: the widths decide between a panel beside the chat and one over it.
   useLayoutEffect(() => {
@@ -27,7 +32,8 @@ function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean)
     const list = noList ? null : grid.querySelector<HTMLElement>('.bold-chat-list')
     const measure = () =>
       setSize((current) => {
-        const main = grid.clientWidth
+        const css = parseFloat(getComputedStyle(grid).getPropertyValue('--col-x'))
+        const main = grid.clientWidth - 2 * (Number.isFinite(css) ? css : guess.side)
         // A list hidden by full screen measures 0: its width from before still counts.
         const width = list?.offsetWidth || current.list
         return current.main === main && current.list === width ? current : { main, list: width }
@@ -37,9 +43,9 @@ function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean)
     observer.observe(grid)
     if (list) observer.observe(list)
     return () => observer.disconnect()
-  }, [gridRef, noList])
+  }, [gridRef, guess, noList])
   return {
-    main: size.main || window.innerWidth - RAIL_WIDTH,
+    main: size.main || window.innerWidth - guess.rail - 2 * guess.side,
     list: noList ? 0 : size.list || LIST_WIDTH,
   }
 }

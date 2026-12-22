@@ -32,9 +32,11 @@ export function useRoomSheet(
     if (phone && sheetOpen) phoneCloseRef.current?.focus()
   }, [phone, sheetOpen])
 
+  // Also when it is asked for a moment after the panel stopped being a sheet (a `?jobs=1` link landing as the widths are
+  // measured): with no sheet to close, the rail would stay inert.
   useEffect(() => {
-    if (!phone) setSheetOpen(false)
-  }, [phone, setSheetOpen])
+    if (!phone && sheetOpen) setSheetOpen(false)
+  }, [phone, sheetOpen, setSheetOpen])
 
   // The shell makes the rail and tab bar inert while this is set, so it must not outlive the room.
   useEffect(() => () => setSheetOpen(false), [setSheetOpen])
