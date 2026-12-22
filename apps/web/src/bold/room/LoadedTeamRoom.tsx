@@ -204,7 +204,8 @@ export function LoadedTeamRoom({
   const olderRoom = isOlderRoom(room)
   const toLabel = lead ? `To: ${agentDisplayName(lead)}` : 'No lead yet — use @name'
 
-  // The job's ⋯ menu: on the dividers of an older chat that holds several jobs, and on the job bar otherwise.
+  // The job's ⋯ menu: on the dividers of an older chat that holds several jobs, and on the job bar otherwise (on every
+  // width: the phone's chat head holds only the chat's own menu, 3.28.0 gate).
   const jobMenu = (topic: Job) => (
     <JobMenu
       room={room}
@@ -214,10 +215,9 @@ export function LoadedTeamRoom({
       onCloseJob={(target) => void changeJobState(target, 'close')}
       onReopen={(target) => void changeJobState(target, 'reopen')}
       onDelete={setDeletingJob}
+      onShowGraph={onShowGraph}
     />
   )
-  // The bar carries the job's menu on every width: the phone's chat head holds only the chat's own menu (3.28.0 gate).
-  const barMenu = (topic: Job) => jobMenu(topic)
   // A finished job opened from Past jobs shows its own bar (the menu to reopen, rename or delete it lives there).
   const pastPicked = picked && !picked.isDefault && !isActiveJob(picked) ? picked : null
 
@@ -302,10 +302,9 @@ export function LoadedTeamRoom({
         barJob={barJob}
         stoppedNote={stoppedNote}
         pastPicked={pastPicked}
-        menu={barMenu}
+        menu={jobMenu}
         moreOpen={moreOpen}
         onShowMore={showOpenJobs}
-        onShowGraph={onShowGraph}
         onStopped={(stopped) =>
           setStoppedNote({
             jobId: stopped.id,
@@ -370,8 +369,9 @@ export function LoadedTeamRoom({
                 : 'Message the chat · @ someone · / for commands'
           }
           topicCommands={topicCommands}
-          footer={({ to, subject, finishedReplies, compactSignal, compactSubject }) => (
+          footer={({ to, subject, finishedReplies, compactSignal, compactSubject, head }) => (
             <ContextBar
+              head={head}
               runEffort={runEffort}
               finishedReplies={finishedReplies}
               compactSignal={compactSignal}

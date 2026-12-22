@@ -129,12 +129,8 @@ export function Part({
         </div>
       )
     case 'approval':
-      if (approvalPointerIds?.has(part.approvalId))
-        return (
-          <p className="chat-compact chat-notice" role="note">
-            Waiting in Needs you
-          </p>
-        )
+      // Its card follows in the conversation: a note here would only sit directly above it.
+      if (approvalPointerIds?.has(part.approvalId)) return null
       return <ApprovalCard approvalId={part.approvalId} />
     case 'notice':
       return (

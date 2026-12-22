@@ -359,6 +359,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearch.tsx` — search and command palette state, commands and keyboard navigation.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
+- `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
@@ -506,13 +507,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-responsive.css` — Settings frame, grid and section-page responsive rules.
 - `apps/web/src/bold/bold-settings-workspaces.css` — Workspace cards, agent chips and shared folders.
 - `apps/web/src/bold/chats/chats.css` — bold chats style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/chats/chats-list.css` — the 236px chat list: search, the Rooms and Direct sections, rows, tiles and the needs-you pill.
+- `apps/web/src/bold/chats/chats-list.css` — the 280px chat list: Find a chat, the Rooms and Direct sections, rows, status marks and the "you" tag.
 - `apps/web/src/bold/chats/chats-info.css` — Info section folds, members, topics and Chat info controls.
 - `apps/web/src/bold/chats/chats-layout.css` — the chat screen’s columns, side-panel widths and phone page padding.
-- `apps/web/src/bold/chats/chats-conversation.css` — topic divider, system line, composer palette, context bar, side tabs and top-bar links.
+- `apps/web/src/bold/chats/chats-conversation.css` — topic line, system line, composer palette, the quiet facts under the message box, side tabs and top-bar links.
 - `apps/web/src/bold/chats/chats-topic.css` — This topic, context details, Graph tab and phone topic targets.
 - `apps/web/src/bold/chats/chats-files.css` — Info files rows and the viewer sheet.
-- `apps/web/src/bold/chats/chats-v2.css` — room head, chips, chat picker, and the one 820px column shared by the messages and the message box, down to the phone shape.
+- `apps/web/src/bold/chats/chats-v2.css` — room head, chips, chat picker, and the one 860px column shared by the job line, messages and message box, down to the phone shape.
 - `apps/web/src/bold/chats/ChatSelect.tsx` — the chat picker shown where the list is hidden: Rooms and Direct option groups, labels with needs you or unread.
 - `apps/web/src/bold/chats/ChatSelect.test.tsx` — picker labels, groups, selection, pick callback, and a property test that every chat is an option once.
 - `apps/web/src/bold/chats/AgentChips.tsx` — the agents in a chat as links to their pages, with state text; unknown members skipped.
@@ -523,7 +524,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/use-chat-picker.tsx` — the head’s picker: opens the picked chat and keeps keyboard focus when the head is swapped.
 - `apps/web/src/bold/chats/use-room-links.ts` — old and deep-link `/b` addresses (note, library, run, jobs): where each one goes.
 - `apps/web/src/bold/chats/use-room-sheet.ts` — the side panel as a sheet: open, close, Escape and focus.
-- `apps/web/src/bold/chats/ChatList.tsx` — the chat list: search, rooms with New room, direct chats and their state.
+- `apps/web/src/bold/chats/ChatList.tsx` — the chat list: Find a chat, rooms with New room, direct chats and their state.
 - `apps/web/src/bold/chats/chats-list.test.tsx` — the chat list: sections, rows, needs-you, unread, search and New room.
 - `apps/web/src/bold/chats/chats-head.test.tsx` — the head at each width: picker, panel button, sheet and New room in the menu.
 - `apps/web/src/bold/chats/chats-params.test.tsx` — every `/b` address parameter still opens what it did.
@@ -566,6 +567,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/ReportBackRequests.tsx` — report-back cards and their send action.
 - `apps/web/src/bold/room/RoomQuestionRequests.tsx` — agent question cards.
 - `apps/web/src/bold/room/NeedsJumpChip.tsx` — out-of-view needs jump chip, in its own row under the conversation.
+- `apps/web/src/bold/room/message-model.test.ts` — property test: a reply is hidden only when every part has its card.
+- `apps/web/src/bold/room/needs-chip.test.ts` — static check: the jump chip is hidden only by the rule that matches the job line’s link.
+- `apps/web/src/bold/room/message-model.ts` — message text, author name, retryable replies, and `isCardPointer` (a reply that only points at drawn cards).
+- `apps/web/src/bold/room/use-needs-jump.ts` — `useNeedsJump`: the nearest needs-you card out of view, for the chip and the job line.
 - `apps/web/src/bold/room/NeedsFocusTracker.tsx` — document focus tracking for cards outside the React tree.
 - `apps/web/src/bold/room/RunSafetyRequests.tsx` — routes recipe jobs to their orchestration or workflow request cards.
 - `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows; `workflowNeeds`, the one filter of what a workflow run still asks.
@@ -596,9 +601,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/use-needs-you.ts` — needs-you selection and state.
 - `apps/web/src/bold/room/bold-room.css` — team-room style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/room/bold-room-header.css` — room tabs, job filters, tools and the deleted toggle.
-- `apps/web/src/bold/room/bold-room-needs.css` — needs-you slots, jump chip, request cards, source and report-back.
+- `apps/web/src/bold/room/bold-room-needs.css` — needs-you slots, jump chip, the amber card family, source and report-back.
 - `apps/web/src/bold/room/bold-room-run-cards.css` — classic run request cards and run capsules.
-- `apps/web/src/bold/room/bold-room-messages.css` — message stream, bubbles, actions, history, versions and results.
+- `apps/web/src/bold/room/bold-room-messages.css` — message stream, message layout, steps, actions, history, versions and results.
 - `apps/web/src/bold/room/bold-room-states.css` — read-only agent chats and the empty-team-room onboarding.
 - `apps/web/src/bold/room/bold-room-composer.css` — room composer shell, attachments, send controls and editing notice.
 - `apps/web/src/bold/room/bold-room-responsive.css` — phone and narrow-screen room layout and touch targets.
@@ -827,7 +832,7 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-violation.ts` — protected-surface scans, glyph-shape comparison and theme-off baseline measurement.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
-- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card and the chat picker.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker and the chat's amber cards.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.

@@ -80,7 +80,7 @@ function ApprovalRequestCard({
           <>
             {agent && <AgentGlyph agent={agent} size="xs" decorative mood="needs" />}
             <b style={agent ? { color: agentNameColor(agent) } : undefined}>
-              {agent ? agentDisplayName(agent) : current.agentId}
+              {agent ? agentDisplayName(agent) : current.agentId} needs you
             </b>
             <span>· {current.title}</span>
           </>

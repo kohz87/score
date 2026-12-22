@@ -13,14 +13,11 @@ const boldTokens = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8')
   /\s+/g,
   ' ',
 )
-const roomCss = readFileSync(join(import.meta.dirname, 'room/bold-room-needs.css'), 'utf8').replace(
-  /\s+/g,
-  ' ',
-)
-const protectedCss = readFileSync(
-  join(import.meta.dirname, '../styles/protected.css'),
-  'utf8',
-).replace(/\s+/g, ' ')
+// The protected layer is in two sheets (the second holds what doesn't fit in the first).
+const protectedCss = ['protected.css', 'protected-setup.css']
+  .map((file) => readFileSync(join(import.meta.dirname, '../styles', file), 'utf8'))
+  .join('\n')
+  .replace(/\s+/g, ' ')
 
 /** [text token, background token] in the bold set, as the shell draws them. */
 const pairs: [string, string, string][] = [
@@ -63,13 +60,12 @@ function declaration(text: string, selector: string, name: string): string {
 
 const nameTints = ['agent-violet-name', 'agent-jade-name', 'agent-saffron-name', 'agent-coral-name']
 
-/** The name tints a request card uses: its light rule in the light look, its default rule in dark. */
+/** The name tints a request card uses under a custom look: protected.css's flipped set for that look. */
 function requestTints(mode: 'light' | 'dark'): Record<string, string> {
-  const selector =
-    mode === 'light'
-      ? "[data-ui='bold'][data-look='light'] .bold-request"
-      : "[data-ui='bold'] .bold-request"
-  return Object.fromEntries(nameTints.map((name) => [name, declaration(roomCss, selector, name)]))
+  const selector = `html[data-look='custom'] [data-ui='bold']${mode === 'light' ? "[data-look='light']" : ''} .bold-request[data-protected]`
+  return Object.fromEntries(
+    nameTints.map((name) => [name, declaration(protectedCss, selector, name)]),
+  )
 }
 
 function expectNameTints(background: string, mode: 'light' | 'dark') {

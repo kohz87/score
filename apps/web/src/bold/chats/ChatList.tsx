@@ -1,40 +1,33 @@
 import { ChatRowEffort } from '../efforts/ChatRowEffort.tsx'
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentMood } from '../bold-agents.ts'
 import { NewTeamDialog } from '../room/TeamDialogs.tsx'
 import { chatAddress, filterEntries, type ChatEntry, type ChatLists } from './chat-model.ts'
-import { PlusIcon } from '../BoldIcons.tsx'
+import { PlusIcon, SearchIcon } from '../BoldIcons.tsx'
 import './chats.css'
 
-function Tile({ entry }: { entry: ChatEntry }) {
+function Mark({ entry }: { entry: ChatEntry }) {
   if (entry.kind === 'direct' && entry.agent)
     return (
       <span className="bold-chat-avatar" aria-hidden="true">
         <AgentGlyph agent={entry.agent} size="sm" bare decorative mood={agentMood(entry.agent)} />
       </span>
     )
-  return (
-    <span
-      className="bold-chat-tile"
-      aria-hidden="true"
-      style={entry.color ? ({ '--chat-color': entry.color } as CSSProperties) : undefined}
-    >
-      {entry.name.trim().charAt(0).toUpperCase() || '#'}
-    </span>
-  )
+  const state = entry.needsYou ? ' needs' : entry.room?.activeAgents.length ? ' working' : ''
+  return <span className={`bold-chat-dot${state}`} aria-hidden="true" />
 }
 
 function Row({ entry, selected }: { entry: ChatEntry; selected: boolean }) {
   return (
     <Link
-      className={`bold-chat-row${selected ? ' on' : ''}${entry.kind === 'direct' ? ' direct' : ''}`}
+      className={`bold-chat-row${selected ? ' on' : ''}${entry.kind === 'direct' ? ' direct' : ''}${entry.unread > 0 ? ' has-unread' : ''}`}
       to={chatAddress(entry)}
       aria-current={selected ? 'page' : undefined}
       data-chat-kind={entry.kind}
     >
-      <Tile entry={entry} />
+      <Mark entry={entry} />
       <span className="bold-chat-top">
         <b title={entry.name}>{entry.name}</b>
         {entry.kind === 'direct' && entry.room && entry.agent && (
@@ -48,14 +41,15 @@ function Row({ entry, selected }: { entry: ChatEntry; selected: boolean }) {
       )}
       {entry.needsYou && (
         <span className="bold-chat-needs" data-protected="inline-flex">
-          needs you
+          <span aria-hidden="true">you</span>
+          <span className="bold-sr-only">needs you</span>
         </span>
       )}
     </Link>
   )
 }
 
-/** The left column (v2 prototype): Rooms and Direct, newest activity first, with a search box and "New room". */
+/** The left column (v2 prototype): Rooms and Direct, newest activity first, with "Find a chat" and "New room". */
 export function ChatList({
   lists,
   ready,
@@ -67,6 +61,14 @@ export function ChatList({
   selected: string | null
 }) {
   const [search, setSearch] = useState('')
+  // The search box is one press away (the magnifier beside New room), so it does not push the list down.
+  const [searching, setSearching] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const closeSearch = () => {
+    setSearch('')
+    setSearching(false)
+    toggle.current?.focus()
+  }
   const [making, setMaking] = useState(false)
   const navigate = useNavigate()
   const rooms = filterEntries(lists.groups, search)
@@ -75,14 +77,20 @@ export function ChatList({
 
   return (
     <aside className="bold-chat-list" aria-label="Chats">
-      <input
-        type="search"
-        className="bold-chat-search"
-        aria-label="Search chats"
-        placeholder="Search chats"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
+      {searching && (
+        <input
+          type="search"
+          autoFocus
+          className="bold-chat-search"
+          aria-label="Search chats"
+          placeholder="Search chats"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeSearch()
+          }}
+        />
+      )}
       <div className="bold-chat-scroll">
         {!ready && <p className="bold-chat-note">Loading your chats…</p>}
         {ready && rooms.length === 0 && directs.length === 0 && (
@@ -95,6 +103,17 @@ export function ChatList({
             <h2 id="chat-rooms" className="bold-chat-kicker">
               Rooms
             </h2>
+            <button
+              ref={toggle}
+              type="button"
+              className="bold-chat-new"
+              aria-label="Find a chat"
+              title="Find a chat"
+              aria-expanded={searching}
+              onClick={() => (searching ? closeSearch() : setSearching(true))}
+            >
+              <SearchIcon size={16} />
+            </button>
             <button
               type="button"
               className="bold-chat-new"

@@ -106,8 +106,9 @@ test.describe('a step held for a low limit', () => {
     await expect(card).toContainText(/has 6% of its 5-hour limit left, and it resets at [^.]+\./)
     await page
       .getByRole('region', { name: 'Current job' })
-      .getByRole('button', { name: 'Graph' })
+      .getByRole('button', { name: 'Job menu' })
       .click()
+    await page.getByRole('menuitem', { name: 'Show graph' }).click()
     // 3.29.1: the step diagram was removed (owner): the held text is the needs-you card's (heldNeedsText).
     await expect(card).toContainText('s3 is held: reviewer’s limit is low')
     await page.evaluate(() => document.fonts.ready)

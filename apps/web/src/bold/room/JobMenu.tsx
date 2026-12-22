@@ -12,6 +12,7 @@ export function JobMenu({
   onCloseJob,
   onReopen,
   onDelete,
+  onShowGraph,
 }: {
   room: Room
   job: Job | undefined
@@ -20,6 +21,8 @@ export function JobMenu({
   onCloseJob: (job: Job) => void
   onReopen: (job: Job) => void
   onDelete: (job: Job) => void
+  /** Opens the side panel's Graph tab for a job that has a run. */
+  onShowGraph?: (jobId: string) => void
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
@@ -51,6 +54,19 @@ export function JobMenu({
           data-protected="flex"
           onKeyDown={moveInMenu}
         >
+          {job.recipe && onShowGraph && (
+            <button
+              type="button"
+              className="mi"
+              role="menuitem"
+              onClick={() => {
+                close(false)
+                onShowGraph(job.id)
+              }}
+            >
+              Show graph
+            </button>
+          )}
           {!job.isDefault && (
             <button
               type="button"

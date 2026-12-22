@@ -268,8 +268,9 @@ export function LoadedDirect({
           references={referenceJobId ? [{ jobId: referenceJobId }] : []}
           resolveJob={aside ? resolveJob : undefined}
           topicCommands={topicCommands}
-          footer={({ to, subject, finishedReplies, compactSignal, compactSubject }) => (
+          footer={({ to, subject, finishedReplies, compactSignal, compactSubject, head }) => (
             <ContextBar
+              head={head}
               runEffort={runEffort}
               roomKind="direct"
               finishedReplies={finishedReplies}

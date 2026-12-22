@@ -43,14 +43,17 @@ for (const viewport of sizes) {
       ).toEqual({ choice: 'session' })
     })
 
-    test(`the stream shows a pointer, not a second Allow, at ${label}`, async ({ page }) => {
+    test(`the stream shows no second Allow, and no pointer above the card,, at ${label}`, async ({
+      page,
+    }) => {
       await openBoldRoom(page, { jobs: roomJobs(), exchanges: [] })
       const card = page.getByRole('article', { name: /May I install a package/ })
       await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
       // On a phone the stream is the chat of the open job; the pointer lives in the job that holds the approval message.
       if (page.viewportSize()!.width <= 860) await openBoldJob(page, /^Activity feed$/)
       await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(1)
-      await expect(page.getByText('Waiting in Needs you')).toBeVisible()
+      // RT.U1-8: no second bubble above the card that follows.
+      await expect(page.getByText('Waiting in Needs you')).toHaveCount(0)
     })
 
     test(`an approval from another room never lands in this strip at ${label}`, async ({
@@ -89,7 +92,8 @@ for (const viewport of sizes) {
       const card = page.getByRole('article', { name: /May I install a package/ })
       await expect(card).toBeVisible()
       if (page.viewportSize()!.width <= 860) await openBoldJob(page, /^Activity feed$/)
-      await expect(page.getByText('Waiting in Needs you')).toBeVisible()
+      // RT.U1-8: no second bubble above the card that follows.
+      await expect(page.getByText('Waiting in Needs you')).toHaveCount(0)
 
       // The decision is now the server's state; reloading is a fresh read of that state.
       Object.assign(served, decided)

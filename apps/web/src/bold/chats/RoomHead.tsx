@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
+import { PanelIcon } from '../BoldIcons.tsx'
 
 export type RoomHeadPanel = {
   label: string
@@ -55,9 +56,11 @@ export function RoomHead({
           className="bold-room-panel-toggle"
           aria-expanded={toggle.expanded}
           aria-controls="bold-side-panel"
+          aria-label={toggle.label}
+          title={toggle.label}
           onClick={toggle.onOpen}
         >
-          {toggle.label}
+          <PanelIcon />
         </button>
       )}
     </header>

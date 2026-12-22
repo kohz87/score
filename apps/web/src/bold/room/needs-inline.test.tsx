@@ -1,5 +1,6 @@
 import type { Approval, Message } from '@score/contract'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   agents,
@@ -11,6 +12,7 @@ import {
   mockFetch,
   renderInRoom,
 } from './room-test-utils.tsx'
+import { JobBar } from './JobBar.tsx'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from './needs-slots.tsx'
 import { RoomMessageStream } from './RoomMessageStream.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
@@ -109,9 +111,10 @@ function stub(options: { approvals?: Approval[]; exchange?: boolean; fenced?: bo
   )
 }
 
-function renderChat() {
+function renderChat(line: ReactNode = null) {
   return renderInRoom(
     <NeedsSlotsProvider>
+      {line}
       <RoomRequests
         roomId="room-1"
         jobs={jobs}
@@ -340,4 +343,65 @@ test.each([
   await screen.findByRole('article', { name: /Needs you: May I install a package/ })
   await waitFor(() => expect(chipRow()).not.toBeNull())
   expect(top).toBe(follows ? 1400 : startTop)
+})
+
+test('the job line offers "Show what waits" only while a card is out of view, and it goes to the card', async () => {
+  stub({ approvals: [approval] })
+  renderChat(<JobBar job={makeJob({ id: 'job-1', needsYou: true })} agents={agents} />)
+  const card = await screen.findByRole('article', { name: /Needs you: May I install a package/ })
+  const key = card.getAttribute('data-pin-key')!
+  const line = screen.getByRole('region', { name: 'Current job' })
+  await scrolled()
+  expect(within(line).queryByRole('button', { name: 'Show what waits' })).toBeNull()
+
+  cardBoxes[key] = { top: 900, bottom: 1000 }
+  await scrolled()
+  const link = await within(line).findByRole('button', { name: 'Show what waits' })
+  expect(link.getAttribute('data-protected')).toBe('inline-flex')
+  fireEvent.click(link)
+  expect(document.activeElement).toBe(card)
+
+  cardBoxes[key] = { top: 50, bottom: 150 }
+  await scrolled()
+  await waitFor(() =>
+    expect(within(line).queryByRole('button', { name: 'Show what waits' })).toBeNull(),
+  )
+})
+
+test('"Show what waits" never goes to another job’s card', async () => {
+  stub({ approvals: [approval] })
+  renderChat(<JobBar job={makeJob({ id: 'job-2', needsYou: true })} agents={agents} />)
+  const card = await screen.findByRole('article', { name: /Needs you: May I install a package/ })
+  cardBoxes[card.getAttribute('data-pin-key')!] = { top: 900, bottom: 1000 }
+  await scrolled()
+  expect(card.closest('[data-pin-job]')?.getAttribute('data-pin-job')).toBe('job-1')
+  const line = screen.getByRole('region', { name: 'Current job' })
+  expect(within(line).queryByRole('button', { name: 'Show what waits' })).toBeNull()
+})
+
+test('a message that only points at its card draws no words, and the card stays in its place', async () => {
+  const only = makeMessage({
+    id: 'm-5',
+    jobId: 'job-1',
+    author: { kind: 'agent', agentId: 'builder' },
+    createdAt: '2026-10-24T08:00:00.000Z',
+    parts: [{ kind: 'approval', approvalId: 'approval-1' }],
+  })
+  // First in the list: the card is placed after the first message that carries its approval.
+  messages.unshift(only)
+  try {
+    stub({ approvals: [approval] })
+    renderChat()
+    const card = await screen.findByRole('article', { name: /Needs you: May I install a package/ })
+    // The card is drawn after the message that asked, inside its block, not at the end of the conversation.
+    await waitFor(() => {
+      const place = document.querySelector('[data-message-id="m-5"]')
+      expect(place?.className).toContain('bold-message--pointer')
+      expect(place?.contains(card)).toBe(true)
+      expect(place?.querySelector('.chat-message')).toBeNull()
+    })
+    expect(screen.queryByText('Waiting in Needs you')).toBeNull()
+  } finally {
+    messages.shift()
+  }
 })
