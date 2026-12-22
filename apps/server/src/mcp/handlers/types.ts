@@ -1,0 +1,34 @@
+import type { z } from 'zod'
+import type { ScoreDb } from '../../db/index.ts'
+import type { Orchestrator } from '../../domain/orchestration/executor.ts'
+import type { EnginePort } from '../../engines/registry.ts'
+import type { Ingest } from '../../hub/ingest.ts'
+import type { KnowledgeAgentApi } from '../../knowledge/agent-api.ts'
+import type { McpAccessStore } from '../access.ts'
+
+export interface HandlerDeps {
+  db: ScoreDb
+  access: McpAccessStore
+  ingest: Pick<Ingest, 'submit'>
+  port: Pick<EnginePort, 'taskAction'>
+  knowledge?: KnowledgeAgentApi
+  /** The orchestration executor (PLAN 7.5a); without it the `orch.*` tools are not offered. */
+  orchestrator?: Pick<Orchestrator, 'handleTool'>
+  clock?: () => number
+}
+
+/** Who calls: fixed by the way in (the token's agent), never by an argument. */
+export interface Caller {
+  agentId: string
+  via: 'mcp'
+}
+
+/** One of Score's own tools. The way in checks the switches and the limits on requests before it calls `run`. */
+export interface OwnTool<A = unknown> {
+  name: string
+  /** Needs the agent's writes switch. */
+  writes: boolean
+  description: string
+  input: z.ZodRawShape
+  run(caller: Caller, args: A, deps: HandlerDeps): Promise<unknown> | unknown
+}

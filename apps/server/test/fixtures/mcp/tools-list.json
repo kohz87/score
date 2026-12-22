@@ -1,0 +1,486 @@
+{
+  "tools": [
+    {
+      "name": "rooms.list",
+      "description": "List the Score rooms you are in, with a short preview of the latest message in each.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "rooms.post",
+      "description": "Post a message into a Score room you are in. It appears as written by you, tagged \"via MCP\". It does not wake other agents, and @mentions in it are not routed.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["roomId", "text"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "tasks.list",
+      "description": "List the Score tasks assigned to you or waiting for your review.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "tasks.comment",
+      "description": "Add a comment to a Score task assigned to you or waiting for your review. The comment is tagged \"via MCP\".",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          }
+        },
+        "required": ["taskId", "text"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.plan",
+      "description": "Record or replace the visible plan of the orchestration run. Executes nothing. Needs the capability from your turn input and a commandId.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "entries": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["capability", "commandId", "entries"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.assign",
+      "description": "Queue a step for a team agent. Score validates it against the run limits, budget and gates; the step starts when its \"after\" steps succeeded. Use replaces to retry or replace a failed or stopped step. With role (search, grep or audit) the step goes to one of the job’s helpers, in their own slots and allowance. A coding agent that is low on its usage limit is refused with quota_low and the agents that still have room: choose another agent, or call again with ifQuotaLow \"ask_owner\" when no other agent can do the step, and the person decides.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "enum": ["search", "grep", "audit"]
+          },
+          "instruction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "replaces": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "needsApproval": {
+            "type": "boolean"
+          },
+          "ifQuotaLow": {
+            "type": "string",
+            "const": "ask_owner"
+          }
+        },
+        "required": ["capability", "commandId", "agent", "instruction"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.cancel",
+      "description": "Stop a step. If it has already started, Score stops it and starts nothing new in the run until it has ended or the person decides otherwise.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "stepId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["capability", "commandId", "stepId"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.ask",
+      "description": "Ask the person a question. Their answer arrives as data in your next turn; it never grants permission.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["capability", "commandId", "question"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.requestApproval",
+      "description": "Under the lead-asks policy: ask the person to approve a queued step before it starts.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "stepId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["capability", "commandId", "stepId"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.note",
+      "description": "Post a progress line into the run room.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["capability", "commandId", "text"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.finish",
+      "description": "Finish the run: stops new work, retires queued steps and waits for started ones to end.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["success", "partial", "failed"]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["capability", "commandId", "outcome", "summary"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.vote",
+      "description": "Ask the helpers the same multiple-choice question (k answers, 3-7). A clear majority (70% or more) comes back as sharp; a split comes back to you (or goes to the person, if they chose that). The tally starts a new turn for you.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "options": {
+            "minItems": 2,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "k": {
+            "default": 5,
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 7
+          }
+        },
+        "required": ["capability", "commandId", "question", "options"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.check",
+      "description": "Run the check the person set for this job (a command such as the tests) in its workspace. It takes no command: only the person sets it. Its result starts a new turn for you. A successful finish needs it to pass after the last step ended.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": ["capability", "commandId"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "orch.receipt",
+      "description": "Look up the stored receipt of an earlier command of this turn by its commandId (use after a reply was lost).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^orc_[A-Za-z0-9_-]{43}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": ["capability", "commandId"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "knowledge.search",
+      "description": "Search the shared Knowledge in Score: Markdown notes and the text of uploaded documents (PDF, DOCX, CSV, JSON, HTML). Hits say whether they are a note or a document.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": ["query"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "knowledge.read",
+      "description": "Read one note from Score’s Knowledge by path. Returns its etag, needed to update it. Embedded images appear as numbered placeholders like [image 2: alt, 69 B] (the note’s 2nd image). For an uploaded document (e.g. .pdf, .docx, .csv) it returns the extracted text, read-only, with a notice when the text is missing or was cut.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": ["path"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "knowledge.write",
+      "description": "Create or replace a note in Score’s Knowledge. Pass expectedEtag from knowledge.read to replace a note, or null to create a new one. Copy each [image 2: alt, 69 B] placeholder exactly as you read it, number included, to keep that image; delete one to remove its image; you can’t add images. The reply’s history field says whether the save reached history: committed or unchanged, not_versioned (the folder is Git-ignored: no earlier version), failed or git_unavailable (saved, history not updated).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 262144
+          },
+          "expectedEtag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["path", "body"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}
