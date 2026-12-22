@@ -29,6 +29,45 @@ export interface McpAgentState {
 export const hashMcpToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex')
 
+const NO_ACCESS: McpAgentState = {
+  enabled: false,
+  writesEnabled: false,
+  hasToken: false,
+  tokenCreatedAt: null,
+}
+
+/**
+ * The agent's switches as they are now, for a caller that has a transaction of its own. They are about the agent, not about
+ * the way in: Score's own agents (RT.R3-10) go by the same two.
+ */
+export function mcpAccessState(sqlite: DatabaseSync, agentId: string): McpAgentState {
+  const row = sqlite.prepare('SELECT * FROM mcp_access WHERE agent_id = ?').get(agentId)
+  if (row === undefined) return NO_ACCESS
+  const parsed = RowSchema.parse(row)
+  // A removed, half-deleted or replaced agent has no access, whatever the row says.
+  if (!isCurrent(sqlite, parsed.agent_id, parsed.incarnation_id)) return NO_ACCESS
+  return {
+    enabled: parsed.enabled === 1,
+    writesEnabled: parsed.writes_enabled === 1,
+    hasToken: parsed.token_hash !== null,
+    tokenCreatedAt: parsed.token_created_at,
+  }
+}
+
+/** True while the agent exists in the incarnation the row was made for and is ready. */
+function isCurrent(sqlite: DatabaseSync, agentId: string, stored: string | null): boolean {
+  // First: renaming such an agent left it a lifecycle row that still says ready.
+  if (isRemovedProfile(sqlite, agentId)) return false
+  const life = lifecycleOf(sqlite, agentId)
+  if (!life) {
+    // Coding agents have no lifecycle row: a removed one has no access.
+    if ((getCodingAgent(sqlite, agentId, true)?.removedAt ?? null) !== null) return false
+    return stored === null
+  }
+  if (life.state !== 'ready') return false
+  return stored === null || stored === life.incarnation_id
+}
+
 // Per-agent switches, tokens and the post budget behind the MCP server (contract §13). Identity is the token's row:
 // nothing a client sends can name another agent.
 export class McpAccessStore {
@@ -38,38 +77,7 @@ export class McpAccessStore {
   ) {}
 
   get(agentId: string): McpAgentState {
-    const row = this.db.read((sqlite) =>
-      sqlite.prepare('SELECT * FROM mcp_access WHERE agent_id = ?').get(agentId),
-    )
-    if (row === undefined)
-      return { enabled: false, writesEnabled: false, hasToken: false, tokenCreatedAt: null }
-    const parsed = RowSchema.parse(row)
-    // A removed, half-deleted or replaced agent has no access, whatever the row says.
-    if (!this.current(parsed.agent_id, parsed.incarnation_id))
-      return { enabled: false, writesEnabled: false, hasToken: false, tokenCreatedAt: null }
-    return {
-      enabled: parsed.enabled === 1,
-      writesEnabled: parsed.writes_enabled === 1,
-      hasToken: parsed.token_hash !== null,
-      tokenCreatedAt: parsed.token_created_at,
-    }
-  }
-
-  /** True while the agent exists in the incarnation the row was made for and is ready. */
-  private current(agentId: string, stored: string | null): boolean {
-    // First: renaming such an agent left it a lifecycle row that still says ready.
-    if (this.db.read((sqlite) => isRemovedProfile(sqlite, agentId))) return false
-    const life = this.db.read((sqlite) => lifecycleOf(sqlite, agentId))
-    if (!life) {
-      // Coding agents have no lifecycle row: a removed one has no access.
-      const removed = this.db.read(
-        (sqlite) => (getCodingAgent(sqlite, agentId, true)?.removedAt ?? null) !== null,
-      )
-      if (removed) return false
-      return stored === null
-    }
-    if (life.state !== 'ready') return false
-    return stored === null || stored === life.incarnation_id
+    return this.db.read((sqlite) => mcpAccessState(sqlite, agentId))
   }
 
   /** Makes the agent's row (dropping one left by another incarnation) and returns nothing; call inside a transaction. */
@@ -166,7 +174,7 @@ export class McpAccessStore {
     )
     if (row === undefined) return undefined
     const parsed = RowSchema.parse(row)
-    return this.current(parsed.agent_id, parsed.incarnation_id)
+    return this.db.read((sqlite) => isCurrent(sqlite, parsed.agent_id, parsed.incarnation_id))
       ? { agentId: parsed.agent_id }
       : undefined
   }

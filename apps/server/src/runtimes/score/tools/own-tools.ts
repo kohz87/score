@@ -1,0 +1,181 @@
+import type { JSONSchema7 } from 'json-schema'
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import { HttpError } from '../../../errors.ts'
+import { mcpAccessState } from '../../../mcp/access.ts'
+import { ownTools } from '../../../mcp/handlers/index.ts'
+import { KNOWLEDGE_TOOLS } from '../../../mcp/handlers/knowledge.ts'
+import { assertSwitches, refusalText } from '../../../mcp/handlers/rights.ts'
+import { ROOM_TOOLS } from '../../../mcp/handlers/rooms.ts'
+import type { Caller, HandlerDeps, OwnTool } from '../../../mcp/handlers/types.ts'
+import type { OwnTool as OwnToolSpec } from '../tool-specs.ts'
+import { take, type Allowed } from './allowed.ts'
+import { ASK_PERSON, TURN_STOPPED, type AskPerson } from './ask-person.ts'
+import type { GateFacts } from './gate-rules.ts'
+import type { ToolResult, ToolRunner } from './types.ts'
+
+// Score's own tools for Score's own agents (RT-runtime.md 7.5): the handlers of the MCP server, called inside the server. Who
+// calls, and for which chat and job, is read from the run's row, so no argument can name another agent.
+
+/** The turn a call belongs to. All of it is the engine's. */
+export interface OwnCaller {
+  agentId: string
+  runId: string
+  jobId: string
+  roomId: string
+  turnId: string
+}
+
+/** Tasks still write to Hermes (until RT.R5), and `orch.*` is for a lead's turn (RT.R3-11). */
+const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
+  [...ROOM_TOOLS, ...KNOWLEDGE_TOOLS].map((tool) => [tool.name, tool]),
+)
+
+/** Where the words for an MCP client would be wrong here. */
+const DESCRIPTIONS: Partial<Record<string, string>> = {
+  'rooms.post':
+    'Post a message into another Score room you are in. It appears as written by you. It does not wake other agents, and @mentions in it are not routed. Your reply already goes to the chat you are answering in, so don’t post there.',
+}
+
+/** Whose words an answer holds. The model gets them under `content`, apart from this. */
+const AUTHORS: Partial<Record<string, string>> = {
+  'rooms.list': 'The people and agents of these rooms; `from` names who wrote a message.',
+  'knowledge.search': 'Whoever wrote these notes and documents.',
+  'knowledge.read': 'Whoever wrote this note or document.',
+}
+
+const NOT_AVAILABLE = "This tool isn't available to you."
+const FAILED = 'The tool failed.'
+const SAME_CHAT = 'Your reply already goes to this chat.'
+
+/**
+ * The agent's right to one of Score's own tools, for the gate's facts; null when a Score agent has no such tool. Asking the
+ * person needs no switch: it changes nothing.
+ */
+export function ownRight(sqlite: DatabaseSync, agentId: string, name: string): GateFacts['own'] {
+  if (name === ASK_PERSON.name) return 'allowed'
+  const tool = OFFERED.get(name)
+  if (!tool) return null
+  const { enabled, writesEnabled } = mcpAccessState(sqlite, agentId)
+  return enabled && (writesEnabled || !tool.writes) ? 'allowed' : 'not_allowed'
+}
+
+/** The tools this agent has a right to now, for `ToolFacts.own`. */
+export function ownToolSpecs(
+  sqlite: DatabaseSync,
+  { agentId }: Pick<OwnCaller, 'agentId'>,
+): OwnToolSpec[] {
+  return [...OFFERED.values(), ASK_PERSON]
+    .filter(({ name }) => ownRight(sqlite, agentId, name) === 'allowed')
+    .map(({ name, description, input }) => ({
+      name,
+      description: DESCRIPTIONS[name] ?? description,
+      parameters: parametersOf(input),
+    }))
+}
+
+function parametersOf(input: z.ZodRawShape): JSONSchema7 {
+  const made = z.toJSONSchema(z.strictObject(input), { target: 'draft-7', io: 'input' })
+  delete made.$schema
+  return made as JSONSchema7
+}
+
+const CallerRow = z.object({ jobId: z.string(), roomId: z.string(), turnId: z.string() })
+
+/** Null: the run is over, or isn't a turn of this agent. */
+export function ownCaller(
+  sqlite: DatabaseSync,
+  { runId, agentId }: Pick<Allowed, 'runId' | 'agentId'>,
+): OwnCaller | null {
+  const row = sqlite
+    .prepare(
+      `SELECT s.job_id AS jobId, s.room_id AS roomId, r.score_turn_id AS turnId
+       FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
+       WHERE r.id = ? AND r.profile = ? AND r.runtime = 'score' AND r.score_turn_id IS NOT NULL
+         AND r.status IN ('queued', 'running', 'waiting_for_approval')`,
+    )
+    .get(runId, agentId)
+  return row === undefined ? null : { agentId, runId, ...CallerRow.parse(row) }
+}
+
+/** The handler's own schema, and nothing beside it. The text names the field and the rule, never a value. */
+function checkedArguments(
+  input: z.ZodRawShape,
+  args: Record<string, unknown>,
+): { ok: true; args: Record<string, unknown> } | { ok: false; text: string } {
+  const checked = z.strictObject(input).safeParse(args)
+  if (checked.success) return { ok: true, args: checked.data }
+  const issue = checked.error.issues[0]!
+  // The model made the name of an unknown field up, so it isn't repeated.
+  if (issue.code === 'unrecognized_keys')
+    return { ok: false, text: 'The arguments hold a field that this tool does not have.' }
+  return { ok: false, text: `\`${issue.path.join('.')}\`: ${issue.message}.` }
+}
+
+export interface OwnToolParts {
+  handlers: HandlerDeps
+  askPerson: Pick<AskPerson, 'ask'>
+  /** `toolText` with the keys to remove. */
+  toolText(this: void, bytes: Buffer): string
+  onError(this: void, error: unknown): void
+}
+
+export function createOwnTools({
+  handlers,
+  askPerson,
+  toolText,
+  onError,
+}: OwnToolParts): ToolRunner {
+  const { db } = handlers
+  const answer = (state: ToolResult['state'], text: string): ToolResult => ({
+    state,
+    text: toolText(Buffer.from(text)),
+  })
+  return {
+    async run(allowed, signal) {
+      const call = take(allowed)
+      if (call.tool !== 'own') throw new Error("This runner is for Score's own tools only")
+      const { agentId, runId, requestId } = allowed
+      const assertOpen = (sqlite: DatabaseSync) => {
+        if (signal.aborted || !ownCaller(sqlite, allowed))
+          throw new HttpError(409, 'stopped', TURN_STOPPED)
+      }
+      const from = db.read((sqlite) => ownCaller(sqlite, allowed))
+      if (signal.aborted || !from) return answer('error', TURN_STOPPED)
+
+      if (call.name === ASK_PERSON.name) {
+        const checked = checkedArguments(ASK_PERSON.input, call.args)
+        if (!checked.ok) return answer('error', checked.text)
+        const args = z.object(ASK_PERSON.input).parse(checked.args)
+        try {
+          const said = await askPerson.ask({ agentId, runId, requestId, assertOpen }, args, signal)
+          return answer(said.state, said.text)
+        } catch (error) {
+          if (error instanceof HttpError) return answer('error', refusalText(error))
+          throw error
+        }
+      }
+
+      // Also only what these parts can serve: without a knowledge base there are no knowledge tools.
+      const tool = ownTools(handlers).find(({ name }) => name === call.name && OFFERED.has(name))
+      if (!tool) return answer('error', NOT_AVAILABLE)
+      const checked = checkedArguments(tool.input, call.args)
+      if (!checked.ok) return answer('error', checked.text)
+      if (tool.name === 'rooms.post' && checked.args['roomId'] === from.roomId)
+        return answer('error', SAME_CHAT)
+      const caller: Caller = { agentId, via: 'engine', assertOpen }
+      try {
+        // The person may have turned a switch since the gate looked; a write looks once more in its own transaction.
+        assertSwitches(handlers.access.get(agentId), tool.writes)
+        const result = await tool.run(caller, checked.args, handlers)
+        const author = AUTHORS[tool.name]
+        return answer('ok', JSON.stringify(author ? { author, content: result } : result))
+      } catch (error) {
+        if (error instanceof HttpError) return answer('error', refusalText(error))
+        onError(error)
+        // A write may have happened before what went wrong after it.
+        return answer(tool.writes ? 'unknown' : 'error', FAILED)
+      }
+    },
+  }
+}

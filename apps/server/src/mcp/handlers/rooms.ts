@@ -1,7 +1,7 @@
 import type { Message } from '@score/contract'
 import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import type { ScoreDb } from '../../db/index.ts'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { rewindingRooms } from '../../domain/room-rewinding.ts'
@@ -9,20 +9,26 @@ import { readAllRooms, readRoom, roomRow, storeMessage } from '../../domain/room
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import { checkText, MAX_LIST } from './limits.ts'
+import { assertMayWrite } from './rights.ts'
 import type { OwnTool } from './types.ts'
 
 const POST_BYTES = 8 * 1024
 
-const memberRoom = (
-  sqlite: Parameters<Parameters<ScoreDb['read']>[0]>[0],
-  roomId: string,
-  agentId: string,
-) => {
+const memberRoom = (sqlite: DatabaseSync, roomId: string, agentId: string) => {
   const room = readRoom(sqlite, roomId, roomRow(sqlite, roomId).updated_at)
   // Unknown rooms and rooms the agent is not in look the same.
   if (!room.members.includes(agentId))
     throw new HttpError(404, 'not_found', 'Couldn’t find that room.')
   return room
+}
+
+/** Membership first: what a room of others is busy with is not this agent's to know. */
+function assertCanPost(sqlite: DatabaseSync, roomId: string, agentId: string): void {
+  const room = memberRoom(sqlite, roomId, agentId)
+  assertRoomFree(sqlite, roomId, 'mcp.rooms.post')
+  // `rooms.list` doesn't show it either.
+  if (room.archived === true) throw new HttpError(409, 'conflict', 'This room is archived.')
+  assertAgentAdmits(sqlite, agentId)
 }
 
 const list: OwnTool = {
@@ -72,13 +78,10 @@ const post: OwnTool<{ roomId: string; text: string }> = {
     roomId: z.string().min(1).max(200),
     text: z.string().min(1).max(POST_BYTES),
   },
-  async run({ agentId }, { roomId, text: body }, { db, access, ingest }) {
+  async run(caller, { roomId, text: body }, { db, access, ingest }) {
+    const { agentId } = caller
     checkText(body, POST_BYTES)
-    db.read((sqlite) => {
-      assertRoomFree(sqlite, roomId, 'mcp.rooms.post')
-      memberRoom(sqlite, roomId, agentId)
-      assertAgentAdmits(sqlite, agentId)
-    })
+    db.read((sqlite) => assertCanPost(sqlite, roomId, agentId))
     if (rewindingRooms.has(roomId))
       throw new HttpError(409, 'conflict', 'This room is being rewound. Try again in a moment.')
     const release = access.reservePost(agentId, 'rooms.post')
@@ -88,11 +91,10 @@ const post: OwnTool<{ roomId: string; text: string }> = {
         source: 'mcp',
         identity: randomUUID(),
         apply({ sqlite, now }) {
-          // Checked again in the writing transaction: membership, a rewind or the agent's lifecycle may have
-          // changed while this waited in the queue.
-          assertRoomFree(sqlite, roomId, 'mcp.rooms.post')
-          memberRoom(sqlite, roomId, agentId)
-          assertAgentAdmits(sqlite, agentId)
+          // Checked again in the writing transaction: the switches, membership, a rewind or the agent's lifecycle may
+          // have changed while this waited in the queue.
+          assertMayWrite(sqlite, caller)
+          assertCanPost(sqlite, roomId, agentId)
           if (rewindingRooms.has(roomId))
             throw new HttpError(
               409,
@@ -104,7 +106,10 @@ const post: OwnTool<{ roomId: string; text: string }> = {
             roomId,
             author: { kind: 'agent', agentId },
             to: [],
-            parts: [{ kind: 'text', text: redact(body), via: 'mcp' }],
+            // The contract has no word for a post of one of Score's own agents, so that one carries no tag.
+            parts: [
+              { kind: 'text', text: redact(body), ...(caller.via === 'mcp' ? { via: 'mcp' } : {}) },
+            ],
             createdAt: now,
             streaming: false,
             refs: [],

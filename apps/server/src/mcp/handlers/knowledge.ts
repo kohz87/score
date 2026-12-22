@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { assertMayWrite } from './rights.ts'
 import type { OwnTool } from './types.ts'
 
 // Offered only with a knowledge base (handlers/index.ts), so `knowledge` is there when one of these runs.
@@ -35,8 +36,10 @@ const write: OwnTool<{ path: string; body: string; expectedEtag?: string | null 
     body: z.string().max(256 * 1024),
     expectedEtag: z.string().min(1).max(200).nullable().optional(),
   },
-  run: ({ agentId }, { path, body, expectedEtag }, { knowledge }) =>
-    knowledge!.write(agentId, path, body, expectedEtag ?? null),
+  run: (caller, { path, body, expectedEtag }, { db, knowledge }) =>
+    knowledge!.write(caller.agentId, path, body, expectedEtag ?? null, () =>
+      db.read((sqlite) => assertMayWrite(sqlite, caller)),
+    ),
 }
 
 export const KNOWLEDGE_TOOLS: readonly OwnTool[] = [search, read, write]

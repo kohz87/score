@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Orchestrator } from '../../domain/orchestration/executor.ts'
@@ -17,11 +18,11 @@ export interface HandlerDeps {
   clock?: () => number
 }
 
-/** Who calls: fixed by the way in (the token's agent), never by an argument. */
-export interface Caller {
-  agentId: string
-  via: 'mcp'
-}
+/** Who calls: fixed by the way in (the token's agent, or the run of a Score agent), never by an argument. */
+export type Caller =
+  | { agentId: string; via: 'mcp' }
+  /** `assertOpen` throws once the turn that calls is stopped or over. */
+  | { agentId: string; via: 'engine'; assertOpen(sqlite: DatabaseSync): void }
 
 /** One of Score's own tools. The way in checks the switches and the limits on requests before it calls `run`. */
 export interface OwnTool<A = unknown> {

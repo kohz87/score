@@ -286,8 +286,18 @@ export function finishAnswer(
   return patch(sqlite, id, { delivery: 'failed', answer: null }, at)
 }
 
-/** At start: a delivery Score was making when it stopped is unknown, so the person may answer again. */
+/**
+ * At start: a delivery Score was making when it stopped is unknown, so the person may answer again. Not when the run ended
+ * meanwhile: closing its questions left this one to its delivery, and nobody would ever read the answer.
+ */
 export function resetInterruptedAnswers(sqlite: DatabaseSync, at: string): void {
+  sqlite
+    .prepare(
+      `UPDATE agent_questions SET status = 'withdrawn', delivery = 'failed', answer = NULL, answered_at = ?, updated_at = ?
+       WHERE status = 'pending' AND delivery = 'delivering'
+         AND run_id IN (SELECT id FROM runs WHERE status IN ('completed', 'failed', 'cancelled', 'interrupted'))`,
+    )
+    .run(at, at)
   sqlite
     .prepare(
       "UPDATE agent_questions SET delivery = 'failed', answer = NULL, updated_at = ? WHERE delivery = 'delivering'",

@@ -204,7 +204,14 @@ export class KnowledgeAgentApi {
     }
   }
 
-  async write(agentId: string, path: string, body: string, expectedEtag: string | null) {
+  /** `assertStill` throws when the caller lost the right to write; it is asked again right before the note changes. */
+  async write(
+    agentId: string,
+    path: string,
+    body: string,
+    expectedEtag: string | null,
+    assertStill?: () => void,
+  ) {
     this.gate(agentId)
     this.checkSize(body)
     this.refuseImages(body)
@@ -214,7 +221,11 @@ export class KnowledgeAgentApi {
       const current =
         expectedEtag === null ? null : await this.vault.readNote(path).catch(() => null)
       const text = current ? restoreImages(redact(body), current.body) : redact(body)
-      return await this.vault.writeNote(path, { body: text, etag: expectedEtag }, { agentId })
+      const request = { body: text, etag: expectedEtag }
+      return await this.vault.writeNote(path, request, { agentId }, false, () => {
+        this.gate(agentId)
+        assertStill?.()
+      })
     } catch (error) {
       release()
       throw await this.conflict(error, path)
