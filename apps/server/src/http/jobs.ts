@@ -44,7 +44,7 @@ import {
   reopenJob,
   restoreJob,
 } from '../domain/exchanges/job-life.ts'
-import { setJobTurnLimit } from '../domain/exchanges/job-limits.ts'
+import { acceptUnknownCost, setJobTurnLimit } from '../domain/exchanges/job-limits.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { freeRoomName, insertRoom, readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
 import { listPins, pinMessage, shareMessage, unpinMessage } from '../domain/exchanges/sharing.ts'
@@ -140,6 +140,13 @@ export function registerJobRoutes(
       return { drafts: [...renamed, ...set.drafts], running: set.running }
     })
     return JobSchema.parse(db.read((sqlite) => jobFromRow(sqlite, jobRow(sqlite, jobId)!)))
+  })
+  // A Score agent's turn stopped at a cost nobody knows, under a spending limit: the person goes on anyway.
+  app.post('/api/jobs/:jobId/accept-unknown-cost', mutation, async (request) => {
+    const { jobId } = JobParams.parse(request.params)
+    return JobSchema.parse(
+      await jobChange(jobId, (sqlite, now) => acceptUnknownCost(sqlite, jobId, now)),
+    )
   })
   app.get('/api/jobs/:jobId/subagents', async (request) => {
     const { jobId } = JobParams.parse(request.params)

@@ -4,12 +4,15 @@ import { advance, next, type RetryState } from './retry.ts'
 import {
   LIMITS,
   ModelError,
+  STEP_GAP,
   TurnError,
   type Clock,
+  type Entry,
   type History,
   type ModelEvent,
   type ModelProvider,
   type ModelRequest,
+  type OpaqueState,
   type RunTurn,
   type TurnEnd,
   type TurnErrorCode,
@@ -17,38 +20,72 @@ import {
 } from './types.ts'
 
 type Finish = Extract<ModelEvent, { kind: 'finish' }>
+/** What the person can read of the turn's earlier steps. */
+interface Shown {
+  bytes: number
+  any: boolean
+}
 /** How one call went. What the store throws is not in here: that rejects the turn. */
 type Reply =
-  | { kind: 'finish'; finish: Finish; text: string }
+  | { kind: 'finish'; finish: Finish; text: string; shown: Shown }
   | { kind: 'too_long' }
   /** `begun`: at least one event came, so the call may have cost something. */
   | { kind: 'error'; error: unknown; begun: boolean; textShown: boolean }
 
 /**
- * One text-only turn (RT-runtime.md 3). It has no effect of its own: every call, row, piece of text and wait goes through
- * `deps`. It rejects only for an error that isn't the model's: one thrown by the store, or by a broken `deps`.
+ * One turn (RT-runtime.md 3): model, tools, results, model, until the agent is done. It has no effect of its own: every
+ * call, row, piece of text, tool and wait goes through `deps`. It rejects only for an error that isn't the model's: one
+ * thrown by the store, or by a broken `deps`.
  */
 export const runTurn: RunTurn = async (spec, deps) => {
-  const ended = new AbortController()
-  const late = new AbortController()
-  deps.clock.sleep(LIMITS.turnMs, ended.signal).then(
-    () => late.abort(),
-    () => {},
-  )
+  const time = new WorkingTime(deps.clock)
   try {
-    return await callUntilDone(spec, deps, late.signal)
+    return await callUntilDone(spec, deps, time)
   } finally {
-    ended.abort()
+    time.stop()
+  }
+}
+
+/** The 30 minutes of a turn. They stand still while a person is asked, and only then. */
+class WorkingTime {
+  private readonly late = new AbortController()
+  readonly signal = this.late.signal
+  private readonly clock: Clock
+  private used = 0
+  private since: number | null = null
+  private timer = new AbortController()
+  constructor(clock: Clock) {
+    this.clock = clock
+    this.go()
+  }
+  go(): void {
+    if (this.since !== null) return
+    this.since = this.clock.now()
+    this.timer = new AbortController()
+    this.clock.sleep(LIMITS.turnMs - this.used, this.timer.signal).then(
+      () => this.late.abort(),
+      () => {},
+    )
+  }
+  stop(): void {
+    this.used = this.spent()
+    this.since = null
+    this.timer.abort()
+  }
+  over(): boolean {
+    return this.signal.aborted || this.spent() >= LIMITS.turnMs
+  }
+  private spent(): number {
+    return this.used + (this.since === null ? 0 : this.clock.now() - this.since)
   }
 }
 
 async function callUntilDone(
   spec: Parameters<RunTurn>[0],
-  { provider: providerFor, store, clock }: Parameters<RunTurn>[1],
-  late: AbortSignal,
+  { provider: providerFor, store, clock, tools }: Parameters<RunTurn>[1],
+  time: WorkingTime,
 ): Promise<TurnEnd> {
-  const began = clock.now()
-  const halt = AbortSignal.any([spec.signal, late])
+  const halt = AbortSignal.any([spec.signal, time.signal])
   const system = buildSystem(spec)
   let leftOutTurns = 0
   let history: History | null = null
@@ -61,11 +98,18 @@ async function callUntilDone(
   }
   /** The target that answered `context_full`. */
   let smallerAt: number | null = null
+  /** How many entries the turn had then. */
+  let smallerWith = 0
+  /** What this turn did so far, as it is stored. */
+  const steps: Entry[] = []
+  let replay: OpaqueState | null = null
+  let calls = 0
+  let shown = { bytes: 0, any: false }
 
   const failed = (code: TurnErrorCode): TurnEnd => ({ status: 'failed', code, leftOutTurns })
   const halted = (): TurnEnd | null => {
     if (spec.signal.aborted) return { status: 'cancelled', code: null, leftOutTurns }
-    if (late.aborted || clock.now() - began >= LIMITS.turnMs) return failed('turn_timeout')
+    if (time.over()) return failed('turn_timeout')
     return null
   }
 
@@ -85,12 +129,14 @@ async function callUntilDone(
       system,
       history: history.entries,
       input: spec.input,
+      steps,
       windowTokens: target.windowTokens,
       maxOutputTokens,
     }
     let fitted = fitHistory({ ...request, drop: smallerAt === null ? 'none' : 'half' })
-    // A fallback with a small window may have no turn left to halve. It hasn't refused anything yet.
-    if (fitted.tooBig && smallerAt !== at) fitted = fitHistory({ ...request, drop: 'none' })
+    // A fallback with a small window may have no turn left to halve, and so may a later step. Neither was refused yet.
+    if (fitted.tooBig && (smallerAt !== at || smallerWith !== steps.length))
+      fitted = fitHistory({ ...request, drop: 'none' })
     if (fitted.tooBig) return failed('context_full')
 
     let provider: ModelProvider
@@ -101,6 +147,7 @@ async function callUntilDone(
       throw error
     }
 
+    const offered = tools?.offer() ?? null
     // Stop may have come while the store answered: then no row and no call.
     const stopped = halted()
     if (stopped) return stopped
@@ -111,22 +158,46 @@ async function callUntilDone(
       await store.endCall(n, { outcome: 'rejected', code: null })
       return unsent
     }
+    calls += 1
     leftOutTurns = history.olderTurns + fitted.leftOutTurns
-    const reply = await readReply(provider, { store, clock }, halt, {
+    const reply = await readReply(provider, { store, clock }, halt, shown, {
       model: target.model,
       system,
       messages: fitted.messages,
-      tools: [],
+      tools: offered?.specs ?? [],
       maxOutputTokens,
       effort: spec.effort,
-      replay: null,
+      replay,
     })
 
     if (reply.kind === 'finish') {
-      // Always, also after Stop: the reply is complete and was paid for.
-      await store.commitStep(n, { text: reply.text, usage: reply.finish.usage })
-      const code = problemOf(reply.finish, reply.text)
-      return code ? failed(code) : { status: 'completed', code: null, leftOutTurns }
+      const { finish, text } = reply
+      const asked = offered && finish.reason === 'tool_calls' ? finish.calls : []
+      // Always, also after Stop: the reply is complete and was paid for. With its calls, before anybody is asked about one:
+      // after a restart it is known what was wanted.
+      const { usage } = finish
+      await store.commitStep(n, { text, usage, ...(asked.length > 0 ? { calls: asked } : {}) })
+      if (!offered || asked.length === 0) {
+        const code = problemOf(finish, reply.shown.any)
+        return code ? failed(code) : { status: 'completed', code: null, leftOutTurns }
+      }
+      const over = halted()
+      if (over) return over
+      // The last call may still answer. What it asks for has nobody left to read the result.
+      if (calls >= LIMITS.turnCalls) return failed('step_limit')
+      const { end, entries } = await offered.run({
+        ...{ n, text, calls: asked, signal: halt },
+        waiting: (on) => (on ? time.stop() : time.go()),
+      })
+      if (end === 'not_allowed') return failed('not_allowed')
+      // Stopped without a signal: somebody else ended the run.
+      if (end === 'stopped') return halted() ?? { status: 'cancelled', code: null, leftOutTurns }
+      steps.push(...entries)
+      replay = finish.state
+      shown = reply.shown
+      // A new step has its own tries. The model stays, and so does what was left out to make the request fit.
+      state = { ...state, tries: 1, textShown: false, answered: false }
+      continue
     }
     if (reply.kind === 'too_long') {
       await store.endCall(n, { outcome: 'failed', code: null })
@@ -150,7 +221,11 @@ async function callUntilDone(
     const answered = begun || modelError?.answered === true
     const step = next({ ...state, textShown, answered }, code, modelError?.retryAfterMs ?? null)
     if (step.do === 'end') return halted() ?? failed(code)
-    if (step.do === 'smaller') smallerAt = at
+    if (calls >= LIMITS.turnCalls) return halted() ?? failed('step_limit')
+    if (step.do === 'smaller') {
+      smallerAt = at
+      smallerWith = steps.length
+    }
     if (step.do === 'again') {
       try {
         await clock.sleep(step.afterMs, halt)
@@ -170,6 +245,7 @@ async function readReply(
   provider: ModelProvider,
   { store, clock }: { store: TurnStore; clock: Clock },
   halt: AbortSignal,
+  shown: Shown,
   request: Omit<ModelRequest, 'signal'>,
 ): Promise<Reply> {
   const call = new AbortController()
@@ -177,7 +253,7 @@ async function readReply(
   let events: AsyncIterator<ModelEvent> | null = null
   let begun = false
   let text = ''
-  let bytes = 0
+  let { bytes } = shown
   let cutCharacter = false
   try {
     for (;;) {
@@ -193,7 +269,10 @@ async function readReply(
       }
       const event = result.value
       begun = true
-      if (event.kind === 'finish') return { kind: 'finish', finish: event, text }
+      if (event.kind === 'finish') {
+        const any = shown.any || text.trim() !== ''
+        return { kind: 'finish', finish: event, text, shown: { bytes, any } }
+      }
       if (event.text === '') continue
       if (event.kind === 'thinking') {
         await store.think(event.text)
@@ -204,8 +283,10 @@ async function readReply(
       if (cutCharacter && /^[\uDC00-\uDFFF]/.test(event.text)) bytes -= 2
       cutCharacter = /[\uD800-\uDBFF]$/.test(event.text.slice(-1))
       if (bytes > LIMITS.replyBytes) return { kind: 'too_long' }
+      // The words of two steps are two paragraphs of one reply.
+      const apart = text === '' && shown.any ? STEP_GAP : ''
       text += event.text
-      await store.show(event.text)
+      await store.show(apart + event.text)
     }
   } finally {
     // Not waited for: a provider that hangs here must not hold the turn.
@@ -219,12 +300,12 @@ async function readReply(
 }
 
 /** Why a reply that ended well still isn't an answer. */
-function problemOf(finish: Finish, text: string): TurnErrorCode | null {
+function problemOf(finish: Finish, said: boolean): TurnErrorCode | null {
   if (finish.calls.length > 0) return 'protocol'
   switch (finish.reason) {
     case 'stop':
-      // Only blank space looks like an empty reply too.
-      return text.trim() === '' ? 'incomplete' : null
+      // Only blank space looks like an empty reply too. After tools a model may have said everything before them.
+      return said ? null : 'incomplete'
     case 'length':
       return 'output_limit'
     case 'refused':

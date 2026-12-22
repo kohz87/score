@@ -5,6 +5,7 @@ import type { ScoreDb } from '../../db/index.ts'
 import { expireApprovals } from '../../domain/approval-runs.ts'
 import { readApprovalRow } from '../../domain/approval-store.ts'
 import { insertScoreApproval, mutate } from '../../domain/approval-writes.ts'
+import { checkCommand } from '../../domain/engine/command-check/check.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import { approvalMessage } from '../../domain/message-runs.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
@@ -21,7 +22,7 @@ import {
 } from './gate-ledger.ts'
 import { setRun } from './run-row.ts'
 import { allow, type Allowed } from './tools/allowed.ts'
-import { callText, cardText, shownCompletely } from './tools/card.ts'
+import { cardText, shownCompletely } from './tools/card.ts'
 import { checkCall } from './tools/check-call.ts'
 import { callDigest, placeFields } from './tools/digest.ts'
 import type { GateDecision } from './tools/gate-rules.ts'
@@ -142,9 +143,10 @@ export function createGate(deps: GateDeps): Gate {
     over: () => boolean,
   ): Promise<(Card & { expiresAt: number }) | null> => {
     const { checked, place, agentId, runId, requestId } = wanted
-    const shown = shownCompletely(callText(checked), redact)
+    const check = checked.tool === 'shell' ? checkCommand(checked.command) : null
+    const shown = shownCompletely(checked, redact, check)
     if (!shown.ok) throw new Error('A call that is not shown whole never becomes a card')
-    const { title, description, grant } = cardText(checked, place, decision.reason)
+    const { title, description, grant } = cardText(checked, place, decision.reason, decision.keys)
     const approvalId = randomUUID()
     const expiresAt = clock.now() + APPROVAL_WAIT_MS
     let put = false

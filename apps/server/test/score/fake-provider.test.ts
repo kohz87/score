@@ -50,9 +50,11 @@ test('every code has a sentence of its own words, and it is a whole one', () => 
     no_key: 1,
     provider_removed: 1,
     interrupted: 1,
+    step_limit: 1,
+    not_allowed: 1,
   } satisfies Record<Exclude<TurnErrorCode, (typeof MODEL_ERROR_CODES)[number]>, 1>
   const codes = [...MODEL_ERROR_CODES, ...(Object.keys(others) as TurnErrorCode[])]
-  expect(codes).toHaveLength(20)
+  expect(codes).toHaveLength(22)
   for (const code of codes) expect(sentenceOf(code)).toMatch(/^[A-Z].*\.$/)
   expect(sentenceOf('turn_timeout')).toContain(`${LIMITS.turnMs / 60_000} minutes`)
 })
@@ -132,4 +134,57 @@ test('presets: each has its own id and a usable address, and is found only by it
     expect(presetOf(preset.kind, `${origin}:444`)).toBeNull()
   }
   expect(presetOf('openai-compatible', 'https://api.openai.com')).toBeNull()
+})
+
+test('fake mode with tools: a call when the tool is there, words when it is not, and words after the result', async () => {
+  const shell = { name: 'shell', description: '', parameters: {} }
+  const lead = ['orch_plan', 'orch_assign', 'orch_finish'].map((name) => ({ ...shell, name }))
+  const answer = async (request: ModelRequest) => {
+    const { events } = await play(new FakeProvider(undefined, { sleep }), request)
+    const end = events.at(-1)!
+    const text = events.map((event) => (event.kind === 'text' ? event.text : '')).join('')
+    return { text, calls: end.kind === 'finish' ? end.calls : [] }
+  }
+  for (const [word, command] of [
+    ['tool', 'ls'],
+    ['dangerous', 'rm -rf build'],
+  ]) {
+    const request = { ...ask(`[fake:slow] quoted, now [fake:${word}]`), tools: [shell] }
+    const { calls } = await answer(request)
+    expect(calls).toMatchObject([{ name: 'shell', args: { command } }])
+    expect(await answer({ ...request, tools: [] })).toMatchObject({
+      text: 'I have no tool for commands here.',
+      calls: [],
+    })
+    const result = {
+      kind: 'tool_result',
+      callId: calls[0]!.callId,
+      ok: true,
+      text: 'a.txt',
+    } as const
+    request.messages.push({ role: 'tool', parts: [result] })
+    expect(await answer(request)).toEqual({ text: 'The command ran: a.txt', calls: [] })
+  }
+  const begin = { ...ask('[fake:lead]\nAllowed agents: builder, reviewer.'), tools: lead }
+  expect((await answer(begin)).calls.map((call) => call.name)).toEqual(['orch_plan', 'orch_assign'])
+  const receipt = { kind: 'tool_result', callId: 'x', ok: true } as const
+  begin.messages.push({
+    role: 'tool',
+    parts: [
+      { ...receipt, text: '{}' },
+      { ...receipt, text: '{"result":{"stepId":"s1"}}' },
+    ],
+  })
+  expect((await answer(begin)).calls).toMatchObject([
+    { name: 'orch_assign', args: { agent: 'reviewer', after: ['s1'] } },
+  ])
+  const steps = (status: string) => ({
+    ...ask(`[fake:lead]\n- s1 [${status}] agent=builder`),
+    tools: lead,
+  })
+  expect(await answer(steps('queued'))).toMatchObject({ calls: [] })
+  expect((await answer(steps('done'))).calls).toMatchObject([
+    { name: 'orch_finish', args: { outcome: 'success' } },
+  ])
+  expect((await answer({ ...steps('done'), tools: [] })).calls).toEqual([])
 })

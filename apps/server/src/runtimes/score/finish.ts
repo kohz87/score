@@ -1,31 +1,45 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { closeRunApprovals } from '../../domain/approval-runs.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { completeRunMessage, MessageRunSchema } from '../../domain/message-runs.ts'
 import { flushHeld } from '../../domain/message-runs-stream.ts'
+import { closeRunQuestions } from '../../domain/questions.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
-import { redactBounded } from '../../redact.ts'
+import { redact, redactBounded } from '../../redact.ts'
 import { PICTURES_NOT_READ, picturesOf } from './pictures.ts'
 import { setRun, totalsOf } from './run-row.ts'
 import { sentenceOf } from './sentences.ts'
+import { endUnknown } from './tool-views.ts'
 import { addEntry, replyOf } from './transcript.ts'
-import type { TurnErrorCode } from './types.ts'
+import { STEP_GAP, type TurnErrorCode } from './types.ts'
 
 export interface RunEnd {
   status: 'completed' | 'failed' | 'cancelled' | 'interrupted'
   /** Null on a failure of Score itself, such as a write that didn't work. */
   code: TurnErrorCode | null
   leftOutTurns: number
+  /** Stopped, and a command of it isn't known to have ended. */
+  unconfirmed?: boolean
 }
 
 const OUTPUT_BYTES = 8192
 const STOPPED = 'This run was stopped.'
+const STOPPING = 'Stopped. Score is still making sure the last command has ended.'
 const OWN_FAULT = 'Something went wrong in Score, so I stopped here. Try again.'
 
 function reasonOf(end: RunEnd): string | null {
   if (end.status === 'completed') return null
-  if (end.status === 'cancelled') return STOPPED
+  if (end.status === 'cancelled') return end.unconfirmed ? STOPPING : STOPPED
   return end.code === null ? OWN_FAULT : sentenceOf(end.code)
+}
+
+/** What people read of a tool that was running when the run ended. */
+export const TOOL_CUT: Record<RunEnd['status'], string> = {
+  completed: 'Whether this finished is unknown',
+  failed: 'The turn ended; whether this finished is unknown',
+  cancelled: 'Stopped; whether this finished is unknown',
+  interrupted: 'Score restarted; whether this finished is unknown',
 }
 
 const leftOut = (turns: number): string | null =>
@@ -52,6 +66,24 @@ function shownText(
   return { text, drafts }
 }
 
+/** Whether the run's newest call was never committed: then the chat may show words that the transcript doesn't have. */
+const lastCallCut = (sqlite: DatabaseSync, runId: string): boolean => {
+  const last = sqlite
+    .prepare('SELECT outcome FROM model_calls WHERE run_id = ? ORDER BY n DESC LIMIT 1')
+    .get(runId)
+  return last !== undefined && last['outcome'] !== 'ok'
+}
+
+/** What the chat shows after the steps that are stored; nothing when it can't be told apart. */
+function afterReply(shown: string, stored: string): string {
+  if (stored.trim() === '') return shown
+  // The chat holds the same text with its own redaction.
+  const [text, before] = [redact(shown), redact(stored)]
+  if (!text.startsWith(before)) return ''
+  const rest = text.slice(before.length)
+  return rest.startsWith(STEP_GAP) ? rest.slice(STEP_GAP.length) : rest
+}
+
 /**
  * Ends an open run: its calls, tokens and cost, the transcript and the reply in the chat, in one write. A run that has ended
  * keeps everything. Stop, a failure, a shutdown and a restart all come here, so each leaves the same things behind.
@@ -72,22 +104,27 @@ export async function finishRun(
           `UPDATE model_calls SET outcome = ?, error_code = ?, ended_at = ? WHERE run_id = ? AND outcome = 'started'`,
         )
         .run(end.status === 'cancelled' ? 'cancelled' : 'failed', end.code, now, runId)
-      const drafts: DomainEventDraft[] = []
+      endUnknown(sqlite, runId, TOOL_CUT[end.status], now)
+      const drafts: DomainEventDraft[] = [
+        ...closeRunApprovals(sqlite, runId, now),
+        ...closeRunQuestions(sqlite, runId, now),
+      ]
       let reply = replyOf(sqlite, runId)
-      if (reply === null) {
-        // Nothing was committed: what the person has read is what the model said. It comes from the chat, also when the turn
-        // was only stopped, because the chat's redaction knows a key that was cut in the middle better than ours does.
+      if (reply === null || lastCallCut(sqlite, runId)) {
+        // Of a call that wasn't committed, what the person has read is what the model said. It comes from the chat, also when
+        // the turn was only stopped, because the chat's redaction knows a key that was cut in the middle better than ours does.
         const shown = shownText(sqlite, runId, now)
         drafts.push(...shown.drafts)
-        if (shown.text.trim()) {
-          reply = shown.text
+        const partial = afterReply(shown.text, reply ?? '')
+        if (partial.trim()) {
+          reply = (reply ?? '') + (reply?.trim() ? STEP_GAP : '') + partial
           const own = sqlite
             .prepare(
               `SELECT agent_id AS agentId, session_id AS sessionId, turn_id AS turnId FROM score_entries
                WHERE run_id = ? AND role = 'user'`,
             )
             .get(runId) as { agentId: string; sessionId: string; turnId: string } | undefined
-          if (own) addEntry(sqlite, { ...own, runId, role: 'assistant', text: shown.text }, now)
+          if (own) addEntry(sqlite, { ...own, runId, role: 'assistant', text: partial }, now)
         }
       }
       const reason = reasonOf(end)

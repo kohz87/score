@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { toolReply, type FakeToolWord } from './fake-tools.ts'
 import {
   LIMITS,
   ModelError,
@@ -56,7 +57,7 @@ export class FakeProvider implements ModelProvider {
   private readonly sleep: Clock['sleep']
 
   constructor(
-    scripts: FakeScripts = (request, n) => scriptFor(lastInput(request), n),
+    scripts: FakeScripts = (request, n) => replyTo(request, n),
     options: { sleep?: Clock['sleep'] } = {},
   ) {
     this.scripts = scripts
@@ -112,7 +113,7 @@ export function fakeModeProviders(): () => FakeProvider {
   const scripts: FakeScripts = (request) => {
     const input = lastInput(request)
     const n = (tries.get(input) ?? 0) + 1
-    const script = scriptFor(input, n)
+    const script = replyTo(request, n)
     if (script.some((step) => 'fail' in step)) tries.set(input, n)
     else tries.delete(input)
     return script
@@ -120,8 +121,26 @@ export function fakeModeProviders(): () => FakeProvider {
   return () => new FakeProvider(scripts)
 }
 
+/** What fake mode answers to a whole request. The last `[fake:…]` word counts here too, whichever kind it is. */
+function replyTo(request: ModelRequest, n: number): FakeStep[] {
+  const input = lastInput(request)
+  const word = [...input.matchAll(/\[fake:([a-z-]+)\]/g)].at(-1)?.[1]
+  if (word !== 'tool' && word !== 'dangerous' && word !== 'lead') return scriptFor(input, n)
+  const reply = toolReply(word satisfies FakeToolWord, input, request)
+  if ('say' in reply) return [say(reply.say), finish(USAGE)]
+  // Another id for each step, as vendors give them.
+  const calls = reply.call.map((call, i) => ({
+    ...call,
+    callId: `fake-${request.messages.length}-${i + 1}`,
+  }))
+  return [
+    say('I use a tool for that.'),
+    { event: { kind: 'finish', reason: 'tool_calls', calls, usage: USAGE, state: null } },
+  ]
+}
+
 /**
- * What fake mode answers. The last `[fake:…]` word counts, because the input also quotes earlier messages. `n` is the
+ * What fake mode answers without tools. The last `[fake:…]` word counts, because the input also quotes earlier messages. `n` is the
  * number of this try: a rate limit lets the second one through, a busy model none of its three.
  */
 export function scriptFor(input: string, n = 1): FakeStep[] {

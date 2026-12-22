@@ -44,8 +44,8 @@ export interface AgentEngine {
 /** Score's own runtime (RT.R2). Until it is built the registry stands an absent engine in for it. */
 export interface ScoreEngine extends AgentEngine {
   readonly engine: 'score'
-  /** Whether another turn can start now. */
-  hasPlace(): boolean
+  /** Whether another turn can start now; with an agent, one of that agent. */
+  hasPlace(agentId?: string): boolean
   workspaceOf(agentId: string): string | null
   recover(): Promise<void>
   close(): Promise<void>
@@ -186,7 +186,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
       return keeper(run?.runtime ?? runtimeOf(agentId))
     },
     offReason,
-    hasPlace: (agentId) => runtimeOf(agentId) !== 'score' || (score?.hasPlace() ?? true),
+    hasPlace: (agentId) => runtimeOf(agentId) !== 'score' || (score?.hasPlace(agentId) ?? true),
     async listAgents() {
       const own = (await hermes.listAgents()).map((agent) => ({
         ...agent,

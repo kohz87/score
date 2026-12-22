@@ -1,29 +1,13 @@
-import type { Entry, ModelPart, ModelRequest } from './types.ts'
+import type { Entry, ModelPart, ModelRequest, StoredResult } from './types.ts'
 
 // A vendor refuses a request in which a tool call has no result, or two. What is stored can be like that: a crash, a Stop
 // and `reset-history` all leave calls open. So it is put right here, for every request, and never in the stored rows.
 
 export type Message = ModelRequest['messages'][number]
 
-export interface StoredCall {
-  callId: string
-  name: string
-  args: unknown
-  /** Whether `score_tool_runs` has a row for it: the tool was started, however that ended. */
-  started: boolean
-}
-export interface StoredResult {
-  callId: string
-  ok: boolean
-  /** After `toolText`. */
-  text: string
-}
-/** An entry as the request builder takes it. `calls` counts for the assistant only, `results` for a tool only. */
-export interface ToolEntry extends Omit<Entry, 'role'> {
-  role: Entry['role'] | 'tool'
-  calls?: readonly StoredCall[]
-  results?: readonly StoredResult[]
-}
+/** An entry as the request builder takes it. */
+export type ToolEntry = Entry
+export type { StoredCall, StoredResult } from './types.ts'
 
 export const MAYBE_RAN = 'Score restarted; whether this finished is unknown'
 export const NEVER_RAN = 'This never ran'

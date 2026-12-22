@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto'
 import type { ScoreDb } from '../../db/index.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import type { Ingest } from '../../hub/ingest.ts'
-import { finishRun } from './finish.ts'
+import { finishRun, TOOL_CUT } from './finish.ts'
 import { totalsOf } from './run-row.ts'
+import { endUnknown } from './tool-views.ts'
 
 /**
- * After a restart no turn goes on (RT-runtime.md 3.5): it could pay twice. Open runs of this engine end, and a call without a
- * result becomes one of unknown cost, also of a run that something else ended (`reset-history`). A second time finds nothing.
+ * After a restart no turn goes on (RT-runtime.md 3.5): it could pay twice, or do a thing twice. Open runs of this engine end;
+ * a call without a result becomes one of unknown cost, and a tool that never said how it ended one that nobody knows about,
+ * also of a run that something else ended (`reset-history`). A second time finds nothing. The sandboxes come before this.
  */
 export async function recoverRuns(db: ScoreDb, ingest: Pick<Ingest, 'submit'>): Promise<void> {
   const open = db.read((sqlite) =>
@@ -20,6 +22,24 @@ export async function recoverRuns(db: ScoreDb, ingest: Pick<Ingest, 'submit'>): 
   ) as { id: string }[]
   for (const { id } of open)
     await finishRun(ingest, id, { status: 'interrupted', code: 'interrupted', leftOutTurns: 0 })
+  const cutTools = db.read((sqlite) =>
+    sqlite
+      .prepare(
+        `SELECT run_id FROM score_tool_runs WHERE state = 'started'
+         UNION SELECT t.run_id FROM tool_calls t JOIN runs r ON r.id = t.run_id
+               WHERE t.status = 'running' AND r.runtime = 'score' ORDER BY 1`,
+      )
+      .all(),
+  ) as { run_id: string }[]
+  for (const { run_id } of cutTools)
+    await ingest.submit({
+      source: 'score:runs',
+      identity: `score:${run_id}:tools:${randomUUID()}`,
+      apply({ sqlite, now }) {
+        endUnknown(sqlite, run_id, TOOL_CUT.interrupted, now)
+        return []
+      },
+    })
   const unanswered = (): string[] =>
     db.sqlite
       .prepare("SELECT DISTINCT run_id FROM model_calls WHERE outcome = 'started' ORDER BY run_id")

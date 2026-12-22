@@ -237,3 +237,13 @@ test('a job can start with its limits and the recipe run it belongs to (11.10c)'
   ])
     expect((await post(`/api/rooms/${roomId}/jobs`, bad)).statusCode, JSON.stringify(bad)).toBe(400)
 })
+
+test('a job takes “go on” for the costs nobody knows, and gives the job back', async () => {
+  const { id } = (await post(`/api/rooms/${roomId}/jobs`, { title: 'Costs' })).json()
+  const response = await post(`/api/jobs/${id}/accept-unknown-cost`, {})
+  expect(response.statusCode).toBe(200)
+  expect(JobSchema.parse(response.json()).id).toBe(id)
+  const accepted = db.sqlite.prepare('SELECT cost_unknown_accepted_at AS at FROM jobs WHERE id = ?')
+  expect(accepted.get(id)).not.toEqual({ at: null })
+  expect((await post('/api/jobs/none/accept-unknown-cost', {})).statusCode).toBe(404)
+})

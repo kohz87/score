@@ -14,6 +14,21 @@ export const roomIsStopping = (sqlite: DatabaseSync, roomId: string): boolean =>
     .prepare(`SELECT 1 FROM score_sandboxes WHERE gone_at IS NULL AND run_id IN (${ROOM_RUNS})`)
     .get(roomId) !== undefined
 
+/** Whether a command of this run isn't known to have ended. */
+export const runIsStopping = (sqlite: DatabaseSync, runId: string): boolean =>
+  sqlite
+    .prepare('SELECT 1 FROM score_sandboxes WHERE run_id = ? AND gone_at IS NULL')
+    .get(runId) !== undefined
+
+/** The same for the agent's runs that are over: until then it takes no new turn. A run that still works may have one. */
+export const agentIsStopping = (sqlite: DatabaseSync, agentId: string): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM score_sandboxes s JOIN runs r ON r.id = s.run_id WHERE s.agent_id = ? AND s.gone_at IS NULL
+         AND r.status NOT IN ('queued', 'running', 'waiting_for_approval')`,
+    )
+    .get(agentId) !== undefined
+
 export const stillStopping = (): HttpError =>
   new HttpError(
     409,
@@ -39,10 +54,7 @@ export function deleteToolRowsOfRoom(sqlite: DatabaseSync, roomId: string): void
 
 /** Before the run itself. Throws while a command of it is still being stopped, so that everything is pruned later. */
 export function deleteToolRowsOfRun(sqlite: DatabaseSync, runId: string): void {
-  if (
-    sqlite.prepare('SELECT 1 FROM score_sandboxes WHERE run_id = ? AND gone_at IS NULL').get(runId)
-  )
-    throw stillStopping()
+  if (runIsStopping(sqlite, runId)) throw stillStopping()
   deleteRows(sqlite, [runId])
 }
 

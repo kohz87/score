@@ -6,7 +6,9 @@ import { redactBounded, withoutCutSecret } from '../../redact.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { setRun, totalsOf } from './run-row.ts'
 import { spendState } from './spend.ts'
-import { addEntry, liveEntries, type SessionKey } from './transcript.ts'
+import { showEnd, showStart, thinkingSeq } from './tool-views.ts'
+import type { AskedCall, CheckedCall, ToolResult } from './tools/types.ts'
+import { addEntry, addResult, liveEntries, type SessionKey } from './transcript.ts'
 import type { CallCost, Clock, ModelTarget, PriceCall, TurnStore, Usage } from './types.ts'
 
 /** Pieces of a reply that arrive within this time are stored together. */
@@ -21,8 +23,12 @@ export interface RunRef extends SessionKey {
   runId: string
   turnId: string
 }
-/** The loop's store, and `close`, which the engine calls when the turn is over: nothing is written after it. */
+/** The loop's store, what the tools of the turn write, and `close`: the engine calls it when the turn is over. */
 export interface ClosableTurnStore extends TurnStore {
+  toolStarted(call: AskedCall, checked: CheckedCall): Promise<void>
+  /** The result, once per call. `callId`: the vendor's. It throws when the run is over: then nothing was stored. */
+  toolDone(call: AskedCall & { callId: string }, result: ToolResult): Promise<void>
+  /** Nothing is written after it. */
   close(): Promise<void>
 }
 
@@ -57,17 +63,23 @@ export function createTurnStore(
   let scheduled = false
   let writing: Promise<void> = Promise.resolve()
   let failure: { error: unknown } | undefined
+  /** What the tools that run were allowed to do, for the people who watch. */
+  const shownCalls = new Map<string, CheckedCall>()
 
-  /** One write to an open run. A run that has ended keeps what it has. */
+  /** One write to an open run. A run that has ended keeps what it has: then this answers false. */
   const observe = async (
     apply: (sqlite: DatabaseSync, now: string) => DomainEventDraft[],
-  ): Promise<void> => {
+  ): Promise<boolean> => {
+    let open = false
     await ingest.submit({
       source: `score:${run.agentId}`,
       identity: `score:${run.runId}:${++observations}`,
-      apply: ({ sqlite, now }) =>
-        runLifecycle.isTerminal(readRun(sqlite, run.runId).status) ? [] : apply(sqlite, now),
+      apply({ sqlite, now }) {
+        open = !runLifecycle.isTerminal(readRun(sqlite, run.runId).status)
+        return open ? apply(sqlite, now) : []
+      },
     })
+    return open
   }
   const assertOpen = () => {
     if (failure) throw failure.error
@@ -94,7 +106,7 @@ export function createTurnStore(
             `INSERT INTO run_thinking (run_id, seq, text) VALUES (?, ?, ?)
              ON CONFLICT (run_id, seq) DO UPDATE SET text = excluded.text`,
           )
-          .run(run.runId, n, redactBounded(withoutCutSecret(kept), THINKING_BYTES))
+          .run(run.runId, thinkingSeq(n), redactBounded(withoutCutSecret(kept), THINKING_BYTES))
       if (text) drafts.push(...appendRunMessage(sqlite, run.runId, text, now))
       return drafts
     })
@@ -210,11 +222,38 @@ export function createTurnStore(
         if (!changes) return []
         // A reply that reached its length limit may stop in the middle of a key.
         const text = withoutCutSecret(step.text)
-        if (text.trim()) addEntry(sqlite, { ...run, role: 'assistant', text }, now)
+        const { calls = [] } = step
+        if (text.trim() || calls.length > 0)
+          addEntry(sqlite, { ...run, role: 'assistant', text, step: n, calls }, now)
         // The model that answered: after a fallback it isn't the one the turn began with.
         setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model: target.model })
         return [runDraft(sqlite, run.runId)]
       })
+    },
+    async toolStarted(call, checked) {
+      assertOpen()
+      await flush(true)
+      shownCalls.set(call.requestId, checked)
+      const { runId, agentId } = run
+      const { step, call: at } = call
+      await observe((sqlite, now) =>
+        showStart(sqlite, { runId, agentId, step, call: at }, checked, now),
+      )
+    },
+    async toolDone(call, result) {
+      assertOpen()
+      const { step, call: at, callId } = call
+      const { runId, agentId } = run
+      const checked = shownCalls.get(call.requestId)
+      const stored = await observe((sqlite, now) => {
+        const { state, text } = result
+        addResult(sqlite, { ...run, step, call: at, callId, ok: state === 'ok', text }, now)
+        return checked
+          ? showEnd(sqlite, { runId, agentId, step, call: at }, checked, result, now)
+          : []
+      })
+      shownCalls.delete(call.requestId)
+      if (!stored) throw new Error('This run is over, so a result was not stored')
     },
     async show(delta) {
       assertOpen()

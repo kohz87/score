@@ -1,5 +1,6 @@
 import type { ModelProviderKind, ProviderModel } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
+import { MAX_STEPS } from './tools/limits.ts'
 
 // The types Score's own agent runtime is built against (RT-runtime.md 3, 4 and 6). The providers, the turn loop, the engine
 // and the prices are written side by side against this file: a name or a shape changes here only together with all of them.
@@ -99,6 +100,8 @@ export type TurnErrorCode =
   | 'no_key'
   | 'provider_removed'
   | 'interrupted'
+  | 'step_limit'
+  | 'not_allowed'
 
 /**
  * What went wrong with one model call. It takes no message and no cause on purpose: a vendor's text can repeat part of a
@@ -140,11 +143,27 @@ export interface ModelTarget {
   windowTokens: number | null
 }
 
+export interface StoredCall {
+  callId: string
+  name: string
+  args: unknown
+  /** Whether `score_tool_runs` has a row for it: the tool was started, however that ended. */
+  started: boolean
+}
+export interface StoredResult {
+  callId: string
+  ok: boolean
+  /** After `toolText`. */
+  text: string
+}
+/** `calls` counts for the assistant only, `results` for a tool only. */
 export interface Entry {
   seq: number
   turnId: string
-  role: 'user' | 'assistant'
+  role: 'user' | 'assistant' | 'tool'
   text: string
+  calls?: readonly StoredCall[]
+  results?: readonly StoredResult[]
 }
 
 export interface History {
@@ -162,6 +181,9 @@ export interface TurnSpec {
   targets: ModelTarget[]
   effort: string | null
   signal: AbortSignal
+  /** Where the tools work, and its AGENTS.md: for the system text. */
+  workspace?: { network: boolean } | null
+  rules?: { text: string | null; problem: string | null } | null
 }
 
 /**
@@ -180,8 +202,11 @@ export interface TurnStore {
     n: number,
     end: { outcome: 'rejected' | 'failed' | 'cancelled'; code: ModelErrorCode | null },
   ): Promise<void>
-  /** The `ok` row, the entry and the run's totals. */
-  commitStep(n: number, step: { text: string; usage: Usage | null }): Promise<void>
+  /** The `ok` row, the entry with the calls the model asked for, and the run's totals. */
+  commitStep(
+    n: number,
+    step: { text: string; usage: Usage | null; calls?: readonly ToolCall[] },
+  ): Promise<void>
   show(delta: string): Promise<void>
   think(delta: string): Promise<void>
   spend(): Promise<'ok' | 'over' | 'unknown'>
@@ -201,9 +226,32 @@ export interface Clock {
   sleep(ms: number, signal: AbortSignal): Promise<void>
 }
 
+/** The calls of one reply. `n` is the number of the model call that asked for them. */
+export interface ToolStep {
+  n: number
+  text: string
+  calls: readonly ToolCall[]
+  signal: AbortSignal
+  /** Told when a call begins to wait for the person and when that is over: this time isn't working time. */
+  waiting(this: void, on: boolean): void
+}
+export interface StepEnd {
+  end: 'done' | 'stopped' | 'not_allowed'
+  /** The reply and its results as they were stored, for the next request. */
+  entries: Entry[]
+}
+/** The tools of one request, and what runs the calls that answer it: a name means what it meant when it was sent. */
+export interface OfferedTools {
+  specs: ToolSpec[]
+  run(step: ToolStep): Promise<StepEnd>
+}
+export interface TurnTools {
+  offer(): OfferedTools
+}
+
 export type RunTurn = (
   spec: TurnSpec,
-  deps: { provider: ProviderFor; store: TurnStore; clock: Clock },
+  deps: { provider: ProviderFor; store: TurnStore; clock: Clock; tools?: TurnTools | null },
 ) => Promise<TurnEnd>
 
 export type CallCost =
@@ -214,9 +262,14 @@ export type PriceCall = (call: {
   usage: Usage | null
 }) => CallCost
 
-/** The limits of RT-runtime.md 3.2 that a turn without tools has. */
+/** What stands between the texts of two steps in the chat. */
+export const STEP_GAP = '\n\n'
+
+/** The limits of RT-runtime.md 3.2 that a turn without tools has; those of tools are in `tools/limits.ts`. */
 export const LIMITS = {
   turnMs: 30 * 60_000,
+  /** Model calls in one turn, every try counted. */
+  turnCalls: MAX_STEPS,
   /** Until the provider's status, connecting included: `fetch` can't time that apart. */
   answerMs: 120_000,
   /**

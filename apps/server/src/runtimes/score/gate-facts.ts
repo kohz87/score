@@ -5,9 +5,10 @@ import { TOO_COMPLEX } from '../../domain/engine/command-check/score-patterns.ts
 import { readBaseline, readOverrides } from '../../domain/team-rules.ts'
 import { redact } from '../../redact.ts'
 import { liveGrants } from './grants.ts'
-import { callText, shownCompletely } from './tools/card.ts'
+import { shownCompletely } from './tools/card.ts'
 import { callDigest } from './tools/digest.ts'
-import { ALWAYS_ASK, type GateFacts } from './tools/gate-rules.ts'
+import type { GateFacts } from './tools/gate-rules.ts'
+import { ALWAYS_ASK } from './tools/grant-scope.ts'
 import type { CheckedCall, Place } from './tools/types.ts'
 
 // What the gate decides on, read from the database at that moment. What isn't there is null or the stricter answer.
@@ -60,6 +61,7 @@ export function readFacts(
   const { mode, goAhead, never } = readBaseline(sqlite)
   const { withoutGoAhead, extraNever } = readOverrides(sqlite, who.agentId)
   const digest = callDigest(call, place)
+  const command = call.tool === 'shell' ? checkCommand(call.command) : null
   const grants = liveGrants(sqlite, who.agentId, who.sessionId).filter(
     (grant) =>
       grant.digest === digest ||
@@ -70,11 +72,11 @@ export function readFacts(
     mode,
     never: [...never, ...extraNever],
     goAhead: new Set(goAhead.filter((key) => !withoutGoAhead.includes(key))),
-    command: call.tool === 'shell' ? checkCommand(call.command) : null,
+    command,
     grants: new Set(grants.map((grant) => grant.grantKey)),
     approvalOf: new Map(grants.map((grant) => [grant.grantKey, grant.approvalId])),
     mcp: call.tool === 'mcp' ? mcpLevel(sqlite, who.agentId, call) : null,
     own: call.tool === 'own' ? ownRight(sqlite, who.agentId, call.name) : null,
-    shown: shownCompletely(callText(call), redact),
+    shown: shownCompletely(call, redact, command),
   }
 }
