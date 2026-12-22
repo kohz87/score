@@ -12,6 +12,7 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { getEpoch, migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { createIngest, type Ingest, type Observation } from '../../src/hub/ingest.ts'
+import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
 let dir: string
 let db: ScoreDb
@@ -67,7 +68,7 @@ function delta(identity: string, append: string): Observation {
 async function collect(query: string, until: number, timeoutMs = 10_000): Promise<number[]> {
   const abort = new AbortController()
   aborts.push(abort)
-  const response = await fetch(`${base}/api/stream${query}`, { signal: abort.signal })
+  const response = await loopbackFetch(`${base}/api/stream${query}`, { signal: abort.signal })
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   const seqs: number[] = []

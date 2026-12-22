@@ -7,6 +7,7 @@ process.env.TZ = 'UTC'
 export default defineConfig({
   test: {
     setupFiles: [
+      './test/helpers/no-network.ts',
       './test/helpers/tmp-root.ts',
       './test/helpers/default-host.ts',
       './test/helpers/wait-defaults.ts',

@@ -28,11 +28,24 @@ const KEY_BODY = /(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}/
 export function registerKnownSecret(secret: string): void {
   if (secret.length >= 16) knownSecrets.add(secret)
 }
-function withoutKnownSecrets(text: string): string {
-  let result = text
+/**
+ * Replaces the registered secrets; nobody else can read the set. All of them are found in the original text first: replaced
+ * one after another, a secret inside a longer one, or overlapping it, would leave the rest of the other readable.
+ */
+export function withoutKnownSecrets(text: string): string {
+  const found: [number, number][] = []
   for (const secret of knownSecrets)
-    if (result.includes(secret)) result = result.replaceAll(secret, '[redacted]')
-  return result
+    for (let at = text.indexOf(secret); at >= 0; at = text.indexOf(secret, at + 1))
+      found.push([at, at + secret.length])
+  if (!found.length) return text
+  found.sort((a, b) => a[0] - b[0])
+  let result = ''
+  let copied = 0
+  for (const [start, end] of found) {
+    if (start >= copied) result += `${text.slice(copied, start)}[redacted]`
+    copied = Math.max(copied, end)
+  }
+  return result + text.slice(copied)
 }
 
 /** Scrub before cutting: a truncated secret must never become an unrecognizable prefix. */
@@ -80,6 +93,8 @@ export function redact(text: string): string {
       // leaked). Last, after the assignment passes: in `API_KEY_AKIA…=value` the name must still read as a credential
       // name when the value is judged (EG review).
       .replace(/(?:AKIA|ASIA)[A-Z0-9]{16}/g, '[redacted]')
+      // Google and xAI keys (RT.R2-2), last for the same reason. `redact.py` has the same shapes.
+      .replace(/AIza[A-Za-z0-9_-]{35}|xai-[A-Za-z0-9]{20,}/g, '[redacted]')
   )
 }
 

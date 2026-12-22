@@ -13,6 +13,7 @@ import {
   url,
   type McpTestState,
 } from './mcp-helpers.ts'
+import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
 let now: number
 let failTaskAction = false
@@ -69,7 +70,8 @@ test('browser-style requests are refused: foreign Host, any Origin, other method
   })
   expect(rebound.statusCode).toBe(403)
   expect(
-    (await fetch(url, { method: 'GET', headers: { authorization: `Bearer ${token}` } })).status,
+    (await loopbackFetch(url, { method: 'GET', headers: { authorization: `Bearer ${token}` } }))
+      .status,
   ).toBe(405)
 })
 

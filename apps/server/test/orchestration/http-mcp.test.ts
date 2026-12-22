@@ -13,6 +13,7 @@ import {
   tool,
 } from './http-helpers.ts'
 import { attemptOf } from './harness.ts'
+import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
 test('MCP: the orch tools need the access switch and the lead capability, not the writes switch; other agents cannot use it', async () => {
   await boot({
@@ -98,7 +99,7 @@ test('MCP: the orch tools need the access switch and the lead capability, not th
   expect(roomPost.text).toContain('orchestration_owned')
   // With MCP access off the tools are off, whatever the capability says.
   h.access.patch('lead', { enabled: false })
-  const off = await fetch(bridgeUrl, {
+  const off = await loopbackFetch(bridgeUrl, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

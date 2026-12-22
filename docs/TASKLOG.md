@@ -2631,3 +2631,17 @@ key characters holding a run of 16+ letters and digits with a digit in it, `ghp_
 (`task-12345678`, `risk-assessment-for-the-…`) stay as they are; short glued strings like `xsk-abcdefgh12345678` too, and
 their strict xfails stand. Gate: `pnpm check` green (253 s); full e2e 878 passed, 3 failed (bold-terminal, bold-try-another,
 themes-boundary gate 3), all three passing alone (15/15). Tests: `apps/server/test/redact.invariants.test.ts`, `hermes-plugin/tests/test_invariants_redact_glued.py`.
+
+## RT.R2-2 — Keys, guarded fetch and the types everyone builds against (2026-12-22)
+
+**Packages** (owner's go-ahead, overview question 1), exact versions in `apps/server`:
+
+| Package | Licence | Why |
+|---|---|---|
+| `@ai-sdk/anthropic` 4.0.120, `@ai-sdk/openai` 4.0.134, `@ai-sdk/google` 4.0.139, `@ai-sdk/openai-compatible` 3.0.105 | Apache-2.0 | Each knows one vendor's requests and streamed replies, tool calls and usage included. Used directly, without the `ai` package |
+| `@ai-sdk/provider` 4.0.40 | Apache-2.0 | The types of what those four take and give, so that Score's adapters are checked against them |
+| `@types/json-schema` 7.0.15 (development) | MIT | Without it a tool's schema is silently `any` |
+
+Checked before adding: none has an install script, and each version had been out for at least a week. They bring
+`@ai-sdk/provider-utils`, `@standard-schema/spec`, `@workflow/serde` and `json-schema` 0.4.0; the last is "AFL-2.1 OR
+BSD-3-Clause", used as BSD-3-Clause, which `pnpm license:check` accepts without an exception.
