@@ -49,7 +49,7 @@ export function toCallOptions(
   return {
     prompt,
     maxOutputTokens: req.maxOutputTokens,
-    providerOptions: adapter.options(known ? req.effort : null),
+    providerOptions: adapter.options(known ? req.effort : null, req.model),
     ...(req.tools.length > 0 && {
       tools: req.tools.map(({ name, description, parameters }) => ({
         type: 'function' as const,

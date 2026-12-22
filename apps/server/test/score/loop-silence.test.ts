@@ -6,27 +6,48 @@ import { LIMITS } from '../../src/runtimes/score/types.ts'
 import { FakeClock, finish, muse, play, say, targets } from './loop-helpers.ts'
 import { keysWith, KEY, rowOf } from './providers/shared.ts'
 
-// RT-runtime.md 3.2: 120 s for the first event of a reply, 90 s of silence after it. Events, not bytes.
+// RT-runtime.md 3.2: 270 s for the first event of a reply (120 s of it for the answer), 90 s of silence after it. Events, not
+// bytes.
 
 const failed = (code: string) => ({ status: 'failed', code, leftOutTurns: 0 })
-const { firstEventMs, silenceMs, retryWaitsMs } = LIMITS
-/** Three silent calls and the waits between them. */
-const THREE_SILENT = 3 * firstEventMs + retryWaitsMs[0] + retryWaitsMs[1]
+const { answerMs, firstEventMs, silenceMs, retryWaitsMs } = LIMITS
 
-test('a provider that says nothing is given up after 120 s, three times, and then the next model is asked', async () => {
+test('a model that says nothing is given up after 270 s, once, and then the next one is asked', async () => {
   const silent: FakeStep[] = [{ hang: true }]
-  const alone = await play([silent, silent, silent])
+  const alone = await play([silent, [say('no')]])
   expect(alone.end).toEqual(failed('timeout'))
-  // Its cost isn't known: nobody can tell whether a reply had begun.
-  expect(alone.store.ends).toEqual(Array(3).fill('failed:timeout'))
-  expect(alone.clock.time).toBe(THREE_SILENT)
+  // Its cost isn't known: it was at work.
+  expect(alone.store.ends).toEqual(['failed:timeout'])
+  expect(alone.clock.time).toBe(firstEventMs)
   for (const request of alone.fake.requests) expect(request.signal.aborted).toBe(true)
 
-  const next = await play([silent, silent, silent, [say('fine'), finish()]], {
+  const next = await play([silent, [say('fine'), finish()]], {
     spec: { targets: targets(null, null) },
   })
   expect(next.end?.status).toBe('completed')
-  expect(next.fake.requests.map((request) => request.model)).toEqual(['m1', 'm1', 'm1', 'm2'])
+  expect(next.fake.requests.map((request) => request.model)).toEqual(['m1', 'm2'])
+})
+
+test('a model that thinks for three minutes without a word is waited for', async () => {
+  const { end, store } = await play([[{ wait: 180_000 }, say('fine'), finish()]])
+  expect([end?.status, store.shown]).toEqual(['completed', 'fine'])
+  // Node's own `fetch` ends a reply after 300 s without a byte, which would look like a broken line.
+  expect(firstEventMs).toBeLessThan(300_000)
+})
+
+test('a provider that never answers is asked three times, as after any other fault of the line', async () => {
+  const dead: FakeStep[] = [{ wait: answerMs }, { fail: 'timeout' }]
+  const { end, store, clock } = await play([dead, dead, dead])
+  expect(end).toEqual(failed('timeout'))
+  expect(store.ends).toEqual(Array(3).fill('failed:timeout'))
+  expect(clock.time).toBe(3 * answerMs + retryWaitsMs[0] + retryWaitsMs[1])
+})
+
+test('silence after some thinking isn’t paid for again either', async () => {
+  const { end, store, clock } = await play([[muse('hm '), { hang: true }], [say('no')]])
+  expect(end).toEqual(failed('timeout'))
+  expect(store.count('stream')).toBe(1)
+  expect(clock.time).toBe(silenceMs)
 })
 
 test('after text a silence of 90 s ends the turn, and nothing is asked again', async () => {
@@ -40,7 +61,7 @@ test('after text a silence of 90 s ends the turn, and nothing is asked again', a
 test('any reply whose events come in time is read to its end, and no other is', async () => {
   const gap = fc.oneof(
     { weight: 5, arbitrary: fc.integer({ min: 1, max: silenceMs - 1 }) },
-    { weight: 1, arbitrary: fc.integer({ min: silenceMs + 1, max: 2 * firstEventMs }) },
+    { weight: 1, arbitrary: fc.integer({ min: silenceMs + 1, max: 2 * silenceMs }) },
   )
   const seen = new Set<boolean>()
   await fc.assert(
@@ -56,8 +77,7 @@ test('any reply whose events come in time is read to its end, and no other is', 
           finish(),
         ]
         const inTime = first < firstEventMs && gaps.every((ms) => ms < silenceMs)
-        // The same silence again at each try, unless text was shown.
-        const { end } = await play([script, script, script])
+        const { end } = await play([script])
         expect(end).toEqual(
           inTime ? { status: 'completed', code: null, leftOutTurns: 0 } : failed('timeout'),
         )
@@ -88,8 +108,8 @@ test('bytes that only keep the connection alive are no sign of life (every real 
       provider: () => createProvider(rowOf(kind), { keys: keysWith(KEY), fetch }),
     })
     expect([kind, end]).toEqual([kind, failed('timeout')])
-    expect(store.ends).toEqual(Array(3).fill('failed:timeout'))
-    expect(calls).toBe(3)
-    expect(clock.time).toBe(THREE_SILENT)
+    expect(store.ends).toEqual(['failed:timeout'])
+    expect(calls).toBe(1)
+    expect(clock.time).toBe(firstEventMs)
   }
 })

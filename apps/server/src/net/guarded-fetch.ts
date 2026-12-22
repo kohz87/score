@@ -6,6 +6,8 @@ export interface GuardRule {
   maxBytes: number
   /** From the request until the first byte of the reply's body, connecting included. */
   firstByteMs: number
+  /** From the request until the reply's status, when that has a shorter limit of its own. */
+  answerMs?: number | undefined
   /** Between two pieces of the body. Any byte counts, an event stream's keep-alive too. */
   idleMs: number
   /** From the request until the end of the body, however busy it is. Null or left out: no such limit. See `TOTAL_MS`. */
@@ -18,13 +20,16 @@ export interface GuardRule {
  */
 export const TOTAL_MS = { priceList: 60_000, turn: null } as const
 
-export type GuardedFetchCode = 'other_origin' | 'redirected' | 'too_large' | 'timeout' | 'network'
+/** `unreached`: no connection was made, so nothing was sent. `network`: anything else that broke, before the reply or in it. */
+export type GuardedFetchCode =
+  'other_origin' | 'redirected' | 'too_large' | 'timeout' | 'unreached' | 'network'
 const SAID: Record<GuardedFetchCode, string> = {
   other_origin: 'The request was for another address than the one allowed',
   redirected: 'The address points somewhere else',
   too_large: 'The reply is too large',
   timeout: 'No answer in time',
-  network: 'The address could not be reached',
+  unreached: 'The address could not be reached',
+  network: 'The connection broke',
 }
 
 /** A code only. The address and the underlying error stay out: either can hold a key. */
@@ -71,7 +76,9 @@ export function guardedFetch(rule: GuardRule, base: typeof fetch = globalThis.fe
         // The signal's reason is the caller's own or a GuardedFetchError; anything else is the transport's.
         if (signal.aborted) throw signal.reason
         finished()
-        throw new GuardedFetchError(redirectRefused(error) ? 'redirected' : 'network')
+        throw new GuardedFetchError(
+          redirectRefused(error) ? 'redirected' : neverConnected(error) ? 'unreached' : 'network',
+        )
       } finally {
         clearTimeout(timer)
       }
@@ -79,7 +86,7 @@ export function guardedFetch(rule: GuardRule, base: typeof fetch = globalThis.fe
 
     const began = Date.now()
     const response = await within(
-      rule.firstByteMs,
+      Math.min(rule.answerMs ?? rule.firstByteMs, rule.firstByteMs),
       // Awaited inside a function, so that a throw of `base` itself is judged like a rejection.
       (async () => base(input, { ...init, redirect: 'error', signal }))(),
     )
@@ -137,4 +144,22 @@ function allowed(address: string, origin: string): boolean {
 function redirectRefused(error: unknown): boolean {
   const cause = error instanceof Error ? error.cause : null
   return cause instanceof Error && /redirect/i.test(cause.message)
+}
+
+/**
+ * Only what proves that nothing was sent: the name wasn't found, or no address took the connection. The system's own error
+ * names the step that failed. For several addresses there is one error each, and all of them must say so.
+ */
+function neverConnected(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : null
+  const errors: unknown[] = cause instanceof AggregateError ? cause.errors : [cause]
+  return (
+    errors.length > 0 &&
+    errors.every(
+      (one) =>
+        one instanceof Error &&
+        'syscall' in one &&
+        (one.syscall === 'connect' || one.syscall === 'getaddrinfo'),
+    )
+  )
 }

@@ -5,7 +5,8 @@ const ENDED = terminalStatuses.map((status) => `'${status}'`).join(', ')
 
 /**
  * Whether the run may make another model call under its job's spending limit (RT-runtime.md 6.3). What the job's other runs
- * cost so far counts, and what this run's own calls cost; the running turn is not added again as an estimate.
+ * cost so far counts, and what this run's own calls cost; the running turn is not added again as an estimate. A cost that
+ * isn't known stops it until the person accepts it, whichever run it is from.
  */
 export function spendState(sqlite: DatabaseSync, runId: string): 'ok' | 'over' | 'unknown' {
   const job = sqlite
@@ -24,8 +25,12 @@ export function spendState(sqlite: DatabaseSync, runId: string): 'ok' | 'over' |
     )
     .get(job.accepted ?? '', job.id, runId) as { usd: number; unknown_runs: number }
   const own = sqlite
-    .prepare('SELECT TOTAL(cost_usd) AS usd FROM model_calls WHERE run_id = ?')
-    .get(runId) as { usd: number }
+    .prepare(
+      `SELECT TOTAL(cost_usd) AS usd,
+         TOTAL(outcome != 'rejected' AND cost_usd IS NULL AND COALESCE(ended_at, started_at) > ?) AS unknown_calls
+       FROM model_calls WHERE run_id = ?`,
+    )
+    .get(job.accepted ?? '', runId) as { usd: number; unknown_calls: number }
   if (spent.usd + own.usd >= job.cap) return 'over'
-  return spent.unknown_runs > 0 ? 'unknown' : 'ok'
+  return spent.unknown_runs + own.unknown_calls > 0 ? 'unknown' : 'ok'
 }

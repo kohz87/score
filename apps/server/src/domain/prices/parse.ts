@@ -39,7 +39,8 @@ const TIER_FIELD = /^context_over_/
 const TIER_NAME = /^context_over_(\d{1,9})(k?)$/
 
 /**
- * A models.dev list as rows. A model without a cost, or with a price that can't be right, is left out and counted. When
+ * A models.dev list as rows. A model without a cost, with a price that can't be right, or with one for reasoning that isn't
+ * its output price (Score doesn't keep that, so a cost worked out would be wrong) is left out and counted. When
  * more than 5% of the models with a cost are left out for their values, the format has changed and nothing of it is used.
  */
 export function parsePriceList(text: string): ParsedPriceList {
@@ -51,7 +52,7 @@ export function parsePriceList(text: string): ParsedPriceList {
   for (const [provider, { models }] of Object.entries(list.data))
     for (const [model, entry] of Object.entries(models)) {
       const cost = isObject(entry) ? entry.cost : entry
-      if (isObject(entry) && (cost === undefined || cost === null)) {
+      if (isObject(entry) && (cost === undefined || cost === null || pricesReasoning(cost))) {
         withoutCost++
         continue
       }
@@ -62,6 +63,13 @@ export function parsePriceList(text: string): ParsedPriceList {
   if (rows.length === 0 || bad * 20 > rows.length + bad)
     return { ok: false, reason: UNREADABLE_LIST }
   return { ok: true, rows, skipped: withoutCost + bad }
+}
+
+/** (unverified) `reasoning` is the price of thinking tokens, which `CostSchema` lets through unread. */
+function pricesReasoning(cost: unknown): boolean {
+  if (!isObject(cost)) return false
+  const { reasoning, output } = cost
+  return reasoning !== undefined && reasoning !== null && reasoning !== output
 }
 
 function rowOf(provider: string, model: string, value: unknown, entry: unknown): PriceRow | null {

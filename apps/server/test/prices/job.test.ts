@@ -205,8 +205,8 @@ test('the request says nothing about this installation, whatever is stored in it
   )
 })
 
-test('the bundled list counts only while it is newer than the one in use, and is judged like any other', () => {
-  const { job, store, errors } = world()
+test('the bundled list counts only while it is newer than the one in use, and ends a held price', async () => {
+  const { job, store, errors, answer } = world()
   const bundle = (at: number, inputUsd: number, model = 'made-up-large') => {
     const list = JSON.parse(listText([row({ inputUsd, model })])) as unknown
     writeFileSync(join(dir, 'bundled.json'), JSON.stringify({ fetchedAt: iso(at), list }))
@@ -219,10 +219,18 @@ test('the bundled list counts only while it is newer than the one in use, and is
   expect(store.priceStatus(NOW)).toMatchObject({ source: 'bundled', stale: true })
   expect(bundle(NOW - 9 * DAY, 2)).toEqual([1])
   expect(bundle(NOW - 8 * DAY, 2)).toEqual([2])
-  expect(bundle(NOW - 7 * DAY, 50)).toEqual([2])
+  // A download that moved too far is held; the same price in a newer bundled list is taken.
+  vi.setSystemTime(NOW - 7 * DAY)
+  answer(() => new Response(listText([row({ inputUsd: 50 })])))
+  expect(await job.checkNow()).toEqual({ ok: true })
+  expect(store.listInUse()).toMatchObject([{ inputUsd: 2 }])
   expect(store.priceStatus(NOW).held).toBe(1)
+  expect(bundle(NOW - 8 * DAY, 50)).toEqual([2])
+  expect(bundle(NOW - 6 * DAY, 50)).toEqual([50])
+  expect(store.priceStatus(NOW).held).toBe(0)
   expect(errors).toEqual([])
-  expect(bundle(NOW, 3, 'another')).toEqual([2])
+  // Too many models missing still refuses it.
+  expect(bundle(NOW, 3, 'another')).toEqual([50])
   expect(String(errors[0])).toContain('lacks 1 of 1 models')
   writeFileSync(join(dir, 'bundled.json'), '{')
   job.loadBundled()

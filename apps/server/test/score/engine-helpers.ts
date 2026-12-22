@@ -76,7 +76,8 @@ export const realClock: Clock = {
 /** The shortest loop there is: one call, no retry. The real one is RT.R2-4's. */
 export const simpleTurn: RunTurn = async (spec, { provider, store }) => {
   const target = spec.targets[0]!
-  const messages = [...(await store.history()), { role: 'user' as const, text: spec.input }].map(
+  const { entries } = await store.history(null)
+  const messages = [...entries, { role: 'user' as const, text: spec.input }].map(
     ({ role, text }) => ({ role, parts: [{ kind: 'text' as const, text }] }),
   )
   const n = await store.beginCall(target)

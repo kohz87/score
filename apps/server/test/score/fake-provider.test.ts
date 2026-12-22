@@ -52,14 +52,14 @@ test('every code has a sentence of its own words, and it is a whole one', () => 
     interrupted: 1,
   } satisfies Record<Exclude<TurnErrorCode, (typeof MODEL_ERROR_CODES)[number]>, 1>
   const codes = [...MODEL_ERROR_CODES, ...(Object.keys(others) as TurnErrorCode[])]
-  expect(codes).toHaveLength(19)
+  expect(codes).toHaveLength(20)
   for (const code of codes) expect(sentenceOf(code)).toMatch(/^[A-Z].*\.$/)
   expect(sentenceOf('turn_timeout')).toContain(`${LIMITS.turnMs / 60_000} minutes`)
 })
 
 test('an error has a code and no place for what a vendor said', () => {
   const error = new ModelError('rate_limit', { status: 429, retryAfterMs: 5 })
-  expect({ ...error }).toEqual({ name: 'ModelError', code: 'rate_limit', status: 429, retryAfterMs: 5 }) // prettier-ignore
+  expect({ ...error }).toEqual({ answered: false, name: 'ModelError', code: 'rate_limit', status: 429, retryAfterMs: 5 }) // prettier-ignore
   expect(new ModelError('auth')).toMatchObject({ status: null, retryAfterMs: null })
   for (const each of [error, new TurnError('no_key')]) expect('cause' in each).toBe(false)
 })

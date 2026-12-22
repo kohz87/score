@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redactKeys } from '../../redact-keys.ts'
-import type { Entry } from './types.ts'
+import type { Entry, History } from './types.ts'
 
 // What the model said and heard (RT-runtime.md 8.1): the real text without keys. The chat has a redaction of its own.
 
@@ -65,22 +65,56 @@ const EntrySchema = z
     text: row.parts,
   }))
 
+const TurnIdSchema = z.object({ turn_id: z.string() })
+const TurnSchema = TurnIdSchema.extend({ first: z.int() })
+
 /**
- * The entries the model gets before `runId`'s own, oldest first. A turn without a reply is left out: the next input repeats
- * its messages, and a request the provider refused isn't sent again and again.
+ * What the model gets before `runId`'s own entries: the newest whole turns that have at most `maxBytes` of text together, or
+ * all of them. No text older than that is parsed. A turn without a reply is left out: the next input repeats its messages
+ * (`lastReply` in domain/exchanges/context.ts), and a request the provider refused isn't sent again and again.
  */
-export function liveEntries(sqlite: DatabaseSync, session: SessionKey, runId: string): Entry[] {
-  return sqlite
+export function liveEntries(
+  sqlite: DatabaseSync,
+  { agentId, sessionId }: SessionKey,
+  runId: string,
+  maxBytes: number | null,
+): History {
+  const live = `agent_id = ? AND session_id = ? AND rewound_at IS NULL AND role IN ('user', 'assistant')`
+  /** Where each turn with a reply begins. One pass over the chat: `rewound_at` lies behind the text, so a pass costs time. */
+  const begins = new Map(
+    sqlite
+      .prepare(
+        `SELECT turn_id, MIN(seq) AS first FROM score_entries WHERE ${live}
+         GROUP BY turn_id HAVING TOTAL(role = 'assistant') > 0`,
+      )
+      .all(agentId, sessionId)
+      .map((row) => TurnSchema.parse(row))
+      .map(({ turn_id, first }) => [turn_id, first]),
+  )
+  const newestFirst: Entry[] = []
+  let bytes = 0
+  const rows = sqlite
     .prepare(
       `SELECT seq, turn_id, role, parts FROM score_entries
-       WHERE agent_id = ?1 AND session_id = ?2 AND rewound_at IS NULL AND role IN ('user', 'assistant')
-         AND seq < (SELECT MIN(seq) FROM score_entries WHERE run_id = ?3)
-         AND turn_id IN (SELECT turn_id FROM score_entries
-                         WHERE agent_id = ?1 AND session_id = ?2 AND rewound_at IS NULL AND role = 'assistant')
-       ORDER BY seq`,
+       WHERE ${live} AND seq < (SELECT MIN(seq) FROM score_entries WHERE run_id = ?) ORDER BY seq DESC`,
     )
-    .all(session.agentId, session.sessionId, runId)
-    .map((row) => EntrySchema.parse(row))
+    .iterate(agentId, sessionId, runId)
+  for (const row of rows) {
+    if (!begins.has(TurnIdSchema.parse(row).turn_id)) continue
+    const entry = EntrySchema.parse(row)
+    bytes += Buffer.byteLength(entry.text)
+    if (maxBytes === null || bytes <= maxBytes) {
+      newestFirst.push(entry)
+      continue
+    }
+    // This entry's turn doesn't fit, so none of it is sent.
+    const older = (turnId: string) => begins.get(turnId)! <= entry.seq
+    return {
+      entries: newestFirst.filter(({ turnId }) => !older(turnId)).reverse(),
+      olderTurns: [...begins.keys()].filter(older).length,
+    }
+  }
+  return { entries: newestFirst.reverse(), olderTurns: 0 }
 }
 
 /** The run's reply as the transcript has it, or null when it has none yet. */

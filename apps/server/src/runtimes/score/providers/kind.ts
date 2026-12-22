@@ -12,7 +12,8 @@ export interface KindAdapter {
   model(id: string, fetch: typeof globalThis.fetch): LanguageModelV4
   /** The effort levels this kind knows; another one is not sent. */
   efforts: readonly string[]
-  options(effort: string | null): SharedV4ProviderOptions | undefined
+  /** Asks for the model's thinking too, where a kind sends it only on request: without it a long thought is a silence. */
+  options(effort: string | null, model: string): SharedV4ProviderOptions | undefined
   /**
    * The pieces of a reply as this vendor needs them back, with nothing but the data it asks for. Reasoning may be left out;
    * text and calls stay, one for one.

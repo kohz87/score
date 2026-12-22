@@ -18,6 +18,7 @@ test('every status has its code, and one that is not in the table is `protocol`'
   const table: Record<number, ModelErrorCode> = {
     400: 'bad_request',
     401: 'auth',
+    402: 'no_credit',
     403: 'auth',
     404: 'model_unavailable',
     408: 'timeout',
@@ -47,14 +48,17 @@ test('every reason of the guarded fetch has its code, also inside an error of a 
     redirected: 'redirected',
     too_large: 'protocol',
     timeout: 'timeout',
-    network: 'network',
+    unreached: 'network',
+    // Only a connection that was never made costs nothing.
+    network: 'incomplete',
   }
   for (const [code, wanted] of Object.entries(table)) {
     const error = new GuardedFetchError(code as GuardedFetchCode)
     for (const thrown of [error, failure(error, { statusCode: 200 }), failure(failure(error))])
-      expect(toModelError(thrown, 'openai', { status: 200, retryAfter: null })).toEqual(
-        new ModelError(wanted),
-      )
+      for (const answer of [null, { status: 200, retryAfter: null }])
+        expect(toModelError(thrown, 'openai', answer)).toEqual(
+          new ModelError(wanted, { answered: code === 'timeout' && answer !== null }),
+        )
   }
 })
 
@@ -83,6 +87,7 @@ test('an error inside a reply is read by its number or its word, and has no stat
       'context_full',
     ],
     ['google', { status: 'RESOURCE_EXHAUSTED', message: '' }, 'rate_limit'],
+    ['anthropic', { type: 'timeout_error', message: '' }, 'timeout'],
     ['google', { code: 503, status: 'NOT_FOUND', message: '' }, 'overloaded'],
     ['openai', { code: 'context_length_exceeded', message: '' }, 'context_full'],
     [
@@ -98,7 +103,7 @@ test('an error inside a reply is read by its number or its word, and has no stat
   for (const [kind, sent, code] of cases)
     expect([sent, toModelError(sent, kind, { status: 200, retryAfter: '5' })]).toEqual([
       sent,
-      new ModelError(code),
+      new ModelError(code, { answered: code === 'timeout' }),
     ])
 })
 

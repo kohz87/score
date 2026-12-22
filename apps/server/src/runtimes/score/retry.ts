@@ -10,6 +10,8 @@ export interface RetryState {
   smallerUsed: boolean
   /** Text a person can see. Thinking is not. */
   textShown: boolean
+  /** The provider had accepted the failed call: the model was at work on it. */
+  answered: boolean
 }
 
 export type RetryStep =
@@ -25,6 +27,7 @@ const RULES: Record<ModelErrorCode, 'again' | 'fallback' | 'smaller' | 'end'> = 
   model_unavailable: 'fallback',
   context_full: 'smaller',
   auth: 'end',
+  no_credit: 'end',
   bad_request: 'end',
   refused: 'end',
   protocol: 'end',
@@ -41,7 +44,9 @@ export function next(
   const rule = RULES[code]
   if (rule === 'end') return { do: 'end' }
   if (rule === 'smaller') return state.smallerUsed ? { do: 'end' } : { do: 'smaller' }
-  if (rule === 'again') {
+  // A model that was too slow once is as slow again, and every try is paid for. Another model may be faster.
+  const slow = code === 'timeout' && state.answered
+  if (rule === 'again' && !slow) {
     const waitMs = LIMITS.retryWaitsMs[state.tries - 1]
     const askedMs = retryAfterMs ?? 0
     if (waitMs !== undefined && !(askedMs > LIMITS.retryAfterMaxMs))

@@ -140,7 +140,7 @@ export function createPriceStore(db: ScoreDb) {
   }
 
   return {
-    /** A judged list. A refused one is kept as a version with its reason and no prices; an unchanged one adds nothing. */
+    /** A judged list. A refused one is kept as a version with its reason and no prices; an unchanged download adds nothing. */
     saveList(source: PriceListSource, text: string, judged: AcceptedPrices, at: string): void {
       const sha256 = hash(text)
       db.tx(() => {
@@ -148,7 +148,8 @@ export function createPriceStore(db: ScoreDb) {
           addVersion(source, sha256, at, judged.reason)
           return writeMeta(LAST_PROBLEM, judged.reason)
         }
-        if (newestList()?.sha256 !== sha256)
+        // A bundled list ends held prices, so it counts also when its text is that of the download they came with.
+        if (source === 'bundled' || newestList()?.sha256 !== sha256)
           addRows(addVersion(source, sha256, at, null), judged.rows)
         writeMeta(CHECKED_AT, at)
         writeMeta(LAST_PROBLEM, null)

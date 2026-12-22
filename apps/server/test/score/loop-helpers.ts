@@ -73,16 +73,19 @@ export class MemoryStore implements TurnStore {
   calls = 0
   private n = 0
   readonly entries: Entry[]
+  readonly olderTurns: number
   readonly before: (call: number) => void
   readonly spends: ('ok' | 'over' | 'unknown')[]
   constructor(
     options: {
       entries?: Entry[]
+      olderTurns?: number
       before?: (call: number) => void
       spends?: ('ok' | 'over' | 'unknown')[]
     } = {},
   ) {
     this.entries = options.entries ?? []
+    this.olderTurns = options.olderTurns ?? 0
     this.before = options.before ?? (() => {})
     this.spends = options.spends ?? []
   }
@@ -93,7 +96,7 @@ export class MemoryStore implements TurnStore {
   }
   async history() {
     await this.write({ op: 'history' })
-    return this.entries
+    return { entries: this.entries, olderTurns: this.olderTurns }
   }
   async spend() {
     await this.write({ op: 'spend' })

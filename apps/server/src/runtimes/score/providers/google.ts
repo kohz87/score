@@ -43,6 +43,10 @@ const List = z.object({
   ),
 })
 
+/** (unverified) Models that think by themselves; the others may refuse a request that asks for thoughts. */
+const THINKS =
+  /^gemini-(?:2\.5-(?:pro|flash(?!-lite))|[3-9]|(?:pro|flash)-latest)(?!.*-(?:image|tts|audio|live))/
+
 export function google({ baseUrl, key }: Connection): KindAdapter {
   return {
     kind: 'google',
@@ -50,8 +54,13 @@ export function google({ baseUrl, key }: Connection): KindAdapter {
     model: (id, fetch) =>
       createGoogle({ baseURL: baseUrl, apiKey: key, name: 'google.generative-ai', fetch })(id),
     efforts: ['minimal', 'low', 'medium', 'high'],
-    options: (effort) =>
-      effort === null ? undefined : { google: { thinkingConfig: { thinkingLevel: effort } } },
+    options: (effort, model) => {
+      const thinkingConfig = {
+        ...(effort !== null && { thinkingLevel: effort }),
+        ...(THINKS.test(model) && { includeThoughts: true }),
+      }
+      return Object.keys(thinkingConfig).length > 0 ? { google: { thinkingConfig } } : undefined
+    },
     // Any part can be signed, a call above all. Thoughts without a signature are of no use to it.
     replay: (items) =>
       items

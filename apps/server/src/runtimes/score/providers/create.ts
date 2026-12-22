@@ -42,9 +42,13 @@ export function createProvider(
   const key = deps.keys.keyFor(row) ?? (row.local ? NO_KEY_WORD : null)
   if (key === null) throw new TurnError('no_key')
   const adapter = KINDS[row.kind]({ baseUrl: row.baseUrl, origin: row.origin, key })
-  const guard = (firstByteMs: number, idleMs: number) =>
-    guardedFetch({ origin: row.origin, maxBytes: MAX_BYTES, firstByteMs, idleMs }, deps.fetch)
-  const forReplies = guard(LIMITS.firstEventMs, LIMITS.silenceMs)
+  const guard = (firstByteMs: number, idleMs: number, answerMs?: number) =>
+    guardedFetch(
+      { origin: row.origin, maxBytes: MAX_BYTES, firstByteMs, idleMs, answerMs },
+      deps.fetch,
+    )
+  // The loop times the silence between events. Here a long one is allowed, because a model that thinks may send no byte.
+  const forReplies = guard(LIMITS.firstEventMs, LIMITS.firstEventMs, LIMITS.answerMs)
   const forLists = guard(LIST_MS, LIST_MS)
   return {
     async *stream({ signal, ...req }) {

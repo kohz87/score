@@ -62,7 +62,7 @@ export function completeRunMessage(
     reply?: string | null
     /** Score's own words under the reply, whatever the status; they take the place of the sentence made from `error`. */
     notice?: string
-    /** See `flushHeld`: Score's own agents, whose transcript leaves out the same. */
+    /** See `flushHeld`: Score's own agents, whose transcript leaves out the same. Their `output` is the whole reply. */
     mayBeCut?: boolean
   } = {},
 ): DomainEventDraft[] {
@@ -82,7 +82,8 @@ export function completeRunMessage(
   // short (a restart, a lost replay) and the final output continues what was streamed, append the rest: plan parsing and
   // hand-offs below must see the whole reply ("… @reviewer please check" can come after the cut; audit 2026-10-08).
   if (output) {
-    const text = redactBounded(output, 8192)
+    // An output that is the reply itself has its own limit (1 MB), and what is cut off here would be missing in the chat.
+    const text = mayBeCut ? redact(output) : redactBounded(output, 8192)
     const streamed = message.parts
       .filter((part) => part.kind === 'text')
       .map((part) => part.text)

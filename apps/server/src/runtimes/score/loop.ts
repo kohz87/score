@@ -1,4 +1,4 @@
-import { fitHistory, outputLimit } from './context.ts'
+import { fitHistory, historyBytes, outputLimit } from './context.ts'
 import { buildSystem } from './prompt.ts'
 import { advance, next, type RetryState } from './retry.ts'
 import {
@@ -6,7 +6,7 @@ import {
   ModelError,
   TurnError,
   type Clock,
-  type Entry,
+  type History,
   type ModelEvent,
   type ModelProvider,
   type ModelRequest,
@@ -51,12 +51,13 @@ async function callUntilDone(
   const halt = AbortSignal.any([spec.signal, late])
   const system = buildSystem(spec)
   let leftOutTurns = 0
-  let history: Entry[] | null = null
+  let history: History | null = null
   let state: RetryState = {
     tries: 1,
     targetsLeft: spec.targets.length - 1,
     smallerUsed: false,
     textShown: false,
+    answered: false,
   }
   /** The target that answered `context_full`. */
   let smallerAt: number | null = null
@@ -74,14 +75,15 @@ async function callUntilDone(
     const spend = await store.spend()
     if (spend !== 'ok') return halted() ?? failed(spend === 'over' ? 'spend_cap' : 'spend_unknown')
 
-    history ??= await store.history()
+    // Read once, for the largest window of the turn.
+    history ??= await store.history(historyBytes(spec.targets))
     const at = spec.targets.length - 1 - state.targetsLeft
     const target = spec.targets[at]
     if (!target) throw new Error('A turn needs at least one model')
     const maxOutputTokens = outputLimit(target.windowTokens)
     const request = {
       system,
-      history,
+      history: history.entries,
       input: spec.input,
       windowTokens: target.windowTokens,
       maxOutputTokens,
@@ -109,7 +111,7 @@ async function callUntilDone(
       await store.endCall(n, { outcome: 'rejected', code: null })
       return unsent
     }
-    leftOutTurns = fitted.leftOutTurns
+    leftOutTurns = history.olderTurns + fitted.leftOutTurns
     const reply = await readReply(provider, { store, clock }, halt, {
       model: target.model,
       system,
@@ -138,13 +140,15 @@ async function callUntilDone(
       return halted() ?? failed('turn_timeout')
     }
     const code = modelError?.code ?? 'protocol'
-    // `rejected` costs nothing, so it is only for a call that can't have begun a reply.
+    // `rejected` costs nothing, so it is only for a call that can't have begun a reply: an error status, or `network`, which
+    // the adapters keep for a connection that was never made.
     const rejected = !begun && modelError && (modelError.status !== null || code === 'network')
     if (rejected) await store.endCall(n, { outcome: 'rejected', code })
     else if (spec.signal.aborted) await store.endCall(n, { outcome: 'cancelled', code: null })
     else await store.endCall(n, { outcome: 'failed', code })
 
-    const step = next({ ...state, textShown }, code, modelError?.retryAfterMs ?? null)
+    const answered = begun || modelError?.answered === true
+    const step = next({ ...state, textShown, answered }, code, modelError?.retryAfterMs ?? null)
     if (step.do === 'end') return halted() ?? failed(code)
     if (step.do === 'smaller') smallerAt = at
     if (step.do === 'again') {
@@ -239,7 +243,8 @@ async function inTime<T>(
 ): Promise<T> {
   const came = new AbortController()
   clock.sleep(ms, came.signal).then(
-    () => call.abort(new ModelError('timeout')),
+    // A provider that hasn't answered at all is given up sooner, by its adapter (`answerMs`).
+    () => call.abort(new ModelError('timeout', { answered: true })),
     () => {},
   )
   try {

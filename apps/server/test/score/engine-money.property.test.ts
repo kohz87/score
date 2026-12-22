@@ -4,7 +4,17 @@ import { runTotals, type CallRow } from '../../src/runtimes/score/run-totals.ts'
 import { spendState } from '../../src/runtimes/score/spend.ts'
 import type { PriceCall, RunTurn, Usage } from '../../src/runtimes/score/types.ts'
 import { storeRun } from '../engines/engines-helpers.ts'
-import { copyOf, ended, engineOn, engineSuite, rows, turnFor, USAGE } from './engine-helpers.ts'
+import { runTurn as realTurn } from '../../src/runtimes/score/loop.ts'
+import {
+  copyOf,
+  ended,
+  engineOn,
+  engineSuite,
+  realClock,
+  rows,
+  turnFor,
+  USAGE,
+} from './engine-helpers.ts'
 
 engineSuite()
 
@@ -88,6 +98,77 @@ test('spend: the cap, an unknown cost, an accepted one, and what this run cost i
   expect(state()).toBe('ok')
   own.run(2, 0.5)
   expect(state()).toBe('over')
+})
+
+test('spend: an own call of unknown cost stops the run until it is accepted, and a rejected one doesn’t', () => {
+  const made = copyOf()
+  const { db } = made
+  const { turnId } = turnFor(db)
+  storeRun(db, 'sr_now', 'builder', 'score')
+  db.sqlite.prepare('UPDATE message_runs SET run_id = ? WHERE turn_id = ?').run('sr_now', turnId)
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 22, 1, minute)).toISOString()
+  const insert = db.sqlite.prepare(
+    `INSERT INTO model_calls (run_id, n, purpose, provider_id, model, outcome, cost_usd, cost_kind, started_at, ended_at)
+     VALUES ('sr_now', ?, 'turn', 'example', 'm', ?, ?, ?, ?, ?)`,
+  )
+  const minute = fc.integer({ min: 0, max: 20 })
+  fc.assert(
+    fc.property(
+      fc.array(fc.record({ row: call, start: minute, takes: minute }), { maxLength: 5 }),
+      fc.option(usd.map((n) => n + 1 / 8)),
+      fc.option(minute),
+      (calls, cap, accepted) => {
+        db.sqlite.exec('DELETE FROM model_calls')
+        for (const [i, { row, start, takes }] of calls.entries()) {
+          const end = row.outcome === 'started' ? null : at(start + takes)
+          // An estimate would need a price list; the sum doesn't ask for the kind.
+          const kind = row.costUsd === null ? 'unknown' : 'reported'
+          insert.run(i + 1, row.outcome, row.costUsd, kind, at(start), end)
+        }
+        db.sqlite
+          .prepare(
+            "UPDATE jobs SET spend_cap_usd = ?, cost_unknown_accepted_at = ? WHERE room_id = 'direct-builder'",
+          ) // prettier-ignore
+          .run(cap, accepted === null ? null : at(accepted))
+        const cost = calls.reduce((sum, { row }) => sum + (row.costUsd ?? 0), 0)
+        const unknown = calls.some(({ row, start, takes }) => {
+          const known = row.outcome === 'started' ? start : start + takes
+          return (
+            row.outcome !== 'rejected' &&
+            row.costUsd === null &&
+            (accepted === null || known > accepted)
+          )
+        })
+        expect(spendState(db.sqlite, 'sr_now')).toBe(
+          cap === null ? 'ok' : cost >= cap ? 'over' : unknown ? 'unknown' : 'ok',
+        )
+      },
+    ),
+    { numRuns: 300 },
+  )
+})
+
+test('under a cap a call of unknown cost is the last one, without a cap it is tried again', async () => {
+  for (const cap of [null, 1]) {
+    const made = copyOf()
+    const { db } = made
+    db.sqlite.prepare("UPDATE jobs SET spend_cap_usd = ? WHERE room_id = 'direct-builder'").run(cap)
+    const { engine, provider } = engineOn(made, {
+      runTurn: realTurn,
+      clock: { now: Date.now, sleep: (ms, signal) => realClock.sleep(ms > 5000 ? ms : 1, signal) },
+      scripts: (_, n) =>
+        n === 1
+          ? [{ fail: 'incomplete' }]
+          : [
+              { event: { kind: 'text', text: 'Hi.' } },
+              { event: { kind: 'finish', reason: 'stop', calls: [], usage: USAGE, state: null } },
+            ],
+    })
+    const run = await ended(db, (await engine.startRun(turnFor(db))).runId)
+    expect(provider.requests).toHaveLength(cap === null ? 2 : 1)
+    expect(run['status']).toBe(cap === null ? 'completed' : 'failed')
+    if (cap !== null) expect(run['error']).toContain('spending limit')
+  }
 })
 
 test('a price or a usage that makes no sense is an unknown cost, and the reply stays', async () => {
