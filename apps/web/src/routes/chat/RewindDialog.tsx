@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useRevokeShare, useRoomShares } from '../../data/shares.ts'
+import { neverRewinds } from '../../bold/direct-only.ts'
 import { fetchRewindPlan, postRewind, REASON_TEXT } from './rewind.ts'
 
 type Failure = { agentId: string; reason: RewindSkipReason }[]
@@ -85,6 +86,13 @@ export function RewindDialog({
     failed ??
     data?.agents.flatMap((a) => (a.cannot ? [{ agentId: a.agentId, reason: a.cannot }] : []))
   const rewinds = data?.agents.filter((agent) => agent.turns > 0 && !agent.cannot) ?? []
+  // Everyone here is on an engine that can't rewind at all: hiding is all there is, so nothing else is drawn.
+  const onlyHide =
+    data !== undefined &&
+    data.agents.length > 0 &&
+    data.agents.every(({ agentId }) =>
+      neverRewinds(agents.find((agent) => agent.id === agentId) ?? {}),
+    )
   const title = mode === 'edit' ? 'Edit and send again?' : 'Delete this message?'
   return (
     <dialog
@@ -121,7 +129,13 @@ export function RewindDialog({
                 .
               </li>
             )}
-            {rewinds.length === 0 && !cannot?.length && (
+            {onlyHide && (
+              <li>
+                {data.agents.map((agent) => name(agent.agentId)).join(', ')} will still remember it:
+                hiding is in Score only.
+              </li>
+            )}
+            {!onlyHide && rewinds.length === 0 && !cannot?.length && (
               <li>No agent has an exchange to rewind from here.</li>
             )}
             {liveShares.length > 0 && (
@@ -144,7 +158,7 @@ export function RewindDialog({
               {data.blocked}.
             </p>
           )}
-          {cannot && cannot.length > 0 && (
+          {!onlyHide && cannot && cannot.length > 0 && (
             <div className="chat-rewind-warning" role="alert">
               <p>{failed ? 'Nothing was hidden. ' : ''}These agents can’t be rewound:</p>
               <ul>
@@ -168,7 +182,7 @@ export function RewindDialog({
         <button type="button" onClick={onClose} disabled={busy}>
           Cancel
         </button>
-        {cannot && cannot.length > 0 && (
+        {!onlyHide && cannot && cannot.length > 0 && (
           <button type="button" disabled={busy || !data} onClick={() => void confirm(true)}>
             Hide in Score only
           </button>
@@ -176,10 +190,20 @@ export function RewindDialog({
         <button
           type="button"
           className="chat-rewind-primary"
-          disabled={busy || !data || Boolean(data.blocked) || Boolean(cannot?.length)}
-          onClick={() => void confirm(false)}
+          disabled={
+            busy || !data || Boolean(data.blocked) || (!onlyHide && Boolean(cannot?.length))
+          }
+          onClick={() => void confirm(onlyHide)}
         >
-          {busy ? 'Working…' : mode === 'edit' ? 'Rewind and edit' : 'Rewind and delete'}
+          {busy
+            ? 'Working…'
+            : onlyHide
+              ? mode === 'edit'
+                ? 'Hide in Score and edit'
+                : 'Hide in Score'
+              : mode === 'edit'
+                ? 'Rewind and edit'
+                : 'Rewind and delete'}
         </button>
       </div>
     </dialog>

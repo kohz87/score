@@ -102,7 +102,7 @@ export function ModelProvidersCard({ agents }: { agents: AgentSummary[] }) {
   return (
     <section className="card bold-conn-providers" aria-labelledby="bold-providers-title">
       <div className="row wrap">
-        <h3 id="bold-providers-title">Model providers</h3>
+        <h3 id="bold-providers-title">Hermes providers</h3>
         <span className="small muted">Where the team’s thinking comes from</span>
       </div>
       {providers.isPending && <p role="status">Loading providers…</p>}

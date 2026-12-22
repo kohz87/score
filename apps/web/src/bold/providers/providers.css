@@ -1,0 +1,227 @@
+/* Score's own endpoints, keys and prices (RT.R2-13), from the prototype's SETV.connections. The key panel is a protected
+   surface: styles/protected.css keeps it whole under every custom look. */
+[data-ui='bold'] .bold-engines {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+[data-ui='bold'] .bold-engines :is(th, td) {
+  padding: var(--s3) var(--s4) var(--s3) 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+[data-ui='bold'] .bold-engines :is(th, td):last-child {
+  padding-right: 0;
+}
+
+[data-ui='bold'] .bold-engines thead th {
+  padding-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-engines tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-engines tbody th {
+  font-weight: 600;
+}
+
+[data-ui='bold'] :is(.bold-state-chip, .bold-endpoint-kind) {
+  display: inline-block;
+  padding: 3px var(--s3);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-state-chip[data-tone='ok'] {
+  color: var(--ok);
+}
+
+[data-ui='bold'] :is(.bold-state-chip[data-tone='warn'], [data-key-tone='warn']) {
+  color: var(--warn);
+}
+
+[data-ui='bold'] [data-key-tone='ok'] {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] [data-key-tone='off'] {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-endpoint-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Name and address on the left, kind and key under them, the buttons on the right. */
+[data-ui='bold'] .bold-endpoint-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s4);
+  row-gap: var(--s1);
+  align-items: center;
+  padding-block: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-endpoint-row:first-child {
+  border-top: 0;
+  padding-top: var(--s2);
+}
+
+[data-ui='bold'] :is(.bold-endpoint-name, .bold-endpoint-url, .bold-endpoint-facts) {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-endpoint-url {
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-endpoint-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-endpoint-actions {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: flex;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-endpoint-row > :is(.bold-key-panel, .bold-remove-confirm) {
+  grid-column: 1 / -1;
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .bold-endpoint-add {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] :is(.bold-key-panel, .bold-endpoint-form) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-in);
+  background: var(--field);
+}
+
+/* Inside them the panel's and the fields' colours change places, as on the agent page's tiles. */
+[data-ui='bold'] :is(.bold-key-panel, .bold-endpoint-form) :is(.field, .btn:not(.primary)) {
+  background: var(--panel);
+}
+
+[data-ui='bold'] :is(.bold-key-panel, .bold-endpoint-form) p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-key-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-width: 420px;
+}
+
+[data-ui='bold'] :is(.bold-key-fields, .bold-endpoint-fields, .bold-price-form) label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+/* The gap above is the only space between a name and its field. */
+[data-ui='bold'] :is(.bold-key-fields, .bold-endpoint-fields, .bold-price-form) .lab {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-endpoint-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-endpoint-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-endpoint-fields > :is(p, .bold-endpoint-wide) {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-prices > p {
+  margin-block: 0;
+}
+
+[data-ui='bold'] .bold-prices-actions {
+  justify-content: space-between;
+}
+
+[data-ui='bold'] .bold-person-prices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  min-height: 48px;
+}
+
+[data-ui='bold'] .bold-price-row > .mono {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-price-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s3);
+  padding-block: var(--s2);
+}
+
+[data-ui='bold'] .bold-price-form > :is(.bold-price-model, .bold-price-end) {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-price-end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-endpoint-actions {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: var(--s2);
+  }
+
+  [data-ui='bold'] .bold-endpoint-fields,
+  [data-ui='bold'] .bold-price-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-ui='bold'] .bold-endpoint-fields > label:not(.check) {
+    grid-column: 1 / -1;
+  }
+}

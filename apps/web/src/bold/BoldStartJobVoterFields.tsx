@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { DIRECT_ONLY } from './direct-only.ts'
 import type { StartJobView } from './use-start-job-view.ts'
 import './bold-start-subagents.css'
 
@@ -67,6 +68,12 @@ export function VoterFields({ view }: { view: StartJobView }) {
             >
               <AgentGlyph agent={agent} size="xs" bare decorative />
               {agent.name}
+            </button>
+          ))}
+          {view.directOnly.map((agent) => (
+            <button key={agent.id} type="button" className="bold-start-voter" disabled>
+              <AgentGlyph agent={agent} size="xs" bare decorative />
+              {agent.name} · {DIRECT_ONLY}
             </button>
           ))}
         </div>

@@ -5,6 +5,7 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { apiFetch } from '../../data/api.ts'
 import { useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { agentDisplayName, agentNameColor } from '../bold-agents.ts'
+import { directOnlyNote, isDirectOnly } from '../direct-only.ts'
 import { PinCard } from './PinCards.tsx'
 import {
   exchangePauseAsk,
@@ -57,9 +58,10 @@ function ExchangeRequestCard({
   })
 
   // Derived, never stored: a choice that stops being offered (its engine reads as turned off) can't be sent.
-  const reassignTo = reassignChoices.some((agent) => agent.id === form.agent)
+  const reassignable = reassignChoices.filter((agent) => !isDirectOnly(agent))
+  const reassignTo = reassignable.some((agent) => agent.id === form.agent)
     ? form.agent
-    : (reassignChoices[0]?.id ?? '')
+    : (reassignable[0]?.id ?? '')
 
   async function choose(option: ExchangeOption) {
     if (needsForm(option)) {
@@ -173,8 +175,9 @@ function ExchangeRequestCard({
                 onChange={(event) => setForm({ ...form, agent: event.target.value })}
               >
                 {reassignChoices.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
+                  <option key={agent.id} value={agent.id} disabled={isDirectOnly(agent)}>
                     {agentDisplayName(agent)}
+                    {directOnlyNote(agent)}
                   </option>
                 ))}
               </select>

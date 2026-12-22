@@ -20,6 +20,7 @@ import { useComposerRoom } from './use-composer-room.ts'
 import { useComposerUploads } from './use-composer-uploads.ts'
 import { useComposerVoice } from './use-composer-voice.ts'
 import { isCodingRuntime } from '../team/quota-view.ts'
+import { offersCompact } from '../../bold/direct-only.ts'
 
 export function Composer({
   roomId,
@@ -160,6 +161,7 @@ export function Composer({
     topicCommands,
     addressee,
     codingAgent: localAgentIsCoding,
+    canCompact: offersCompact(subjectAgent ?? {}),
     ids,
     textarea,
     setText,

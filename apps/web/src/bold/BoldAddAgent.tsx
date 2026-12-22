@@ -14,6 +14,7 @@ import { AddedView } from './BoldAddAgentAdded.tsx'
 import { Appearance } from './BoldAddAgentAppearance.tsx'
 import { ImportProfilePanel } from './BoldAddAgentImportPanel.tsx'
 import { NewAgentPanel } from './BoldAddAgentNewPanel.tsx'
+import { ScoreAgentPanel } from './BoldAddAgentScorePanel.tsx'
 import { fromLabels, type AddedAgent, type From } from './bold-add-agent-types.ts'
 import './bold-add-agent.css'
 
@@ -153,6 +154,7 @@ function BoldAddAgentDialog({ agents, close }: { agents: AgentSummary[]; close: 
                 onClick={() => setFrom(choice.value)}
               >
                 <b>{choice.label}</b>
+                {choice.note && <span className="small"> {choice.note}</span>}
               </button>
             ))}
           </div>
@@ -166,6 +168,14 @@ function BoldAddAgentDialog({ agents, close }: { agents: AgentSummary[]; close: 
           )}
           {from === 'import' && (
             <ImportProfilePanel
+              agents={agents}
+              close={requestClose}
+              onAdded={onAdded}
+              onBusy={setWorking}
+            />
+          )}
+          {from === 'score' && (
+            <ScoreAgentPanel
               agents={agents}
               close={requestClose}
               onAdded={onAdded}

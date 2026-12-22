@@ -6,6 +6,7 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { agentsQuery } from '../../routes/chat/queries.ts'
 import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { DIRECT_ONLY, isDirectOnly } from '../direct-only.ts'
 
 const NO_AGENTS: AgentSummary[] = []
 
@@ -29,7 +30,10 @@ function failureText(failure: unknown, fallback: string): string {
         : fallback
 }
 
-/** Agents that can join a team: ready ones only (the server refuses the rest), and none whose engine is turned off. */
+/**
+ * Agents a room dialog lists: ready ones only (the server refuses the rest), and none whose engine is turned off. One with
+ * only direct chats is listed and can't be ticked.
+ */
 function useReadyAgents(): AgentSummary[] {
   const all = useStreamQuery(agentsQuery).data ?? NO_AGENTS
   const turnedOff = useTurnedOffAgents(all)
@@ -54,6 +58,8 @@ function MemberChecklist({
   labelledBy: string
   onToggle: (agentId: string) => void
 }) {
+  // One that is in the room all the same can be taken out.
+  const barred = (agent: AgentSummary) => isDirectOnly(agent) && !chosen.includes(agent.id)
   return (
     <div role="group" aria-labelledby={labelledBy} className="bold-team-pick">
       {agents.map((agent) => (
@@ -62,11 +68,14 @@ function MemberChecklist({
             type="checkbox"
             value={agent.id}
             checked={chosen.includes(agent.id)}
-            disabled={disabled || locked === agent.id}
+            disabled={disabled || locked === agent.id || barred(agent)}
             onChange={() => onToggle(agent.id)}
           />
           <AgentGlyph agent={agent} size="sm" bare decorative />
-          <span>{agentDisplayName(agent)}</span>
+          <span>
+            {agentDisplayName(agent)}
+            {isDirectOnly(agent) && <span className="small muted"> {DIRECT_ONLY}</span>}
+          </span>
         </label>
       ))}
       {agents.length === 0 && <p className="small muted">No agent is ready yet.</p>}

@@ -1,0 +1,204 @@
+import {
+  CHAT_EFFORT_LEVELS,
+  ModelChoiceSchema,
+  type AgentProfile,
+  type ModelChoice,
+  type ModelProvider,
+  type PatchAgentProfileRequest,
+} from '@score/contract'
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { useModelProviders } from '../providers/provider-queries.ts'
+import { KeyMissing, ModelPicker } from './ModelPicker.tsx'
+import { ModelRow } from './ModelRow.tsx'
+import { profileProblem, useProfilePatch } from './profile-queries.ts'
+
+export const MOST_FALLBACKS = 3
+const nameOf = (choice: ModelChoice, providers: readonly ModelProvider[]) =>
+  `${choice.model} · ${providers.find((item) => item.id === choice.providerId)?.label ?? choice.providerId}`
+
+type Row = 'model' | 'effort' | 'fallback'
+
+/** What a Score agent runs on (prototype V.team, "Runs on"): the engine as text, its model, effort and up to three fallbacks. */
+export function RunsOnScoreCard({
+  profile,
+  initialOpen,
+}: {
+  profile: AgentProfile
+  initialOpen?: string | undefined
+}) {
+  const providers = useModelProviders()
+  const patch = useProfilePatch(profile.id)
+  const [open, setOpen] = useState<Row | null>(
+    (['model', 'effort', 'fallback'] as const).find((row) => row === initialOpen) ?? null,
+  )
+  const [notice, setNotice] = useState('')
+  const items = providers.data ?? []
+  const provider = items.find((item) => item.id === profile.model.providerId)
+  const toggle = (row: Row) => {
+    patch.reset()
+    setNotice('')
+    setOpen(open === row ? null : row)
+  }
+  const save = (body: PatchAgentProfileRequest) =>
+    patch.mutate(body, {
+      onSuccess: () => {
+        setOpen(null)
+        setNotice('Saved. It counts from the next message.')
+      },
+    })
+  const problem = patch.error && <p role="alert">{profileProblem(patch.error, 'model').text}</p>
+  const { fallbacks } = profile
+  const full = fallbacks.length >= MOST_FALLBACKS
+
+  return (
+    <>
+      <div className="bold-model-rows bold-score-rows">
+        <div className="bold-model-row">
+          <span className="bold-model-label">Engine</span>
+          <span className="bold-model-value">
+            <b>Score runtime</b> <span className="muted">· API key</span>
+            <span className="small muted bold-model-note">
+              Uses an API key from <Link to="/b/settings/connections">Settings, Connections</Link>.
+            </span>
+          </span>
+        </div>
+        <ModelRow
+          id="agent-model-model"
+          label="Model"
+          summary={
+            <>
+              <b>{profile.model.model}</b>{' '}
+              <span className="muted">· {provider?.label ?? profile.model.providerId}</span>
+              {providers.data && <KeyMissing provider={provider} />}
+            </>
+          }
+          action="Change"
+          actionLabel="Change the model"
+          open={open === 'model'}
+          onToggle={() => toggle('model')}
+        >
+          <ChoiceForm
+            start={profile.model}
+            providers={items}
+            action="Save"
+            busy={patch.isPending}
+            onSave={(model) => save({ model })}
+          />
+          {problem}
+        </ModelRow>
+        <ModelRow
+          id="agent-model-effort"
+          label="Effort"
+          summary={profile.effort ?? 'The model’s default'}
+          action="Change"
+          actionLabel="Change the effort"
+          open={open === 'effort'}
+          onToggle={() => toggle('effort')}
+        >
+          <label className="bold-provider-model">
+            <span className="lab">Effort</span>
+            <select
+              className="field"
+              value={profile.effort ?? ''}
+              disabled={patch.isPending}
+              onChange={(event) => save({ effort: event.target.value || null })}
+            >
+              <option value="">The model’s default</option>
+              {CHAT_EFFORT_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {level}
+                </option>
+              ))}
+            </select>
+          </label>
+          {problem}
+        </ModelRow>
+        <div className="bold-model-row" data-open={open === 'fallback' || undefined}>
+          <span className="bold-model-label" id="agent-model-fallback-label">
+            Fallback models, tried in order
+          </span>
+          <span className="bold-model-value">
+            {fallbacks.length === 0 ? (
+              'None yet'
+            ) : (
+              <ol className="bold-fallbacks" aria-labelledby="agent-model-fallback-label">
+                {fallbacks.map((choice, index) => (
+                  <li key={`${choice.providerId} ${choice.model}`}>
+                    <span>{nameOf(choice, items)}</span>
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      aria-label={`Remove ${choice.model}`}
+                      disabled={patch.isPending}
+                      onClick={() => save({ fallbacks: fallbacks.filter((_, at) => at !== index) })}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </span>
+          {full ? (
+            <span className="small muted">{MOST_FALLBACKS} is the most</span>
+          ) : (
+            <button
+              type="button"
+              className="btn sm bold-model-btn"
+              aria-expanded={open === 'fallback'}
+              aria-label={open === 'fallback' ? 'Close fallback models' : 'Add a fallback model'}
+              onClick={() => toggle('fallback')}
+            >
+              {open === 'fallback' ? 'Close' : 'Add'}
+            </button>
+          )}
+          {open === 'fallback' && !full && (
+            <div className="bold-model-form">
+              <ChoiceForm
+                start={{ providerId: profile.model.providerId, model: '' }}
+                providers={items}
+                action="Add"
+                busy={patch.isPending}
+                onSave={(choice) => save({ fallbacks: [...fallbacks, choice] })}
+              />
+              {problem}
+            </div>
+          )}
+        </div>
+      </div>
+      {open === null && problem}
+      {notice && <p role="status">{notice}</p>}
+      {providers.isError && <p role="alert">Couldn’t load the endpoints.</p>}
+    </>
+  )
+}
+
+function ChoiceForm({
+  start,
+  providers,
+  action,
+  busy,
+  onSave,
+}: {
+  start: ModelChoice
+  providers: readonly ModelProvider[]
+  action: string
+  busy: boolean
+  onSave: (choice: ModelChoice) => void
+}) {
+  const [draft, setDraft] = useState(start)
+  const choice = ModelChoiceSchema.safeParse({ ...draft, model: draft.model.trim() })
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (choice.success) onSave(choice.data)
+  }
+  return (
+    <form className="bold-choice-form" onSubmit={submit}>
+      <ModelPicker providers={providers} value={draft} onChange={setDraft} />
+      <button type="submit" className="btn sm primary" disabled={!choice.success || busy}>
+        {action}
+      </button>
+    </form>
+  )
+}

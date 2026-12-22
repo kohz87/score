@@ -2,6 +2,7 @@ import type { AgentSummary, Job, Room } from '@score/contract'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName, canTalkTo } from '../bold-agents.ts'
+import { directOnlyNote, isDirectOnly } from '../direct-only.ts'
 import { CloseIcon, HistoryIcon, LockIcon } from '../BoldIcons.tsx'
 import { createTeamJob, postChatHandOff, shareMessageToJob } from './direct-queries.ts'
 import { TeamSelect, useChosenTeamJobs, useTeamChoice } from '../room/team-choice.tsx'
@@ -201,7 +202,8 @@ export function AddSomeone({
     (item) =>
       item.id !== agent.id &&
       canTalkTo(item) &&
-      (!teams.chosen || teams.chosen.members.includes(item.id)),
+      // One with only direct chats is in no room; it is named here with the reason.
+      (!teams.chosen || teams.chosen.members.includes(item.id) || isDirectOnly(item)),
   )
   const title = chat.title || 'New chat'
   const startRoom = teams.chosen ?? team?.room ?? null
@@ -271,11 +273,13 @@ export function AddSomeone({
               key={item.id}
               type="button"
               className="btn sm"
-              disabled={!startRoom}
+              disabled={!startRoom || isDirectOnly(item)}
               onClick={() => setTarget(item)}
             >
               <AgentGlyph agent={item} size="xs" bare decorative />
-              {`Add ${agentDisplayName(item)}`}
+              {isDirectOnly(item)
+                ? `${agentDisplayName(item)}${directOnlyNote(item)}`
+                : `Add ${agentDisplayName(item)}`}
             </button>
           ))}
         </div>

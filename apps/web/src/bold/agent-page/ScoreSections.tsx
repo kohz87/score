@@ -1,11 +1,14 @@
 import type { AgentDetail } from '@score/contract'
 import { personaWords } from './persona-model.ts'
+import { useProfile } from './profile-queries.ts'
+import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
+import { ScoreProfileCard } from './ScoreProfileCard.tsx'
 import { SectionGap } from './SectionGap.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
 /**
- * The page of an agent on Score's own engine, until its editors come (RT.R2-13): what it is and runs on, as text; one
- * plain line for each section its engine lacks; its work. No control that would be refused.
+ * The page of an agent on Score's own engine: its texts and what it runs on, editable; one plain line for each section its
+ * engine lacks; its work. No control that would be refused. Until its profile is read, what the list says of it is text.
  */
 export function ScoreSections({
   agent,
@@ -18,6 +21,7 @@ export function ScoreSections({
   onCloseFiles: () => void
   initialOpen?: string
 }) {
+  const profile = useProfile(agent.id)
   return (
     <>
       <section
@@ -26,15 +30,31 @@ export function ScoreSections({
         aria-labelledby="agent-persona-title"
       >
         <h2 id="agent-persona-title">{personaWords(agent).title}</h2>
-        <p className="bold-agent-gap">{agent.personality.excerpt || 'Nothing written yet.'}</p>
+        {profile.data ? (
+          <ScoreProfileCard profile={profile.data} />
+        ) : (
+          <p className="bold-agent-gap">{agent.personality.excerpt || 'Nothing written yet.'}</p>
+        )}
+        {profile.isError && !profile.data && (
+          <p role="alert">
+            Couldn’t load this agent’s profile, so it can’t be changed here now.{' '}
+            <button type="button" className="link" onClick={() => void profile.refetch()}>
+              Try again
+            </button>
+          </p>
+        )}
       </section>
       <section className="bold-agent-section" id="agent-model" aria-labelledby="agent-model-title">
         <h2 id="agent-model-title">Runs on</h2>
-        <p className="bold-agent-gap">
-          <b>{agent.model?.label ?? 'Model unavailable'}</b>
-          {agent.model && ` · Through ${agent.model.via}.`}
-          {agent.model?.fallback && ` If it’s unavailable: ${agent.model.fallback}.`}
-        </p>
+        {profile.data ? (
+          <RunsOnScoreCard profile={profile.data} initialOpen={initialOpen} />
+        ) : (
+          <p className="bold-agent-gap">
+            <b>{agent.model?.label ?? 'Model unavailable'}</b>
+            {agent.model && ` · Through ${agent.model.via}.`}
+            {agent.model?.fallback && ` If it’s unavailable: ${agent.model.fallback}.`}
+          </p>
+        )}
       </section>
       <SectionGap agent={agent} section="agent-safety" />
       <SectionGap agent={agent} section="agent-section-tools" />

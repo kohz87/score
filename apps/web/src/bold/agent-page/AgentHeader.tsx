@@ -11,7 +11,6 @@ import { AgentMoreMenu } from './AgentMoreMenu.tsx'
 export function AgentHeader({
   agent,
   agents,
-  summary,
   waiting,
   editing,
   canEdit,
@@ -26,7 +25,6 @@ export function AgentHeader({
 }: {
   agent: AgentDetail
   agents: AgentSummary[]
-  summary: AgentSummary | undefined
   waiting: boolean
   editing: boolean
   canEdit: boolean
@@ -104,7 +102,6 @@ export function AgentHeader({
               </>
             )}
           </span>
-          {summary?.runtimeNote && <span className="small muted">{summary.runtimeNote}</span>}
         </div>
       </div>
       <span className="row wrap bold-agent-actions">

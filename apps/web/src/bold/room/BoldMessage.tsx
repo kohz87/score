@@ -20,6 +20,7 @@ import { saveCandidates, SaveToKnowledge } from '../../routes/knowledge/SaveToKn
 import { boldWorkspaceLink } from '../bold-links.ts'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
 import { ReplyGroup, type ReplyGroupParts } from './ReplyGroup.tsx'
+import { ReplyRemedy } from './ReplyRemedy.tsx'
 import { clearPickedVersion, groupKey, groupReplies, isFailedReply } from './reply-versions.ts'
 import { atOrAfter, authorName, isCardPointer, messageText, retryableIds } from './message-model.ts'
 
@@ -352,6 +353,7 @@ export function BoldMessage({
               {retry === 'idle' ? (failed ? 'Retry reply' : 'Try another') : 'Asking'}
             </button>
           )}
+          {failed && !readOnly && <ReplyRemedy message={message} />}
           {!imported && !readOnly && (
             <button
               type="button"

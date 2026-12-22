@@ -1,5 +1,6 @@
 import type { AgentSummary, Reports } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { runtimeLabel } from '../components/runtime-label.ts'
 import { formatDuration, formatPercent } from '../routes/reports/reports-format.ts'
 import { agentFor, spendText } from './bold-usage-model.ts'
 
@@ -65,7 +66,7 @@ export function ByAgentTable({
                     </td>
                     <td>
                       {row.cacheHitRate === null
-                        ? noFigure('Hermes gave no cache figures')
+                        ? noFigure(`${runtimeLabel(row.runtime) ?? 'Hermes'} gave no cache figures`)
                         : formatPercent(row.cacheHitRate)}
                     </td>
                     <td>{spendText(row, money)}</td>

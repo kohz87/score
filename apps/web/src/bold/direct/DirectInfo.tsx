@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import { useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { useBoldTeamRoom } from '../bold-search-queries.ts'
+import { agentCan } from '../agent-page/engine-sections.ts'
 import { agentDisplayName, agentMood, agentStateLabel } from '../bold-agents.ts'
 import { boldAgentWorkspaceLink, boldChatLink, boldJobLink } from '../bold-links.ts'
 import { jobDot } from '../room/job-dot.ts'
@@ -200,7 +201,7 @@ export function DirectInfo({
           </Link>
         </p>
       </InfoSection>
-      {current && (
+      {current && agentCan(agent, 'rooms') && (
         <InfoSection kind="add" headingId="dm-info-add" title="Bring someone in">
           <button type="button" className="btn sm" onClick={() => setAdding(true)}>
             Add someone

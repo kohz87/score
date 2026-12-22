@@ -6,6 +6,8 @@ export interface MeterProps {
   sessionId?: string
   /** Changes after every finished reply: the reading is refreshed. */
   finishedReplies: number
+  /** False for an agent whose engine can't compact: no Compact, and no words of Hermes's. */
+  canCompact?: boolean
   /** Opens the popover on the compact confirmation (the `/compress` command). */
   confirmSignal?: number | undefined
   /** `bar`: the chat's context bar draws it as "Context ▬ N%" (mock-up board 18) instead of the ring. */

@@ -13,6 +13,7 @@ import { newId } from '../../data/ids.ts'
 import type { SlashCommand } from '../../routes/chat/composer-model.ts'
 import { useTurnedOffReasons } from '../../routes/team/turned-off.ts'
 import { agentDisplayName, canTalkTo } from '../bold-agents.ts'
+import { DIRECT_ONLY, isDirectOnly } from '../direct-only.ts'
 import { changeCachedJob } from './room-queries.ts'
 import { activeJobs } from './room-model.ts'
 import type { BusyStart } from './BusyDialog.tsx'
@@ -184,6 +185,8 @@ export async function runTopicCommand(
       const who = agentDisplayName(agent)
       const off = name === 'remove' ? undefined : ctx.turnedOff?.get(agent.id)
       if (off) throw new Error(off)
+      if (name !== 'remove' && isDirectOnly(agent))
+        throw new Error(`${who} can’t join a room. ${DIRECT_ONLY}.`)
       let body: object
       let line: string
       if (name === 'lead') {

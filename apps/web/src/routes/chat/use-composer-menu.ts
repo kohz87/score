@@ -31,6 +31,7 @@ export function useComposerMenu({
   topicCommands,
   addressee,
   codingAgent = false,
+  canCompact = true,
   ids,
   textarea,
   setText,
@@ -43,6 +44,8 @@ export function useComposerMenu({
   addressee: string | null
   /** A coding agent's chat offers `/status`; a Hermes chat keeps only `/usage`. */
   codingAgent?: boolean
+  /** False: `/compress` is not in the list for this agent. */
+  canCompact?: boolean
   orchestrate?: (goal: string) => void
   topicCommands?: TopicCommands
   ids: string
@@ -100,7 +103,7 @@ export function useComposerMenu({
       ),
       ...(modelOpen ? modelRows : []),
       ...(orchestrate ? [ORCHESTRATE_MENU_ITEM] : []),
-    ].filter((item) => item.name.startsWith(slash))
+    ].filter((item) => item.name.startsWith(slash) && (canCompact || item.name !== 'compress'))
   }, [
     slash,
     addressedAgent,
@@ -113,6 +116,7 @@ export function useComposerMenu({
     modelAsk?.agentId,
     modelRows,
     codingAgent,
+    canCompact,
   ])
   const mentionItems = useMemo(() => {
     if (!mention) return []

@@ -1,0 +1,202 @@
+import type { AgentSummary, PriceStatus } from '@score/contract'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { agents, disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
+import { EndpointsCard } from './EndpointsCard.tsx'
+import { EnginesCard } from './EnginesCard.tsx'
+import { PricesCard } from './PricesCard.tsx'
+import { button, field, provider, reader, refusal, serve } from './providers-test-utils.tsx'
+
+afterEach(() => {
+  disposeRoomTest()
+  vi.unstubAllGlobals()
+})
+const change = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })
+const team: AgentSummary[] = agents
+
+test('an endpoint is added under the ID its name makes, and its key is asked for next', async () => {
+  let items = [provider()]
+  const made = provider({ id: 'openrouter', label: 'OpenRouter' })
+  const { by } = serve({
+    'GET model-providers': () => Response.json({ items }),
+    'GET model-providers/key-readers': () => Response.json({ items: [reader('builder')] }),
+    'POST model-providers': () => {
+      items = [...items, made]
+      return Response.json(made, { status: 201 })
+    },
+  })
+  renderInRoom(<EndpointsCard agents={team} />)
+  await screen.findByText('Demo models')
+  fireEvent.click(button('Add endpoint'))
+  fireEvent.click(button('OpenRouter'))
+  expect(field('Name').value).toBe('OpenRouter')
+  expect(field('What it costs').value).toBe('list')
+  fireEvent.click(button('Add endpoint'))
+  expect(await screen.findByRole('form', { name: 'Key for OpenRouter' })).toBeDefined()
+  expect(by('POST')).toMatchObject([
+    {
+      body: {
+        id: 'openrouter',
+        kind: 'openai-compatible',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        local: false,
+        pricing: 'list',
+      },
+    },
+  ])
+})
+
+test('a lost answer is asked for again with the same request; another draft is another request', async () => {
+  const answers = [
+    () => Promise.reject(new TypeError('lost')),
+    () => refusal('conflict'),
+    () => refusal('bad_address', 400, undefined, 'Plain http needs a local address.'),
+  ]
+  const { by } = serve({
+    'GET model-providers': () => Response.json({ items: [] }),
+    'POST model-providers': () => answers.shift()!(),
+  })
+  renderInRoom(<EndpointsCard agents={team} />)
+  await screen.findByText(/None yet/)
+  fireEvent.click(button('Add endpoint'))
+  change('Name', 'My server')
+  change('Address', 'https://models.example.com/v1')
+  fireEvent.click(button('Add endpoint'))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/didn’t answer/)
+  fireEvent.click(button('Add endpoint'))
+  expect(await screen.findByText(/This name’s ID is or was used/)).toBeDefined()
+  change('Name', 'My other server')
+  fireEvent.click(button('Add endpoint'))
+  expect(await screen.findByText('Plain http needs a local address.')).toBeDefined()
+  const [first, again, other] = by('POST').map((item) => item.key)
+  expect(first).toBeTruthy()
+  expect(again).toBe(first)
+  expect(other).not.toBe(first)
+  // What was typed is still there.
+  expect(field('Address').value).toBe('https://models.example.com/v1')
+})
+
+test('a local address says that nothing protects the key on its way, and may be free', async () => {
+  serve({ 'GET model-providers': () => Response.json({ items: [] }) })
+  renderInRoom(<EndpointsCard agents={team} />)
+  await screen.findByText(/None yet/)
+  fireEvent.click(button('Add endpoint'))
+  const prices = () => [...field('What it costs').querySelectorAll('option')].map((o) => o.value)
+  expect(prices()).toEqual(['person', 'none'])
+  expect(screen.queryByRole('note')).toBeNull()
+  fireEvent.click(field(/runs on this computer/))
+  expect(screen.getByRole('note').textContent).toMatch(/cross the network unprotected/)
+  expect(prices()).toEqual(['free', 'person', 'none'])
+  change('What it costs', 'free')
+  fireEvent.click(field(/runs on this computer/))
+  expect(field('What it costs').value).toBe('person')
+})
+
+test('an endpoint in use names the agents, before and after the server says so', async () => {
+  const { by } = serve({
+    'GET model-providers': () =>
+      Response.json({ items: [provider({ inUseBy: ['lead', 'builder'] })] }),
+    'DELETE model-providers/demo': () => refusal('provider_in_use', 409, ['lead', 'reviewer']),
+  })
+  renderInRoom(<EndpointsCard agents={team} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Demo models' }))
+  const panel = await screen.findByRole('group', { name: /Remove Demo models/ })
+  expect(panel.textContent).toContain('lead and builder use this endpoint.')
+  fireEvent.click(within(panel).getByRole('button', { name: /^Remove/ }))
+  expect(await screen.findByText(/lead and reviewer use this endpoint\./)).toBeDefined()
+  expect(by('DELETE')).toHaveLength(1)
+})
+
+test('a key from the environment has no key button', async () => {
+  serve({
+    'GET model-providers': () =>
+      Response.json({ items: [provider({ key: { source: 'environment', last4: 'wxyz' } })] }),
+  })
+  renderInRoom(<EndpointsCard agents={team} />)
+  expect(await screen.findByText('Key …wxyz, from the environment')).toBeDefined()
+  expect(screen.queryByRole('button', { name: /key/i })).toBeNull()
+})
+
+test('Engines says how each signs in, and never that Codex is signed in', async () => {
+  const program = (runtime: string, label: string) => ({
+    runtime,
+    label,
+    state: 'ready',
+    version: '0.160.1',
+    testedVersions: ['0.160.1'],
+    quota: '',
+    message: null,
+    unverifiedPermissions: [],
+    warning: null,
+  })
+  serve({
+    'GET model-providers': () => Response.json({ items: [] }),
+    'GET coding-agents/runtimes': () =>
+      Response.json({ items: [program('codex', 'Codex'), program('claude-code', 'Claude Code')] }),
+  })
+  renderInRoom(<EnginesCard />)
+  await waitFor(() =>
+    expect(screen.getAllByRole('row').map((row) => row.textContent)).toEqual([
+      'EngineHow it signs inStatus',
+      'Score runtimeAPI keys belowNeeds an endpoint',
+      'CodexSign in with ChatGPT, inside CodexInstalled',
+      expect.stringMatching(/^HermesCurrent engine, while the move happens/),
+    ]),
+  )
+})
+
+const status: PriceStatus = {
+  source: 'the price list',
+  fetchedAt: '2026-12-03T09:00:00.000Z',
+  stale: false,
+  held: 2,
+  updateDaily: true,
+  lastProblem: null,
+}
+test('Prices: their day, what was held, the daily switch and a check now', async () => {
+  const { by } = serve({
+    'GET settings/prices': () => Response.json(status),
+    'GET model-providers': () => Response.json({ items: [provider({ pricing: 'list' })] }),
+    'PUT settings/prices': (body) => Response.json({ ...status, ...(body as object) }),
+    'POST settings/prices/check': () => refusal('provider_error', 502),
+  })
+  renderInRoom(<PricesCard />)
+  expect(await screen.findByText('Prices from 3 December 2026.')).toBeDefined()
+  expect(screen.getByText(/^2 prices were kept at their old value/)).toBeDefined()
+  // No fields for prices where they come from the list.
+  expect(screen.queryByRole('group', { name: /Prices of/ })).toBeNull()
+  const daily = screen.getByRole<HTMLInputElement>('switch', { name: 'Update prices every day' })
+  fireEvent.click(daily)
+  await waitFor(() => expect(daily.checked).toBe(false))
+  expect(by('PUT')[0]!.body).toEqual({ updateDaily: false })
+  fireEvent.click(button('Check prices now'))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/The old prices stay/)
+})
+
+test('a typed price: an empty cache price stays unknown, never 0, and a wrong one can’t be saved', async () => {
+  const { by } = serve({
+    'GET settings/prices': () => Response.json(status),
+    'GET model-providers': () => Response.json({ items: [provider()] }),
+    'GET model-providers/demo/prices': () => Response.json({ items: [] }),
+    'PUT model-providers/demo/prices': (body) => Response.json(body),
+  })
+  renderInRoom(<PricesCard />)
+  expect(await screen.findByText(/is “not known” in Reports/)).toBeDefined()
+  fireEvent.click(button('Add a price'))
+  change('Model', 'large-1')
+  change('Input', '3')
+  expect(button('Save price').disabled).toBe(true)
+  change('Output', '15 dollars')
+  expect(button('Save price').disabled).toBe(true)
+  expect(screen.getByText(/A price is a number/)).toBeDefined()
+  change('Output', '15')
+  fireEvent.click(button('Save price'))
+  expect(await screen.findByText('Saved the price of large-1.')).toBeDefined()
+  expect(by('PUT')[0]!.body).toEqual({
+    model: 'large-1',
+    inputUsd: 3,
+    outputUsd: 15,
+    cacheReadUsd: null,
+    cacheWriteUsd: null,
+  })
+})

@@ -1,4 +1,5 @@
 import type { Message } from '@score/contract'
+import { scoreFailure } from './score-failures.ts'
 
 // 2.4.0 Try another reply: replies written again for the same message share `alternativeOf` (the first reply's id).
 // The stream shows such a group as one message at its first remaining member's place. Pure helpers, no React.
@@ -41,6 +42,7 @@ export function groupReplies(messages: Message[]): ReplyGroups {
  */
 export function isFailedReply(message: Message): boolean {
   if (message.author.kind !== 'agent' || message.streaming) return false
+  if (scoreFailure(message)) return true
   const last = message.parts.findLast((part) => part.kind === 'text')
   if (!last || last.kind !== 'text') return false
   return /^(This run (failed|was interrupted|was stopped)|Couldn['’]t start this agent|This agent isn['’]t ready)/.test(

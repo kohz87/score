@@ -1,0 +1,159 @@
+import { ModelNameSchema, type ModelProvider, type PersonPriceRequest } from '@score/contract'
+import { useQuery } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { providerProblem } from './provider-errors.ts'
+import { personPricesQuery, useSavePersonPrice } from './provider-queries.ts'
+import { typedUsd } from './providers-model.ts'
+
+const FIELDS = [
+  ['inputUsd', 'Input'],
+  ['outputUsd', 'Output'],
+  ['cacheReadUsd', 'Cache read'],
+  ['cacheWriteUsd', 'Cache write'],
+] as const
+type Field = (typeof FIELDS)[number][0]
+type Draft = { model: string } & Record<Field, string>
+const EMPTY: Draft = { model: '', inputUsd: '', outputUsd: '', cacheReadUsd: '', cacheWriteUsd: '' }
+const draftOf = (price: PersonPriceRequest): Draft => ({
+  model: price.model,
+  inputUsd: String(price.inputUsd),
+  outputUsd: String(price.outputUsd),
+  cacheReadUsd: price.cacheReadUsd === null ? '' : String(price.cacheReadUsd),
+  cacheWriteUsd: price.cacheWriteUsd === null ? '' : String(price.cacheWriteUsd),
+})
+
+/** The prices a person types for one endpoint's models, in USD per million tokens. */
+export function PersonPrices({ provider }: { provider: ModelProvider }) {
+  const prices = useQuery(personPricesQuery(provider.id))
+  const [editing, setEditing] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
+  const close = (said: string) => {
+    setEditing(null)
+    setNotice(said)
+  }
+  return (
+    <div className="bold-person-prices" role="group" aria-label={`Prices of ${provider.label}`}>
+      <b>{provider.label}</b>
+      <span className="small muted">USD per million tokens, as you typed them</span>
+      {prices.isError && <p role="alert">Couldn’t load these prices.</p>}
+      {prices.data?.length === 0 && editing === null && (
+        <p className="small muted">
+          No prices yet, so what these models cost is “not known” in Reports.
+        </p>
+      )}
+      {(prices.data ?? []).map((price) =>
+        editing === price.model ? (
+          <PriceForm key={price.model} provider={provider} price={price} onClose={close} />
+        ) : (
+          <div key={price.model} className="bold-price-row">
+            <span className="mono">{price.model}</span>
+            <span className="small muted">
+              {FIELDS.filter(([field]) => price[field] !== null)
+                .map(([field, label]) => `${label} $${price[field]}`)
+                .join(' · ')}
+            </span>
+            <button
+              type="button"
+              className="btn sm ghost"
+              aria-label={`Change the price of ${price.model}`}
+              onClick={() => {
+                setNotice('')
+                setEditing(price.model)
+              }}
+            >
+              Change
+            </button>
+          </div>
+        ),
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {editing === '' ? (
+        <PriceForm provider={provider} onClose={close} />
+      ) : (
+        prices.data && (
+          <button
+            type="button"
+            className="btn sm bold-endpoint-add"
+            onClick={() => {
+              setNotice('')
+              setEditing('')
+            }}
+          >
+            Add a price
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+function PriceForm({
+  provider,
+  price,
+  onClose,
+}: {
+  provider: ModelProvider
+  price?: PersonPriceRequest
+  onClose: (said: string) => void
+}) {
+  const [draft, setDraft] = useState(price ? draftOf(price) : EMPTY)
+  const save = useSavePersonPrice(provider.id)
+  const typed = Object.fromEntries(FIELDS.map(([field]) => [field, typedUsd(draft[field])]))
+  const { inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } = typed as Record<
+    Field,
+    number | null | undefined
+  >
+  const model = draft.model.trim()
+  const wrong = Object.values(typed).includes(undefined)
+  const body: PersonPriceRequest | null =
+    ModelNameSchema.safeParse(model).success &&
+    typeof inputUsd === 'number' &&
+    typeof outputUsd === 'number' &&
+    cacheReadUsd !== undefined &&
+    cacheWriteUsd !== undefined
+      ? { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }
+      : null
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (body) save.mutate(body, { onSuccess: () => onClose(`Saved the price of ${model}.`) })
+  }
+  return (
+    <form className="bold-price-form" aria-label="Price of a model" onSubmit={submit}>
+      <label className="bold-price-model">
+        <span className="lab">Model</span>
+        <input
+          className="field mono"
+          required
+          maxLength={200}
+          readOnly={price !== undefined}
+          value={draft.model}
+          onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+        />
+      </label>
+      {FIELDS.map(([field, label]) => (
+        <label key={field}>
+          <span className="lab">{label}</span>
+          <input
+            className="field"
+            inputMode="decimal"
+            placeholder={field.startsWith('cache') ? 'Not known' : '0.00'}
+            value={draft[field]}
+            onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+          />
+        </label>
+      ))}
+      <div className="bold-price-end">
+        {wrong && <p className="small muted">A price is a number from 0 to 100000.</p>}
+        {save.error && <p role="alert">{providerProblem(save.error, 'price').text}</p>}
+        <div className="row wrap">
+          <button type="submit" className="btn sm primary" disabled={!body || save.isPending}>
+            Save price
+          </button>
+          <button type="button" className="btn sm ghost" onClick={() => onClose('')}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </form>
+  )
+}

@@ -1,15 +1,32 @@
 import type { AgentSummary } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { SCHEDULES } from './bold-start-job.ts'
+import { DIRECT_ONLY } from './direct-only.ts'
 import type { StartJobView } from './use-start-job-view.ts'
+
+/** A picker's chip for an agent that can't be chosen: it is named, with the reason. */
+export function DirectOnlyChip({ agent }: { agent: AgentSummary }) {
+  return (
+    <label className="chip start-agent-chip bold-direct-only">
+      <input type="checkbox" checked={false} disabled readOnly />
+      <AgentGlyph agent={agent} size="sm" bare decorative />
+      <span>
+        {agent.name} <span className="small muted">{DIRECT_ONLY}</span>
+      </span>
+    </label>
+  )
+}
 
 export function AgentPick({
   agents,
+  directOnly = [],
   leadId,
   chosen,
   onChange,
 }: {
   agents: AgentSummary[]
+  /** Shown with the reason, never chosen. */
+  directOnly?: AgentSummary[]
   leadId: string
   chosen: string[]
   onChange: (next: string[]) => void
@@ -38,6 +55,9 @@ export function AgentPick({
             </label>
           )
         })}
+        {directOnly.map((agent) => (
+          <DirectOnlyChip key={agent.id} agent={agent} />
+        ))}
       </div>
     </fieldset>
   )
@@ -80,6 +100,7 @@ export function StartJobLead({ view }: { view: StartJobView }) {
       </div>
       <AgentPick
         agents={view.agents}
+        directOnly={view.directOnly}
         leadId={view.leadId}
         chosen={view.allowedFor}
         onChange={(next) => {
@@ -224,6 +245,11 @@ export function StartJobAdvisor({ view }: { view: StartJobView }) {
               {agent.name}
             </option>
           ))}
+        {view.directOnly.map((agent) => (
+          <option key={agent.id} value={agent.id} disabled>
+            {agent.name} · {DIRECT_ONLY}
+          </option>
+        ))}
       </select>
       <span className="small muted" id="start-advisor-help">
         A strong model Score asks before the plan, when a failure repeats, and before it finishes.

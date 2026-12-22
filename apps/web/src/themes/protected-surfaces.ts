@@ -63,6 +63,8 @@ export const protectedClasses = [
   'orch-stuck',
   // PLAN 11.9a: bold credential panels, the Add tool server form, and trigger secrets / rotate-delete decisions
   'bold-connect-panel',
+  // RT.R2-13: a key for Score's own endpoint, with everyone who could read it
+  'bold-key-panel',
   'bold-tool-add',
   // 2.0.3: the inline confirm before removing a provider, tool server or messaging connection
   'bold-remove-confirm',
