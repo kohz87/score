@@ -25,6 +25,7 @@ export function targetOf(
 export function repeatingJob(sqlite: DatabaseSync, summary: RoutineSummary): RepeatingJob {
   return RepeatingJobSchema.parse({
     ...summary,
+    by: 'hermes',
     agentId: agentOf(summary.id),
     nextRunAt: summary.nextRunAt ?? null,
     provider: summary.provider ?? null,
