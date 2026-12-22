@@ -209,7 +209,8 @@ export function registerProfileRoutes(
       identity: randomUUID(),
       apply: ({ sqlite }) => {
         assertAgentAdmits(sqlite, agentId)
-        const previous = readAgent(sqlite, agentId)!
+        const previous = readAgent(sqlite, agentId)
+        if (!previous) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
         if (body.name) {
           sqlite
             .prepare(

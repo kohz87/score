@@ -104,3 +104,32 @@ export function isRemovedProfile(sqlite: DatabaseSync, agentId: string): boolean
     .get(agentId)
   return removed !== undefined && runtimeOfAgent(sqlite, agentId) !== 'hermes'
 }
+
+/**
+ * Whether the id is one of a Score or coding agent that was removed: a row says so, no live row has the id and no Hermes
+ * agent holds it. A list of agents read before the removal still names it.
+ */
+export function isRemovedAgent(sqlite: DatabaseSync, agentId: string): boolean {
+  const held = sqlite
+    .prepare(
+      `SELECT COUNT(*) AS rows, COUNT(removed_at) AS removed
+       FROM (SELECT removed_at FROM agent_profiles WHERE id = ?
+             UNION ALL SELECT removed_at FROM coding_agents WHERE id = ?)`,
+    )
+    .get(agentId, agentId) as { rows: number; removed: number }
+  return held.rows > 0 && held.rows === held.removed && runtimeOfAgent(sqlite, agentId) !== 'hermes'
+}
+
+/** The name the team showed for an agent that was removed; null for any other id. Its projection is gone. */
+export function removedAgentName(sqlite: DatabaseSync, agentId: string): string | null {
+  if (!isRemovedAgent(sqlite, agentId)) return null
+  const { name } = sqlite
+    .prepare(
+      `SELECT COALESCE((SELECT display_name FROM agent_lifecycle WHERE agent_id = i.id),
+                       (SELECT name FROM agent_profiles WHERE id = i.id),
+                       (SELECT name FROM coding_agents WHERE id = i.id)) AS name
+       FROM (SELECT ? AS id) i`,
+    )
+    .get(agentId) as { name: string }
+  return name
+}

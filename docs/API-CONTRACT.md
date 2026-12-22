@@ -218,7 +218,7 @@ type MessagePart =
 type Message = {
   id: string
   roomId: string
-  author: { kind: 'you' } | { kind: 'agent'; agentId: AgentId }
+  author: { kind: 'you' } | { kind: 'agent'; agentId: AgentId; name?: string } // `name`: only in message reads, when a Score or coding agent was removed (it is in no list of agents)
   to: AgentId[]
   parts: MessagePart[]
   createdAt: string
@@ -2208,6 +2208,7 @@ url; command; postsThisHour; postLimitPerHour }`. `available: false` (and `url`/
 - **H** `POST /api/agents/:agentId/mcp/token` → `{ token; access: McpAccess }`: creates or rotates (the old token stops
   working at once); the only response that carries the token (`Cache-Control: no-store`).
 - **H** `DELETE /api/agents/:agentId/mcp/token` → `McpAccess` (revokes).
+- All of these answer `404 not_found` for a Score or coding agent that was removed.
 - **H** `POST /api/agents/:agentId/mcp/reload` → `McpReloadResult` `{ agentId; scope: 'profile' | 'gateway' }` (3.7.9,
   decision 140): restarts the agent's gateway so its Hermes reconnects MCP and lists Score's tools again (`hermes -p
 <agent> gateway restart`: a named profile restarts alone inside the shared gateway; `default` restarts the whole
@@ -3293,14 +3294,15 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
   address changes while a key is being saved: `409 conflict`. While the key comes from the environment, address and key can't be
   changed here: `409 key_from_environment`.
 - `422 bad_address` for an address Score doesn't call. Without a security password service: `501 unsupported`.
-- `ProviderModel` `{ model, label, contextTokens: number | null }`. `ModelChoice` `{ providerId, model }`.
+- `ProviderModel` `{ model, label, contextTokens: number | null }`. `ModelChoice` `{ providerId, model }`. A model name has 1 to 200
+  characters on one line: no control character, line break or half a surrogate pair.
 
 **Score agents and their profiles**
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
-| `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id |
+| `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id; its messages carry its name (`Message.author.name`) |
 | `GET /api/agents/:id/profile` | | | `AgentProfile` |
 | `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks`; `effort: null` is the model's own) | `AgentProfile` |
 | `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
@@ -3311,6 +3313,7 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 - `422 provider_missing` for a provider that doesn't exist or was removed. A provider without a key is allowed.
 - A text may have 262,144 bytes of UTF-8 (`413 too_large` above); from 32,768 the screen warns. A save names the revision it was
   written on (0: never saved); an older one is `409 conflict` with the current text and revision in `details`, and changes nothing.
+- `name` and `role` are one line; half a surrogate pair in them is `400 bad_request`, and so are a NUL or half a pair in a text.
 - A text never changes a setting.
 
 **Prices** (USD per million tokens)

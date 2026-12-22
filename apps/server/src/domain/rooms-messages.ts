@@ -2,6 +2,7 @@ import { releaseMessageMedia } from './media-refs.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { MessageSchema, MessageSpeedSchema, type MessageSpeed, type Message } from '@score/contract'
 import { z } from 'zod'
+import { removedAgentName } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { markStaleSummaries } from './summary-stale.ts'
@@ -42,6 +43,20 @@ export function messageFromRow(value: unknown): Message {
     ...(row.model ? { model: row.model } : {}),
     ...(row.reply_kind ? { retryable: row.reply_kind === 'person' } : {}),
     ...(speedOf(row.speed) ? { speed: speedOf(row.speed) } : {}),
+  })
+}
+
+/** Messages as a person reads them: those of a removed agent carry its name, which `GET /api/agents` no longer gives. */
+export function messagesToRead(sqlite: DatabaseSync, rows: unknown[]): Message[] {
+  const names = new Map<string, string | null>()
+  return rows.map((row) => {
+    const message = messageFromRow(row)
+    const { author } = message
+    if (author.kind === 'you') return message
+    let name = names.get(author.agentId)
+    if (name === undefined)
+      names.set(author.agentId, (name = removedAgentName(sqlite, author.agentId)))
+    return name === null ? message : { ...message, author: { ...author, name } }
   })
 }
 
