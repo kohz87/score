@@ -137,9 +137,9 @@ export const PatchTaskSchema = z
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0)
-/** Decision 183: the contract's shapes; `deliverTo` is Score's own and never reaches Hermes. */
-export const CreateRoutineSchema = CreateRepeatingJobSchema
-export const PatchRoutineSchema = PatchRepeatingJobSchema
+/** The contract's shapes. `deliverTo` is Score's own; a spending limit, which Hermes lacks, is refused, never dropped. */
+export const CreateRoutineSchema = CreateRepeatingJobSchema.refine((req) => !req.spendCapUsd)
+export const PatchRoutineSchema = PatchRepeatingJobSchema.refine((req) => !req.spendCapUsd)
 export const TaskFilterSchema = z.object({
   room: z.string().min(1).optional(),
   agent: AgentIdSchema.optional(),

@@ -107,12 +107,19 @@ export const TriggerSecretSchema = z.object({
 export const TriggerCreatedSchema = z.object({ trigger: TriggerSchema, secret: z.string() })
 export const TriggersResponseSchema = z.object({ items: z.array(TriggerSchema) })
 
+/** What started a job by itself. Only `trigger` brings in text of strangers (the memory rule of RT.R4-5 reads this). */
+export const JobSourceKindSchema = z.enum(['trigger', 'schedule', 'task'])
+export type JobSourceKind = z.infer<typeof JobSourceKindSchema>
+
 /** `Job.source`: where a job came from, for the "Started by" card and the tab's reference. */
 export const JobSourceSchema = z.object({
+  /** RT.R5; absent means trigger, as in every job stored before it. */
+  kind: JobSourceKindSchema.optional(),
   app: z.string(),
   ref: z.string(),
   title: z.string().nullable(),
   link: z.string().nullable(),
+  /** The id of whatever started the job: a trigger, a repeating job (`rj_…`) or a task (`st_…`). */
   triggerId: z.string().min(1),
   /** Mapped fields the call didn't have ("ticket.title"): the job still started. */
   missing: z.array(z.string()),

@@ -217,3 +217,22 @@ test('run now is refused with 409 paused while the team or the agent is paused',
   env.db.sqlite.prepare('DELETE FROM agent_pauses').run()
   expect((await call('POST', url)).statusCode).toBe(200)
 })
+
+// RT.R5-1: Hermes has no such limit, so taking it and dropping it would let a person believe there is one.
+test('a spending limit on a Hermes job is refused, never dropped', async () => {
+  await boot('fake')
+  const url = '/api/agents/builder/routines'
+  const job = { title: 'Build check', schedule: 'every 2h', prompt: 'Check the build.' }
+  const before = (await app.inject(url)).json().items.length
+  expect((await call('POST', url, { ...job, spendCapUsd: 1 }, 'cap-1')).statusCode).toBe(400)
+  expect((await app.inject(url)).json().items).toHaveLength(before)
+  const made = RoutineSummarySchema.parse((await call('POST', url, job, 'cap-2')).json())
+  expect(
+    (await call('PATCH', `/api/routines/${made.id}`, { enabled: false, spendCapUsd: 1 }))
+      .statusCode,
+  ).toBe(400)
+  const [kept] = (await app.inject(url))
+    .json()
+    .items.filter((one: { id: string }) => one.id === made.id)
+  expect(kept.enabled).toBe(true)
+})

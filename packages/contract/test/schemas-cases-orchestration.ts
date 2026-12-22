@@ -257,7 +257,7 @@ export const orchestrationCases = [
   ['RunControlSchema', { orchestrationRevision: 2 }, { orchestrationRevision: 0 }],
   [
     'TaskCreateRequestSchema',
-    { title: 'Write the changelog', assignee: 'builder', start: 'now' },
+    { title: 'Write the changelog', assignee: 'builder', start: 'now', dependsOn: ['st_1'] },
     { title: '  ', start: 'soon' },
   ],
   ['TaskPatchRequestSchema', { title: 'New title' }, {}],
