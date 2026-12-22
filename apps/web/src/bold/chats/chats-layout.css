@@ -71,9 +71,9 @@
 }
 
 @media (max-width: 860px) {
-  /* The list and the chat bar run edge to edge, past the shell's 20px page padding. */
+  /* The list and the chat bar run edge to edge, past the shell's 16px page padding. */
   [data-ui='bold'] .roomgrid.bold-chats {
-    margin-inline: -20px;
+    margin-inline: -16px;
   }
 
   [data-ui='bold'] .bold-chat-row.direct .bold-chat-top b {

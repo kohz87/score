@@ -103,8 +103,8 @@
   }
   /* The phone tab bar's Needs-you count (11.12c): a solid badge a theme may not blend into the tab bar. */
   html[data-look='custom'] .bold-tab-count[data-protected] {
-    background-color: var(--bad) !important;
-    color: #fff !important;
+    background-color: #ececf1 !important;
+    color: #12131a !important;
     box-shadow: 0 0 0 2px var(--bg) !important;
   }
   /* The top bar's Needs-you count (shown where the dock rings hide): a light object of Score's own, so a picture behind

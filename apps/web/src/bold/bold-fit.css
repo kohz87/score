@@ -34,3 +34,34 @@ body.fit [data-ui='bold'] .side {
 body.fit [data-ui='bold'] .stream {
   min-height: 120px;
 }
+
+/* Nothing floats over a card (docs/invariants/v2-runtime.md): the shell's undo toasts take a place of their own in
+   its column. Above the page, except on the fixed-height chat screen of a wider window, where they go below the room
+   (on a phone the tab bar has the bottom). */
+[data-ui='bold'] > .bold-job-toasts,
+[data-ui='bold'] > .bold-delete-toasts {
+  position: static;
+  flex: none;
+  align-self: center;
+  order: -1;
+  margin: 8px 0 0;
+  transform: none;
+}
+
+@media (min-width: 601px) {
+  body.fit [data-ui='bold'] > .bold-job-toasts,
+  body.fit [data-ui='bold'] > .bold-delete-toasts {
+    order: 0;
+    margin: 0 0 8px;
+  }
+}
+
+/* The safe-look banner stays fixed (themes/look.css), so the chat screen ends above it. A page that scrolls only gets
+   room at its end: there the banner can still lie over a card until the person scrolls (open in the invariants). */
+body.fit:has(.look-banner) [data-ui='bold'].bold-shell {
+  height: calc(100dvh - 84px);
+}
+
+body:not(.fit):has(.look-banner) [data-ui='bold'] .main {
+  padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px));
+}

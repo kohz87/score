@@ -175,15 +175,23 @@ test('a phone has one bar, at the bottom, and reaches the terminal through More'
 // The script's PHONE width and the stylesheets' are two copies of one number (docs/invariants/v2-runtime.md).
 test('the stylesheets switch to the tab bar at the same width as the shell', () => {
   const width = /max-width: (\d+)px/.exec(PHONE)![1]!
+  const read = (file: string) => readFileSync(`${__dirname}/${file}`, 'utf8')
+  const widths = (css: string) =>
+    new Set([...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((match) => match[1]))
   for (const file of [
     'shell/shell-rail.css',
     'bold-topbar.css',
     'bold-base.css',
     'bold-theme.css',
-  ]) {
-    const css = readFileSync(`${__dirname}/${file}`, 'utf8')
-    const widths = [...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((match) => match[1])
-    expect(widths.length, file).toBeGreaterThan(0)
-    expect(new Set(widths), file).toEqual(new Set([width]))
+    'room/bold-room-needs.css',
+    'bold-fit.css',
+  ])
+    expect(widths(read(file)), file).toEqual(new Set([width]))
+  // Two files also hold the room's own 860px layout (BoldRoom.tsx): those blocks must not know the tab bar.
+  for (const file of ['bold-responsive.css', 'bold-first-run.css']) {
+    const css = read(file)
+    expect(widths(css), file).toEqual(new Set([width, '860']))
+    const room = css.slice(css.indexOf('@media (max-width: 860px)'))
+    expect(room.slice(0, room.indexOf('\n}\n')), file).not.toMatch(/tabbar|76px|96px/)
   }
 })

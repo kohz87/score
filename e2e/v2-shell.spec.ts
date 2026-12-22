@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openBoldRoom } from './bold-room-fixtures.ts'
 import { pair } from './pair.ts'
 import { openSearch, shellNav } from './shell.ts'
+import { isOnTop } from './themes-decision.ts'
+import { mockThemes } from './themes-fixtures.ts'
+import { hostile } from './themes-safety-helpers.ts'
 
 // RT.U1-1: the v2 shell at the prototype's three widths, dark and light: the icon rail, the phone bar with More, the
 // page frame, and the keyboard (also with reduced motion).
@@ -171,3 +175,104 @@ for (const size of sizes) {
     })
   })
 }
+
+// Asking for the phone's side sheet at a desktop width used to set the flag that makes the rail inert, with no sheet to
+// close: every rail item, Settings included, stopped answering until a reload.
+for (const width of [1440, 1000] as const) {
+  test.describe(`room at ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('asking for the side panel never leaves the rail dead', async ({ page }) => {
+      await openBoldRoom(page)
+      const dead = page.locator('.bold-rail[inert]')
+      for (const query of ['jobs=1', 'jobs=open']) {
+        await page.goto(`/b?${query}`)
+        await expect(page).toHaveURL(/\/b$/)
+        await expect(page.locator('#chat-info-topics')).toBeVisible()
+        await expect(dead).toHaveCount(0)
+      }
+      // A fresh visit: a click before the last landing has rendered would leave the address unchanged for React.
+      await page.goto('/b')
+      await page.getByRole('button', { name: /more open$/ }).click()
+      await expect(page).toHaveURL(/\/b$/)
+      await expect(dead).toHaveCount(0)
+      await shellNav(page).getByRole('button', { name: 'Settings' }).click()
+      await expect(page).toHaveURL(/\/b\/settings$/)
+    })
+  })
+}
+
+// 601–860px: the rail is drawn and the room still uses its phone layout.
+for (const width of [601, 700, 860] as const) {
+  test.describe(`room at ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('the room sits between the rail and the edge, and the closed sheet frees the rail', async ({
+      page,
+    }) => {
+      await openBoldRoom(page)
+      const room = (await page.locator('.roomgrid.bold-chats').boundingBox())!
+      expect(room.x).toBeGreaterThanOrEqual(76)
+      expect(room.x + room.width).toBeLessThanOrEqual(width)
+      await noSideScroll(page, `room at ${width}`)
+      await page.goto('/b?jobs=1')
+      await expect(page.locator('.bold-rail[inert]')).toHaveCount(1)
+      // The sheet's Escape is listening once focus has moved into the sheet.
+      await expect(page.locator('.bold-sidecol :focus')).toHaveCount(1)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.bold-rail[inert]')).toHaveCount(0)
+      // Leaving the room with the sheet open (Back, or a pick in Search) frees the rail too.
+      await page.goto('/b?jobs=1')
+      await expect(page.locator('.bold-rail[inert]')).toHaveCount(1)
+      await page.evaluate(() => {
+        history.pushState({}, '', '/b/tasks')
+        dispatchEvent(new PopStateEvent('popstate'))
+      })
+      await expect(page).toHaveURL(/\/b\/tasks$/)
+      await expect(page.locator('.bold-rail[inert]')).toHaveCount(0)
+    })
+  })
+}
+
+// A phone on its side gets the rail, which doesn't fit: the items scroll, Settings (the way back from a custom look)
+// stays on screen.
+test.describe('a short window', () => {
+  test.use({ viewport: { width: 844, height: 390 } })
+
+  test('Settings is on screen and takes the click under a custom look', async ({ page }) => {
+    await mockThemes(page, [hostile], { active: 'hostile', mode: 'dark' })
+    await pair(page)
+    await page.goto('/b/tasks')
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+    const settings = shellNav(page).getByRole('button', { name: 'Settings' })
+    await expect(settings).toBeInViewport({ ratio: 1 })
+    expect(await isOnTop(shellNav(page).getByRole('button', { name: 'Search' }))).toBe(true)
+    await settings.click({ trial: true })
+    const box = (await settings.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(390)
+    await settings.click()
+    await expect(page).toHaveURL(/\/b\/settings$/)
+  })
+})
+
+test.describe('Search on a phone layout', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('Ctrl+K hands focus back to More, also when More was open', async ({ page }) => {
+    await pair(page)
+    await open(page, '/b/agents', 'Agents')
+    const more = shellNav(page).getByRole('button', { name: 'More' })
+    const sheet = page.getByRole('dialog', { name: 'Go to' })
+    const search = page.getByRole('dialog', { name: 'Search and commands' })
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    for (const openMore of [false, true]) {
+      if (openMore) await more.click()
+      await page.keyboard.press('Control+k')
+      await expect(search).toBeVisible()
+      await expect(sheet).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(search).toHaveCount(0)
+      await expect(more).toBeFocused()
+    }
+  })
+})

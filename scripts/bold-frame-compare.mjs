@@ -51,7 +51,9 @@ try {
     await page.screenshot({ path: join(output, `bold-board-01-${size}.png`) })
 
     await page.goto(`${baseURL}/b`)
-    await page.locator('[data-ui="bold"] .top .word').waitFor({ timeout: 20_000 })
+    await page
+      .locator('[data-ui="bold"] :is(.bold-rail, .bold-tabbar)')
+      .waitFor({ timeout: 20_000 })
     await page.locator('[data-ui="bold"] .bold-job-tab').first().waitFor({ timeout: 20_000 })
     await page.locator('[data-ui="bold"] .bold-request').first().waitFor({ timeout: 20_000 })
     if (viewport.width > 860) {
@@ -86,7 +88,9 @@ try {
     await page.screenshot({ path: join(output, `bold-prototype-search-query-${size}.png`) })
 
     await page.goto(`${baseURL}/b`)
-    await page.locator('[data-ui="bold"] .top .word').waitFor({ timeout: 20_000 })
+    await page
+      .locator('[data-ui="bold"] :is(.bold-rail, .bold-tabbar)')
+      .waitFor({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Search', exact: true }).click()
     await page.locator('.bold-search-dialog').waitFor({ timeout: 20_000 })
     await page.locator('.bold-search-result').first().waitFor({ timeout: 20_000 })

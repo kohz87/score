@@ -107,39 +107,45 @@ function SearchButton({
 export function ShellRail(props: NavProps) {
   return (
     <nav className="bold-rail" aria-label="Main" inert={props.inert}>
-      <button
-        type="button"
-        className="word"
-        aria-label="Score, go to the team room"
-        onClick={() => props.onGo('/b')}
-      >
-        score
-      </button>
-      {TOP_GROUPS.map((group, index) => (
-        <Fragment key={group[0]!.group}>
-          {index > 0 && <div className="bold-rail-div" aria-hidden />}
-          {group.map((item) => (
-            <RailButton key={item.to} item={item} props={props} />
-          ))}
-        </Fragment>
-      ))}
-      <span className="bold-rail-space" />
-      <SearchButton searchRef={props.searchRef} open={props.searchOpen} onSearch={props.onSearch} />
-      {props.terminal && (
+      <div className="bold-rail-scroll">
         <button
           type="button"
-          className={`bold-rail-item bold-terminal-btn${props.terminal.on ? ' on' : ''}`}
-          aria-pressed={props.terminal.on}
-          title="Terminal (Ctrl+`)"
-          aria-keyshortcuts="Control+` Meta+`"
-          onClick={props.terminal.toggle}
+          className="word"
+          aria-label="Score, go to the team room"
+          onClick={() => props.onGo('/b')}
         >
-          <span className="bold-rail-ico">
-            <TerminalIcon size={16} />
-          </span>
-          Terminal
+          score
         </button>
-      )}
+        {TOP_GROUPS.map((group, index) => (
+          <Fragment key={group[0]!.group}>
+            {index > 0 && <div className="bold-rail-div" aria-hidden />}
+            {group.map((item) => (
+              <RailButton key={item.to} item={item} props={props} />
+            ))}
+          </Fragment>
+        ))}
+        <span className="bold-rail-space" />
+        <SearchButton
+          searchRef={props.searchRef}
+          open={props.searchOpen}
+          onSearch={props.onSearch}
+        />
+        {props.terminal && (
+          <button
+            type="button"
+            className={`bold-rail-item bold-terminal-btn${props.terminal.on ? ' on' : ''}`}
+            aria-pressed={props.terminal.on}
+            title="Terminal (Ctrl+`)"
+            aria-keyshortcuts="Control+` Meta+`"
+            onClick={props.terminal.toggle}
+          >
+            <span className="bold-rail-ico">
+              <TerminalIcon size={16} />
+            </span>
+            Terminal
+          </button>
+        )}
+      </div>
       {BOTTOM_GROUPS.map((group) =>
         group.map((item) => <RailButton key={item.to} item={item} props={props} />),
       )}
@@ -148,6 +154,8 @@ export function ShellRail(props: NavProps) {
 }
 
 export function ShellTabBar(props: NavProps) {
+  // On a phone More is where Search lives, so focus comes back to it when Search closes.
+  const { searchRef } = props
   return (
     <nav className="bold-tabbar" aria-label="Main" inert={props.inert}>
       {PHONE_ITEMS.map((item) => (
@@ -159,6 +167,7 @@ export function ShellTabBar(props: NavProps) {
         aria-haspopup="dialog"
         aria-expanded={props.moreOpen}
         data-protected="raised"
+        ref={searchRef}
         onClick={props.onMore}
       >
         <span className="bold-rail-ico">

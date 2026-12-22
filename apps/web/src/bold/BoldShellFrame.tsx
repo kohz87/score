@@ -112,10 +112,17 @@ export function BoldShellFrame() {
     return () => body.classList.remove('fit')
   }, [fit])
 
+  // The More sheet exists only on a phone; it belongs to the address it was opened at.
+  const [moreAt, setMoreAt] = useState<string | null>(null)
+  if (moreAt !== null && (!phone || moreAt !== location.key)) setMoreAt(null)
   const openCommand = useCallback(() => {
     if (commandOpen) return
     const active = document.activeElement
+    // Search can't be used behind the modal sheet: close it, and come back to More (focus inside it is going away).
+    const inMore = active instanceof HTMLElement && active.closest('.bold-more') !== null
+    setMoreAt(null)
     commandTrigger.current =
+      !inMore &&
       active instanceof HTMLElement &&
       active !== document.body &&
       active !== document.documentElement
@@ -161,9 +168,6 @@ export function BoldShellFrame() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [preview, terminalOffered, toggleTerminal])
 
-  // The More sheet exists only on a phone; it belongs to the address it was opened at.
-  const [moreAt, setMoreAt] = useState<string | null>(null)
-  if (moreAt !== null && (!phone || moreAt !== location.key)) setMoreAt(null)
   const go = (to: string) => void navigate(to)
   const navProps: NavProps = {
     view,

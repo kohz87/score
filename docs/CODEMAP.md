@@ -242,7 +242,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/shell-rail.css` — rail, tab bar and More sheet styles under `[data-ui='bold']`; the tab bar and the phone rules at 600px.
 - `apps/web/src/bold/shell/needs-badge.ts` — the Chats needs-you count and the button name that explains it.
 - `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
-- `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion.
+- `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
+- `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths.
 - `e2e/shell.ts` — shell helpers for specs: `goTo`, `openSearch` and `shellNav`, through the rail or More by width.
 - `apps/web/src/bold/bold-shell-model.ts` — bold shell view types and path-to-view helper.
 - `apps/web/src/bold/BoldTaskEdit.tsx` — New task dialog and the compatibility exports for task edit, moves and archive.
@@ -335,7 +336,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
 - `apps/web/src/bold/bold-menus.css` — floating menu primitives and room-picker preview rows.
-- `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`.
+- `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`; keeps undo toasts and the safe-look banner off the cards.
 - `apps/web/src/bold/bold-motion.css` — live and pulse animations with the reduced-motion reset.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
 - `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the room's own phone layout (860px) and touch screens.
@@ -527,7 +528,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomFenceCard.tsx` — global run-fence notice.
 - `apps/web/src/bold/room/ReportBackRequests.tsx` — report-back cards and their send action.
 - `apps/web/src/bold/room/RoomQuestionRequests.tsx` — agent question cards.
-- `apps/web/src/bold/room/NeedsJumpChip.tsx` — out-of-view needs jump chip and stream clearance.
+- `apps/web/src/bold/room/NeedsJumpChip.tsx` — out-of-view needs jump chip, in its own row under the conversation.
 - `apps/web/src/bold/room/NeedsFocusTracker.tsx` — document focus tracking for cards outside the React tree.
 - `apps/web/src/bold/room/RunSafetyRequests.tsx` — routes recipe jobs to their orchestration or workflow request cards.
 - `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows.
