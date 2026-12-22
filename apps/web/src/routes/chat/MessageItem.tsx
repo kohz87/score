@@ -8,7 +8,7 @@ import { agentTextColor } from './agent-text-color.ts'
 import { MessageActions } from './MessageActions.tsx'
 import { Part, partKey } from './MessageParts.tsx'
 import { StopReply } from './MessageStopReply.tsx'
-import type { Expansion, ToolPart } from './message-item-types.ts'
+import type { Expansion, FilePart, PanelLink, ToolPart } from './message-item-types.ts'
 import { speedLine } from './speed-format.ts'
 import { StepHead } from './StepHead.tsx'
 import { cutRunHead, stepPlaces } from './step-model.ts'
@@ -24,6 +24,7 @@ export function MessageItem({
   versionControl,
   workspaceLinkFor,
   workspacePrepare,
+  fileLinkFor,
   approvalPointerIds,
 }: {
   message: Message
@@ -32,6 +33,8 @@ export function MessageItem({
   workspaceLinkFor?: (target: WorkspaceTarget) => string
   /** Refresh a stale Results read before the bold room opens a workspace link. */
   workspacePrepare?: (target: WorkspaceTarget) => Promise<void>
+  /** Where an agent's file opens in the bold room (its panel); null keeps the chip's own way. */
+  fileLinkFor?: (part: FilePart) => PanelLink | null
   /** A message of a previous version (PLAN 5.33): greyed, no actions. */
   readOnly?: boolean
   /** In a chat that can only be read (its agent left): looks as usual, offers no change. */
@@ -157,6 +160,7 @@ export function MessageItem({
                 <Part
                   workspaceLinkFor={workspaceLinkFor}
                   workspacePrepare={workspacePrepare}
+                  fileLinkFor={fileLinkFor}
                   approvalPointerIds={approvalPointerIds}
                   nested={
                     part.kind === 'tool' && part.callId

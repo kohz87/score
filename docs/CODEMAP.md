@@ -62,7 +62,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-workbench-head.css` — Workbench panel tokens, head, tabs and state/error lines.
 - `apps/web/src/bold/bold-workbench-code.css` — code view, authorship, cursors, comments and loose notes.
 - `apps/web/src/bold/bold-workbench-screen.css` — read-only screen frame and caption.
-- `apps/web/src/bold/bold-workbench-drafts.css` — draft preview cards.
+- `apps/web/src/bold/bold-workbench-drafts.css` — the card a draft lies on.
+- `apps/web/src/bold/bold-workbench-file.css` — a file in the panel: page, picture, table and text.
 - `apps/web/src/bold/bold-workbench-responsive.css` — reduced-motion caret and narrow Workbench layout.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, recipe test suites and other bold-only styles.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, feature-split Task and recipe test suites and other bold-only styles.
@@ -528,7 +529,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldWorkbenchCodeView.tsx` — file lines, authorship, cursors and comments.
 - `apps/web/src/bold/BoldWorkbenchLooseComments.tsx` — notes on files the job did not change.
 - `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and replay link.
-- `apps/web/src/bold/BoldWorkbenchDraftView.tsx` — draft preview and workspace link.
+- `apps/web/src/bold/BoldWorkbenchDraftView.tsx` — a draft's heading, its file and the workspace link.
+- `apps/web/src/bold/BoldWorkbenchFile.tsx` — shows a file as what it is (HTML in a sandboxed frame), with Source, Copy and Download.
+- `apps/web/src/bold/file-kind.ts` — a file's kind and language by its name; JSON laid out.
 - `apps/web/src/bold/bold-settings-connections.css` — Connection lists, statuses, local models and phone pairing.
 - `apps/web/src/bold/providers/` — Settings › Connections for Score's own engine (RT.R2-13):
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
@@ -685,6 +688,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/bold-room-needs.css` — needs-you slots, jump chip, the amber card family, source and report-back.
 - `apps/web/src/bold/room/bold-room-run-cards.css` — classic run request cards and run capsules.
 - `apps/web/src/bold/room/bold-room-messages.css` — message stream, message layout, steps, actions, history, versions and results.
+- `apps/web/src/routes/chat/highlight-markup.ts` — colours HTML and diffs for `highlight.ts`.
+- `apps/web/src/routes/chat/markdown-direction.ts` — reading direction of each block from its own words.
+- `apps/web/src/bold/room/bold-room-text.css` — what an agent writes: text, lists, tables, pictures, code, run endings.
 - `apps/web/src/bold/room/bold-room-states.css` — read-only agent chats and the empty-team-room onboarding.
 - `apps/web/src/bold/room/bold-room-composer.css` — room composer shell, attachments, send controls and editing notice.
 - `apps/web/src/bold/room/bold-room-responsive.css` — phone and narrow-screen room layout and touch targets.
@@ -1140,6 +1146,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
 - `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
+- `apps/server/src/http/page-view.ts` — the sandbox policy an HTML file is served under as a page.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1494,6 +1501,13 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/team-seed-chats.ts` — direct rooms and seeded one-to-one chat histories.
 - `apps/server/src/hermes/fake/team-seed-activity-feed.ts` — activity-feed job turns, workbench frames and package approval.
 - `apps/server/src/hermes/fake/team-seed-jobs.ts` — release-notes, queue-research and pinned-decision seed data.
+- `apps/server/src/hermes/fake/samples/` — the sample chats of fake mode, only with `SCORE_DEMO_SAMPLES=1` (RT.U1-11).
+- `apps/server/src/hermes/fake/samples/seed-samples.ts` — seeds the room “Rendering samples” and one direct chat, once per data folder.
+- `apps/server/src/hermes/fake/samples/sample-turns.ts` — topics, questions, answers and handed-over files through the real store.
+- `apps/server/src/hermes/fake/samples/sample-steps.ts` — one step of every kind, and an edit with its change.
+- `apps/server/src/hermes/fake/samples/sample-files.ts` — one file of every kind, as bytes.
+- `apps/server/src/hermes/fake/samples/sample-markdown.ts` — Markdown, other scripts, hostile text and maths.
+- `apps/server/src/hermes/fake/samples/sample-code.ts` — code in every language, a diff, a long and a wide block.
 - `apps/server/src/hermes/fake/copy-source.ts` — three made-up agents to copy.
 - `apps/server/src/knowledge/documents.ts` — public document upload facade; composition of the document modules.
 - `apps/server/src/knowledge/knowledge-document-model.ts` — document row schemas, prepared/unpacked types and shared path/name helpers.

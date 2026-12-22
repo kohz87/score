@@ -1,8 +1,9 @@
 import type { MessagePart } from '@score/contract'
 import { useState } from 'react'
-import { Link, useInRouterContext } from 'react-router'
+import { Link, useInRouterContext, useLocation } from 'react-router'
 import { formatBytes } from '../knowledge/knowledge-files.ts'
 import { DocumentDialog, mediaUrl } from './DocumentPreview.tsx'
+import type { PanelLink } from './message-item-types.ts'
 import { workspaceFileLink } from './workspace-link.ts'
 
 function FileIcon() {
@@ -18,8 +19,35 @@ function FileIcon() {
   )
 }
 
-/** An attached document in a message: a PDF is a download link, anything else in a preview dialog. */
-export function DocumentChip({ part }: { part: Extract<MessagePart, { kind: 'document' }> }) {
+/** A file an agent handed over in the new shell: it opens in the panel, beside the conversation. */
+function PanelChip({ link, name, detail }: { link: PanelLink; name: string; detail: string }) {
+  const { search } = useLocation()
+  return (
+    <Link
+      className="chat-file-chip"
+      to={link.to(search)}
+      aria-label={`Open ${name}`}
+      data-files-row={link.row}
+      onClick={link.opened}
+    >
+      <FileIcon />
+      <span className="chat-file-chip-name">{name}</span>
+      <span className="chat-file-chip-size">{detail}</span>
+    </Link>
+  )
+}
+
+/**
+ * An attached document in a message: a PDF is a download link, anything else in a preview dialog. With `panelLink` it
+ * opens in the panel instead.
+ */
+export function DocumentChip({
+  part,
+  panelLink,
+}: {
+  part: Extract<MessagePart, { kind: 'document' }>
+  panelLink?: PanelLink | null | undefined
+}) {
   const [open, setOpen] = useState(false)
   const label = (
     <>
@@ -28,6 +56,8 @@ export function DocumentChip({ part }: { part: Extract<MessagePart, { kind: 'doc
       <span className="chat-file-chip-size">{formatBytes(part.size)}</span>
     </>
   )
+  if (panelLink)
+    return <PanelChip link={panelLink} name={part.name} detail={formatBytes(part.size)} />
   if (part.contentType === 'application/pdf')
     return (
       <a
@@ -54,8 +84,15 @@ export function DocumentChip({ part }: { part: Extract<MessagePart, { kind: 'doc
 }
 
 /** A reference to a workspace file (no copy was made): opens it in the agent's Workspace tab. */
-export function WorkspaceChip({ part }: { part: Extract<MessagePart, { kind: 'workspace' }> }) {
+export function WorkspaceChip({
+  part,
+  panelLink,
+}: {
+  part: Extract<MessagePart, { kind: 'workspace' }>
+  panelLink?: PanelLink | null | undefined
+}) {
   const inRouter = useInRouterContext()
+  if (panelLink) return <PanelChip link={panelLink} name={part.path} detail="workspace" />
   const to = workspaceFileLink(part.agentId, part.path)
   const body = (
     <>

@@ -1,0 +1,114 @@
+/* A file in the panel (RT.U1-11) */
+[data-ui='bold'] .bold-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+  padding: 0 var(--s4);
+  font-size: var(--text);
+  line-height: var(--text-lh);
+}
+
+[data-ui='bold'] .bold-file-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-file-bar > .btn {
+  margin-inline-start: auto;
+}
+
+[data-ui='bold'] .bold-file-faces {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-file-faces button {
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-file-faces button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-file-faces button {
+    min-height: 44px;
+  }
+}
+
+[data-ui='bold'] .bold-file-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+/* A page is written for a white ground of its own, whatever the theme. */
+[data-ui='bold'] .bold-file-page {
+  width: 100%;
+  height: min(70vh, 760px);
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--bold-r, 1));
+  background: #fff;
+  color-scheme: light;
+}
+
+/* A drawing or picture may be dark ink on nothing: it always lies on white. */
+[data-ui='bold'] .bold-file-picture {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--bold-r, 1));
+  background: #fff;
+}
+
+[data-ui='bold'] .bold-file .chat-doc-table-wrap {
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--bold-r, 1));
+  max-height: 70vh;
+}
+
+[data-ui='bold'] .bold-file .chat-doc-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui='bold'] .bold-file .chat-doc-table :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2) var(--s3);
+  overflow-wrap: normal;
+}
+
+[data-ui='bold'] .bold-file .chat-doc-table th {
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-file .chat-doc-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Plain text is read, not lined up: its long lines wrap. */
+[data-ui='bold'] .bold-file[data-kind='text'] .chat-code[data-plain] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

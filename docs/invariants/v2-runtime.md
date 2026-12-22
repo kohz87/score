@@ -460,3 +460,8 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R7-6b | The page sends the digest it showed | `apps/web/src/bold/move-from-hermes/MoveDialog.tsx` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/MoveDialog.test.tsx` |
 | R7-6c | Nothing that stays is asked for, and another reading ticks nothing that was turned down | `apps/web/src/bold/move-from-hermes/move-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/move-model.test.ts` |
 | R7-6d | No custom look reaches what a move asks a person to agree to | `apps/web/src/themes/protected-surfaces.ts` | PROPERTY-TESTED | `apps/web/src/themes/sanitise.move.test.ts`, `e2e/v2-move-from-hermes.spec.ts` |
+| U11-a | The sample chats never exist in live mode | `apps/server/src/config.ts` | PROPERTY-TESTED | `apps/server/test/fake-samples-seed.test.ts` |
+| U11-b | The sample chats are seeded whole or not at all, and once per data folder | `apps/server/src/hermes/fake/samples/seed-samples.ts` | PROPERTY-TESTED | `apps/server/test/fake-samples-seed.test.ts` |
+| U11-c | Colouring code never changes a character of it | `apps/web/src/routes/chat/highlight.ts` | PROPERTY-TESTED | `apps/web/src/routes/chat/highlight.property.test.ts` |
+| U11-d | HTML is served as a page only when asked for, and then only in a sandbox without Score's origin or the network | `apps/server/src/http/page-view.ts` | PROPERTY-TESTED | `apps/server/test/http/media.test.ts` |
+| U11-e | Laying out JSON never changes what it says | `apps/web/src/bold/file-kind.ts` | PROPERTY-TESTED | `apps/web/src/bold/BoldWorkbenchFile.test.tsx` |

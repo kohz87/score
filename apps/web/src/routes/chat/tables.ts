@@ -1,5 +1,6 @@
 const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/
-const SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/
+// One dash is enough in GFM (`:-:`, `--:`): asking for three made a second separator, and showed the real one as a row.
+const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 
 /** A GFM separator row (a `---` line without a pipe is a rule, not a table). */
 const separator = (line: string) => line.includes('|') && SEPARATOR.test(line)
@@ -37,11 +38,12 @@ export function normalizeTables(text: string): string {
       i++
       continue
     }
-    // A real table: its separator row and every row under it stay as written.
+    // A real table: its separator row and every row under it stay as written, those with code or an empty cell too.
     if (fence === null && separator(line)) {
       out.push(line)
       i++
-      while (i < lines.length && cells(lines[i]!)) out.push(lines[i++]!)
+      while (i < lines.length && lines[i]!.includes('|') && !FENCE.test(lines[i]!))
+        out.push(lines[i++]!)
       continue
     }
     const first = fence === null ? cells(line) : null

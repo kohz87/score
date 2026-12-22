@@ -980,7 +980,10 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   entries), and plain UTF-8 text, where the file name's extension (or the declared type) picks `text/plain`,
   `text/markdown`, `text/csv`, `application/json` or `text/html`. `400` empty or malformed, `413` over 8 MB for an image
   or 25 MiB for anything else, `415` unsupported or contradicting type, `507 media_quota_exceeded`. `GET /api/media/:mediaId`
-  serves by kind: images and text (HTML as `text/plain`, never rendered) inline under `default-src 'none'; sandbox`; PDF,
+  serves by kind: images and text (HTML as `text/plain`) inline under `default-src 'none'; sandbox`; an HTML file asked for with
+  `?view=page` as `text/html` for the panel's frame (RT.U1-11), under `sandbox allow-scripts; default-src 'none'` plus inline
+  scripts and styles and `data:` pictures and fonts, framed by Score only (an origin of its own: no cookies, no network, no
+  forms; `view` does nothing for another type, and `download=1` wins); PDF,
   DOCX/XLSX, and any file with `?download=1[&name=]`, as `attachment` (octet-stream, `nosniff`, sandbox CSP; a PDF is never rendered
   from Score's origin, because Chrome's viewer cannot run under a sandbox CSP). Messages reference uploads with an `image` part, or a `document` part for everything else, plus
   `workspace` parts for workspace files (`{ workspace: { agentId, path } }`, checked against that agent's workspace, no
@@ -1466,10 +1469,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `~/…` is expanded. The stored value is the resolved real path. Logged.
 - **H** `GET …/workspace/tree?path=` → `WorkspaceTree` `{ entries: { name; kind: 'file'|'dir'|'symlink'; size; mtime; hidden }[] }`
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
-- **H** `GET …/workspace/file?path=[&download=1]`
+- **H** `GET …/workspace/file?path=[&download=1][&view=page]`
   - text (UTF-8, no NUL, ≤ 1 MiB): `200 text/plain; charset=utf-8`, header `ETag` (quoted), `X-Content-Type-Options: nosniff`;
   - png/jpeg/gif/webp (extension + magic bytes, ≤ 25 MiB): the raw bytes, `Content-Disposition: inline`, nosniff, CSP `default-src 'none'; sandbox`;
   - pdf (same checks): as the download case below (`application/octet-stream`, `attachment`, CSP), never inline;
+  - `view=page` with a `.html`/`.htm` text file: `text/html` under the sandbox policy of `GET /api/media/:mediaId?view=page`;
   - anything else: `200 application/json` `{ binary: true; size; reason: 'binary' | 'too_large' }`;
   - `download=1`: any file ≤ 25 MiB as `application/octet-stream`, `Content-Disposition: attachment`, nosniff.
     Symlinks are followed for reading only when they resolve inside the root and the resolved path is allowed.

@@ -8,6 +8,7 @@ import { newId } from '../../data/ids.ts'
 import { MessageItem } from '../../routes/chat/MessageItem.tsx'
 import { requestDelete } from '../../routes/chat/message-deletion.ts'
 import { startEdit } from '../../routes/chat/message-edit.ts'
+import type { FilePart, PanelLink } from '../../routes/chat/message-item-types.ts'
 import type { WorkspaceTarget } from '../../routes/chat/workspace-link.ts'
 import { RewindDialog } from '../../routes/chat/RewindDialog.tsx'
 import {
@@ -18,6 +19,8 @@ import {
 } from '../../routes/chat/versions.tsx'
 import { saveCandidates, SaveToKnowledge } from '../../routes/knowledge/SaveToKnowledge.tsx'
 import { boldWorkspaceLink } from '../bold-links.ts'
+import { viewerLink } from '../chats/files-model.ts'
+import { rememberOpenedRow } from '../chats/FilesResults.tsx'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
 import { ReplyGroup, type ReplyGroupParts } from './ReplyGroup.tsx'
 import { ReplyRemedy } from './ReplyRemedy.tsx'
@@ -221,6 +224,22 @@ export function BoldMessage({
     return boldWorkspaceLink(target.agentId, target.path, jobId ? { id: jobId, files } : undefined)
   }
 
+  // An agent's file is a draft of the topic (server: exchanges/results.ts names it so): it opens in the panel. A file in
+  // somebody else's workspace is no draft of this agent, and keeps the link to that workspace.
+  const fileLinkFor = (part: FilePart): PanelLink | null => {
+    const jobId = message.jobId
+    if (!bold || !jobId || message.author.kind !== 'agent') return null
+    if (part.kind === 'workspace' && part.agentId !== message.author.agentId) return null
+    const file = part.kind === 'document' ? part.mediaId : part.path
+    const draft = `draft:${message.id}:${file}`
+    const row = `chip:${draft}`
+    return {
+      to: (search) => viewerLink(search, jobId, 'draft', draft),
+      row,
+      opened: () => rememberOpenedRow(row),
+    }
+  }
+
   async function prepareWorkspaceLink() {
     const jobId = message.jobId ?? null
     if (!jobId) return
@@ -296,6 +315,7 @@ export function BoldMessage({
         locked={readOnly}
         workspaceLinkFor={workspaceLinkFor}
         workspacePrepare={prepareWorkspaceLink}
+        fileLinkFor={fileLinkFor}
         approvalPointerIds={approvalPointerIds}
         versionControl={
           <MessageVersionControl messageId={message.id} versions={versions} onSelect={onView} />

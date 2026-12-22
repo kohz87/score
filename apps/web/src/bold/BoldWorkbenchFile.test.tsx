@@ -1,0 +1,102 @@
+import type { Workbench } from '@score/contract'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import fc from 'fast-check'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import { FileBody } from './BoldWorkbenchFile.tsx'
+import { readableText } from './file-kind.ts'
+
+type Draft = Workbench['drafts'][number]
+const draft = (title: string, workspace = false): Draft => ({
+  kind: 'draft',
+  id: `draft:m1:${title}`,
+  agentId: 'builder',
+  title,
+  target: workspace
+    ? { kind: 'workspace', path: `out/${title}` }
+    : { kind: 'document', mediaId: 'media-1' },
+  at: '2026-12-23T08:00:00.000Z',
+})
+
+function show(item: Draft, body = '', type = 'text/plain; charset=utf-8', status = 200) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(body, { status, headers: { 'content-type': type } }))),
+  )
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <FileBody draft={item} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  ).container
+}
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+test('an HTML page lies in a frame that may run its script and nothing else; its source can be copied', async () => {
+  const container = show(draft('page.html'), '<h1>Jobs</h1>')
+  const frame = (await screen.findByTitle('page.html')) as HTMLIFrameElement
+  expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
+  expect(frame.getAttribute('src')).toBe('/api/media/media-1?view=page')
+  expect(container.querySelector('h1')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Source' }))
+  expect(container.querySelector('iframe')).toBeNull()
+  expect(container.querySelector('pre')!.textContent).toBe('<h1>Jobs</h1>')
+  expect(screen.getByRole('button', { name: 'Copy html code' })).toBeTruthy()
+})
+
+test('a drawing is a picture, so its script never runs', async () => {
+  const svg = '<svg><script>window.ran = 1</script></svg>'
+  const container = show(draft('team.svg', true), svg)
+  const picture = await screen.findByAltText('team.svg')
+  expect(picture.getAttribute('src')).toBe(
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+  )
+  expect(container.querySelector('svg, script')).toBeNull()
+})
+
+test('Markdown, a table, code and plain text show as what they are', async () => {
+  show(draft('notes.md'), '# Notes')
+  expect(await screen.findByRole('heading', { name: 'Notes' })).toBeTruthy()
+  cleanup()
+  show(draft('jobs.csv'), 'day,jobs\nMon,3')
+  expect(await screen.findByRole('columnheader', { name: 'jobs' })).toBeTruthy()
+  cleanup()
+  const code = show(draft('page.ts'), 'const a = 1')
+  expect(await screen.findByRole('button', { name: 'Copy ts code' })).toBeTruthy()
+  expect(code.querySelector('.tok-keyword')!.textContent).toBe('const')
+  cleanup()
+  const plain = show(draft('notes.txt'), 'words')
+  await screen.findByRole('button', { name: 'Copy text code' })
+  expect(plain.querySelector('[data-plain]')).toBeTruthy()
+})
+
+test('what can’t be shown says so and can be downloaded', async () => {
+  show(draft('sound.bin', true), '{"binary":true,"size":4,"reason":"binary"}', 'application/json')
+  expect(await screen.findByText(/can’t show this kind of file/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toContain(
+    'download=1',
+  )
+  cleanup()
+  show(draft('one.pdf'))
+  expect(screen.getByText(/doesn’t show PDF files/)).toBeTruthy()
+  cleanup()
+  show(draft('gone.txt'), 'no', 'text/plain', 404)
+  expect((await screen.findByRole('alert')).textContent).toMatch(/Couldn’t load/)
+})
+
+test('laying out JSON never changes what it says', () => {
+  expect(readableText('a.json', '{"a":[1]}')).toBe('{\n  "a": [\n    1\n  ]\n}')
+  for (const text of ['{"id":12345678901234567890}', '{"a":1,"a":2}', '{broken'])
+    expect(readableText('a.json', text)).toBe(text)
+  fc.assert(
+    fc.property(fc.json(), (text) => {
+      expect(JSON.parse(readableText('a.json', text))).toEqual(JSON.parse(text))
+    }),
+    { numRuns: 150 },
+  )
+})

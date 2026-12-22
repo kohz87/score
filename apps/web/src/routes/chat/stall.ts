@@ -11,6 +11,13 @@ export const MODEL_DIDNT_ANSWER =
   'The model didn’t answer (provider error or rate limit). Try again or switch model.'
 export const isNotProcessedNotice = (text: string) => NOT_PROCESSED.test(text)
 
+/** What the server writes as the last part of a reply whose run did not finish (message-runs-complete.ts). */
+export function runEnding(text: string): 'stopped' | 'failed' | null {
+  const words = text.trim()
+  if (words === 'This run was stopped.') return 'stopped'
+  return /^This run (?:failed|was interrupted)(?::|$)/.test(words) ? 'failed' : null
+}
+
 /** How long a streaming reply has been silent, or null when it is not streaming or has not been silent long enough. */
 export function stalledFor(message: Message, now: number): number | null {
   if (!message.streaming || message.author.kind !== 'agent') return null

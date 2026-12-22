@@ -1,0 +1,214 @@
+/* What an agent writes, in the conversation and in a file of the panel (RT.U1-11): text, tables, pictures and code. */
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md {
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md > * {
+  margin: 0 0 var(--s3);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md > :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--s5) 0 var(--s2);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md > :first-child {
+  margin-top: 0;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md > :last-child {
+  margin-bottom: 0;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md :is(ul, ol) {
+  padding: 0;
+  padding-inline-start: var(--s5);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md li {
+  margin: var(--s1) 0;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md li > :is(p, ul, ol, blockquote) {
+  margin: var(--s1) 0 0;
+}
+
+/* A task's box stands where its bullet would. */
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md .task-list-item {
+  list-style: none;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md .task-list-item > input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  margin-inline: calc(-1 * var(--s5)) var(--s2);
+  vertical-align: -2px;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md blockquote {
+  padding: 0;
+  padding-inline-start: var(--s3);
+  border: 0;
+  border-inline-start: 2px solid var(--line);
+  color: var(--muted);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md blockquote > * {
+  margin: 0 0 var(--s2);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md hr {
+  height: 0;
+  margin: var(--s4) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md :not(pre) > code {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  color: inherit;
+  font-variant-ligatures: none;
+  unicode-bidi: isolate;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md .footnotes {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--bold-r, 1));
+  background: #fff;
+}
+
+/* A table keeps its words whole and scrolls sideways when the column is narrower than it. */
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-table {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--bold-r, 1));
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-table :is(th, td) {
+  min-width: 10ch;
+  max-width: min(40ch, 62vw);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2) var(--s3);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-table th {
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Code: an edge of its own on every ground, its characters as typed (no joined arrows or dashes). */
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-code {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--bold-r, 1));
+  background: var(--code-bg);
+  color: var(--code-ink);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md > .chat-code:not(:last-child) {
+  margin-bottom: var(--s3);
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-code-head {
+  border-bottom-color: color-mix(in srgb, var(--code-ink) 16%, transparent);
+  color: color-mix(in srgb, var(--code-ink) 82%, transparent);
+}
+
+[data-ui='bold']
+  :is(.bold-message, .bold-file)
+  :is(.chat-code, .chat-step, .bold-need)
+  :is(pre, code) {
+  font-variant-ligatures: none;
+}
+
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-code pre {
+  overscroll-behavior-x: contain;
+}
+
+/* A long block scrolls in itself, so its Copy button never leaves the screen. */
+[data-ui='bold'] .bold-message .chat-code pre {
+  max-height: min(60vh, 520px);
+  overflow: auto;
+}
+
+/* A step's detail lies on the theme's own ground, not on the dark one of code. */
+[data-ui='bold'] .bold-message .chat-step-detail .tok-comment {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-message .chat-step-detail .tok-added {
+  color: var(--ok);
+}
+
+[data-ui='bold'] .bold-message .chat-step-detail .tok-removed {
+  color: var(--bad);
+}
+
+/* Score's own words about how a run ended. */
+[data-ui='bold'] .bold-message .chat-run-ending {
+  margin: 0;
+  padding-inline-start: var(--s3);
+  border-inline-start: 2px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-quiet);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-message .chat-run-ending--failed {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+[data-ui='bold'] .bold-message .chat-expand-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-quiet);
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-message .chat-expand-all:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-message .chat-plan-start-button {
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-message .chat-file-chip {
+  font-size: 14px;
+  line-height: 1.4;
+}

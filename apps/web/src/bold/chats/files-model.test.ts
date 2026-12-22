@@ -81,3 +81,18 @@ test('only the Workbench addresses open the viewer', () => {
   for (const work of ['workbench', 'code', 'screen', 'draft']) expect(isViewerWork(work)).toBe(true)
   for (const work of ['graph', 'results', null, 'other']) expect(isViewerWork(work)).toBe(false)
 })
+
+test('a draft row names its draft, so the viewer opens that one', () => {
+  const id = 'draft:m1:media-2'
+  const target = { kind: 'document' as const, mediaId: 'media-2' }
+  const row = fileRows(
+    {
+      asOfSeq: 1,
+      items: [{ kind: 'draft', id, agentId: 'builder', title: 'b.md', target, at: at(1) }],
+      screens: [],
+    },
+    name,
+  )[0]!
+  expect(row.file).toBe(id)
+  expect(viewerLink('', 'job-1', row.tab, row.file)).toContain(`file=${encodeURIComponent(id)}`)
+})
