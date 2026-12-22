@@ -172,3 +172,5 @@ export const databaseFiles = (home: string): string[] =>
   ['score.db', 'score.db-wal', 'score.db-shm']
     .map((name) => join(home, name))
     .filter((path) => existsSync(path))
+export const rowsOf = ({ server: { db } }: Joined, sql: string, ...args: string[]): Row[] =>
+  rows(db, sql, ...args)

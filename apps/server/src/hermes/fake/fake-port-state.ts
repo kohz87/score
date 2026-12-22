@@ -26,6 +26,7 @@ import { createScenario, exampleAgents, fakeStatus, type ScenarioStep } from './
 export abstract class FakePortState {
   readonly mode = 'fake'
   protected readonly db: HermesPortDeps['db']
+  protected readonly frozen: HermesPortDeps['frozen']
   protected readonly scheduler: Scheduler
   protected readonly onError: (error: unknown) => void
   protected readonly timers = new Set<unknown>()
@@ -82,9 +83,15 @@ export abstract class FakePortState {
     if (!Number.isFinite(speed) || speed <= 0)
       throw new Error('Fake speed must be positive and finite')
     this.db = deps.db
+    this.frozen = deps.frozen
     this.scheduler = deps.scheduler ?? realScheduler
     this.onError = deps.onError ?? ((error) => console.error('Fake observation failed', error))
     this.resetState()
+  }
+
+  /** Why Score holds all agent work, or null, as the live port says it. */
+  executionHold(): string | null {
+    return this.frozen?.() ?? null
   }
 
   protected resetState(): void {

@@ -13,7 +13,7 @@ export const McpAccessSchema = z.object({
   agentId: AgentIdSchema,
   /** Master switch: off by default; also gates the read tools. */
   enabled: z.boolean(),
-  /** Gates rooms.post, tasks.comment and knowledge.write; off by default. */
+  /** Gates rooms.post, knowledge.write and every tool that changes a task; off by default. */
   writesEnabled: z.boolean(),
   hasToken: z.boolean(),
   tokenCreatedAt: z.iso.datetime().nullable(),

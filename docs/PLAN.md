@@ -873,7 +873,14 @@ Done when (proposed, the owner may change it), in fake mode and once live, a Sco
 command and edits a file in Docker, a dangerous command waits for a card, "Don't" and a restart leave it not run, and nothing on
 the way reads a key.
 
-**RT.R4 Session, memory, skills, subagents.** **RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
+**RT.R4 Session, memory, skills, subagents.**
+
+**RT.R5 Schedules and tasks off Hermes**. Score keeps and does the tasks and repeating jobs of its own agents. Done when, in fake
+mode and once live, with the Hermes gateway stopped, a job repeats twice in its chat, a missed one is shown and not run, a plan of
+three tasks is done in order by two agents, one waits for a card, Pause and Resume hold, and a restart in the middle starts nothing
+twice.
+
+**RT.R6 Screens run by Score.**
 
 **RT.M The move from 3.x**, after R6: one rehearsed copy with a way back (design section 11). Not part of any other task.
 

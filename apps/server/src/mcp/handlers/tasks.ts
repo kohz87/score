@@ -86,9 +86,7 @@ type Turn = z.infer<typeof TurnSchema>
  * turn, and none when it has two.
  */
 function turnOf(sqlite: DatabaseSync, caller: Caller): Turn | null {
-  // RT.R5-7 adds the run to `Caller`. Until then the engine's call can't be told from a helper's.
-  const runId = (caller as { runId?: string }).runId ?? null
-  if (caller.via === 'engine' && runId === null) return null
+  const runId = caller.via === 'engine' ? caller.runId : null
   const turns = sqlite
     .prepare(
       `SELECT m.room_id AS roomId, r.role, r.role != 'direct' AND r.lead_agent_id IS m.agent_id AND EXISTS (
@@ -190,5 +188,4 @@ const create: OwnTool<NewAgentTask> = {
 }
 
 export const TASK_TOOLS: readonly OwnTool[] = [list, comment]
-/** Offered from RT.R5-7 on: until Score's tasks are done by somebody, nobody may make one. */
 export const TASK_MAKE_TOOLS: readonly OwnTool[] = [create as OwnTool]

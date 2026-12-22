@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { readTaskRow } from '../../src/domain/score-tasks/rows.ts'
+import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { HttpError } from '../../src/errors.ts'
 import { mcpAccessState } from '../../src/mcp/access.ts'
 import { ownTools } from '../../src/mcp/handlers/index.ts'
@@ -15,15 +17,16 @@ beforeEach(async () => {
 })
 afterEach(() => world.close())
 
-const READING = ['rooms.list', 'knowledge.search', 'knowledge.read']
-const WRITING = ['rooms.post', 'knowledge.write']
+const READING = ['rooms.list', 'tasks.list', 'knowledge.search', 'knowledge.read']
+const ENDING = ['tasks.finish', 'tasks.block']
+const WRITING = ['rooms.post', 'tasks.comment', 'tasks.create', ...ENDING, 'knowledge.write']
 const STOPPED = 'This turn was stopped.'
 
 test('the rights are the two switches of the agent, for each tool there is', () => {
   const { db, access } = world
   const orchestrator = { handleTool: () => Promise.reject(new Error('not here')) }
   const every = ownTools({ ...world.handlers, orchestrator }).map((tool) => tool.name)
-  expect(every).toHaveLength(17)
+  expect(every).toHaveLength(20)
   for (const enabled of [true, false])
     for (const writesEnabled of [true, false]) {
       access.patch('builder', { enabled, writesEnabled })
@@ -41,6 +44,9 @@ test('the rights are the two switches of the agent, for each tool there is', () 
         ...[
           'rooms.list',
           'rooms.post',
+          'tasks.list',
+          'tasks.comment',
+          'tasks.create',
           'knowledge.search',
           'knowledge.read',
           'knowledge.write',
@@ -65,12 +71,54 @@ test('a model is told no field that names an agent, a job or a capability, and n
     )
     expect(description).not.toMatch(/MCP/)
   }
-  // A task tool isn't in the table, so a call of it is an unknown tool.
+  // This run works on no task: to end one isn't in the table, so a call of it is an unknown tool.
   const table = nameTable(specs.map(({ name }) => name))
-  expect(checkCall('tasks_comment', { taskId: 't1', text: 'x' }, table)).toEqual({
+  expect(checkCall('tasks_finish', { result: 'x' }, table)).toEqual({
     ok: false,
     text: 'There is no tool with this name.',
   })
+})
+
+test('a run that works on its agent’s task may end it, and no other run may', async () => {
+  const { db, turn } = world
+  const ending = () =>
+    ownToolSpecs(db.sqlite, turn)
+      .map(({ name }) => name)
+      .filter((name) => ENDING.includes(name))
+  const id = db.tx((sqlite) => {
+    const { task } = createTask(
+      sqlite,
+      { title: 'Task', assignee: 'builder', wanted: true, createdBy: 'you', origin: 'person' },
+      AT,
+    )
+    return task.id
+  })
+  expect(ending()).toEqual([])
+  const refused = await world.own('tasks.finish', { result: 'Done' })
+  expect(refused).toEqual({ state: 'error', text: 'not_your_task: This isn’t your task.' })
+  // The turn of the task, as the runner and the dispatcher leave it.
+  db.sqlite.exec('PRAGMA foreign_keys = OFF')
+  db.sqlite
+    .prepare(
+      `INSERT INTO message_runs (turn_id, message_id, parent_message_id, room_id, job_id, agent_id, chain_id, hop, state, run_id, created_at, input, agents)
+       VALUES (?, 'reply', 'm1', ?, ?, 'builder', 'm1', 0, 'active', ?, ?, '', '[]')`,
+    )
+    .run(turn.turnId, turn.roomId, turn.jobId, RUN, AT)
+  db.sqlite
+    .prepare(
+      "UPDATE score_tasks SET status = 'running', job_id = ?, message_id = 'm1', started_at = ? WHERE id = ?",
+    )
+    .run(turn.jobId, AT, id)
+  expect(ending()).toEqual(ENDING)
+  expect((await world.own('tasks.finish', { result: 'All done' })).state).toBe('ok')
+  expect(JSON.parse(readTaskRow(db.sqlite, id)!.answer!)).toEqual({
+    kind: 'finish',
+    text: 'All done',
+  })
+  // Given to somebody else meanwhile, it is no longer this run's to end.
+  db.sqlite.prepare("UPDATE score_tasks SET assignee = 'reviewer' WHERE id = ?").run(id)
+  expect(ending()).toEqual([])
+  expect((await world.own('tasks.block', { reason: 'x' })).state).toBe('error')
 })
 
 test('the caller is what the run’s row says, and nobody once the run is over', async () => {
@@ -238,7 +286,7 @@ test('what goes wrong inside is no more than a sentence, and a write says that n
 })
 
 test('a tool outside the list never runs, also with a permission', async () => {
-  for (const name of ['tasks.comment', 'tasks.list', 'orch.plan', 'nothing'])
+  for (const name of ['orch.plan', 'orch.finish', 'nothing'])
     expect(await world.own(name, {}), name).toEqual({
       state: 'error',
       text: "This tool isn't available to you.",

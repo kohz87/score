@@ -6,6 +6,7 @@ import { rootPolicyFor } from './workspace/root-policy.ts'
 import type { EnginePort } from './engines/registry.ts'
 import type { BridgeDeps } from './hermes/index.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
+import type { ScoreWork } from './start-server-work.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import type { TaskHolds } from './http/task-holds.ts'
 import type { BriefControl } from './http/brief-control.ts'
@@ -34,6 +35,9 @@ export interface WorkRouteDeps {
   holds: TaskHolds
   control: BriefControl
   dispatch: () => void
+  /** The end of a pause (`app-routes-collaboration.ts`). */
+  resumed: () => void
+  work: Pick<ScoreWork, 'wake'> | undefined
   getSecurityPassword: () => SecurityPassword | undefined
 }
 
@@ -49,6 +53,8 @@ export function registerWorkRoutes({
   holds,
   control,
   dispatch,
+  resumed,
+  work,
   getSecurityPassword,
 }: WorkRouteDeps): void {
   if (!db || !ingest) return
@@ -77,15 +83,20 @@ export function registerWorkRoutes({
       ...(clock ? { clock } : {}),
     })
     // Decision 183: recipe schedules Score runs, and repeating jobs' results posted into their chats.
-    if (ingest)
-      registerRepeatingRoutes(app, { orchestrator, db, ingest, port, ...(clock ? { clock } : {}) })
+    const repeating = registerRepeatingRoutes(app, {
+      ...{ orchestrator, db, ingest, port, dispatch },
+      ...(clock ? { clock } : {}),
+      // A server's tick comes last in its start (`start-server-work.ts`).
+      ...(work ? { every: null } : {}),
+    })
+    app.decorate('repeating', repeating)
   }
   registerTeamPauseRoutes(app, {
     db,
     ingest,
     control,
     holds,
-    dispatch,
+    dispatch: resumed,
     ...(orchestrator ? { orchestrator } : {}),
     ...(clock ? { clock } : {}),
   })
@@ -98,7 +109,7 @@ export function registerWorkRoutes({
     ingest,
     port,
     holds,
-    dispatch,
+    dispatch: resumed,
     ...(orchestrator ? { orchestrator } : {}),
     ...(clock ? { clock } : {}),
   })

@@ -6,6 +6,7 @@ import { deleteToolRowsOfRoom, roomIsStopping, stillStopping } from '../runtimes
 import { deleteScoreRowsOfRoom } from '../runtimes/score/transcript.ts'
 import { releaseMessageMedia, releaseShareMedia } from './media-refs.ts'
 import { isHeld, ownerOfRoom } from './orchestration/ownership.ts'
+import { project } from './score-tasks/rows.ts'
 import { pruneOrchestrationRows } from './orchestration/prune.ts'
 import { deleteJob } from './exchanges/job-life.ts'
 import { readOrch } from './orchestration/store.ts'
@@ -206,6 +207,11 @@ export function deleteRoom(
   sqlite.prepare('DELETE FROM jobs WHERE room_id = ?').run(roomId)
   // A team's triggers go back to the first team room (3.6.0).
   sqlite.prepare('UPDATE triggers SET team_room_id = NULL WHERE team_room_id = ?').run(roomId)
+  // Score's tasks stay, without the chat; repeating jobs lose theirs by the table's own rule.
+  const tasks = sqlite
+    .prepare('UPDATE score_tasks SET room_id = NULL WHERE room_id = ? RETURNING id')
+    .all(roomId)
+    .map((row) => project(sqlite, String(row['id']), nowIso))
   sqlite.prepare('DELETE FROM rooms WHERE id = ?').run(roomId)
-  return [...startedBy, ...dropped, { type: 'room.deleted', data: { id: roomId } }]
+  return [...startedBy, ...dropped, ...tasks, { type: 'room.deleted', data: { id: roomId } }]
 }

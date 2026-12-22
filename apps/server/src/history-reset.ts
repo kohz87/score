@@ -21,6 +21,7 @@ import {
   writeDurable,
 } from './installation.ts'
 import { acquireHomeLock } from './db/lock.ts'
+import { resetOwnWork } from './history-reset-work.ts'
 import { LOCK_RANK, mkdirDurable, OsLock } from './locks/os-lock.ts'
 
 // `scripts/score installation reset-history` (decision 71): the only way out of a frozen state (a copied home, a lost or
@@ -354,6 +355,8 @@ export function resetDatabaseHistory(
         )
         .run(nowIso, 'history_reset', nowIso)
     }
+    // Score's own tasks and repeating jobs, once their turns and runs are ended.
+    if (has('score_tasks')) resetOwnWork(sqlite, nowIso)
     // Decisions still owed to a run: never leased, retried or acknowledged as work again.
     if (has('approval_deliveries'))
       sqlite

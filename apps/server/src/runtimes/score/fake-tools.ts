@@ -22,7 +22,7 @@ const COMMAND = { tool: 'ls', dangerous: 'rm -rf build' } as const
 const SHOWN = 300
 
 /** The results that came after the person's message, oldest first. */
-function resultsOf({ messages }: ModelRequest): { ok: boolean; text: string }[] {
+export function resultsOf({ messages }: ModelRequest): { ok: boolean; text: string }[] {
   const asked = messages.findLastIndex((message) => message.role === 'user')
   return messages
     .slice(asked + 1)

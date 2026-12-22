@@ -23,6 +23,7 @@ import {
   recordJournalRoot,
 } from './journal-location.ts'
 import { journalScope } from './domain/orchestration/journal.ts'
+import { seedScoreWork } from './start-server-work-seed.ts'
 
 /** The home's identity for the execution journal: its real path (a symlinked home is the same home). */
 export function realHome(home: string): string {
@@ -106,6 +107,9 @@ export function initializeScoreState(
     process.env.SCORE_E2E_SEED_ATTEMPTS === '1'
   )
     seedFakeAttempts(database.sqlite)
+  // The same for Score's own tasks and repeating jobs: fake mode has no agents of Score's own that could have any.
+  if (config.mode === 'fake' && process.env.SCORE_E2E_SEED_WORK === '1')
+    seedScoreWork(database, new Date())
   // A new epoch per start: a database restored from a backup may have caught up past a browser's cursor,
   // and only a changed epoch tells that browser its projections came from discarded history.
   resetEpoch(database)

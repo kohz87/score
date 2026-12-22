@@ -17,6 +17,9 @@ const ARGS: Record<string, Record<string, unknown>> = {
   'rooms.post': { roomId: 'r1', text: 'hi' },
   'tasks.list': {},
   'tasks.comment': { taskId: 't1', text: 'hi' },
+  'tasks.create': { title: 'x' },
+  'tasks.finish': { result: 'x' },
+  'tasks.block': { reason: 'x' },
   'orch.plan': { ...STEP, entries: ['x'] },
   'orch.assign': { ...STEP, agent: 'builder', instruction: 'x' },
   'orch.cancel': { ...STEP, stepId: 's1' },
@@ -123,8 +126,11 @@ test('with MCP access off, no tool reaches its handler', async () => {
     })
 })
 
-test('with writing off, only the three writing tools are refused', async () => {
-  const writing = ['rooms.post', 'tasks.comment', 'knowledge.write']
+test('with writing off, only the writing tools are refused', async () => {
+  const writing = [
+    ...['rooms.post', 'tasks.comment', 'tasks.create', 'tasks.finish', 'tasks.block'],
+    'knowledge.write',
+  ]
   for (const name of Object.keys(ARGS))
     expect(await refusal(name, { writesEnabled: false }), name).toEqual(
       writing.includes(name)

@@ -78,6 +78,81 @@
       }
     },
     {
+      "name": "tasks.create",
+      "description": "Make a Score task for yourself or for another agent. It waits until the person starts it. Only while you lead a job in a group chat does a task for an agent of that chat start by itself. `dependsOn`: ids of tasks that must be done first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "assignee": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "dependsOn": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "required": ["title"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "tasks.finish",
+      "description": "Say that the task you are working on is done, with a short result. It ends when your work is quiet; calling again replaces what you said.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": ["result"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "tasks.block",
+      "description": "Say that you can’t go on with the task you are working on, and what you need from the person. It ends when your work is quiet; calling again replaces what you said.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": ["reason"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "orch.plan",
       "description": "Record or replace the visible plan of the orchestration run. Executes nothing. Needs the capability from your turn input and a commandId.",
       "inputSchema": {

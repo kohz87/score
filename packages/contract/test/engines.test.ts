@@ -22,14 +22,25 @@ test('the known lists hold every offered one', () => {
 
 test('every engine has a row; Score’s own works in rooms, leads and asks, on models of its own providers', () => {
   expect(Object.keys(ENGINE_CAPABILITIES).sort()).toEqual([...EngineSchema.options].sort())
-  const { apiCost, ownProviders, rewind, rooms, lead, worker, approvals, ...rest } =
-    ENGINE_CAPABILITIES.score
+  const {
+    apiCost,
+    ownProviders,
+    rewind,
+    rooms,
+    lead,
+    worker,
+    approvals,
+    tasks,
+    schedules,
+    ...rest
+  } = ENGINE_CAPABILITIES.score
   expect({ rooms, lead, worker, approvals }).toEqual({
     rooms: true,
     lead: true,
     worker: true,
     approvals: true,
   })
+  expect({ tasks, schedules }).toEqual({ tasks: true, schedules: true })
   expect({ apiCost, ownProviders, rewind }).toEqual({
     apiCost: true,
     ownProviders: true,
@@ -39,6 +50,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
     expect(ENGINE_CAPABILITIES[engine].ownProviders).toBe(engine === 'score')
   expect(Object.values(rest).every((can) => can === false)).toBe(true)
   expect(ENGINE_CAPABILITIES.codex).toMatchObject({ lead: false, worker: true, rewind: 'fresh' })
+  expect(ENGINE_CAPABILITIES.codex).toMatchObject({ tasks: false, schedules: false })
 })
 
 test('an agent summary keeps a null engine apart from a missing one', () => {

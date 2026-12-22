@@ -18,6 +18,7 @@ import {
   shown,
   start,
   stop,
+  until,
 } from './join-helpers.ts'
 import { fixture } from './providers/shared.ts'
 
@@ -91,6 +92,31 @@ test('no answer, event, log line, transcript or byte of the database holds a key
         await settled(joined, run)
         said.push(['chat', shown(joined, run)])
         runs.push(run)
+        // Work that nobody talks to it about: a task, and a repeating job that runs now.
+        const { id: taskId } = await joined.api<{ id: string }>('POST', '/api/tasks', {
+          ...{ title: 'Look around', body: 'Say hello', assignee: agentId },
+        })
+        const job = { title: 'Again', prompt: 'Say hello', schedule: 'every 1h', timezone: 'UTC' }
+        const { id: jobId } = await joined.api<{ id: string }>(
+          'POST',
+          `/api/agents/${agentId}/routines`,
+          job,
+        )
+        await joined.api('POST', `/api/tasks/${taskId}/actions`, { action: 'start' })
+        await joined.api('POST', `/api/routines/${jobId}/run`, {})
+        await until(
+          () => rows(db, "SELECT 1 FROM score_tasks WHERE id = ? AND status = 'review'", taskId)[0],
+        )
+        await until(
+          () =>
+            rows(
+              db,
+              "SELECT 1 FROM score_fires f JOIN message_runs m ON m.chain_id = f.message_id WHERE f.repeating_id = ? AND m.state NOT IN ('pending', 'active')",
+              jobId,
+            )[0],
+        )
+        const kept = ['score_tasks', 'score_task_activity', 'score_repeating', 'score_fires']
+        said.push(['work', JSON.stringify(kept.map((table) => rows(db, `SELECT * FROM ${table}`)))])
       }
       await everyGet()
       said.push(['events', stream.frames.map((frame) => frame.raw).join('\n')])
@@ -128,6 +154,8 @@ test('no answer, event, log line, transcript or byte of the database holds a key
     '/api/agents/stored/profile',
     '/api/reports',
     '/api/system/logs',
+    '/api/tasks',
+    '/api/routines',
   ])
     expect([...opened]).toContain(url)
 }, 120_000)

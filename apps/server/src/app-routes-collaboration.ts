@@ -22,6 +22,7 @@ import { setRoomCompatibility } from './domain/rooms.ts'
 import { teamPausedAt } from './domain/team-pause.ts'
 import type { HoldOwner } from './domain/holds.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
+import type { ScoreWork } from './start-server-work.ts'
 
 export interface CollaborationRouteDeps {
   app: FastifyInstance
@@ -36,10 +37,13 @@ export interface CollaborationRouteDeps {
   ownsHome: boolean
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
+  work: Pick<ScoreWork, 'wake'> | undefined
 }
 
 export interface CollaborationRoutes {
   dispatch: () => void
+  /** For the end of a pause: also the tasks that waited for it start. */
+  resumed: () => void
   holds: TaskHolds
   control: BriefControl
   ownerPaused: (owner: HoldOwner) => boolean
@@ -58,6 +62,7 @@ export function registerCollaborationRoutes({
   ownsHome,
   orchestrator,
   bridge,
+  work,
 }: CollaborationRouteDeps): CollaborationRoutes | undefined {
   if (!db || !ingest) return undefined
   setRoomCompatibility(
@@ -74,7 +79,12 @@ export function registerCollaborationRoutes({
     knowledge,
   )
   const dispatch = () => routing.kick()
+  const resumed = () => {
+    dispatch()
+    work?.wake()
+  }
   app.decorate('turnsIdle', () => routing.idle())
+  app.decorate('dispatchTurns', dispatch)
   // 3.28.0 (decision 164): Stop job and the queue of trigger calls waiting for a chat's one job.
   registerOneJobRoutes(app, {
     db,
@@ -115,7 +125,7 @@ export function registerCollaborationRoutes({
         'Pause release skipped holds that belong to another Kanban board lineage',
       ),
   })
-  const control = createBriefControl({ port, db, ingest, holds, dispatch })
+  const control = createBriefControl({ port, db, ingest, holds, dispatch: resumed })
   // A crash between "pause recorded" and "task parked" (or "resumed" and "unparked") leaves holds behind. The
   // server runs this once the adapter has started, and again until nothing is left (Hermes may be unreachable).
   const ownerPaused = (owner: HoldOwner): boolean =>
@@ -132,5 +142,5 @@ export function registerCollaborationRoutes({
       )
     })
   app.decorate('recoverTaskHolds', () => holds.recover(ownerPaused))
-  return { dispatch, holds, control, ownerPaused }
+  return { dispatch, resumed, holds, control, ownerPaused }
 }

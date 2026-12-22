@@ -1,11 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
+import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
+import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
 import { HttpError } from '../../../errors.ts'
 import { mcpAccessState } from '../../../mcp/access.ts'
 import { ownTools } from '../../../mcp/handlers/index.ts'
 import { KNOWLEDGE_TOOLS } from '../../../mcp/handlers/knowledge.ts'
 import { assertSwitches, refusalText } from '../../../mcp/handlers/rights.ts'
 import { ROOM_TOOLS } from '../../../mcp/handlers/rooms.ts'
+import { TASK_MAKE_TOOLS, TASK_TOOLS } from '../../../mcp/handlers/tasks.ts'
 import type { Caller, HandlerDeps, OwnTool } from '../../../mcp/handlers/types.ts'
 import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool as OwnToolSpec } from '../tool-specs.ts'
@@ -27,15 +31,26 @@ export interface OwnCaller {
   turnId: string
 }
 
-/** Tasks still write to Hermes (until RT.R5), and `orch.*` is for a lead's turn (RT.R3-11). */
+/** `orch.*` is for a lead's turn (RT.R3-11). */
 const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
-  [...ROOM_TOOLS, ...KNOWLEDGE_TOOLS].map((tool) => [tool.name, tool]),
+  [...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS, ...KNOWLEDGE_TOOLS].map(
+    (tool) => [tool.name, tool],
+  ),
 )
+/** Only for a turn that works on a task of its agent. */
+const ENDS_A_TASK: ReadonlySet<string> = new Set(TASK_END_TOOLS.map(({ name }) => name))
+
+function worksOnTask(sqlite: DatabaseSync, agentId: string, runId: string): boolean {
+  const id = taskOfRun(sqlite, runId)
+  const task = id === null ? undefined : readTaskRow(sqlite, id)
+  return task?.status === 'running' && task.assignee === agentId
+}
 
 /** Where the words for an MCP client would be wrong here. */
 const DESCRIPTIONS: Partial<Record<string, string>> = {
   'rooms.post':
     'Post a message into another Score room you are in. It appears as written by you. It does not wake other agents, and @mentions in it are not routed. Your reply already goes to the chat you are answering in, so don’t post there.',
+  'tasks.comment': 'Add a comment to a Score task assigned to you or waiting for your review.',
 }
 
 type Note = Awaited<ReturnType<NonNullable<HandlerDeps['knowledge']>['read']>>
@@ -43,6 +58,7 @@ type Note = Awaited<ReturnType<NonNullable<HandlerDeps['knowledge']>['read']>>
 /** Whose words an answer holds. The model gets them under `content`, apart from this. */
 const AUTHORS: Partial<Record<string, string>> = {
   'rooms.list': 'The people and agents of these rooms; `from` names who wrote a message.',
+  'tasks.list': 'Whoever made these tasks, and the agents that worked on them.',
   'knowledge.search': 'Whoever wrote these notes and documents.',
   'knowledge.read': 'Whoever wrote this note or document.',
 }
@@ -70,9 +86,11 @@ export function ownRight(sqlite: DatabaseSync, agentId: string, name: string): G
 /** The tools this agent has a right to now, for `ToolFacts.own`. */
 export function ownToolSpecs(
   sqlite: DatabaseSync,
-  { agentId }: Pick<OwnCaller, 'agentId'>,
+  { agentId, runId }: Pick<OwnCaller, 'agentId' | 'runId'>,
 ): OwnToolSpec[] {
+  const onTask = worksOnTask(sqlite, agentId, runId)
   return [...OFFERED.values(), ASK_PERSON]
+    .filter(({ name }) => onTask || !ENDS_A_TASK.has(name))
     .filter(({ name }) => ownRight(sqlite, agentId, name) === 'allowed')
     .map(({ name, description, input }) => ({
       name,
@@ -166,7 +184,7 @@ export function createOwnTools({
       if (!checked.ok) return answer('error', checked.text)
       if (tool.name === 'rooms.post' && checked.args['roomId'] === from.roomId)
         return answer('error', SAME_CHAT)
-      const caller: Caller = { agentId, via: 'engine', assertOpen }
+      const caller: Caller = { agentId, via: 'engine', runId, assertOpen }
       try {
         // The person may have turned a switch since the gate looked; a write looks once more in its own transaction.
         assertSwitches(handlers.access.get(agentId), tool.writes)

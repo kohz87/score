@@ -14,4 +14,10 @@ export function scoreCan(changed: Partial<EngineCapabilities>): void {
   })
   afterEach(() => void Object.assign(score, own))
 }
-export const DIRECT_CHATS_ONLY = { rooms: false, lead: false, worker: false } as const
+export const DIRECT_CHATS_ONLY = {
+  rooms: false,
+  lead: false,
+  worker: false,
+  tasks: false,
+  schedules: false,
+} as const

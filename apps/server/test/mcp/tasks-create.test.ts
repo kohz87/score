@@ -164,7 +164,7 @@ test('without the switch, or when it went off while the call waited, nothing is 
   access.patch('builder', { writesEnabled: false })
   expect(await refusal(make(mcp('builder')))).toEqual([403, 'mcp_writes_off'])
   const stopped = {
-    ...{ agentId: 'lead', via: 'engine' as const },
+    ...{ agentId: 'lead', via: 'engine' as const, runId: 'run-1' },
     assertOpen() {
       throw new HttpError(409, 'turn_over', 'Stopped.')
     },
@@ -224,9 +224,8 @@ test('a comment says it came over MCP only when it did, and a stopped turn canâ€
   const over = () => {
     throw new HttpError(409, 'turn_over', 'Stopped.')
   }
-  expect(await refusal(say({ agentId: 'builder', via: 'engine', assertOpen: over }))).toEqual([
-    409,
-    'turn_over',
-  ])
+  expect(
+    await refusal(say({ agentId: 'builder', via: 'engine', runId: 'run-1', assertOpen: over })),
+  ).toEqual([409, 'turn_over'])
   expect(said).toHaveLength(2)
 })

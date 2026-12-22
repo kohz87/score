@@ -42,7 +42,10 @@ test('end to end with the SDK client: tools list, rooms and tasks are scoped to 
       'knowledge.write',
       'rooms.list',
       'rooms.post',
+      'tasks.block',
       'tasks.comment',
+      'tasks.create',
+      'tasks.finish',
       'tasks.list',
     ].sort(),
   )
