@@ -7,7 +7,22 @@ import { LivePort } from './live/live-port.ts'
 import type { HermesPort, HermesPortDeps } from './port.ts'
 
 export type { HermesPort, ObservationSink, Scheduler } from './port.ts'
-export type { OutsideSessionHistory } from './outside-sessions.ts'
+// The shapes in the members of engines/port.ts.
+export type {
+  BotTakeResult,
+  CompactSessionResult,
+  CompatibilityEvaluation,
+  CreateTaskSchema,
+  DecisionDeliveryRequestSchema,
+  PatchTaskSchema,
+  RewindSessionResult,
+  TaskFilter,
+} from './port.ts'
+export type { AgentFile, AgentFileName } from './agent-files.ts'
+export type { AgentTool } from './agent-tabs.ts'
+export type { ProfileManagementPort, SubagentSetupPort } from './profile-management.ts'
+export type { StartRunRequest } from './start-run-request.ts'
+export type { OutsideSessionFact, OutsideSessionHistory } from './outside-sessions.ts'
 export {
   AgentFileConflictError,
   AgentFileNameSchema,

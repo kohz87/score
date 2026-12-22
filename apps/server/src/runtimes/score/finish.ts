@@ -9,11 +9,12 @@ import { messageFromRow } from '../../domain/rooms.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
+import { SUMMARISED } from './compaction-plan.ts'
 import { PICTURES_NOT_READ, picturesOf } from './pictures.ts'
 import { setRun, totalsOf } from './run-row.ts'
 import { sentenceOf } from './sentences.ts'
 import { endUnknown } from './tool-views.ts'
-import { addEntry, replyOf } from './transcript.ts'
+import { addEntry, replyOf, madeSummary } from './transcript.ts'
 import { STEP_GAP, type TurnErrorCode } from './types.ts'
 
 export interface RunEnd {
@@ -142,9 +143,12 @@ export async function finishRun(
         recordRunResult(sqlite, runId, reply, now)
       const unread = reply !== null && picturesOf(sqlite, { runId }) !== 'none'
       // The reason first: by its beginning the chat knows a reply that failed, and offers Retry.
-      const notice = [reason, leftOut(end.leftOutTurns), unread ? PICTURES_NOT_READ : null].filter(
-        (line) => line !== null,
-      )
+      const notice = [
+        reason,
+        madeSummary(sqlite, runId) ? SUMMARISED : null,
+        leftOut(end.leftOutTurns),
+        unread ? PICTURES_NOT_READ : null,
+      ].filter((line) => line !== null)
       return [
         ...drafts,
         runDraft(sqlite, runId),

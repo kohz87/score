@@ -29,8 +29,8 @@ import {
   storeProfile,
 } from './engines-helpers.ts'
 
-/** What the CHECK of 0116 allows; `score-runtime-migrations.test.ts` holds that `hermes` is refused. */
-const PROFILE_ENGINES = EngineSchema.exclude(['hermes']).options
+/** What the CHECK allows since RT.R7: `hermes` is an agent that went back there. */
+const PROFILE_ENGINES = EngineSchema.options
 // RT.R2-1: `agent_profiles` in front of `coding_agents`. Any mix of rows the database takes, also ones Score never writes: one engine
 // an agent.
 
@@ -91,9 +91,9 @@ function expectedRuntime({ profile, coding, lifecycle, projection }: Agent): str
   if (lifecycle === 'made' || projection === 'hermes') return 'hermes'
   return coding?.runtime ?? profile?.engine ?? 'hermes'
 }
-/** It was removed, no live row has the id, and no Hermes agent holds it since. */
+/** It was removed, no live row has the id, and no Hermes agent holds it since. A removed row of Hermes's says nothing. */
 const isRemoved = ({ profile, coding, lifecycle, projection }: Agent) =>
-  (profile ?? coding) !== undefined &&
+  (coding ?? (profile?.engine === 'hermes' ? undefined : profile)) !== undefined &&
   (profile?.removed ?? true) &&
   (coding?.removed ?? true) &&
   lifecycle !== 'made' &&

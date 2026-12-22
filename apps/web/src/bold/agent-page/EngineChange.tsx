@@ -13,6 +13,7 @@ import {
   BLOCKERS,
   ENGINE_NAME,
   FIELD_TEXT,
+  OFFERED,
   RESET_TEXT,
   sizeText,
 } from './engine-change-model.ts'
@@ -50,7 +51,7 @@ export function EngineChange({ agent, from }: { agent: AgentDetail; from: Change
           if (next !== from) setTo(next)
         }}
       >
-        {(Object.keys(ENGINE_NAME) as ChangeableEngine[]).map((engine) => (
+        {OFFERED.map((engine) => (
           <option key={engine} value={engine}>
             {ENGINE_NAME[engine]}
           </option>

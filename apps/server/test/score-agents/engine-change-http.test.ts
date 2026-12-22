@@ -312,3 +312,16 @@ test('a rewind behind the change is refused; hiding in Score only still works', 
   const hidden = await world.request('POST', url, { mode: 'delete', scoreOnly: true })
   expect(hidden.statusCode, hidden.body).toBe(200)
 })
+
+// RT.R7-1: the contract knows `hermes`, but only RT.R7-4 can take an agent back there.
+test('no agent can be sent to Hermes, and nothing of it changes', async () => {
+  await create('writer')
+  const before = await profile('writer')
+  for (const response of [
+    await preview('writer', 'hermes'),
+    await world.request('PUT', '/api/agents/writer/engine', { engine: 'hermes', confirm: true }),
+  ])
+    expect(refusal(response).slice(0, 2)).toEqual([422, 'unsupported_agent'])
+  expect(engine('writer')).toBe('score')
+  expect(await profile('writer')).toEqual(before)
+})

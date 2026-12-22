@@ -5,7 +5,10 @@ import type { ChangeableEngine } from './engine-change-queries.ts'
 export const ENGINE_NAME: Readonly<Record<ChangeableEngine, string>> = {
   score: 'Score runtime',
   codex: 'Codex',
+  hermes: 'Hermes',
 }
+/** What the select offers. The way back to Hermes is an action of its own. */
+export const OFFERED: readonly ChangeableEngine[] = ['score', 'codex']
 
 type Blocker = EngineChangePreview['blockers'][number]
 /** What each blocker is. */

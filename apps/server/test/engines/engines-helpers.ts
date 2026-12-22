@@ -42,13 +42,8 @@ export function storeAgent(db: ScoreDb, id: string, runtime: string, removed = f
   if (removed) removeCodingAgent(db.sqlite, id, NOW)
 }
 
-/** A profile row (RT.R2) with a provider of its own. */
-export function storeProfile(
-  db: ScoreDb,
-  id: string,
-  engine: Exclude<Engine, 'hermes'>,
-  removed = false,
-): void {
+/** A profile row (RT.R2, RT.R7) with a provider of its own. */
+export function storeProfile(db: ScoreDb, id: string, engine: Engine, removed = false): void {
   db.sqlite
     .prepare(
       `INSERT OR IGNORE INTO model_providers (id, kind, label, base_url, origin, pricing, created_at, updated_at)

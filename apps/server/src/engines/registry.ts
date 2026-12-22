@@ -19,6 +19,9 @@ import {
 import { guardHermes } from './guard.ts'
 import { hermesEngine } from './hermes-engine.ts'
 import { engineLabel, engineOffSentence } from './labels.ts'
+import type { EnginePort } from './port.ts'
+
+export type { EnginePort } from './port.ts'
 
 /** The turn-shaped calls every engine answers (RT-runtime.md 2.2). Everything else is Hermes's, behind the guard. */
 export interface AgentEngine {
@@ -72,11 +75,6 @@ export interface EngineRegistry {
   listAgentDetails(): Promise<AgentDetail[]>
   /** The folder the agent works in, and the terminal backend of a Hermes one. */
   workspaceOf(agentId: string): Promise<{ cwd: string | null; backend: string | null }>
-}
-
-/** The guarded Hermes port with the registry beside it: what everything outside `engines/` and `hermes/` is handed. */
-export interface EnginePort extends HermesPort {
-  readonly engines: EngineRegistry
 }
 
 interface Parts {

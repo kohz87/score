@@ -69,6 +69,8 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'exchanges',
     'fake_profiles',
     'gaps',
+    'hermes_copies',
+    'hermes_left',
     'ingest_checkpoints',
     'ingest_floors',
     'ingest_keys',

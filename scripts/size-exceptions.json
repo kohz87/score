@@ -1,10 +1,5 @@
 [
   {
-    "path": "apps/server/src/hermes/port.ts",
-    "lines": 463,
-    "reason": "the Hermes adapter interface (D2.1): a declarative list of the port's method signatures (decision 172)"
-  },
-  {
     "path": "hermes-plugin/score_bridge/hermes_private.py",
     "lines": 669,
     "reason": "AGENTS.md D2.1: every call into private Hermes functions lives in this one file and nowhere else (kept whole, decision 172)"

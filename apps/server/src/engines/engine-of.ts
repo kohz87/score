@@ -31,14 +31,26 @@ export function engineOfRuntime(runtime: string | null | undefined): Engine | nu
   return OFFERED.has(runtime) ? (runtime as Engine) : null
 }
 
-/** The signs that a Hermes agent holds the id: see `runtimeOfAgent`. `id` is an SQL column of a constant name. */
-const heldByHermes = (id: string) => `(EXISTS (SELECT 1 FROM agent_lifecycle l
-                 WHERE l.agent_id = ${id} AND l.state != 'removed' AND l.operation_id IS NOT NULL)
-         OR EXISTS (SELECT 1 FROM agents_proj p
-                    WHERE p.id = ${id} AND COALESCE(json_extract(p.detail, '$.runtime'), 'hermes') = 'hermes'))`
+/** An engine whose agents Score keeps itself. */
+export type OwnEngine = Exclude<Engine, 'hermes'>
+export const isOwnEngine = (engine: Engine): engine is OwnEngine => engine !== 'hermes'
 
 /**
- * The runtime an agent id is stored with. A profile (RT.R2) that isn't removed decides alone. After that a `coding_agents`
+ * The signs that a Hermes agent holds the id: see `runtimeOfAgent`. `id` is an SQL column of a constant name. They say
+ * nothing about an agent that was moved from Hermes (an open row in `hermes_copies`) and then removed, which leaves a row in
+ * `hermes_left`: its profile is still there and was made by Score perhaps, but it is no agent of the team any more. One of the
+ * two rows alone isn't enough: a Hermes agent that was left in Hermes may hold the id of a removed coding agent.
+ */
+const heldByHermes = (id: string) => `((EXISTS (SELECT 1 FROM agent_lifecycle l
+                 WHERE l.agent_id = ${id} AND l.state != 'removed' AND l.operation_id IS NOT NULL)
+         OR EXISTS (SELECT 1 FROM agents_proj p
+                    WHERE p.id = ${id} AND COALESCE(json_extract(p.detail, '$.runtime'), 'hermes') = 'hermes'))
+         AND NOT (EXISTS (SELECT 1 FROM hermes_left h WHERE h.agent_id = ${id})
+                  AND EXISTS (SELECT 1 FROM hermes_copies m WHERE m.agent_id = ${id} AND m.returned_at IS NULL)))`
+
+/**
+ * The runtime an agent id is stored with. A profile (RT.R2) that isn't removed decides alone; with the engine `hermes` it is
+ * an agent that went back there (RT.R7), and a removed one of that kind says no more than no row. After that a `coding_agents`
  * row decides, also after it was removed, and then a removed profile; both unless a Hermes agent took the id since: Score
  * allowed that until RT.R1b, and such an agent must keep working. The signs of it are a profile Score made and hasn't
  * removed, or a projection without a coding runtime (removing a coding agent deletes its own). A lifecycle row without an
@@ -86,13 +98,17 @@ export const actsInProcess = (sqlite: DatabaseSync, agentId: string): boolean =>
 export const isCodingId = (sqlite: DatabaseSync, agentId: string): boolean =>
   isCodingRuntime(runtimeOfAgent(sqlite, agentId))
 
-/** Whether a coding agent or a profile holds the id or ever did: nothing new may be made on it, whoever runs it now. */
+/**
+ * Whether a coding agent or a profile holds the id or ever did, or a Hermes agent that was left there: nothing new may be
+ * made on it, whoever runs it now.
+ */
 export const isIdTaken = (sqlite: DatabaseSync, agentId: string): boolean =>
   sqlite
     .prepare(
-      'SELECT 1 FROM coding_agents WHERE id = ? UNION ALL SELECT 1 FROM agent_profiles WHERE id = ?',
+      `SELECT 1 FROM coding_agents WHERE id = ?1 UNION ALL SELECT 1 FROM agent_profiles WHERE id = ?1
+       UNION ALL SELECT 1 FROM hermes_left WHERE agent_id = ?1`,
     )
-    .get(agentId, agentId) !== undefined
+    .get(agentId) !== undefined
 
 /** Whether a live profile gives the id to another engine than a coding one; its `coding_agents` row may still be there. */
 export function hasLeftCoding(sqlite: DatabaseSync, agentId: string): boolean {
