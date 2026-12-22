@@ -58,7 +58,7 @@ test('public routes disclose only minimal health and a boolean session', async (
   const app = makeApp()
   expect((await app.inject({ url: '/api/health', headers })).json()).toEqual({
     ok: true,
-    contract: 1,
+    contract: 2,
   })
   expect((await app.inject({ url: '/api/session', headers })).json()).toEqual({ paired: false })
   const token = app.pairing.createToken()
