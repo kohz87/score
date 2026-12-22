@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { closeJob, reopenJob } from '../../src/domain/exchanges/job-life.ts'
 import { endGrants, liveGrants } from '../../src/runtimes/score/grants.ts'
+import { grantKey } from '../../src/runtimes/score/tools/gate-rules.ts'
 import { AT, copyOf, engineSuite, rows } from './engine-helpers.ts'
 import { DANGEROUS, DOCKER, gateOn, openRun, tick, type GateWorld } from './gate-helpers.ts'
 
@@ -52,6 +53,39 @@ test.each([
   const { world, run } = await granted(first)
   expect(await runsAtOnce(world, world.shell(run, first, 2))).toBe(true)
   expect(await runsAtOnce(world, world.shell(run, second, 3))).toBe(false)
+})
+
+test('the card, the stored key and the next call agree on what “session” covers, for every pair of commands', async () => {
+  const plain = [DANGEROUS, 'rm -rf dist']
+  const exact = [
+    ...['git push --force', 'git push --force other', 'git push -f'],
+    ...['gh repo delete one/a', 'gh repo delete one/b', 'eval "$(cat x)"', 'eval "$(cat y)"'],
+  ]
+  for (const mode of ['manual', 'off'] as const) {
+    // With approvals off only the categories that always ask still do.
+    const commands = mode === 'off' ? exact.slice(0, 5) : [...plain, ...exact]
+    for (const first of commands) {
+      const world = gateOn()
+      world.setMode(mode)
+      const asked = world.shell(openRun(world.db, 'r'), first)
+      await world.answer('session')
+      expect(await asked, first).toMatchObject({ do: 'run' })
+      const [card] = world.cards()
+      const only = exact.includes(first)
+      expect(String(card!['grant_text']).startsWith('Exactly this command'), first).toBe(only)
+      const keys = JSON.parse(String(card!['pattern_keys'])) as string[]
+      const call = { tool: 'shell', command: first, timeoutMs: 120_000 } as const
+      expect(rows(world.db, 'SELECT grant_key FROM score_grants')).toEqual([
+        { grant_key: grantKey(call, DOCKER, keys) },
+      ])
+      for (const [n, second] of commands.entries()) {
+        // A run of its own: a call that asks is left waiting.
+        const asks = world.shell(openRun(world.db, `r${n}`), second)
+        const covered = only ? second === first : plain.includes(second)
+        expect(await runsAtOnce(world, asks), `${first} then ${second}`).toBe(covered)
+      }
+    }
+  }
 })
 
 test('none in another chat, folder, network setting or sandbox', async () => {

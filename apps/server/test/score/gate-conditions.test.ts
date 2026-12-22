@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { addOverride } from '../../src/domain/team-rules.ts'
-import { engineSuite } from './engine-helpers.ts'
+import { AT, engineSuite } from './engine-helpers.ts'
 import { DANGEROUS, gateOn, openRun, tick } from './gate-helpers.ts'
 
 // Each condition for a start, alone: the person said yes, the call waits for its place, and then one thing isn't true.
@@ -108,7 +108,7 @@ test('R3-7b: a Never rule and a changed place hold for the card that waits, and 
   const run = openRun(world.db, 'r')
   const first = world.shell(run, DANGEROUS)
   await tick()
-  world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'extra_never', 'rm*'))
+  world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'extra_never', 'rm*', AT))
   await world.answer('session')
   expect(await first).toEqual({ do: 'refused', text: "The person didn't allow this." })
   world.db.sqlite.exec('UPDATE agent_profiles SET network = 1')

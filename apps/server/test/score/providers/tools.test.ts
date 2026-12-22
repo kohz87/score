@@ -107,13 +107,13 @@ describe.each(KINDS)('tools with %s', (kind) => {
     else expect(error).toEqual(new ModelError('protocol'))
   })
 
-  test('arguments that are not one JSON object stay a call that no tool runs', async () => {
+  test('arguments that are not one JSON object stay a call that no tool runs; none at all are `{}` for every kind', async () => {
     const [bad] = (await finishOf(kind, named(kind, 'bad-arguments'))).calls
     expect(bad).toEqual({ callId: 'call-1', name: 'shell', args: UNREADABLE })
-    // No arguments at all: two of the packages say `{}` for them by themselves.
     const [none] = (await finishOf(kind, named(kind, 'empty-arguments'))).calls
-    const alone = kind === 'anthropic' || kind === 'google'
-    expect(none!.args).toEqual(alone ? {} : UNREADABLE)
+    expect(none!.args).toEqual({})
+    // It still runs nothing that needs some.
+    expect(checkCall('shell', none!.args, nameTable(['shell'])).ok).toBe(false)
   })
 
   test('the second request has the tools, the call, its result and the reasoning, and nothing of the vendor’s own', async () => {
@@ -309,6 +309,8 @@ test('arguments cut in the middle never become a shorter command, also when the 
 test('arguments that are no object, too long, too deep or not whole characters are unreadable', async () => {
   const cases: [string, boolean][] = [
     ['{}', true],
+    ['', true],
+    [' \n', true],
     ['{"a":[1,null,"x"]}', true],
     ['[]', false],
     ['null', false],

@@ -4,10 +4,12 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { requestRunApproval } from '../../src/domain/approval-runs.ts'
 import { actionable, readApprovalRow } from '../../src/domain/approval-store.ts'
+import { approvalMessage } from '../../src/domain/message-runs.ts'
+import { messageFromRow } from '../../src/domain/rooms.ts'
 import { enginePort } from '../../src/engines/registry.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { insertRow } from '../db-helpers.ts'
-import { AT, engineSuite, rows } from './engine-helpers.ts'
+import { AT, engineSuite, rows, turnFor } from './engine-helpers.ts'
 import { DANGEROUS, gateOn, openRun, tick } from './gate-helpers.ts'
 
 // The card is answered through today's route while Hermes can do nothing: `score-runs` and `gateway-approvals` are off.
@@ -96,6 +98,38 @@ test('R3-7c: with Hermes incompatible a Score approval is shown and answered, an
   expect(await asked).toMatchObject({ do: 'run' })
   expect(rows(world.db, 'SELECT route FROM approval_deliveries')).toEqual([{ route: 'port' }])
   expect(await list()).toMatchObject([{ id: 'hermes' }])
+})
+
+test('the card of a Score agent’s call shows in the chat its turn came from, once', async () => {
+  const world = gateOn()
+  const { db } = world
+  const { turnId } = turnFor(db)
+  const run = openRun(db, 'r')
+  db.sqlite
+    .prepare("UPDATE message_runs SET run_id = 'r', state = 'active' WHERE turn_id = ?")
+    .run(turnId)
+  void world.shell(run, DANGEROUS)
+  // No chat message asked for this one, so there is none to answer below.
+  void world.shell(openRun(db, 'q', 'lead'), DANGEROUS)
+  await tick()
+  const id = String(world.cards().find((card) => card['run_id'] === 'r')!['id'])
+  const inChat = () =>
+    db.sqlite
+      .prepare("SELECT * FROM messages WHERE id LIKE 'approval:%'")
+      .all()
+      .map((row) => messageFromRow(row))
+  expect(inChat()).toMatchObject([
+    {
+      id: `approval:${id}`,
+      roomId: 'direct-builder',
+      author: { kind: 'agent', agentId: 'builder' },
+      parts: [{ kind: 'approval', approvalId: id }],
+      refs: [{ kind: 'run', runId: 'r' }],
+    },
+  ])
+  expect(rows(db, "SELECT type FROM events WHERE type = 'message.created'")).toHaveLength(1)
+  db.tx((sqlite) => approvalMessage(sqlite, id, AT))
+  expect(inChat()).toHaveLength(1)
 })
 
 test('a Hermes run can’t take over the row of a Score agent’s request', async () => {

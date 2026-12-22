@@ -140,6 +140,7 @@ export const rule = { id: 'SQL DROP', label: 'SQL DROP', pattern: 'SQL DROP', re
 
 export const rules = {
   mode: 'smart',
+  scoreMode: 'manual',
   goAhead: [rule],
   askMe: [],
   never: [],

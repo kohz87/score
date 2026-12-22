@@ -1714,10 +1714,11 @@ config set KEY value` (argv array, profile of `agentId`, default profile when ab
 KEY` for each key in the platform's field list (a key that isn't set is skipped; `409 not_verified` when no key could be
   removed). Platforms without browser setup → `409 not_supported`. Like PUT, the row and the gateway change when it
   restarts.
-- `GET /api/settings/rules` → `{ mode: 'manual' | 'smart' | 'off'; goAhead: Rule[]; askMe: Rule[]; never: Rule[];
+- `GET /api/settings/rules` → `{ mode: 'manual' | 'smart' | 'off'; scoreMode: 'manual' | 'off'; goAhead: Rule[]; askMe: Rule[]; never: Rule[];
 drift: { agentId; differs: boolean }[] }` with `type Rule = { id; label; pattern: string | null; readOnly: boolean }`.
   Hermes mapping (docs/reviews/2026-10-08-2.18-design-lead.md): Go ahead = pattern keys in `command_allowlist`, Ask me
-  = known dangerous categories not allowlisted, Never = globs in `approvals.deny`, `mode` = `approvals.mode`. Allowlist
+  = known dangerous categories not allowlisted, Never = globs in `approvals.deny`, `mode` = `approvals.mode`. `scoreMode` = what
+  the mode means for Score's own agents: they have no judge, so `smart` works like `manual`. Allowlist
   keys Score doesn't know are `readOnly`. A Never rule's id is `never:<glob>`.
 - **H** `PUT /api/settings/rules` `{ mode; goAhead: string[] (pattern keys); never: string[] (globs) }` → the GET shape
   plus `failed: AgentId[]` (profiles whose write didn't verify); `?dryRun=1` → `{ preview: diff }`. The team baseline is
@@ -3397,4 +3398,5 @@ completely never becomes an approval.
 - The secret goes only to the address it was given for: another origin deletes it, sets `auth` to `none` and every tool to `ask`.
 - `McpTool` `{ name, description, digest, level, changed, gone, saysReadOnly }`. `level`: `run` (without asking), `ask` (every tool at
   first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true
-  until the person chooses again. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.
+  until the person chooses again. A server is listed by `test`, and at the start of a turn when the last listing is older than five
+  minutes; one that doesn't answer in three seconds is left out of that turn. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.

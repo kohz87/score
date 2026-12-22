@@ -41,14 +41,28 @@ export function judge(
   sqlite: DatabaseSync,
   wanted: Wanted,
   sources: Sources,
-): { digest: string | null; decision: GateDecision; approvalOf: Facts['approvalOf'] } {
+): {
+  digest: string | null
+  decision: GateDecision
+  approvalOf: Facts['approvalOf']
+  shown: Facts['shown'] | null
+  settings: string
+} {
   const { checked, place } = wanted
   const now = sources.placeOf(sqlite, wanted.agentId)
   const digest = now && callDigest(checked, now)
   if (digest !== callDigest(checked, place))
-    return { digest, decision: { do: 'error', text: MOVED }, approvalOf: new Map() }
-  const facts = readFacts(sqlite, checked, place, wanted, sources.ownRight)
-  return { digest, decision: decide(checked, place, facts), approvalOf: facts.approvalOf }
+    return {
+      digest,
+      decision: { do: 'error', text: MOVED },
+      approvalOf: new Map(),
+      shown: null,
+      settings: '',
+    }
+  const facts = readFacts(sqlite, checked, wanted, sources.ownRight)
+  const { approvalOf, shown, mode, never, goAhead, mcp } = facts
+  const settings = JSON.stringify([mode, never, [...goAhead], mcp])
+  return { digest, decision: decide(checked, place, facts), approvalOf, shown, settings }
 }
 
 /** Whether the person's answer lets this call run. Everything counts as "no" but the one row that says yes. */
@@ -84,6 +98,8 @@ export function look(
 export interface Card {
   approvalId: string
   grantKey: string
+  /** What the person had set when the card was made. */
+  settings: string
 }
 export type Start =
   { ok: true; digest: string } | { ok: false; seen: Exclude<Seen, 'go'>; text?: string }
@@ -137,7 +153,12 @@ export function startTool(
       approvalId,
       at,
     )
-  if (card && readApprovalRow(sqlite, card.approvalId)!.decision_choice === 'session')
+  // A change while the card waited ended the grants there were; this one would come to life after it.
+  if (
+    card &&
+    readApprovalRow(sqlite, card.approvalId)!.decision_choice === 'session' &&
+    judge(sqlite, wanted, sources).settings === card.settings
+  )
     sqlite
       .prepare(
         `INSERT INTO score_grants (approval_id, agent_id, session_id, grant_key, created_at) VALUES (?, ?, ?, ?, ?)

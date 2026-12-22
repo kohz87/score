@@ -7,9 +7,10 @@ import {
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
+import { endGrants } from '../../runtimes/score/grants.ts'
 
 // Score's own agents as stored (RT-runtime.md 9): the only SQL on `agent_profiles` and `agent_profile_texts` apart from
-// engines/engine-of.ts. Sandbox, network and workspace have no writer: RT.R2 only answers them.
+// engines/engine-of.ts. No route changes sandbox, network and workspace yet (RT.R3-15).
 
 export interface ScoreAgentRow {
   id: string
@@ -28,7 +29,9 @@ export type NewScoreAgent = Pick<
   ScoreAgentRow,
   'id' | 'name' | 'role' | 'model' | 'effort' | 'fallbacks'
 >
-export type ScoreAgentPatch = Partial<Omit<NewScoreAgent, 'id'>>
+export type ScoreAgentPatch = Partial<
+  Omit<NewScoreAgent, 'id'> & Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace'>
+>
 
 const RowSchema = z
   .object({
@@ -90,7 +93,7 @@ export function insertScoreAgent(sqlite: DatabaseSync, agent: NewScoreAgent, now
     )
 }
 
-/** Changes the given fields of a live agent; does nothing when there is none. */
+/** Changes the given fields of a live agent; does nothing when there is none. Where it works is part of what was allowed. */
 export function patchScoreAgent(
   sqlite: DatabaseSync,
   id: string,
@@ -102,7 +105,8 @@ export function patchScoreAgent(
   const next = { ...current, ...patch }
   sqlite
     .prepare(
-      `UPDATE agent_profiles SET name = ?, role = ?, provider_id = ?, model = ?, effort = ?, fallbacks = ?, updated_at = ?
+      `UPDATE agent_profiles SET name = ?, role = ?, provider_id = ?, model = ?, effort = ?, fallbacks = ?, sandbox = ?,
+         network = ?, workspace = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -112,9 +116,16 @@ export function patchScoreAgent(
       next.model.model,
       next.effort,
       JSON.stringify(next.fallbacks),
+      next.sandbox,
+      Number(next.network),
+      next.workspace,
       now,
       id,
     )
+  if (
+    (['sandbox', 'network', 'workspace'] as const).some((field) => next[field] !== current[field])
+  )
+    endGrants(sqlite, { agentId: id }, now)
 }
 
 const TextRowSchema = z.object({
@@ -184,4 +195,5 @@ export function removeScoreAgent(sqlite: DatabaseSync, id: string, now: string):
        WHERE id = ? AND engine = 'score' AND removed_at IS NULL`,
     )
     .run(now, now, id)
+  endGrants(sqlite, { agentId: id }, now)
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Sealer } from '../../auth/sealing.ts'
 import type { McpTarget } from '../../net/mcp-client.ts'
 import { registerKnownSecret } from '../../redact.ts'
+import { endGrants } from '../../runtimes/score/grants.ts'
 
 // The outside MCP servers of Score's own agents as stored (RT-runtime.md 7.5): the only SQL on `mcp_servers` and
 // `mcp_server_agents` apart from the one question of tools.ts. A secret belongs to one server at one address.
@@ -70,6 +71,8 @@ export function insertMcpServer(sqlite: DatabaseSync, row: McpServerRow, now: st
 
 /** Writes the changed server. At another address every tool asks first again: it is another server's now. */
 export function patchMcpServer(sqlite: DatabaseSync, next: McpServerRow, now: string): void {
+  // A grant's key holds the origin only, so another path would still fit it.
+  if (mcpServerRow(sqlite, next.id)?.url !== next.url) endGrants(sqlite, { serverId: next.id }, now)
   sqlite
     .prepare(
       `UPDATE mcp_server_tools SET level = 'ask', changed_at = NULL
@@ -95,7 +98,14 @@ export function removeMcpServer(sqlite: DatabaseSync, id: string, now: string): 
     .run(now, now, id)
 }
 
-export function setMcpAgents(sqlite: DatabaseSync, id: string, agentIds: readonly string[]): void {
+export function setMcpAgents(
+  sqlite: DatabaseSync,
+  id: string,
+  agentIds: readonly string[],
+  now: string,
+): void {
+  for (const agentId of mcpAgents(sqlite, id))
+    if (!agentIds.includes(agentId)) endGrants(sqlite, { agentId }, now)
   sqlite.prepare('DELETE FROM mcp_server_agents WHERE server_id = ?').run(id)
   const insert = sqlite.prepare('INSERT INTO mcp_server_agents (server_id, agent_id) VALUES (?, ?)')
   for (const agentId of new Set(agentIds)) insert.run(id, agentId)

@@ -32,6 +32,7 @@ const rule = (id: string, label = id, pattern: string | null = id, readOnly = fa
 })
 const rules: RulesResponse = {
   mode: 'smart',
+  scoreMode: 'manual',
   goAhead: [rule('SQL DROP', 'SQL DROP'), rule('mystery', 'Mystery', 'mystery', true)],
   askMe: [rule('recursive delete', 'Recursive delete'), rule('SQL TRUNCATE', 'SQL TRUNCATE')],
   never: [rule('never:git push*', 'git push*', 'git push*')],
