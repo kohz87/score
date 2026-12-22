@@ -47,7 +47,8 @@ const heldByHermes = (id: string) => `(EXISTS (SELECT 1 FROM agent_lifecycle l
 export function runtimeOfAgent(sqlite: DatabaseSync, agentId: string): string {
   const profile = sqlite
     .prepare(
-      `SELECT a.engine, a.removed_at IS NOT NULL AS removed, ${heldByHermes('a.id')} AS reused
+      `SELECT a.engine, a.removed_at IS NOT NULL AS removed,
+              a.removed_at IS NOT NULL AND ${heldByHermes('a.id')} AS reused
        FROM agent_profiles a WHERE a.id = ?`,
     )
     .get(agentId) as { engine: string; removed: number; reused: number } | undefined

@@ -28,14 +28,15 @@ import {
   storeProfile,
 } from './engines-helpers.ts'
 
-// RT.R2-1: `agent_profiles` in front of `coding_agents`. Any mix of rows, also ones Score never writes: one engine an agent.
+/** What the CHECK of 0116 allows; `score-runtime-migrations.test.ts` holds that `hermes` is refused. */
+const PROFILE_ENGINES = EngineSchema.exclude(['hermes']).options
+// RT.R2-1: `agent_profiles` in front of `coding_agents`. Any mix of rows the database takes, also ones Score never writes: one engine
+// an agent.
 
 const IDS = ['lead', 'builder', 'reviewer'] as const
 const none = <T>(value: fc.Arbitrary<T>) => fc.option(value, { nil: undefined })
 const agent = fc.record({
-  profile: none(
-    fc.record({ engine: fc.constantFrom(...EngineSchema.options), removed: fc.boolean() }),
-  ),
+  profile: none(fc.record({ engine: fc.constantFrom(...PROFILE_ENGINES), removed: fc.boolean() })),
   coding: none(
     fc.record({ runtime: fc.constantFrom(...CodingRuntimeSchema.options), removed: fc.boolean() }),
   ),
@@ -89,6 +90,19 @@ function expectedRuntime({ profile, coding, lifecycle, projection }: Agent): str
   if (lifecycle === 'made' || projection === 'hermes') return 'hermes'
   return coding?.runtime ?? profile?.engine ?? 'hermes'
 }
+/** It was removed, no live row has the id, and no Hermes agent holds it since. */
+const isRemoved = ({ profile, coding, lifecycle, projection }: Agent) =>
+  (profile ?? coding) !== undefined &&
+  (profile?.removed ?? true) &&
+  (coding?.removed ?? true) &&
+  lifecycle !== 'made' &&
+  projection !== 'hermes'
+/** Removed, or a Codex profile without the live `coding_agents` row that holds its details. */
+const takesNoWork = (stored: Agent) =>
+  isRemoved(stored) ||
+  (stored.profile?.engine === 'codex' &&
+    !stored.profile.removed &&
+    (stored.coding?.removed ?? true))
 
 test('one engine an agent: a live profile, else a live coding row, else who holds the id since, else what was removed', () => {
   fc.assert(
@@ -139,8 +153,9 @@ test('an id is in at most one list, and new work goes to that engine or to nobod
           expect(new Set(ids).size).toBe(ids.length)
           for (const { id, engine } of list) expect(engine).toBe(engineOf(db.sqlite, id))
         }
-        for (const id of IDS) {
+        for (const [at, id] of IDS.entries()) {
           for (const { calls } of parts) calls.length = 0
+          const refused = takesNoWork(agents[at]!)
           const listed = lists[0]!.some((shown) => shown.id === id)
           let engine
           try {
@@ -148,9 +163,11 @@ test('an id is in at most one list, and new work goes to that engine or to nobod
           } catch (error) {
             expect(error).toMatchObject({ status: 422, code: 'agent_removed' })
             expect(listed, id).toBe(false)
+            expect(refused, id).toBe(true)
             continue
           }
-          // Whoever takes work is in the list, and a removed profile takes none.
+          // Whoever takes work is in the list. A removed agent takes none, unless its id is held again since.
+          expect(refused, id).toBe(false)
           expect(listed, id).toBe(true)
           expect(isRemovedProfile(db.sqlite, id)).toBe(false)
           await engine.startRun({ agentId: id, input: 'x', turnId: id })
@@ -165,4 +182,18 @@ test('an id is in at most one list, and new work goes to that engine or to nobod
     ),
     { numRuns: 100 },
   )
+})
+
+test('who holds the id since is looked up for a removed profile only: a live one never reads the stored agent', () => {
+  // Not JSON, so reading it throws.
+  const damaged = db.sqlite.prepare(
+    "INSERT OR REPLACE INTO agents_proj (id, detail) VALUES (?, '{')",
+  )
+  for (const id of IDS) damaged.run(id)
+  storeProfile(db, 'lead', 'score')
+  storeProfile(db, 'builder', 'codex')
+  storeProfile(db, 'reviewer', 'score', true)
+  expect(runtimeOfAgent(db.sqlite, 'lead')).toBe('score')
+  expect(runtimeOfAgent(db.sqlite, 'builder')).toBe('codex')
+  expect(() => runtimeOfAgent(db.sqlite, 'reviewer')).toThrow(/JSON/)
 })

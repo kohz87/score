@@ -26,7 +26,7 @@ All stored and environment keys are described once here, so the redactor knows t
 2. `start-server-lifecycle.ts`: `score.close()` after the orchestrator and before the outbox and ingest; the price job's `stop()` with the timers. A price check that is running is tracked, so the database closes after it.
 3. `start-server-background.ts`: `priceJob?.start()`, live mode only; `loadBundled()` before it.
 4. `app-options.ts`, `app.ts`, `app-routes-data.ts`, `app-routes-system.ts`: register the routes of tasks 6, 8 and 10. `buildApp` without the parts (most tests) registers none of them and behaves as today. The key readers get `codexConfined` from task 11, or `false`.
-5. `docs/CODEMAP.md` and the ledgers: every line the reports of 3-10 carry, numbered once. `docs/SETUP.md`: `SCORE_KEY_<ID>` with its `_ORIGIN`, what the installed service does with them, and `SCORE_V2_ACCEPT_HOME`. The backup text says that a copy of the home opens every key.
+5. `docs/CODEMAP.md` and the ledgers: every line the reports of 3-10 carry, numbered once. `docs/SETUP.md`: `SCORE_KEY_<ID>` with its `_ORIGIN`, what the installed service does with them and with `SCORE_V2_ACCEPT_HOME` (the switch itself is described since task 1). The backup text says that a copy of the home opens every key.
 6. `scripts/server-invariants-static.mjs` or a test beside it: `keyFor` has one caller; `runtimes/score/` imports nothing from `runtimes/coding/` or `hermes/` (`scripts/engine-boundary.mjs` covers the second).
 
 ## Tests

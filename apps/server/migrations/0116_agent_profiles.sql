@@ -1,7 +1,7 @@
 -- RT.R2: profiles of Score's own agents. A row that is not removed decides the agent's engine.
 CREATE TABLE agent_profiles (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '',
-  engine TEXT NOT NULL CHECK (engine IN ('hermes', 'score', 'codex')), -- codex: the details are in coding_agents
+  engine TEXT NOT NULL CHECK (engine IN ('score', 'codex')), -- codex: the details are in coding_agents; hermes: not yet
   provider_id TEXT REFERENCES model_providers(id), model TEXT, effort TEXT,
   fallbacks TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(fallbacks) AND json_array_length(fallbacks) <= 3),
   sandbox TEXT NOT NULL DEFAULT 'docker' CHECK (sandbox IN ('docker', 'local')),

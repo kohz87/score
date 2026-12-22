@@ -14,7 +14,7 @@ In `bold/providers/`: `provider-queries.ts` (the routes of tasks 6 and 10), `Eng
   `env_no_origin`). Remove while in use: the agents are named, and nothing is removed.
 - The add form: name, address, kind. "xAI API", OpenRouter and NanoGPT are presets that fill address and kind. A `local` address shows: "The key and the chat then cross the network unprotected." The id is made from the name and shown.
 - **Saving the endpoint and saving its key are two steps:** the form saves the endpoint, then opens the key panel. The prototype draws one row with the key in it; the key needs a password and the list of readers, so this difference is reported.
-- **Prices:** "Prices from <date>", updated daily or not (switch), Check prices now, how many are held, the last problem. For an endpoint with `pricing: person`: a small form per model, in USD per million tokens. "Free" only for a local one.
+- **Prices:** "Prices from <date>", updated daily or not (switch), Check prices now, how many are held, the last problem. For an endpoint with `pricing: person`: a small form per model, in USD per million tokens, filled from `GET /api/model-providers/:id/prices`. "Free" only for a local one.
 - Today's Hermes providers card stays as it is, under the title "Hermes providers", until R7.
 
 **2. `KeyPanel`** (`data-protected="block"`, as today's key panel in `ModelProvidersCard.tsx`):

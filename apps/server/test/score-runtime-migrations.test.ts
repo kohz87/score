@@ -1,6 +1,6 @@
-import { ModelProviderIdSchema } from '@score/contract'
+import { CreateModelProviderRequestSchema, ModelProviderIdSchema } from '@score/contract'
 import fc from 'fast-check'
-import { cpSync, mkdirSync, readdirSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, test } from 'vitest'
@@ -67,6 +67,22 @@ test('0114 to 0117 change no row and no table of a used database', () => {
   expect(schemaOf(sqlite)).toMatchObject(schema)
   expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   expect(sqlite.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }])
+})
+
+test('the design holds the same SQL as the files, but for their first comment', () => {
+  const design = readFileSync(
+    new URL('../../../docs/design/RT-runtime.md', import.meta.url),
+    'utf8',
+  )
+  const section = design.slice(design.indexOf('### 12.1 SQL'))
+  const names = readdirSync(migrationDir).filter((name) => name >= '0114' && name < '0118')
+  expect(names).toHaveLength(4)
+  for (const name of names) {
+    const after = section.slice(section.indexOf(`\`${name}\``))
+    const shown = /```sql\n([\s\S]*?)```/.exec(after)![1]
+    const file = readFileSync(join(migrationDir, name), 'utf8').replace(/^(?:--.*\n)+/, '')
+    expect(shown, name).toBe(file)
+  }
 })
 
 describe('on a new database', () => {
@@ -175,6 +191,32 @@ describe('on a new database', () => {
     })
   })
 
+  test('a call has no count below zero, and one without a good reply has none at all', () => {
+    const counts = [
+      'input_tokens',
+      'cached_tokens',
+      'cache_write_tokens',
+      'output_tokens',
+      'reasoning_tokens',
+    ]
+    for (const outcome of ['started', 'ok', 'rejected', 'failed', 'cancelled'])
+      for (const field of counts)
+        for (const count of [null, -1, 0, 1]) {
+          const row = {
+            run_id: 'run',
+            n: 1,
+            purpose: 'turn',
+            provider_id: 'example',
+            model: 'm',
+            outcome,
+            started_at: AT,
+            [field]: count,
+          }
+          const allowed = count === null || (outcome === 'ok' && count >= 0)
+          expect(takes('model_calls', row), JSON.stringify(row)).toBe(allowed)
+        }
+  })
+
   test('a price list is refused with a reason or accepted without one, and no price is below zero', () => {
     expect(takes('price_versions', version)).toBe(true)
     expect(takes('price_versions', { ...version, reason: 'odd' })).toBe(false)
@@ -203,6 +245,16 @@ describe('on a new database', () => {
     const plain = { ...provider, base_url: 'http://models.example/v1' }
     expect(takes('model_providers', plain)).toBe(false)
     expect(takes('model_providers', { ...plain, is_local: 1 })).toBe(true)
+  })
+
+  test('an address is taken as the URL parser writes it, whatever case it was typed in', () => {
+    const typed = 'HTTPS://Models.Example/v1/'
+    expect(CreateModelProviderRequestSchema.shape.baseUrl.safeParse(typed).success).toBe(true)
+    // Why brief RT.R2-10 stores the parser's form: the CHECK compares letters.
+    expect(takes('model_providers', { ...provider, base_url: typed })).toBe(false)
+    const stored = new URL(typed).href.replace(/\/$/, '')
+    expect(stored).toBe('https://models.example/v1')
+    expect(takes('model_providers', { ...provider, base_url: stored })).toBe(true)
   })
 
   test('the database takes every provider id the contract does, and none that ends in -origin', () => {
@@ -253,6 +305,9 @@ describe('on a new database', () => {
       { model: null },
       { provider_id: 'none' },
       { engine: 'claude-code' },
+      // Until something tells a removed row of Hermes from an id Hermes holds.
+      { engine: 'hermes' },
+      { engine: 'hermes', removed_at: AT },
       { fallbacks: '[1,2,3,4]' },
       { sandbox: 'none' },
     ]

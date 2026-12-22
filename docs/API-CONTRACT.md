@@ -3261,6 +3261,7 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 | `PUT /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` `{ key, password, acceptReaders }` | `ModelProvider` |
 | `DELETE /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `{ password }` | `ModelProvider` |
 | `GET /api/model-providers/:id/models` | | | `{ items: ProviderModel[] }` (at most 2000), asked of the provider; `502 provider_error` with a sentence |
+| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[] }`; `404` for no such provider |
 | `PUT /api/model-providers/:id/prices` | paired browser, Idempotency-Key | `PersonPriceRequest` | `204`; `404` for no such provider |
 
 - `ModelProvider` `{ id, kind, label, baseUrl, local, pricing, key, keyProblem, inUseBy }`. `id`: lower-case words joined by `-`, at
@@ -3307,7 +3308,8 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 - `PriceStatus` `{ updateDaily, source, fetchedAt, stale, held, lastProblem }`: `fetchedAt` is null until a list is held, `stale`
   after 7 days without one, `held` counts the prices kept at their old value because the new one was odd.
 - `PersonPriceRequest` `{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }`, each 0 to 100,000. A cache price may be null:
-  not known, so a call that uses it has no known cost.
+  not known, so a call that uses it has no known cost. The `GET` gives the newest price a person entered for each model, by model
+  name, also while the provider's `pricing` isn't `person`; empty when there is none.
 - Unknown cost is never a number: a run's `costUsd` is null with `costKind: 'unknown'`, and Reports counts it in
   `spendUnknownRuns`. A cost source may be `score` wherever unknown cost is accepted (§14, §15).
 - `ENGINE_CAPABILITIES[engine].ownProviders` is true for `score` only: its models are listed here, not by `/api/models`.

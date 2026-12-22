@@ -49,7 +49,7 @@ Sorted by id. Both facts are `false` until task 11's part B says otherwise. An a
 6. Seal for `{ id, origin }`, register with the redactor, `setSealedKey` with the origin that was sealed for: if the address changed meanwhile it returns false, `409 conflict`, "The address changed. Check it and add the key again."
 The request body is not logged, and no error holds a part of it.
 
-**Addresses:** `addressProblem(baseUrl, local)`, as `422 bad_address` with its sentence. An address is stored without a slash at its end. `pricing: 'list'` only for an origin that `presetOf` knows (`422 bad_request`, "Score has no price list for this address."); `free` only for `local`.
+**Addresses:** `addressProblem(baseUrl, local)`, as `422 bad_address` with its sentence. An address is stored as `new URL(baseUrl).href` without a slash at its end, never as typed: the contract accepts `HTTPS://…`, the CHECK of 0115 doesn't. `pricing: 'list'` only for an origin that `presetOf` knows (`422 bad_request`, "Score has no price list for this address."); `free` only for `local`.
 `anthropic`, `openai` and `google` with another origin than their preset's are allowed, and are then `person` or `none`. Ids: the contract's rule, and not one that was removed (`409 conflict`).
 
 **4. `domain/provider-factory.ts`**: `createProviderFor({ db, keys, create }): ProviderFor`: reads the row at each call (a new key or address counts from the next call on), throws `TurnError('provider_removed')`. `create` is `createProvider` of task 3, or in fake mode one that gives a

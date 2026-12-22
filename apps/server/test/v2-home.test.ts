@@ -15,7 +15,7 @@ import { join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { loadConfig } from '../src/config.ts'
-import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
+import { openDatabase, type ScoreDb } from '../src/db/index.ts'
 import {
   confirmCopy,
   confirmMove,
@@ -31,14 +31,10 @@ import {
   type HomeKind,
 } from '../src/installation-v2-home.ts'
 import { initializeScoreState } from '../src/start-server-state.ts'
-import { migrationDir } from './db-helpers.ts'
+import { LAST_V3, migrateAsScore3, migrationFiles as files } from './score3-home-helpers.ts'
 
 // RT.R2-1 (RT-runtime.md 11.1, 13 #28): Score 4 never upgrades a home of Score 3 by accident.
 
-const LAST_V3 = 113
-const files = readdirSync(migrationDir)
-  .filter((name) => name.endsWith('.sql'))
-  .sort()
 let root: string
 let home: string
 let journalDir: string
@@ -88,13 +84,8 @@ function applied(of = home): number {
 }
 /** A home as Score 3 leaves it, known to the registry. */
 function homeOfScore3(): void {
-  const old = join(root, 'migrations-v3')
-  mkdirSync(old, { recursive: true })
-  for (const name of files.slice(0, LAST_V3)) cpSync(join(migrationDir, name), join(old, name))
   expect(resolveInstallation({ journalDir, home })).toMatchObject({ ok: true })
-  const db = openDatabase(dbFile())
-  migrate(db, old)
-  db.close()
+  migrateAsScore3(home)
 }
 /** The part of a start that decides and migrates; `cutAt` stops it like a crash before that migration. */
 function start(of = home, options: { mode?: 'fake' | 'live'; cutAt?: number } = {}): void {
@@ -315,5 +306,26 @@ describe('a home of Score 4', () => {
     start()
     expect([applied(), marker()]).toEqual([files.length, null])
     start()
+  })
+
+  // R2-1h: v2 can't tell this half-made home from one of Score 3. docs/SETUP.md names the way out this test walks.
+  test('cut off while nobody could say which installation it is, goes on once the registry is right and its path accepted', () => {
+    mkdirSync(journalDir)
+    writeFileSync(join(journalDir, 'installations.json'), '{')
+    expect(() => start(home, { cutAt: 60 })).toThrow('cut off')
+    expect([applied(), marker()]).toEqual([59, null])
+    expect(() => start()).toThrow(FOREIGN_HOME_SENTENCE)
+    vi.stubEnv('SCORE_V2_ACCEPT_HOME', home)
+    // Not before the registry is right: until then nobody knows whose home would be upgraded.
+    expect(() => start()).toThrow(/registry/)
+    expect(applied()).toBe(59)
+    rmSync(join(journalDir, 'installations.json'))
+    start()
+    expect([applied(), marker()]).toEqual([files.length, idOf()])
+    vi.stubEnv('SCORE_V2_ACCEPT_HOME', undefined)
+    start()
+    const setup = readFileSync(new URL('../../../docs/SETUP.md', import.meta.url), 'utf8')
+    expect(setup).toContain('SCORE_V2_ACCEPT_HOME=')
+    expect(setup).toContain(FOREIGN_HOME_SENTENCE.split(':')[0])
   })
 })

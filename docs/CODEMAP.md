@@ -1350,6 +1350,8 @@ likely to be the entry point for a change.
 
 - `apps/server/test/orchestration/coding-journal-helpers.ts` — shared coding-journal database, clock and launch fixtures for the split journal suites.
 - `apps/server/test/orchestration/coding-workers-helpers.ts` — shared worker harness lifecycle, scripted step and release-state probes for the split coding-worker suites.
+- `apps/server/test/score3-home-helpers.ts` — the migrations of Score 3 and a home's database as it leaves it.
+- `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
@@ -1425,7 +1427,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
 - `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
-- `packages/contract/src/prices.ts` — the price list's status and prices a person enters (section 23).
+- `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.

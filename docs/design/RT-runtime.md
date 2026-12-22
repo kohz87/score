@@ -588,11 +588,11 @@ CREATE TABLE model_providers (
 ) STRICT;
 ```
 
-`0116_agent_profiles.sql`. A row that isn't removed decides the agent's engine. No rows are copied: Codex agents stay in `coding_agents`:
+`0116_agent_profiles.sql`. A row that isn't removed decides the agent's engine. No rows are copied: Codex agents stay in `coding_agents`. `hermes` is not allowed yet: R2 never writes it, and a removed row with it would look like an id Hermes holds, so it would still take work. The task that lets an agent move to Hermes first tells those two apart, then adds the value by rebuilding the table:
 ```sql
 CREATE TABLE agent_profiles (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '',
-  engine TEXT NOT NULL CHECK (engine IN ('hermes', 'score', 'codex')), -- codex: the details are in coding_agents
+  engine TEXT NOT NULL CHECK (engine IN ('score', 'codex')), -- codex: the details are in coding_agents; hermes: not yet
   provider_id TEXT REFERENCES model_providers(id), model TEXT, effort TEXT,
   fallbacks TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(fallbacks) AND json_array_length(fallbacks) <= 3),
   sandbox TEXT NOT NULL DEFAULT 'docker' CHECK (sandbox IN ('docker', 'local')),
@@ -635,13 +635,16 @@ CREATE TABLE model_calls (
   purpose TEXT NOT NULL CHECK (purpose IN ('turn', 'compact')),
   provider_id TEXT NOT NULL, model TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('started', 'ok', 'rejected', 'failed', 'cancelled')), error_code TEXT,
-  input_tokens INTEGER, cached_tokens INTEGER, cache_write_tokens INTEGER, output_tokens INTEGER, reasoning_tokens INTEGER,
+  input_tokens INTEGER CHECK (input_tokens >= 0), cached_tokens INTEGER CHECK (cached_tokens >= 0),
+  cache_write_tokens INTEGER CHECK (cache_write_tokens >= 0), output_tokens INTEGER CHECK (output_tokens >= 0),
+  reasoning_tokens INTEGER CHECK (reasoning_tokens >= 0),
   cost_usd REAL CHECK (cost_usd >= 0), price_version INTEGER REFERENCES price_versions(id),
   cost_kind TEXT NOT NULL DEFAULT 'unknown' CHECK (cost_kind IN ('reported', 'estimated', 'unknown')),
   started_at TEXT NOT NULL, ended_at TEXT,
   PRIMARY KEY (run_id, n), CHECK ((cost_kind = 'unknown') = (cost_usd IS NULL)),
   CHECK (outcome = 'ok' OR cost_kind = 'unknown'), -- so a failed call is never $0
-  CHECK (outcome = 'ok' OR (input_tokens IS NULL AND output_tokens IS NULL)),
+  CHECK (outcome = 'ok' OR (input_tokens IS NULL AND cached_tokens IS NULL AND cache_write_tokens IS NULL
+    AND output_tokens IS NULL AND reasoning_tokens IS NULL)),
   CHECK (price_version IS NULL OR (input_tokens IS NOT NULL AND output_tokens IS NOT NULL)), -- a price needs known tokens
   CHECK (cost_kind != 'estimated' OR price_version IS NOT NULL OR cost_usd = 0)
 ) STRICT, WITHOUT ROWID;

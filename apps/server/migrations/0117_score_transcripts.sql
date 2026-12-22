@@ -22,13 +22,16 @@ CREATE TABLE model_calls (
   purpose TEXT NOT NULL CHECK (purpose IN ('turn', 'compact')),
   provider_id TEXT NOT NULL, model TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('started', 'ok', 'rejected', 'failed', 'cancelled')), error_code TEXT,
-  input_tokens INTEGER, cached_tokens INTEGER, cache_write_tokens INTEGER, output_tokens INTEGER, reasoning_tokens INTEGER,
+  input_tokens INTEGER CHECK (input_tokens >= 0), cached_tokens INTEGER CHECK (cached_tokens >= 0),
+  cache_write_tokens INTEGER CHECK (cache_write_tokens >= 0), output_tokens INTEGER CHECK (output_tokens >= 0),
+  reasoning_tokens INTEGER CHECK (reasoning_tokens >= 0),
   cost_usd REAL CHECK (cost_usd >= 0), price_version INTEGER REFERENCES price_versions(id),
   cost_kind TEXT NOT NULL DEFAULT 'unknown' CHECK (cost_kind IN ('reported', 'estimated', 'unknown')),
   started_at TEXT NOT NULL, ended_at TEXT,
   PRIMARY KEY (run_id, n), CHECK ((cost_kind = 'unknown') = (cost_usd IS NULL)),
   CHECK (outcome = 'ok' OR cost_kind = 'unknown'), -- so a failed call is never $0
-  CHECK (outcome = 'ok' OR (input_tokens IS NULL AND output_tokens IS NULL)),
+  CHECK (outcome = 'ok' OR (input_tokens IS NULL AND cached_tokens IS NULL AND cache_write_tokens IS NULL
+    AND output_tokens IS NULL AND reasoning_tokens IS NULL)),
   CHECK (price_version IS NULL OR (input_tokens IS NOT NULL AND output_tokens IS NOT NULL)), -- a price needs known tokens
   CHECK (cost_kind != 'estimated' OR price_version IS NOT NULL OR cost_usd = 0)
 ) STRICT, WITHOUT ROWID;

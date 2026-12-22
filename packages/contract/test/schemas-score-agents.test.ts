@@ -85,6 +85,16 @@ test('a profile text is limited in bytes, not characters', () => {
   expect(put('€'.repeat(87_382))).toBe(false)
 })
 
+test('the prices a person entered are read back as they were sent', () => {
+  const sent = valid('PersonPriceRequestSchema')
+  const second = { ...sent, model: 'example/small', cacheReadUsd: 0.5 }
+  const answer = { items: [sent, second] }
+  expect(contract.PersonPricesResponseSchema.parse(answer)).toEqual(answer)
+  expect(ok(contract.PersonPricesResponseSchema, { items: [{ ...sent, provider: 'x' }] })).toBe(
+    false,
+  )
+})
+
 test('every cost source can be accepted at once, wherever unknown cost is accepted', () => {
   const all = contract.CostSourceSchema.options
   expect(all).toContain('score')

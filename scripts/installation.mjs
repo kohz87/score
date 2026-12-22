@@ -21,6 +21,7 @@ import {
 } from '../apps/server/src/installation.ts'
 import { acquireHomeLock } from '../apps/server/src/db/lock.ts'
 import { resetHistory } from '../apps/server/src/history-reset.ts'
+import { assertV2Home } from '../apps/server/src/installation-v2-home.ts'
 
 const fail = (message) => {
   process.stderr.write(`score installation: ${message}\n`)
@@ -93,6 +94,12 @@ if (command === 'reset-history') {
       // A lock that cannot be released is judged stale by the next contender.
     }
   })
+  // Before the identity is resolved, which may write to the registry: a home of Score 3 keeps its history.
+  try {
+    assertV2Home(home, process.env)
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error))
+  }
   const resolved = resolveInstallation({ journalDir, home })
   if (!resolved.ok)
     fail(`${resolved.message}\nResolve that first (it is not something a history reset can fix).`)

@@ -27,3 +27,6 @@ export const PersonPriceRequestSchema = z.strictObject({
   cacheWriteUsd: Usd.nullable(),
 })
 export type PersonPriceRequest = z.infer<typeof PersonPriceRequestSchema>
+/** The prices in use that a person entered for one provider: the newest of each model, as it was sent. */
+export const PersonPricesResponseSchema = z.object({ items: z.array(PersonPriceRequestSchema) })
+export type PersonPricesResponse = z.infer<typeof PersonPricesResponseSchema>

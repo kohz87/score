@@ -25,6 +25,7 @@ not kept: design 6.1 makes such a call unknown).
 **3. `domain/prices/store.ts`**: the only SQL on `price_versions` and `model_prices`.
 - `saveList(source, text, rows, at)`: one transaction, never an update of an old version. A refused list is a version with `state = 'rejected'` and a reason, and no rows. A list with the hash of the newest accepted one adds nothing but a new time in `meta` (`prices.checkedAt`).
 - `savePersonPrice(providerId, body, at)`: a version with source `person` and one row; `sha256` of the canonical body.
+- `personPrices(providerId): PersonPriceRequest[]`: the newest `person` row of each model of this provider **id**, sorted by model.
 - `currentPrice(providerId, listName, model): { row; version } | null`: the newest `person` row for this provider **id** and model; else the row for the list's name in the newest accepted `models.dev` or `bundled` version. An accepted version without the
   model gives null, not an older version's row.
 - `priceStatus(now): PriceStatus`. `stale` after 7 days without an accepted list. `held` counts the newest list's held rows.
@@ -58,6 +59,7 @@ No rounding here. `createPriceCall(db): PriceCall` reads the provider (`provider
 | `GET /api/settings/prices` | `PriceStatus` |
 | `PUT /api/settings/prices` | `{ updateDaily }` (pattern: `http/currency.ts`) |
 | `POST /api/settings/prices/check` | `checkNow()`, answers the new status; a failed check is a 200 with `lastProblem` |
+| `GET /api/model-providers/:id/prices` | `{ items: personPrices(id) }` (`PersonPricesResponse`), whatever its `pricing` is; 404 for an unknown provider |
 | `PUT /api/model-providers/:id/prices` | `PersonPriceRequest`; 404 for an unknown provider; answers 204 |
 
 Writes need `humanGuard` and `requestIdempotency`. `lastProblem` is one of Score's own sentences: the two above, "The price list couldn't be reached.", "The price list is too large.", never the other side's text.
@@ -68,6 +70,7 @@ All lists are made up. `fetch` is injected. Route tests call `registerPriceRoute
   arithmetic in micro-dollars within one part in a billion.
 - `acceptPrices`: property over random old and new lists: a price that moved more than 10 times never appears unheld; everything else is taken; the 20% edge both ways; held, then normal again.
 - **13 #20:** random order of downloads, refused lists, person's prices and calls: the stored cost and `price_version` of an earlier call never change, and no call uses a refused version or an odd price.
+- Person's prices: after random `PUT`s for a few models and two providers, `GET` gives exactly the last body of each model, of that provider only, and the same row `currentPrice` uses.
 - `parsePriceList`: random JSON never throws; a cut list and an HTML page are refused.
 - Job with a fake clock: daily, 1 h, 6 h, next day; two `checkNow` at once make one request; `stop` during a request; the setting off; the exact headers.
 - Report the time to parse and store a made-up list of 5,000 models.
