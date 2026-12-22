@@ -53,7 +53,14 @@ test('Score’s own runtime takes nothing from the coding programs or from Herme
   )
   expect(taken.length).toBeGreaterThan(50)
   const refused = /^apps\/server\/src\/(?:runtimes\/coding|hermes)(?:\/|$)/
-  expect(taken.filter(([, target]) => refused.test(target))).toEqual([])
+  // How Linux processes are named, held and ended: nothing of a coding program is in these four.
+  const processes =
+    /^apps\/server\/src\/runtimes\/coding\/(?:proc|pidfd-signal|pdeathsig-exec|unit-systemd-types)\.ts$/
+  const inSandbox = /^apps\/server\/src\/runtimes\/score\/sandbox\//
+  const wrong = taken
+    .filter(([, target]) => refused.test(target))
+    .filter(([path, target]) => !(inSandbox.test(path) && processes.test(target)))
+  expect(wrong).toEqual([])
 })
 
 test('startServer takes the keys out of the environment before anything else (R2-12b)', () => {

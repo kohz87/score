@@ -986,6 +986,15 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
 - `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (run, Stop), `removal.ts` (remove until gone, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
+- `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
+- `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap: run, Stop.
+- `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
+- `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
+- `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start.
+- `apps/server/src/runtimes/score/sandbox/local-store.ts` — local rows.
+- `apps/server/src/mcp/handlers/rights.ts` — switches and refusal texts, shared by both ways in.
+- `apps/server/src/runtimes/score/tools/own-tools.ts` — Score's own tools in-process: rights, specs, caller, runner.
+- `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.
