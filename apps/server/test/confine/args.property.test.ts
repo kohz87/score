@@ -47,9 +47,11 @@ const confinement: fc.Arbitrary<Confinement> = fc
     network: fc.boolean(),
     home: inside('/home'),
     env: parentEnv.map((env) => buildChildEnv(env)),
+    covered: fc.array(inside(''), { maxLength: 2 }),
   })
-  .map((c) => ({
+  .map(({ covered, ...c }) => ({
     ...c,
+    emptyInside: covered.map((path) => c.workspace + path),
     program: `${c.programFolders[0]}/run`,
     resolvConf: c.network ? '/run/names/resolv.conf' : null,
   }))
@@ -65,6 +67,10 @@ const TAKES: Record<string, number> = {
   '--setenv': 2,
   '--ro-bind': 2,
   '--bind': 2,
+  '--ro-bind-fd': 2,
+  '--bind-fd': 2,
+  '--remount-ro': 1,
+  '--json-status-fd': 1,
   '--symlink': 2,
   '--proc': 1,
   '--dev': 1,
@@ -85,10 +91,15 @@ function options(args: string[]) {
 
 test('the options are exactly the fixed list, whatever the folders, arguments and variables', () => {
   fc.assert(
-    fc.property(confinement, (c) => {
-      const { file, args, env } = confinedCommand('/usr/bin/bwrap', c)
+    fc.property(confinement, fc.option(fc.integer({ min: 5, max: 9 })), (c, first) => {
+      const handles = first === null ? undefined : { folders: first, status: 4 }
+      const { file, args, env } = confinedCommand('/usr/bin/bwrap', c, handles)
       const { list, rest } = options(args)
       const same = (option: string, path: string) => [option, path, path]
+      let handle = first ?? 0
+      // What somebody could swap for a link is bound by its open handle when there is one.
+      const open = (option: string, path: string) =>
+        first === null ? same(option, path) : [`${option}-fd`, String(handle++), path]
       const others = Object.entries(c.env).filter(([key]) => key !== 'PATH' && key !== 'HOME')
       expect(file).toBe('/usr/bin/bwrap')
       expect(env).toEqual({})
@@ -97,6 +108,7 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
         ...(c.network ? [['--share-net']] : []),
         ['--die-with-parent'],
         ['--new-session'],
+        ...(first === null ? [] : [['--json-status-fd', '4']]),
         ['--clearenv'],
         ['--setenv', 'PATH', c.env.PATH ?? '/usr/bin:/bin'],
         ['--setenv', 'HOME', c.home],
@@ -110,9 +122,13 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
         ['--dev', '/dev'],
         ['--tmpfs', '/tmp'],
         ['--tmpfs', '/home'],
-        ...(c.network ? [same('--ro-bind', '/run/names/resolv.conf')] : []),
-        same(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
-        ...c.programFolders.map((path) => same('--ro-bind', path)),
+        ...(c.network ? [open('--ro-bind', '/run/names/resolv.conf')] : []),
+        open(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
+        ...c.emptyInside!.flatMap((path) => [
+          ['--tmpfs', path],
+          ['--remount-ro', path],
+        ]),
+        ...c.programFolders.map((path) => open('--ro-bind', path)),
         ['--chdir', c.workspace],
       ])
       // Also an argument that looks like an option stays the program's own.
@@ -176,6 +192,9 @@ test.each([
   ['a program that is not shown', { program: '/opt/other/run' }],
   ['a program behind a link', { program: '/srv/link' }],
   ['a NUL in an argument', { args: ['a\0b'] }],
+  ['an empty folder outside the workspace', { emptyInside: ['/srv/other/hooks'] }],
+  ['an empty folder over the whole workspace', { emptyInside: ['/srv/work'] }],
+  ['an empty folder behind a link', { emptyInside: ['/srv/work/link'] }],
   ['a relative home', { home: 'x' }],
   ['name servers without the network', { resolvConf: '/run/names/resolv.conf' }],
   ['another file as name servers', { network: true, resolvConf: '/run/docker.sock' }],
@@ -184,7 +203,11 @@ test.each([
   ['a variable nobody listed', { env: { OTHER: 'x' } }],
 ] as [string, Partial<Confinement>][])('refuses %s', (_name, change) => {
   const paths = (path: string) =>
-    path === '/srv/link' ? '/srv/work' : path === '/srv/gone' ? null : real(path)
+    path === '/srv/link' || path === '/srv/work/link'
+      ? '/srv/work'
+      : path === '/srv/gone'
+        ? null
+        : real(path)
   expect(confinementProblem(base, [], paths)).toBeNull()
   expect(confinementProblem({ ...base, ...change }, [], paths)).toEqual(expect.any(String))
 })

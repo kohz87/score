@@ -1,30 +1,78 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { accessSync, constants, mkdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { StartDocker } from './docker-client.ts'
+import type { Readable, Writable } from 'node:stream'
+import { processStart, type MemberIdentity } from '../../coding/proc.ts'
+import type { DockerChild, StartDocker } from './docker-client.ts'
 
 // The only file of this folder that starts a process (scripts/process-starts-static.test.mjs).
 
-export const startProcess: StartDocker = (file, args, { env, stdin }) => {
-  const child = spawn(file, args, { cwd: '/', env, stdio: 'pipe', windowsHide: true })
+function asChild(child: ChildProcess, stdin: Buffer | undefined): DockerChild {
   const ended = new Promise<number | null>((resolve) => {
     child.on('error', () => resolve(null))
     child.on('close', (code) => resolve(code))
   })
   // A program that ends without reading its input isn't an error of ours.
-  child.stdin.on('error', () => undefined)
-  child.stdin.end(stdin)
+  child.stdin?.on('error', () => undefined)
+  child.stdin?.end(stdin)
   return {
     onOutput(listener) {
-      child.stdout.on('data', (chunk: Buffer) => listener('out', chunk))
-      child.stderr.on('data', (chunk: Buffer) => listener('err', chunk))
+      child.stdout?.on('data', (chunk: Buffer) => listener('out', chunk))
+      child.stderr?.on('data', (chunk: Buffer) => listener('err', chunk))
     },
     ended,
     kill() {
       child.kill('SIGKILL')
-      child.stdout.destroy()
-      child.stderr.destroy()
+      child.stdout?.destroy()
+      child.stderr?.destroy()
     },
+  }
+}
+
+export const startProcess: StartDocker = (file, args, { env, stdin }) =>
+  asChild(spawn(file, args, { cwd: '/', env, stdio: 'pipe', windowsHide: true }), stdin)
+
+/** The numbers under which a held program finds the pipe it waits on, bwrap's status and the open folders. */
+export const HELD = { gate: 3, status: 4, folders: 5 } as const
+
+export interface HeldChild extends DockerChild {
+  /** Null: it couldn't start. */
+  readonly identity: MemberIdentity | null
+  /** All that came on the status pipe so far, at every new piece. Set it before anything is awaited. */
+  onStatus(listener: (text: string) => void): void
+  /** Lets it go on. Without this it ends when Score does, or when it is killed. */
+  go(): void
+}
+
+/** `file` waits for one byte on the gate (`coding/pdeathsig-exec.py`). It leads a process group of its own. */
+export type StartHeld = (
+  file: string,
+  args: readonly string[],
+  options: { env: Record<string, string>; open: readonly number[]; stdin?: Buffer },
+) => HeldChild
+
+export const startHeld: StartHeld = (file, args, { env, open, stdin }) => {
+  const child = spawn(file, args, {
+    cwd: '/',
+    env,
+    detached: true,
+    // Without input it is /dev/null: Node's pipes are sockets, and a program can't open those by name.
+    stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe', 'pipe', 'pipe', ...open],
+  })
+  const gate = child.stdio[HELD.gate] as Writable | undefined
+  const status = child.stdio[HELD.status] as Readable | undefined
+  gate?.on('error', () => undefined)
+  status?.on('error', () => undefined)
+  // Read before anything else can happen: until Node has taken its exit, the number can't be somebody else's.
+  const startTime = child.pid === undefined ? null : processStart(child.pid)
+  return {
+    ...asChild(child, stdin),
+    identity: startTime === null ? null : { pid: child.pid!, startTime },
+    onStatus(listener) {
+      let text = ''
+      status?.on('data', (chunk: Buffer) => listener((text += chunk.toString('latin1'))))
+    },
+    go: () => void gate?.end('g'),
   }
 }
 

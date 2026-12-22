@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -11,7 +11,7 @@ import {
 } from '../../src/runtimes/confine/args.ts'
 import { findBwrap } from '../../src/runtimes/confine/find-bwrap.ts'
 
-// What the walls do NOT do (R2-11f, R2-11g), shown with the real bwrap. When one of these tests fails, a gap was closed:
+// What the walls do NOT do (R2-11f, R2-11g, R3-14d), shown with the real bwrap. When one of these tests fails, a gap was closed:
 // change its row in docs/invariants/v2-runtime.md.
 let workspace: string
 beforeEach(() => void (workspace = realpathSync(mkdtempSync(join(tmpdir(), 'score-gap-')))))
@@ -55,6 +55,29 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap (not run on a machine with
     process.kill(-child.pid!, 'SIGTERM')
     await ended
     expect(existsSync(join(workspace, 'tidy.txt'))).toBe(false)
+  })
+
+  test('a .git swapped for a link between the check and the start leaves an empty folder outside (R3-14d)', () => {
+    const [work, outside] = [join(workspace, 'work'), join(workspace, 'outside')]
+    for (const path of [work, outside]) mkdirSync(path)
+    // Checked as a real folder; now it is a link that is only right while bwrap sets its walls up.
+    symlinkSync(`/oldroot${outside}`, join(work, '.git'))
+    const { file, args, env } = confinedCommand('/usr/bin/bwrap', {
+      program: realpathSync('/bin/sh'),
+      args: ['-c', 'echo x > .git/hooks/x'],
+      programFolders: [],
+      workspace: work,
+      workspaceWritable: true,
+      emptyInside: [join(work, '.git', 'hooks')],
+      network: false,
+      resolvConf: null,
+      home: '/tmp',
+      env: {},
+    })
+    spawnSync(file, args, { cwd: '/', env })
+    expect(existsSync(join(outside, 'hooks'))).toBe(true)
+    // Nothing the program writes gets there.
+    expect(existsSync(join(outside, 'hooks', 'x'))).toBe(false)
   })
 
   test('a socket without a file is reached with the network on, and only then (R2-11g)', async () => {

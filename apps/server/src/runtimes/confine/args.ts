@@ -15,6 +15,8 @@ export interface Confinement {
   programFolders: readonly string[]
   workspace: string
   workspaceWritable: boolean
+  /** Real folders inside the workspace that are covered by an empty read-only one. Nothing of this computer is shown there. */
+  emptyInside?: readonly string[]
   network: boolean
   /** The real file behind /etc/resolv.conf, only with the network on. */
   resolvConf: string | null
@@ -34,10 +36,28 @@ export interface ConfinedCommand {
   env: Record<string, never>
 }
 
+/** The numbers under which bwrap finds what is already open when it starts. */
+export interface Handles {
+  /** The first of `boundPaths`; the others follow. */
+  folders: number
+  /** Where bwrap says which process is the first inside, and with which code the program ended. */
+  status?: number
+}
+
+/** Everything bound that somebody else than the system could swap for a link, in the order of `Handles.folders`. */
+export const boundPaths = (c: Confinement): string[] => [
+  ...(c.network && c.resolvConf !== null ? [c.resolvConf] : []),
+  c.workspace,
+  ...c.programFolders,
+]
+
 export const DEFAULT_PATH = '/usr/bin:/bin'
 
-/** The whole command. Pure: ask `confinementProblem` first. */
-export function confinedCommand(bwrap: string, c: Confinement): ConfinedCommand {
+/**
+ * The whole command. Pure: ask `confinementProblem` first. With `handles` (`open-bound.ts`) the folders that were checked
+ * are bound, whatever has their names by then.
+ */
+export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles): ConfinedCommand {
   const variables = [
     ['PATH', c.env.PATH ?? DEFAULT_PATH],
     ['HOME', c.home],
@@ -45,6 +65,9 @@ export function confinedCommand(bwrap: string, c: Confinement): ConfinedCommand 
   ] as const
   const setenv = variables.flatMap(([name, value]) => ['--setenv', name, value])
   const bind = (option: '--bind' | '--ro-bind', path: string) => [option, path, path]
+  let handle = handles?.folders
+  const bindOpen = (option: '--bind' | '--ro-bind', path: string) =>
+    handle === undefined ? bind(option, path) : [`${option}-fd`, String(handle++), path]
   return {
     file: bwrap,
     args: [
@@ -52,6 +75,7 @@ export function confinedCommand(bwrap: string, c: Confinement): ConfinedCommand 
       ...(c.network ? ['--share-net'] : []),
       '--die-with-parent',
       '--new-session',
+      ...(handles?.status === undefined ? [] : ['--json-status-fd', String(handles.status)]),
       '--clearenv',
       ...setenv,
       ...bind('--ro-bind', '/usr'),
@@ -63,10 +87,11 @@ export function confinedCommand(bwrap: string, c: Confinement): ConfinedCommand 
       ...['--dev', '/dev'],
       ...['--tmpfs', '/tmp'],
       ...['--tmpfs', '/home'],
-      ...(c.network && c.resolvConf !== null ? bind('--ro-bind', c.resolvConf) : []),
-      ...bind(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
+      ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
+      ...bindOpen(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
+      ...(c.emptyInside ?? []).flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
       // Last, so a program that lives in the workspace stays read-only.
-      ...c.programFolders.flatMap((path) => bind('--ro-bind', path)),
+      ...c.programFolders.flatMap((path) => bindOpen('--ro-bind', path)),
       ...['--chdir', c.workspace],
       '--',
       c.program,
@@ -96,7 +121,7 @@ const realPathOf: RealPath = (path) => {
 
 /**
  * Why this must not be started, or null. `forbidden` is the list of `workspace/root-policy.ts` in all its forms
- * (`forbiddenForms`). It reads real paths now: a folder swapped for a link between this and the start is not seen.
+ * (`forbiddenForms`). It reads real paths now: only what `openBound` opened before is sure to be what this looked at.
  */
 export function confinementProblem(
   c: Confinement,
@@ -121,6 +146,12 @@ export function confinementProblem(
       return `${path} holds this computer’s processes, devices or sockets.`
     if (walls.some((wall) => overlaps(path, wall)))
       return `${path} is, holds or lies in a folder that programs must not see.`
+  }
+  for (const path of c.emptyInside ?? []) {
+    const bad = badPath(path)
+    if (bad) return bad
+    if (path === c.workspace || !isInside(c.workspace, path))
+      return `${path} isn’t in the workspace.`
   }
   if (c.workspaceWritable) {
     if (SYSTEM.some((wall) => overlaps(c.workspace, wall)))
