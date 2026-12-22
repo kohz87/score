@@ -185,6 +185,29 @@ test('Stop in a wait, before the first event, after text, and before the turn', 
   expect(store.log).toEqual([])
 })
 
+test('Stop or the 30 minutes while the row of a call is stored: nothing is sent, and the call is rejected', async () => {
+  const stop = new AbortController()
+  // 0 spend, 1 history, 2 begin
+  const store = new MemoryStore({ before: (call) => call === 2 && stop.abort() })
+  const stopped = await play([good], { store, spec: { signal: stop.signal } })
+  expect(stopped.end).toEqual(cancelled)
+  expect(store.ends).toEqual(['rejected:null'])
+
+  const clock = new FakeClock()
+  const slow = new MemoryStore({ before: (call) => call === 2 && (clock.time = LIMITS.turnMs) })
+  const late = await play([good], { store: slow, clock })
+  expect(late.end).toEqual(failed('turn_timeout'))
+  expect(slow.ends).toEqual(['rejected:null'])
+  expect([...stopped.fake.requests, ...late.fake.requests]).toEqual([])
+})
+
+test('each model is asked for a reply that fits its own window', async () => {
+  const { fake } = await play([[{ fail: 'model_unavailable' }], good], {
+    spec: { targets: targets(4000, null) },
+  })
+  expect(fake.requests.map((request) => request.maxOutputTokens)).toEqual([1000, 8192])
+})
+
 test('Stop while the reply is being committed: it stays completed', async () => {
   const stop = new AbortController()
   // 0 spend, 1 history, 2 begin, 3 show, 4 commit

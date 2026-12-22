@@ -14,6 +14,10 @@ const UPDATE_DAILY = 'prices.updateDaily'
 /** When the list in use was last found good, also when it hadn't changed: its age counts from here. */
 const CHECKED_AT = 'prices.checkedAt'
 const LAST_PROBLEM = 'prices.lastProblem'
+/** The day (UTC) on which old lists were last deleted. */
+const PRUNED_ON = 'prices.prunedOn'
+/** Lists that are kept whether a call used them or not. */
+export const KEPT_LISTS = 30
 
 const VersionSchema = z.object({
   id: z.int(),
@@ -57,8 +61,8 @@ export const priceListOf = (provider: ModelProviderRef): string | null =>
 export type PriceStore = ReturnType<typeof createPriceStore>
 
 /**
- * The only SQL on `price_versions` and `model_prices`. Versions are added and never changed, so the price a past call names
- * stays what it was. Reads open no transaction: they also run inside one.
+ * The only SQL on `price_versions` and `model_prices`. Versions are added and never changed, and one that a call names is never
+ * deleted, so the price of a past call stays what it was. Reads open no transaction: they also run inside one.
  */
 export function createPriceStore(db: ScoreDb) {
   const { sqlite } = db
@@ -148,6 +152,34 @@ export function createPriceStore(db: ScoreDb) {
           addRows(addVersion(source, sha256, at, null), judged.rows)
         writeMeta(CHECKED_AT, at)
         writeMeta(LAST_PROBLEM, null)
+      })
+    },
+
+    /**
+     * Deletes the lists no stored call names, except the newest ones and the one in use: after many refused lists that one
+     * can be old. A person's prices stay. The newest version always stays, so its number is never given out again. At most
+     * once a day; answers how many went.
+     */
+    pruneLists(now: number): number {
+      const today = new Date(now).toISOString().slice(0, 10)
+      if (readMeta(PRUNED_ON) === today) return 0
+      return db.tx(() => {
+        const old = sqlite
+          .prepare(
+            `SELECT id FROM price_versions WHERE source != 'person' AND id != ?
+               AND id NOT IN (SELECT id FROM price_versions WHERE source != 'person' ORDER BY id DESC LIMIT ?)
+               AND id NOT IN (SELECT price_version FROM model_calls WHERE price_version IS NOT NULL)`,
+          )
+          .all(newestList()?.id ?? 0, KEPT_LISTS)
+          .map((row) => z.object({ id: z.int() }).parse(row).id)
+        const prices = sqlite.prepare('DELETE FROM model_prices WHERE version_id = ?')
+        const version = sqlite.prepare('DELETE FROM price_versions WHERE id = ?')
+        for (const id of old) {
+          prices.run(id)
+          version.run(id)
+        }
+        writeMeta(PRUNED_ON, today)
+        return old.length
       })
     },
 

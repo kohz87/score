@@ -33,10 +33,34 @@ export function registerKnownSecret(secret: string): void {
  * one after another, a secret inside a longer one, or overlapping it, would leave the rest of the other readable.
  */
 export function withoutKnownSecrets(text: string): string {
+  return withoutSpans(text, knownSpans(text))
+}
+
+/** Fewer characters than this at the end of a text say nothing about a secret, and would hide the ends of plain words. */
+const CUT_SECRET = 4
+/**
+ * The same for a text that may stop in the middle of a secret: its first part, right at the end, goes too. Both are found in
+ * the original text, so taking out the one never leaves a part of the other.
+ */
+export function withoutCutSecret(text: string): string {
+  const found = knownSpans(text)
+  for (const secret of knownSecrets)
+    for (let size = Math.min(secret.length - 1, text.length); size >= CUT_SECRET; size--)
+      if (text.endsWith(secret.slice(0, size))) {
+        found.push([text.length - size, text.length])
+        break
+      }
+  return withoutSpans(text, found)
+}
+
+function knownSpans(text: string): [number, number][] {
   const found: [number, number][] = []
   for (const secret of knownSecrets)
     for (let at = text.indexOf(secret); at >= 0; at = text.indexOf(secret, at + 1))
       found.push([at, at + secret.length])
+  return found
+}
+function withoutSpans(text: string, found: [number, number][]): string {
   if (!found.length) return text
   found.sort((a, b) => a[0] - b[0])
   let result = ''

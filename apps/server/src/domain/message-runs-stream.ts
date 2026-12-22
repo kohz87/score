@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { ORCH_LIMITS } from '@score/contract'
 import type { DomainEventDraft } from '../hub/ingest.ts'
-import { redact } from '../redact.ts'
+import { redact, withoutCutSecret } from '../redact.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
 import { updateMessage } from './rooms.ts'
 import { markFirstOutput } from './run-speed.ts'
@@ -148,13 +148,17 @@ export function flushHeld(
   sqlite: DatabaseSync,
   mapping: MessageRun,
   now: string,
+  /** The reply may stop in the middle of a key: the first part of one Score holds isn't shown. */
+  { mayBeCut = false }: { mayBeCut?: boolean } = {},
 ): DomainEventDraft[] {
   if (!mapping.pending) return []
   const held = readPending(mapping.pending).text
   sqlite
     .prepare("UPDATE message_runs SET pending = '' WHERE message_id = ?")
     .run(mapping.message_id)
-  const piece = held ? clampReply(sqlite, mapping, redact(held)) : ''
+  const piece = held
+    ? clampReply(sqlite, mapping, redact(mayBeCut ? withoutCutSecret(held) : held))
+    : ''
   return piece ? updateMessage(sqlite, mapping.room_id, mapping.message_id, piece, now) : []
 }
 

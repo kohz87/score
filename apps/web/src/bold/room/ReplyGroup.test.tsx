@@ -55,6 +55,8 @@ test('isFailedReply recognises the server’s failure notices only', () => {
   expect(isFailedReply(text('This run failed: x'))).toBe(true)
   expect(isFailedReply(text('This run was stopped.'))).toBe(true)
   expect(isFailedReply(text('Couldn’t start this agent (x).'))).toBe(true)
+  const notReady = 'This agent isn’t ready for new work yet. Try again in a moment.'
+  expect(isFailedReply(text(notReady))).toBe(true)
   expect(isFailedReply(text('I ran out of steps for this turn (9 tool calls).'))).toBe(false)
   expect(
     isFailedReply(

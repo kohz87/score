@@ -5,6 +5,7 @@ import { flushHeld } from '../../domain/message-runs-stream.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redactBounded } from '../../redact.ts'
+import { PICTURES_NOT_READ, picturesOf } from './pictures.ts'
 import { setRun, totalsOf } from './run-row.ts'
 import { sentenceOf } from './sentences.ts'
 import { addEntry, replyOf } from './transcript.ts'
@@ -41,7 +42,7 @@ function shownText(
   const row = sqlite.prepare('SELECT * FROM message_runs WHERE run_id = ?').get(runId)
   if (!row) return { text: '', drafts: [] }
   const mapping = MessageRunSchema.parse(row)
-  const drafts = flushHeld(sqlite, mapping, now)
+  const drafts = flushHeld(sqlite, mapping, now, { mayBeCut: true })
   const message = sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(mapping.message_id)
   const text = message
     ? messageFromRow(message)
@@ -98,7 +99,11 @@ export async function finishRun(
         output: reply === null ? null : redactBounded(reply, OUTPUT_BYTES),
         error: failed ? reason : null,
       })
-      const notice = [leftOut(end.leftOutTurns), reason].filter((line) => line !== null)
+      const unread = reply !== null && picturesOf(sqlite, { runId }) !== 'none'
+      // The reason first: by its beginning the chat knows a reply that failed, and offers Retry.
+      const notice = [reason, leftOut(end.leftOutTurns), unread ? PICTURES_NOT_READ : null].filter(
+        (line) => line !== null,
+      )
       return [
         ...drafts,
         runDraft(sqlite, runId),
@@ -107,6 +112,7 @@ export async function finishRun(
           handoffs: false,
           output: reply,
           reply,
+          mayBeCut: true,
           ...(notice.length ? { notice: notice.join('\n\n') } : {}),
         }),
       ]

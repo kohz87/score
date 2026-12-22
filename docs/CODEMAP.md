@@ -921,9 +921,14 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
-- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `recovery.ts`.
+- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices), `cost.ts` (one call), `job.ts` (the daily check).
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
+- `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
+- `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
+- `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
+- `apps/server/src/http/model-providers.ts` — provider, key, key-reader and model-list routes.
+- `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
 - `apps/server/test/prices/` — price tests; every list is made up.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
@@ -962,7 +967,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `apps/server/src/index.ts` — process entry and signal handling.
-- `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets. The plugin's `redact.py` has the same shapes.
+- `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets, and finds one that a text stops in the middle of. The plugin's `redact.py` has the same shapes.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.

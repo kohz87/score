@@ -228,3 +228,25 @@ test('the bundled list counts only while it is newer than the one in use, and is
   job.loadBundled()
   expect(errors).toHaveLength(2)
 })
+
+test('the daily job deletes old lists, once a day, also while the daily check is off', async () => {
+  const { job, store, db, wait, errors } = world()
+  store.setUpdateDaily(false)
+  const save = () => {
+    for (let i = 0; i < 40; i++)
+      store.saveList('models.dev', `${Math.random()}`, { ok: false, reason: 'No.' }, iso(NOW))
+  }
+  const count = () => db.sqlite.prepare('SELECT count(*) AS n FROM price_versions').get()
+  save()
+  job.start()
+  await wait(1)
+  expect(count()).toEqual({ n: 30 })
+  save()
+  // Noon of the same day, then the next.
+  await wait(NOON - NOW)
+  expect(count()).toEqual({ n: 70 })
+  await wait(DAY)
+  expect(count()).toEqual({ n: 30 })
+  expect(errors).toEqual([])
+  await job.stop()
+})

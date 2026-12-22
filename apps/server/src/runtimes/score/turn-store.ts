@@ -2,7 +2,7 @@ import type { ScoreDb } from '../../db/index.ts'
 import { appendRunMessage, noteRunProgress } from '../../domain/message-runs.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
-import { redactBounded } from '../../redact.ts'
+import { redactBounded, withoutCutSecret } from '../../redact.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { setRun, totalsOf } from './run-row.ts'
 import { spendState } from './spend.ts'
@@ -88,7 +88,7 @@ export function createTurnStore(
             `INSERT INTO run_thinking (run_id, seq, text) VALUES (?, ?, ?)
              ON CONFLICT (run_id, seq) DO UPDATE SET text = excluded.text`,
           )
-          .run(run.runId, n, redactBounded(kept, THINKING_BYTES))
+          .run(run.runId, n, redactBounded(withoutCutSecret(kept), THINKING_BYTES))
       if (text) drafts.push(...appendRunMessage(sqlite, run.runId, text, now))
       return drafts
     })
@@ -202,7 +202,9 @@ export function createTurnStore(
             n,
           )
         if (!changes) return []
-        if (step.text.trim()) addEntry(sqlite, { ...run, role: 'assistant', text: step.text }, now)
+        // A reply that reached its length limit may stop in the middle of a key.
+        const text = withoutCutSecret(step.text)
+        if (text.trim()) addEntry(sqlite, { ...run, role: 'assistant', text }, now)
         // The model that answered: after a fallback it isn't the one the turn began with.
         setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model: target.model })
         return [runDraft(sqlite, run.runId)]

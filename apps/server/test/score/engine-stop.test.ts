@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
+import { runTurn as realTurn } from '../../src/runtimes/score/loop.ts'
 import type { RunTurn } from '../../src/runtimes/score/types.ts'
 import {
   chatTexts,
@@ -37,6 +38,34 @@ test('stop before the first text', async () => {
   })
   expect(chatTexts(made.db, runId)).toEqual(['This run was stopped.'])
   expect(entriesOf(made.db, runId)).toEqual([['user', 'hello']])
+})
+
+test('stop while the call is being stored: it was never sent, so the run cost nothing', async () => {
+  const made = copyOf()
+  const { db } = made
+  let stop: Promise<unknown> | undefined
+  const own = engineOn(made, {
+    runTurn: (spec, parts) =>
+      realTurn(spec, {
+        ...parts,
+        store: {
+          ...parts.store,
+          beginCall: async (target) => {
+            const n = await parts.store.beginCall(target)
+            stop = own.engine.stopRun({ agentId, runId: spec.runId })
+            return n
+          },
+        },
+      }),
+  })
+  const { runId } = await own.engine.startRun(turnFor(db))
+  const row = await ended(db, runId)
+  expect(row).toMatchObject({ status: 'cancelled', cost_usd: 0, cost_kind: 'estimated' })
+  expect(await stop).toBe('stopped')
+  expect(rows(db, 'SELECT outcome, error_code FROM model_calls')).toEqual([
+    { outcome: 'rejected', error_code: null },
+  ])
+  expect(own.provider.requests).toHaveLength(0)
 })
 
 test('stop in the middle keeps the shown text, and the next turn is told it', async () => {

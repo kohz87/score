@@ -47,6 +47,7 @@ export function completeRunMessage(
     reply,
     exitReason,
     notice,
+    mayBeCut = false,
   }: {
     output?: string | null
     handoffs?: boolean
@@ -61,6 +62,8 @@ export function completeRunMessage(
     reply?: string | null
     /** Score's own words under the reply, whatever the status; they take the place of the sentence made from `error`. */
     notice?: string
+    /** See `flushHeld`: Score's own agents, whose transcript leaves out the same. */
+    mayBeCut?: boolean
   } = {},
 ): DomainEventDraft[] {
   const value = sqlite.prepare('SELECT * FROM message_runs WHERE run_id = ?').get(runId)
@@ -71,7 +74,7 @@ export function completeRunMessage(
   const handoffs = wantHandoffs && !mapping.orchestration_attempt_id
   // Nothing can extend the held text any more.
   const lostHeld = readPending(mapping.pending).lost
-  const drafts: DomainEventDraft[] = flushHeld(sqlite, mapping, now)
+  const drafts: DomainEventDraft[] = flushHeld(sqlite, mapping, now, { mayBeCut })
   const message = messageFromRow(
     sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(mapping.message_id),
   )

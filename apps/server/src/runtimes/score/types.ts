@@ -155,7 +155,10 @@ export interface TurnSpec {
   signal: AbortSignal
 }
 
-/** Every method commits before it resolves. */
+/**
+ * Every method commits before it resolves, except `show` and `think`: they may hold text for up to 100 ms, to store it with
+ * what follows. Every other method that writes stores what is held first, and an error of storing it is thrown by the next call.
+ */
 export interface TurnStore {
   /** Live entries before this turn, oldest first. */
   history(): Promise<Entry[]>
@@ -213,4 +216,5 @@ export const LIMITS = {
   retryWaitsMs: [1000, 4000],
   retryAfterMaxMs: 60_000,
   maxOutputTokens: 8192,
+  minOutputTokens: 256,
 } as const
