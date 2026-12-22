@@ -1,5 +1,6 @@
 import { AgentContextSchema, AgentSummarySchema, type AgentContext } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
@@ -39,6 +40,8 @@ export async function readAgentContext(
       .prepare(
         `SELECT model, input_tokens, output_tokens, cost_usd FROM runs
            WHERE profile = ? AND input_tokens IS NOT NULL AND output_tokens IS NOT NULL
+             -- A summary that a person asked for is no answer of the agent.
+             AND NOT (runtime = 'score' AND score_turn_id IS NULL)
            ORDER BY started_at DESC, id DESC LIMIT 1`,
       )
       .get(agentId),
@@ -55,4 +58,21 @@ export async function readAgentContext(
     costUsd: row?.cost_usd ?? null,
     contextLength,
   })
+}
+
+/**
+ * Changes with every entry of a Score agent's session and with every rewind, so a reading kept under it is never about another
+ * text. The same for every session that isn't Score's own.
+ */
+export function scoreSessionStamp(
+  sqlite: DatabaseSync,
+  agentId: string,
+  sessionId: string,
+): string {
+  const row = sqlite
+    .prepare(
+      `SELECT MAX(seq) AS seq, MAX(rewound_at) AS rewound FROM score_entries WHERE agent_id = ? AND session_id = ?`,
+    )
+    .get(agentId, sessionId) as { seq: number | null; rewound: string | null }
+  return `${row.seq ?? 0}:${row.rewound ?? ''}`
 }

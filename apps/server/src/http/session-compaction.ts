@@ -18,7 +18,8 @@ import type { Ingest } from '../hub/ingest.ts'
 import { headSeq } from '../hub/snapshot.ts'
 import type { KnowledgeVault } from '../knowledge/vault.ts'
 import { saveMemoryNote } from '../knowledge/memory-notes.ts'
-import { readAgentContext } from './agent-context.ts'
+import { summaryOfTurn } from '../runtimes/score/compact-run.ts'
+import { readAgentContext, scoreSessionStamp } from './agent-context.ts'
 import { sessionFor, sessionOwner } from '../domain/job-sessions.ts'
 
 const ParamsSchema = z.object({
@@ -29,8 +30,8 @@ const CACHE_MS = 30_000
 
 /**
  * Compaction and the context meter of one room session (PLAN 5.36, contract §4 "Agents"): the session is
- * `score-<roomId>-<agentId>` or the Hermes session an imported room continues. Hermes does the work inside the agent's
- * gateway through the bridge; Score only asks, holds the agent's turns in that room meanwhile, and reports.
+ * `score-<roomId>-<agentId>` or the Hermes session an imported room continues. The agent's engine does the work (Hermes
+ * inside the agent's gateway, through the bridge); this only asks, holds the agent's turns in that room meanwhile, and reports.
  */
 export function registerSessionCompactionRoutes(
   app: FastifyInstance,
@@ -79,6 +80,19 @@ export function registerSessionCompactionRoutes(
     }
   }
 
+  // A Score agent also summarises by itself, in the middle of a turn. The answer to a request comes by here too, and has its
+  // note already.
+  ingest.onCommitted(async (events) => {
+    for (const event of events) {
+      if (event.type !== 'session.compacted' || event.data.roomId === null) continue
+      const { agentId, roomId, sessionId } = event.data
+      const summary = db.read((sqlite) => summaryOfTurn(sqlite, event.data))
+      if (summary === null) continue
+      compactions.set(sessionId, (compactions.get(sessionId) ?? 0) + 1)
+      await writeMemoryNote({ agentId, roomId, sessionId, summary })
+    }
+  })
+
   async function resolve(agentId: string, sessionId: string) {
     const agents = z.array(AgentSummarySchema).parse(await port.engines.listAgents())
     const agent = agents.find((item) => item.id === agentId)
@@ -120,7 +134,8 @@ export function registerSessionCompactionRoutes(
           `SELECT count(*) AS n FROM message_runs WHERE room_id = ? AND agent_id = ? AND state IN ('completed', 'failed')`,
         )
         .get(roomId, agentId) as { n: number }
-      return `${row.n}:${compactions.get(sessionId) ?? 0}`
+      const own = scoreSessionStamp(sqlite, agentId, hermesSession)
+      return `${row.n}:${compactions.get(sessionId) ?? 0}:${own}`
     })
     // Read before the value: an event after it is applied on top by the client.
     const asOfSeq = db.read((sqlite) => headSeq(sqlite))
