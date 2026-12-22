@@ -265,3 +265,40 @@ test('a prompt Score has only part of is read-only, says why, and is never sent 
   await waitFor(() => expect(sent('PATCH')).toHaveLength(1))
   expect(sent('PATCH')[0]!.body).toEqual({ title: 'Digest' })
 })
+
+test('pausing from the row while its panel is open turns the panel’s Pause into Resume', async () => {
+  seed()
+  mount()
+  const panel = await openEdit('Morning summary')
+  expect(within(panel).getByRole('button', { name: 'Pause' })).toBeTruthy()
+  // What the list reads once the row's pause is saved.
+  state.jobs = state.jobs.map((item) => (item.id === 'b1' ? { ...item, enabled: false } : item))
+  fireEvent.click(screen.getByRole('switch', { name: 'Turn Morning summary on or off' }))
+  fireEvent.click(await within(panel).findByRole('button', { name: 'Resume' }))
+  await waitFor(() => expect(sent('PATCH')).toHaveLength(2))
+  expect(sent('PATCH')[1]!.body).toEqual({ enabled: true })
+})
+
+test('after a move that left the old copy, Pause reads and changes the moved job, not the copy', async () => {
+  seed()
+  state.moveLeftBehind = 'builder:b1'
+  mount()
+  const panel = await openEdit('Morning summary')
+  // What the list reads after the move: the copy left behind is paused, the moved job is on.
+  const [old, ...others] = state.jobs
+  state.jobs = [
+    { ...old!, enabled: false },
+    { ...old!, id: 'reviewer:moved', agentId: 'reviewer', enabled: true },
+    ...others,
+  ]
+  fireEvent.click(within(panel).getByRole('radio', { name: 'reviewer' }))
+  fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
+  await within(panel).findByRole('button', { name: /Remove/ })
+  await waitFor(() => expect(screen.getAllByRole('switch')).toHaveLength(3))
+  fireEvent.click(within(panel).getByRole('button', { name: 'Pause' }))
+  await waitFor(() => expect(sent('PATCH')).toHaveLength(1))
+  expect(sent('PATCH')[0]).toMatchObject({
+    path: '/api/routines/reviewer:moved',
+    body: { enabled: false },
+  })
+})

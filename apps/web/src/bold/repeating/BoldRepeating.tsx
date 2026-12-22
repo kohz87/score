@@ -122,6 +122,7 @@ export function BoldRepeatingPage() {
     <RepeatingPanel
       key={opened.job?.id ?? 'new'}
       job={opened.job}
+      liveJobs={jobs.data?.items}
       agents={hermes}
       rooms={rooms}
       directs={directs}
@@ -144,7 +145,7 @@ export function BoldRepeatingPage() {
   }
 
   return (
-    <div className="bold-page bold-tb bold-rj bold-wfp-page" data-ui-page="workflows">
+    <div className="bold-page bold-rj bold-wfp-page" data-ui-page="workflows">
       <WorkflowsHeader />
       <div className="bold-wfp-view bold-wfp-stack">
         <div className="bold-wfp-lede-row">

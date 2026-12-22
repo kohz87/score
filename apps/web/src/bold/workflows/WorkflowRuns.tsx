@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { orchestrationsQuery } from '../../routes/orchestrations/orchestration-queries.ts'
@@ -21,7 +21,13 @@ function RunLine(props: { row: RunRow; now: Date }) {
     <tr>
       <td>{row.name}</td>
       <td>
-        <span className={`bold-wfp-chip bold-wfp-chip-${row.tone}`}>{row.status}</span>
+        {row.tone === 'wait' ? (
+          <span className="bold-wfp-chip bold-wfp-chip-wait" data-protected="inline-block">
+            {row.status}
+          </span>
+        ) : (
+          <span className={`bold-wfp-chip bold-wfp-chip-${row.tone}`}>{row.status}</span>
+        )}
       </td>
       <td>{started}</td>
       <td>{took(row.startedAt, row.endedAt, now)}</td>
@@ -37,10 +43,16 @@ function RunLine(props: { row: RunRow; now: Date }) {
 export function WorkflowRuns() {
   const workflowState = useStreamQuery(workflowRunsQuery)
   const leadState = useStreamQuery(orchestrationsQuery)
-  const failed = workflowState.status === 'error' || leadState.status === 'error'
-  const pending = workflowState.status === 'pending' || leadState.status === 'pending'
+  // A refetch reads `pending` and a failed one `error` while the last list is still there: only a list never read counts.
+  const unread = [workflowState, leadState].filter((state) => state.data === undefined)
+  const failed = unread.some((state) => state.status === 'error')
+  const pending = unread.some((state) => state.status === 'pending')
   const rows = runRows(workflowState.data ?? [], leadState.data ?? [])
-  const now = new Date()
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   let body: ReactNode
   if (failed) {
@@ -56,7 +68,7 @@ export function WorkflowRuns() {
       </p>
     )
   } else if (rows.length === 0) {
-    body = <p className="bold-wfp-note">No runs yet. Start one with Run now in Designer.</p>
+    body = <p className="bold-wfp-note">No runs yet. Start one with Run in a chat… in Designer.</p>
   } else {
     body = (
       <div className="bold-wfp-scroll">

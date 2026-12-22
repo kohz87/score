@@ -61,12 +61,45 @@ test('a run that needs you reads as waiting, and links to its run', () => {
     [
       workflowRun({
         id: 'w',
-        needsYou: [{ kind: 'approval' }] as unknown as WorkflowRunSummary['needsYou'],
+        status: 'running',
+        endedAt: null,
+        needsYou: [{ kind: 'gate', gateId: 'g1', gateKind: 'node', nodeId: 'n1' }],
       }),
     ],
     [],
   )
   expect(row).toMatchObject({ status: 'Needs you', tone: 'wait', to: '/b?run=brief-w' })
+})
+
+test('an ended run shows how it ended, though the server still lists a retry it would refuse', () => {
+  const retry = [{ kind: 'retry' as const, nodeId: 'n1', attemptsLeft: 2 }]
+  const rows = runRows(
+    [
+      workflowRun({ id: 'a', status: 'stopped', needsYou: retry }),
+      workflowRun({ id: 'b', status: 'failed', needsYou: retry }),
+      workflowRun({ id: 'c', status: 'succeeded', needsYou: retry }),
+    ],
+    [],
+  )
+  expect(rows.map((row) => [row.status, row.tone])).toEqual([
+    ['Stopped', 'quiet'],
+    ['Failed', 'bad'],
+    ['Succeeded', 'ok'],
+  ])
+})
+
+test('an ended run whose work is still winding down needs you', () => {
+  const [row] = runRows(
+    [
+      workflowRun({
+        id: 'u',
+        status: 'stopped',
+        needsYou: [{ kind: 'unknown', attemptId: 't1', nodeId: 'n1' }],
+      }),
+    ],
+    [],
+  )
+  expect(row).toMatchObject({ status: 'Needs you', tone: 'wait' })
 })
 
 test('took counts up to now while a run has no end, and reads the common units', () => {

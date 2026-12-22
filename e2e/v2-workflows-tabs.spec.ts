@@ -23,6 +23,7 @@ async function noSideScroll(page: Page, label: string) {
 
 for (const scheme of ['dark', 'light'] as const) {
   for (const size of [
+    { width: 1920, height: 1000 },
     { width: 1440, height: 900 },
     { width: 1000, height: 800 },
     { width: 390, height: 844 },
@@ -82,4 +83,48 @@ test('an unsaved workflow asks before Scheduled or Runs takes its place', async 
     await expect(page).toHaveURL(/\/b\/workflows\/new$/)
     await expect(inspector(page).getByLabel('Title')).toHaveValue('Changed, not saved')
   }
+})
+
+// 861-900px: the step settings sit under the canvas rather than in a sheet, so picking a step brings them into view.
+test('at 880px picking a step scrolls its settings into view', async ({ page }) => {
+  await pair(page)
+  await page.setViewportSize({ width: 880, height: 560 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openRecipes(page, 'new')
+  const settings = page.getByRole('complementary', { name: 'Selected step' })
+  await expect(settings).not.toBeInViewport()
+  await page.locator('.rl-card[data-node="step1"]').click()
+  await expect(settings).toBeInViewport()
+})
+
+test('the on/off switch of a schedule is a pill of the theme, not the browser’s grey box', async ({
+  page,
+}) => {
+  await pair(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // One agent's job, stood in for: only an agent's job has the switch, and the fake team has none.
+  const job = {
+    id: 'builder:r1',
+    agentId: 'builder',
+    title: 'Morning summary',
+    schedule: '0 8 * * *',
+  }
+  const rest = { description: 'Summarise yesterday', enabled: true, deliverTo: null }
+  const empty = { lastRunAt: null, nextRunAt: null, model: null, provider: null }
+  await page.route('**/api/routines', (route) =>
+    route.fulfill({ json: { items: [{ ...job, ...rest, ...empty }], unreadable: [] } }),
+  )
+  await page.goto('/b/workflows/scheduled')
+  const state = page.getByRole('switch').first()
+  const look = await state.evaluate((el) => {
+    const probe = document.createElement('span')
+    probe.style.background = 'var(--field)'
+    el.parentElement!.append(probe)
+    const field = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    const style = getComputedStyle(el)
+    return { background: style.backgroundColor, field, radius: parseFloat(style.borderRadius) }
+  })
+  expect(look.background).toBe(look.field)
+  expect(look.radius).toBeGreaterThanOrEqual(18)
 })

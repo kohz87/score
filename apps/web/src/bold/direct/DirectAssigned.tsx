@@ -10,7 +10,7 @@ import { allTasksQuery } from '../room/task-queries.ts'
 
 /**
  * Info's "Assigned to {agent}" (decision 183; mock-up 28-tasks-assigned): the agent's schedules, workflow steps and
- * open tasks, each a link into Tasks. Read here, set in Tasks.
+ * open tasks, each a link to where it is set: tasks in Tasks, schedules and workflow steps in Workflows.
  */
 export function DirectAssigned({
   agent,
@@ -80,7 +80,14 @@ export function DirectAssigned({
       <Link className="bold-chat-knowledge bold-dm-assigned-all" to="/b/tasks" onClick={onNavigate}>
         All in Tasks
       </Link>
-      <p className="small muted">Read here, set in Tasks.</p>
+      <Link
+        className="bold-chat-knowledge bold-dm-assigned-all"
+        to="/b/workflows"
+        onClick={onNavigate}
+      >
+        All in Workflows
+      </Link>
+      <p className="small muted">Tasks are set in Tasks; schedules and workflows in Workflows.</p>
     </InfoSection>
   )
 }

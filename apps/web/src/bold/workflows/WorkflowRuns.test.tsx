@@ -1,7 +1,8 @@
 import type { OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
+import { protectedClasses } from '../../themes/protected-surfaces.ts'
 import { WorkflowRuns } from './WorkflowRuns.tsx'
 
 // RT.U1-3: the Runs view: rows, the three states, and the Designer / Scheduled / Runs tabs.
@@ -19,6 +20,7 @@ vi.mock('../../data/query-client.ts', () => ({
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   slots.workflows = { data: [], status: 'success' }
   slots.leads = { data: [], status: 'success' }
 })
@@ -84,7 +86,7 @@ test('a lead-decides run is listed with its title and the lead list is read too'
 
 test('no runs says where to start one', () => {
   renderAt('/b/workflows/runs')
-  expect(screen.getByText('No runs yet. Start one with Run now in Designer.')).toBeTruthy()
+  expect(screen.getByText('No runs yet. Start one with Run in a chat… in Designer.')).toBeTruthy()
   expect(screen.queryByRole('table')).toBeNull()
 })
 
@@ -100,6 +102,48 @@ test('a failed read says so, and does not show an empty list', () => {
   expect(screen.getByRole('alert').textContent).toBe(
     'Couldn’t load the runs. Try again in a moment.',
   )
+})
+
+test('a refetch or a failed refetch keeps the list that is already there', () => {
+  for (const status of ['pending', 'error'] as const) {
+    slots.workflows = { data: [run({ id: 'w1' })], status }
+    slots.leads = { data: [], status }
+    renderAt('/b/workflows/runs')
+    expect(screen.getByRole('table')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    cleanup()
+  }
+})
+
+test('a running run’s time moves on while the page is open', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-20T10:05:00.000Z') })
+  slots.workflows = {
+    data: [run({ id: 'w1', status: 'running', endedAt: null })],
+    status: 'success',
+  }
+  renderAt('/b/workflows/runs')
+  expect(screen.getByText('5m')).toBeTruthy()
+  act(() => vi.advanceTimersByTime(60_000))
+  expect(screen.getByText('6m')).toBeTruthy()
+})
+
+test('the Needs you chip is a protected surface', () => {
+  slots.workflows = {
+    data: [
+      run({
+        id: 'w1',
+        status: 'running',
+        endedAt: null,
+        needsYou: [{ kind: 'gate', gateId: 'g1', gateKind: 'node', nodeId: 'n1' }],
+      }),
+    ],
+    status: 'success',
+  }
+  renderAt('/b/workflows/runs')
+  const chip = screen.getByText('Needs you')
+  expect(chip.getAttribute('data-protected')).toBe('inline-block')
+  expect(protectedClasses.some((name) => chip.classList.contains(name))).toBe(true)
 })
 
 test('the views mark only the current one: Designer also on a workflow address', () => {

@@ -58,7 +58,7 @@ test('leaving a dirty recipe asks first, and the old addresses land on the page'
       await expect(page.getByRole('button', { name: 'New schedule' })).toBeVisible()
     // A run nobody has opens the read-only sheet over the library.
     else if (/run=/.test(String(to)))
-      await expect(page.getByRole('navigation', { name: 'Workflows views' })).toBeAttached()
+      await expect(page.getByRole('dialog', { name: /^Run:/ })).toBeVisible()
     else await expect(page.getByRole('list', { name: 'Workflows', exact: true })).toBeVisible()
   }
 })

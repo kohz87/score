@@ -16,7 +16,7 @@ const RUN = ['/runs/', '/b/runs/', '/now/flow/']
 // Any id as an address carries it: encoded, and never a dot segment (a URL would resolve those away).
 const idArb = fc
   .string({ minLength: 1, maxLength: 16, unit: 'grapheme' })
-  .filter((id) => id !== '.' && id !== '..' && id !== 'workflows')
+  .filter((id) => id !== '.' && id !== '..' && id.toLowerCase() !== 'workflows')
   .map((id) => encodeURIComponent(id))
 const searchArb = fc
   .array(fc.tuple(fc.stringMatching(/^[a-z]{1,6}$/), fc.string({ maxLength: 8 })), { maxLength: 4 })
@@ -74,6 +74,28 @@ test('a run address keeps every other parameter and hash, and sets run to its id
     }),
     { numRuns: 200 },
   )
+})
+
+test('an old address has moved in any case, as the routes match any case; the id keeps its own', () => {
+  const casing = fc.array(fc.boolean(), { minLength: 24, maxLength: 24 })
+  const recase = (text: string, up: boolean[]) =>
+    [...text].map((char, i) => (up[i % up.length] ? char.toUpperCase() : char)).join('')
+  fc.assert(
+    fc.property(fc.constantFrom(...LIST), idArb, casing, searchArb, (base, id, up, search) => {
+      expect(movedPath(recase(base, up), search, '')).toBe(`/b/workflows${search}`)
+      expect(movedPath(`${recase(base, up)}/${id}`, search, '')).toBe(`/b/workflows/${id}${search}`)
+      for (const prefix of RUN)
+        expect(movedPath(`${recase(prefix, up)}${id}`, search, '')).toBe(
+          movedPath(`${prefix}${id}`, search, ''),
+        )
+      expect(movedPath(recase('/b/tasks/repeating', up), search, '')).toBe(
+        `/b/workflows/scheduled${search}`,
+      )
+    }),
+    { numRuns: 200 },
+  )
+  expect(movedPath('/Runs/Brief-A', '?x=1', '')).toBe('/b/workflows?x=1&run=Brief-A')
+  expect(movedPath('/now/flow/Workflows', '', '')).toBe('/b/workflows')
 })
 
 test('the table: repeating, runs and the list addresses', () => {

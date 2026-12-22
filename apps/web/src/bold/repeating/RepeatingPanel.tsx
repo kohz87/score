@@ -30,6 +30,7 @@ const say = (error: unknown, fallback: string) =>
 
 export function RepeatingPanel({
   job,
+  liveJobs,
   agents,
   rooms,
   directs,
@@ -38,6 +39,8 @@ export function RepeatingPanel({
   onClose,
 }: {
   job: RepeatingJob | null
+  /** The jobs as listed now: the job's row can pause or resume it while the panel is open. */
+  liveJobs?: readonly RepeatingJob[] | undefined
   /** The agents a Hermes job can be assigned to. */
   agents: readonly AgentSummary[]
   rooms: readonly Room[]
@@ -125,6 +128,8 @@ export function RepeatingPanel({
   }
 
   const current = base?.job
+  // Looked up by the id the panel now acts on: a move gives the job a new one and can leave the old copy listed.
+  const enabled = liveJobs?.find((item) => item.id === current?.id)?.enabled ?? current?.enabled
   return (
     <div className="bold-rj-panel-body">
       <div className="bold-rj-panel-head">
@@ -229,13 +234,13 @@ export function RepeatingPanel({
               void attempt(async () => {
                 await actions.patch.mutateAsync({
                   id: current.id,
-                  body: { enabled: !current.enabled },
+                  body: { enabled: !enabled },
                 })
                 onClose()
               }, 'Couldn’t change that. Try again.')
             }
           >
-            {current.enabled ? 'Pause' : 'Resume'}
+            {enabled ? 'Pause' : 'Resume'}
           </button>
         )}
         <span className="bold-rj-grow" />

@@ -47,7 +47,7 @@ function renderAssigned(onNavigate?: () => void) {
   ])
 }
 
-test('each kind of assignment is a link into Tasks, with its schedule in words or as stored', async () => {
+test('each kind of assignment is a link to where it is set, with its schedule in words or as stored', async () => {
   stub(
     assignedFixture({
       repeating: [
@@ -83,7 +83,12 @@ test('each kind of assignment is a link into Tasks, with its schedule in words o
   expect(working.getAttribute('href')).toBe('/b/tasks')
   expect(screen.getByRole('link', { name: 'Paginate the feed · task · to do' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'All in Tasks' }).getAttribute('href')).toBe('/b/tasks')
-  expect(screen.getByText('Read here, set in Tasks.')).toBeDefined()
+  expect(screen.getByRole('link', { name: 'All in Workflows' }).getAttribute('href')).toBe(
+    '/b/workflows',
+  )
+  expect(
+    screen.getByText('Tasks are set in Tasks; schedules and workflows in Workflows.'),
+  ).toBeDefined()
 })
 
 test('a workflow step with no schedule says only that it is a workflow step', async () => {
@@ -100,11 +105,12 @@ test('a workflow step with no schedule says only that it is a workflow step', as
   ).toBeDefined()
 })
 
-test('nothing assigned says so, and the Tasks link stays', async () => {
+test('nothing assigned says so, and both links stay', async () => {
   stub(assignedFixture())
   renderAssigned()
   expect(await screen.findByText('Nothing assigned.')).toBeDefined()
   expect(screen.getByRole('link', { name: 'All in Tasks' })).toBeDefined()
+  expect(screen.getByRole('link', { name: 'All in Workflows' })).toBeDefined()
 })
 
 test('following a link leaves the sheet', async () => {

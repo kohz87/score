@@ -24,23 +24,29 @@ function decodeOnce(segment: string): string {
 
 /** The address of one run, when the path is one of the run addresses with exactly one id after it. */
 function runId(path: string): string | null {
+  const lower = path.toLowerCase()
   for (const prefix of RUN_PREFIXES) {
-    if (!path.startsWith(prefix)) continue
+    if (!lower.startsWith(prefix)) continue
     const segment = path.slice(prefix.length)
     // `/now/flow/workflows` is the list, not a run called "workflows".
     if (!segment || segment.includes('/')) return null
-    if (prefix === '/now/flow/' && segment === 'workflows') return null
+    if (prefix === '/now/flow/' && segment.toLowerCase() === 'workflows') return null
     return decodeOnce(segment)
   }
   return null
 }
 
-/** The new address of a moved one (query and hash kept), or null when the path has not moved. */
+/**
+ * The new address of a moved one (query and hash kept), or null when the path has not moved. The routes match any case,
+ * so the old words are compared that way too; an id keeps its own case.
+ */
 export function movedPath(pathname: string, search: string, hash: string): string | null {
   // A trailing slash counts as absent (one slash, and never on the root).
   const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
 
-  if (path === REPEATING) return `${SCHEDULED}${search}${hash}`
+  const lower = path.toLowerCase()
+
+  if (lower === REPEATING) return `${SCHEDULED}${search}${hash}`
 
   const id = runId(path)
   if (id !== null) {
@@ -50,10 +56,10 @@ export function movedPath(pathname: string, search: string, hash: string): strin
     return `${WORKFLOWS}${query ? `?${query}` : ''}${hash}`
   }
 
-  if ((LIST_PATHS as readonly string[]).includes(path)) return `${WORKFLOWS}${search}${hash}`
+  if ((LIST_PATHS as readonly string[]).includes(lower)) return `${WORKFLOWS}${search}${hash}`
 
   for (const base of LIST_PATHS) {
-    if (!path.startsWith(`${base}/`)) continue
+    if (!lower.startsWith(`${base}/`)) continue
     const rest = path.slice(base.length + 1)
     // One id, as it stands in the address (already encoded): `/b/tasks/recipes/a/b` has not moved.
     if (rest && !rest.includes('/')) return `${WORKFLOWS}/${rest}${search}${hash}`

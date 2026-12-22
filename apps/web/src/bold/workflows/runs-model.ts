@@ -1,6 +1,7 @@
 // RT.U1-3: the rows of the Runs view. A workflow run and a lead-decides run share one list; both come from the stream.
 import type { OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
 import { boldRunLink } from '../bold-links.ts'
+import { workflowNeedEntries } from '../room/run-safety-entries.ts'
 import { statusLabel } from '../../routes/orchestrations/orch-model.ts'
 
 export type RunRow = {
@@ -16,14 +17,12 @@ export type RunRow = {
 type RunLike = {
   id: string
   status: WorkflowRunSummary['status']
-  needsYou: readonly unknown[]
   briefId: string
   createdAt: string
   endedAt: string | null
 }
 
-function rowFrom(run: RunLike, name: string): RunRow {
-  const waiting = run.needsYou.length > 0
+function rowFrom(run: RunLike, name: string, waiting: boolean): RunRow {
   const tone: RunRow['tone'] = waiting
     ? 'wait'
     : run.status === 'succeeded'
@@ -48,8 +47,10 @@ export function runRows(
   leads: readonly OrchestrationSummary[],
 ): RunRow[] {
   const rows = new Map<string, RunRow>()
-  for (const lead of leads) rows.set(lead.id, rowFrom(lead, lead.title))
-  for (const run of workflows) rows.set(run.id, rowFrom(run, run.workflowName))
+  for (const lead of leads) rows.set(lead.id, rowFrom(lead, lead.title, lead.needsYou.length > 0))
+  // A stopped or finished workflow run can still list a retry the server would refuse, so ask what still needs a person.
+  for (const run of workflows)
+    rows.set(run.id, rowFrom(run, run.workflowName, workflowNeedEntries(run).length > 0))
   return [...rows.values()].sort(
     (a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id),
   )

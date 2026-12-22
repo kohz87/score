@@ -89,7 +89,9 @@ test('the step settings sit to the right of the recipe in both Graph and As text
       'The workflow',
       'Selected step',
     ])
-    expect(body.querySelector('[aria-label="The recipe"] [aria-label="Selected step"]')).toBeNull()
+    expect(
+      body.querySelector('[aria-label="The workflow"] [aria-label="Selected step"]'),
+    ).toBeNull()
   }
   beside()
   const steps = await showText()

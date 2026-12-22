@@ -252,7 +252,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/shell-rail.css` — rail, tab bar and More sheet styles under `[data-ui='bold']`; the tab bar and the phone rules at 600px.
 - `apps/web/src/bold/shell/needs-badge.ts` — the Chats needs-you count and the button name that explains it.
 - `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
-- `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1440/1000/390px, both themes, keyboard, and an unsaved workflow asks first.
+- `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion.
 - `e2e/shell.ts` — shell helpers for specs: `goTo`, `openSearch` and `shellNav`, through the rail or More by width.
 - `apps/web/src/bold/bold-shell-model.ts` — bold shell view types and path-to-view helper.

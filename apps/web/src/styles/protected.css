@@ -302,6 +302,9 @@
   html[data-look='custom'] [data-protected='grid'] {
     display: grid !important;
   }
+  html[data-look='custom'] [data-protected='inline-block'] {
+    display: inline-block !important;
+  }
   html[data-look='custom'] [data-protected='inline'] {
     display: inline !important;
   }
