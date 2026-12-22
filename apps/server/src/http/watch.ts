@@ -1,7 +1,9 @@
 import {
   AgentDetailSchema,
   AgentSummarySchema,
+  type BotScreenStatus,
   BotScreenStatusSchema,
+  ENGINE_CAPABILITIES,
   WatchOverviewSchema,
   type WatchOverviewItem,
   WatchResponseSchema,
@@ -104,16 +106,25 @@ export function registerWatchRoutes(
       throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     return agentId
   }
+  /** What the page reads for an agent whose engine has no desktop: an answer, so its card goes on to its last picture. */
+  function withoutScreen(agentId: string): BotScreenStatus | null {
+    const engine = port.engines.engineOf(agentId)
+    if (engine !== null && ENGINE_CAPABILITIES[engine].screen) return null
+    return { state: 'unavailable', reason: 'This agent has no desktop to show.' }
+  }
   app.get('/api/agents/:agentId/bot-screen', async (request, reply) => {
     const agentId = botScreenAgent(request.params)
     reply.header('cache-control', 'no-store')
     return BotScreenStatusSchema.parse(
-      await port.botScreenStatus(agentId, sessionKey(request.headers.cookie)),
+      withoutScreen(agentId) ??
+        (await port.botScreenStatus(agentId, sessionKey(request.headers.cookie))),
     )
   })
   app.get('/api/agents/:agentId/bot-screen/frame', async (request, reply) => {
     const agentId = botScreenAgent(request.params)
-    const frame = await port.botScreenFrame(agentId, sessionKey(request.headers.cookie))
+    const frame =
+      withoutScreen(agentId) ??
+      (await port.botScreenFrame(agentId, sessionKey(request.headers.cookie)))
     if (!('png' in frame))
       throw new HttpError(409, 'conflict', 'The screen isn’t showing right now.', {
         state: BotScreenStatusSchema.parse(frame).state,

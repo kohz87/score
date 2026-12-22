@@ -36,11 +36,11 @@ export interface AgentEngine {
 export interface EngineRegistry {
   /** Who runs the agent's new turns; null for an agent of an engine this version doesn't run. */
   engineOf(agentId: string): Engine | null
-  /** New work: the agent's engine now. Throws 422 with the sentence (and `details.notice`) when it has none. */
+  /** New work: the agent's engine now. Throws 422 with a sentence (and `details.notice`) when it has none or was removed. */
   engineFor(agentId: string): AgentEngine
   /**
-   * Stop, decisions, answers and rewinds: the engine stored on the run, else the agent's. An engine that no longer starts
-   * anything still settles what it started.
+   * Stop, decisions and answers: the engine stored on the run. Without a run (a rewind, a compaction: they are about the
+   * agent's session) the agent's own. An engine that no longer starts anything still settles what it started.
    */
   engineOfRun(runId: string | null, agentId: string): AgentEngine
   /** Why the agent can't run (its engine is turned off), or null. */
@@ -122,6 +122,10 @@ function registry({ raw, db, coding }: Parts, hermes: HermesPort): EngineRegistr
   return {
     engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId)),
     engineFor(agentId) {
+      if (db && isCodingRuntime(runtimeOf(agentId)) && !getCodingAgent(db.sqlite, agentId)) {
+        const message = 'This agent was removed, so it can’t take new work.'
+        throw new HttpError(422, 'agent_removed', message, { notice: message })
+      }
       const reason = offReason(agentId)
       if (reason) {
         const label = engineLabel(runtimeOf(agentId))

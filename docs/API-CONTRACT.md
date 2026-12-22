@@ -24,7 +24,8 @@ Conventions
 ## 1. Shared types
 
 What an engine can do is a constant, `ENGINE_CAPABILITIES` in `packages/contract/src/engines.ts` (RT.R1b): one row per `Engine`,
-never sent. A call that needs something the agent's engine lacks is `409 unsupported`, naming the engine.
+never sent. A call that needs something the agent's engine lacks is `409 unsupported`, naming the engine. Older answers stay as they were: a task for a coding agent is `422 unsupported` (see
+Coding agents), and the two bot-screen reads and `GET …/runs-on` say so in their own sections.
 
 ```ts
 type AgentId = string // = Hermes profile name
@@ -67,7 +68,7 @@ type AgentSummary = {
   engine?:
     | Engine
     | null /* RT.R1b: who runs its new turns; null = an engine this version doesn't run (the agent shows and can be
-              removed, never runs). The server always sends it; absent only in events stored before it existed: read it from the list */
+              removed, never runs). The server always sends it; absent only in events stored before it existed: then look it up in the list, never read it as Hermes */
   runtime?: Runtime /* PLAN 7.2; absent = 'hermes'. Stays for one release; prefer `engine` */
   runtimeNote?: string /* coding agents: "Claude Code · Uses your Claude plan quota …" for the card */
 }
@@ -661,7 +662,8 @@ attempts on) lists the step's attempts of the board lineage Score follows, by`or
 - **S** `GET /api/agents/:agentId/bot-screen` → `BotScreenStatus { state: 'running' | 'off' | 'sandboxed' | 'human' |
 'unavailable'; width?; height?; frameSeq?; reason? }` (3.3.0, decision 135, docs/briefs/3.3.0-bot-screen.md). The agent's
   Hermes Bot Desktop, read-only: Score never sends input and never takes the lease. `human`: someone has taken over the screen;
-  nothing is shown while they work. Asking keeps the screen's connection open for 15 s.
+  nothing is shown while they work. An agent whose engine has no desktop (`ENGINE_CAPABILITIES.screen`) answers `200`
+  `unavailable` with a `reason`. Asking keeps the screen's connection open for 15 s.
 - **S** `GET /api/agents/:agentId/bot-screen/frame` → `image/png` (`Cache-Control: no-store`, `ETag: "<frameSeq>"`,
   `If-None-Match` → 304). 409 `conflict` with `details: { state }` when the screen isn't `running` (off, sandboxed, human,
   unavailable). Frames are never stored by Score.
@@ -1365,15 +1367,18 @@ model: string|null; style; quota; quotaFloorPercent: number; cli: { state; versi
 - **Known and offered (RT.R1b).** `CodingRuntimeSchema` is every coding runtime a stored row may hold (`claude-code`, `codex`,
   `antigravity`, `opencode`): agents, runs, reports and quota answers are read with it. `OfferedCodingRuntimeSchema` (`codex`)
   is what can start. The create body and the `runtimes/:runtime` routes take a known runtime except `opencode` (`400
-  bad_request`: it never had a driver here); of those, one that isn't offered is refused with its sentence, as above. An
+  bad_request`: it never had a driver here); of those, one that isn't offered is refused with its sentence, as above (`422`,
+  nothing starts). The create body narrows to the offered runtimes once the old Add agent form is gone. An
   agent stored as `opencode` reads "OpenCode is turned off in this version of Score." wherever the other turned-off ones do.
 - An agent whose runtime isn't offered has `engine: null`. It stays in lists, rooms, spend and reports, can be edited and
-  removed, and never runs: a waiting chat turn fails once with the sentence.
+  removed, and never runs: a waiting chat turn fails once with the sentence. A turn of an agent that was removed meanwhile fails
+  once with "This agent was removed, so it can’t take new work." (`agent_removed`).
 - **H** `POST /api/coding-agents` `{ id; name; role?; instructions?; runtime; workspace?; permission?; model?; style; quotaFloorPercent?; password?; acknowledgeReads? }` → `201 CodingAgent`. A Codex or Antigravity agent needs `acknowledgeReads: true` (`400 acknowledgement_required`): Codex can read every file the owner's user can (live-checked 2026-10-10), and Antigravity is treated the same. A `permission` listed in the runtime's `unverifiedPermissions` is `422 permission_unverified` (also on PATCH).
-  `id` is a profile-style name (`^[a-z0-9][a-z0-9_-]{0,63}$`), unique among all agents, removed coding agents included (`409 conflict`; making a Hermes
+  `id` is a profile-style name (`^[a-z0-9][a-z0-9_-]{0,63}$`), unique among all agents, removed ones of either kind included (`409 conflict`; making a Hermes
   agent with the id of a coding agent, removed or not, is refused the same way). `workspace` defaults to
   `<workspace base>/<id>` (created; the base is `GET /api/settings/workspaces`, §10) and follows the Workspace folder rules (no
-  home folder, Hermes, Score or SSH data, the journal folder, `~/.codex`, `~/.claude`, `~/.gemini`; `422 workspace_unavailable`). A CLI that is not installed/supported is `422 cli_not_installed`. `permission: 'full'` needs
+  home folder, Hermes, Score or SSH data, the journal folder, `~/.codex`, `~/.claude`, `~/.gemini`; `422 workspace_unavailable`; also when the base exists and
+  belongs to another user). A CLI that is not installed/supported is `422 cli_not_installed`. `permission: 'full'` needs
   `password` (the security password; `409 password_not_set`, `403 wrong_password`, `429`).
 - Role and personality (PLAN 8.8, decision 94): `role` (≤ 2000 characters, one line in the UI) and `instructions` ("Personality and instructions", Markdown, ≤ 8000 characters, `400` beyond)
   are kept in Score and handed to the CLI; nothing is written into the workspace. `instructionsEtag` identifies the stored text (a hash). A `PATCH` that changes `instructions` must send the
@@ -1768,7 +1773,7 @@ through the `hermes` CLI (`config get --json` / `config set` on `terminal.*`), n
   file-based vision run in the backend; browsers, computer use, web search, MCP servers, memory, skills, scheduled jobs,
   messaging, image/voice generation and plugins still run on this machine as the Hermes user. `ssh` without a host and
   backends Score doesn't know are `'unknown'` with no tool lists.
-  `502 hermes_unavailable` when Hermes can't answer.
+  `502 hermes_unavailable` when Hermes can't answer; `404 not_found` for an agent of another engine (the PUT: `409 unsupported`).
 - **H** `PUT /api/agents/:agentId/runs-on` `{ backend: 'local' } | { backend: 'docker'; image?: string; network?: boolean }
 | { backend: 'ssh'; host: string; user: string; port?: number; keyPath?: string }` → `RunsOn`. Settings are written
   before `terminal.backend`, and a failure part-way puts back every value already written, so the agent keeps running

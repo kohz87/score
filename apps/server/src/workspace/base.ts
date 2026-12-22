@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceBase } from '@score/contract'
@@ -58,6 +58,18 @@ export async function makeAgentWorkspace(
   policy: RootPolicy,
 ): Promise<string> {
   const folder = join(base, id)
+  // One that is there already must also belong to the user: it can come from the environment, which nobody checked.
+  const there = await stat(base).then(
+    () => true,
+    () => false,
+  )
+  const owned = there ? await checkRoot(base, policy) : null
+  if (owned && !owned.ok)
+    throw new HttpError(
+      422,
+      'workspace_unavailable',
+      `Score can’t make agents’ folders in ${base}. ${owned.reason}`,
+    )
   const refused = (await checkFutureRoot(base, policy)) ?? (await checkFutureRoot(folder, policy))
   if (refused !== null) throw new HttpError(422, 'workspace_unavailable', refused)
   try {

@@ -216,6 +216,29 @@ test('nothing is made under a forbidden base, not even an empty folder', async (
   expect(made).toBe(join(dir, 'new', 'base', 'lead'))
 })
 
+test('a base that belongs to another user is refused before anything is made in it, from every source', async () => {
+  const shared = folder('shared')
+  const link = join(dir, 'to-shared')
+  symlinkSync(shared, link)
+  const policy = rootPolicyFor(configOf())
+  // Everything on disk belongs to this user, so the check is told it runs as somebody else.
+  const uid = vi.spyOn(process, 'getuid').mockReturnValue(process.getuid!() + 1)
+  try {
+    for (const base of [shared, link]) {
+      await expect(makeAgentWorkspace(base, 'lead', policy)).rejects.toMatchObject({
+        code: 'workspace_unavailable',
+        message: `Score can’t make agents’ folders in ${base}. That folder belongs to another user.`,
+      })
+      expect(readdirSync(shared)).toEqual([])
+    }
+  } finally {
+    uid.mockRestore()
+  }
+  expect(await makeAgentWorkspace(shared, 'lead', policy)).toBe(join(shared, 'lead'))
+  const { add } = await server({ SCORE_WORKSPACES: shared })
+  expect((await add('maker')).json().workspace).toBe(join(shared, 'maker'))
+})
+
 test('the approved policy of a worker is unchanged: the added folders are kept beside the old list', () => {
   const { forbidden, alsoForbidden } = rootPolicyFor(forbiddenConfig())
   expect(alsoForbidden).toEqual(

@@ -15,6 +15,7 @@ import {
   KIND,
   TERMINAL_NOTE,
   UNRESOLVED_NOTE,
+  folderNote,
   oneLine,
   type ActiveRun,
 } from './service-types.ts'
@@ -109,7 +110,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     const checked = await checkRoot(folder, this.deps.policy)
     if (!checked.ok)
       throw new HttpError(422, 'workspace_unavailable', checked.reason, {
-        notice: `The workspace is unavailable: ${checked.reason}`,
+        notice: folderNote(folder, checked.reason),
         cause: 'workspace_unavailable',
       })
     // An owned turn runs only as a supervised unit (7.7b §1): a host that lost its units refuses it before admission.

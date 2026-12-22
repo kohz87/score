@@ -129,6 +129,7 @@ export function registerCodingAgentRoutes(
     const driver = driverFor(body.runtime)
     const taken =
       getCodingAgent(db.sqlite, body.id, true) !== null ||
+      lifecycleOf(db.sqlite, body.id) !== null ||
       (await port.engines.listAgents()).some((agent) => agent.id === body.id)
     if (taken || body.id === 'default')
       throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
@@ -146,9 +147,9 @@ export function registerCodingAgentRoutes(
     const workspace = await workspaceFor(body.id, body.workspace)
     const createdAt = new Date(clock()).toISOString()
     db.tx((sqlite) => {
-      // A Hermes agent may have taken the id while this request waited; its row would be hidden by this one.
-      const taken = lifecycleOf(sqlite, body.id)
-      if (taken && taken.state !== 'removed')
+      // A Hermes agent may have taken the id while this request waited. A removed one's row counts too: it would mark this
+      // agent Removed, and its turns would wait forever.
+      if (lifecycleOf(sqlite, body.id))
         throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
       insertCodingAgent(sqlite, {
         id: body.id,

@@ -127,6 +127,10 @@ export const KIND = 'start_coding_run'
 export const UNRESOLVED_NOTE =
   'Some of its tools may still be running. Score keeps trying to stop them and will let this agent take new messages once they have ended.'
 
+/** Why a turn didn't start for its folder: which one, and what the person can do. */
+export const folderNote = (folder: string, reason: string): string =>
+  `The workspace is unavailable: this agent can’t work in ${folder}. ${reason} Choose another workspace for this chat, or give the agent another folder, then send the message again.`
+
 export const TERMINAL_NOTE = {
   interrupted:
     'Score restarted while this ran. The conversation is kept, so the next message resumes it.',

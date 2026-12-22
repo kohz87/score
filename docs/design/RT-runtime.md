@@ -62,8 +62,8 @@ interface EngineRegistry {
   engineOfRun(runId: string): AgentEngine // stop, decisions, answers: the engine stored on the run
 }
 ```
-1. **`engineOf` is the only place that decides an agent's engine.** In R1b it reads `coding_agents`: `codex` means Codex, any other runtime there means no engine, and an id without a row is Hermes. R2 puts `agent_profiles` in front: a row there that isn't removed decides alone.
-2. `engineOfRun`: `runs.runtime`; without a run row, the agent's engine, as today. A `claude-code` or `antigravity` run goes to the coding runtime, which only stops and settles it.
+1. **`engineOf` is the only place that decides an agent's engine.** In R1b it reads `coding_agents`: `codex` means Codex, any other runtime there means no engine, and an id without a row is Hermes. A removed row stops deciding when a Hermes agent took its id before R1b (3.x allowed that): such an agent keeps working. No new agent can take a used id. R2 puts `agent_profiles` in front: a row there that isn't removed decides alone.
+2. `engineOfRun`: `runs.runtime`; without a run row, the agent's engine, as today. A rewind and a compaction are about the agent's session, over several runs, so they follow the agent. A `claude-code` or `antigravity` run goes to the coding runtime, which only stops and settles it.
 3. An id exists once. Creating an agent refuses an id found in `agent_profiles`, `coding_agents` (removed rows too) or the Hermes list. An imported agent keeps its Hermes id on purpose; the registry lists it once, from its engine.
 4. **One guard stays in front of the Hermes port**, as the Proxy is today. It refuses every call that names an id whose engine isn't Hermes, takes such ids out of lists (reports, outside sessions), and checks the `assignee` and `reviewer` in task bodies. An imported agent has a Hermes profile of the same name, so without this guard a call for the Score agent would change that profile.
 5. The routes, the outbox, the bridge and MCP app, the executor and the background jobs all get the registry and the guarded port. Only the Hermes engine and the guard hold the raw port.
@@ -490,7 +490,7 @@ Today the base is `~/score-workspaces`, fixed in `http/coding-agents.ts:63`; onl
 
 **Decision (R1b, before v2 runs live).** The first one found wins: `SCORE_WORKSPACES`, read in `config.ts` beside `SCORE_VAULT` and set by v2's launcher; the `meta` key `workspaces.base`, set in Settings › Files; `~/score-workspaces`. Fake mode always uses a temporary folder.
 - `GET` and `PUT /api/settings/workspaces` use `{ base, source }`; from the environment it is read-only. The placeholder in `apps/web/src/bold/BoldAddAgent.tsx:339` and the contract text use this value.
-- The base must be absolute, owned by the user, and allowed by the same rules as a workspace.
+- The base must be absolute, owned by the user, and allowed by the same rules as a workspace. One from the environment is checked when an agent's folder is made in it.
 - A new base applies to new agents. Existing agents keep their stored full path; nothing is moved.
 - The forbidden list grows. Today: `~/.score`, `~/.ssh`, this Score's home and the Hermes homes (`workspace/policy.ts:110-120`, `start-server.ts:213`). Added: the journal folder, `~/.codex`, `~/.claude`, `~/.gemini`.
 
@@ -806,7 +806,8 @@ These are planned proofs. Each row moves to `docs/invariants/v2-runtime.md`, wit
 |---|---|
 | E1 | 2.4: known and offered lists, the refusal where commands are built |
 | R1a | Moves only: `readRun`, `runDraft`, `runLifecycle` (3.6) and the approval rules leave `hermes/`; the audit of dead code |
-| R1b | 2.2 without `agent_profiles`: `engineOf`, the registry, the guard, `isCodingRuntime`, the capability table and its screens; coding recovery narrowed; section 10 |
+| R1b | 2.2 without `agent_profiles`: `engineOf`, the registry, the guard, `isCodingRuntime`, the capability table (its screens are R1c); coding recovery narrowed; section 10 |
+| R1c | After U1-7, web only: `ENGINE_CAPABILITIES` drives what is drawn; the web's engine comparisons are replaced |
 | Before the R2 brief | The Codex checks of 5.3 |
 | R2 | The home check (11.1) **first**; 0114–0117; `runtimes/confine/` with its probe, and Codex inside it; keys (5.1, 5.2, the key screen); the `fetch` wrapper; four providers (4); the text-only loop with places, `started` rows and recovery (3); leaving out old turns (8.2); `redactKeys`; costs, reports and the price job (6); profiles; delete and prune (8.3) |
 | R3 | 0118; a migration from 0119 on for container ids and local sandbox processes (3.5, 7.3); gate and card (7); Docker and local sandbox; the pinned client and `web_fetch`; MCP over http; hand-offs; leading; changing between Codex and Score (2.3) |

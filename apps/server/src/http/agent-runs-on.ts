@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { EnginePort } from '../engines/registry.ts'
+import { HttpError } from '../errors.ts'
 import { requestIdempotency } from './idempotency.ts'
 
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
@@ -22,7 +23,13 @@ export function registerRunsOnRoutes(
     { preHandler: humanGuard(app.pairing) },
     async (request) => {
       const { agentId } = AgentParams.parse(request.params)
-      return RunsOnSchema.parse(await port.readRunsOn(agentId))
+      const read = await port.readRunsOn(agentId).catch((error: unknown) => {
+        // Only Hermes has this setting: this read knows no other agent, as before the engine guard (RT.R1b).
+        if (error instanceof HttpError && error.code === 'unsupported')
+          throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
+        throw error
+      })
+      return RunsOnSchema.parse(read)
     },
   )
   app.put(

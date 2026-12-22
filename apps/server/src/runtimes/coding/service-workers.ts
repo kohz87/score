@@ -133,7 +133,10 @@ export class CodingRuntimeWorkers extends CodingRuntimeViews {
     }
     const checked = await checkRoot(agent.workspace, this.deps.policy)
     if (!checked.ok)
-      return none('reach_unverifiable', `The workspace is unavailable: ${checked.reason}`)
+      return none(
+        'reach_unverifiable',
+        `The workspace is unavailable: this agent can’t work in ${agent.workspace}. ${checked.reason}`,
+      )
     const cli = await this.deps.locator.detect(driver)
     const native = this.deps.locator.nativeCommand(driver)
     if (!native.ok || cli.version === null)

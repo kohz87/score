@@ -77,6 +77,12 @@ test('no id is served by two engines: each is listed at most once, by the engine
       }
       hermes.calls.length = coding.calls.length = 0
       for (const [at, id] of IDS.entries()) {
+        if (rows[at]?.removed) {
+          // A removed agent takes no new work from anyone (RT.R1b review).
+          expect(() => port.engines.engineFor(id)).toThrow('This agent was removed')
+          expect([...hermes.calls, ...coding.calls]).toEqual([])
+          continue
+        }
         await port.engines.engineFor(id).startRun({ agentId: id, input: 'x', turnId: id })
         const [asked, other] = rows[at] ? [coding, hermes] : [hermes, coding]
         expect(asked.calls.splice(0).map((call) => call.method)).toEqual(['startRun'])
