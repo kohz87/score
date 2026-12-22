@@ -18,7 +18,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
-import type { ProviderKeys } from '../auth/provider-keys.ts'
+import { isKey, type ProviderKeys } from '../auth/provider-keys.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { keyReaders, type KeyReaderFacts } from '../domain/key-readers.ts'
@@ -48,8 +48,6 @@ import { sessionKey } from './session.ts'
 
 const ROOT = '/api/model-providers'
 const Params = z.object({ id: z.string().min(1).max(64) })
-/** What the key store takes. Anything else is refused here, not trimmed in silence. */
-const KEY = /^[\x21-\x7e]{16,512}$/
 const MOST_MODELS = 2000
 /** Hermes may be asked for every profile; the person waits for the answer. */
 const READERS_MS = 10_000
@@ -288,11 +286,18 @@ export function registerModelProviderRoutes(
     // The origin of this moment: a change while the agents are listed makes the write below fail.
     const row = rowOf(db.sqlite, id)
     assertNotFromEnvironment(id)
-    if (!KEY.test(key))
+    // What the key store wouldn't take is refused here, not trimmed in silence.
+    const address = key.includes('://')
+    if (!address && !isKey(key))
       throw badRequest(400, 'A key has 16 to 512 letters, digits and signs, without spaces.')
     const shown = listProviderRows(db.sqlite).flatMap((one) => [one.id, one.label, one.baseUrl])
     if (shown.some((text) => text.includes(key)))
       throw badRequest(422, 'This is part of a provider’s name or address, so it can’t be a key.')
+    if (address)
+      throw badRequest(
+        400,
+        'This is a web address, not a key. The address goes into its own field.',
+      )
     const readers = await readersNow(request)
     const accepted = new Set(acceptReaders)
     const current = new Set(readers.map((reader) => reader.agentId))

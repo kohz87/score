@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
@@ -47,15 +48,18 @@ beforeEach(async () => {
     db,
     scheduler,
   })
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake' }),
-    logger: false,
-    db,
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake' }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock,
+      security: new SecurityPassword(dir, clock),
+    }),
     ingest,
-    port,
-    clock,
-    security: new SecurityPassword(dir, clock),
-  })
+  )
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

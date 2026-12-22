@@ -294,7 +294,8 @@ test('two executors on one database never run two lead attempts at once (wake-up
   })
   const id = await h.create()
   h.orch.kick()
-  second.kick()
+  // Not started, so its own kick does nothing yet.
+  void second.pump()
   await h.settle(1000)
   expect(attemptOf(h, id, 'lead')).toHaveLength(1)
   expect(hold.state.calls).toBe(1)

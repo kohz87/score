@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { z } from 'zod'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { readRoom, storeMessage } from '../../src/domain/rooms.ts'
@@ -60,14 +61,17 @@ export function setupRoomsTest(state: RoomsTestState) {
       db: state.db,
       scheduler: state.scheduler,
     })
-    state.app = buildApp({
-      config: loadConfig({ SCORE_MODE: 'fake' }),
-      logger: false,
-      db: state.db,
-      ingest: state.ingest,
-      port: state.port,
-      clock,
-    })
+    state.app = awaitTurns(
+      buildApp({
+        config: loadConfig({ SCORE_MODE: 'fake' }),
+        logger: false,
+        db: state.db,
+        ingest: state.ingest,
+        port: state.port,
+        clock,
+      }),
+      state.ingest,
+    )
     const paired = await state.app.inject({
       method: 'POST',
       url: '/api/session/pair',

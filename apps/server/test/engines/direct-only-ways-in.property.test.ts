@@ -7,6 +7,7 @@ import fc from 'fast-check'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { reconcileAgents } from '../../src/domain/agents.ts'
 import { setRecipeSchedule } from '../../src/domain/recipe-schedules.ts'
@@ -40,15 +41,18 @@ beforeEach(async () => {
   h = await wfHarness()
   stub = await scoreStub(h, SCORE)
   port = enginePort({ port: h.port, db: h.db, score: stub.score })
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: `${h.dir}/home` }),
-    logger: false,
-    db: h.db,
-    ingest: h.ingest,
-    port,
-    clock: () => h.scheduler.now(),
-    orchestrator: h.orch,
-  })
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: `${h.dir}/home` }),
+      logger: false,
+      db: h.db,
+      ingest: h.ingest,
+      port,
+      clock: () => h.scheduler.now(),
+      orchestrator: h.orch,
+    }),
+    h.ingest,
+  )
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ensureTeamRoom } from '../../src/domain/team-room.ts'
@@ -55,14 +56,17 @@ async function startWebhooks(state: WebhooksTestState, extraEnv: Record<string, 
   ingest = createIngest(db, { clock })
   port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'On it.', tools: [] }))
   await port.start(ingest)
-  state.app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home, ...extraEnv }),
-    logger: false,
-    db,
+  state.app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home, ...extraEnv }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock,
+    }),
     ingest,
-    port,
-    clock,
-  })
+  )
   db.tx((sqlite) => ensureTeamRoom(sqlite, ['lead', 'builder'], new Date(state.now).toISOString()))
   db.sqlite.prepare("UPDATE rooms SET lead_agent_id = 'lead' WHERE role = 'team'").run()
 }

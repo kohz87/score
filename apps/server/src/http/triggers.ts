@@ -44,7 +44,7 @@ export function registerTriggerRoutes(
     /** Where people and apps reach Score; null when only this machine can (local mode: the app needs a tunnel). */
     origin: string | null
     /** Starts the lead's turn the call queued. */
-    redispatch: () => Promise<void>
+    redispatch: () => void
     clock?: () => number
   },
 ): void {
@@ -117,7 +117,7 @@ export function registerTriggerRoutes(
       })
       // 3.28.0: a call into a team room whose job is running waits as Next up (202) and starts when that job ends.
       // An older waiting call may have started in the same transaction, so a new call always dispatches (review).
-      if (!answer?.repeated) await redispatch()
+      if (!answer?.repeated) redispatch()
       if (answer?.status === 202)
         return reply.code(202).send({ ok: true, queued: true, queueId: answer.queueId })
       return reply.code(200).send({ ok: true, jobId: answer?.jobId })
@@ -165,7 +165,7 @@ export function registerTriggerRoutes(
         return jobEvent(sqlite, jobId)
       },
     })
-    await redispatch()
+    redispatch()
     return { ok: true }
   })
   app.get('/api/triggers/:triggerId/secret', guard, async (request, reply) => {

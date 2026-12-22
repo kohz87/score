@@ -18,6 +18,7 @@ export const lifecycleMethods = {
   /** Crash recovery, then event-driven operation plus a periodic sweep. */
   async start(this: OrchestratorRuntime): Promise<void> {
     await this.recover()
+    this.recovered = true
     if (this.options.fence.view().fenced) this.announceFence()
     const maintain = () => {
       try {
@@ -64,8 +65,9 @@ export const lifecycleMethods = {
     this.options.onError?.(error)
   },
 
+  /** Runs what may run now. Before recovery is over it does nothing: `start` kicks once it is. */
   kick(this: OrchestratorRuntime): void {
-    if (this.closed) return
+    if (this.closed || !this.recovered) return
     void this.pump().catch((error: unknown) => this.err(error))
   },
 

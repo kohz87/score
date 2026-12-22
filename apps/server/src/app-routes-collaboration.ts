@@ -39,7 +39,7 @@ export interface CollaborationRouteDeps {
 }
 
 export interface CollaborationRoutes {
-  dispatch: () => Promise<void>
+  dispatch: () => void
   holds: TaskHolds
   control: BriefControl
   ownerPaused: (owner: HoldOwner) => boolean
@@ -63,7 +63,7 @@ export function registerCollaborationRoutes({
   setRoomCompatibility(
     () => bridge?.getCompatibility().disabled ?? port.status().compatibility.disabled,
   )
-  const dispatch = registerRoomRoutes(
+  const routing = registerRoomRoutes(
     app,
     port,
     db,
@@ -73,6 +73,8 @@ export function registerCollaborationRoutes({
     workspaces,
     knowledge,
   )
+  const dispatch = () => routing.kick()
+  app.decorate('turnsIdle', () => routing.idle())
   // 3.28.0 (decision 164): Stop job and the queue of trigger calls waiting for a chat's one job.
   registerOneJobRoutes(app, {
     db,

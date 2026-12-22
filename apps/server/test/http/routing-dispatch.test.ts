@@ -285,9 +285,10 @@ test('FT #4: reset-history retires an active reply with a run: a late @mention i
 
 test('an uncertain admission holds later turns and retries the same frozen input', async () => {
   const run = vi.spyOn(port, 'startRun').mockRejectedValueOnce(new Error('admission unavailable'))
-  expect((await send({ text: 'first' }, 'uncertain')).statusCode).toBe(500)
+  // The message is stored, and that is the answer (NT-5b): the turn waits and is tried again.
+  expect((await send({ text: 'first' }, 'uncertain')).statusCode).toBe(200)
   run.mockRejectedValueOnce(new Error('still unavailable'))
-  expect((await send({ text: 'second' })).statusCode).toBe(500)
+  expect((await send({ text: 'second' })).statusCode).toBe(200)
   expect(run.mock.calls.map(([req]) => req.input)).toEqual(['first', 'first'])
   await app.close()
   const restarted = new RoutingDispatcher(db, ingest, port, () => undefined)

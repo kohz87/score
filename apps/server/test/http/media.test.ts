@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
@@ -28,14 +29,17 @@ beforeEach(async () => {
   port = new FakePort(1, { db, scheduler }, false)
   await port.start(ingest)
   scheduler.clearTimeout(0)
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }),
-    logger: false,
-    db,
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock: () => scheduler.now(),
+    }),
     ingest,
-    port,
-    clock: () => scheduler.now(),
-  })
+  )
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',
@@ -225,13 +229,16 @@ test('a message with attachments references and pins the media; unknown ids are 
 })
 
 test('the configured quota evicts the oldest unreferenced upload through the route', async () => {
-  const small = buildApp({
-    config: { ...loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }), mediaQuotaMb: 1 },
-    logger: false,
-    db,
+  const small = awaitTurns(
+    buildApp({
+      config: { ...loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }), mediaQuotaMb: 1 },
+      logger: false,
+      db,
+      ingest,
+      port,
+    }),
     ingest,
-    port,
-  })
+  )
   const paired = await small.inject({
     method: 'POST',
     url: '/api/session/pair',

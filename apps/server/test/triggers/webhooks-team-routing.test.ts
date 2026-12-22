@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import {
   db,
@@ -213,14 +214,17 @@ test('3.28.0 review: a call left waiting when its job ended while Score was down
   // Score stops; the job ends meanwhile (no event reaches a running server).
   await app.close()
   db.sqlite.prepare("UPDATE jobs SET state = 'closed' WHERE id = ?").run(jobs()[0]!.id)
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home }),
-    logger: false,
-    db,
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock: () => now,
+    }),
     ingest,
-    port,
-    clock: () => now,
-  })
+  )
   await app.ready()
   await ingest.flushListeners()
   await ingest.drain()

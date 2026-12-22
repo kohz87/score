@@ -31,7 +31,7 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
         return []
       },
     })
-    await routing.dispatch()
+    routing.kick()
     return reply.code(202).send({ messageId: replyId })
   })
 

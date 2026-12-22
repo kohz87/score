@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Workbench } from '@score/contract'
 import { z } from 'zod'
 import { readFrame } from '../watch-frames.ts'
-import { jobResults, jobScope, marks } from './results.ts'
+import { resultTurns } from './result-reads.ts'
+import { jobResults, jobScope } from './results.ts'
 import { jobComments } from './review-comments.ts'
 import { replayWorkbench, type CommentEvent, type EditEvent } from './workbench-replay.ts'
 
@@ -21,17 +22,17 @@ export function jobWorkbench(sqlite: DatabaseSync, jobId: string): Omit<Workbenc
   // jobResults also answers 404 for an unknown job.
   const results = jobResults(sqlite, jobId)
   // 3.14: an orchestration or recipe job also shows its run's edits (jobScope).
-  const scope = jobScope(sqlite, jobId)
+  const { runs, more } = resultTurns(sqlite, jobScope(sqlite, jobId))
   // In recording order (rowid breaks ties between agents, whose seq counters are separate), and bounded: a job with
-  // more edits than this shows the first ones and says the rest isn't exact.
+  // more edits than this shows the first ones and says the rest isn't exact; so does one with more turns than are read.
   const rows = sqlite
     .prepare(
       `SELECT agent_id, seq, at, payload FROM watch_frames
          WHERE surface = 'editor'
-           AND run_id IN (SELECT run_id FROM message_runs WHERE job_id IN (${marks(scope)}) AND run_id IS NOT NULL)
+           AND run_id IN (SELECT value FROM json_each(?))
          ORDER BY at, rowid LIMIT ?`,
     )
-    .all(...scope, MAX_FRAMES + 1) as {
+    .all(runs, MAX_FRAMES + 1) as {
     agent_id: string
     seq: number
     at: string
@@ -70,7 +71,8 @@ export function jobWorkbench(sqlite: DatabaseSync, jobId: string): Omit<Workbenc
     action: row.action,
   }))
   const replay = replayWorkbench(edits, comments)
-  const files = capped ? replay.files.map((file) => ({ ...file, exact: false })) : replay.files
+  const files =
+    capped || more ? replay.files.map((file) => ({ ...file, exact: false })) : replay.files
   const { looseComments } = replay
   const screens: Workbench['screens'] = []
   for (const screen of results.screens) {

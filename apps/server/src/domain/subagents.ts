@@ -13,13 +13,16 @@ const JobLimitsSchema = z.object({
   subagents_enabled: z.int(),
   subagents_max_concurrent: z.int().nullable(),
   subagents_max_total: z.int(),
+  /** 1: a person set the total. The default is no limit anyone chose (decision 197). */
+  subagents_total_chosen: z.int(),
   subagents_used: z.int(),
 })
 
 const jobLimits = (sqlite: DatabaseSync, jobId: string) => {
   const row = sqlite
     .prepare(
-      `SELECT id, room_id, subagents_enabled, subagents_max_concurrent, subagents_max_total, subagents_used
+      `SELECT id, room_id, subagents_enabled, subagents_max_concurrent, subagents_max_total, subagents_total_chosen,
+              subagents_used
        FROM jobs WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(jobId)
@@ -50,12 +53,14 @@ export function changeJobSubagents(
   if (!row) throw new HttpError(404, 'not_found', 'Couldn’t find that job.')
   sqlite
     .prepare(
-      `UPDATE jobs SET subagents_enabled = ?, subagents_max_concurrent = ?, subagents_max_total = ? WHERE id = ?`,
+      `UPDATE jobs SET subagents_enabled = ?, subagents_max_concurrent = ?, subagents_max_total = ?,
+         subagents_total_chosen = ? WHERE id = ?`,
     )
     .run(
       change.enabled === undefined ? row.subagents_enabled : change.enabled ? 1 : 0,
       change.maxConcurrent === undefined ? row.subagents_max_concurrent : change.maxConcurrent,
       change.maxTotal ?? row.subagents_max_total,
+      change.maxTotal === undefined ? row.subagents_total_chosen : 1,
       jobId,
     )
   return subagentsEvent(sqlite, jobId)
@@ -82,6 +87,10 @@ export function subagentTotalReached(sqlite: DatabaseSync, jobId: string): boole
     row !== null && row.subagents_enabled === 1 && row.subagents_used >= row.subagents_max_total
   )
 }
+
+/** Whether a talk pauses here: at the default total no more subagents start, but the agents talk on (decision 197). */
+export const chosenSubagentTotalReached = (sqlite: DatabaseSync, jobId: string): boolean =>
+  jobLimits(sqlite, jobId)?.subagents_total_chosen === 1 && subagentTotalReached(sqlite, jobId)
 
 export function addSubagentUse(sqlite: DatabaseSync, jobId: string): DomainEventDraft[] {
   sqlite.prepare('UPDATE jobs SET subagents_used = subagents_used + 1 WHERE id = ?').run(jobId)

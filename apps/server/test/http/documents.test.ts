@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
@@ -37,14 +38,17 @@ beforeEach(async () => {
   root = join(other, 'project')
   mkdirSync(root, { recursive: true })
   await port.setWorkspaceCwd('builder', root)
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }),
-    logger: false,
-    db,
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock,
+    }),
     ingest,
-    port,
-    clock,
-  })
+  )
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

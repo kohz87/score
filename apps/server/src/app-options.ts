@@ -28,6 +28,8 @@ declare module 'fastify' {
     // Present when the app has a database. Resolves to the number of held tasks that still need another attempt.
     recoverTaskHolds?: () => Promise<number>
     recoverPlanStarts?: () => Promise<number>
+    // Test aid, present when the app has a database: resolves once no queued turn is being started.
+    turnsIdle?: () => Promise<void>
     // Present only when the web terminal is on (SCORE_TERMINAL=1) and its native module loaded.
     terminals?: TerminalManager
   }

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { applyLifecycle } from '../../src/domain/agent-lifecycle.ts'
@@ -45,14 +46,17 @@ beforeEach(async () => {
   await port.start(ingest)
   // The script's first timer is the only one armed; dropping it keeps the demo scenario out of these tests.
   scheduler.clearTimeout(0)
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake' }),
-    logger: false,
-    db,
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake' }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock,
+    }),
     ingest,
-    port,
-    clock,
-  })
+  )
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

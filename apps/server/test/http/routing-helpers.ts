@@ -11,6 +11,7 @@ import { messageFromRow } from '../../src/domain/rooms.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
 
 export type RoutingTestState = {
@@ -25,7 +26,8 @@ export type RoutingTestState = {
   replies: Record<string, string>
 }
 
-export async function startRoutingTest(): Promise<RoutingTestState> {
+/** `awaited: false`: the app as it is, where nobody waits for a turn to start. */
+export async function startRoutingTest({ awaited = true } = {}): Promise<RoutingTestState> {
   const dir = mkdtempSync(join(tmpdir(), 'score-routing-'))
   const db = openDatabase(join(dir, 'score.db'))
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
@@ -46,6 +48,7 @@ export async function startRoutingTest(): Promise<RoutingTestState> {
     port,
     clock,
   })
+  if (awaited) awaitTurns(app, ingest)
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

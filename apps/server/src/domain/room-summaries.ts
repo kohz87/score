@@ -262,6 +262,13 @@ export function shouldAutoSummarise(sqlite: DatabaseSync, roomId: string, jobId?
   const setting = autoSummaryOf(row.auto_summary)
   if (!setting.enabled) return false
   const job = jobFor(sqlite, roomId, jobId)
+  // A job the person ended or deleted gets no turn nobody asked for.
+  if (
+    !sqlite
+      .prepare("SELECT 1 FROM jobs WHERE id = ? AND state != 'closed' AND deleted_at IS NULL")
+      .get(job)
+  )
+    return false
   if (whyHeld(sqlite, roomId, row.lead_agent_id) || summaryRunOpen(sqlite, roomId, job))
     return false
   // A failed attempt is not repeated until the person writes again, so a broken lead does not loop.

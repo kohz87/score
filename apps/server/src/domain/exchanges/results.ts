@@ -3,12 +3,13 @@ import { ExchangeActionSchema, type JobResults, type ResultCard } from '@score/c
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
-import { messageFromRow } from '../rooms.ts'
+import { resultMessages, resultTurns } from './result-reads.ts'
 import { jobRow } from './store.ts'
 
 // A job's results (PLAN 11.2b, docs/briefs/11.0-bold.md §10), derived on read from what Score already records for the
 // job's turns: the files agents changed (`file` parts), the outcomes of its reviews (applied approve / send_back
-// actions), the watch frames of its runs and the documents agents attached. Nothing is stored twice.
+// actions), the watch frames of its runs and the documents agents attached. Nothing is stored twice. Of a very long job only
+// the newest part is read (`result-reads.ts`).
 
 const FrameRowSchema = z.object({
   agent_id: z.string(),
@@ -18,6 +19,9 @@ const FrameRowSchema = z.object({
   surface: z.enum(['terminal', 'editor', 'browser']),
   caption: z.string(),
 })
+
+/** Browser frames tried for the preview: only one that doesn't read cleanly makes the next one count. */
+const PAGES_TRIED = 20
 
 type ChangeState = Extract<ResultCard, { kind: 'change' }>['state']
 
@@ -83,12 +87,8 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
   const room = sqlite.prepare('SELECT name FROM rooms WHERE id = ?').get(job.room_id) as {
     name: string
   }
-  const messages = sqlite
-    .prepare(
-      `SELECT * FROM messages WHERE job_id IN (${marks(scope)}) AND deleted_at IS NULL AND author_kind = 'agent' ORDER BY created_at, id`,
-    )
-    .all(...scope)
-    .map(messageFromRow)
+  const messages = resultMessages(sqlite, scope)
+  const { turns, runs } = resultTurns(sqlite, scope)
   const items: ResultCard[] = []
 
   // The change: files per path (who touched them), and what the reviews said about it.
@@ -112,10 +112,10 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
     const edits = sqlite
       .prepare(
         `SELECT agent_id, at, payload FROM watch_frames WHERE surface = 'editor'
-           AND run_id IN (SELECT run_id FROM message_runs WHERE job_id IN (${marks(scope)}) AND run_id IS NOT NULL)
+           AND run_id IN (SELECT value FROM json_each(?))
          ORDER BY at, rowid LIMIT 2000`,
       )
-      .all(...scope) as { agent_id: string; at: string; payload: string }[]
+      .all(runs) as { agent_id: string; at: string; payload: string }[]
     for (const edit of edits) {
       let payload: { path?: unknown; diff?: unknown }
       try {
@@ -148,10 +148,10 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
         .prepare(
           `SELECT a.args, mr.agent_id, mr.exchange_id, a.created_at
            FROM exchange_actions a JOIN message_runs mr ON mr.turn_id = a.turn_id
-           WHERE mr.job_id IN (${marks(scope)}) AND a.state = 'applied' AND a.action IN ('approve', 'send_back')
+           WHERE mr.turn_id IN (SELECT value FROM json_each(?)) AND a.state = 'applied' AND a.action IN ('approve', 'send_back')
            ORDER BY a.created_at, a.turn_id`,
         )
-        .all(...scope),
+        .all(turns),
     )
   const review = sqlite
     .prepare(
@@ -190,14 +190,15 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
   }
 
   // Frames of the job's runs: the newest browser frame is the preview; each agent's newest frame is its screen.
-  const frames = z.array(FrameRowSchema).parse(
+  const ofRuns = 'f.run_id IN (SELECT value FROM json_each(?))'
+  const screenFrames = z.array(FrameRowSchema).parse(
     sqlite
       .prepare(
-        `SELECT f.agent_id, f.seq, f.at, f.run_id, f.surface, f.caption FROM watch_frames f
-           WHERE f.run_id IN (SELECT run_id FROM message_runs WHERE job_id IN (${marks(scope)}) AND run_id IS NOT NULL)
-           ORDER BY f.at DESC, f.seq DESC`,
+        `SELECT agent_id, seq, at, run_id, surface, caption FROM (
+           SELECT f.agent_id, f.seq, f.at, f.run_id, f.surface, f.caption, row_number() OVER (PARTITION BY f.agent_id ORDER BY f.at DESC, f.seq DESC) AS nth
+           FROM watch_frames f WHERE ${ofRuns}) WHERE nth = 1`,
       )
-      .all(...scope),
+      .all(runs),
   )
   const running = new Set(
     (
@@ -208,7 +209,7 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
         .all(...scope) as { run_id: string }[]
     ).map((row) => row.run_id),
   )
-  // The newest browser frame whose page reads cleanly; payloads are loaded one at a time, newest first.
+  // The newest browser frame whose page reads cleanly; newest first, and only so many are tried.
   const PageSchema = z
     .object({
       url: z.string(),
@@ -216,13 +217,22 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
       imageUrl: z.string().nullable().optional(),
     })
     .loose()
-  for (const frame of frames.filter((item) => item.surface === 'browser')) {
-    const row = sqlite
-      .prepare('SELECT payload FROM watch_frames WHERE agent_id = ? AND seq = ?')
-      .get(frame.agent_id, frame.seq) as { payload: string } | undefined
+  const pages = sqlite
+    .prepare(
+      `SELECT f.agent_id, f.seq, f.at, f.run_id, f.payload FROM watch_frames f
+       WHERE f.surface = 'browser' AND ${ofRuns} ORDER BY f.at DESC, f.seq DESC LIMIT ?`,
+    )
+    .iterate(runs, PAGES_TRIED) as Iterable<{
+    agent_id: string
+    seq: number
+    at: string
+    run_id: string | null
+    payload: string
+  }>
+  for (const frame of pages) {
     let page: z.infer<typeof PageSchema>
     try {
-      page = PageSchema.parse(JSON.parse(row?.payload ?? 'null'))
+      page = PageSchema.parse(JSON.parse(frame.payload))
     } catch {
       continue
     }
@@ -263,19 +273,16 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
         })
     }
 
-  const screens = new Map<string, JobResults['screens'][number]>()
-  for (const frame of frames)
-    if (!screens.has(frame.agent_id))
-      screens.set(frame.agent_id, {
-        agentId: frame.agent_id,
-        seq: frame.seq,
-        surface: frame.surface,
-        caption: redact(frame.caption),
-        live: frame.run_id !== null && running.has(frame.run_id),
-        at: frame.at,
-      })
+  const screens = screenFrames.map((frame) => ({
+    agentId: frame.agent_id,
+    seq: frame.seq,
+    surface: frame.surface,
+    caption: redact(frame.caption),
+    live: frame.run_id !== null && running.has(frame.run_id),
+    at: frame.at,
+  }))
   return {
     items: items.sort((a, b) => b.at.localeCompare(a.at)),
-    screens: [...screens.values()].sort((a, b) => a.agentId.localeCompare(b.agentId)),
+    screens: screens.sort((a, b) => a.agentId.localeCompare(b.agentId)),
   }
 }

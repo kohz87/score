@@ -33,7 +33,7 @@ export interface WorkRouteDeps {
   orchestrator: Orchestrator | undefined
   holds: TaskHolds
   control: BriefControl
-  dispatch: () => Promise<void>
+  dispatch: () => void
   getSecurityPassword: () => SecurityPassword | undefined
 }
 

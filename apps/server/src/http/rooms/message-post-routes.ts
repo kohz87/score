@@ -212,7 +212,7 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
         return drafts
       },
     })
-    await routing.dispatch()
+    routing.kick()
     return { message, routedTo: route.routedTo, command, ...(notices.length ? { notices } : {}) }
   })
 }

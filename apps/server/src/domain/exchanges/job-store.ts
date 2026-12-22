@@ -57,13 +57,14 @@ export function createJob(
   if (room.routing !== 'exchanges' && room.role !== 'direct')
     throw new HttpError(409, 'conflict', 'Only rooms that route with exchanges hold several jobs.')
   if (!rule.allowBusy) assertNoActiveJob(sqlite, roomId)
+  const total = options.subagents?.maxTotal ?? SUBAGENT_LIMITS.defaultTotal
   const id = `job_${randomBytes(12).toString('hex')}`
   sqlite
     .prepare(
       `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_turns_max, turns_max, spend_cap_usd,
                          recipe_kind, recipe_ref, subagents_enabled, subagents_max_concurrent, subagents_max_total,
-                         created_at, updated_at)
-       VALUES (?, ?, ?, 'job', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                         subagents_total_chosen, created_at, updated_at)
+       VALUES (?, ?, ?, 'job', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -76,7 +77,9 @@ export function createJob(
       options.recipe?.ref ?? null,
       options.subagents?.enabled === false ? 0 : 1,
       options.subagents?.maxConcurrent ?? null,
-      options.subagents?.maxTotal ?? SUBAGENT_LIMITS.defaultTotal,
+      total,
+      // The form always sends its total: the default there is nobody's choice either.
+      total === SUBAGENT_LIMITS.defaultTotal ? 0 : 1,
       now,
       now,
     )

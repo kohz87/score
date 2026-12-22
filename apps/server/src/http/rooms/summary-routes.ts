@@ -40,7 +40,7 @@ export function registerSummaryRoutes(app: FastifyInstance, deps: RoomRouteDeps)
         return []
       },
     })
-    await routing.dispatch()
+    routing.kick()
     return reply.code(202).send({ messageId })
   })
 

@@ -1,4 +1,4 @@
-import { subagentTotalReached } from '../subagents.ts'
+import { chosenSubagentTotalReached } from '../subagents.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { EXCHANGE_LIMITS, type ExchangePauseReason } from '@score/contract'
 import { z } from 'zod'
@@ -51,32 +51,25 @@ export function limitFor(sqlite: DatabaseSync, exchangeId: string): ExchangePaus
 
 /**
  * The job-wide limit a further agent-started turn would cross: the turn limit or the
- * spend cap a person set, or its subagent total. Without a limit nothing is counted.
+ * spend cap a person set, or the subagent total a person set. Without a limit nothing is counted.
  */
 export function jobLimitFor(sqlite: DatabaseSync, jobId: string): ExchangePauseReason | null {
   const job = jobRow(sqlite, jobId)
   if (!job) return null
   if (job.turns_max !== null && turnsCounted(sqlite, job, job.turns_max) >= job.turns_max)
     return 'job_limit'
-  if (subagentTotalReached(sqlite, job.id)) return 'subagent_total'
+  if (chosenSubagentTotalReached(sqlite, job.id)) return 'subagent_total'
+  // The database keeps the total and when a cost was missing (0121), so a cap costs a long job no more than a short one.
   const cap = sqlite
-    .prepare('SELECT spend_cap_usd, cost_unknown_accepted_at FROM jobs WHERE id = ?')
-    .get(job.id) as { spend_cap_usd: number | null; cost_unknown_accepted_at: string | null }
+    .prepare(
+      `SELECT spend_cap_usd, spent_nanos, EXISTS (
+         SELECT 1 FROM message_runs WHERE job_id = j.id AND cost_unknown_at > COALESCE(j.cost_unknown_accepted_at, '')
+       ) AS unknown FROM jobs j WHERE id = ?`,
+    )
+    .get(job.id) as { spend_cap_usd: number | null; spent_nanos: number; unknown: number }
   if (cap.spend_cap_usd === null) return null
-  const runs = `FROM message_runs mr JOIN runs r ON r.id = mr.run_id WHERE mr.job_id = ?`
-  const unknown = count(
-    sqlite,
-    `SELECT count(*) AS n ${runs} AND r.status != 'running' AND (r.cost_usd IS NULL OR r.cost_kind = 'unknown')
-       AND COALESCE(r.ended_at, r.started_at) > ?`,
-    job.id,
-    cap.cost_unknown_accepted_at ?? '',
-  )
-  if (unknown > 0) return 'cost_unknown'
-  const settled = (
-    sqlite.prepare(`SELECT COALESCE(SUM(r.cost_usd), 0) AS usd ${runs}`).get(job.id) as {
-      usd: number
-    }
-  ).usd
+  if (cap.unknown) return 'cost_unknown'
+  const settled = cap.spent_nanos / 1e9
   // Queued turns will run too: reserve for them as for the running ones, so parallel hand-offs can't all pass the cap.
   const running = count(
     sqlite,
@@ -157,13 +150,12 @@ export function release(
   sqlite: DatabaseSync,
   exchangeId: string,
   now: string,
-  change: { agentId?: string; append?: string; exchangeId?: string | null; check?: boolean } = {},
+  change: { agentId?: string; append?: string; check?: boolean } = {},
 ): DomainEventDraft[] {
   const exchange = exchangeRow(sqlite, exchangeId)
   const held = heldTurn(sqlite, exchangeId)
   if (!exchange || !held) throw new Error(`exchange ${exchangeId} holds no turn to release`)
   const agentId = change.agentId ?? held.agentId
-  const turnExchange = change.exchangeId === undefined ? held.exchangeId : change.exchangeId
   const { resume, ...again } = held
   if (!agentAdmits(sqlite, agentId))
     return hold(
@@ -177,8 +169,8 @@ export function release(
     )
   if (change.check) {
     // Checked as if the exchange were going again, against the exchange the turn belongs to (or the job).
-    const limit = turnExchange
-      ? limitFor(sqlite, turnExchange)
+    const limit = held.exchangeId
+      ? limitFor(sqlite, held.exchangeId)
       : jobLimitFor(sqlite, exchange.job_id)
     if (limit) return hold(sqlite, exchangeId, limit, { ...again, agentId }, now, null, true)
   }
@@ -199,7 +191,7 @@ export function release(
       input: change.append ? `${held.input}\n\n${change.append}` : held.input,
       agents: held.agents,
       ...(held.fromAgentId ? { fromAgentId: held.fromAgentId } : {}),
-      exchangeId: turnExchange,
+      exchangeId: held.exchangeId,
       // A released turn is a new turn for that message, whatever was held or tried before.
       retryNonce: `release:${now}:${exchangeId}`,
     },

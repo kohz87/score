@@ -28,7 +28,7 @@ export function registerTeamPauseRoutes(
     ingest: Ingest
     control: BriefControl
     holds: TaskHolds
-    dispatch?: () => Promise<void>
+    dispatch?: () => void
     clock?: () => number
     orchestrator?: Pick<Orchestrator, 'recordHold'> &
       Partial<Pick<Orchestrator, 'admissionChanged'>>
@@ -127,7 +127,7 @@ export function registerTeamPauseRoutes(
     })
     // v8.1 item 2: a lifted hold can make waiting work admissible.
     await orchestrator?.admissionChanged?.()
-    await dispatch?.()
+    dispatch?.()
     const failed: string[] = []
     for (const id of briefs) {
       try {

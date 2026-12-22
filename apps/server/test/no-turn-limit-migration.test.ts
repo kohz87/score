@@ -7,11 +7,12 @@ import { decideExchange } from '../src/domain/exchanges/decisions.ts'
 import { jobFromRow, jobRow, listExchanges } from '../src/domain/exchanges/store.ts'
 import { dir, migrationDir, open } from './db-helpers.ts'
 
-// Decision 197, migration 0121: only a limit a person chose stays; the old defaults 8 and 40 become no limit.
+// Decision 197, migration 0121: only a limit a person surely chose stays. The old defaults 8 and 40 become no limit, and so does a
+// job's limit above 40: more turns, a step in and the lead's extension raised that column (review of RT.R2, finding 4).
 
 const AT = '2026-12-22T00:00:00.000Z'
 
-test('a job keeps the limits a person chose; 8 and 40 become no limit, and so do the exchanges under them', () => {
+test('a job keeps the limits a person chose; 8 and 40 become no limit, a raised 40 too, and so do the exchanges under them', () => {
   const old = join(dir, 'up-to-0120')
   mkdirSync(old)
   for (const name of readdirSync(migrationDir))
@@ -34,20 +35,26 @@ test('a job keeps the limits a person chose; 8 and 40 become no limit, and so do
   const rows = fc.sample(
     fc.record({
       exchange: fc.oneof(fc.constant(8), fc.integer({ min: 1, max: 100 })),
-      total: fc.oneof(fc.constant(40), fc.integer({ min: 1, max: 1000 })),
+      total: fc.oneof(
+        fc.constant(40),
+        fc.integer({ min: 1, max: 60 }),
+        fc.integer({ min: 1, max: 1000 }),
+      ),
+      helpers: fc.oneof(fc.constant(20), fc.integer({ min: 1, max: 60 })),
       given: fc.nat(20),
       messages: fc.nat(3),
     }),
     60,
   )
-  rows.push({ exchange: 8, total: 40, given: 0, messages: 1 })
-  rows.forEach(({ exchange, total, given, messages }, at) => {
+  rows.push({ exchange: 8, total: 48, helpers: 30, given: 0, messages: 1 })
+  rows.forEach(({ exchange, total, helpers, given, messages }, at) => {
     sqlite
       .prepare(
-        `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_budget, job_turn_limit, created_at, updated_at)
-         VALUES (?, 'room', 'Job', 'job', ?, ?, ?, ?)`,
+        `INSERT INTO jobs (id, room_id, title, session_scheme, exchange_budget, job_turn_limit, subagents_max_total,
+           created_at, updated_at)
+         VALUES (?, 'room', 'Job', 'job', ?, ?, ?, ?, ?)`,
       )
-      .run(`job-${at}`, exchange, total, AT, AT)
+      .run(`job-${at}`, exchange, total, helpers, AT, AT)
     for (let n = 0; n < messages; n++)
       sqlite
         .prepare(
@@ -83,10 +90,16 @@ test('a job keeps the limits a person chose; 8 and 40 become no limit, and so do
   })
   migrate(db, migrationDir)
   expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
-  rows.forEach(({ exchange, total, given, messages }, at) => {
+  rows.forEach(({ exchange, total, helpers, given, messages }, at) => {
+    // The same for its subagents: only a total below the default 20 pauses a talk.
+    expect(
+      sqlite
+        .prepare('SELECT subagents_total_chosen AS chosen FROM jobs WHERE id = ?')
+        .get(`job-${at}`),
+    ).toEqual({ chosen: helpers < 20 ? 1 : 0 })
     expect(jobFromRow(sqlite, jobRow(sqlite, `job-${at}`)!)).toMatchObject({
       exchangeBudget: exchange === 8 ? null : exchange,
-      jobTurnLimit: total === 40 ? null : total,
+      jobTurnLimit: total < 40 ? total : null,
       messageCount: messages,
     })
     expect(listExchanges(sqlite, `job-${at}`)).toMatchObject([

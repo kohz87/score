@@ -95,6 +95,7 @@ export function retireIngestKeys(
     ),
   )
   retired += reclaimCodingEventKeys(db, options.batchSize)
+  retired += reclaimTurnKeys(db, options.batchSize, cutoff)
   // Watch frames live 7 days (D6), but each agent keeps its newest frame so per-agent `seq` never restarts.
   releaseAndDeleteOldFrames(db, new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString())
   db.sqlite
@@ -202,4 +203,44 @@ export function reclaimCodingEventKeys(db: ScoreDb, batchSize: number): number {
     total += changes
   } while (changes === batchSize)
   return total
+}
+
+/**
+ * The same for Score's own runs and for the dispatcher. `score:<run>:<n>` (one per stored piece of a reply) goes once the
+ * run is over or gone; its `admitted` and `end` keys stay as the per-run guard. A `routing` key names a turn and goes once
+ * the turn has ended or is gone, not by age: a turn may stay queued for days. One that names no turn (an automatic
+ * summary's) is never sent twice and goes after a day.
+ */
+export function reclaimTurnKeys(db: ScoreDb, batchSize: number, cutoff: string): number {
+  const deleting = (which: string, ...args: string[]) => {
+    let total = 0
+    let changes: number
+    do {
+      changes = db.tx((sqlite) =>
+        Number(
+          sqlite
+            .prepare(
+              `DELETE FROM ingest_keys WHERE rowid IN (SELECT k.rowid FROM ingest_keys k WHERE ${which} LIMIT ?)`,
+            )
+            .run(...args, batchSize).changes,
+        ),
+      )
+      total += changes
+    } while (changes === batchSize)
+    return total
+  }
+  return (
+    deleting(
+      `k.source >= 'score:' AND k.source < 'score;' AND k.identity GLOB 'score:*:[0-9]*'
+       AND k.identity NOT GLOB 'score:*:*:*'
+       AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id = substr(k.identity, 7, instr(substr(k.identity, 7), ':') - 1)
+                         AND r.status NOT IN ('completed', 'failed', 'cancelled', 'interrupted'))`,
+    ) +
+    deleting(
+      `k.source = 'routing' AND CASE WHEN instr(k.identity, ':') = 0 THEN k.created_at <= ?
+         ELSE NOT EXISTS (SELECT 1 FROM message_runs t WHERE t.turn_id = substr(k.identity, instr(k.identity, ':') + 1)
+                            AND t.state IN ('pending', 'active')) END`,
+      cutoff,
+    )
+  )
 }

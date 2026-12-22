@@ -40,7 +40,7 @@ export function registerSessionCompactionRoutes(
     ingest: Ingest
     mutation: { preHandler: preHandlerHookHandler[]; onSend: onSendHookHandler }
     /** Starts the turns that waited for the compaction. */
-    redispatch(): Promise<unknown>
+    redispatch(): void
     clock?: () => number
     /** The vault that receives memory notes (PLAN 8.2); without it none are written. */
     knowledge?: KnowledgeVault
@@ -230,7 +230,7 @@ export function registerSessionCompactionRoutes(
           identity: commandId,
           apply: () => [{ type: 'session.compacted', data: event }],
         })
-        await deps.redispatch()
+        deps.redispatch()
       } catch (error) {
         app.log.error({ err: error }, 'Could not report a compaction')
       }
