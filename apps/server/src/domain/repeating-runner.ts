@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import type { EnginePort } from '../engines/registry.ts'
-import type { Ingest } from '../hub/ingest.ts'
+import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { redactBounded } from '../redact.ts'
 import type { Orchestrator } from './orchestration/executor.ts'
 import {
   cannotFire,
@@ -10,18 +13,24 @@ import {
   recordFire,
   scheduledRun,
 } from './recipe-schedules.ts'
+import { dueJobs } from './repeating/due.ts'
+import { endedFires, failFire, fireJob, settleFire } from './repeating/fire.ts'
+import { dueRows } from './repeating/rows.ts'
 import { advanceTarget, postOutput, targets } from './routine-targets.ts'
 
 /**
- * Decision 183: what Score does on its own every tick: start the recipe fires that are due (or record the ones it found
- * too late as missed), and post repeating jobs' new results into their chats.
+ * Decision 183: what Score does on its own every tick: do its own repeating jobs that are due (RT.R5-3), start the recipe
+ * fires that are due (or record the ones it found too late as missed), and post Hermes jobs' new results into their chats.
  */
 export function repeatingRunner(deps: {
   orchestrator: Pick<Orchestrator, 'createWorkflowRun'>
   db: ScoreDb
   ingest: Ingest
-  port: Pick<EnginePort, 'engines' | 'readRoutineOutputs'>
+  port: Pick<EnginePort, 'engines' | 'readRoutineOutputs' | 'executionHold'>
   clock: () => number
+  /** Starts the turns a tick reserved; without it they wait for the dispatcher's own next look. */
+  dispatch?: () => void
+  onError?: (message: string) => void
 }): {
   tick: () => Promise<void>
   fire: (
@@ -31,6 +40,49 @@ export function repeatingRunner(deps: {
 } {
   const { orchestrator, db, ingest, port } = deps
   const now = () => new Date(deps.clock()).toISOString()
+  const onError = deps.onError ?? ((message: string) => console.error(message))
+
+  /** One write of Score's own jobs. What goes wrong is noted and stops nothing else: false then. */
+  async function write(
+    what: string,
+    apply: (sqlite: DatabaseSync) => DomainEventDraft[],
+  ): Promise<boolean> {
+    try {
+      await ingest.submit({
+        source: 'repeating',
+        identity: randomUUID(),
+        apply: ({ sqlite }) => apply(sqlite),
+      })
+      return true
+    } catch (error) {
+      onError(redactBounded(`${what} went wrong: ${String(error)}`, 500))
+      return false
+    }
+  }
+
+  /** Ends first: a job whose last run has ended is free for its next time, and so is its chat. */
+  async function ownJobs(): Promise<void> {
+    for (const fire of db.read(endedFires))
+      await write(`Storing how repeating job ${fire.id} ended`, (sqlite) =>
+        settleFire(sqlite, fire, now()),
+      )
+    let started = false
+    const hold = port.executionHold?.() ?? null
+    for (const { id, dueAt } of db.read((sqlite) => dueJobs(dueRows(sqlite, now()), now()))) {
+      const ok = await write(`Repeating job ${id}`, (sqlite) => {
+        const fired = fireJob(sqlite, id, dueAt, now(), { hold })
+        started ||= fired?.outcome === 'started'
+        return fired?.drafts ?? []
+      })
+      if (!ok)
+        await write(`Noting that repeating job ${id} failed`, (sqlite) => {
+          failFire(sqlite, id, dueAt, 'Something went wrong in Score, so it didn’t start.', now())
+          return []
+        })
+    }
+    if (started) deps.dispatch?.()
+  }
+
   /**
    * Starts one run of a recipe's schedule. The fire is claimed first (the schedule moves on and records `started`), so a
    * crash or a second tick never starts it twice; what the run turned out to be is filled in after.
@@ -63,6 +115,9 @@ export function repeatingRunner(deps: {
   }
 
   async function tick(): Promise<void> {
+    await ownJobs().catch((error: unknown) =>
+      onError(redactBounded(`Repeating jobs went wrong: ${String(error)}`, 500)),
+    )
     for (const due of db.read((sqlite) => dueFires(sqlite, now()))) {
       if (due.late)
         db.tx((sqlite) =>
