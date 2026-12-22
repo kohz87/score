@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { deleteScoreRowsOfRun } from '../../runtimes/score/transcript.ts'
 import { bumpAdmission } from './ops.ts'
 import { addHistory, type OrchRow } from './store.ts'
 
@@ -35,6 +36,7 @@ function pruneAssociated(tx: DatabaseSync, o: OrchRow): void {
       tx.prepare('DELETE FROM coding_refusals WHERE run_id = ?').run(run.id)
       tx.prepare('DELETE FROM tool_calls WHERE run_id = ?').run(run.id)
       tx.prepare('DELETE FROM run_thinking WHERE run_id = ?').run(run.id)
+      deleteScoreRowsOfRun(tx, run.id)
       tx.prepare('DELETE FROM runs WHERE id = ?').run(run.id)
     }
     tx.prepare('DELETE FROM command_intents WHERE idempotency_key = ?').run(turn)
