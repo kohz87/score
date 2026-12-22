@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { whenItRepeats } from '../../../src/domain/repeating/words.ts'
 import { repeatingRunner } from '../../../src/domain/repeating-runner.ts'
+import { queuedTurns } from '../../../src/domain/routing-queue.ts'
 import { createIngest, type Ingest } from '../../../src/hub/ingest.ts'
 import { iso, MIN, repeatingWorld, T0, type RepeatingWorld } from './repeating-helpers.ts'
 
@@ -73,8 +74,62 @@ test('a held installation starts nothing and says so', async () => {
   const { id } = r.make(hourly)
   r.now += 60 * MIN
   await runner('This is a copy of another home.').tick()
-  expect(r.last(id)).toMatchObject({ outcome: 'failed', reason: 'This is a copy of another home.' })
+  expect(r.last(id)).toMatchObject({
+    ...{ outcome: 'skipped', reason: 'This is a copy of another home.' },
+  })
   expect([r.count('message_runs'), dispatched]).toEqual([0, 0])
+})
+
+test('a clock that was years ahead: once it is right again, each job goes on with its schedule', async () => {
+  const cron = { schedule: '0 * * * *', timezone: 'UTC' }
+  const ids = [
+    r.make(hourly).id,
+    r.make({ ...cron, deliverTo: 'other' }).id,
+    r.make({ schedule: '0 9 * * 1' }).id,
+  ]
+  const [first, , weekly] = ids as [string, string, string]
+  const right = r.now
+  r.now = Date.parse('2036-03-01T00:00:10.000Z')
+  await runner().tick()
+  // Somebody works with it for a while: runs, a job made and one changed under the wrong clock.
+  for (let n = 0; n < 4; n += 1) {
+    r.now += 60 * MIN
+    await runner().tick()
+    while (r.h.pending()[0]) r.turn()
+  }
+  const made = r.make({ ...hourly, deliverTo: 'other' }).id
+  r.patch(first, { schedule: 'every 2h' })
+  expect(r.job(weekly).nextRunAt!.slice(0, 4)).toBe('2036')
+  r.now = right + 10 * MIN
+  await runner().tick()
+  expect(r.job(first).nextRunAt).toBe(iso(r.now + 120 * MIN))
+  expect(r.job(ids[1]!).nextRunAt).toBe(iso(T0 + 60 * MIN))
+  expect(r.job(weekly).nextRunAt).toBe(iso(T0 + 60 * MIN))
+  expect(r.job(made).nextRunAt).toBe(iso(r.now + 60 * MIN))
+  for (const id of ids) for (const line of r.fires(id)) expect(line.due_at <= r.at()).toBe(true)
+  const before = r.fires(first).length
+  r.now += 120 * MIN
+  await runner().tick()
+  expect(r.fires(first)).toHaveLength(before + 1)
+  expect(r.last(first).outcome).toBe('started')
+  expect(errors).toEqual([])
+})
+
+test('the server goes away between the commit and the start of the turn: it is started once, by the next one', async () => {
+  const { id } = r.make(hourly)
+  r.now += 60 * MIN
+  // Nothing after the commit happened: no turn was dispatched.
+  await runner().tick()
+  expect(queuedTurns(r.db.sqlite)).toHaveLength(1)
+  for (let n = 0; n < 3; n += 1) await runner().tick()
+  r.now += 60 * MIN
+  await runner().tick()
+  expect(queuedTurns(r.db.sqlite)).toHaveLength(1)
+  expect(r.fires(id).map((line) => line.outcome)).toEqual(['started', 'skipped'])
+  r.turn()
+  r.now += 60 * MIN
+  await runner().tick()
+  expect(r.count("messages WHERE author_kind = 'you'")).toBe(2)
 })
 
 test('500 jobs of which none is due: a tick is quick', async () => {

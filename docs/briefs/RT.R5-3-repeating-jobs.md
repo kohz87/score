@@ -19,12 +19,12 @@ export function fireJob(sqlite, id: string, dueAt: string, now): { outcome: 'sta
 ```
 In **one transaction**: the row in `score_fires` (`INSERT`; a conflict means somebody has it: stop), `next_run_at` moved on, then `takeCall` of task 2, then the outcome. So a crash leaves either nothing or everything, and no half-claimed state exists.
 - `skipped`, "The last run hasn't finished.": the last fire still waits in "Next up", or a turn that follows from its opening message (`message_id`, never `job_id`: in a Direct chat that is all the talk there) is pending, active or waiting for a card. One job never has two turns at once.
-- `failed` and why: agent removed, engine lacks `schedules`, no key or provider, the installation is held, the chat is archived. **Three failures in a row turn the job off** with `paused_reason`, and the reason shows in the list. Turning it on again is the person's.
-- Team pause or the agent's pause: `skipped`, "Paused from Score.", nothing piles up.
+- `failed` and why: agent removed, engine lacks `schedules`, no key or provider, the chat is archived. **Three failures in a row turn the job off** with `paused_reason`, and the reason shows in the list. Turning it on again is the person's.
+- What passes by itself: `skipped` with its reason, and no failure of the job. The team or the agent is paused ("Paused from Score."), the agent isn't ready yet, the installation is held. Nothing piles up; a run that waited is dropped for the same reasons when its turn comes.
 - "Run now": the same function with the current time as `dueAt` and `by_hand = 1`; it leaves the schedule alone and works for a job that is turned off.
 - `at` (once): after its fire, or after it was missed, the job is turned off, not removed.
 
-**4. `WorkKind` for `schedule`** (task 2): still wanted = not removed, and turned on or `by_hand`.
+**4. `WorkKind` for `schedule`** (task 2): still wanted = not removed, turned on or `by_hand`, and nobody paused. A new text goes into a run that waits; a new schedule or turning it off drops it, unless it is `by_hand`.
 **5. `settleFire(sqlite, fire, now)`** in `fire.ts`, called when nothing that follows from the fire's opening message runs or waits: a clean end changes nothing; a failure, a Stop or a restart stores `failed` with the run's own sentence. Then `closeWork` (task 2) for a group chat, in the same transaction. The three failures in a row are counted from these rows; a Stop by the person isn't a failure of the job and doesn't count.
 
 ## Part B: edits

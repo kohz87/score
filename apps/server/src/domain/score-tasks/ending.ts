@@ -5,6 +5,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
 import { closeWork } from '../work/close-work.ts'
 import { openingRun, TURNS_OF, workOpen } from './belongs.ts'
+import { toldTools } from './opening.ts'
 import { readTaskRow, type TaskRow } from './rows.ts'
 import { moveTask, noteWork, type MoveFacts } from './store.ts'
 
@@ -65,7 +66,13 @@ export const wasRemoved = (sqlite: DatabaseSync, agentId: string): boolean =>
   isRemovedAgent(sqlite, agentId) ||
   ['removed', 'deleting'].includes(lifecycleOf(sqlite, agentId)?.state ?? '')
 
-type Ending = { move: 'finish' | 'fail' } & Pick<MoveFacts, 'text' | 'author'>
+type Ending = { move: 'finish' | 'fail' } & Pick<MoveFacts, 'text' | 'author' | 'unsaid'>
+
+/** Whether the agent was told to end the task with the tools. */
+function hadTools(sqlite: DatabaseSync, { message_id }: TaskRow): boolean {
+  const opening = sqlite.prepare('SELECT parts FROM messages WHERE id = ?').get(message_id)
+  return opening !== undefined && toldTools(textsOf(String(opening['parts'])).at(-1) ?? '')
+}
 
 function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
   const last = lastTurn(sqlite, task)
@@ -90,7 +97,8 @@ function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
   if (last.status === 'completed') {
     const reply = last.output?.trim() ? last.output.trim() : textsOf(last.parts).join('\n')
     const text = reply.slice(0, REPLY_CHARS).replace(/[\uD800-\uDBFF]$/, '')
-    return { move: 'finish', text, author }
+    // An agent that has the tools and used neither may have stopped halfway.
+    return { move: 'finish', text, author, unsaid: hadTools(sqlite, task) }
   }
   // Hermes' runs outlive a restart of Score: one that is lost has a reason of its own.
   if (last.status === 'interrupted' && !(isHermesRuntime(last.runtime) && last.error))

@@ -100,7 +100,7 @@ test('every combination of rows has the engine the table says', () => {
           for (const left of BOTH)
             for (const openMove of BOTH) {
               const signs = lifecycle === 'made' || projection === 'hermes'
-              const holder: Holder = !signs ? 'nobody' : left && openMove ? 'moved away' : 'hermes'
+              const holder: Holder = !signs ? 'nobody' : openMove ? 'moved away' : 'hermes'
               const at = JSON.stringify({ profile, coding, lifecycle, projection, left, openMove })
               const rules = TABLE.flatMap(([p, c, h, answer], index) =>
                 matches(p, profile) && matches(c, coding) && matches(h, holder)
@@ -122,7 +122,7 @@ test('every combination of rows has the engine the table says', () => {
                 profile !== 'none' || coding !== 'none' || left,
               )
               // Moved from Hermes and removed since: it never comes back as Hermes's by itself.
-              if (left && openMove && /^removed (score|codex)$/.test(profile) && coding === 'none')
+              if (openMove && /^removed (score|codex)$/.test(profile) && coding === 'none')
                 expect(isRemovedAgent(sqlite, ID), at).toBe(true)
               sqlite.exec('ROLLBACK TO one; RELEASE one')
               seen += 1

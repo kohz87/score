@@ -11,10 +11,22 @@ import {
 import { z } from 'zod'
 import { capabilitiesOf, engineOf, isRemovedAgent } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
+import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { changeWaiting } from '../work/queue.ts'
 import { callRefusal } from '../work/start-work.ts'
 import { isOnce, nextTime, tooOften } from './due.ts'
 import { NO_SCHEDULES } from './fire.ts'
-import { lastDue, readRow, RowSchema, turnOff, type RepeatingRow } from './rows.ts'
+import {
+  lastDue,
+  noteFire,
+  readFire,
+  readRow,
+  RowSchema,
+  turnOff,
+  type RepeatingRow,
+} from './rows.ts'
+import { isOn, TURNED_OFF } from './work.ts'
+import { openingOf, sourceOf } from './words.ts'
 
 // Score's own repeating jobs as people make and change them (RT.R5-3). All writes need the caller's transaction.
 
@@ -170,11 +182,39 @@ export function createRepeating(
   return getJob(sqlite, id)!
 }
 
+/** A run that waits in "Next up" was asked for by the old schedule: with a new one, or turned off, it doesn't start. */
+function patchWaiting(
+  sqlite: DatabaseSync,
+  id: string,
+  newSchedule: boolean,
+  now: string,
+): DomainEventDraft[] {
+  const row = needRow(sqlite, id)
+  const why = !isOn(row) ? TURNED_OFF : newSchedule ? 'Its schedule was changed.' : null
+  return changeWaiting(
+    sqlite,
+    id,
+    (dueAt) => {
+      if (why === null || readFire(sqlite, id, dueAt)?.by_hand)
+        return {
+          title: row.title,
+          opening: openingOf(row),
+          source: { ...sourceOf(row), kind: 'schedule' },
+        }
+      noteFire(sqlite, { id, dueAt }, { outcome: 'skipped', reason: why }, now)
+      return null
+    },
+    now,
+  )
+}
+
+/** Its events go into `drafts`: they are about the chat where a run of it waits. */
 export function patchRepeating(
   sqlite: DatabaseSync,
   id: string,
   req: PatchRepeatingJob,
   now: string,
+  drafts: DomainEventDraft[] = [],
 ): RepeatingJob {
   const row = needRow(sqlite, id)
   const next = {
@@ -195,10 +235,10 @@ export function patchRepeating(
   if (turnedOn || req.deliverTo !== undefined || req.spendCapUsd !== undefined)
     checkChat(sqlite, { ...next, agentId: row.agent_id })
   // A form sends every field; only a new value starts the schedule again.
-  const rearmed =
-    turnedOn || next.schedule !== row.schedule || next.timezone !== row.timezone
-      ? { anchor: now, at: firstTime(next, now, lastDue(sqlite, id)) }
-      : { anchor: row.anchor_at, at: row.next_run_at }
+  const changed = turnedOn || next.schedule !== row.schedule || next.timezone !== row.timezone
+  const rearmed = changed
+    ? { anchor: now, at: firstTime(next, now, lastDue(sqlite, id, now)) }
+    : { anchor: row.anchor_at, at: row.next_run_at }
   sqlite
     .prepare(
       `UPDATE score_repeating SET title = ?, prompt = ?, schedule = ?, timezone = ?, room_id = ?, model = ?,
@@ -216,6 +256,7 @@ export function patchRepeating(
         id,
       ],
     )
+  drafts.push(...patchWaiting(sqlite, id, changed, now))
   return getJob(sqlite, id)!
 }
 

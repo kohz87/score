@@ -37,16 +37,15 @@ export const isOwnEngine = (engine: Engine): engine is OwnEngine => engine !== '
 
 /**
  * The signs that a Hermes agent holds the id: see `runtimeOfAgent`. `id` is an SQL column of a constant name. They say
- * nothing about an agent that was moved from Hermes (an open row in `hermes_copies`) and then removed, which leaves a row in
- * `hermes_left`: its profile is still there and was made by Score perhaps, but it is no agent of the team any more. One of the
- * two rows alone isn't enough: a Hermes agent that was left in Hermes may hold the id of a removed coding agent.
+ * nothing about an agent that was moved from Hermes (an open row in `hermes_copies`): its profile is still there and was made
+ * by Score perhaps, but it is no agent of the team any more, also when it was removed without a row in `hermes_left`. That
+ * row alone is no reason: a Hermes agent that was left in Hermes may hold the id of a removed coding agent.
  */
 const heldByHermes = (id: string) => `((EXISTS (SELECT 1 FROM agent_lifecycle l
                  WHERE l.agent_id = ${id} AND l.state != 'removed' AND l.operation_id IS NOT NULL)
          OR EXISTS (SELECT 1 FROM agents_proj p
                     WHERE p.id = ${id} AND COALESCE(json_extract(p.detail, '$.runtime'), 'hermes') = 'hermes'))
-         AND NOT (EXISTS (SELECT 1 FROM hermes_left h WHERE h.agent_id = ${id})
-                  AND EXISTS (SELECT 1 FROM hermes_copies m WHERE m.agent_id = ${id} AND m.returned_at IS NULL)))`
+         AND NOT EXISTS (SELECT 1 FROM hermes_copies m WHERE m.agent_id = ${id} AND m.returned_at IS NULL))`
 
 /**
  * The runtime an agent id is stored with. A profile (RT.R2) that isn't removed decides alone; with the engine `hermes` it is

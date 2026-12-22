@@ -107,8 +107,27 @@ export function problemOf(finish: Finish, said: boolean): TurnErrorCode | null {
  * `rejected` costs nothing, so it is only for a call that can't have begun a reply: an error status, or `network`, which the
  * adapters keep for a connection that was never made.
  */
-export const wasRejected = (error: unknown, begun: boolean): boolean =>
+const wasRejected = (error: unknown, begun: boolean): boolean =>
   !begun && error instanceof ModelError && (error.status !== null || error.code === 'network')
+
+/** Ends the row of a call that brought no whole reply. `stop`: the signal of whoever may stop the work. */
+export async function bookFailure(
+  store: Pick<TurnStore, 'endCall'>,
+  n: number,
+  { error, begun }: Extract<Reply, { kind: 'error' }>,
+  stop: AbortSignal,
+) {
+  const known = error instanceof ModelError ? error : null
+  const code = known?.code ?? 'protocol'
+  if (wasRejected(error, begun)) await store.endCall(n, { outcome: 'rejected', code })
+  else if (stop.aborted) await store.endCall(n, { outcome: 'cancelled', code: null })
+  else await store.endCall(n, { outcome: 'failed', code })
+  return {
+    code,
+    answered: begun || known?.answered === true,
+    retryAfterMs: known?.retryAfterMs ?? null,
+  }
+}
 
 /** Aborts the call as `timeout` when the work takes longer. The time the store needs is not part of it. */
 async function inTime<T>(

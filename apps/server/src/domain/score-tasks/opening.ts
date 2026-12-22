@@ -26,6 +26,10 @@ const quoted = (text: string): string =>
     .map((line) => `> ${line}`)
     .join('\n')
 
+const TOLD = ` When it is done, call ${modelName(FINISH)} with a short result. If you can’t go on, call ${modelName(BLOCK)} and say what you need.`
+/** Whether an opening told the agent to end the task with the two tools. */
+export const toldTools = (opening: string): boolean => opening.endsWith(TOLD)
+
 /** What the agent is told when it starts a task (RT.R5-5). */
 export function openingText({ key, title, body, before, tools }: Opening): string {
   const notes = before.flatMap(({ key: other, title: name, note }) =>
@@ -40,8 +44,6 @@ export function openingText({ key, title, body, before, tools }: Opening): strin
           ...notes,
         ]
       : []),
-    tools
-      ? `This is task ${key}. When it is done, call ${modelName(FINISH)} with a short result. If you can’t go on, call ${modelName(BLOCK)} and say what you need.`
-      : `This is task ${key}. Answer with the result.`,
+    tools ? `This is task ${key}.${TOLD}` : `This is task ${key}. Answer with the result.`,
   ].join('\n\n')
 }

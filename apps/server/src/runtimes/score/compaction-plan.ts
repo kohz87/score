@@ -20,8 +20,8 @@ export interface PlanFacts {
 }
 
 const KEPT_TOKENS = 20_000
-/** Less than this isn't worth a call. */
-const WORTH_TOKENS = 2_000
+/** Less than this isn't worth a call, and after a failed one no other before as much was said again. */
+export const WORTH_TOKENS = 2_000
 
 /** How much stays word for word: 20,000 tokens, or a quarter of the window when that is less. */
 export const keptTokens = (windowTokens: number | null): number =>
@@ -29,19 +29,19 @@ export const keptTokens = (windowTokens: number | null): number =>
 
 /**
  * The last entry a summary would cover, or null when there is nothing worth covering. The cut lies between two turns, so a call
- * and its result stay together. An earlier summary is always covered: only the newest one counts.
+ * and its result stay together. An earlier summary is always covered, as only the newest one counts, but it is no reason for a
+ * new one: a long one would be paid for again with every message.
  */
 export function coversTo(
   { entries, tokensOf }: PlanFacts,
   keep: { turns: number; tokens: number },
 ): number | null {
   const turns: { turnId: string; last: number; tokens: number }[] = []
-  let covered = 0
   for (const entry of entries) {
+    if (entry.standsFor !== undefined) continue
     const tokens = tokensOf(entry)
     const turn = turns.at(-1)
-    if (entry.standsFor !== undefined) covered += tokens
-    else if (turn?.turnId === entry.turnId) {
+    if (turn?.turnId === entry.turnId) {
       turn.last = entry.seq
       turn.tokens += tokens
     } else turns.push({ turnId: entry.turnId, last: entry.seq, tokens })
@@ -52,6 +52,6 @@ export function coversTo(
     cut -= 1
     kept += turns[cut]!.tokens
   }
-  for (const turn of turns.slice(0, cut)) covered += turn.tokens
+  const covered = turns.slice(0, cut).reduce((sum, turn) => sum + turn.tokens, 0)
   return cut === 0 || covered < WORTH_TOKENS ? null : turns[cut - 1]!.last
 }

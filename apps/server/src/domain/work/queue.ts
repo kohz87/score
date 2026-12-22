@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { JobSourceSchema, type QueueItem } from '@score/contract'
+import { JobSourceSchema, type JobSource, type QueueItem } from '@score/contract'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
@@ -132,6 +132,41 @@ export function skipQueued(
     ...kind.dropped(sqlite, refOf(row), { by: 'person' }, now),
     ...roomChanged(sqlite, roomId, now),
   ]
+}
+
+/**
+ * What started them was changed while its calls wait in "Next up". `text`: how one reads now; null: it isn't wanted any more
+ * and leaves the queue. Whoever calls stores why.
+ */
+export function changeWaiting(
+  sqlite: DatabaseSync,
+  startedBy: string,
+  change: (
+    callId: string,
+    opening: string,
+  ) => { title: string; opening: string; source?: JobSource } | null,
+  now: string,
+): DomainEventDraft[] {
+  const changed = new Set<string>()
+  const waiting = sqlite
+    .prepare('SELECT * FROM room_queue WHERE trigger_id = ? ORDER BY rowid')
+    .all(startedBy)
+    .map((row) => QueueRowSchema.parse(row))
+  for (const row of waiting) {
+    const text = change(row.webhook_id, row.opening)
+    if (text?.title === row.title && text.opening === row.opening && !text.source) continue
+    changed.add(row.room_id)
+    if (text === null) sqlite.prepare('DELETE FROM room_queue WHERE id = ?').run(row.id)
+    else
+      sqlite
+        .prepare('UPDATE room_queue SET title = ?, opening = ?, source = ? WHERE id = ?')
+        .run(
+          ...[text.title, text.opening],
+          JSON.stringify(text.source ?? { ...row.source, title: text.title }),
+          row.id,
+        )
+  }
+  return [...changed].flatMap((roomId) => roomChanged(sqlite, roomId, now))
 }
 
 /** The chat goes: each call that waits there is told so, or its fire or task would wait for ever. */

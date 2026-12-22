@@ -21,6 +21,7 @@ export const iso = (ms: number) => new Date(ms).toISOString()
 
 export interface FireLine {
   due_at: string
+  noted_at: string
   outcome: string
   reason: string | null
   missed: number

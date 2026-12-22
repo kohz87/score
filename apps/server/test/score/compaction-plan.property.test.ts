@@ -59,13 +59,13 @@ test('the cut lies between two turns, and keeps enough but no more than it must 
         const ids = [...new Set(said.map((e) => e.turnId))]
         const enough = (kept: readonly Entry[]) =>
           new Set(kept.map((e) => e.turnId)).size >= keep.turns && sum(kept) >= keep.tokens
-        const covered = entries.filter((e) => e.standsFor !== undefined || e.seq <= (point ?? 0))
+        const covered = said.filter((e) => e.seq <= (point ?? 0))
         if (point === null) {
           seen.none += 1
           // Whatever could be covered is too little, or it is needed.
           for (const [i] of ids.entries()) {
             const kept = said.filter((e) => ids.indexOf(e.turnId) > i)
-            const rest = entries.filter((e) => !kept.includes(e))
+            const rest = said.filter((e) => !kept.includes(e))
             expect(enough(kept) && sum(rest) >= 2000).toBe(false)
           }
           return
@@ -109,7 +109,7 @@ async function compact(
 }
 
 const HEAD =
-  /^(?:You were told:|You said:|You used a tool \(c\d+_\d+\):|The tool (?:answered|failed) \(c\d+_\d+\):|Your summary of (?:what came before|part \d):)(?: \(part\))?$/
+  /^(?:You were told:|You said:|You used a tool \(c\d+_\d+\):|The tool (?:answered|failed) \(c\d+_\d+\):|Your summary of (?:what came before|part \d(?:, cut at its end)?):)(?: \(part\))?$/
 const fits = (request: ModelRequest, window: number) =>
   estimateTokens(Buffer.byteLength(request.system + textOf(request))) + request.maxOutputTokens <=
   window
@@ -161,6 +161,27 @@ test('a chat too long for eight pieces: the oldest are left out, never the earli
   const again = await compact([summaryEntry(9999, text, 60), ...past(3, 3000)], 8000)
   expect(again.requests).toHaveLength(1)
   expect(again.made.ok && again.made.text.split(MISSING)).toHaveLength(2)
+})
+
+test('another alphabet: fewer words are asked for, so no part is cut; one that is cut says so', async () => {
+  const entries = past(30, 10).map((entry) => ({
+    ...entry,
+    text: `${entry.text} ${'задача '.repeat(200)}`,
+  }))
+  const run = (extra: number) =>
+    compact(entries, 8000, (request) => {
+      const words = Number(/at most (\d+) words/.exec(request.system)![1])
+      return answers('задача '.repeat(words + extra).trim())
+    })
+  const { made, requests } = await run(0)
+  expect(requests.length).toBeGreaterThan(3)
+  expect(made.ok).toBe(true)
+  expect(textOf(requests.at(-1)!)).not.toContain('cut at its end')
+  // A model that doesn't count: what is missing is marked, in each part.
+  const last = textOf((await run(2000)).requests.at(-1)!)
+  const heads = last.split('\n').filter((line) => line.startsWith('Your summary of part'))
+  expect(heads).toEqual(heads.map((_, i) => `Your summary of part ${i + 1}, cut at its end:`))
+  expect(heads.length).toBe(requests.length - 1)
 })
 
 test('a long tool result is cut in the middle, and says how much is missing', async () => {

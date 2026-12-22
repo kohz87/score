@@ -171,6 +171,8 @@ export interface Entry {
 export interface History {
   entries: Entry[]
   olderTurns: number
+  /** The first entry of the newest turn whose summary failed since the last one was stored. */
+  failedAt?: number
 }
 export interface NewSummary {
   text: string

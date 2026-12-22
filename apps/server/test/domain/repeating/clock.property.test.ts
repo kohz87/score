@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { dueJobs, nextTime } from '../../../src/domain/repeating/due.ts'
 import { endedFires, fireJob, settleFire } from '../../../src/domain/repeating/fire.ts'
-import { dueRows, readRow } from '../../../src/domain/repeating/rows.ts'
+import { correctJob, dueRows, jobsAhead, readRow } from '../../../src/domain/repeating/rows.ts'
 import { HttpError } from '../../../src/errors.ts'
 import { iso, MIN, repeatingWorld, type RepeatingWorld } from './repeating-helpers.ts'
 
@@ -27,6 +27,7 @@ const AGENTS = ['builder', 'builder', 'reviewer', 'designer']
 
 type Op =
   | { do: 'wait' | 'back'; ms: number }
+  | { do: 'ahead'; years: number; dieAt: number }
   | { do: 'due'; which: number; late: number }
   | { do: 'tick'; dieAt: number }
   | { do: 'twoTicks'; swap: boolean }
@@ -48,6 +49,13 @@ const op: fc.Arbitrary<Op> = fc.oneof(
     weight: 1,
     arbitrary: fc.record({ do: of('back'), ms: fc.integer({ min: 1, max: 3 * HOUR }) }),
   },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      ...{ do: of('ahead'), years: fc.integer({ min: 1, max: 10 }) },
+      dieAt: fc.nat({ max: 4 }),
+    }),
+  },
   { weight: 6, arbitrary: fc.record({ do: of('due'), which, late: fc.nat({ max: 120_000 }) }) },
   { weight: 4, arbitrary: fc.record({ do: of('tick'), dieAt: fc.nat({ max: 4 }) }) },
   { weight: 3, arbitrary: fc.record({ do: of('twoTicks'), swap: fc.boolean() }) },
@@ -65,7 +73,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
 class Died extends Error {}
 
 function player(r: RepeatingWorld) {
-  const met = { ran: 0, missed: 0, died: 0, edited: 0, twice: 0 }
+  const met = { ran: 0, missed: 0, died: 0, edited: 0, twice: 0, ahead: 0 }
   const ids = AGENTS.map(
     (agentId, i) =>
       r.make({ schedule: SCHEDULES[i]!, timezone: ZONES[i]!, deliverTo: CHATS[i % 3]! }, agentId)
@@ -96,6 +104,19 @@ function player(r: RepeatingWorld) {
   const tick = (dieAt: number) => {
     let writes = 0
     try {
+      for (const job of jobsAhead(r.db.sqlite, r.at())) {
+        r.db.tx((sqlite) => correctJob(sqlite, job, r.at()))
+        // Not before its start, and nothing that was run or noted as missed until then comes again.
+        const tomorrow = iso(r.now + 24 * HOUR)
+        const known = r
+          .fires(job.id)
+          .flatMap((line) => [line.due_at, ...(line.outcome === 'missed' ? [line.noted_at] : [])])
+        since.set(
+          job.id,
+          [r.at(), job.anchor, ...known.filter((at) => at <= tomorrow)].sort().at(-1)!,
+        )
+        met.ahead += 1
+      }
       for (const one of endedFires(r.db.sqlite))
         write(++writes === dieAt, (sqlite) => settleFire(sqlite, one, r.at()))
       for (const one of due()) fire(one, ++writes === dieAt)
@@ -125,7 +146,16 @@ function player(r: RepeatingWorld) {
     const id = ids['which' in one ? one.which : 0]!
     if (one.do === 'wait') r.now += one.ms
     else if (one.do === 'back') r.now -= one.ms
-    else if (one.do === 'due') {
+    else if (one.do === 'ahead') {
+      // The computer starts with a wrong clock, and later gets the right one.
+      const right = r.now
+      r.now += one.years * 365 * 24 * HOUR
+      tick(one.dieAt)
+      r.now = right
+      tick(0)
+      for (const job of ids.map((each) => readRow(r.db.sqlite, each)!))
+        if (job.enabled) expect(Date.parse(job.next_run_at!)).toBeLessThan(r.now + 3 * 24 * HOUR)
+    } else if (one.do === 'due') {
       r.now = Math.max(r.now, Date.parse(r.job(id).nextRunAt ?? r.at()) + one.late)
       tick(0)
     } else if (one.do === 'tick') tick(one.dieAt)
@@ -199,7 +229,7 @@ function player(r: RepeatingWorld) {
 }
 
 test('each time has one row and runs once at most, never late, whatever jumps, dies or runs twice', () => {
-  const total = { ran: 0, missed: 0, died: 0, edited: 0, twice: 0 }
+  const total = { ran: 0, missed: 0, died: 0, edited: 0, twice: 0, ahead: 0 }
   fc.assert(
     fc.property(
       fc.constantFrom(...STARTS),

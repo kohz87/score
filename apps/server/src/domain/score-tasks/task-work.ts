@@ -1,14 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { agentPausedAt } from '../agent-lifecycle.ts'
-import { teamPausedAt } from '../team-pause.ts'
 import type { WorkKind } from '../work/kinds.ts'
+import { workPaused } from '../work/paused.ts'
 import { readTaskRow } from './rows.ts'
 import { moveTask, unwantTask } from './store.ts'
 
 /** The number of the try is the call's id: a wake, however often it comes, asks for the same call until one has started. */
 export const callOf = (task: { tries: number }): string => String(task.tries + 1)
 
-const isWorking = (sqlite: DatabaseSync, agentId: string): boolean =>
+export const isWorking = (sqlite: DatabaseSync, agentId: string): boolean =>
   sqlite
     .prepare("SELECT 1 FROM score_tasks WHERE status = 'running' AND assignee = ? LIMIT 1")
     .get(agentId) !== undefined
@@ -26,9 +25,7 @@ const inPausedBrief = (sqlite: DatabaseSync, taskId: string): boolean =>
  * ready (`http/task-holds.ts`), so nothing goes by the state alone.
  */
 export const isPaused = (sqlite: DatabaseSync, taskId: string, agentId: string): boolean =>
-  teamPausedAt(sqlite) !== null ||
-  agentPausedAt(sqlite, agentId) !== null ||
-  inPausedBrief(sqlite, taskId)
+  workPaused(sqlite, agentId) || inPausedBrief(sqlite, taskId)
 
 /** A task as work (RT.R5-5): its assignee's, without a cap. Dropped by Score it stays ready, and a later wake asks again. */
 export const taskWork: WorkKind = {

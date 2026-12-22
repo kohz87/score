@@ -84,7 +84,7 @@ const entries = (db: Parameters<typeof rows>[0]): Row[] =>
   rows(db, 'SELECT * FROM score_entries ORDER BY seq').map((row) => ({ ...row, rewound_at: null }))
 
 test('13 #21, #22, R4-3a, R4-3b: with summaries and rewinds mixed, the model gets what it would without the undone turns', async () => {
-  const seen = { stored: 0, second: 0, failed: 0, undone: 0, survived: 0, tools: 0 }
+  const seen = { short: 0, stored: 0, second: 0, failed: 0, undone: 0, survived: 0, tools: 0 }
   await fc.assert(
     fc.asyncProperty(acts, async (script) => {
       const a = world()
@@ -146,14 +146,26 @@ test('13 #21, #22, R4-3a, R4-3b: with summaries and rewinds mixed, the model get
           ({ shape: s, id }) => s?.text && done.get(id)!.act.do === 'turn' && s.end !== 'never',
         )
         const covered = Number(live.at(-1)!['covers_to'])
-        for (const { id } of ids) {
-          const kept = said.some(
+        const there = ({ id }: { id: string }) =>
+          textOf(last).includes(`asked ${id}\n`) || textOf(last).endsWith(`asked ${id}`)
+        const isKept = ({ id }: { id: string }) =>
+          said.some(
             (row) => Number(row['seq']) > covered && String(row['run_id']).endsWith(`-${id}`),
           )
-          expect(
-            textOf(last).includes(`asked ${id}\n`) || textOf(last).endsWith(`asked ${id}`),
-            id,
-          ).toBe(kept)
+        for (const one of ids) if (!isKept(one)) expect(there(one), one.id).toBe(false)
+        const kept = ids.filter(isKept)
+        const missing = kept.filter((one) => !there(one))
+        // Too much for the window, and too little for another summary (review R45 B, 3): the oldest are left out, no
+        // summary was paid for, and the turn says how many are missing.
+        expect(missing).toEqual(kept.slice(0, missing.length))
+        if (missing.length > 0) {
+          seen.short += 1
+          expect([...done.values()].at(-1)!.requests.some(isSummary)).toBe(false)
+          const [reply] = rows(
+            a.db,
+            "SELECT parts FROM messages WHERE author_kind = 'agent' ORDER BY rowid DESC LIMIT 1",
+          )
+          expect(String(reply!['parts'])).toMatch(/turns? .*(?:left out|fit)/)
         }
       }
       seen.stored += Number(summaries.length > 0)
@@ -170,5 +182,7 @@ test('13 #21, #22, R4-3a, R4-3b: with summaries and rewinds mixed, the model get
     }),
     { numRuns: 40 },
   )
-  expect(Math.min(...Object.values(seen))).toBeGreaterThan(2)
+  const { short, ...others } = seen
+  expect(Math.min(...Object.values(others))).toBeGreaterThan(2)
+  expect(short).toBeLessThan(seen.stored / 2)
 }, 120_000)

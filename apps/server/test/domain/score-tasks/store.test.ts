@@ -4,7 +4,7 @@ import { migrate, type ScoreDb } from '../../../src/db/index.ts'
 import { deriveBriefEvents } from '../../../src/domain/brief-events.ts'
 import { linkTasks } from '../../../src/domain/brief-links.ts'
 import { taskAction } from '../../../src/domain/score-tasks/actions.ts'
-import { getTask, listTasks, readyTasks } from '../../../src/domain/score-tasks/rows.ts'
+import { getTask, listTasks, nextReady } from '../../../src/domain/score-tasks/rows.ts'
 import type { TaskMove } from '../../../src/domain/score-tasks/states.ts'
 import {
   commentTask,
@@ -107,7 +107,10 @@ test('a task waits for others, and is let go when the last one is done', () => {
     b.id,
     c.id,
   ])
-  expect(readyTasks(db.sqlite).map((task) => task.id)).toEqual([c.id])
+  expect(nextReady(db.sqlite, [])).toEqual([c.id])
+  expect(
+    listTasks(db.sqlite, {}, at(1)).filter((task) => task.hermesStatus === 'ready'),
+  ).toHaveLength(1)
   // Done and then put away is still done for the others.
   move(b.id, 'archive')
   expect(status(c.id)).toBe('ready')
