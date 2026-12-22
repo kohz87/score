@@ -83,6 +83,18 @@ docs/                plan, architecture, contract, setup, spike, design referenc
 - Hermes behaviour is tested with recorded fixtures (`apps/server/test/fixtures/`). Never hit a live Hermes in tests.
 - Before you say a task is done: `pnpm check` (lint + format + typecheck + test + license) is green.
 
+## Fixed bugs and invariants (owner, 2026-12-07; kept for v2, 2026-12-22, decision 194)
+- **Every fixed bug becomes a test in the same change:** a property test (fast-check; seeded loops in Python) wherever the
+  input is data, otherwise a regression test. Show that it fails without the fix. Add a row to `docs/bugs/v2.md`.
+- **Every rule the code relies on is written down and checked.** A task that adds or finds one adds a row to
+  `docs/invariants/v2-runtime.md` with an exact status: PROVEN (exhaustive, types, database or static check),
+  PROPERTY-TESTED (not a proof), or COUNTEREXAMPLE (FIXED with a test, or OPEN with the reason). Prefer a proof, and try to
+  break the rule before calling it tested.
+- **Existing tests of fixed bugs and invariants stay.** One may go only with the code it guards, listed with its proof
+  under "Audit before you split or clean up". Never weaken or skip one to get a change through.
+- `pnpm structure:check` fails when a row in either v2 file has no valid status, or names a test or file that does not exist.
+- **Speed and less code** are goals for every task: report the measured time of what changed, and lines added and removed.
+
 ## Dependency rules
 - Project-local installs are fine (`pnpm add <pkg>@<exact>`, `uv add` in `hermes-plugin/`). Pin exact
   versions (`savePrefix: ''`). Commit the lockfile with the change that adds the dependency.
@@ -120,6 +132,9 @@ docs/                plan, architecture, contract, setup, spike, design referenc
    The PNGs in `docs/design/` show personas and are reference-only.
 
 ## Design rules
+**Branch `v2`:** `docs/design/v2/` is the binding design (decision 190) and wins over the sections below where they differ.
+The protected-surface rules below always apply.
+
 **The new shell (`/b`, PLAN 11, decision 113: dark by default).** `docs/design/bold/prototype.html` (an exact copy of
 the owner's live prototype) and the boards in `docs/design/bold/` are the source of truth for every screen of the new
 shell, and they are binding (owner, 2026-10-24): copy values from the prototype's CSS, rebuild in React, never paste its

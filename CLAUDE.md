@@ -54,6 +54,10 @@
 - Codex CLI is no longer used to write or review Score (2026-12-08). It stays one of the coding programs Score itself
   runs in live mode; that is product code, not this workflow.
 
+## Branch `v2` (decision 189)
+In a `v2` checkout, read `v2` wherever this file says `main`: task branches start from `v2` and merge into `v2`. Start it only
+with its own `SCORE_HOME`, journal, vault and ports, and never with `scripts/score`, which follows the installed 3.x service.
+
 ## Task loop (one PLAN task at a time unless tasks are independent)
 Run independent tasks in parallel, each in its own worktree (owner, 2026-10-08), within rule 3. Pre-assign migration
 numbers; merge one at a time.

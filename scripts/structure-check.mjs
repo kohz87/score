@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkLedgers } from './ledger-check.mjs'
 import { checkServerInvariants } from './server-invariants-static.mjs'
 
 const LIMIT = 450
@@ -174,6 +175,7 @@ const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(im
 if (invoked) {
   const root = process.argv[2] ? resolve(process.argv[2]) : process.cwd()
   const result = checkStructure(root)
+  result.errors.push(...checkLedgers(root))
   if (result.errors.length) {
     console.error(`Structure check FAILED (${result.errors.length}):`)
     for (const error of result.errors) console.error(`  - ${error}`)

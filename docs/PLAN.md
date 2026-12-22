@@ -829,3 +829,45 @@ no assertion loosened; before/after in docs/reviews/EG.11-slow-tests.md.
 
 **EG.10 Speed** (the lead): the check (baseline 400 s; server tests 322 s, web 116 s) and the e2e run (baseline 7.2 min), cold
 and warm, without weakening any check.
+
+## RT — Score's own runtime, v2 (owner, 2026-12-21/22; decisions 189–193; design docs/design/RT-runtime.md)
+
+Built on branch `v2`. Task branches start from `v2` and merge into `v2`, never `main`; fixes to 3.x are merged from `main`
+into `v2`. The owner decides when `v2` replaces `main`. Order matters; each task passes the full check.
+
+**Every RT task is done only when** (decision 194) its files are at or under 450 lines and in the code map; each bug it
+fixed has a test that failed before the fix and a row in `docs/bugs/v2.md`; each rule its code relies on has a row in
+`docs/invariants/v2-runtime.md` with a proof, a property test or a counterexample; and no earlier test of a bug or
+invariant was weakened. Every brief repeats this, and every review checks it.
+
+**RT.P0 Decisions and design** (lead). Decisions 189–193, this list, the design note, a test of the provider libraries, an
+adversarial review at max effort. Done when every review finding has an answer in the note's review log.
+
+**RT.E1 Engines off** (lead: contract and refusal point; Sonnet: screens and tests). Claude Code and Antigravity cannot be
+added or started, in chats, live sessions, jobs, recipes or schedules. Old runs that name them still open. Done when each
+refusal point has a test, a server test proves that neither program is ever spawned, Add agent offers no such engine, and
+no safety test of the coding launcher was weakened or skipped.
+
+**RT.U1 Baseline UI**. The v2 shell from `docs/design/v2/`: icon rail, chat list, room, resizable panel with full screen that
+resets on navigation, one-line steps, phone layout; Recipes become Workflows and Groups become Rooms, with old links
+redirected. Done when each changed screen matches the prototype at 1440, 1000 and 390px, keyboard and reduced motion work,
+and protected cards are unchanged.
+
+**RT.R1a Moves only**. Run records and approval rules leave `hermes/`; dead code found by the audit goes. Done when the line
+comparison shows only moves.
+
+**RT.R1b Engine registry**. One engine per agent with capability flags; screens show clearly what an engine lacks. Also the
+setting for the agents' workspace base folder, which v2 needs before it runs in live mode.
+
+**RT.R2 Model layer and the first Score agent**. Providers, sealed keys, price job, profiles, transcripts, a fake provider,
+a text-only loop. Done when a Score agent answers in a Direct chat with tokens and cost, on recorded fixtures and in one
+live check.
+
+**RT.R3 Tools and approvals**. Shell in Docker, files, web, MCP, Score's own tools; one approval ledger; a Score agent leads.
+
+**RT.R4 Session, memory, skills, subagents.** **RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
+
+**RT.R7 Agents copied from Hermes, then Hermes removed.** **RT.E2 Unused engine code deleted**, when the owner says so.
+
+Migration numbers: 0114 model_prices, 0115 provider keys, 0116 agent_profiles, 0117 transcripts, 0118 approvals from Score
+agents, 0119 onwards for later tasks.

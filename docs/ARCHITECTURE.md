@@ -6,6 +6,9 @@ Inputs: `docs/SPIKE.md` (what Hermes v0.21 exposes, incl. live tests) and `docs/
 
 ## 1. Shape
 
+> **v2 (decision 189, 2026-12-22):** on branch `v2` Score is moving to its own runtime. This section describes 3.x, and what
+> v2 still uses until each capability moves. The target is in `docs/design/RT-runtime.md`.
+
 Your default preference holds, with **one push-back**: we need a small amount of Python, but as a **Hermes
 plugin** that runs inside Hermes's own processes, not as a separate sidecar service. Reason: the only way to see
 *every* agent's tool calls and approvals live (including Telegram, cron and Kanban-worker runs), and to act on
