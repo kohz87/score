@@ -3,10 +3,8 @@ import { Link } from 'react-router'
 import type { AgentSummary } from '@score/contract'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionNeedsYou, questionsQuery } from '../../data/question-queries.ts'
-import { useMediaQuery } from '../../data/use-media.ts'
 import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { boldRunLink } from '../bold-links.ts'
-import { PHONE } from '../bold-shell-model.ts'
 import { chatAddress } from '../chats/chat-model.ts'
 import { useChatLists } from '../chats/chat-queries.ts'
 import { RoomApprovals } from '../room/ApprovalRequests.tsx'
@@ -31,10 +29,9 @@ function useChatOf(teamId: string | null) {
   const lists = useChatLists()
   const rooms = useStreamQuery(roomsQuery).data
   const teamRooms = useStreamQuery(teamRoomsQuery).data ?? []
-  const phone = useMediaQuery(PHONE)
   return (roomId: string) => {
     const entry = [...lists.groups, ...lists.directs].find((item) => item.room?.id === roomId)
-    if (entry) return { name: entry.name, to: chatAddress(entry, phone) }
+    if (entry) return { name: entry.name, to: chatAddress(entry) }
     const room = [...teamRooms, ...(rooms?.rooms ?? []), ...(rooms?.directs ?? [])].find(
       (item) => item.id === roomId,
     )
