@@ -2,7 +2,8 @@ import type { JobSource } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { endJob } from '../../../src/domain/exchanges/decisions.ts'
-import * as now from '../../../src/domain/triggers/queue.ts'
+import { takeCall } from '../../../src/domain/triggers/queue.ts'
+import { skipQueued, startQueued } from '../../../src/domain/work/queue.ts'
 import { exchangeHarness } from '../exchange-harness.ts'
 import * as old from './old-queue.ts'
 import { storeTrigger } from './work-helpers.ts'
@@ -10,6 +11,7 @@ import { storeTrigger } from './work-helpers.ts'
 // RT.R5-2: the queue that serves every kind of work does with trigger calls exactly what the triggers' own queue did.
 
 type Queue = Pick<typeof old, 'takeCall' | 'startQueued' | 'skipQueued'>
+const now: Queue = { takeCall, startQueued, skipQueued }
 type Op =
   | { do: 'call'; trigger: number }
   | { do: 'turn'; ok: boolean }

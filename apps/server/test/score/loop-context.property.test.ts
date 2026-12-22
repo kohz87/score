@@ -1,7 +1,9 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { estimateTokens, fitHistory, outputLimit } from '../../src/runtimes/score/context.ts'
-import type { Entry } from '../../src/runtimes/score/types.ts'
+import type { Entry, ToolSpec } from '../../src/runtimes/score/types.ts'
+import { answers, isSummary, past } from './compaction-helpers.ts'
+import { MemoryStore, play, targets } from './loop-helpers.ts'
 
 const text = fc.string({ unit: 'grapheme', maxLength: 30 })
 const roles = fc.constantFrom<Entry['role'][]>(
@@ -103,4 +105,49 @@ test('80% is allowed and one token more is not; half is rounded up', () => {
   expect(half(history)).toMatchObject({ leftOutTurns: 2, tooBig: false })
   expect(half([turn('a')])).toMatchObject({ leftOutTurns: 1, tooBig: false })
   expect(half([])).toMatchObject({ leftOutTurns: 0, tooBig: true })
+})
+
+// Fixed bug: the loop didn't hand the size of the tools in, so a request could pass the window that they take a part of.
+test('the tools of a turn count in the 80% of the window', async () => {
+  let summaries = 0
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 0, max: 12 }),
+      fc.integer({ min: 0, max: 24 }),
+      async (turns, kilobytes) => {
+        const specs: ToolSpec[] = Array.from({ length: kilobytes }, (_, n) => ({
+          ...{ name: `tool_${n}`, description: 'x'.repeat(1000) },
+          parameters: { type: 'object' },
+        }))
+        const never = () => Promise.reject(new Error('Nothing is called here'))
+        const store = new MemoryStore({ entries: past(turns, 3000) })
+        const { end, fake } = await play(
+          (request) => answers(isSummary(request) ? 'Short.' : 'Done.'),
+          {
+            ...{
+              store,
+              spec: { targets: targets(16_000) },
+              tools: { offer: () => ({ specs, run: never }) },
+            },
+          },
+        )
+        expect(end).toMatchObject({ status: 'completed' })
+        for (const { system, messages, tools } of fake.requests) {
+          const bytes = [
+            system,
+            ...messages.flatMap(({ parts }) => parts.map((p) => ('text' in p ? p.text : ''))),
+          ]
+            .concat(tools.map((spec) => JSON.stringify(spec)))
+            .reduce((sum, part) => sum + Buffer.byteLength(part), 0)
+          expect(estimateTokens(bytes)).toBeLessThanOrEqual(16_000 * 0.8)
+        }
+        // Not more often than needed: it's the tools that make these too long.
+        const all = turns * 3010 + kilobytes * 1100
+        if (all < 30_000) expect(store.count('summary')).toBe(0)
+        if (turns * 3010 < 30_000) summaries += store.count('summary')
+      },
+    ),
+    { numRuns: 60 },
+  )
+  expect(summaries).toBeGreaterThan(0)
 })

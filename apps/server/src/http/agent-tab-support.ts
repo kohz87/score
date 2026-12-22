@@ -66,5 +66,5 @@ export function agentTabSupport(
     })
     return stored
   }
-  return { mutation, announce, db, clock }
+  return { mutation, announce, db, ingest, clock }
 }

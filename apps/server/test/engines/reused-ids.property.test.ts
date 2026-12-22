@@ -11,6 +11,12 @@ import {
   removeAllNotes,
 } from '../../src/domain/score-agents/memory.ts'
 import { removeScoreAgent } from '../../src/domain/score-agents/store.ts'
+import {
+  putSkill,
+  removeAllTicks,
+  setSkillFor,
+  skillNamesOf,
+} from '../../src/domain/skills/store.ts'
 import { engineOf, isIdTaken } from '../../src/engines/engine-of.ts'
 import { getCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import '../helpers/fast-check-seed.ts'
@@ -63,6 +69,10 @@ const detail = (id: string, runtime?: string): AgentDetail => ({
 })
 
 const ID = 'builder'
+const SKILL = {
+  ...{ name: 'notes', description: 'Notes', digest: 'a'.repeat(64) },
+  files: [{ path: 'SKILL.md', text: 'x' }],
+}
 const lifecycle = (sqlite: typeof db.sqlite, state: string, operation: string | null) =>
   sqlite
     .prepare(
@@ -92,15 +102,18 @@ test('any order of create, remove and create again: one engine serves the id, th
       sqlite.exec(
         `DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;
          DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;
-         DELETE FROM score_memory;`,
+         DELETE FROM score_memory; DELETE FROM score_skills;`,
       )
       // Brings the provider of a changed agent.
       storeProfile(world, 'provider-only', 'score', true)
+      putSkill(sqlite, SKILL, undefined, NOW)
       let codingRow = false
       let live: string | null = null
       let owner = 'hermes'
       /** How many agents had the id before this one. */
       let agents = 0
+      /** The last of them that was given a skill. */
+      let ticked = -1
       for (const op of ops) {
         if (op === 'rename') {
           // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
@@ -111,12 +124,15 @@ test('any order of create, remove and create again: one engine serves the id, th
           changeNow(world, ID, next)
           live = owner = next
           // RT.R4-5: a Score agent keeps notes, also while Codex runs it for a time.
-          if (live === 'score')
+          if (live === 'score') {
             addNote(
               sqlite,
               { agentId: ID, about: 'work', text: `Of agent ${agents}`, by: { kind: 'person' } },
               NOW,
             )
+            setSkillFor(sqlite, ID, SKILL.name, true, NOW)
+            ticked = agents
+          }
         } else if (op === 'remove') {
           if (live === null) continue
           if (live === 'score') {
@@ -134,6 +150,7 @@ test('any order of create, remove and create again: one engine serves the id, th
             sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
           }
           removeAllNotes(sqlite, ID)
+          removeAllTicks(sqlite, ID)
           live = null
           agents += 1
         } else if (live !== null) continue
@@ -159,6 +176,8 @@ test('any order of create, remove and create again: one engine serves the id, th
       // No note of an earlier agent is left for this one.
       expect(notesOf(sqlite, ID).every(({ text }) => text === `Of agent ${agents}`)).toBe(true)
       if (live === null) expect(memorySection(sqlite, ID)).toBe('')
+      // Nor a skill; one that was given stays while another engine runs the agent.
+      expect(skillNamesOf(sqlite, ID)).toEqual(ticked === agents ? [SKILL.name] : [])
       // The update. Hermes has a profile of that name whatever happened: the worst case.
       const hermes = recordingPort({ listAgents: [detail(ID)], listAgentDetails: [detail(ID)] })
       const coding = recordingCoding(

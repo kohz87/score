@@ -11,7 +11,7 @@ import { deleteJob } from './exchanges/job-life.ts'
 import { readOrch } from './orchestration/store.ts'
 import { compactingSessions, rewindingRooms } from './room-rewinding.ts'
 import { roomRow } from './rooms.ts'
-import type { WorkOptions } from './work/kinds.ts'
+import { CHAT_DELETED, type WorkOptions } from './work/kinds.ts'
 import { dropQueue } from './work/queue.ts'
 
 const count = (sqlite: DatabaseSync, sql: string, ...args: string[]): number =>
@@ -148,7 +148,7 @@ export function deleteRoom(
       sqlite.prepare(`DELETE FROM ${table} WHERE brief_id = ?`).run(id)
   sqlite.prepare('DELETE FROM plan_start_runs WHERE room_id = ?').run(roomId)
   // 3.28.0: calls waiting for this room's job go with the room.
-  const dropped = dropQueue(sqlite, roomId, 'Its chat was deleted.', nowIso, options)
+  const dropped = dropQueue(sqlite, roomId, CHAT_DELETED, nowIso, options)
   sqlite.prepare('DELETE FROM briefs WHERE room_id = ?').run(roomId)
   deleteToolRowsOfRoom(sqlite, roomId)
   sqlite

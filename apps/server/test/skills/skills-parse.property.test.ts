@@ -8,6 +8,8 @@ import { main, parsed, refusalOf, save, skillFiles } from './skills-helpers.ts'
 
 engineSuite()
 
+/** What nobody sees on a page. */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}]/gu
 const part = fc.oneof(
   fc.constantFrom('a', 'b', 'SKILL.md', 'references', '..', '.', '', 'C:', 'a\\b', 'x\0y', 'é'),
   fc.string({ unit: 'binary', maxLength: 6 }),
@@ -21,7 +23,8 @@ const path = fc.oneof(
 )
 const text = fc
   .string({ unit: 'binary', maxLength: 60 })
-  .filter((value) => value.isWellFormed() && !/[\0\uFFFD]/.test(value))
+  .map((value) => value.replace(HIDDEN, ''))
+  .filter((value) => value.isWellFormed() && !value.includes('\uFFFD'))
 
 test('only clean paths are taken, and any `file` gives a stored text or nothing', () => {
   const { db } = copyOf()
@@ -41,7 +44,7 @@ test('only clean paths are taken, and any `file` gives a stored text or nothing'
             one.split('/').every((name) => !['', '.', '..'].includes(name)),
         )
         const folded = new Set(paths.map((one) => one.normalize('NFC').toLowerCase()))
-        if (!clean || folded.size < paths.length) {
+        if (!clean || paths.some((one) => one.search(HIDDEN) >= 0) || folded.size < paths.length) {
           expect(skill.ok).toBe(false)
           return
         }

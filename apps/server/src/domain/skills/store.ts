@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { redactKeys } from '../../redact-keys.ts'
-import { plain } from '../../runtimes/score/tool-schema.ts'
+import { promptLine } from '../../visible-text.ts'
 import { listScoreAgents } from '../score-agents/store.ts'
 import type { ParsedSkill } from './parse.ts'
 
@@ -138,13 +138,18 @@ export function setSkillFor(
     .run(name, agentId, now)
 }
 
+/** For an agent that is removed from the team: nobody who gets its id later may have its skills. */
+export function removeAllTicks(sqlite: DatabaseSync, agentId: string): void {
+  sqlite.prepare('DELETE FROM score_skill_agents WHERE agent_id = ?').run(agentId)
+}
+
 /** What the prompt says of the agent's skills: one line for each, and nothing of their text. Empty when it has none. */
 export function skillsSection(sqlite: DatabaseSync, agentId: string): string {
   const lines = skillNamesOf(sqlite, agentId).map((name) => {
     const { description } = z
       .object({ description: z.string() })
       .parse(sqlite.prepare('SELECT description FROM score_skills WHERE name = ?').get(name))
-    return `- ${name}: ${plain(redactKeys(description))}`
+    return `- ${name}: ${redactKeys(promptLine(description))}`
   })
   return lines.length === 0
     ? ''

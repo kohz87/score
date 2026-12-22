@@ -10,15 +10,25 @@ import { expect, test } from 'vitest'
 
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
 const IMPORTS: Record<string, string[]> = {
-  'domain/skills/parse.ts': ['../../knowledge/note.ts', '@score/contract', 'node:crypto'],
+  'domain/skills/parse.ts': [
+    ...['../../knowledge/note.ts', '../../redact-keys.ts', '../../visible-text.ts'],
+    ...['@score/contract', 'node:crypto'],
+  ],
   'domain/skills/store.ts': [
-    ...['../../errors.ts', '../../redact-keys.ts', '../../runtimes/score/tool-schema.ts'],
+    ...['../../errors.ts', '../../redact-keys.ts', '../../visible-text.ts'],
     ...['../score-agents/store.ts', './parse.ts', '@score/contract', 'node:sqlite', 'zod'],
   ],
   'runtimes/score/tools/load-skill.ts': [
-    ...['../../../db/index.ts', '../../../domain/skills/parse.ts'],
+    ...['../../../db/index.ts', '../../../domain/skills/parse.ts', '../../../redact-keys.ts'],
     ...['../../../domain/skills/store.ts', '../tool-specs.ts', './allowed.ts', './ask-person.ts'],
-    ...['./checked-arguments.ts', './gate-rules.ts', './types.ts', 'node:sqlite', 'zod'],
+    ...[
+      './checked-arguments.ts',
+      './gate-rules.ts',
+      './limits.ts',
+      './types.ts',
+      'node:sqlite',
+      'zod',
+    ],
   ],
   'http/skills.ts': [
     ...['../auth/human.ts', '../db/index.ts', '../domain/agents.ts'],

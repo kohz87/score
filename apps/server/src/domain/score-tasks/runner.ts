@@ -140,7 +140,7 @@ export function startReady(
         )
         .run(title, opening, id)
     }
-    if (busy.has(agentId) || isPaused(sqlite, agentId)) continue
+    if (busy.has(agentId) || isPaused(sqlite, id, agentId)) continue
     if ((lifecycleOf(sqlite, agentId)?.state ?? 'ready') !== 'ready') continue
     const before = drafts.length
     try {

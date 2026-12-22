@@ -13,6 +13,9 @@ export interface McpToolName {
 /** One of Score's own names (`shell`, `orch.start`), or the tool of an MCP server. */
 export type ToolName = string | McpToolName
 
+/** The tool that writes a note. Its calls are the only thing in a transcript that ever changes (`blank-note.ts`). */
+export const REMEMBER_TOOL = 'remember'
+
 /** Tool names a model may see. */
 export const MODEL_NAME = /^[A-Za-z0-9_-]{1,64}$/
 const MAX = 64

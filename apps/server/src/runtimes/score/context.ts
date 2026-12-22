@@ -1,5 +1,5 @@
 import { pairTools, type Message, type ToolEntry } from './tool-pairs.ts'
-import { LIMITS, type Entry, type ModelTarget } from './types.ts'
+import { LIMITS, type Entry, type ModelTarget, type ToolSpec } from './types.ts'
 
 /** The part of a model's window that system, history and input may fill together. */
 const WINDOW_SHARE = 0.8
@@ -33,9 +33,16 @@ export function entryBytes({ text, calls = [], results = [] }: Entry): number {
   return bytes
 }
 
+/** The size of the tool specs of a request, counted as `toolSpecs` counts them. */
+export const specBytes = (specs: readonly ToolSpec[]): number =>
+  specs.reduce((bytes, spec) => bytes + Buffer.byteLength(JSON.stringify(spec)), 0)
+
 /** The size of these messages as a request, by Score's own estimate. */
-export const requestTokens = (system: string, messages: readonly Message[]): number =>
-  estimateTokens(Buffer.byteLength(system) + sizeOf(messages))
+export const requestTokens = (
+  system: string,
+  messages: readonly Message[],
+  toolBytes = 0,
+): number => estimateTokens(Buffer.byteLength(system) + toolBytes + sizeOf(messages))
 
 /** Whether the request, with all earlier turns, passes the share of the window that it may fill. */
 export function needsCompaction(
@@ -72,7 +79,7 @@ export function outputLimit(windowTokens: number | null): number {
  */
 export function fitHistory(input: {
   system: string
-  /** The size of the tool specs that go with the request (`toolSpecs().bytes`). Left out: there are none. */
+  /** The size of the tool specs that go with the request (`specBytes`). Left out: there are none. */
   toolBytes?: number
   history: readonly ToolEntry[]
   input: string

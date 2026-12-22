@@ -9,6 +9,7 @@ import { agentPausedAt, lifecycleOf } from '../agent-lifecycle.ts'
 import { freeRoomName, insertRoom, roomChanged } from '../rooms.ts'
 import { teamPausedAt } from '../team-pause.ts'
 import { closeWork, somethingOpen } from '../work/close-work.ts'
+import { CHAT_DELETED } from '../work/kinds.ts'
 import { takeCall } from '../work/queue.ts'
 import { dueJobs } from './due.ts'
 import {
@@ -246,7 +247,7 @@ export function settleFire(
   const fire = readFire(sqlite, id, dueAt)
   if (!fire || fire.settled || isUnfinished(sqlite, fire)) return []
   if (fire.outcome === 'waiting') {
-    noteFire(sqlite, { id, dueAt }, { outcome: 'skipped', reason: 'Its chat was deleted.' }, now)
+    noteFire(sqlite, { id, dueAt }, { outcome: 'skipped', reason: CHAT_DELETED }, now)
     return []
   }
   const reason = whyFailed(sqlite, fire)

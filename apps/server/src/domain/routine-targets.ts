@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { RepeatingJobSchema, type RepeatingJob, type RoutineSummary } from '@score/contract'
+import { engineOf } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { storeMessage } from './rooms.ts'
@@ -25,7 +26,8 @@ export function targetOf(
 export function repeatingJob(sqlite: DatabaseSync, summary: RoutineSummary): RepeatingJob {
   return RepeatingJobSchema.parse({
     ...summary,
-    by: 'hermes',
+    // Who runs the agent keeps the jobs that are listed for it here.
+    by: engineOf(sqlite, agentOf(summary.id)),
     agentId: agentOf(summary.id),
     nextRunAt: summary.nextRunAt ?? null,
     provider: summary.provider ?? null,

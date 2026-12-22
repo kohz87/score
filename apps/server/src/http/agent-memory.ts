@@ -6,6 +6,7 @@ import {
   type MemoryItem,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
+import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { noSuchAgent } from '../domain/score-agents/lifecycle.ts'
 import {
@@ -19,6 +20,7 @@ import { getScoreAgent } from '../domain/score-agents/store.ts'
 import { capabilitiesOf } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
+import { blankNote } from '../runtimes/score/blank-note.ts'
 import { AgentParams, type AgentTabSupport } from './agent-tab-support.ts'
 import { textsOutsideReceipts } from './score-agent-receipts.ts'
 
@@ -26,7 +28,7 @@ import { textsOutsideReceipts } from './score-agent-receipts.ts'
 export function registerAgentMemoryRoutes(
   app: FastifyInstance,
   port: EnginePort,
-  { mutation, announce, db, clock }: AgentTabSupport,
+  { mutation, announce, db, ingest, clock }: AgentTabSupport,
 ): void {
   /** Score's database when the agent is one of its own, a removed one included; else null. */
   const store = (agentId: string) =>
@@ -71,8 +73,7 @@ export function registerAgentMemoryRoutes(
       ? own.tx((sqlite) => {
           assertThere(sqlite, agentId)
           const note = { agentId, about: 'work', text, by: { kind: 'person' } } as const
-          const { id } = addNote(sqlite, note, now())
-          return notesOf(sqlite, agentId).find((made) => made.id === id)!
+          return addNote(sqlite, note, now())
         })
       : await port.addMemory(agentId, text)
     await announce(agentId)
@@ -81,12 +82,18 @@ export function registerAgentMemoryRoutes(
 
   app.delete('/api/agents/:agentId/memory/:id', mutation, async (request) => {
     const { agentId, id } = AgentParams.extend({ id: MemoryIdSchema }).parse(request.params)
-    const own = store(agentId)
-    if (own)
-      own.tx((sqlite) => {
-        assertThere(sqlite, agentId)
-        if (!removeNote(sqlite, agentId, id, now()))
-          throw new HttpError(404, 'not_found', 'Couldn’t find that memory entry.')
+    if (store(agentId))
+      // There with the database.
+      await ingest!.submit({
+        source: 'agent-tabs',
+        identity: randomUUID(),
+        apply({ sqlite }) {
+          assertThere(sqlite, agentId)
+          const note = notesOf(sqlite, agentId).find((one) => one.id === id)
+          if (!note || !removeNote(sqlite, agentId, id, now()))
+            throw new HttpError(404, 'not_found', 'Couldn’t find that memory entry.')
+          return blankNote(sqlite, agentId, note.text)
+        },
       })
     else await port.deleteMemory(agentId, id)
     await announce(agentId)

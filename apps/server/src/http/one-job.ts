@@ -9,7 +9,14 @@ import { jobDeleted } from '../domain/exchanges/job-life.ts'
 import { jobFromRow, jobRow } from '../domain/exchanges/store.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { roomRow } from '../domain/rooms.ts'
-import { hasQueued, listQueue, skipQueued, startQueued } from '../domain/triggers/queue.ts'
+import {
+  canStartQueued,
+  hasQueued,
+  listQueue,
+  queuedRooms,
+  skipQueued,
+  startQueued,
+} from '../domain/work/queue.ts'
 import { onChatReopened } from '../domain/work/reopened.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
@@ -22,6 +29,11 @@ import { requestIdempotency } from './idempotency.ts'
 
 /** How often a call that waits for the end of an execution hold looks again. The hold itself tells nobody. */
 const HELD_MS = 1_000
+/**
+ * How often every room with a waiting call is looked at. Nobody tells that a lead became ready, for one, and a wake that was
+ * lost is made up for.
+ */
+export const QUEUE_TICK_MS = 30_000
 
 export function registerOneJobRoutes(
   app: FastifyInstance,
@@ -77,6 +89,9 @@ export function registerOneJobRoutes(
     void startNext(rooms)
   }, HELD_MS)
   heldTimer.unref()
+  const startAll = () => void startNext(db.read(queuedRooms))
+  const tick = setInterval(startAll, QUEUE_TICK_MS)
+  tick.unref()
 
   /**
    * Starts the oldest waiting call of each room that no longer has a job running, then its lead's turn. One room's
@@ -91,6 +106,8 @@ export function registerOneJobRoutes(
           held.add(roomId)
           continue
         }
+        // Nothing is written for a room that the tick finds busy, archived or being rewound.
+        if (!db.read((sqlite) => canStartQueued(sqlite, roomId))) continue
         await ingest.submit({
           source: 'triggers',
           identity: randomUUID(),
@@ -101,20 +118,16 @@ export function registerOneJobRoutes(
           },
         })
       } catch (error) {
-        app.log.error({ err: error, roomId }, 'Starting the next queued trigger call failed')
+        // A lead that isn't ready yet: said once a tick, that would fill the log.
+        const level = error instanceof HttpError ? 'debug' : 'error'
+        app.log[level]({ err: error, roomId }, 'Starting the next queued call failed')
       }
     }
     if (started) dispatch()
   }
 
   // At start: a job that ended while Score was down left its room's queue waiting (review).
-  app.addHook('onReady', async () => {
-    const rooms = db.read(
-      (sqlite) =>
-        sqlite.prepare('SELECT DISTINCT room_id FROM room_queue').all() as { room_id: string }[],
-    )
-    if (rooms.length > 0) void startNext(rooms.map((row) => row.room_id))
-  })
+  app.addHook('onReady', async () => startAll())
 
   // A job that ends by any path (Stop job, Close, Delete, its run ending, Done) frees its chat for the next call.
   const stopListening = ingest.onCommitted((events) => {
@@ -132,6 +145,7 @@ export function registerOneJobRoutes(
     stopListening()
     stopReopened()
     clearInterval(heldTimer)
+    clearInterval(tick)
   })
 
   app.post('/api/jobs/:jobId/end', mutation, async (request) => {

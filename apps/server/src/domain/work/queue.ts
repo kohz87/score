@@ -59,8 +59,9 @@ function enqueueCall(sqlite: DatabaseSync, call: WorkCall, now: string): string 
 
 /**
  * A call starts now when its room is free and nothing older waits; otherwise it goes to the back of the queue, and a free
- * room starts its oldest waiting call. A Direct chat has no queue of jobs: the turn waits behind the others there. Throws
- * the reason when the call can't be taken, before anything is written.
+ * room starts its oldest waiting call. A Direct chat has no queue of jobs: the turn waits behind the others there, and only
+ * while the chat is being rewound does a call wait here. Throws the reason when the call can't be taken, before anything is
+ * written.
  */
 export function takeCall(
   sqlite: DatabaseSync,
@@ -69,18 +70,18 @@ export function takeCall(
   options: WorkOptions = {},
 ): TakenCall {
   const shut = chatRefusal(sqlite, call.roomId, options)
-  if (shut) throw shut
+  if (shut && !shut.passes) throw shut.error
   const terms = workKind(call.kind, options).wanted(sqlite, call)
   if ('dropped' in terms) throw new HttpError(409, 'conflict', terms.dropped)
-  const free = !activeJob(sqlite, call.roomId)
+  const free = !shut && !activeJob(sqlite, call.roomId)
   const refused = callRefusal(sqlite, call)
   // A lead that isn't ready yet may be by the time the running job ends.
   if (refused && (free || !refused.passes)) throw refused.error
   let drafts: DomainEventDraft[] = []
   if (free) {
-    const older = startOldest(sqlite, call.roomId, now, options)
+    const older = startWaiting(sqlite, call.roomId, now, options)
     drafts = older.drafts
-    if (!older.started && !older.stuck) {
+    if (!older.stuck && !activeJob(sqlite, call.roomId)) {
       const made = startWork(sqlite, call, now, options)
       drafts.push(...made.drafts, ...(older.found ? roomChanged(sqlite, call.roomId, now) : []))
       return { started: true, jobId: made.jobId, drafts }
@@ -160,9 +161,27 @@ export function hasQueued(sqlite: DatabaseSync, roomId: string): boolean {
   return Boolean(sqlite.prepare('SELECT 1 FROM room_queue WHERE room_id = ? LIMIT 1').get(roomId))
 }
 
+/** Whether `startQueued` has something to do in the room (also cheap). */
+export const canStartQueued = (
+  sqlite: DatabaseSync,
+  roomId: string,
+  options: WorkOptions = {},
+): boolean =>
+  hasQueued(sqlite, roomId) &&
+  !activeJob(sqlite, roomId) &&
+  chatRefusal(sqlite, roomId, options) === null
+
+/** Every room with a call waiting. */
+export const queuedRooms = (sqlite: DatabaseSync): string[] =>
+  sqlite
+    .prepare('SELECT DISTINCT room_id FROM room_queue')
+    .all()
+    .map((row) => String(row['room_id']))
+
 /**
- * Starts the oldest waiting call when the room has no job running. A call nobody wants any more, or that can't start here
- * now, is dropped and told why. Returns `started` so the caller dispatches the turn.
+ * Starts the oldest waiting call when the room has no job running; in a Direct chat, where no job keeps the next one waiting,
+ * all of them. A call nobody wants any more, or that can't start here now, is dropped and told why. Returns `started` so the
+ * caller dispatches the turn.
  */
 export function startQueued(
   sqlite: DatabaseSync,
@@ -170,13 +189,28 @@ export function startQueued(
   now: string,
   options: WorkOptions = {},
 ): { started: boolean; drafts: DomainEventDraft[] } {
-  if (activeJob(sqlite, roomId) || !hasQueued(sqlite, roomId)) return { started: false, drafts: [] }
-  if (chatRefusal(sqlite, roomId, options)) return { started: false, drafts: [] }
-  const { started, stuck, drafts } = startOldest(sqlite, roomId, now, options)
+  if (!canStartQueued(sqlite, roomId, options)) return { started: false, drafts: [] }
+  const { started, stuck, drafts } = startWaiting(sqlite, roomId, now, options)
   // The call stays first and is tried again at the next job end or call.
-  if (stuck) throw stuck
+  if (stuck && !started) throw stuck
   // Nobody wanted what waited: the queue emptied, so the room's Next up changed.
   return { started, drafts: started ? drafts : [...drafts, ...roomChanged(sqlite, roomId, now)] }
+}
+
+/** `startOldest` until the room is taken or nothing more can start. `started` and `found`: at least once. */
+function startWaiting(
+  sqlite: DatabaseSync,
+  roomId: string,
+  now: string,
+  options: WorkOptions,
+): ReturnType<typeof startOldest> {
+  const all = startOldest(sqlite, roomId, now, options)
+  for (let last = all; last.started && !activeJob(sqlite, roomId);) {
+    last = startOldest(sqlite, roomId, now, options)
+    all.drafts.push(...last.drafts)
+    all.stuck = last.stuck
+  }
+  return all
 }
 
 /** The caller has checked that the room is free. `stuck`: the oldest call has to wait for its lead; nothing was written. */

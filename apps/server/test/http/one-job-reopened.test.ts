@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { QUEUE_TICK_MS } from '../../src/http/one-job.ts'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { deleteRoom } from '../../src/domain/room-delete.ts'
 import { holdRoomUntil, releaseRoom, rewindingRooms } from '../../src/domain/room-rewinding.ts'
@@ -17,8 +18,19 @@ const source = {
   ...{ app: 'Portal', ref: '1', title: null, link: null, triggerId: TRIGGER },
   missing: [],
 }
+/** Makes the clock of the 30-second look the test's own; everything else goes on in real time. */
+let look: () => void
 beforeEach(async () => {
+  const { setInterval: real } = globalThis
+  const spy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((
+    run: () => void,
+    ms?: number,
+  ) => {
+    if (ms === QUEUE_TICK_MS) look = run
+    return real(run, ms)
+  }) as typeof setInterval)
   state = await startRoutingTest()
+  spy.mockRestore()
   const { db, roomId } = state
   storeTrigger(db, TRIGGER, AT)
   db.sqlite.prepare("UPDATE rooms SET routing = 'exchanges' WHERE id = ?").run(roomId)
@@ -98,6 +110,36 @@ test('while Score holds all agent work nothing starts; once it no longer does, t
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(waiting()).toBe(1)
   hold = null
+  await started()
+})
+
+// Fixed bug: only the end of a job, a new call or a restart looked at the queue.
+test('every 30 seconds each room with a waiting call is looked at: a lead that became ready starts it', async () => {
+  const { sqlite } = state.db
+  expect(QUEUE_TICK_MS).toBe(30_000)
+  waitingCall()
+  const lead = (is: string) =>
+    sqlite
+      .prepare(
+        `INSERT INTO agent_lifecycle (agent_id, incarnation_id, state)
+         SELECT lead_agent_id, ?3, ?1 FROM rooms WHERE id = ?2
+         ON CONFLICT (agent_id) DO UPDATE SET state = ?1`,
+      )
+      .run(is, state.roomId, randomUUID())
+  const keys = () => sqlite.prepare("SELECT 1 FROM ingest_keys WHERE source = 'triggers'").all()
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 50))
+  const before = keys().length
+  lead('setting_up')
+  look()
+  await settled()
+  sqlite.prepare('UPDATE rooms SET archived = 1 WHERE id = ?').run(state.roomId)
+  look()
+  await settled()
+  sqlite.prepare('UPDATE rooms SET archived = 0 WHERE id = ?').run(state.roomId)
+  // A look that finds nothing to do leaves nothing behind.
+  expect([waiting(), keys().length]).toEqual([1, before])
+  lead('ready')
+  look()
   await started()
 })
 

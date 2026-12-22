@@ -1,9 +1,13 @@
 import { TeamSkillNameSchema, type TeamSkillFile } from '@score/contract'
 import { createHash } from 'node:crypto'
 import { parseNote } from '../../knowledge/note.ts'
+import { redactKeys } from '../../redact-keys.ts'
+import { hidesText } from '../../visible-text.ts'
 
 // A skill as a person gives it: a `SKILL.md` with a name and a description at the top, and other text files beside it. All of
-// it stays text: no link, include, template or variable in it is ever resolved, and no path in it is ever opened.
+// it stays text: no link, include, template or variable in it is ever resolved, and no path in it is ever opened. What an agent
+// would get is what the person sees, so a text that hides something is refused; so is one with a key, because all of it is
+// stored as it is.
 
 /** Bytes, but `path`: characters. */
 export const SKILL_LIMITS = { files: 64, file: 262_144, total: 1_048_576, path: 200 } as const
@@ -29,6 +33,8 @@ const NEEDS = 'SKILL.md needs a name and a description at the top.'
 const BAD_NAME =
   'The name of a skill has small letters, digits and hyphens only, starts with a letter or digit and is at most 64 long.'
 
+const KEY = 'Take the key or password out first: Score would keep it as readable text.'
+
 const refused = (text: string) => ({ ok: false as const, text })
 const byteLength = (text: string) => Buffer.byteLength(text)
 
@@ -46,7 +52,7 @@ export const skillBody = (text: string): string => text.slice(blockOf(text)?.len
 /** Relative, in one spelling, on one line. A drive letter or a backslash means a place on some computers. */
 function isCleanPath(path: string): boolean {
   if (path.length > SKILL_LIMITS.path || /^[A-Za-z]:|\\/.test(path)) return false
-  if (/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(path)) return false
+  if (/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(path) || hidesText(path)) return false
   return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
 }
 /** What some computers take for the same file. */
@@ -54,6 +60,8 @@ const sameFile = (path: string) => path.normalize('NFC').toLowerCase()
 
 /** Bytes that are no text arrive as half a character or as the sign that stands for a broken one. */
 const isText = (text: string) => text.isWellFormed() && !/[\0\uFFFD]/.test(text)
+
+const hasKey = (text: string) => redactKeys(text) !== text
 
 const byPath = (a: SkillFile, b: SkillFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 
@@ -67,6 +75,8 @@ export function parseSkill(
   const seen = new Set<string>()
   let total = 0
   for (const { path, text } of given) {
+    // Not named: the name is what holds the key.
+    if (hasKey(path)) return refused(`The name of a file looks like a key or password. ${KEY}`)
     if (!isCleanPath(path)) return refused('A file of this skill has a path Score can’t use.')
     if (seen.has(sameFile(path))) return refused(`“${path}” is in this skill twice.`)
     seen.add(sameFile(path))
@@ -76,6 +86,12 @@ export function parseSkill(
     total += size
   }
   if (total > SKILL_LIMITS.total) return refused('This skill is larger than 1 MB.')
+  for (const { path, text } of given) {
+    // The mark at the very start of a file only says how it is written.
+    if (hidesText(text.replace(/^\uFEFF/, '')))
+      return refused(`“${path}” has characters that can’t be seen. Remove them first.`)
+    if (hasKey(text)) return refused(`“${path}” holds what looks like a key or password. ${KEY}`)
+  }
 
   const main = given.find(({ path }) => path === SKILL_FILE)
   if (!main) return refused('A skill needs a file SKILL.md at the top of its folder.')
@@ -89,6 +105,11 @@ export function parseSkill(
   const line = description.trim()
   if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(line) || !line.isWellFormed())
     return refused('The description of a skill has to be one line of text.')
+  // Its own look: the YAML of the block can spell a character without showing it.
+  if (hidesText(line))
+    return refused('The description of this skill has characters that can’t be seen.')
+  if (hasKey(line) || hasKey(checked.data))
+    return refused(`SKILL.md holds what looks like a key or password. ${KEY}`)
   if (Array.from(line).length > DESCRIPTION_MAX)
     return refused(`The description of a skill is at most ${DESCRIPTION_MAX} characters long.`)
 

@@ -39,6 +39,10 @@ const RoomSchema = z.object({
   lead_agent_id: z.string().nullable(),
 })
 type WorkRoom = z.infer<typeof RoomSchema>
+interface Refusal {
+  error: HttpError
+  passes: boolean
+}
 
 function workRoom(sqlite: DatabaseSync, roomId: string): WorkRoom {
   const row = sqlite
@@ -48,18 +52,25 @@ function workRoom(sqlite: DatabaseSync, roomId: string): WorkRoom {
   return RoomSchema.parse(row)
 }
 
-/** Why the chat takes no work at all just now, whoever it is for; what waits there goes on waiting. */
+/**
+ * Why the chat starts no work at all just now, whoever it is for; what waits there goes on waiting. `passes`: it ends without
+ * anybody's doing, so a new call waits too.
+ */
 export function chatRefusal(
   sqlite: DatabaseSync,
   roomId: string,
   { hold }: WorkOptions,
-): HttpError | null {
-  if (hold != null) return new HttpError(423, 'execution_frozen', hold, { notice: hold })
+): Refusal | null {
+  const no = (error: HttpError, passes = false) => ({ error, passes })
+  if (hold != null) return no(new HttpError(423, 'execution_frozen', hold, { notice: hold }))
   if (workRoom(sqlite, roomId).archived)
-    return new HttpError(409, 'conflict', 'This chat is archived.')
+    return no(new HttpError(409, 'conflict', 'This chat is archived.'))
   // A message stored now could be undone with the ones the rewind takes back (fixed-bugs-2 #9, #48).
   if (rewindingRooms.has(roomId))
-    return new HttpError(409, 'conflict', 'This chat is being rewound. Try again in a moment.')
+    return no(
+      new HttpError(409, 'conflict', 'This chat is being rewound. Try again in a moment.'),
+      true,
+    )
   return null
 }
 
@@ -67,7 +78,7 @@ export function chatRefusal(
 export function callRefusal(
   sqlite: DatabaseSync,
   call: Pick<WorkCall, 'kind' | 'roomId' | 'agentId' | 'spendCapUsd'>,
-): { error: HttpError; passes: boolean } | null {
+): Refusal | null {
   const room = workRoom(sqlite, call.roomId)
   const no = (status: number, code: string, text: string, passes = false) => ({
     error: new HttpError(status, code, text),
@@ -107,8 +118,8 @@ export function startWork(
   options: WorkOptions = {},
 ): { jobId: string; messageId: string; drafts: DomainEventDraft[] } {
   const kind = workKind(call.kind, options)
-  const refused = chatRefusal(sqlite, call.roomId, options) ?? callRefusal(sqlite, call)?.error
-  if (refused) throw refused
+  const refused = chatRefusal(sqlite, call.roomId, options) ?? callRefusal(sqlite, call)
+  if (refused) throw refused.error
   const { roomId } = call
   const room = workRoom(sqlite, roomId)
   const agentId = call.agentId ?? room.lead_agent_id
