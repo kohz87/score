@@ -40,6 +40,16 @@
   --agent-jade-name: #5ee3bf;
   --agent-saffron-name: #ffc94d;
   --agent-coral-name: #ff97ae;
+  /* The shared pieces (author names, steps heads) read `-text` on `-tint`. Both follow the shell's look, which Search
+     can switch away from the device's (styles/tokens.css follows the device). The tints are that file's values. */
+  --agent-violet-text: var(--agent-violet-name);
+  --agent-jade-text: var(--agent-jade-name);
+  --agent-saffron-text: var(--agent-saffron-name);
+  --agent-coral-text: var(--agent-coral-name);
+  --agent-violet-tint: #2b2552;
+  --agent-jade-tint: #12342c;
+  --agent-saffron-tint: #3b2f10;
+  --agent-coral-tint: #3d1a25;
   --menu-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   --glow: rgba(25, 195, 154, 0.25);
   --glow-soft: rgba(25, 195, 154, 0.15);
@@ -77,5 +87,9 @@
   --agent-jade-name: #00694f;
   --agent-saffron-name: #8a5a00;
   --agent-coral-name: #b01e43;
+  --agent-violet-tint: #ece8ff;
+  --agent-jade-tint: #ddf6ee;
+  --agent-saffron-tint: #fff1d1;
+  --agent-coral-tint: #ffe3e9;
   color-scheme: light;
 }

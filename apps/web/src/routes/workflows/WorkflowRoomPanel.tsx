@@ -1,4 +1,5 @@
 import type { AgentSummary, WorkflowRunSummary } from '@score/contract'
+import { workflowNeedEntries } from '../../bold/room/run-safety-entries.ts'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { useState } from 'react'
 import { Link } from '../../shell/framed-paths.tsx'
@@ -25,7 +26,7 @@ export function WorkflowRoomPanel({
   const run = useWorkflowRun(summary.id)
   const actions = useWorkflowRunActions(summary.id)
   const detail = run.data?.snapshot.run
-  const needs = summary.needsYou.length
+  const needs = workflowNeedEntries(summary).length
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = chosen ?? needs > 0
   const { graph, note } = outcomeLines(summary)

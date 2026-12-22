@@ -253,7 +253,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/needs-badge.ts` — the Chats needs-you count and the button name that explains it.
 - `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
-- `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths.
+- `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
+- `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
 - `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
 - `e2e/shell.ts` — shell helpers for specs: `goTo`, `openSearch` and `shellNav`, through the rail or More by width.
 - `apps/web/src/bold/bold-shell-model.ts` — bold shell view types and path-to-view helper.
@@ -347,7 +348,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
 - `apps/web/src/bold/bold-menus.css` — floating menu primitives and room-picker preview rows.
-- `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`; keeps undo toasts and the safe-look banner off the cards.
+- `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`; keeps undo toasts off the cards and ends the shell above the safe-look banner (`.main` then scrolls).
+- `apps/web/src/bold/bold-agent-colours.test.ts` — contrast of the agent colours in both shell looks.
 - `apps/web/src/bold/bold-motion.css` — live and pulse animations with the reduced-motion reset.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
 - `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the room's own phone layout (860px) and touch screens.
@@ -535,7 +537,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/NeedsJumpChip.tsx` — out-of-view needs jump chip, in its own row under the conversation.
 - `apps/web/src/bold/room/NeedsFocusTracker.tsx` — document focus tracking for cards outside the React tree.
 - `apps/web/src/bold/room/RunSafetyRequests.tsx` — routes recipe jobs to their orchestration or workflow request cards.
-- `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows.
+- `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows; `workflowNeeds`, the one filter of what a workflow run still asks.
+- `apps/web/src/bold/room/run-needs.test.tsx` — ended workflow runs never say "Needs you"; lists every read of `needsYou`.
 - `apps/web/src/bold/room/RunSafetyPins.tsx` — run request pin labels, notice flags and card wrapper.
 - `apps/web/src/bold/room/OrchestrationRunRequests.tsx` — orchestration run request cards.
 - `apps/web/src/bold/room/WorkflowRunRequests.tsx` — workflow run request cards.

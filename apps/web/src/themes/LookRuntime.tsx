@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import type { DataRouter } from 'react-router'
 import { applyTheme } from '../data/theme.ts'
 import { applyBuiltin, applyCustom, clearLook, isBuiltinTheme, type ColorMode } from './engine.ts'
@@ -167,11 +174,29 @@ function LookBanner({
     () => router?.state.location.pathname ?? window.location.pathname,
     () => '/',
   )
-  if (!safe && !failure) return null
+  const shown = safe || failure !== null
+  const banner = useRef<HTMLDivElement>(null)
+  // The new shell ends above the banner (bold/bold-fit.css). Its text wraps, so its height is measured; its distance
+  // from the bottom is the stylesheet's (`--look-banner-bottom`), which changes without anything here noticing.
+  useLayoutEffect(() => {
+    const element = banner.current
+    if (!element) return
+    const root = element.ownerDocument.documentElement
+    const measure = () =>
+      root.style.setProperty('--look-banner-height', `${element.offsetHeight}px`)
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(element)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty('--look-banner-height')
+    }
+  }, [shown])
+  if (!shown) return null
   // The way back leads to the Look settings of the shell the person is in (11.9d).
   const lookPath = path === '/b' || path.startsWith('/b/') ? '/b/settings/look' : '/settings/look'
   return (
-    <div className="look-banner" role="status" data-protected="flex">
+    <div ref={banner} className="look-banner" role="status" data-protected="flex">
       <span>{safe ? 'Safe look: your theme is off for this visit' : failure}</span>
       <a
         href={lookPath}

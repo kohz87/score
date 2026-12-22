@@ -184,7 +184,6 @@ test('the stylesheets switch to the tab bar at the same width as the shell', () 
     'bold-base.css',
     'bold-theme.css',
     'room/bold-room-needs.css',
-    'bold-fit.css',
   ])
     expect(widths(read(file)), file).toEqual(new Set([width]))
   // Two files also hold the room's own 860px layout (BoldRoom.tsx): those blocks must not know the tab bar.
@@ -194,4 +193,10 @@ test('the stylesheets switch to the tab bar at the same width as the shell', () 
     const room = css.slice(css.indexOf('@media (max-width: 860px)'))
     expect(room.slice(0, room.indexOf('\n}\n')), file).not.toMatch(/tabbar|76px|96px/)
   }
+  // bold-fit.css has no tab-bar rule: its one width rule starts just above the phone, for where the toasts go.
+  const fit = read('bold-fit.css')
+  expect(fit).not.toMatch(/tabbar|76px|96px|max-width:/)
+  expect([...fit.matchAll(/@media \(min-width: (\d+)px\)/g)].map((match) => match[1])).toEqual([
+    String(Number(width) + 1),
+  ])
 })

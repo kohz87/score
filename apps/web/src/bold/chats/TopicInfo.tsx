@@ -18,6 +18,7 @@ import { exchangeStatus, jobStateLabel, needsYou } from '../room/room-model.ts'
 import {
   currentExchange,
   type JobRecipe,
+  recipeNeeds,
   recipeRun,
   recipeSummaryLine,
   threadTurns,
@@ -29,6 +30,7 @@ function RecipeRunCard({ recipe, agents }: { recipe: JobRecipe; agents: AgentSum
   const workflows = useStreamQuery(workflowRunsQuery).data ?? []
   const [open, setOpen] = useState(false)
   const match = recipeRun(recipe, orchestrations, workflows)
+  const needs = recipeNeeds(match)
   const runHref =
     match && briefHasRun(match.summary.briefId, orchestrations, workflows)
       ? boldRunLink(match.summary.briefId)
@@ -43,9 +45,9 @@ function RecipeRunCard({ recipe, agents }: { recipe: JobRecipe; agents: AgentSum
         <span className="bold-thread-eyebrow">{kind}</span>
         <b>{title}</b>
         {status && <span className="bold-thread-recipe-status">{status}</span>}
-        {match && match.summary.needsYou.length > 0 && (
+        {needs > 0 && (
           <span className="orch-pill" data-protected="inline">
-            Needs you ({match.summary.needsYou.length})
+            Needs you ({needs})
           </span>
         )}
       </div>
@@ -112,7 +114,7 @@ export function TopicInfo({
   const orchestrations = useStreamQuery(orchestrationsQuery).data ?? []
   const workflows = useStreamQuery(workflowRunsQuery).data ?? []
   const recipeMatch = job.recipe ? recipeRun(job.recipe, orchestrations, workflows) : undefined
-  const recipeWaits = (recipeMatch?.summary.needsYou.length ?? 0) > 0
+  const recipeWaits = recipeNeeds(recipeMatch) > 0
   return (
     <InfoSection
       kind="topic"

@@ -112,6 +112,13 @@ export function BoldShellFrame() {
     return () => body.classList.remove('fit')
   }, [fit])
 
+  // Under the safe-look banner `.main` scrolls rather than the window (bold-fit.css), and it outlives the page in it:
+  // a new page starts at its top. A layout effect, so a page's own jump to an anchor runs after it.
+  const mainRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (mainRef.current && !location.hash) mainRef.current.scrollTop = 0
+  }, [location.pathname, location.hash])
+
   // The More sheet exists only on a phone; it belongs to the address it was opened at.
   const [moreAt, setMoreAt] = useState<string | null>(null)
   if (moreAt !== null && (!phone || moreAt !== location.key)) setMoreAt(null)
@@ -199,7 +206,7 @@ export function BoldShellFrame() {
         <div className="bold-frame" inert={commandOpen || startOpen}>
           {!phone && <ShellRail {...navProps} />}
 
-          <main className={wide ? 'main bold-main-wide' : 'main'}>
+          <main ref={mainRef} className={wide ? 'main bold-main-wide' : 'main'}>
             <ShellFenceNotice pathname={location.pathname} />
             <HermesCheckNotice pathname={location.pathname} />
             {!preview && <NotificationBridge />}

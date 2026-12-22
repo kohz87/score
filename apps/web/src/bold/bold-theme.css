@@ -59,8 +59,12 @@
 
 /* The escape-hatch banner (themes/look.css) sits above the phone tab bar instead of covering Settings. */
 @media (max-width: 600px) {
+  body:has([data-ui='bold']) {
+    --look-banner-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
   body:has([data-ui='bold']) .look-banner {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    bottom: var(--look-banner-bottom);
   }
 }
 

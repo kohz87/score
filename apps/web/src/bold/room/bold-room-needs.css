@@ -73,6 +73,18 @@
   --agent-coral-name: #b01e43;
 }
 
+/* The shared pieces' `-text` and `-tint` were resolved on the shell; on this card they follow the flipped names. */
+[data-ui='bold'] .bold-request {
+  --agent-violet-text: var(--agent-violet-name);
+  --agent-jade-text: var(--agent-jade-name);
+  --agent-saffron-text: var(--agent-saffron-name);
+  --agent-coral-text: var(--agent-coral-name);
+  --agent-violet-tint: color-mix(in srgb, var(--agent-violet-name) 18%, transparent);
+  --agent-jade-tint: color-mix(in srgb, var(--agent-jade-name) 18%, transparent);
+  --agent-saffron-tint: color-mix(in srgb, var(--agent-saffron-name) 18%, transparent);
+  --agent-coral-tint: color-mix(in srgb, var(--agent-coral-name) 18%, transparent);
+}
+
 [data-ui='bold'][data-look='light'] .bold-request {
   --agent-violet-name: #b3a6ff;
   --agent-jade-name: #5ee3bf;
