@@ -11,7 +11,7 @@ import { readApproval } from '../../data/unread-approvals.ts'
 import { approvalChip, TOO_LATE } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
 import { pairingProblem } from '../../bold/bold-errors.ts'
-import { ScoreApprovalParts } from './ApprovalPlace.tsx'
+import { ScoreApprovalCard } from './ApprovalPlace.tsx'
 import { isScoreApproval } from './score-approval-model.ts'
 
 function idempotencyKey() {
@@ -117,12 +117,8 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
   const agents = useStreamQuery(agentsQuery).data ?? []
   const unread = !listed && byId.data === 'unread'
   const known = listed ?? (byId.data === 'unread' ? undefined : byId.data)
-  const {
-    posted,
-    busy,
-    error,
-    decide: submit,
-  } = useApprovalDecision(approvalId, known !== undefined && isScoreApproval(known))
+  const answering = useApprovalDecision(approvalId, known !== undefined && isScoreApproval(known))
+  const { posted, busy, error, decide: submit } = answering
   // The POST response is fresher than the list until the stream catches up.
   const approval = posted && (!known || known.delivery === 'none') ? posted : known
   const card = useRef<HTMLDivElement>(null)
@@ -161,21 +157,14 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
   const showButtons = approval.actionable && (outcome === null || retrying)
   if (isScoreApproval(approval))
     return (
-      <div
-        ref={card}
-        data-protected="flex"
-        className={`chat-approval score-approval${showButtons || busy ? '' : ' chat-approval--done'}`}
-        role="group"
-        aria-label={`Approval: ${approval.title}`}
-      >
-        <ScoreApprovalParts
-          approval={approval}
-          agentName={displayName(agents, approval.agentId)}
-          busy={busy}
-          error={error}
-          decide={submit}
-        />
-      </div>
+      <ScoreApprovalCard
+        cardRef={card}
+        className="chat-approval"
+        label={`Approval: ${approval.title}`}
+        approval={approval}
+        answering={answering}
+        agentName={displayName(agents, approval.agentId)}
+      />
     )
   return (
     <div

@@ -55,10 +55,13 @@ export function registerAgentEngineRoutes(
 
   app.put('/api/agents/:agentId/engine', mutation, async (request) => {
     const { agentId } = Params.parse(request.params)
-    const { engine: to, model, password } = PutEngineRequestSchema.parse(request.body)
+    const body = PutEngineRequestSchema.parse(request.body)
+    const { engine: to, model, password, instructionsDigest } = body
     db.read((sqlite) => changeableFrom(sqlite, agentId, to))
     // A coding program runs commands as the person's own account.
     if (isCodingRuntime(to)) {
+      if (instructionsDigest === undefined)
+        throw new HttpError(400, 'bad_request', 'Read what Codex would get first, then change it.')
       const security = deps.security()
       if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
       await security.verify(password, sessionKey(request.headers.cookie))
@@ -78,7 +81,8 @@ export function registerAgentEngineRoutes(
       source: 'agent-engine',
       identity: `change:${agentId}:${randomUUID()}`,
       apply({ sqlite, now }) {
-        const done = changeEngine(sqlite, { agentId, to, model, folder: { stored, real } }, now)
+        const folder = { stored, real }
+        const done = changeEngine(sqlite, { agentId, to, model, folder, instructionsDigest }, now)
         changed = done.changed
         return done.drafts
       },

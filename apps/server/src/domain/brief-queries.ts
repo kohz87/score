@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { HttpError } from '../errors.ts'
 import { redact } from '../redact.ts'
 import { kanbanAttemptsEnabled } from './kanban-attempts.ts'
-import { ownershipOf } from './ownership.ts'
+import { isScoreTask, ownershipOf } from './ownership.ts'
 import {
   BriefRowSchema,
   TaskIdRowSchema,
@@ -75,6 +75,7 @@ export function actionableBriefTasks(
       sqlite.prepare('SELECT task_id, history_id FROM brief_tasks WHERE brief_id = ?').all(briefId),
     )
   return tasks.filter(({ taskId }) => {
+    if (isScoreTask(taskId)) return true
     const link = links.find((row) => row.task_id === taskId)
     if (!link || ownershipOf(sqlite, link.history_id) !== 'current') return false
     const projected = sqlite

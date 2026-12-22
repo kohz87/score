@@ -18,8 +18,8 @@ import { readRoom, roomChanged, roomRow } from '../rooms.ts'
 import { syncTeamRoomMembers } from '../team-room.ts'
 import { blockersOf, shownBlockers } from './blockers.ts'
 import { markChange } from './points.ts'
-import { changeableFrom, type ChangeableEngine } from './preview.ts'
-import { oneText, profileSide, setProfileEngine, writeProfile } from './profile-rows.ts'
+import { changeableFrom, textDigest, type ChangeableEngine } from './preview.ts'
+import { oneText, profileSide, restProfile, writeProfile } from './profile-rows.ts'
 
 export interface ChangeRequest {
   agentId: string
@@ -27,6 +27,8 @@ export interface ChangeRequest {
   model?: ModelChoice | undefined
   /** `folderAfter` as the caller read it, and the checked real path: a check needs the disk, which no transaction waits for. */
   folder: { stored: string | null; real: string | null }
+  /** `instructions.digest` of the preview; the route asks for it. */
+  instructionsDigest?: string | undefined
 }
 
 /** What both sides say about the agent, and what counts on the new engine. */
@@ -117,7 +119,7 @@ function endOutsideSessions(
  */
 export function changeEngine(
   sqlite: DatabaseSync,
-  { agentId, to, model, folder }: ChangeRequest,
+  { agentId, to, model, folder, instructionsDigest }: ChangeRequest,
   now: string,
 ): { drafts: DomainEventDraft[]; changed: EngineChanged } {
   const from = changeableFrom(sqlite, agentId, to)
@@ -141,6 +143,17 @@ export function changeEngine(
   const { next, profile, coding } = sides(sqlite, agentId, to)
   if (next.workspace !== folder.stored)
     throw new HttpError(409, 'conflict', 'This agent was changed meanwhile. Try again.')
+
+  if (
+    isCodingRuntime(to) &&
+    instructionsDigest !== undefined &&
+    textDigest(next.text) !== instructionsDigest
+  )
+    throw new HttpError(
+      409,
+      'instructions_changed',
+      'Personality or instructions were changed meanwhile. Read the text again, then change the engine.',
+    )
 
   const other = isCodingRuntime(to) ? coding : profile
   const shownName = lifecycleOf(sqlite, agentId)?.display_name != null
@@ -176,7 +189,7 @@ export function changeEngine(
         { bytes, limit: CODING_INSTRUCTIONS_MAX },
       )
     if (folder.real === null) throw new Error('A coding agent needs a folder')
-    setProfileEngine(sqlite, agentId, to, now)
+    restProfile(sqlite, agentId, to, now)
     const { made } = enterCoding(
       sqlite,
       agentId,
@@ -189,8 +202,7 @@ export function changeEngine(
     if (providerRef(sqlite, model.providerId) === null)
       throw new HttpError(422, 'provider_missing', 'Choose one of your providers.')
     const text = profile && oneText(sqlite, agentId) === next.text ? null : next.text
-    writeProfile(sqlite, agentId, { ...next, workspace: folder.real, model, text }, now)
-    setProfileEngine(sqlite, agentId, to, now)
+    writeProfile(sqlite, agentId, { ...next, engine: to, workspace: folder.real, model, text }, now)
   }
   writeAgentStyle(sqlite, agentId, style, now)
 

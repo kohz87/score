@@ -31,8 +31,8 @@ export function profileSide(sqlite: DatabaseSync, agentId: string): ProfileSide 
   return row === undefined ? null : { ...RowSchema.parse(row), text: oneText(sqlite, agentId) }
 }
 
-/** Gives the profile to the engine. The sandbox and the network always go back to their strict start. */
-export function setProfileEngine(
+/** The agent left for a coding program: the profile rests, back at its strict start. */
+export function restProfile(
   sqlite: DatabaseSync,
   agentId: string,
   engine: string,
@@ -46,11 +46,18 @@ export function setProfileEngine(
     .run(engine, now, agentId)
 }
 
-/** Name, role, folder and model as they count now. `text`: the one text, when it was changed as such. */
+/**
+ * The agent came to this engine: name, role, folder and model as they count now, with sandbox and network at their strict
+ * start. `text`: the one text, when it was changed as such.
+ */
 export function writeProfile(
   sqlite: DatabaseSync,
   agentId: string,
-  next: {
+  {
+    engine,
+    ...next
+  }: {
+    engine: string
     name: string
     role: string
     workspace: string | null
@@ -65,9 +72,10 @@ export function writeProfile(
   sqlite
     .prepare(
       `UPDATE agent_profiles SET name = ?1, role = ?2, workspace = ?3, provider_id = ?4, model = ?5, updated_at = ?6,
+         engine = ?8, sandbox = 'docker', network = 0,
          fallbacks = (SELECT json_group_array(json(value)) FROM json_each(fallbacks)
                       WHERE json_extract(value, '$.providerId') != ?4 OR json_extract(value, '$.model') != ?5)
-       WHERE id = ?7`,
+       WHERE id = ?7 AND removed_at IS NULL`,
     )
     .run(
       next.name,
@@ -77,6 +85,7 @@ export function writeProfile(
       next.model.model,
       now,
       agentId,
+      engine,
     )
   if (next.text === null) return
   // Two sections can't be told apart in one text, so all of it is Instructions. The revision goes up: an open editor of the

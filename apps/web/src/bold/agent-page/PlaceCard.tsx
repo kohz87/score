@@ -1,9 +1,9 @@
 import type { AgentProfile, SandboxKind } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { PathText } from '../../components/PathText.tsx'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
-import { settingProblem, type SettingProblem } from '../setting-problem.ts'
+import { useSecretForm } from '../use-secret-form.ts'
 import { useSharedWorkspaces } from '../workspaces-queries.ts'
 import {
   FOLDER_WARNING,
@@ -36,10 +36,8 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
   const stored = placeOf(profile)
   const [draft, setDraft] = useState<Partial<Place>>({})
   const [typing, setTyping] = useState(false)
-  const [password, setPassword] = useState('')
-  const passwordField = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<SettingProblem | null>(null)
+  const form = useSecretForm('This agent is gone. It was removed somewhere else.')
+  const { password, busy } = form
   const [notice, setNotice] = useState('')
 
   const place = { ...stored, ...draft }
@@ -59,30 +57,18 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
 
   const edit = (next: Partial<Place>) => {
     setDraft((now) => ({ ...now, ...next }))
-    setProblem(null)
+    form.setProblem(null)
     setNotice('')
   }
-  /** The field is read, not driven: React would copy a driven field's text into the page's markup. */
-  function forget() {
-    setPassword('')
-    if (passwordField.current) passwordField.current.value = ''
-  }
-  async function run(work: () => Promise<AgentProfile>, said: string) {
-    setBusy(true)
-    setProblem(null)
+  function run(work: () => Promise<AgentProfile>, said: string) {
     setNotice('')
-    try {
-      client.setQueryData(profileQuery(profile.id).queryKey, await work())
+    return form.send(work, (stored) => {
+      client.setQueryData(profileQuery(profile.id).queryKey, stored)
       void client.invalidateQueries({ queryKey: ['team', 'detail', profile.id] })
       setDraft({})
       setTyping(false)
       setNotice(said)
-    } catch (error) {
-      setProblem(settingProblem(error, 'This agent is gone. It was removed somewhere else.'))
-    } finally {
-      forget()
-      setBusy(false)
-    }
+    })
   }
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -222,8 +208,8 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
         )}
       </Row>
 
-      {secret && <PasswordField field={passwordField} onChange={setPassword} />}
-      <SettingRefusal problem={problem} />
+      {secret && <PasswordField {...form.field} />}
+      <SettingRefusal problem={form.problem} />
       {change && !unsaid && <p className="bold-place-resets">{RESETS}</p>}
       {(change || own) && (
         <div className="row wrap">
@@ -235,10 +221,10 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
             className="btn ghost"
             disabled={busy}
             onClick={() => {
-              forget()
+              form.forget()
               setDraft({})
               setTyping(false)
-              setProblem(null)
+              form.setProblem(null)
             }}
           >
             Cancel

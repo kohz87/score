@@ -136,8 +136,9 @@ export function settleExchangeTurn(
         code: 'action_not_sent',
         text: `${me}'s ${describe(args, exchange?.from_agent_id ?? null)} was not sent: the turn ${why}.`,
       })
-    // Whoever waits on this turn now waits on the person, from either side: try again, give it to someone else, stop.
-    if (!stopped && exchange && !['done', 'stopped'].includes(exchange.state))
+    // Whoever waits on this turn now waits on the person, from either side: try again, give it to someone else, stop. Also
+    // when the person stopped this one reply; Stop on the exchange or the job has ended the exchange itself by now.
+    if (exchange && !['done', 'stopped'].includes(exchange.state))
       drafts.push(
         ...hold(
           sqlite,

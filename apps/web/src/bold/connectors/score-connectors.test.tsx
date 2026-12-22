@@ -88,6 +88,9 @@ test('one with a token asks for the password, and neither stays anywhere after t
     if (password === 'wrong-secret') {
       await screen.findByRole('alert')
       expect(field('Token, if it needs one').value).toBe('')
+      // Nothing is stored without the token the person gave, unless they say so.
+      expect(button('Add connector').disabled).toBe(true)
+      expect(screen.getByText(/Enter the token again/)).toBeDefined()
     }
     for (const secret of [TOKEN, password]) expect(document.body.innerHTML).not.toContain(secret)
   }
@@ -96,6 +99,29 @@ test('one with a token asks for the password, and neither stays anywhere after t
     ...{ id: 'tickets', label: 'Tickets', url: 'https://mcp.example.com/mcp', local: false },
     ...{ auth: 'bearer', secret: TOKEN, password: 'right-secret' },
   })
+})
+
+test('a password is forgotten with its field; another address says what it ends', async () => {
+  openPage(tickets({ auth: 'bearer', hasSecret: true }))
+  await screen.findByText('Finds tickets')
+  fireEvent.click(document.getElementById('connector-change')!)
+  const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })
+  const token = () => screen.getAllByLabelText<HTMLInputElement>(/token/i)[0]!
+  fireEvent.change(token(), { target: { value: TOKEN } })
+  set('Security password', 'secret')
+  expect(button('Save').disabled).toBe(false)
+  fireEvent.change(token(), { target: { value: '' } })
+  expect(screen.queryByLabelText('Security password')).toBeNull()
+  fireEvent.change(token(), { target: { value: TOKEN } })
+  expect(field('Security password').value).toBe('')
+  expect(button('Save').disabled).toBe(true)
+
+  set('Address', 'https://mcp.example.com/other')
+  expect(screen.getByText(/every tool asks first again, and what you allowed/)).toBeDefined()
+  set('Address', 'https://other.example.com/mcp')
+  expect(screen.getByText(/the stored token is deleted/)).toBeDefined()
+  set('Address', 'https://mcp.example.com/mcp')
+  expect(screen.queryByText(/asks first again/)).toBeNull()
 })
 
 test('"Runs without asking" takes the password for the tool as it is shown; "Off" doesn’t', async () => {

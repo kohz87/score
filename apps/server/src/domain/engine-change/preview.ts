@@ -3,6 +3,7 @@ import {
   EngineChangePreviewSchema,
   type EngineChangePreview,
 } from '@score/contract'
+import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   engineOf,
@@ -12,13 +13,16 @@ import {
 } from '../../engines/engine-of.ts'
 import { engineLabel, engineOffSentence } from '../../engines/labels.ts'
 import { HttpError } from '../../errors.ts'
-import { codingSide } from '../../runtimes/coding/engine-change.ts'
+import { accessOnReturn, codingSide } from '../../runtimes/coding/engine-change.ts'
 import { readAgent } from '../agents.ts'
 import { noSuchAgent } from '../score-agents/lifecycle.ts'
 import { blockersOf, shownBlockers } from './blockers.ts'
 import { oneText, profileSide } from './profile-rows.ts'
 
 export type ChangeableEngine = EngineChangePreview['to']
+
+/** Ties a change to the text the person saw. */
+export const textDigest = (text: string): string => createHash('sha256').update(text).digest('hex')
 
 /** The engine the agent has now, or why it can't get another one. */
 export function changeableFrom(
@@ -57,7 +61,13 @@ export function previewEngineChange(
     to,
     blockers: shownBlockers(blockersOf(sqlite, agentId, to)),
     instructions: isCodingRuntime(to)
-      ? { text, bytes: Buffer.byteLength(text), limit: CODING_INSTRUCTIONS_MAX }
+      ? {
+          text,
+          bytes: Buffer.byteLength(text),
+          limit: CODING_INSTRUCTIONS_MAX,
+          digest: textDigest(text),
+        }
       : null,
+    access: isCodingRuntime(to) ? accessOnReturn(sqlite, agentId) : null,
   })
 }

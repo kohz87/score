@@ -50,9 +50,15 @@ const originOf = (url: string) => {
     return null
   }
 }
-/** Another origin deletes the stored token and sets every tool to "Asks first", so the form says it before Save. */
+/** Another origin deletes the stored token, so the form says it before Save. */
 export const losesToken = (server: McpServer, draft: ConnectorDraft) =>
   originOf(draft.url.trim()) !== originOf(server.url)
+
+/** Any other address, as the server compares them: every tool goes back to "Asks first" and its grants end. */
+export const resetsTools = (server: McpServer, draft: ConnectorDraft) => {
+  const url = draft.url.trim()
+  return URL.canParse(url) && new URL(url).href !== new URL(server.url).href
+}
 
 const needs = (draft: ConnectorDraft) => draft.token !== '' || draft.local
 export const createNeedsPassword = needs

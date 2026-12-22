@@ -52,6 +52,39 @@ const noScripts = () => {
 
 const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/
 
+// A value of YAML can have a name (`&a`) and be repeated by it (`*a`). A few names inside one another write out to more than
+// the memory holds, and `<<` copies all keys of each one it is given.
+
+/** What following the names of a block may cost. Ordinary notes stay far below: 4 KB may repeat 500 times. */
+const MAX_REPEAT_WORK = 1_000_000_000
+/** How much larger than itself a block may write out to, and what a small one always may. */
+const MAX_GROWTH = 8
+const MIN_WRITTEN = 1_000_000
+
+/** Before it is read. `<<: *list` of names costs names × names × keys, so the product of the three is the limit. */
+function assertFewRepeats(block: string): void {
+  if (!/&\S/.test(block)) return
+  const repeats = block.match(/\*(?=\S)/g)?.length ?? 0
+  if (repeats * repeats * block.length > MAX_REPEAT_WORK) throw new Error('Too many repeats')
+}
+
+/** After it was read, before it is copied: stops as soon as the copy would be too large. A circle is always too large. */
+function assertBounded(value: unknown, blockLength: number): void {
+  let left = Math.max(MIN_WRITTEN, blockLength * MAX_GROWTH)
+  const walk = (one: unknown): void => {
+    left -= typeof one === 'string' || one instanceof Uint8Array ? one.length + 1 : 1
+    if (left < 0) throw new Error('The frontmatter repeats itself too often')
+    if (typeof one !== 'object' || one === null || one instanceof Uint8Array) return
+    if (Array.isArray(one)) for (const item of one) walk(item)
+    else
+      for (const [key, item] of Object.entries(one)) {
+        left -= key.length
+        walk(item)
+      }
+  }
+  walk(value)
+}
+
 export interface ParsedNote {
   frontmatter: Record<string, unknown>
   body: string
@@ -59,15 +92,17 @@ export interface ParsedNote {
   prefix: string
 }
 
-/** Splits a note into frontmatter and body. Unparseable or script frontmatter counts as plain text. */
+/** Splits a note into frontmatter and body. Unparseable or script frontmatter, and one that repeats itself without end, count as plain text. */
 export function parseNote(raw: string): ParsedNote {
   const block = FRONTMATTER.exec(raw)
   if (!block) return { frontmatter: {}, body: raw, prefix: '' }
   try {
+    assertFewRepeats(block[0])
     // Passing options skips gray-matter's global cache; the js/coffee engines would eval, so they throw.
     const parsed = matter(block[0], {
       engines: { js: noScripts, javascript: noScripts, coffee: noScripts, json: JSON.parse },
     })
+    assertBounded(parsed.data, block[0].length)
     const data: unknown = JSON.parse(JSON.stringify(parsed.data))
     const frontmatter =
       typeof data === 'object' && data !== null && !Array.isArray(data)

@@ -10,6 +10,7 @@ import { jobFromRow, jobRow } from '../domain/exchanges/store.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { roomRow } from '../domain/rooms.ts'
 import { hasQueued, listQueue, skipQueued, startQueued } from '../domain/triggers/queue.ts'
+import { onChatReopened } from '../domain/work/reopened.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -18,6 +19,10 @@ import { requestIdempotency } from './idempotency.ts'
 
 // 3.28.0 (decision 164, contract "One job per chat"): a group chat's Stop job, and its queue of trigger calls that wait
 // for the running job to end (Next up).
+
+/** How often a call that waits for the end of an execution hold looks again. The hold itself tells nobody. */
+const HELD_MS = 1_000
+
 export function registerOneJobRoutes(
   app: FastifyInstance,
   deps: {
@@ -62,6 +67,17 @@ export function registerOneJobRoutes(
     }
   }
 
+  const hold = () => port.executionHold?.() ?? null
+  /** Rooms that got free while Score held all agent work. */
+  const held = new Set<string>()
+  const heldTimer = setInterval(() => {
+    if (held.size === 0 || hold() !== null) return
+    const rooms = [...held]
+    held.clear()
+    void startNext(rooms)
+  }, HELD_MS)
+  heldTimer.unref()
+
   /**
    * Starts the oldest waiting call of each room that no longer has a job running, then its lead's turn. One room's
    * failure doesn't stop the others; its call stays first and is tried again at the next job end or call (review).
@@ -71,11 +87,15 @@ export function registerOneJobRoutes(
     for (const roomId of new Set(roomIds)) {
       try {
         if (!db.read((sqlite) => hasQueued(sqlite, roomId))) continue
+        if (hold() !== null) {
+          held.add(roomId)
+          continue
+        }
         await ingest.submit({
           source: 'triggers',
           identity: randomUUID(),
           apply: ({ sqlite, now }) => {
-            const next = startQueued(sqlite, roomId, now)
+            const next = startQueued(sqlite, roomId, now, { hold: hold() })
             started ||= next.started
             return next.drafts
           },
@@ -106,7 +126,13 @@ export function registerOneJobRoutes(
     }
     if (freed.length > 0) void startNext(freed)
   })
-  app.addHook('onClose', async () => stopListening())
+  // A chat that was being rewound, or archived, takes calls again: no job of it may be left to end.
+  const stopReopened = onChatReopened((roomId) => void startNext([roomId]))
+  app.addHook('onClose', async () => {
+    stopListening()
+    stopReopened()
+    clearInterval(heldTimer)
+  })
 
   app.post('/api/jobs/:jobId/end', mutation, async (request) => {
     const { jobId } = JobParams.parse(request.params)

@@ -12,11 +12,11 @@ const LONG = Array.from({ length: 60 }, (_, i) => `rm -rf build/part-${i} && ech
   .concat('\ncurl https://example.com/last-line')
 
 const cards = (page: Page) => page.locator('.score-approval-answers').locator('xpath=..')
-async function withLongCall(page: Page) {
+async function withLongCall(page: Page, call = LONG) {
   await page.route(/\/api\/approvals(\?|$)/, async (route) => {
     const response = await route.fetch()
     const body = (await response.json()) as { items: { origin: string; command: string }[] }
-    for (const item of body.items) if (item.origin === 'score-agent') item.command = LONG
+    for (const item of body.items) if (item.origin === 'score-agent') item.command = call
     await route.fulfill({ response, json: body })
   })
 }
@@ -81,6 +81,22 @@ for (const width of [1440, 390])
     await expect(cards(page)).toHaveCount(0)
     await context.close()
   })
+
+test('R3-16d: a call in wide letters says where it ends and takes the keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openWorker(page)
+  // Few characters, but more lines than the box holds.
+  await withLongCall(page, '删除'.repeat(200))
+  await send(page, 'Tidy up [fake:dangerous]')
+  await page.reload()
+  const call = cards(page).first().locator('.score-approval-call')
+  await expect(call).toContainText('删除', { timeout: 30_000 })
+  expect(await call.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await expect(call).toContainText('End of the call')
+  await expect(call).toHaveAttribute('tabindex', '0')
+})
 
 test('R3-16b: a hostile look hides, covers and rewords no line of the card', async ({ page }) => {
   test.setTimeout(120_000)

@@ -1,7 +1,7 @@
 import type { McpServer, McpTool, McpToolLevel } from '@score/contract'
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
-import { settingProblem, type SettingProblem } from '../setting-problem.ts'
+import { useSecretForm } from '../use-secret-form.ts'
 import { LEVELS, toolNote } from './connector-model.ts'
 import { newerTool, setToolLevel, useKeepConnector } from './connector-queries.ts'
 
@@ -12,50 +12,36 @@ export function ConnectorTools({ server }: { server: McpServer }) {
   const keep = useKeepConnector()
   /** The tool that waits for the password. */
   const [asking, setAsking] = useState<string | null>(null)
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState<string | null>(null)
-  const [refused, setRefused] = useState<{ tool: string; problem: SettingProblem } | null>(null)
-  const field = useRef<HTMLInputElement>(null)
+  /** The tool that was changed last: its row shows what came of it. */
+  const [last, setLast] = useState<string | null>(null)
+  const form = useSecretForm('This tool is gone. Press Test to read the list again.')
+  const { password } = form
+  const busy = form.busy ? last : null
 
   const store = (tool: McpTool) =>
     keep({ ...server, tools: server.tools.map((item) => (item.name === tool.name ? tool : item)) })
-  function forget() {
-    setPassword('')
-    if (field.current) field.current.value = ''
-  }
-  async function put(tool: McpTool, level: McpToolLevel) {
-    setBusy(tool.name)
-    setRefused(null)
-    try {
-      const { digest } = tool
-      store(
-        await setToolLevel(server.id, tool.name, {
-          level,
-          digest,
-          ...(level === 'run' ? { password } : {}),
-        }),
-      )
+  function put(tool: McpTool, level: McpToolLevel) {
+    setLast(tool.name)
+    const { digest } = tool
+    const body = { level, digest, ...(level === 'run' ? { password } : {}) }
+    const stored = (now: McpTool) => {
+      store(now)
       setAsking(null)
-    } catch (error) {
-      const now = newerTool(error)
-      if (now) {
-        store(now)
-        setAsking(null)
-      }
-      setRefused({
-        tool: tool.name,
-        problem: now
-          ? { text: 'This tool changed since you looked. Read it again, then choose.' }
-          : settingProblem(error, 'This tool is gone. Press Test to read the list again.'),
-      })
-    } finally {
-      forget()
-      setBusy(null)
     }
+    return form.send(
+      () => setToolLevel(server.id, tool.name, body),
+      stored,
+      (error) => {
+        const now = newerTool(error)
+        if (!now) return null
+        stored(now)
+        return { text: 'This tool changed since you looked. Read it again, then choose.' }
+      },
+    )
   }
   function choose(tool: McpTool, level: McpToolLevel) {
-    setRefused(null)
-    forget()
+    form.setProblem(null)
+    form.forget()
     if (level === 'run') setAsking(tool.name)
     else {
       setAsking(null)
@@ -130,7 +116,7 @@ export function ConnectorTools({ server }: { server: McpServer }) {
                     Every ticked agent may then use it with any input, and nobody is asked. It asks
                     again when the server changes the tool.
                   </p>
-                  <PasswordField field={field} onChange={setPassword} />
+                  <PasswordField {...form.field} />
                   <div className="row wrap">
                     <button
                       type="submit"
@@ -143,7 +129,7 @@ export function ConnectorTools({ server }: { server: McpServer }) {
                       type="button"
                       className="btn sm ghost"
                       onClick={() => {
-                        forget()
+                        form.forget()
                         setAsking(null)
                       }}
                     >
@@ -152,7 +138,7 @@ export function ConnectorTools({ server }: { server: McpServer }) {
                   </div>
                 </form>
               )}
-              {refused?.tool === tool.name && <SettingRefusal problem={refused.problem} />}
+              {last === tool.name && <SettingRefusal problem={form.problem} />}
             </li>
           )
         })}

@@ -91,6 +91,22 @@ test('a turn that never started, or that Score’s own transcript leaves out, do
   })
 })
 
+test('a rewind that takes back the turn with the recap gives the next one a recap again', async () => {
+  await withChangeWorld({ coders: [], writers: [ID] }, async (world) => {
+    world.room('chat', [ID], 'direct')
+    await turn(world, 'chat')
+    world.change(ID, 'codex')
+    const first = await turn(world, 'chat')
+    expect(first.input).toContain(HEAD)
+    // The rewind drops the program's session; a turn since then made a new one.
+    world.db.sqlite
+      .prepare('UPDATE messages SET deleted_at = ? WHERE id IN (?, ?)')
+      .run(NOW, `reply:${first.turnId}`, 'm2')
+    expect((await turn(world, 'chat')).input).toContain(HEAD)
+    expect((await turn(world, 'chat')).input).not.toContain(HEAD)
+  })
+})
+
 test('a retry of an older reply is a new turn of the new engine: no model, no words of the old one', async () => {
   await withChangeWorld(team, async (world) => {
     const { sqlite } = world.db

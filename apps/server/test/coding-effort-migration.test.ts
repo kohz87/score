@@ -51,6 +51,8 @@ test('a stored effort that is not a valid word reads as Default instead of faili
       .run(id, effort)
   add('good', 'high')
   add('bad', 'Two words; --x')
+  // The list is read on today's tables, as Score does.
+  migrateUpTo('9999')
   const agents = listCodingAgents(db.sqlite)
   expect(agents.find((agent) => agent.id === 'good')!.effort).toBe('high')
   expect(agents.find((agent) => agent.id === 'bad')!.effort).toBeNull()

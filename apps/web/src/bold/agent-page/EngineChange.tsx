@@ -5,11 +5,22 @@ import { Link } from 'react-router'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useModelProviders } from '../providers/provider-queries.ts'
 import { focusSoon } from '../RemoveConfirm.tsx'
-import { settingProblem, type SettingProblem } from '../setting-problem.ts'
-import { BLOCKERS, ENGINE_NAME, FIELD_TEXT, RESET_TEXT, sizeText } from './engine-change-model.ts'
+import { settingProblem } from '../setting-problem.ts'
+import { useSecretForm } from '../use-secret-form.ts'
 import {
+  ACCESS,
+  blockerLink,
+  BLOCKERS,
+  ENGINE_NAME,
+  FIELD_TEXT,
+  RESET_TEXT,
+  sizeText,
+} from './engine-change-model.ts'
+import {
+  engineChangedQuery,
   enginePreviewQuery,
   newBlockers,
+  textChanged,
   putEngine,
   type ChangeableEngine,
 } from './engine-change-queries.ts'
@@ -21,7 +32,11 @@ const GONE = 'This agent can’t change its engine on this Score.'
 /** The engine of an agent that can have another one: a select, and a dialog that says what the change does before it does it. */
 export function EngineChange({ agent, from }: { agent: AgentDetail; from: ChangeableEngine }) {
   const [to, setTo] = useState<ChangeableEngine | null>(null)
-  const [changed, setChanged] = useState<EngineChanged | null>(null)
+  // The page of the other engine takes this one's place as soon as the change is known, and shows what came of it.
+  const client = useQueryClient()
+  const result = engineChangedQuery(agent.id)
+  const changed = useQuery(result).data ?? null
+  const setChanged = (answer: EngineChanged | null) => client.setQueryData(result.queryKey, answer)
   const id = useId()
   return (
     <>
@@ -77,40 +92,39 @@ function EngineDialog({
   const preview = useQuery({ ...query, enabled: changed === null })
   const providers = useModelProviders(to === 'score')
   const [model, setModel] = useState({ providerId: '', model: '' })
-  const [password, setPassword] = useState('')
-  const field = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<SettingProblem | null>(null)
+  const form = useSecretForm(GONE)
+  const { password, busy } = form
   const titleId = useId()
   useEffect(() => dialog.current?.showModal?.(), [])
 
   const choice = ModelChoiceSchema.safeParse({ ...model, model: model.model.trim() })
   const blockers = preview.data?.blockers ?? []
-  const free = preview.isSuccess && blockers.length === 0
+  const text = preview.data?.instructions ?? null
+  const tooLong = text !== null && text.bytes > text.limit
+  const free = preview.isSuccess && blockers.length === 0 && !tooLong
   const ready = free && !busy && (to === 'score' ? choice.success : password !== '')
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault()
     if (!ready) return
-    setBusy(true)
-    setProblem(null)
-    try {
-      const answer = await putEngine(agent.id, {
-        engine: to,
-        confirm: true,
-        ...(to === 'score' ? { model: choice.data } : { password }),
-      })
-      onChanged(answer)
-    } catch (error) {
-      const now = newBlockers(error)
-      if (now && preview.data)
-        client.setQueryData(query.queryKey, { ...preview.data, blockers: now })
-      setProblem(settingProblem(error, GONE))
-    } finally {
-      setPassword('')
-      if (field.current) field.current.value = ''
-      setBusy(false)
-    }
+    void form.send(
+      () =>
+        putEngine(agent.id, {
+          engine: to,
+          confirm: true,
+          ...(to === 'score'
+            ? { model: choice.data }
+            : { password, instructionsDigest: text?.digest }),
+        }),
+      onChanged,
+      (error) => {
+        const now = newBlockers(error)
+        if (now && preview.data)
+          client.setQueryData(query.queryKey, { ...preview.data, blockers: now })
+        // The dialog shows the text as it is now, before it can be confirmed again.
+        if (textChanged(error)) void client.invalidateQueries({ queryKey: query.queryKey })
+      },
+    )
   }
   function close() {
     // Only now: the page of the new engine replaces the one this dialog stands on.
@@ -153,7 +167,7 @@ function EngineDialog({
           </div>
         </>
       ) : (
-        <form autoComplete="off" onSubmit={(event) => void submit(event)}>
+        <form autoComplete="off" onSubmit={submit}>
           <h2 id={titleId}>{`Run ${agent.name} on ${ENGINE_NAME[to]}`}</h2>
           {preview.isPending && <p role="status">Checking what this would change…</p>}
           {preview.isError && <p role="alert">{settingProblem(preview.error, GONE).text}</p>}
@@ -161,35 +175,54 @@ function EngineDialog({
             <>
               <p>{ENGINE_NAME[to]} can’t take over yet. Change these first:</p>
               <ul aria-label="What blocks the change">
-                {blockers.map(({ kind, id, label }) => (
-                  <li key={`${kind} ${id}`}>
-                    {BLOCKERS[kind].what}:{' '}
-                    <Link className="link" to={BLOCKERS[kind].link(id)}>
-                      {label}
-                    </Link>
-                  </li>
-                ))}
+                {blockers.map((blocker) => {
+                  const { kind, id, label } = blocker
+                  const link = blockerLink(blocker, agent.id)
+                  return (
+                    <li key={`${kind} ${id}`}>
+                      {id === 'more' ? '' : `${BLOCKERS[kind]}: `}
+                      {link ? (
+                        <Link className="link" to={link}>
+                          {label}
+                        </Link>
+                      ) : (
+                        label
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </>
+          )}
+          {tooLong && blockers.length === 0 && (
+            <p role="alert">
+              Its personality and instructions are {sizeText(text)}. Shorten them on this page
+              first.
+            </p>
           )}
           {free && (
             <>
               <p>
-                Its chats stay. Network, sandbox, connectors, access and everything you allowed go
-                back to their strict start.
+                Its chats stay. Network, sandbox, connectors and everything you allowed go back to
+                their strict start.
               </p>
+              {preview.data.access && (
+                <p>
+                  On Codex it may <b>{ACCESS[preview.data.access]}</b>. You can change that on its
+                  page.
+                </p>
+              )}
               <p>
                 If its name, role, folder or text was changed on both engines, the newer side counts
                 and <b>the other one isn’t kept</b>.
               </p>
-              {preview.data.instructions && (
+              {text && (
                 <div>
                   <p>
-                    <b>Codex gets one text</b>{' '}
-                    <span className="muted">{sizeText(preview.data.instructions)}</span>
+                    <b>Codex gets one text</b> <span className="muted">{sizeText(text)}</span>
                   </p>
                   <pre tabIndex={0} aria-label="The text Codex would get">
-                    {preview.data.instructions.text || '(empty)'}
+                    {text.text || '(empty)'}
                   </pre>
                 </div>
               )}
@@ -201,12 +234,12 @@ function EngineDialog({
                     Codex runs commands as your own account on this computer, so this needs your
                     password.
                   </p>
-                  <PasswordField field={field} onChange={setPassword} />
+                  <PasswordField {...form.field} />
                 </>
               )}
             </>
           )}
-          <SettingRefusal problem={problem} />
+          <SettingRefusal problem={form.problem} />
           <div className="row wrap">
             {free && (
               <button type="submit" className="btn primary" disabled={!ready}>

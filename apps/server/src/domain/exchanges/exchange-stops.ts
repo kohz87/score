@@ -1,13 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { roomMembers } from './actions.ts'
 import { hold } from './budget.ts'
+import { jobState } from './job-state.ts'
 import {
   exchangeRow,
   latestMessage,
   OPEN_EXCHANGE,
   updateExchange,
+  updateJob,
   type ExchangeRow,
 } from './store.ts'
 
@@ -157,4 +160,61 @@ export function stopJobTurns(sqlite: DatabaseSync, jobId: string, now: string) {
         .all(jobId),
     )
   return stopTurns(sqlite, turns, now)
+}
+
+const ReplyRowSchema = TurnToStopSchema.extend({
+  job_id: z.string().nullable(),
+  exchange_id: z.string().nullable(),
+})
+
+/**
+ * Stop on one reply. It ends the talk whichever side wins: a reply still being written is marked before its engine is asked,
+ * so it hands nothing on even when it completes first; one that finished a moment ago has what it set off stopped instead.
+ */
+export function stopReply(
+  sqlite: DatabaseSync,
+  { roomId, messageId }: { roomId: string; messageId: string },
+  now: string,
+): { drafts: DomainEventDraft[]; running: { agentId: string; runId: string }[] } {
+  const found = sqlite
+    .prepare(
+      `SELECT mr.turn_id, mr.state, mr.run_id, mr.agent_id, mr.job_id, mr.exchange_id
+       FROM message_runs mr JOIN messages m ON m.id = mr.message_id
+       WHERE mr.message_id = ? AND mr.room_id = ? AND m.deleted_at IS NULL`,
+    )
+    .get(messageId, roomId)
+  if (!found) throw new HttpError(404, 'not_found', 'Couldn’t find that message.')
+  const reply = ReplyRowSchema.parse(found)
+  if (reply.state === 'active' && reply.run_id)
+    return { drafts: [], running: stopTurns(sqlite, [reply], now) }
+  const after = z.array(ReplyRowSchema).parse(
+    sqlite
+      .prepare(
+        `WITH RECURSIVE later(message_id) AS (
+           SELECT ?1 UNION
+           SELECT mr.message_id FROM message_runs mr JOIN later ON mr.parent_message_id = later.message_id
+             WHERE mr.room_id = ?2 AND mr.orchestration_attempt_id IS NULL)
+         SELECT turn_id, state, run_id, agent_id, job_id, exchange_id FROM message_runs
+         WHERE message_id IN (SELECT message_id FROM later) AND message_id != ?1 AND state IN ('pending', 'active')`,
+      )
+      .all(messageId, roomId),
+  )
+  if (after.length === 0)
+    throw new HttpError(409, 'conflict', 'This reply isn’t being written right now.')
+  const exchanges = [...new Set(after.flatMap((turn) => turn.exchange_id ?? []))]
+  const stopped = stopExchanges(sqlite, exchanges, 'stopped by you', now)
+  const rest = after.filter((turn) => !stopped.running.some((run) => run.runId === turn.run_id))
+  const running = [...stopped.running, ...stopTurns(sqlite, rest, now)]
+  // Only a room that routes with exchanges keeps its jobs' state as turns end.
+  const routed = sqlite
+    .prepare("SELECT 1 FROM rooms WHERE id = ? AND routing = 'exchanges'")
+    .get(roomId)
+  const jobs = routed ? [...new Set(after.flatMap((turn) => turn.job_id ?? []))] : []
+  return {
+    drafts: [
+      ...stopped.drafts,
+      ...jobs.flatMap((id) => updateJob(sqlite, id, { state: jobState(sqlite, id, '') }, now)),
+    ],
+    running,
+  }
 }

@@ -38,13 +38,18 @@ const toScore = (id: string, over: object = {}, key?: string) =>
     { engine: 'score', model, confirm: true, ...over },
     key,
   )
-const toCodex = (id: string, over: object = {}, key?: string) =>
-  world.request(
+const NO_DIGEST = '0'.repeat(64)
+/** As the dialog does it: read what Codex would get, then change with that text's digest. */
+const toCodex = async (id: string, over: object = {}, key?: string) => {
+  const seen = EngineChangePreviewSchema.safeParse((await preview(id, 'codex')).json()).data
+  const instructionsDigest = seen?.instructions?.digest ?? NO_DIGEST
+  return world.request(
     'PUT',
     `/api/agents/${id}/engine`,
-    { engine: 'codex', confirm: true, password: PASSWORD, ...over },
+    { engine: 'codex', confirm: true, password: PASSWORD, instructionsDigest, ...over },
     key,
   )
+}
 const preview = (id: string, to: string) =>
   world.request('GET', `/api/agents/${id}/engine?to=${to}`)
 const engine = (id: string) => engineOf(world.env.db.sqlite, id)
@@ -64,7 +69,7 @@ test('Codex to Score and back: one agent in every list, its values carried, its 
     "UPDATE coding_agents SET instructions = 'Keep it short.', permission = 'workspace-write'",
   )
   expect(EngineChangePreviewSchema.parse((await preview('coder', 'score')).json())).toEqual({
-    ...{ from: 'codex', to: 'score', blockers: [], instructions: null },
+    ...{ from: 'codex', to: 'score', blockers: [], instructions: null, access: null },
   })
   expect(changed(await toScore('coder'))).toEqual({ engine: 'score', reset: [], taken: [] })
   expect(engine('coder')).toBe('score')
@@ -80,7 +85,9 @@ test('Codex to Score and back: one agent in every list, its values carried, its 
   expect(teamMembers()).toContain('coder')
 
   const seen = EngineChangePreviewSchema.parse((await preview('coder', 'codex')).json())
-  expect(seen.instructions).toEqual({ text: 'Keep it short.', bytes: 14, limit: 8000 })
+  expect(seen.instructions).toMatchObject({ text: 'Keep it short.', bytes: 14, limit: 8000 })
+  // The level it had there is said before, not only after.
+  expect(seen.access).toBe('workspace-write')
   expect(changed(await toCodex('coder'))).toEqual({ engine: 'codex', reset: [], taken: [] })
   expect(await coderRow('coder')).toMatchObject({
     ...{ permission: 'workspace-write', instructions: 'Keep it short.', style },
@@ -213,9 +220,26 @@ test('work in the way: busy, or the list of what the new engine can’t do', asy
     'This agent still has work that the new engine can’t do.',
   ])
   expect(blocked.json().error.details.blockers).toEqual([
-    { kind: 'run', id: 'r', label: 'Work outside a chat' },
-    { kind: 'lead', id: 'notes', label: 'Release notes' },
+    { kind: 'run', id: 'r', label: 'Work outside a chat', target: null },
+    { kind: 'lead', id: 'notes', label: 'Release notes', target: 'room' },
   ])
+})
+
+test('Codex gets the text the person saw, or nothing', async () => {
+  await made('writer')
+  await put('persona', 'You are kind.', 0)
+  const seen = EngineChangePreviewSchema.parse((await preview('writer', 'codex')).json())
+  expect(seen.access).toBe('read-only')
+  await put('persona', 'You are blunt.', 1)
+  const { digest } = seen.instructions!
+  expect(refusal(await toCodex('writer', { instructionsDigest: digest })).slice(0, 2)).toEqual([
+    409,
+    'instructions_changed',
+  ])
+  expect((await toCodex('writer', { instructionsDigest: undefined })).statusCode).toBe(400)
+  expect(engine('writer')).toBe('score')
+  changed(await toCodex('writer'))
+  expect(await coderRow('writer')).toMatchObject({ instructions: 'You are blunt.' })
 })
 
 test('sent twice with one key it is made once; with another body the key is refused', async () => {

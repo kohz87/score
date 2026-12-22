@@ -109,6 +109,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
     advisor_agent_id: 'checked',
     max_lead_turns: 'no agent',
     lead_turn_estimate_usd: 'no agent',
+    lead_turns_chosen: 'no agent',
     lead_turns_used: 'no agent',
     consecutive_lead_failures: 'no agent',
   },
@@ -122,8 +123,13 @@ const REFERENCES: Record<string, Record<string, What>> = {
   runs: { profile: 'checked' },
   score_entries: { agent_id: 'moves along' },
   score_grants: { agent_id: 'changed' },
+  score_memory: { agent_id: 'moves along', written_by: 'no agent' }, // rests while its engine keeps no notes
+  score_repeating: { agent_id: 'checked' },
   score_sandboxes: { agent_id: 'checked' },
   score_sessions: { agent_id: 'moves along' },
+  score_skill_agents: { agent_id: 'moves along' }, // rests while its engine takes no skills
+  score_task_activity: { author: 'history only' },
+  score_tasks: { assignee: 'checked', created_by: 'history only' },
   score_tool_runs: { allowed_by: 'no agent' },
   session_cost_snapshots: { profile: 'hermes only' },
   session_successors: { agent_id: 'hermes only' },
@@ -159,7 +165,7 @@ const NONE =
   mcp_server_tools mcp_servers media meta model_calls model_prices model_providers model_visibility orc_checks
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
-  routine_targets run_thinking schema_migrations sessions share_media task_rooms team_paused_briefs team_paused_tasks
+  routine_targets run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links sessions share_media task_rooms team_paused_briefs team_paused_tasks
   team_rules team_state theme_swaps themes trigger_calls triggers wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)
 

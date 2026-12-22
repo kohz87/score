@@ -1,5 +1,5 @@
-import type { EngineChanged, EngineChangePreview } from '@score/contract'
-import { boldRunLink } from '../bold-links.ts'
+import type { CodingPermission, EngineChanged, EngineChangePreview } from '@score/contract'
+import { boldOneToOneLink, boldRunLink } from '../bold-links.ts'
 import type { ChangeableEngine } from './engine-change-queries.ts'
 
 export const ENGINE_NAME: Readonly<Record<ChangeableEngine, string>> = {
@@ -8,18 +8,40 @@ export const ENGINE_NAME: Readonly<Record<ChangeableEngine, string>> = {
 }
 
 type Blocker = EngineChangePreview['blockers'][number]
-/** What each blocker is, and the page where a person can end it. */
-export const BLOCKERS: Readonly<
-  Record<Blocker['kind'], { what: string; link: (id: string) => string }>
-> = {
-  room: { what: 'It is in this room', link: (id) => `/b?room=${encodeURIComponent(id)}` },
-  lead: { what: 'It leads this room', link: (id) => `/b?room=${encodeURIComponent(id)}` },
-  schedule: { what: 'This runs on a schedule', link: () => '/b/workflows/scheduled' },
-  workflow: {
-    what: 'It has a step in this workflow',
-    link: (id) => `/b/workflows/${encodeURIComponent(id)}`,
-  },
-  run: { what: 'This isn’t finished', link: boldRunLink },
+/** What each blocker is. */
+export const BLOCKERS: Readonly<Record<Blocker['kind'], string>> = {
+  room: 'It is in this room',
+  lead: 'It leads this',
+  schedule: 'This runs on a schedule',
+  workflow: 'It has a step in this workflow',
+  task: 'This task is given to it',
+  run: 'This isn’t finished',
+}
+/** The page where a person can end it; null when no page shows it. */
+export function blockerLink({ id, target }: Blocker, agentId: string): string | null {
+  switch (target) {
+    case 'room':
+      return `/b?room=${encodeURIComponent(id)}`
+    case 'direct':
+      return boldOneToOneLink(agentId)
+    case 'run':
+      return boldRunLink(id)
+    case 'workflow':
+      return `/b/workflows/${encodeURIComponent(id)}`
+    case 'schedule':
+      return '/b/workflows/scheduled'
+    case 'task':
+      return '/b/tasks'
+    case null:
+      return null
+  }
+}
+
+/** The access levels of a coding program, as the dialog says them. */
+export const ACCESS: Readonly<Record<CodingPermission, string>> = {
+  'read-only': 'only read',
+  'workspace-write': 'change files in its folder',
+  full: 'do anything your own account can',
 }
 
 export const RESET_TEXT: Readonly<Record<EngineChanged['reset'][number], string>> = {

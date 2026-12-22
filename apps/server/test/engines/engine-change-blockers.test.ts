@@ -211,7 +211,45 @@ const CASES: Case[] = [
     },
     end: 'UPDATE recipe_schedules SET enabled = 0',
   },
+  {
+    ...{ name: 'a question in its own chat', kind: 'run', agent: WRITER, label: 'direct' },
+    put: ({ db }) =>
+      insertRow(db.sqlite, 'agent_questions', {
+        ...{ id: 'q', profile: WRITER, run_id: 'r', prompt_id: 'p', room_id: 'direct' },
+        ...{ question: 'Which one?', ...at },
+      }),
+    end: "UPDATE agent_questions SET status = 'withdrawn'",
+  },
+  ...[1, 0].map((enabled): Case => ({
+    ...{ name: `a repeating job, enabled ${enabled}`, kind: 'schedule', agent: WRITER },
+    label: 'Morning notes',
+    put: ({ db }) =>
+      insertRow(db.sqlite, 'score_repeating', {
+        ...{ id: 'rj_1', agent_id: WRITER, title: 'Morning notes', prompt: 'Write', enabled },
+        ...{ schedule: '0 9 * * *', timezone: 'UTC', anchor_at: NOW, next_run_at: NOW, ...at },
+      }),
+    end: `UPDATE score_repeating SET enabled = 0, removed_at = '${NOW}'`,
+  })),
+  {
+    ...{ name: 'an open task', kind: 'task', agent: WRITER, label: 'Write the notes' },
+    put: ({ db }) =>
+      insertRow(db.sqlite, 'score_tasks', {
+        ...{ id: 'st_1', n: 1, title: 'Write the notes', status: 'todo', assignee: WRITER },
+        ...{ created_by: 'you', origin: 'person', ...at },
+      }),
+    end: `UPDATE score_tasks SET status = 'done', completed_at = '${NOW}'`,
+  },
 ]
+const ROOMS = "rooms WHERE kind != 'direct' AND id = ?"
+const NAMED = {
+  room: ROOMS,
+  direct: "rooms WHERE kind = 'direct' AND id = ?",
+  run: 'orchestrations WHERE id = ?',
+  workflow: 'workflow_definitions WHERE id = ?',
+  schedule:
+    '(SELECT workflow_id AS id FROM recipe_schedules UNION ALL SELECT id FROM score_repeating) WHERE id = ?',
+  task: 'score_tasks WHERE id = ?',
+}
 const to = (agent: string) => (agent === CODER ? 'score' : 'codex')
 
 test.each(CASES)('$name stands in the way until it is gone', async (each) => {
@@ -223,7 +261,13 @@ test.each(CASES)('$name stands in the way until it is gone', async (each) => {
     // A clear preview promises nothing: it is new when the change comes.
     expect(seen()).toEqual([])
     await each.put(world)
-    expect(seen()).toEqual([{ kind: each.kind, id: expect.any(String), label: each.label }])
+    const [one] = seen()
+    expect(seen()).toEqual([one])
+    expect(one).toMatchObject({ kind: each.kind, label: each.label })
+    // The link leads to what the id names, or there is none.
+    const table = one!.target === null ? null : NAMED[one!.target]
+    if (table === null) expect(['r', 'a', 's', 'l']).toContain(one!.id)
+    else expect(sqlite.prepare(`SELECT 1 FROM ${table}`).get(one!.id)).toBeDefined()
     expect(() => world.change(each.agent, to(each.agent))).toThrow(
       each.kind === 'run' ? 'is working' : 'still has work that the new engine can’t do',
     )
@@ -258,10 +302,12 @@ test('a step that is not finished is running work, and one that is unknown keeps
 
 test('at most 50 are shown, and how many more there are', () => {
   const some = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({ kind: 'room' as const, id: `${i}`, label: `${i}` }))
+    Array.from({ length: n }, (_, i) => ({
+      ...{ kind: 'room' as const, id: `${i}`, label: `${i}`, target: 'room' as const },
+    }))
   expect(shownBlockers(some(50))).toEqual(some(50))
   expect(shownBlockers(some(62))).toEqual([
     ...some(50),
-    { kind: 'room', id: 'more', label: 'and 12 more' },
+    { kind: 'room', id: 'more', label: 'and 12 more', target: null },
   ])
 })

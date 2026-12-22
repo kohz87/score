@@ -16,7 +16,7 @@ import { migrationDir, open } from '../../db-helpers.ts'
 import { seedHistory, withFlag } from '../../helpers/kanban-attempts-seed.ts'
 import { at, person, scorePort, statusOf, wipe } from './helpers.ts'
 
-// R5-4e: pauses of a brief, an agent and the team at once, through the real holds with Score's store behind the port.
+// R5-4e, R5-4f: pauses of a brief, an agent and the team at once, through the real holds with Score's store behind the port.
 
 const HOLD_TABLES = ['brief_paused_tasks', 'agent_paused_tasks', 'team_paused_tasks']
 let db: ScoreDb
@@ -129,76 +129,86 @@ const op = fc.oneof(
   fc.record({ do: fc.constant('assign' as const), i: pick, to: fc.constantFrom('builder', 'reviewer') }), // prettier-ignore
 )
 
-test('a task is parked while any hold is left, freed with the last one, and Resume starts nothing', async () => {
-  let parked = 0
-  await fc.assert(
-    fc.asyncProperty(fc.array(op, { minLength: 6, maxLength: 24 }), async (ops) => {
-      db.tx((sqlite) => {
-        wipe(sqlite, [...HOLD_TABLES, 'brief_tasks', 'briefs', 'agent_pauses'])
-        sqlite.exec('UPDATE team_state SET paused_at = NULL')
-        for (const id of ['b0', 'b1'])
-          sqlite
-            .prepare(
-              "INSERT INTO briefs (id, room_id, title, started_at, started_by) VALUES (?, 'room', 'B', ?, 'you')",
-            )
-            .run(id, at(0))
-      })
-      const ids: string[] = []
-      const asked = new Set<string>()
-      for (const o of ops) {
-        clock++
-        if (o.do === 'pause') await pause(o.owner)
-        else if (o.do === 'resume') await resume(o.owner)
-        else if (o.do === 'create')
-          await submit((sqlite) => {
-            const dependsOn = o.after === null || !ids.length ? [] : [ids[o.after % ids.length]!]
-            const { task, drafts } = createTask(
-              sqlite,
-              { ...person, title: 'Task', wanted: o.wanted, assignee: o.assignee, dependsOn },
-              at(clock),
-            )
-            ids.push(task.id)
-            if (o.wanted) asked.add(task.id)
-            if (o.brief)
-              linkTasks(sqlite, o.brief, [{ taskId: task.id, origin: 'plan' }], at(clock))
-            return drafts
-          })
-        else if (ids.length) {
-          const id = ids[o.i % ids.length]!
-          const work = { jobId: 'job', messageId: 'message' }
-          await submit((sqlite) => {
-            try {
-              if (o.do === 'assign')
-                return patchTask(sqlite, id, { assignee: o.to }, at(clock)).drafts
-              const moved = moveTask(sqlite, id, o.move, at(clock), o.move === 'begin' ? { work } : {}) // prettier-ignore
-              if (o.move === 'start') asked.add(id)
-              return moved.drafts
-            } catch (error) {
-              if (error instanceof HttpError) return []
-              throw error
-            }
-          })
+test.each([
+  ['off', false],
+  ['on', true],
+])(
+  'attempts %s: a task is parked while any hold is left, freed with the last one, and Resume starts nothing',
+  async (_, on) => {
+    if (on) {
+      withFlag(true)
+      seedHistory(db.sqlite, { history: 'kh_first', state: 'active' })
+    }
+    let parked = 0
+    await fc.assert(
+      fc.asyncProperty(fc.array(op, { minLength: 6, maxLength: 24 }), async (ops) => {
+        db.tx((sqlite) => {
+          wipe(sqlite, [...HOLD_TABLES, 'brief_tasks', 'briefs', 'agent_pauses'])
+          sqlite.exec('UPDATE team_state SET paused_at = NULL')
+          for (const id of ['b0', 'b1'])
+            sqlite
+              .prepare(
+                "INSERT INTO briefs (id, room_id, title, started_at, started_by) VALUES (?, 'room', 'B', ?, 'you')",
+              )
+              .run(id, at(0))
+        })
+        const ids: string[] = []
+        const asked = new Set<string>()
+        for (const o of ops) {
+          clock++
+          if (o.do === 'pause') await pause(o.owner)
+          else if (o.do === 'resume') await resume(o.owner)
+          else if (o.do === 'create')
+            await submit((sqlite) => {
+              const dependsOn = o.after === null || !ids.length ? [] : [ids[o.after % ids.length]!]
+              const { task, drafts } = createTask(
+                sqlite,
+                { ...person, title: 'Task', wanted: o.wanted, assignee: o.assignee, dependsOn },
+                at(clock),
+              )
+              ids.push(task.id)
+              if (o.wanted) asked.add(task.id)
+              if (o.brief)
+                linkTasks(sqlite, o.brief, [{ taskId: task.id, origin: 'plan' }], at(clock))
+              return drafts
+            })
+          else if (ids.length) {
+            const id = ids[o.i % ids.length]!
+            const work = { jobId: 'job', messageId: 'message' }
+            await submit((sqlite) => {
+              try {
+                if (o.do === 'assign')
+                  return patchTask(sqlite, id, { assignee: o.to }, at(clock)).drafts
+                const moved = moveTask(sqlite, id, o.move, at(clock), o.move === 'begin' ? { work } : {}) // prettier-ignore
+                if (o.move === 'start') asked.add(id)
+                return moved.drafts
+              } catch (error) {
+                if (error instanceof HttpError) return []
+                throw error
+              }
+            })
+          }
+          // What `app-task-parking.ts` does after each commit.
+          expect(await holds.applyPending(isPaused)).toBe(0)
+          for (const id of ids) {
+            const status = statusOf(db.sqlite, id)
+            if (['todo', 'ready', 'scheduled'].includes(status))
+              expect(status === 'scheduled', status).toBe(holdsOf(id) > 0)
+            if (status === 'scheduled') parked++
+            if (status === 'ready') expect(asked.has(id)).toBe(true)
+          }
         }
-        // What `app-task-parking.ts` does after each commit.
-        expect(await holds.applyPending(isPaused)).toBe(0)
+        for (const owner of OWNERS) await resume(owner)
         for (const id of ids) {
-          const status = statusOf(db.sqlite, id)
-          if (['todo', 'ready', 'scheduled'].includes(status))
-            expect(status === 'scheduled', status).toBe(holdsOf(id) > 0)
-          if (status === 'scheduled') parked++
-          if (status === 'ready') expect(asked.has(id)).toBe(true)
+          expect(holdsOf(id)).toBe(0)
+          expect(statusOf(db.sqlite, id)).not.toBe('scheduled')
         }
-      }
-      for (const owner of OWNERS) await resume(owner)
-      for (const id of ids) {
-        expect(holdsOf(id)).toBe(0)
-        expect(statusOf(db.sqlite, id)).not.toBe('scheduled')
-      }
-    }),
-    { numRuns: 40 },
-  )
-  expect(parked).toBeGreaterThan(50)
-})
+      }),
+      { numRuns: 40 },
+    )
+    expect(parked).toBeGreaterThan(50)
+  },
+)
 
 /** Everything a pause touches, over a change of the board Hermes keeps. */
 async function overLineages(kind: HoldOwner['kind']): Promise<void> {
@@ -230,9 +240,8 @@ test.each(['brief', 'agent', 'team'] as const)(
   'attempts off: a pause of a %s holds a Score task and lets it go',
   (kind) => overLineages(kind),
 )
-// OPEN (R5-4f): `http/task-holds.ts`, `domain/brief-holds.ts` and `domain/brief-queries.ts` ask about a row without its
-// task id. They belong to other tasks; with the one-word changes of the report these pass, and `.fails` goes.
-test.fails.each(['brief', 'agent', 'team'] as const)(
+// R5-4f: whoever asks whether a row is current says whose task it is; a Score task belongs to no board.
+test.each(['brief', 'agent', 'team'] as const)(
   'attempts on: a pause of a %s holds a Score task and lets it go',
   (kind) => {
     withFlag(true)

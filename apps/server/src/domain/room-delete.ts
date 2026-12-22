@@ -11,6 +11,8 @@ import { deleteJob } from './exchanges/job-life.ts'
 import { readOrch } from './orchestration/store.ts'
 import { compactingSessions, rewindingRooms } from './room-rewinding.ts'
 import { roomRow } from './rooms.ts'
+import type { WorkOptions } from './work/kinds.ts'
+import { dropQueue } from './work/queue.ts'
 
 const count = (sqlite: DatabaseSync, sql: string, ...args: string[]): number =>
   Number((sqlite.prepare(sql).get(...args) as { n: number | bigint }).n)
@@ -80,6 +82,7 @@ export function deleteRoom(
   roomId: string,
   confirm: string,
   nowIso: string,
+  options: WorkOptions = {},
 ): DomainEventDraft[] {
   const room = roomRow(sqlite, roomId)
   if (confirm !== room.name)
@@ -144,8 +147,8 @@ export function deleteRoom(
     ])
       sqlite.prepare(`DELETE FROM ${table} WHERE brief_id = ?`).run(id)
   sqlite.prepare('DELETE FROM plan_start_runs WHERE room_id = ?').run(roomId)
-  // 3.28.0: trigger calls waiting for this room's job go with the room.
-  sqlite.prepare('DELETE FROM room_queue WHERE room_id = ?').run(roomId)
+  // 3.28.0: calls waiting for this room's job go with the room.
+  const dropped = dropQueue(sqlite, roomId, 'Its chat was deleted.', nowIso, options)
   sqlite.prepare('DELETE FROM briefs WHERE room_id = ?').run(roomId)
   deleteToolRowsOfRoom(sqlite, roomId)
   sqlite
@@ -204,5 +207,5 @@ export function deleteRoom(
   // A team's triggers go back to the first team room (3.6.0).
   sqlite.prepare('UPDATE triggers SET team_room_id = NULL WHERE team_room_id = ?').run(roomId)
   sqlite.prepare('DELETE FROM rooms WHERE id = ?').run(roomId)
-  return [...startedBy, { type: 'room.deleted', data: { id: roomId } }]
+  return [...startedBy, ...dropped, { type: 'room.deleted', data: { id: roomId } }]
 }

@@ -20,7 +20,8 @@ const TaskRowSchema = z.object({
   assignee: AgentIdSchema.nullable(),
   room_id: z.string().nullable(),
   created_by: z.string(),
-  origin: z.enum(['person', 'agent', 'plan', 'hermes']),
+  /** Where it came from; the table's CHECK holds the words. */
+  origin: z.string(),
   wanted: z.int().transform((value) => value === 1),
   job_id: z.string().nullable(),
   message_id: z.string().nullable(),

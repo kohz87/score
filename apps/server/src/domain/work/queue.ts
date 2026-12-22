@@ -6,7 +6,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { activeJob } from '../exchanges/store.ts'
 import { roomChanged } from '../rooms.ts'
-import { workKind, type WorkOptions } from './kinds.ts'
+import { WORK_KINDS, workKind, type WorkOptions } from './kinds.ts'
 import { callRefusal, chatRefusal, sourceOf, startWork, type WorkCall } from './start-work.ts'
 
 // 3.28.0 (decision 164): a group chat runs one job at a time. Work that arrives while its job runs waits here (Next up),
@@ -131,6 +131,28 @@ export function skipQueued(
     ...kind.dropped(sqlite, refOf(row), { by: 'person' }, now),
     ...roomChanged(sqlite, roomId, now),
   ]
+}
+
+/** The chat goes: each call that waits there is told so, or its fire or task would wait for ever. */
+export function dropQueue(
+  sqlite: DatabaseSync,
+  roomId: string,
+  reason: string,
+  now: string,
+  options: WorkOptions = {},
+): DomainEventDraft[] {
+  const waiting = rows(sqlite, roomId)
+  sqlite.prepare('DELETE FROM room_queue WHERE room_id = ?').run(roomId)
+  // A kind this Score doesn't know has nobody to tell; that must not keep the chat from being deleted.
+  return waiting.flatMap(
+    (row) =>
+      (options.kinds ?? WORK_KINDS)[kindOf(row)]?.dropped(
+        sqlite,
+        refOf(row),
+        { by: 'score', reason },
+        now,
+      ) ?? [],
+  )
 }
 
 /** Whether a room has calls waiting (cheap: read before taking a write transaction). */

@@ -23,7 +23,7 @@ export function recordArrivalHolds(
     const owner = sqlite
       .prepare('SELECT history_id FROM task_projections WHERE id = ?')
       .get(taskId) as { history_id: string | null } | undefined
-    if (ownershipOf(sqlite, owner?.history_id ?? null) === 'inert') continue
+    if (ownershipOf(sqlite, owner?.history_id ?? null, taskId) === 'inert') continue
     const links = currentOnly(sqlite, 'b.history_id')
     const owners: HoldOwner[] = z
       .array(z.object({ brief_id: z.string() }))

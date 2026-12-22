@@ -868,7 +868,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/usage-card.ts` — builds the `/usage` card data of a coding agent (session tokens, context %, quota windows).
 - `apps/web/src/routes/chat/UsageCard.tsx` — the `/usage` card (mock-up 30-quota-usage) with its visually hidden plain-text twin.
 - `apps/web/src/routes/chat/usage-card.test.ts` — tests for the card data.
-- `apps/web/src/routes/chat/ApprovalPlace.tsx` — `ScoreApprovalParts`: what every card of a Score agent's question holds (call, reasons, place, until, answers).
+- `apps/web/src/routes/chat/ApprovalPlace.tsx` — `ScoreApprovalCard`, the one card for chat, room, screen and Watch, and `ScoreApprovalParts`: what every card of a Score agent's question holds (call, reasons, place, until, answers).
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
 - `apps/web/src/routes/chat/score-approval.css` — that card's look, in the chat and in the shell.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
@@ -1335,7 +1335,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/job-state.ts` — derives a job's working or waiting-on-you state.
 - `apps/server/src/domain/exchanges/lead-decision.ts` — applies the room lead's decision on a budget pause.
 - `apps/server/src/domain/exchanges/exchange-answers.ts` — answers, reviews, hand-offs and questions between agents.
-- `apps/server/src/domain/exchanges/exchange-stops.ts` — stops exchanges and their queued or running turns.
+- `apps/server/src/domain/exchanges/exchange-stops.ts` — stops exchanges and their queued or running turns; `stopReply` ends one reply and all that follows from it.
 - `apps/server/src/domain/exchanges/store.ts` — re-exports job and exchange rows, views, events, writes and lifecycle helpers.
 - `apps/server/src/domain/exchanges/row-schemas.ts` — job and exchange row schemas and inferred types.
 - `apps/server/src/domain/exchanges/row-reads.ts` — single job and exchange row reads.
@@ -1396,7 +1396,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
-- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `close-work.ts`.
+- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`.
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions).
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.
 - `apps/server/src/hermes/live/live-port-runs.ts` — runs: follow, start, stop, rewind, compact, session context.
@@ -1589,6 +1589,9 @@ likely to be the entry point for a change.
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
+- `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
+- `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold; a deleted chat.
+- `apps/server/test/knowledge/note-repeats.test.ts` — YAML names in a note's top that repeat without end.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
 - `apps/server/test/engines/pass-wakes.test.ts` — a turn queued as a pass ends starts another pass.
@@ -1925,6 +1928,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldRecipes-step-model.test.tsx` — a step's model and effort: pills, choices, saved into the definition, cleared.
 - `apps/web/src/bold/BoldRecipes-repeats.test.tsx` — the Repeats card (none, set, paused, missed, failed, stop asks first) and the recipes list.
 - `apps/web/src/bold/setting-problem.ts` — one sentence for a refused setting of a Score agent or a connector.
+- `apps/web/src/bold/use-secret-form.ts` — the one form hook for everything that takes the security password: sends, says the refusal, forgets the password.
 - `apps/web/src/bold/PasswordField.tsx` — the security password of one form (read, never driven), and its refusal.
 - `apps/web/src/bold/BoldComputer.tsx` — Settings › Computer: whether Docker and the local sandbox are ready.
 - `apps/web/src/bold/bold-settings-computer.css` — that section.

@@ -7,7 +7,7 @@ import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { taskStatus } from '../domain/briefs.ts'
 import { HOLD_KINDS, otherHold, PARKABLE, TABLES, type HoldOwner } from '../domain/holds.ts'
-import { currentOnly, ownershipOf } from '../domain/ownership.ts'
+import { currentOnly, isScoreTask, ownershipOf } from '../domain/ownership.ts'
 import { kanbanAttemptsEnabled } from '../domain/kanban-attempts.ts'
 
 const PAUSE_REASON = 'Paused from Score'
@@ -80,6 +80,7 @@ export function createTaskHolds(deps: {
   // the write is qualified by that lineage too, so a hold of another lineage is never confirmed or deleted.
   const owned = (owner: HoldOwner, taskId: string, historyId: string | null) =>
     !kanbanAttemptsEnabled() ||
+    isScoreTask(taskId) ||
     db.read((sqlite) => {
       if (historyId === null || ownershipOf(sqlite, historyId) !== 'current') return false
       const { table, column } = TABLES[owner.kind]
@@ -233,7 +234,7 @@ export function createTaskHolds(deps: {
                 )
                 .all(owner.id),
             )
-            .filter((row) => ownershipOf(sqlite, row.history_id) === 'inert')
+            .filter((row) => ownershipOf(sqlite, row.history_id, row.task_id) === 'inert')
             .map((row) => row.task_id)
         })
 

@@ -131,6 +131,24 @@ test.each([
   } else expect(long.hasAttribute('tabindex')).toBe(false)
 })
 
+test('a call the drawn card can’t hold says where it ends, whatever its letters are', () => {
+  // jsdom lays nothing out: the box holds 240px, the text needs 400.
+  const heights = [
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(240),
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400),
+  ]
+  try {
+    for (const command of ['删'.repeat(300), 'a\tb'.repeat(40)]) {
+      const { container } = show(scoreApproval({ command }))
+      expect(container.querySelector<HTMLElement>('.score-approval-call')!.tabIndex).toBe(0)
+      expect(screen.getByText('End of the call')).toBeDefined()
+      cleanup()
+    }
+  } finally {
+    for (const height of heights) height.mockRestore()
+  }
+})
+
 describe('how it ended', () => {
   const over = { phase: 'decided', actionable: false } as const
   const answered = (choice: ApprovalChoice) => ({
