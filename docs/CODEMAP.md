@@ -916,6 +916,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
+- `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Nothing calls the probe at start yet (RT.R2-12 does).
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.
 - `apps/server/src/themes/` — theme packages, built-ins, CSS validation and split storage.
@@ -928,6 +929,7 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
+- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -1356,6 +1358,12 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-proof.ts` — stopping a unit and proving it ended: stop receipts, identity, manager and boot checks.
 - `apps/server/src/runtimes/coding/unit-backend-lifecycle.ts` — settling runs and launches, holds, reaping and ending records.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
+- `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
+- `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
+- `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: canary, port and test folders, one start for a writable and one for a read-only workspace.
+- `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
+- `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`; `codexConfined` is false until part B of RT.R2-11.
+- `apps/server/src/runtimes/confine/codex.ts` — what Codex would see inside; used by `scripts/codex-confinement-checks.ts` only.
 
 ## apps/server/test
 
@@ -1542,6 +1550,7 @@ likely to be the entry point for a change.
 
 - `scripts/` — repo checks, launchers, comparison tools and maintenance commands.
 - `scripts/load-test/` — configuration, metrics, process, stream, browser and report helpers for the load test.
+- `scripts/codex-confinement/` — the three Codex checks: `checks.ts` (what each does), `run.ts` (starts a confined program), `mcp.ts` (a made-up tool server).
 - `scripts/compare/` — screen comparisons against the bold prototype boards.
 - `scripts/perf/` — Playwright performance configuration and specs.
 
@@ -1556,6 +1565,7 @@ likely to be the entry point for a change.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
+- `scripts/codex-confinement-checks.ts` — `pnpm codex:confinement sandbox | session | git [--free]`: may Codex run in Score's sandbox? Run by the lead; `session` and `sandbox` use the owner's sign-in and plan. Tested with a made-up Codex by `codex-confinement.test.mjs`.
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.
