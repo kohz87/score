@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { mergeSpend } from '../../src/domain/run-spend.ts'
 import { computeReports, median, type KanbanTaskFact } from '../../src/domain/reports.ts'
 import { approval, input, kanban, now, run, t, tz } from './reports-helpers.ts'
 
@@ -13,16 +14,20 @@ test('7d report has known numbers', () => {
     runs: 3,
     firstPassRate: 2 / 3,
     medianTaskSec: 2700,
-    // designer's spend is unknown, so the total is unknown rather than a partial 1.75.
-    spendUsd: null,
+    // designer's spend is unknown: the total is what is known, and the number beside it says something is missing.
+    spendUsd: 1.75,
+    spendUnknownRuns: 1,
     cacheHitRate: null,
   })
-  expect(
-    computeReports({
-      ...input,
-      facts: { ...input.facts, spendUsd: { builder: 1.5, designer: 0, reviewer: 0.25 } },
-    }).totals.spendUsd,
-  ).toBe(1.75)
+  const known = computeReports({
+    ...input,
+    facts: {
+      ...input.facts,
+      spendUsd: mergeSpend({ builder: 1.5, designer: 0, reviewer: 0.25 }, [], []),
+    },
+  }).totals
+  expect(known.spendUsd).toBe(1.75)
+  expect(known).not.toHaveProperty('spendUnknownRuns')
   expect(report.summary).toBe('4 tasks finished in the last 7 days, typically in 45 minutes.')
   expect(report.byDay.map((day) => day.date)).toEqual([
     '2026-03-04',
@@ -54,6 +59,7 @@ test('7d report has known numbers', () => {
       medianSec: 1200,
       firstPassRate: 1,
       spendUsd: null,
+      spendUnknownRuns: 1,
       cacheHitRate: null,
     },
     {

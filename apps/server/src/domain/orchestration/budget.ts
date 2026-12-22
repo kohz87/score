@@ -1,4 +1,4 @@
-import type { BudgetView } from '@score/contract'
+import { CostSourceSchema, type BudgetView, type CostSource } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { attemptsOf, stepsOf, type AttemptRow, type OrchRow } from './store.ts'
@@ -227,9 +227,14 @@ function round(value: number): number {
   return Math.round(value * 1e6) / 1e6
 }
 
-/** Where an attempt's cost comes from: `hermes` for the lead and Hermes steps, the CLI's runtime for a coding step. */
-export const costSourceOf = (attempt: Pick<AttemptRow, 'kind' | 'runtime'>): string =>
-  attempt.kind === 'step' ? attempt.runtime : 'hermes'
+/** Where an attempt's cost comes from: the runtime stored on it, whatever its kind (`insertAttemptRows` sets a lead's). */
+export const costSourceOf = (attempt: Pick<AttemptRow, 'runtime'>): string => attempt.runtime
+
+/** The sources whose unknown cost the person accepted, for the views: every one the contract knows. */
+export const acceptedCostSources = (o: Pick<OrchRow, 'accepted_unknown_cost'>): CostSource[] =>
+  o.accepted_unknown_cost.filter(
+    (source): source is CostSource => CostSourceSchema.safeParse(source).success,
+  )
 
 /** The sources of the attempts that ended without a recorded cost (7.7b §8: unknown cost keeps its provenance). */
 export function unknownCostSources(

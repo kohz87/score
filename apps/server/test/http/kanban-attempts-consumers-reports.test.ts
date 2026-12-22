@@ -1,4 +1,5 @@
 import { ReportsSchema } from '@score/contract'
+import { mergeSpend } from '../../src/domain/run-spend.ts'
 import { describe, expect, test } from 'vitest'
 import { computeReports } from '../../src/domain/reports.ts'
 import { withFlag } from '../helpers/kanban-attempts-seed.ts'
@@ -39,7 +40,7 @@ describe('Reports', () => {
     withFlag(true)
     const csv = (await body('/api/reports/export.csv?range=today&tz=UTC')).text
     const rows = csv.trim().split('\r\n')
-    expect(rows.at(-1)).toBe('Unknown agent,,2,,,')
+    expect(rows.at(-1)).toBe('Unknown agent,,2,,,,,')
     expect(rows.some((row) => row.startsWith('Builder,') || row.startsWith('builder,'))).toBe(true)
   })
 })
@@ -52,7 +53,7 @@ describe('report arithmetic with attempts', () => {
     agentIds: ['builder'],
     runs: [],
     approvals: [],
-    facts: { tasks: [], spendUsd: { builder: 0 } },
+    facts: { tasks: [], spendUsd: mergeSpend({ builder: 0 }, [], []) },
   }
   test('unknown-agent working time covers proven attempts only and stops at the observation boundary', () => {
     const report = computeReports({

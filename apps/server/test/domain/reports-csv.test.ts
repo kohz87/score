@@ -36,6 +36,8 @@ test('csvCell neutralises spreadsheet formulas', () => {
   expect(csvCell('=1,2')).toBe('"\'=1,2"')
 })
 
+const oldColumns = 'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD)'
+
 test('reportsToCsv matches the By agent table columns', () => {
   const csv = reportsToCsv(
     {
@@ -48,6 +50,7 @@ test('reportsToCsv matches the By agent table columns', () => {
           medianSec: 1860,
           firstPassRate: 0.65,
           spendUsd: 2.4,
+          spendUnknownRuns: 9,
           cacheHitRate: null,
         },
         {
@@ -57,6 +60,16 @@ test('reportsToCsv matches the By agent table columns', () => {
           medianSec: null,
           firstPassRate: null,
           spendUsd: null,
+          cacheHitRate: null,
+        },
+        {
+          agentId: 'lead',
+          finished: 0,
+          runs: 1,
+          medianSec: null,
+          firstPassRate: null,
+          spendUsd: null,
+          spendOpenRuns: 1,
           cacheHitRate: null,
         },
         {
@@ -74,9 +87,23 @@ test('reportsToCsv matches the By agent table columns', () => {
   )
   expect(csv.split('\r\n')).toEqual([
     reportCsvColumns.join(','),
+    '"Builder, Inc",3,7,31,65,2.40,9,0',
+    'Reviewer,0,1,,n/a,,,0',
+    'lead,0,1,,n/a,,0,1',
+    '"\'=HYPERLINK(""x"")",1,1,1,100,0.00,0,0',
+    '',
+  ])
+  // RT.R2-7: the columns people already read keep their places and bytes; the two numbers of runs are added last.
+  expect(csv.split('\r\n').map((line) => line.replace(/,[^,]*,[^,]*$/, ''))).toEqual([
+    oldColumns,
     '"Builder, Inc",3,7,31,65,2.40',
     'Reviewer,0,1,,n/a,',
+    'lead,0,1,,n/a,',
     '"\'=HYPERLINK(""x"")",1,1,1,100,0.00',
     '',
+  ])
+  expect(reportCsvColumns.slice(-2)).toEqual([
+    'Runs without a known cost',
+    'Runs still open without a cost',
   ])
 })

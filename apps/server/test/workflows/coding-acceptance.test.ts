@@ -1,3 +1,4 @@
+import { CostSourceSchema } from '@score/contract'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -69,6 +70,11 @@ describe('unknown cost per source in the workflow view', () => {
     })
     await h.until(() => summary(id).status === 'succeeded', 60_000)
     expect(summary(id).coding?.acceptedUnknownCost).toEqual(['claude-code', 'codex'])
+    // RT.R2-7: every source the contract knows reaches the view.
+    h.db.sqlite
+      .prepare('UPDATE orchestrations SET accepted_unknown_cost = ? WHERE id = ?')
+      .run(JSON.stringify(CostSourceSchema.options), id)
+    expect(summary(id).coding?.acceptedUnknownCost).toEqual(CostSourceSchema.options)
   })
 })
 
