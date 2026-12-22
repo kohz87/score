@@ -412,3 +412,26 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R2-1k | A removed Score or Codex agent takes no new work unless its id is held again; a removed `hermes` row counts as no row | `apps/server/src/engines/engine-of.ts` | PROPERTY-TESTED | `apps/server/test/engines/agent-profiles.property.test.ts` |
 | E2E-a | For every engine, the rules the pickers share (a workflow step, planning a job, a task, a coding launch) say yes exactly when its capabilities do. Rooms and leads are checked with a Score agent only | `apps/web/src/bold/direct-only.ts` | PROVEN (exhaustive) | `apps/web/src/bold/engine-pickers.test.tsx` |
 | E2E-b | Cards waiting in an empty room never push the message box out of view. Checked with four cards at 390 and 1440px | `apps/web/src/bold/room/bold-room-needs.css` | COUNTEREXAMPLE (FIXED) | `e2e/v2-page-faults.spec.ts` |
+| R4-7a | A helper never has a right its parent lacks | `apps/server/src/runtimes/score/sub-agents/child-gate.ts` | PROPERTY-TESTED | `apps/server/test/score/sub-agents-rights.property.test.ts` |
+| R4-7b | A helper has no helpers | `apps/server/src/runtimes/score/sub-agents/child-turn.ts` | PROPERTY-TESTED | `apps/server/test/score/sub-agents.property.test.ts` |
+| R4-7c | A run isn't ended while a helper still works | `apps/server/src/runtimes/score/sub-agents/delegate.ts` | PROPERTY-TESTED | `apps/server/test/score/sub-agents.property.test.ts` |
+| R4-7d | Helpers' places can't lock up | `apps/server/src/runtimes/score/sub-agents/child-places.ts` | PROPERTY-TESTED | `apps/server/test/score/sub-agents-rights.property.test.ts` |
+| R4-4a | The meter counts the request that would really be sent | `apps/server/src/runtimes/score/session-context.ts` | PROPERTY-TESTED | `apps/server/test/score/session-context.test.ts` |
+| R4-4b | A person's compaction is never counted as a turn | `apps/server/src/runtimes/score/compact-run.ts` | PROPERTY-TESTED | `apps/server/test/score/compact-by-hand.property.test.ts` |
+| R4-4c | Through the routes, a turn and a compaction of one session never run at the same time | `apps/server/src/http/session-compaction.ts` | PROPERTY-TESTED | `apps/server/test/score/compact-by-hand-route.test.ts` |
+| R5-6a | A call reaches the side its id names | `apps/server/src/engines/own-work.ts` | PROPERTY-TESTED | `apps/server/test/engines/own-work.test.ts` |
+| R5-6b | Nothing makes a new task or job in Hermes | `apps/server/src/engines/own-work.ts` | PROVEN (static check) | `scripts/own-work-static.test.mjs` |
+| R5-6c | Hermes away hides only its part and says so | `apps/server/src/engines/own-work.ts` | PROPERTY-TESTED | `apps/server/test/engines/own-work.test.ts` |
+| R5-6d | An agent's tool can't start work outside its own lead | `apps/server/src/mcp/handlers/tasks.ts` | PROPERTY-TESTED | `apps/server/test/mcp/tasks-create.test.ts` |
+| R5-6e | `rj_` alone means Score's job: a Hermes agent named `rj_x` has `rj_x:…` | `apps/server/src/engines/own-work.ts` | COUNTEREXAMPLE (FIXED) | `apps/server/test/engines/own-work.test.ts` |
+| R7-2a | Reading for the copy changes nothing in Hermes' folder (SQLite's own `-shm` aside while the board is in use) | `apps/server/src/hermes/live/copy-tasks.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/source-parts.test.ts` |
+| R7-2b | No key of a known form leaves the reader; without its END, a private key's last line under 16 characters can stay | `apps/server/src/hermes/live/copy-safe.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/source.test.ts` |
+| R7-2c | Skill files and job fields that can't be copied are named | `apps/server/src/hermes/live/copy-skills.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/source-parts.test.ts` |
+| R7-3a | Everything found in Hermes is in the preview once, as copied, changed or left with a reason | `apps/server/src/domain/hermes-copy/plan.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/plan.test.ts` |
+| R7-3b | A copy never carries a right | `apps/server/src/domain/hermes-copy/plan.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/plan.test.ts` |
+| R7-3c | A shown command holds only checked words | `apps/server/src/domain/hermes-copy/blockers.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/preview.test.ts` |
+| R7-3d | Every planned note is one `addNote` takes, all together | `apps/server/src/domain/hermes-copy/plan-notes.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/plan.test.ts` |
+| R7-5a | A copy starts nothing by itself | `apps/server/src/domain/hermes-copy/copied-work.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/tasks.test.ts`, `apps/server/test/hermes-copy/jobs.test.ts` |
+| R7-5b | A task is copied at most once | `apps/server/migrations/0124_score_tasks_and_repeating.sql` | PROVEN (database) | `apps/server/test/hermes-copy/tasks.test.ts` |
+| R7-5c | A copied job is due when the old one was | `apps/server/src/domain/schedule-next.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/jobs.test.ts` |
+| R7-5d | A job is never due in Hermes and Score. Not so: Hermes is the person's to switch; Score warns | `apps/server/src/domain/hermes-copy/copy-notes.ts` | COUNTEREXAMPLE (OPEN) | `apps/server/test/hermes-copy/jobs.test.ts` |

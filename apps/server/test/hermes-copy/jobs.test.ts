@@ -47,12 +47,15 @@ const fields: fc.Arbitrary<Fields> = fc.record({
 })
 const cronOf = (f: Fields) =>
   [f.minutes, f.hours, f.days, f.months, f.weekdays].map((one) => one?.join(',') ?? '*').join(' ')
-const near = ['UTC', 'America/New_York', 'Europe/Berlin', 'Asia/Kolkata']
-/**
- * More than six hours from UTC `nextFire` (domain/schedule-next.ts) can be up to an hour off around a change of the clocks,
- * for every schedule in Score: see the test that fails below. Those days are left out here, for these zones only.
- */
-const far = ['America/Los_Angeles', 'Australia/Sydney', 'Australia/Lord_Howe']
+const ZONES = [
+  'UTC',
+  'America/New_York',
+  'Europe/Berlin',
+  'Asia/Kolkata',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+  'Australia/Lord_Howe',
+]
 
 /** Offsets change on the half hour in these zones, so one look per half hour is enough. */
 function offsets(zone: string, from: number, to: number): number[] {
@@ -138,7 +141,7 @@ describe('what becomes of a job', () => {
       fc.property(
         ...[
           fields,
-          fc.constantFrom(...near, ...far),
+          fc.constantFrom(...ZONES),
           fc.boolean(),
           day,
           fc.integer({ min: 0, max: 1439 }),
@@ -159,10 +162,9 @@ describe('what becomes of a job', () => {
             return
           }
           expect(mapped).toMatchObject({ result: 'copied', job: { timezone: zone } })
-          const [to, usual] = [from + 60 * DAY, near.includes(zone)]
-          const sure = (at: string) => usual || !clocksChange(zone, Date.parse(at))
-          const due = timesOf(mapped.job, from, to).filter(sure)
-          expect(due, `${cronOf(f)} ${zone}`).toEqual(slowTimes(f, zone, from, to).filter(sure))
+          const to = from + 60 * DAY
+          const due = timesOf(mapped.job, from, to)
+          expect(due, `${cronOf(f)} ${zone}`).toEqual(slowTimes(f, zone, from, to))
           seen.copied += 1
           seen.times += due.length
         },
@@ -173,19 +175,12 @@ describe('what becomes of a job', () => {
     expect(seen.times).toBeGreaterThan(1000)
   })
 
-  // Open: `zonedToUtc` looks for the offset only 6 hours around. With 24 hours it holds; then this becomes a plain test, and
-  // `far` joins `near`.
-  test.fails(
-    'R7-5c, the counterexample: 03:00 in Los Angeles on the day its clocks go forward',
-    () => {
-      const from = Date.parse('2026-03-08T08:30:00Z')
-      const daily = { minutes: [0], hours: [3], days: null, months: null, weekdays: null }
-      const job = { schedule: '0 3 * * *', timezone: 'America/Los_Angeles' }
-      expect(timesOf(job, from, from + DAY)).toEqual(
-        slowTimes(daily, job.timezone, from, from + DAY),
-      )
-    },
-  )
+  test('R7-5c, fixed: 03:00 in Los Angeles on the day its clocks go forward', () => {
+    const from = Date.parse('2026-03-08T08:30:00Z')
+    const daily = { minutes: [0], hours: [3], days: null, months: null, weekdays: null }
+    const job = { schedule: '0 3 * * *', timezone: 'America/Los_Angeles' }
+    expect(timesOf(job, from, from + DAY)).toEqual(slowTimes(daily, job.timezone, from, from + DAY))
+  })
 
   test('an interval keeps its length, however Hermes writes it', () => {
     fc.assert(

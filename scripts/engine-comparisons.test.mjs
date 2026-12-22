@@ -46,6 +46,7 @@ const NAME =
   /['"`](?:hermes|claude-code|codex|antigravity|opencode)['"`]|(?:runtime|engine)\w*(?:\([^)\n]*\))?\s*[!=]==?\s*['"`]score['"`]/g
 const NAMES = {
   'domain/engine/run-records.ts': [1, 'the default of a stored run without a runtime'],
+  'domain/hermes-copy/copied-work.ts': [1, 'a copy is of an agent of Hermes'],
   'domain/orchestration/advisor.ts': [1, 'only Claude Code has an advisor'],
   'domain/orchestration/executor-admission.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/executor-preflight.ts': [2, "the type of a worker's runtime"],
@@ -59,9 +60,7 @@ const NAMES = {
   'domain/workflows/views-summary.ts': [2, "the type of a worker's runtime"],
   'http/agent-directory.ts': [1, 'asks engineOf: the directory holds Hermes agents'],
   'http/coding-agents.ts': [1, 'only Claude Code has an advisor'],
-  'http/routines.ts': [1, "asks engineOf: routines are Hermes's"],
   'http/subagent-setup.ts': [2, 'asks engineOf, and which control Claude Code has'],
-  'http/tasks.ts': [1, 'asks engineOf: the Hermes board knows no other agent'],
   'http/watch.ts': [1, 'reads the runs Hermes made, by the runtime stored on them'],
   'runtimes/coding/antigravity.ts': [1, "the driver's own name"],
   'runtimes/coding/claude-driver.ts': [2, "the driver's own name and efforts"],
@@ -136,7 +135,7 @@ const WEB_PLACES = {
   'routes/workflows/node-inspector-helpers.ts': 1,
 }
 /** Lower a number with the places it counted; never raise one. */
-const MOST = { names: 54, lookups: 19, ports: 10, web: 47 }
+const MOST = { names: 53, lookups: 19, ports: 10, web: 47 }
 
 test('server code names an engine only where listed', () => {
   expect(count(SERVER, NAME)).toEqual(listed(NAMES))

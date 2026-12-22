@@ -20,7 +20,6 @@ import {
   type ModelProvider,
   type OpaqueState,
   type RunTurn,
-  type ToolSpec,
   type TurnEnd,
   type TurnErrorCode,
   type TurnSpec,

@@ -114,8 +114,8 @@ function zonedToUtc(
   mi: number,
 ): number {
   const guess = Date.UTC(y, mo - 1, d, h, mi)
-  const before = guess - offsetAt(timeZone, guess - 6 * 3_600_000)
-  const after = guess - offsetAt(timeZone, guess + 6 * 3_600_000)
+  const before = guess - offsetAt(timeZone, guess - 24 * 3_600_000)
+  const after = guess - offsetAt(timeZone, guess + 24 * 3_600_000)
   const reads = (at: number) => at + offsetAt(timeZone, at) === guess
   const real = [...new Set([before, after])].filter(reads).sort((a, b) => a - b)
   // Neither reading exists: the clocks jumped over it. The earlier offset lands the same minutes after the jump.

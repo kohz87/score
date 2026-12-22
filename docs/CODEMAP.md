@@ -961,6 +961,7 @@ likely to be the entry point for a change.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
 - `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/engines/port.ts` — `ServerPort` and `EnginePort`: what the server needs of its engines.
+- `apps/server/src/engines/own-work.ts` — the way in to Score's tasks and repeating jobs; Hermes only for its own ids.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, lead commands, human decisions, journal, fences and checks.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, helper and vote machinery, state transitions, journal, fences and checks.
 - `apps/server/src/domain/triggers/` — webhook triggers, signatures, queue and report-back.
@@ -1083,6 +1084,9 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/compact.ts` — the calls that write a summary.
 - `apps/server/src/runtimes/score/make-room.ts` — the automatic summary of a turn.
 - `apps/server/src/runtimes/score/read-reply.ts` — reads one model reply to its end.
+- `apps/server/src/runtimes/score/sub-agents/` — helpers inside a turn: `helpers.ts` (joins them to the engine), `delegate.ts` (the tool), `child-turn.ts` (one helper), `child-gate.ts` (its cards), `child-store.ts` (its session), `child-places.ts` (8 places, the turn's clock).
+- `apps/server/src/runtimes/score/compact-run.ts` — a summary a person asked for: its run, its limit, its end.
+- `apps/server/src/runtimes/score/session-context.ts` — the context meter of a Score session.
 - `apps/server/test/score/own-tools-keys.property.test.ts` — keys and cut notes in Score's own tools; `apps/server/test/score/tools-loop-ask.test.ts` — a question inside a real turn; `apps/server/test/score/sandbox-next-command.test.ts` — after a command that could not be ended.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
@@ -1409,6 +1413,11 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/hermes-copy/` — the copy from Hermes; `types.ts`: what its parts hand each other.
+- `apps/server/src/domain/hermes-copy/plan.ts` — what a move would do, pure; `plan-{texts,notes,skills,items}.ts` are its parts.
+- `apps/server/src/domain/hermes-copy/preview.ts` — reads, plans, digest, what the browser gets.
+- `apps/server/src/domain/hermes-copy/blockers.ts` — Score's own blockers and the commands for Hermes.
+- `apps/server/src/domain/hermes-copy/standard-texts.ts` — hashes of Hermes' own `SOUL.md` texts.
+- `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original.
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.
 - `apps/server/src/hermes/live/live-port-runs.ts` — runs: follow, start, stop, rewind, compact, session context.
 - `apps/server/src/hermes/live/live-port-tasks.ts` — tasks, questions, outside sessions, report-back facts and costs.
@@ -1455,6 +1464,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/live/updates-parse.ts` — check/plan output parsing and display helpers.
 - `apps/server/src/hermes/live/updates-types.ts` — update dependencies, limits, terminal states and test message.
 - `apps/server/src/hermes/live/bot-screen-source.ts` — where Hermes' screen is and who holds it.
+- `apps/server/src/hermes/live/copy-source.ts` — what the copy may know of Hermes; `copy-safe.ts` limits and key removal, `copy-skills.ts`, `copy-jobs.ts`, `copy-tasks.ts` its parts.
 - `apps/server/src/hermes/fake/fake-port.ts` — public fake Hermes adapter entry.
 - `apps/server/src/hermes/fake/fake-port-fixtures.ts` — deterministic fake scheduler, memory ids and skill hub.
 - `apps/server/src/hermes/fake/fake-port-demo.ts` — demo question and reply phrase hooks.
@@ -1479,6 +1489,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/team-seed-chats.ts` — direct rooms and seeded one-to-one chat histories.
 - `apps/server/src/hermes/fake/team-seed-activity-feed.ts` — activity-feed job turns, workbench frames and package approval.
 - `apps/server/src/hermes/fake/team-seed-jobs.ts` — release-notes, queue-research and pinned-decision seed data.
+- `apps/server/src/hermes/fake/copy-source.ts` — three made-up agents to copy.
 - `apps/server/src/knowledge/documents.ts` — public document upload facade; composition of the document modules.
 - `apps/server/src/knowledge/knowledge-document-model.ts` — document row schemas, prepared/unpacked types and shared path/name helpers.
 - `apps/server/src/knowledge/knowledge-document-index.ts` — document rows, reads, search and index maintenance.
@@ -1873,6 +1884,7 @@ likely to be the entry point for a change.
 - `scripts/load-test/report.ts` — load-report console table, warning and verdict output.
 - `scripts/load-test/stream-client.ts` — SSE clients and session pairing for latency measurement.
 - `scripts/load-test/web-check.ts` — Playwright browser-check runner and web result shape.
+- `scripts/own-work-static.test.mjs` — nobody makes work in Hermes.
 
 ## e2e
 

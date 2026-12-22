@@ -20,7 +20,7 @@ export function spendState(sqlite: DatabaseSync, runId: string): 'ok' | 'over' |
   const own = sqlite
     .prepare(
       `SELECT COALESCE(SUM(CAST(ROUND(cost_usd * 1e9) AS INTEGER)), 0) AS nanos,
-         TOTAL(outcome != 'rejected' AND cost_usd IS NULL AND COALESCE(ended_at, started_at) > ?) AS unknown_calls
+         TOTAL(outcome NOT IN ('rejected', 'started') AND cost_usd IS NULL AND COALESCE(ended_at, started_at) > ?) AS unknown_calls
        FROM model_calls WHERE run_id = ?`,
     )
     .get(job.accepted ?? '', runId) as { nanos: number; unknown_calls: number }
