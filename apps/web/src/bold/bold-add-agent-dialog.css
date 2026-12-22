@@ -38,11 +38,15 @@
   max-width: 100%;
   gap: var(--s1);
   padding: var(--s1);
-  border-radius: 999px;
+  border-radius: calc(var(--btn-h) / 2 + var(--s1));
   background: var(--field);
 }
 
 [data-ui='bold'] .bold-add-from button {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s2);
   min-height: 36px;
   padding: 0 var(--s4);
   border: 0;

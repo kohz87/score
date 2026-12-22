@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react'
 import { ApiError } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
 import { agentDisplayName } from './bold-agents.ts'
+import { directOnlyNote, isDirectOnly } from './direct-only.ts'
 import { createTask, useTaskRefresh } from './room/task-queries.ts'
 import { failureText, workers } from './bold-task-edit-model.ts'
 import { useDialogFocus } from './use-task-dialog-focus.ts'
@@ -30,7 +31,7 @@ export function NewTaskDialog({
   const choices = workers(agents)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
-  const [assignee, setAssignee] = useState(choices[0]?.id ?? '')
+  const [assignee, setAssignee] = useState(choices.find((agent) => !isDirectOnly(agent))?.id ?? '')
   const [roomId, setRoomId] = useState('')
   const [start, setStart] = useState<'now' | 'later'>('now')
   const [busy, setBusy] = useState(false)
@@ -132,8 +133,9 @@ export function NewTaskDialog({
             >
               {choices.length === 0 && <option value="">No agent is ready</option>}
               {choices.map((agent) => (
-                <option key={agent.id} value={agent.id}>
+                <option key={agent.id} value={agent.id} disabled={isDirectOnly(agent)}>
                   {agentDisplayName(agent)}
+                  {directOnlyNote(agent)}
                 </option>
               ))}
             </select>

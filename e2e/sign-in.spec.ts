@@ -5,7 +5,7 @@ import { pair } from './pair.ts'
 // The bold Connections card folds the providers that aren't in use: open the whole list first.
 async function providers(page: Page) {
   await page.goto('/b/settings/connections')
-  const models = page.getByRole('region', { name: 'Model providers' })
+  const models = page.getByRole('region', { name: 'Hermes providers' })
   const all = models.getByRole('button', { name: /^Show all \d+ providers$/ })
   await expect(models.getByRole('button', { name: /^Remove / }).first()).toBeVisible()
   if (await all.isVisible()) await all.click()

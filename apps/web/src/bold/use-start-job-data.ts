@@ -11,6 +11,7 @@ import {
   useWorkflowPreflight,
   useWorkflows,
 } from '../routes/workflows/workflow-queries.ts'
+import { isDirectOnly } from './direct-only.ts'
 import { activeJobs, isEveryoneRoom } from './room/room-model.ts'
 import { roomJobsQuery, teamRoomQuery, teamRoomsQuery } from './room/room-queries.ts'
 import { checkOf } from './start-job-checks.ts'
@@ -41,14 +42,17 @@ export function useStartJobData(
   // Only agents that can take work: one still being set up, being deleted or removed is never offered (as in Add agent),
   // nor is one whose coding tool is turned off.
   const turnedOff = useTurnedOffAgents(allAgents)
-  const agents = useMemo(
-    () =>
-      allAgents.filter(
-        (agent) =>
-          (!agent.lifecycle || agent.lifecycle.state === 'ready') && !turnedOff.has(agent.id),
-      ),
-    [allAgents, turnedOff],
-  )
+  // One that has only direct chats is shown beside them with the reason, never ticked, sent or asked about.
+  const { agents, directOnly } = useMemo(() => {
+    const ready = allAgents.filter(
+      (agent) =>
+        (!agent.lifecycle || agent.lifecycle.state === 'ready') && !turnedOff.has(agent.id),
+    )
+    return {
+      agents: ready.filter((agent) => !isDirectOnly(agent)),
+      directOnly: ready.filter(isDirectOnly),
+    }
+  }, [allAgents, turnedOff])
   const workflows = useWorkflows()
   // The same stream-kept read of the team room as the room and Results (one cache entry, one reducer).
   const teamRoomState = useStreamQuery(teamRoomQuery(null))
@@ -198,6 +202,7 @@ export function useStartJobData(
 
   return {
     agents,
+    directOnly,
     hermesAgents,
     workflows,
     chatChoices,

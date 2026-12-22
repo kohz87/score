@@ -4,8 +4,10 @@ import {
   ModelsResponseSchema,
   type AgentSummary,
 } from '@score/contract'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { apiFetch } from '../../data/api.ts'
+import { agentCan } from '../agent-page/engine-sections.ts'
+import { providerModelsQuery, useModelProviders } from '../providers/provider-queries.ts'
 import { isCodingAgent, programGroup, programName } from './model-model.ts'
 
 /** One row a chat's model can be set to: what to type after `/model`, and how it reads in a list. */
@@ -39,7 +41,8 @@ const matches = (query: string, ...texts: string[]) => {
 
 /**
  * What an agent's model can be set to in a chat, narrowed by `query` (null leaves the reads off). Hermes agents: their
- * aliases and the models Hermes lists for them. A coding agent: only its own program's models. These are the reads the
+ * aliases and the models Hermes lists for them. A coding agent: only its own program's models. An agent on Score's own
+ * engine: the models of every endpoint in Settings, each sent with its endpoint. These are the reads the
  * agent page's pickers make, so the caches are shared.
  */
 export function useModelChoices(
@@ -47,12 +50,14 @@ export function useModelChoices(
   query: string | null,
 ): ModelChoices {
   const id = agent?.id ?? ''
-  const coding = agent ? isCodingAgent(agent) : false
+  const ownProviders = agent ? agentCan(agent, 'ownProviders') : false
+  const coding = agent ? isCodingAgent(agent) && !ownProviders : false
+  const hermes = !coding && !ownProviders
   const on = query !== null && Boolean(agent)
   const word = (query ?? '').trim()
   const settings = useQuery({
     queryKey: ['team', 'model-settings', id],
-    enabled: on && !coding,
+    enabled: on && hermes,
     retry: false,
     staleTime: 30_000,
     queryFn: async ({ signal }) =>
@@ -62,7 +67,7 @@ export function useModelChoices(
   })
   const listed = useQuery({
     queryKey: ['models', word, id, false],
-    enabled: on && !coding,
+    enabled: on && hermes,
     retry: false,
     staleTime: 15_000,
     placeholderData: keepPreviousData,
@@ -84,6 +89,13 @@ export function useModelChoices(
         await apiFetch(`coding-agents/runtimes/${encodeURIComponent(runtime)}/models`, { signal }),
       ),
   })
+  const endpoints = useModelProviders(on && ownProviders)
+  const offered = useQueries({
+    queries: (ownProviders ? (endpoints.data ?? []) : []).map((provider) => ({
+      ...providerModelsQuery(provider.id),
+      enabled: on,
+    })),
+  })
   const own = agent?.model?.id
   const providers = new Map(
     (listed.data?.items ?? []).map((item) => [item.provider, item.providerLabel]),
@@ -102,24 +114,36 @@ export function useModelChoices(
             .filter(Boolean)
             .join(' · '),
         }))
-  const models: ModelChoice[] = coding
-    ? (program.data?.models ?? [])
-        .filter((model) => matches(word, model.id, model.name))
-        .map((model) => ({
-          value: model.id,
-          label: model.id,
-          detail: model.id === own ? 'its own' : (model.description ?? model.name),
-        }))
-    : (listed.data?.items ?? [])
-        .filter((item) => !item.alias && item.available)
-        .map((item) => ({
-          value: item.model,
-          label: item.model,
-          provider: item.provider,
-          detail: [item.providerLabel, item.model === own ? 'its own' : item.free ? 'free' : null]
-            .filter(Boolean)
-            .join(' · '),
-        }))
+  const fromEndpoints: ModelChoice[] = (endpoints.data ?? []).flatMap((provider, index) =>
+    (offered[index]?.data ?? [])
+      .filter((item) => matches(word, item.model, item.label, provider.label))
+      .map((item) => ({
+        value: item.model,
+        label: item.model,
+        provider: provider.id,
+        detail: [provider.label, item.model === own ? 'its own' : null].filter(Boolean).join(' · '),
+      })),
+  )
+  const models: ModelChoice[] = ownProviders
+    ? fromEndpoints
+    : coding
+      ? (program.data?.models ?? [])
+          .filter((model) => matches(word, model.id, model.name))
+          .map((model) => ({
+            value: model.id,
+            label: model.id,
+            detail: model.id === own ? 'its own' : (model.description ?? model.name),
+          }))
+      : (listed.data?.items ?? [])
+          .filter((item) => !item.alias && item.available)
+          .map((item) => ({
+            value: item.model,
+            label: item.model,
+            provider: item.provider,
+            detail: [item.providerLabel, item.model === own ? 'its own' : item.free ? 'free' : null]
+              .filter(Boolean)
+              .join(' · '),
+          }))
   const settled = (query: { isPending: boolean; fetchStatus: string }) =>
     !query.isPending || query.fetchStatus === 'idle'
   return {
@@ -129,6 +153,12 @@ export function useModelChoices(
     programGroup: programGroup(agent?.runtime),
     aliases,
     models,
-    ready: on && (coding ? settled(program) : settled(settings) && settled(listed)),
+    ready:
+      on &&
+      (ownProviders
+        ? settled(endpoints) && offered.every(settled)
+        : coding
+          ? settled(program)
+          : settled(settings) && settled(listed)),
   }
 }

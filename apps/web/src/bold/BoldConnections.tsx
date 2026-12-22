@@ -5,6 +5,9 @@ import { HermesCard } from './connections/HermesCard.tsx'
 import { ModelProvidersCard } from './connections/ModelProvidersCard.tsx'
 import { OtherAppsCard } from './connections/OtherAppsCard.tsx'
 import { PhoneCard } from './connections/PhoneCard.tsx'
+import { EndpointsCard } from './providers/EndpointsCard.tsx'
+import { EnginesCard } from './providers/EnginesCard.tsx'
+import { PricesCard } from './providers/PricesCard.tsx'
 
 /** PLAN 11.9a: Settings › Connections, rebuilt from the prototype's sConn() and board 15. */
 export function BoldConnections({ agents }: { agents: AgentSummary[] }) {
@@ -12,6 +15,9 @@ export function BoldConnections({ agents }: { agents: AgentSummary[] }) {
     <div className="bold-connections">
       <h2 id="settings-connections">Connections</h2>
       <div className="grid2">
+        <EnginesCard />
+        <EndpointsCard agents={agents} />
+        <PricesCard />
         <HermesCard agents={agents} />
         <ModelProvidersCard agents={agents} />
         <div className="span2">

@@ -1,4 +1,5 @@
 import type { CodingAgent } from '@score/contract'
+import { PathText } from '../../components/PathText.tsx'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { CodingBackend } from './CodingBackend.tsx'
 
@@ -27,7 +28,7 @@ export function CodingFacts({ coding }: { coding: CodingAgent }) {
       <div>
         <dt>Workspace</dt>
         <dd>
-          <code>{coding.workspace}</code>
+          <PathText path={coding.workspace} />
         </dd>
       </div>
       {coding.cli.state !== 'not_supported' && (

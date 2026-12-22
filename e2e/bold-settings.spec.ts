@@ -155,7 +155,7 @@ test.describe('bold Settings', () => {
       await page.goto('/b/settings/connections')
       await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Hermes', exact: true })).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Model providers' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Hermes providers' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Channels' })).toBeVisible()
       await expectNoOverflow(page, 'Connections')
 

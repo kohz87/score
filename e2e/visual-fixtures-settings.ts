@@ -34,6 +34,10 @@ export const visualFixturesSettings: Record<string, unknown> = {
 }
 
 export const visualFixturesRules: Record<string, unknown> = {
-  '/api/settings/rules': RulesResponseSchema.parse(recorded['/api/settings/rules']),
+  '/api/settings/rules': RulesResponseSchema.parse({
+    // Recorded before the mode of Score's own agents was part of the answer (RT.R3-7).
+    scoreMode: 'manual',
+    ...(recorded['/api/settings/rules'] as object),
+  }),
   '/api/settings/config?q=': ConfigSearchResponseSchema.parse(recorded['/api/settings/config?q=']),
 }

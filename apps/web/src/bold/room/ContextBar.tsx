@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import { useAgentModel } from './agent-model-query.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { offersCompact } from '../direct-only.ts'
 import { ContextMeter } from '../../routes/chat/ContextMeter.tsx'
 import { fetchSessionContext, roomSessionId } from '../../routes/chat/room-actions.ts'
 import { SubagentControl } from '../subagents/SubagentControl.tsx'
@@ -92,8 +93,11 @@ export function ContextBar({
     .filter((agent): agent is AgentSummary => Boolean(agent))
   const model = chatModel?.model ?? session?.model ?? agentModel ?? null
   // The hint is for a window that is filling: the same rounded share the meter shows, above 70. Unknown says nothing.
+  const canCompact = !subject || offersCompact(subject)
   const filling =
-    Boolean(session?.window) && Math.round((100 * (session?.used ?? 0)) / session!.window!) > 70
+    canCompact &&
+    Boolean(session?.window) &&
+    Math.round((100 * (session?.used ?? 0)) / session!.window!) > 70
   const where = showTopic && topic && !topic.isDefault ? topic.title : null
   // The control belongs to the job the message goes to; a message to the general conversation uses the room's own job.
   const controlJob = topic && !topic.isDefault ? topic : subagentJob
@@ -162,6 +166,7 @@ export function ContextBar({
           name={agentDisplayName(subject)}
           sessionId={sessionId}
           finishedReplies={finishedReplies}
+          canCompact={canCompact}
           confirmSignal={
             compactSubject === null || compactSubject === subject.id ? compactSignal : undefined
           }

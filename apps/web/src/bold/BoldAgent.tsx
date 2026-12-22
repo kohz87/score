@@ -34,6 +34,8 @@ import './bold-team.css'
 import './agent-more/agent-more.css'
 import './agent-page/agent-head.css'
 import './agent-page/agent-page.css'
+import './agent-page/score-agent.css'
+import './agent-page/coding-page.css'
 
 /** One agent on the bold shell (mock-up 26): the header, a section menu, and one column of sections. */
 export function BoldAgentPage() {
@@ -156,7 +158,6 @@ function AgentProfile({ agentId }: { agentId: string }) {
       <AgentHeader
         agent={agent}
         agents={agents.data ?? []}
-        summary={summary}
         waiting={waiting}
         editing={editing}
         canEdit

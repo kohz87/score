@@ -12,6 +12,7 @@ import {
 import { buildUsageCard } from './usage-card.ts'
 import { codingAgentQuotaQuery } from '../team/QuotaMeters.tsx'
 import { isCodingRuntime } from '../team/quota-view.ts'
+import { offersCompact } from '../../bold/direct-only.ts'
 
 type LocalCommand = NonNullable<ReturnType<typeof parseLocalCommand>>
 
@@ -46,6 +47,10 @@ export function createLocalCommandRunner({
     setNotice(null)
     if (!subject || !name) {
       setNotice({ kind: 'error', text: 'Choose who this is for first: add someone to “To”.' })
+      return
+    }
+    if (command.kind === 'compress' && !offersCompact(subjectAgent ?? {})) {
+      setNotice({ kind: 'info', text: `${name} can’t compact its context yet.` })
       return
     }
     setText('')

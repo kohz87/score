@@ -1,0 +1,119 @@
+/* A Score agent's own editors (RT.R2-13): its two texts, and the forms in its Runs on rows. */
+[data-ui='bold'] .bold-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+[data-ui='bold'] .bold-profile-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-profile-text > label {
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-profile-text > textarea {
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-profile-text > .link {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .bold-profile-text p,
+[data-ui='bold'] .bold-score-rows p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-profile-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-in);
+}
+
+[data-ui='bold'] .bold-profile-conflict pre {
+  max-height: 260px;
+  margin: 0;
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-provider-model {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .bold-provider-model label,
+[data-ui='bold'] label.bold-provider-model {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+[data-ui='bold'] label.bold-provider-model {
+  max-width: 320px;
+}
+
+[data-ui='bold'] .bold-provider-model .lab {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-provider-model-notes {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-provider-model-notes:empty {
+  display: none;
+}
+
+[data-ui='bold'] .bold-choice-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s4);
+  padding-block: var(--s2);
+}
+
+[data-ui='bold'] .bold-choice-form > .btn {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .bold-fallbacks {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-fallbacks > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+[data-ui='bold'] .bold-fallbacks > li > span {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-provider-model {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,7 +1,8 @@
 import { PROFILE_IMPORT_MAX_BYTES, type AgentStyle, type RunsOn } from '@score/contract'
 import type { WorksOnChoice } from './bold-add-agent.ts'
+import { DIRECT_ONLY } from './direct-only.ts'
 
-export type From = 'new' | 'import' | 'coding'
+export type From = 'new' | 'import' | 'coding' | 'score'
 
 export type AddedAgent = {
   id: string
@@ -23,10 +24,11 @@ export type Runs = {
   sshKey: string
 }
 
-export const fromLabels: { value: From; label: string }[] = [
+export const fromLabels: { value: From; label: string; note?: string }[] = [
   { value: 'new', label: 'New agent' },
   { value: 'import', label: 'Bring in a Hermes profile' },
   { value: 'coding', label: 'A coding tool' },
+  { value: 'score', label: 'Score runtime', note: DIRECT_ONLY },
 ]
 
 export const worksOnLabels: { value: WorksOnChoice['backend']; label: string }[] = [

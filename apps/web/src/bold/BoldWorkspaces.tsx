@@ -5,6 +5,7 @@ import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { useWorkspace, workspaceKey } from '../routes/team/workspace-queries.ts'
 import { problem } from './agent-more/MoreCard.tsx'
 import { agentDisplayName, onTeam } from './bold-agents.ts'
+import { directOnlyNote, isDirectOnly } from './direct-only.ts'
 import { RemoveConfirm } from './RemoveConfirm.tsx'
 import {
   createSharedWorkspace,
@@ -129,11 +130,12 @@ function WorkspaceCard({
                 type="button"
                 className="bold-ws-chip"
                 aria-pressed={on}
-                disabled={update.isPending}
+                disabled={update.isPending || (!on && isDirectOnly(agent))}
                 onClick={() => toggle(agent.id)}
               >
                 <AgentGlyph agent={agent} size="xs" bare decorative />
                 {agentDisplayName(agent)}
+                {directOnlyNote(agent)}
                 <span aria-hidden="true" className="bold-ws-mark">
                   {on ? '✓' : '+'}
                 </span>

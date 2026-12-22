@@ -79,7 +79,17 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/persona-model.ts` — the words for an agent's texts by engine: Persona and Instructions, or one text.
 - `apps/web/src/bold/agent-page/engine-sections.ts` — what an agent's engine can do on its page, and the one line for a section it lacks.
 - `apps/web/src/bold/agent-page/SectionGap.tsx` — such a section: its title and that line.
-- `apps/web/src/bold/agent-page/ScoreSections.tsx` — a Score agent's sections, as text until its editors come (RT.R2-13).
+- `apps/web/src/components/PathText.tsx` — a path that breaks after a slash (with `path-text.css`).
+- `apps/web/src/bold/agent-page/ScoreSections.tsx` — a Score agent's sections: its texts and Runs on with their editors, one line for each section its engine lacks, Work.
+- `apps/web/src/bold/agent-page/ScoreProfileCard.tsx` — a Score agent's Persona and Instructions with one Save; a text changed elsewhere shows both.
+- `apps/web/src/bold/agent-page/profile-text.ts` — the draft of one such text, pure: typed, base revision, theirs, put back; its size note.
+- `apps/web/src/bold/agent-page/RunsOnScoreCard.tsx` — Runs on of a Score agent: engine, model, effort and up to three fallbacks.
+- `apps/web/src/bold/agent-page/ModelPicker.tsx` — one of Score's endpoints and one of its models, from its list or typed; the line for a missing key.
+- `apps/web/src/bold/agent-page/profile-queries.ts` — reads and writes of a Score agent's profile, its creation, and a sentence per error.
+- `apps/web/src/bold/agent-page/score-agent.css` — the texts, the conflict and the model forms of a Score agent.
+- `apps/web/src/bold/agent-page/coding-page.css` — a coding agent's sections in the calm shape of a Hermes agent's page.
+- `apps/web/src/bold/agent-page/profile-text.invariants.test.ts` — two editors of one text in any order.
+- `apps/web/src/bold/agent-page/score-agent-cards.test.tsx` — saves, conflicts, the model picker and fallbacks of a Score agent.
 - `apps/web/src/bold/agent-page/ModelSection.tsx` — Runs on: summary rows; each button opens that row's form in place, one at a time.
 - `apps/web/src/bold/agent-page/ModelRow.tsx` — one Model row: label, value, button, the form under it.
 - `apps/web/src/bold/agent-page/ModelChangeForm.tsx` — the Model row's picker form (moved from the Team Model tab).
@@ -103,6 +113,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/agent-page.css` — section menu (sticky; chips on a phone), sections, tiles and Model rows.
 - `apps/web/src/bold/agent-page/agent-head.css` — the page's header, its edit form and ⋯ menu, and its order on a phone.
 - `apps/web/src/bold/bold-team-agent-engines.test.tsx` — a Score agent's page, its own routes for Remove and name, and every link into the page.
+- `apps/web/src/bold/score-agent-page.test.tsx` — no control on a Score agent's page for what its engine lacks; the coding page's quota line and folder path.
 - `apps/web/src/bold/bold-team-agent-sections.test.tsx` — the section menu, Model rows, summaries that open cards, Remove, the coding page and the phone chips.
 - `apps/web/src/bold/bold-team-agent-tiles.test.tsx` — the tidied page's Tools lines, Safety tiles, Recent runs summary, Personality row and the phone toggles.
 - `apps/web/src/bold/agent-more/` — per-agent detail cards for settings, access, routines and removal, with feature-split tests.
@@ -157,7 +168,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/models/` — model per chat on screen (decision 182): `/model` palette and command, the chat's models, the tag text and menu part, the agent's chats list, the repeating jobs' warning.
 - `apps/web/src/bold/models/model-queries.ts` — the chat's models kept live by `model.changed`, the agent's chats list, the PUT (with `replaced` for Undo) and the routines pin POST.
 - `apps/web/src/bold/models/model-model.ts` — pure words: the tag's parts, amber rule, accessible name, coding programs, a job's model line.
-- `apps/web/src/bold/models/use-model-choices.ts` — what an agent's model can be set to: its aliases and Hermes's models, or a coding agent's program models, narrowed by a search.
+- `apps/web/src/bold/models/use-model-choices.ts` — what an agent's model can be set to: its aliases and Hermes's models, a coding agent's program models, or the models of Score's own endpoints, narrowed by a search.
 - `apps/web/src/bold/models/model-menu.ts` — the `/model` palette rows (aliases, models with a count, Back to its own, header, note).
 - `apps/web/src/bold/models/use-model-palette.ts` — the composer's hook that reads and builds those rows for the addressed agent.
 - `apps/web/src/bold/models/model-command.ts` — `/model` parsing and the command: show, set, back to own, Undo.
@@ -425,6 +436,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldAddAgentImportPanel.tsx` — Hermes profile archive upload, inspection and import form.
 - `apps/web/src/bold/BoldAddAgentNewPanel.tsx` — new Hermes agent form and review-changes block.
 - `apps/web/src/bold/BoldAddAgentRuns.tsx` — where-an-agent-runs fields, save hook and progress state.
+- `apps/web/src/bold/BoldAddAgentScorePanel.tsx` — new agent on Score's own engine: endpoint and model, or the link to add an endpoint; tested beside it.
 - `apps/web/src/bold/bold-add-agent-types.ts` — Add agent dialog, runs and result types with option labels.
 - `apps/web/src/bold/bold-add-agent.css` — Add agent style entry; imports the form stylesheets in cascade order.
 - `apps/web/src/bold/bold-add-agent-dialog.css` — Add agent dialog surface, header, source switch and form/main shell.
@@ -495,9 +507,18 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and replay link.
 - `apps/web/src/bold/BoldWorkbenchDraftView.tsx` — draft preview and workspace link.
 - `apps/web/src/bold/bold-settings-connections.css` — Connection lists, statuses, local models and phone pairing.
+- `apps/web/src/bold/providers/` — Settings › Connections for Score's own engine (RT.R2-13):
+  - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
+  - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
+  - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
+  - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
+  - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
+  - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
+  - `providers.css` — all of it, on a phone too.
+  - `providers-test-utils.tsx` and the `*.test.ts(x)` files — a made-up server; every state, the panel in any order, the cards.
 - `apps/web/src/bold/BoldConnections.tsx` — Settings › Connections composition.
 - `apps/web/src/bold/connections/HermesCard.tsx` — Hermes reachability, version, gateway and agent-count card.
-- `apps/web/src/bold/connections/ModelProvidersCard.tsx` — model provider list, connection panels, removal and local-model form.
+- `apps/web/src/bold/connections/ModelProvidersCard.tsx` — "Hermes providers": the providers in Hermes, their list, connection panels, removal and local-model form.
 - `apps/web/src/bold/connections/ChannelsCard.tsx` — messaging channel list, setup and browser-owned removal.
 - `apps/web/src/bold/connections/PhoneCard.tsx` — paired-device count, security-password state and device settings link.
 - `apps/web/src/bold/connections/OtherAppsCard.tsx` — links to Connectors and to webhook triggers.
@@ -595,6 +616,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomRequests.tsx` — needs-you composition, reads, announcements and focus hand-off.
 - `apps/web/src/bold/room/room-request-decisions.ts` — exchange decision bodies, form requirements and errors.
 - `apps/web/src/bold/room/ExchangeRequests.tsx` — pending exchange cards and their room read.
+- `apps/web/src/bold/room/score-failures.ts` — the sentences a Score turn ends with, and what puts each right; its test reads the server's list.
+- `apps/web/src/bold/room/ReplyRemedy.tsx` — beside Retry: the page where the cause can be put right; the place for RT.R3-9's button.
+- `apps/web/src/bold/room/score-chat.test.tsx` — a Score agent's chat: Retry, its models, no Compact, no Rewind, whose cache figures are missing.
 - `apps/web/src/bold/room/ApprovalRequests.tsx` — approval cards, choices and room filtering.
 - `apps/web/src/bold/room/RoomFenceCard.tsx` — global run-fence notice.
 - `apps/web/src/bold/room/ReportBackRequests.tsx` — report-back cards and their send action.
@@ -824,6 +848,8 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
+- `apps/web/src/bold/direct-only.ts` — an agent with only direct chats: its reason in every picker, and whether Compact and Rewind are drawn.
+- `apps/web/src/bold/direct-only.test.tsx` — every picker names it and can't take it; Start a job in `BoldStartJob-direct-only.test.tsx`.
 - `apps/web/src/routes/team/WorkspaceBrowser.tsx` — workspace tree, file pane, splitter, file actions and uploads.
 - `apps/web/src/routes/team/WorkspaceTab.tsx` — workspace tab states, folder form and browser entry.
 - `apps/web/src/routes/team/team.css` — team style entry; imports the area stylesheets in cascade order.
@@ -1752,7 +1778,8 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts` and `score-agent.spec.ts` each have a server and home of their own.
+- `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, `score-agent.spec.ts` and `v2-providers.spec.ts` each have a server and home of their own.
+- `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.
 - `e2e/subagents.spec.ts` — subagent limits end to end: `/subagents`, Start a job, voters alone, agent settings, phone.
 - `e2e/customizer-editing.spec.ts` — customizer build, save, export, keyboard, discard, contrast and accessibility flows.

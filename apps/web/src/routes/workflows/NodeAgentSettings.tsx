@@ -3,6 +3,7 @@ import { runtimeLabel } from '../../components/runtime-label.ts'
 import { StepModelFields } from '../../bold/recipe-step/StepModelFields.tsx'
 import { AgentChip } from '../orchestrations/RunDecisions.tsx'
 import { TemplateField } from './TemplateField.tsx'
+import { DIRECT_ONLY, isDirectOnly } from '../../bold/direct-only.ts'
 import { useTurnedOffAgents } from '../team/turned-off.ts'
 import { EstimateField } from './NodeInspectorFields.tsx'
 import { refusalFor } from './node-inspector-helpers.ts'
@@ -47,7 +48,11 @@ export function NodeAgentSettings({
           )}
           {agents.map((agent) => {
             const cli = runtimeLabel(agent.runtime)
-            const refused = turnedOff.has(agent.id) ? 'turned off' : refusalFor(agent.runtime)
+            const refused = turnedOff.has(agent.id)
+              ? 'turned off'
+              : isDirectOnly(agent)
+                ? DIRECT_ONLY
+                : refusalFor(agent.runtime)
             return (
               <option key={agent.id} value={agent.id} disabled={refused !== null}>
                 {agent.name}

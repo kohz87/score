@@ -34,6 +34,7 @@ export function MeterView({
   finishedReplies,
   confirmSignal,
   variant = 'ring',
+  canCompact = true,
   data,
   refetch,
 }: MeterProps & { data: SessionContextState | undefined; refetch: () => void }) {
@@ -94,12 +95,12 @@ export function MeterView({
   }, [open])
   const lastSignal = useRef(confirmSignal)
   useEffect(() => {
-    if (confirmSignal === undefined || confirmSignal === lastSignal.current) return
+    if (!canCompact || confirmSignal === undefined || confirmSignal === lastSignal.current) return
     lastSignal.current = confirmSignal
     setOpen(true)
     setConfirming(true)
     setError(null)
-  }, [confirmSignal])
+  }, [confirmSignal, canCompact])
 
   const dataSeen = useRef(false)
   useEffect(() => {
@@ -269,11 +270,13 @@ export function MeterView({
                 the conversation count under Messages.
               </p>
             </>
-          ) : (
+          ) : canCompact ? (
             <p className="chat-ctx-note">
               The breakdown of what uses the context isn’t available for this agent (Score’s plugin
               in Hermes can’t answer for it). The totals come from its latest reply.
             </p>
+          ) : (
+            <p className="chat-ctx-note">The totals come from its latest reply.</p>
           )}
           {compaction && !busy && (
             <p className="chat-ctx-result" role="status">
@@ -301,7 +304,7 @@ export function MeterView({
               {error}
             </p>
           )}
-          {confirming ? (
+          {!canCompact ? null : confirming ? (
             <div className="chat-ctx-confirm">
               <p>
                 Hermes will summarise {name}’s older exchanges to free up context. The most recent{' '}

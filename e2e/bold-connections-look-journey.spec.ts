@@ -28,7 +28,7 @@ test.describe('bold Connections, Tools and Look', () => {
       await openBoldSettings(page, 'connections')
       await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Hermes', exact: true })).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Model providers' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Hermes providers' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Channels' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Your phone' })).toBeVisible()
       await connectProvider(page, viewport.provider)

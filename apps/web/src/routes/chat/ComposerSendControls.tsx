@@ -1,5 +1,6 @@
 import type { AgentSummary } from '@score/contract'
 import { StopIcon } from '../../components/StopIcon.tsx'
+import { offersCompact } from '../../bold/direct-only.ts'
 import { ContextMeter } from './ContextMeter.tsx'
 
 export function ComposerSendControls({
@@ -46,6 +47,7 @@ export function ComposerSendControls({
               roomId={roomId}
               agentId={id}
               name={agents.find((agent) => agent.id === id)?.name ?? id}
+              canCompact={offersCompact(agents.find((agent) => agent.id === id) ?? {})}
               finishedReplies={finishedReplies}
               confirmSignal={id === compactSubject ? compactSignal : undefined}
             />

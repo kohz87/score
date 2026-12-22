@@ -10,6 +10,7 @@ import { agentsQuery } from '../../routes/chat/queries.ts'
 import { roomNameProblem } from '../../routes/chat/room-actions.ts'
 import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { DIRECT_ONLY, isDirectOnly } from '../direct-only.ts'
 import { setRoomWorkspace, useSharedWorkspaces, workspacesKey } from '../workspaces-queries.ts'
 import { teamNameProblem } from './TeamDialogs.tsx'
 
@@ -84,11 +85,14 @@ export function TeamLeadDialog({ room, onClose }: { room: Room; onClose: () => v
               name={groupName}
               value={agent.id}
               checked={chosen === agent.id}
-              disabled={busy}
+              disabled={busy || isDirectOnly(agent)}
               onChange={() => setChosen(agent.id)}
             />
             <AgentGlyph agent={agent} size="sm" bare decorative />
-            <span>{agentDisplayName(agent)}</span>
+            <span>
+              {agentDisplayName(agent)}
+              {isDirectOnly(agent) && <span className="small muted"> {DIRECT_ONLY}</span>}
+            </span>
           </label>
         ))}
         {options.length === 0 && <p className="small muted">No agent can lead right now.</p>}

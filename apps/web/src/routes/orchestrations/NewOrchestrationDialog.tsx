@@ -9,6 +9,7 @@ import {
 } from '@score/contract'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { DIRECT_ONLY, isDirectOnly } from '../../bold/direct-only.ts'
 import { useTurnedOffAgents } from '../team/turned-off.ts'
 import { CodingWorkers, PreflightList } from './new-orchestration-checks.tsx'
 import { describeCreateError } from './new-orchestration-errors.ts'
@@ -192,7 +193,11 @@ export function NewOrchestrationDialog({
                 <label key={agent.id} className="orch-check">
                   <input
                     type="checkbox"
-                    disabled={agent.runtime === 'antigravity' || turnedOff.has(agent.id)}
+                    disabled={
+                      agent.runtime === 'antigravity' ||
+                      turnedOff.has(agent.id) ||
+                      isDirectOnly(agent)
+                    }
                     checked={allowed.includes(agent.id)}
                     onChange={(event) =>
                       setAllowed((list) =>
@@ -204,6 +209,7 @@ export function NewOrchestrationDialog({
                   />
                   <AgentChip agentId={agent.id} agents={agents} />
                   {turnedOff.has(agent.id) && <small className="orch-muted">turned off</small>}
+                  {isDirectOnly(agent) && <small className="orch-muted">{DIRECT_ONLY}</small>}
                 </label>
               ))}
           </div>

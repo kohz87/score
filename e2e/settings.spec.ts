@@ -9,7 +9,7 @@ test('settings shows providers and connections and the command to run for a sign
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Settings' })
 
-  const models = page.getByRole('region', { name: 'Model providers' })
+  const models = page.getByRole('region', { name: 'Hermes providers' })
   // The card folds providers that aren't in use (and sign-in.spec connects some on the same server).
   const all = models.getByRole('button', { name: /^Show all \d+ providers$/ })
   await expect(models.getByRole('button', { name: /^Remove / }).first()).toBeVisible()

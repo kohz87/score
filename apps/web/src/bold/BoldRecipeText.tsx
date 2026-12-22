@@ -1,5 +1,6 @@
 import type { AgentSummary, WorkflowNode } from '@score/contract'
 import { runtimeLabel } from '../components/runtime-label.ts'
+import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 import { StepModelFields } from './recipe-step/StepModelFields.tsx'
 import { TemplateField } from '../routes/workflows/TemplateField.tsx'
 import { useTurnedOffAgents } from '../routes/team/turned-off.ts'
@@ -90,7 +91,13 @@ export function RecipeInspector({
                   <option key={agent.id} value={agent.id} disabled={refused}>
                     {agent.name}
                     {cli ? ` · ${cli}` : ''}
-                    {off ? ' (turned off)' : refused ? ' (can’t take workflow steps)' : ''}
+                    {off
+                      ? ' (turned off)'
+                      : isDirectOnly(agent)
+                        ? ` (${DIRECT_ONLY})`
+                        : refused
+                          ? ' (can’t take workflow steps)'
+                          : ''}
                   </option>
                 )
               })}
