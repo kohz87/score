@@ -7,7 +7,7 @@ import type { BridgeDeps } from './hermes/index.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
-import { loadSealingKey, sealer } from './auth/sealing.ts'
+import { homeSealer } from './auth/sealing.ts'
 import { humanGuard } from './auth/human.ts'
 import { serverOrigin } from './config.ts'
 import { createBriefControl, type BriefControl } from './http/brief-control.ts'
@@ -86,11 +86,15 @@ export function registerCollaborationRoutes({
   // PLAN 11.1d: webhook triggers. Their signing secrets are sealed with a key in Score's home, so only a server that
   // owns its home (never a test against a borrowed database) serves them.
   if (ownsHome) {
+    const seal = homeSealer(config.home)
+    const problem = seal.problem()
+    if (problem !== null)
+      app.log.error({ err: problem }, 'Saved secrets can’t be opened: sealing.key can’t be read')
     const guard = { preHandler: [humanGuard(app.pairing)] }
     registerTriggerRoutes(app, {
       db,
       ingest,
-      seal: sealer(loadSealingKey(config.home)),
+      seal,
       guard,
       origin: serverOrigin(config),
       redispatch: dispatch,

@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import {
+  LIMITS,
   ModelError,
   type Clock,
   type ModelErrorCode,
@@ -94,24 +95,45 @@ export class FakeProvider implements ModelProvider {
   }
 }
 
+/** How often the loop asks one model. */
+const TRIES = LIMITS.retryWaitsMs.length + 1
+
 const say = (text: string): FakeStep => ({ event: { kind: 'text', text } })
 const finish = (usage: Usage | null): FakeStep => ({
   event: { kind: 'finish', reason: 'stop', calls: [], usage, state: null },
 })
 
 /**
+ * The providers of fake mode. Tries count per message and over all of them, so `[fake:rate-limit]` fails once each time it is
+ * sent, and `[fake:busy]` gets through at the first fallback, whichever provider that is.
+ */
+export function fakeModeProviders(): () => FakeProvider {
+  const tries = new Map<string, number>()
+  const scripts: FakeScripts = (request) => {
+    const input = lastInput(request)
+    const n = (tries.get(input) ?? 0) + 1
+    const script = scriptFor(input, n)
+    if (script.some((step) => 'fail' in step)) tries.set(input, n)
+    else tries.delete(input)
+    return script
+  }
+  return () => new FakeProvider(scripts)
+}
+
+/**
  * What fake mode answers. The last `[fake:…]` word counts, because the input also quotes earlier messages. `n` is the
- * provider's request number: a rate limit lets the second try through.
+ * number of this try: a rate limit lets the second one through, a busy model none of its three.
  */
 export function scriptFor(input: string, n = 1): FakeStep[] {
-  const word = [...input.matchAll(/\[fake:(slow|cut|rate-limit|no-usage)\]/g)].at(-1)?.[1]
+  const word = [...input.matchAll(/\[fake:(slow|cut|rate-limit|busy|no-usage)\]/g)].at(-1)?.[1]
   if (word === 'slow')
     return [
       ...Array.from({ length: 20 }, (_, i) => [say(`Part ${i + 1}. `), { wait: 500 }]).flat(),
       finish(USAGE),
     ]
   if (word === 'cut') return [say('This reply breaks off in the'), { cut: true }]
-  if (word === 'rate-limit' && n === 1) return [{ fail: 'rate_limit', retryAfterMs: 1000 }]
+  if ((word === 'rate-limit' && n === 1) || (word === 'busy' && n <= TRIES))
+    return [{ fail: 'rate_limit', retryAfterMs: 1000 }]
   return [
     say('This is a made-up reply. '),
     say('No model was asked.'),

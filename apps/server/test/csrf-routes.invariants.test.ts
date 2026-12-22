@@ -5,31 +5,11 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { loadConfig } from '../src/config.ts'
 import { startServer } from '../src/start-server.ts'
+import { parseRouteTree, type Route } from './helpers/route-tree.ts'
 
 // Invariant: every mutating route (POST, PUT, PATCH, DELETE) under /api refuses a request that does not come from
 // the web client (header x-score-client: web) with 403, before any handler runs. The domain is finite: the registered
 // route table of a full fake-mode server, read from Fastify's printed route tree.
-
-interface Route {
-  method: string
-  path: string
-}
-
-/** Rebuilds "METHOD full-path" pairs from Fastify's printRoutes tree (4 characters of prefix per level). */
-export function parseRouteTree(text: string): Route[] {
-  const stack: string[] = []
-  const routes: Route[] = []
-  for (const line of text.split('\n')) {
-    const match = /^((?:│ {3}| {4})*)(?:├── |└── )(\S+) \(([A-Z, ]+)\)\s*$/.exec(line)
-    if (!match) continue
-    const depth = match[1]!.length / 4
-    stack.length = depth
-    stack[depth] = match[2]!
-    const path = stack.join('')
-    for (const method of match[3]!.split(', ')) routes.push({ method, path })
-  }
-  return routes
-}
 
 let app: FastifyInstance
 let server: Awaited<ReturnType<typeof startServer>>

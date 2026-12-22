@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => {
   const mocksRelease = vi.fn()
   const db = {
     close: vi.fn(),
+    // Recovery of Score's own runs reads through it at each start (RT.R2-12).
+    read: <T>(work: (sqlite: unknown) => T): T => work(db.sqlite),
     sqlite: {
       prepare: vi.fn(() => ({ get: vi.fn(() => undefined), run: vi.fn(), all: vi.fn(() => []) })),
     },

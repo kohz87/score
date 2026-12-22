@@ -353,6 +353,25 @@ SCORE_HOME=/full/path/of/that/folder SCORE_V2_ACCEPT_HOME=/full/path/of/that/fol
 `SCORE_V2_ACCEPT_HOME` counts only when it names this same folder, and is not needed again after that start. **Never set it to a
 folder Score 3 still uses:** its database is upgraded, and Score 3 can't open it again.
 
+The installed service never gets this variable: `scripts/score service install` says "Not saved for the service" and leaves it
+out. Do that one start with `scripts/score start`, stop it, then start the service.
+
+### Keys for Score's own agents (RT.R2)
+
+A model provider's key is saved in Score, sealed with `$SCORE_HOME/sealing.key`. **A copy of the whole folder opens every saved
+key**, so keep a backup as safe as the keys themselves. Without `sealing.key`, or with a damaged one, Score still starts: the
+provider says that its key can't be read, and the key has to be entered again or the file put back.
+
+For a start by hand a key can come from the environment instead. `<ID>` is the provider's id in capitals, with `_` for `-`, and
+the address it may be sent to is required:
+
+```bash
+SCORE_KEY_EXAMPLE=... SCORE_KEY_EXAMPLE_ORIGIN=https://models.example scripts/score start
+```
+
+Score takes these out of its environment before it starts any program, and never stores them. The installed service doesn't
+get them either (`service install` names each one it leaves out): save the key in Score for a service.
+
 ### Installation identity and the journal folders (PLAN 7.7a)
 
 Each Score home has an **installation id** kept outside the home, in `<journal dir>/installations.json` (with a
@@ -437,6 +456,7 @@ Then start a profile's screen with `hermes -p <profile> computer-use screen star
 installed and started for `gem38` on 2026-11-05.
 
 ## Changelog of this file
+- 2026-12-23: `SCORE_KEY_<ID>` with `_ORIGIN`, what the service leaves out, and what a copy of the folder opens (RT.R2-12).
 - 2026-12-22: Score 4 refuses a folder of Score 3; `SCORE_V2_ACCEPT_HOME` (RT.R2-1).
 - 2026-11-05: an agent's Bot Desktop: the packages and how to start a profile's screen.
 - 2026-10-12: no production switch for the process-group engine; the pass is saved before any unit launch (decision 70).

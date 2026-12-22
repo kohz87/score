@@ -11,6 +11,7 @@ import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import type { UpdateFetcher } from './domain/about.ts'
 import type { StreamRouteOptions } from './http/stream.ts'
+import type { ScoreParts } from './start-server-score.ts'
 import type { WebAssets } from './http/web-assets.ts'
 import type { MediaStore } from './media/store.ts'
 import { serverOrigin } from './config.ts'
@@ -25,6 +26,7 @@ import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
+import { registerModelProviderRoutes } from './http/model-providers.ts'
 import { registerSessionRoutes } from './http/session.ts'
 import { registerShareRoutes } from './http/shares.ts'
 import { registerStreamRoute } from './http/stream.ts'
@@ -38,7 +40,10 @@ export interface SystemRouteDeps {
   db: ScoreDb | undefined
   ingest: Ingest | undefined
   port: EnginePort
+  /** The same, but its agents are read from Hermes now. */
+  freshPort: EnginePort
   coding: CodingRuntime | undefined
+  score: ScoreParts | undefined
   clock: (() => number) | undefined
   securityPassword: SecurityPassword | undefined
   getSystemStatus: () => SystemStatus
@@ -57,7 +62,9 @@ export function registerSystemAndSessionRoutes({
   db,
   ingest,
   port,
+  freshPort,
   coding,
+  score,
   clock,
   securityPassword,
   getSystemStatus,
@@ -78,6 +85,17 @@ export function registerSystemAndSessionRoutes({
       security: securityPassword,
       workspaceBase: () => workspaceBase(config, db).base,
       ...(clock ? { clock } : {}),
+    })
+  if (score && db)
+    registerModelProviderRoutes(app, {
+      db,
+      port: freshPort,
+      keys: score.keys,
+      security: securityPassword,
+      provider: score.provider,
+      // Codex runs without walls (decision 198), and Score's own local shell doesn't exist before RT.R3.
+      facts: () => ({ codexConfined: false, confinedScoreLocal: false }),
+      clock,
     })
   if (db) registerWorkspaceBaseRoutes(app, { config, db })
   const terminalUnavailable = registerTerminal({

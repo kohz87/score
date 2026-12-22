@@ -1,6 +1,7 @@
 import { ESLint } from 'eslint'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
+import ts from 'typescript'
 import { expect, test } from 'vitest'
 
 // Static checks of Score's own runtime (docs/invariants/v2-runtime.md R2-2a, R2-2c, 13 #23).
@@ -19,8 +20,49 @@ const KEY_STORE = 'apps/server/src/auth/provider-keys.ts'
 
 test('only the provider factory asks for a whole key, and only the key store knows what a key is sealed for (R2-2a)', () => {
   const callers = naming('apps/server/src', /\bkeyFor\b/).filter((path) => path !== KEY_STORE)
-  expect(callers.filter((path) => path !== KEY_FACTORY)).toEqual([])
+  expect(callers).toEqual([KEY_FACTORY])
   expect(naming('apps/server/src', /provider-key:/)).toEqual([KEY_STORE])
+})
+
+/** Every module a file names: imports, re-exports, `import()` and import types. */
+const modulesOf = (path) => {
+  const found = []
+  const visit = (node) => {
+    if (ts.isStringLiteralLike(node)) {
+      const { parent } = node
+      const named =
+        ts.isImportDeclaration(parent) ||
+        ts.isExportDeclaration(parent) ||
+        (ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.ImportKeyword) ||
+        (ts.isLiteralTypeNode(parent) && ts.isImportTypeNode(parent.parent))
+      if (named) found.push(node.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceOf(path))
+  return found
+}
+const sourceOf = (path) =>
+  ts.createSourceFile(path, readFileSync(join(root, path), 'utf8'), ts.ScriptTarget.ESNext, true)
+
+test('Score’s own runtime takes nothing from the coding programs or from Hermes (RT.R2-12)', () => {
+  const taken = files('apps/server/src/runtimes/score').flatMap((path) =>
+    modulesOf(path)
+      .filter((name) => name.startsWith('.'))
+      .map((name) => [path, relative(root, resolve(root, dirname(path), name))]),
+  )
+  expect(taken.length).toBeGreaterThan(50)
+  const refused = /^apps\/server\/src\/(?:runtimes\/coding|hermes)(?:\/|$)/
+  expect(taken.filter(([, target]) => refused.test(target))).toEqual([])
+})
+
+test('startServer takes the keys out of the environment before anything else (R2-12b)', () => {
+  const start = sourceOf('apps/server/src/start-server.ts').statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'startServer',
+  )
+  expect(start.body.statements[0].getText()).toBe(
+    'const environment = takeEnvironmentKeys(process.env)',
+  )
 })
 
 test('every server test starts with a global fetch that throws, and only the setup touches the real one (13 #23)', () => {

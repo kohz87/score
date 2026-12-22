@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createSecureContext, type SecureContextOptions, type TlsOptions } from 'node:tls'
 import type { FastifyInstance } from 'fastify'
 import { buildApp, buildBridgeApp } from './app.ts'
+import { takeEnvironmentKeys } from './auth/provider-keys.ts'
 import { SqliteSessionStore } from './auth/sqlite-session-store.ts'
 import { resolveJournalDir, type Config } from './config.ts'
 import { getEpoch } from './db/index.ts'
@@ -37,6 +38,7 @@ import { enginePort } from './engines/registry.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
+import { buildScoreParts } from './start-server-score.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
@@ -52,6 +54,8 @@ export async function startServer(
   config: Config,
   { logger, listen, listenBridge, webDirectory }: StartServerOptions = {},
 ) {
+  // First of all: no process started from here on may inherit a key (docs/invariants/v2-runtime.md R2-12b).
+  const environment = takeEnvironmentKeys(process.env)
   let https: (SecureContextOptions & Pick<TlsOptions, 'SNICallback'>) | undefined
   let webAssets: WebAssets | undefined
   // Validate transport and the build before opening Score state or starting the adapter.
@@ -214,9 +218,21 @@ export async function startServer(
     lifecycle.coding = coding
     // A CLI child dies with Score: turns still marked running are interrupted before anything else runs.
     await coding.recover()
+    // Score's own runtime. Its open turns end here too, so nothing is admitted before every recovery is done (R2-12a).
+    const score = buildScoreParts({
+      config,
+      db: database,
+      ingest,
+      environment,
+      frozen: () => fenceStore.frozenNotice(),
+      onError: (error) => app?.log.error({ err: error }, 'Score agent run failed'),
+    })
+    lifecycle.score = score.engine
+    lifecycle.priceJob = score.priceJob
+    await score.engine.recover()
     // The guarded port and the engine registry (RT.R1b) are built once: from here on only they hold the raw port, and every
     // consumer below gets `composite`. A step for a coding agent must reach the coding runtime, never Hermes.
-    const composite = enginePort({ port, db: database, coding })
+    const composite = enginePort({ port, db: database, coding, score: score.engine })
     const codingRuntime = coding
     const executor = new Orchestrator({
       db: database,
@@ -290,6 +306,7 @@ export async function startServer(
       config,
       port: composite,
       coding,
+      score,
       ...(knowledge ? { knowledge } : {}),
       outbox,
       media,

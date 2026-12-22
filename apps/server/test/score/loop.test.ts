@@ -140,10 +140,12 @@ test('Retry-After of 60 s is waited for; of 61 s goes to the next model at once'
       spec: { targets: targets(null, null) },
     })
   const minute = await run(60_000)
-  expect(minute.clock.waits).toEqual([LIMITS.turnMs, 60_000])
+  // Beside the 30 minutes and the wait itself: one limit per event that was waited for.
+  const { turnMs, firstEventMs, silenceMs } = LIMITS
+  expect(minute.clock.waits).toEqual([turnMs, firstEventMs, 60_000, firstEventMs, silenceMs])
   expect(minute.fake.requests.map((r) => r.model)).toEqual(['m1', 'm1'])
   const longer = await run(61_000)
-  expect(longer.clock.waits).toEqual([LIMITS.turnMs])
+  expect(longer.clock.waits).toEqual([turnMs, firstEventMs, firstEventMs, silenceMs])
   expect(longer.fake.requests.map((r) => r.model)).toEqual(['m1', 'm2'])
 })
 
@@ -167,7 +169,7 @@ test('Stop in a wait, before the first event, after text, and before the turn', 
   })
   expect(clockStop.end).toEqual(cancelled)
   expect(clockStop.store.ends).toEqual(['rejected:overloaded'])
-  expect(clock.waits).toEqual([LIMITS.turnMs, 50_000])
+  expect(clock.waits).toEqual([LIMITS.turnMs, LIMITS.firstEventMs, 50_000])
   expect(clock.time).toBe(0)
 
   for (const script of [[{ hang: true }], [say('a'), { hang: true }]] as FakeStep[][]) {
@@ -227,7 +229,25 @@ test('Stop and the 30 minutes end a call whose provider ignores its signal', asy
     }),
     listModels: async () => [],
   }
-  const late = await play([], { provider: () => deaf, spec: { targets: targets(null, null) } })
+  // It goes on thinking, so only the 30 minutes can end it: a silent one is ended much earlier (loop-silence.test.ts).
+  const clock = new FakeClock()
+  const busy: ModelProvider = {
+    ...deaf,
+    stream: () => ({
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          await clock.sleep(LIMITS.silenceMs - 1, new AbortController().signal)
+          return { done: false as const, value: { kind: 'thinking' as const, text: 'hm ' } }
+        },
+        return: () => new Promise<IteratorResult<ModelEvent>>(() => {}),
+      }),
+    }),
+  }
+  const late = await play([], {
+    clock,
+    provider: () => busy,
+    spec: { targets: targets(null, null) },
+  })
   expect(late.end).toEqual(failed('turn_timeout'))
   expect(late.store.ends).toEqual(['failed:null'])
   expect(late.clock.time).toBe(LIMITS.turnMs)

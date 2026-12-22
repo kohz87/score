@@ -51,6 +51,8 @@ const Params = z.object({ id: z.string().min(1).max(64) })
 /** What the key store takes. Anything else is refused here, not trimmed in silence. */
 const KEY = /^[\x21-\x7e]{16,512}$/
 const MOST_MODELS = 2000
+/** Hermes may be asked for every profile; the person waits for the answer. */
+const READERS_MS = 10_000
 
 const badRequest = (status: number, message: string) =>
   new HttpError(status, 'bad_request', message)
@@ -119,6 +121,7 @@ export function registerModelProviderRoutes(
   app: FastifyInstance,
   deps: {
     db: ScoreDb
+    /** Its list of agents is read now, not taken from what Score last knew: a new Hermes agent could read the key too. */
     port: Pick<EnginePort, 'engines'>
     keys: ProviderKeys
     /** Without it no key and no address can be changed. */
@@ -177,10 +180,16 @@ export function registerModelProviderRoutes(
       )
   }
   async function readersNow(request: FastifyRequest): Promise<KeyReader[]> {
+    let timer: NodeJS.Timeout | undefined
     try {
-      return KeyReadersResponseSchema.parse({
-        items: keyReaders(await port.engines.listAgents(), facts()),
-      }).items
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('The agents were not listed in time')),
+          READERS_MS,
+        )
+      })
+      const agents = await Promise.race([port.engines.listAgents(), late])
+      return KeyReadersResponseSchema.parse({ items: keyReaders(agents, facts()) }).items
     } catch (error) {
       request.log.warn({ err: redactLogError(error, request.headers) }, 'Agents not listed')
       throw new HttpError(
@@ -188,6 +197,8 @@ export function registerModelProviderRoutes(
         'agents_unknown',
         "Score couldn't list the agents, so it can't say who could read this key.",
       )
+    } finally {
+      clearTimeout(timer)
     }
   }
   function sealed(request: FastifyRequest, row: ModelProviderRow, key: string) {

@@ -5,6 +5,7 @@ import type { Config } from './config.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
+import type { ScoreParts } from './start-server-score.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { TerminalOptions } from './http/terminal.ts'
@@ -57,6 +58,8 @@ export interface BuildAppOptions {
   security?: SecurityPassword
   /** Coding agents (PLAN 7.2): Claude Code / Codex CLI as team members; without it there are none. */
   coding?: CodingRuntime
+  /** Score's own agents (RT.R2); without it their routes, the providers' and the prices' are not served. */
+  score?: ScoreParts
   /** The orchestration executor (PLAN 7.5a); without it the orchestration routes are not served. */
   orchestrator?: Orchestrator
   /** Test hooks for the web terminal: a stand-in PTY, a launch description, limits (the origins come from config). */

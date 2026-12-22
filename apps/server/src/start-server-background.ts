@@ -56,6 +56,9 @@ export function startBackgroundServices({
   port: EnginePort
   lifecycle: ServerLifecycle
 }): void {
+  // Live mode only. The list that comes with Score counts until a newer one is there; without one models have no price.
+  lifecycle.priceJob?.loadBundled()
+  lifecycle.priceJob?.start()
   lifecycle.deliverySweep = setInterval(() => {
     if (lifecycle.stopping) return
     if (config.mode === 'live' && !lifecycle.denialSweep) {

@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
-import { MODEL_ERROR_CODES } from '../../src/runtimes/score/types.ts'
+import { LIMITS, MODEL_ERROR_CODES } from '../../src/runtimes/score/types.ts'
 import {
   finish,
   MemoryStore,
@@ -35,7 +35,12 @@ const last = fc.oneof(
   },
   { weight: 1, arbitrary: fc.constantFrom<FakeStep>({ cut: true }, { hang: true }) },
 )
-const script = fc
+/** Never silent for long and never done: only the 30 minutes end it. */
+const endless = Array.from({ length: 21 }, (): FakeStep[] => [
+  { event: { kind: 'thinking', text: 'hm ' } },
+  { wait: LIMITS.silenceMs - 1 },
+]).flat()
+const ordinary = fc
   .tuple(
     fc.oneof(
       { weight: 3, arbitrary: fc.constant<FakeStep[]>([]) },
@@ -45,6 +50,10 @@ const script = fc
     fc.option(last, { freq: 12 }),
   )
   .map(([steps, end]) => (end ? [...steps, end] : steps))
+const script = fc.oneof(
+  { weight: 40, arbitrary: ordinary },
+  { weight: 1, arbitrary: fc.constant(endless) },
+)
 
 const moment = fc.option(fc.nat({ max: 25 }), { freq: 2 })
 
@@ -148,7 +157,7 @@ test('random scripts, failures, Stop and a broken store (13 #6, #7, #29, R2-4a)'
   // The scripts do reach the different ends.
   for (const end of [
     ...['completed', 'cancelled', 'turn_timeout', 'spend_cap', 'context_full', 'output_limit'],
-    ...['incomplete', 'refused', 'auth', 'rate_limit', 'sent', 'unsent'],
+    ...['incomplete', 'refused', 'auth', 'rate_limit', 'timeout', 'sent', 'unsent'],
   ])
     expect(seen).toContain(end)
 })
