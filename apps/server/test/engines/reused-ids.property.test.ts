@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { readAgent, storeAgent as project } from '../../src/domain/agents.ts'
-import { engineOf, isCodingIdTaken } from '../../src/engines/engine-of.ts'
+import { engineOf, isIdTaken } from '../../src/engines/engine-of.ts'
 import { getCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import '../helpers/fast-check-seed.ts'
 import {
@@ -123,7 +123,7 @@ test('any order of create, remove and create again: one engine serves the id, th
       const port = registryOver(world, hermes.port, coding.coding)
       const engine = owner === 'hermes' ? 'hermes' : owner === 'codex' ? 'codex' : null
       expect(engineOf(sqlite, ID)).toBe(engine)
-      expect(isCodingIdTaken(sqlite, ID)).toBe(codingRow)
+      expect(isIdTaken(sqlite, ID)).toBe(codingRow)
       const shown = (await port.engines.listAgentDetails()).filter((agent) => agent.id === ID)
       expect(shown).toHaveLength(live !== null || owner === 'hermes' ? 1 : 0)
       hermes.calls.length = coding.calls.length = 0

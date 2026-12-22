@@ -1,8 +1,10 @@
 import {
   CodingRuntimeSchema,
+  ENGINE_CAPABILITIES,
   OfferedCodingRuntimeSchema,
   type CodingRuntime,
   type Engine,
+  type EngineCapabilities,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -25,37 +27,68 @@ export const CODING_RUNTIMES_SQL = `(${CodingRuntimeSchema.options.map((name) =>
 /** The engine behind a runtime name; null when this version doesn't run it. */
 export function engineOfRuntime(runtime: string | null | undefined): Engine | null {
   if (isHermesRuntime(runtime)) return 'hermes'
+  if (runtime === 'score') return 'score'
   return OFFERED.has(runtime) ? (runtime as Engine) : null
 }
 
+/** The signs that a Hermes agent holds the id: see `runtimeOfAgent`. `id` is an SQL column of a constant name. */
+const heldByHermes = (id: string) => `(EXISTS (SELECT 1 FROM agent_lifecycle l
+                 WHERE l.agent_id = ${id} AND l.state != 'removed' AND l.operation_id IS NOT NULL)
+         OR EXISTS (SELECT 1 FROM agents_proj p
+                    WHERE p.id = ${id} AND COALESCE(json_extract(p.detail, '$.runtime'), 'hermes') = 'hermes'))`
+
 /**
- * The runtime an agent id is stored with. A `coding_agents` row decides, also after it was removed, unless a Hermes agent
+ * The runtime an agent id is stored with. A profile (RT.R2) that isn't removed decides alone. After that a `coding_agents` row decides, also after it was removed, unless a Hermes agent
  * took the id since: Score allowed that until RT.R1b, and such an agent must keep working. The signs of it are a profile
  * Score made and hasn't removed, or a projection without a coding runtime (removing a coding agent deletes its own). A
  * lifecycle row without an operation is no sign: renaming a coding agent writes one too.
  */
 export function runtimeOfAgent(sqlite: DatabaseSync, agentId: string): string {
+  const profile = sqlite
+    .prepare(
+      `SELECT a.engine, a.removed_at IS NOT NULL AS removed, ${heldByHermes('a.id')} AS reused
+       FROM agent_profiles a WHERE a.id = ?`,
+    )
+    .get(agentId) as { engine: string; removed: number; reused: number } | undefined
+  if (profile?.removed === 0) return profile.engine
   const row = sqlite
     .prepare(
-      `SELECT c.runtime, c.removed_at IS NOT NULL AND (
-         EXISTS (SELECT 1 FROM agent_lifecycle l
-                 WHERE l.agent_id = c.id AND l.state != 'removed' AND l.operation_id IS NOT NULL)
-         OR EXISTS (SELECT 1 FROM agents_proj p
-                    WHERE p.id = c.id AND COALESCE(json_extract(p.detail, '$.runtime'), 'hermes') = 'hermes')
-       ) AS reused FROM coding_agents c WHERE c.id = ?`,
+      `SELECT c.runtime, c.removed_at IS NOT NULL AND ${heldByHermes('c.id')} AS reused
+       FROM coding_agents c WHERE c.id = ?`,
     )
     .get(agentId) as { runtime: string; reused: number } | undefined
-  return row === undefined || row.reused === 1 ? 'hermes' : row.runtime
+  if (row !== undefined) return row.reused === 1 ? 'hermes' : row.runtime
+  // A removed profile keeps its engine too, so nothing about it is ever asked of a Hermes profile of the same name.
+  return profile === undefined || profile.reused === 1 ? 'hermes' : profile.engine
 }
 
 /** The agent's engine; null for an agent of an engine this version doesn't run. */
 export const engineOf = (sqlite: DatabaseSync, agentId: string): Engine | null =>
   engineOfRuntime(runtimeOfAgent(sqlite, agentId))
 
+/** What the agent's engine can do; null for an engine this version doesn't run. */
+export function capabilitiesOf(sqlite: DatabaseSync, agentId: string): EngineCapabilities | null {
+  const engine = engineOf(sqlite, agentId)
+  return engine === null ? null : ENGINE_CAPABILITIES[engine]
+}
+
 /** Whether a coding agent runs the id, whatever its program and also after it was removed. */
 export const isCodingId = (sqlite: DatabaseSync, agentId: string): boolean =>
   isCodingRuntime(runtimeOfAgent(sqlite, agentId))
 
-/** Whether a coding agent holds the id or ever did: nothing new may be made on it, whoever runs it now. */
-export const isCodingIdTaken = (sqlite: DatabaseSync, agentId: string): boolean =>
-  sqlite.prepare('SELECT 1 FROM coding_agents WHERE id = ?').get(agentId) !== undefined
+/** Whether a coding agent or a profile holds the id or ever did: nothing new may be made on it, whoever runs it now. */
+export const isIdTaken = (sqlite: DatabaseSync, agentId: string): boolean =>
+  sqlite
+    .prepare(
+      'SELECT 1 FROM coding_agents WHERE id = ? UNION ALL SELECT 1 FROM agent_profiles WHERE id = ?',
+    )
+    .get(agentId, agentId) !== undefined
+
+/** Whether the agent's own row says it was removed, and no live agent holds the id. */
+export function isRemovedProfile(sqlite: DatabaseSync, agentId: string): boolean {
+  const row = sqlite.prepare('SELECT removed_at FROM agent_profiles WHERE id = ?').get(agentId) as
+    { removed_at: string | null } | undefined
+  return (
+    row !== undefined && row.removed_at !== null && runtimeOfAgent(sqlite, agentId) !== 'hermes'
+  )
+}

@@ -198,6 +198,8 @@ export const ReportsSchema = z.object({
     spendEstimated: z.boolean().optional(),
     /** Coding agents whose CLI gave no cost in the window: left out of `spendUsd` (never counted as zero). */
     spendExcluded: z.array(AgentIdSchema).optional(),
+    /** RT.R2: runs that may have cost something nobody could say; they are not in `spendUsd`. */
+    spendUnknownRuns: z.int().nonnegative().optional(),
     /** Cached share of prompt tokens over the agents that report cache tokens; null when none does. */
     cacheHitRate: z.number().min(0).max(1).nullable().default(null),
   }),
@@ -225,6 +227,7 @@ export const ReportsSchema = z.object({
       spendUsd: z.number().nonnegative().nullable(),
       /** Absent = `reported` (Hermes). `estimated` = coding agent API-price equivalent; `unknown` = no cost given. */
       spendBasis: CostKindSchema.optional(),
+      spendUnknownRuns: z.int().nonnegative().optional(),
       runtime: RuntimeSchema.optional(),
       cacheHitRate: z.number().min(0).max(1).nullable().default(null),
     }),

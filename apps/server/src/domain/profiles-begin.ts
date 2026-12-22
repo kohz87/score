@@ -9,7 +9,7 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
-import { isCodingIdTaken } from '../engines/engine-of.ts'
+import { isIdTaken } from '../engines/engine-of.ts'
 import { ProfileInventorySchema } from '../hermes/index.ts'
 import { redact } from '../redact.ts'
 import { readAgent, storeAgent, writeAgentStyle } from './agents.ts'
@@ -105,7 +105,7 @@ export const beginMethods = {
       identity: `begin:${id}`,
       apply: ({ sqlite }) => {
         // A coding agent may have taken the id since the preview.
-        if (request.kind === 'create' && isCodingIdTaken(sqlite, request.id))
+        if (request.kind === 'create' && isIdTaken(sqlite, request.id))
           throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
         // The stopped setup ends here, in the same transaction that starts the removal.
         if (abandon) {

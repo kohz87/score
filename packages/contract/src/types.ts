@@ -86,7 +86,7 @@ export type AgentSummary = z.infer<typeof AgentSummarySchema>
 
 export const AgentDetailSchema = AgentSummarySchema.extend({
   tagline: z.string(),
-  personality: z.object({ excerpt: z.string(), source: z.literal('SOUL.md') }),
+  personality: z.object({ excerpt: z.string(), source: z.enum(['SOUL.md', 'profile']) }),
   reportsTo: AgentIdSchema.nullable(),
   worksIn: z.string().nullable(),
   rulesFile: z.literal('AGENTS.md').nullable(),

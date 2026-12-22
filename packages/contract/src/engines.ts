@@ -20,6 +20,8 @@ export interface EngineCapabilities {
   quota: boolean
   /** Its runs can carry an API cost. */
   apiCost: boolean
+  /** Its models come from Score's own providers (`/api/model-providers`). */
+  ownProviders: boolean
   /** `fresh`: a rewind drops the agent's session, so it starts again without memory of the chat. */
   rewind: 'yes' | 'fresh' | 'no'
 }
@@ -39,6 +41,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     screen: true,
     quota: false,
     apiCost: true,
+    ownProviders: false,
     rewind: 'yes',
   },
   // R3 adds rooms, lead, worker and approvals; R4 rewind, compact, memory, skills and subagents; R5 tasks and schedules;
@@ -57,6 +60,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     screen: false,
     quota: false,
     apiCost: true,
+    ownProviders: true,
     rewind: 'no',
   },
   codex: {
@@ -73,6 +77,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     screen: false,
     quota: true,
     apiCost: false,
+    ownProviders: false,
     rewind: 'fresh',
   },
 }
