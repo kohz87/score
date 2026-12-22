@@ -12,6 +12,7 @@ import type { Ingest, DomainEventDraft } from '../hub/ingest.ts'
 import {
   actionable,
   approvalDraft,
+  closedUnanswered,
   deliverable,
   DeliveryRowSchema,
   patchApproval,
@@ -33,6 +34,8 @@ export function finishDelivery(
   let next = state
   if (current.maybe_applied && ['failed', 'not_pending'].includes(next)) next = 'unknown'
   const row = readApprovalRow(sqlite, current.approval_id)!
+  // The gate reads the row again before it starts anything, so an answer to a closed one ran nothing.
+  if (closedUnanswered(row)) next = 'not_pending'
   if (next === 'applied')
     sqlite.prepare('UPDATE approval_deliveries SET maybe_applied = 1 WHERE id = ?').run(current.id)
   if (next === 'applied' && row.decision_choice && row.decision_choice !== current.choice) {

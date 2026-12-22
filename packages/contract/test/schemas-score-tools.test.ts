@@ -84,10 +84,21 @@ test('a secret and a header name come exactly with the sign-in that uses them, a
               (auth === 'header') === (headerName !== undefined) &&
               (!withSecret || withPassword),
           )
+          // `local` opens addresses inside this computer: never without the password.
+          expect(ok(contract.CreateMcpServerRequestSchema, { ...body, local: true })).toBe(
+            withPassword && ok(contract.CreateMcpServerRequestSchema, body),
+          )
         }
   const patch = contract.PatchMcpServerRequestSchema
   expect(ok(patch, { secret })).toBe(false)
   expect(ok(patch, { secret, password })).toBe(true)
+  // The review of RT.R3-1, finding 9: a new address and `local` went through without it.
+  for (const change of [{ url: 'https://other.example/mcp' }, { local: true }]) {
+    expect(ok(patch, change)).toBe(false)
+    expect(ok(patch, { label: 'Mine', ...change })).toBe(false)
+    expect(ok(patch, { ...change, password })).toBe(true)
+  }
+  expect(ok(patch, { local: false })).toBe(true)
   for (const bad of ['short', 'line\nbreak-in-it', 'x'.repeat(4097)])
     expect(ok(patch, { secret: bad, password })).toBe(false)
   expect(ok(patch, { headerName: 'X-Key: 1' })).toBe(false)

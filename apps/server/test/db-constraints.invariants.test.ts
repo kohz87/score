@@ -150,6 +150,8 @@ test('an approval comes from one of four origins and shows one of two stages', (
     request_id: 'run:1:1',
     command_digest: 'x',
     expires_at: T,
+    place: '{"kind":"docker","network":false,"folder":"/work/example"}',
+    grant_text: 'This command',
   }
   expect(() => insert(own)).not.toThrow()
   expect(() => insert({ ...own, id: 'a8', request_id: 'run:1:2', target_kind: 'none' })).toThrow(

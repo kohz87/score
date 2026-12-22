@@ -5,6 +5,7 @@ import {
   type StreamControlFrame,
   type StreamEvent,
 } from '@score/contract'
+import { readApproval } from './unread-approvals.ts'
 
 export type StreamStatus = 'connecting' | 'open' | 'reconnecting'
 export type StreamControl = {
@@ -29,6 +30,17 @@ type StreamClientOptions = {
   random?: () => number
   setTimeout?: (callback: () => void, delay: number) => unknown
   clearTimeout?: (timer: unknown) => void
+}
+
+/** The seq of an approval event this build can't read, which is then counted; null for any other bad frame. */
+function unreadApproval(frame: MessageEvent<string>): number | null {
+  try {
+    const { type, seq, data } = StreamEnvelopeSchema.parse(JSON.parse(frame.data))
+    if (type !== 'approval.requested' && type !== 'approval.updated') return null
+    return frame.lastEventId === String(seq) && readApproval(data) === null ? seq : null
+  } catch {
+    return null
+  }
 }
 
 export function createStreamClient({
@@ -79,6 +91,8 @@ export function createStreamClient({
           throw new Error('Durable stream id does not match its sequence')
       } catch (error) {
         console.error('Invalid stream frame', error)
+        const skipped = unreadApproval(frame)
+        if (skipped !== null) lastSeq = Math.max(lastSeq ?? 0, skipped)
         return
       }
       if (parsed.kind === 'unknown') {

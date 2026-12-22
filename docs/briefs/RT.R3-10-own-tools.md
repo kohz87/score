@@ -20,6 +20,7 @@ export interface Caller { agentId: string; via: 'mcp' }   // part B adds 'engine
 **1. `runtimes/score/tools/own-tools.ts`**: a `ToolRunner` for `{ tool: 'own' }`. First line `take(allowed)`.
 ```ts
 export interface OwnCaller { agentId: string; runId: string; jobId: string; roomId: string; turnId: string } // from the engine
+// runId and agentId are on `Allowed`; room, job and turn come from the run's row
 export function ownToolSpecs(sqlite, caller): ToolSpec[]
 export function ownRight(sqlite, caller, name): 'allowed' | 'not_allowed' | null // for the gate's facts
 ```

@@ -10,6 +10,7 @@ import {
 } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../data/api.ts'
+import { withReadable } from '../../data/unread-approvals.ts'
 import { newId } from '../../data/ids.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 
@@ -63,7 +64,12 @@ export function useTaskDetail(taskId: string | null) {
   return useQuery({
     queryKey: taskDetailKey(taskId ?? ''),
     queryFn: async ({ signal }): Promise<TaskDetail> =>
-      TaskDetailSchema.parse(await apiFetch(`tasks/${encodeURIComponent(taskId!)}`, { signal })),
+      TaskDetailSchema.parse(
+        withReadable(
+          await apiFetch(`tasks/${encodeURIComponent(taskId!)}`, { signal }),
+          'pendingApproval',
+        ),
+      ),
     enabled: taskId !== null,
     retry: false,
   })
@@ -95,17 +101,19 @@ export async function createTask(
     typeof answer === 'object' &&
     answer !== null &&
     (answer as { startFailed?: unknown }).startFailed === true
-  return { ...TaskDetailSchema.parse(answer), ...(startFailed ? { startFailed } : {}) }
+  return {
+    ...TaskDetailSchema.parse(withReadable(answer, 'pendingApproval')),
+    ...(startFailed ? { startFailed } : {}),
+  }
 }
 
 /** 3.27.0: `PATCH /api/tasks/:taskId` with only what changed. */
 export async function patchTask(taskId: string, request: TaskPatchRequest): Promise<TaskDetail> {
-  return TaskDetailSchema.parse(
-    await apiFetch(`tasks/${encodeURIComponent(taskId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(request),
-    }),
-  )
+  const answer = await apiFetch(`tasks/${encodeURIComponent(taskId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(request),
+  })
+  return TaskDetailSchema.parse(withReadable(answer, 'pendingApproval'))
 }
 
 export function useTaskRefresh() {

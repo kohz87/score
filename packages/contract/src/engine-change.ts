@@ -32,3 +32,18 @@ export const PutEngineRequestSchema = z.strictObject({
   password: z.string().min(1).max(1024).optional(),
 })
 export type PutEngineRequest = z.infer<typeof PutEngineRequestSchema>
+
+/** What `PUT` answers once the agent has changed. */
+export const EngineChangedSchema = z.object({
+  engine: ChangeableEngineSchema,
+  /** What went back to its strict start, so that a change never gives an agent more rights. Empty: nothing had to. */
+  reset: z.array(z.enum(['network', 'sandbox', 'grants', 'mcp_servers', 'access'])),
+  /** The engine whose value counts now, for each field the two sides had differently. The other value isn't kept. */
+  taken: z.array(
+    z.object({
+      field: z.enum(['name', 'role', 'workspace', 'instructions']),
+      from: ChangeableEngineSchema,
+    }),
+  ),
+})
+export type EngineChanged = z.infer<typeof EngineChangedSchema>

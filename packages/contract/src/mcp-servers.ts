@@ -68,14 +68,14 @@ export const CreateMcpServerRequestSchema = z
     auth: McpAuthSchema,
     headerName: HeaderName.optional(),
     secret: Secret.optional(),
-    /** Needed with a secret. */
+    /** Needed with a secret, and for `local: true`: that opens addresses inside this computer and its network. */
     password: Password.optional(),
   })
   .refine((body) => (body.auth === 'header') === (body.headerName !== undefined), {
     path: ['headerName'],
   })
   .refine((body) => (body.auth === 'none') === (body.secret === undefined), { path: ['secret'] })
-  .refine((body) => body.secret === undefined || body.password !== undefined, {
+  .refine((body) => (body.secret === undefined && !body.local) || body.password !== undefined, {
     path: ['password'],
   })
 export type CreateMcpServerRequest = z.infer<typeof CreateMcpServerRequestSchema>
@@ -88,16 +88,19 @@ export const PatchMcpServerRequestSchema = z
     auth: McpAuthSchema.optional(),
     headerName: HeaderName.optional(),
     secret: Secret.optional(),
-    /** Needed for a new address and for a secret. */
+    /** Needed with `url`, `secret` or `local: true`, also when nothing would change. */
     password: Password.optional(),
   })
   // The password alone changes nothing.
   .refine((body) =>
     Object.entries(body).some(([field, value]) => field !== 'password' && value !== undefined),
   )
-  .refine((body) => body.secret === undefined || body.password !== undefined, {
-    path: ['password'],
-  })
+  .refine(
+    (body) =>
+      (body.secret === undefined && body.url === undefined && body.local !== true) ||
+      body.password !== undefined,
+    { path: ['password'] },
+  )
 export type PatchMcpServerRequest = z.infer<typeof PatchMcpServerRequestSchema>
 
 /** Connects, reads the list of tools and stores it. */

@@ -8,6 +8,8 @@ import {
   type ToolName,
 } from '../../src/runtimes/score/tools/names.ts'
 
+const shown = { origin: 'https://tools.example', toolDigest: 'a'.repeat(64) }
+
 test('a name is spelled with the letters every vendor takes', () => {
   expect(modelName('shell')).toBe('shell')
   expect(modelName('orch.start')).toBe('orch_start')
@@ -18,7 +20,7 @@ test('a name is spelled with the letters every vendor takes', () => {
 
 test('a later tool with the same spelling gets a suffix, and the first keeps the plain name', () => {
   const own = 'mcp_example_read'
-  const other = { serverId: 'example', name: 'read' }
+  const other = { serverId: 'example', name: 'read', ...shown }
   const table = nameTable([own, other, own])
   expect(table.toModel(own)).toBe(own)
   expect(table.toModel(other)).toMatch(/^mcp_example_read_[0-9a-f]{8}$/)
@@ -26,10 +28,19 @@ test('a later tool with the same spelling gets a suffix, and the first keeps the
   expect(table.fromModel(table.toModel(other)!)).toEqual(other)
   // The place where the server's name ends counts: `a_b` + `c` isn't `a` + `b_c`.
   const pair = [
-    { serverId: 'a-b', name: 'c.d' },
-    { serverId: 'a-b', name: 'c/d' },
+    { serverId: 'a-b', name: 'c.d', ...shown },
+    { serverId: 'a-b', name: 'c/d', ...shown },
   ]
   expect(new Set(pair.map((name) => nameTable(pair).toModel(name))).size).toBe(2)
+})
+
+test('the table gives back the address and the digest of the tool that was shown', () => {
+  const old = { serverId: 'example', name: 'search', ...shown }
+  const table = nameTable([old])
+  // The server redefines the tool afterwards: a call of the older request still names the older tool.
+  const now = { ...old, toolDigest: 'b'.repeat(64) }
+  expect(table.fromModel(table.toModel(now)!)).toEqual(old)
+  expect(nameTable([now]).fromModel('mcp_example_search')).toEqual(now)
 })
 
 test('a name outside the table is an unknown tool', () => {
@@ -46,7 +57,10 @@ const word = fc.oneof(
   fc.string({ unit: 'binary', maxLength: 80 }),
   fc.constantFrom('a'.repeat(63), 'a'.repeat(64), 'a'.repeat(65), 'a'.repeat(200), 'mcp_a_a'),
 )
-const toolName: fc.Arbitrary<ToolName> = fc.oneof(word, fc.record({ serverId: word, name: word }))
+const toolName: fc.Arbitrary<ToolName> = fc.oneof(
+  word,
+  fc.record({ serverId: word, name: word }).map((name) => ({ ...name, ...shown })),
+)
 
 test('nameTable is one to one, and every name in it is valid', () => {
   fc.assert(
@@ -56,8 +70,8 @@ test('nameTable is one to one, and every name in it is valid', () => {
       const table0 = nameTable(different)
       const all = [...different, ...different.map((name) => table0.toModel(name)!)]
       const table = nameTable(all)
-      const shown = new Map(all.map((name) => [JSON.stringify(name), table.toModel(name)!]))
-      expect(new Set(shown.values()).size).toBe(shown.size)
+      const spelt = new Map(all.map((name) => [JSON.stringify(name), table.toModel(name)!]))
+      expect(new Set(spelt.values()).size).toBe(spelt.size)
       for (const name of all) {
         const model = table.toModel(name)!
         expect(model).toMatch(MODEL_NAME)

@@ -8,7 +8,7 @@ Read `RT.R3-0-overview.md` first, then RT-runtime 7.1, 12.1. **Written by the le
 **1. `types.ts`**
 ```ts
 export interface Place { sandbox: 'docker' | 'local'; network: boolean; folder: string } // folder: real path
-export interface ToolCall { requestId: string; runId: string; step: number; call: number; name: string; args: unknown }
+export interface AskedCall { requestId: string; runId: string; step: number; call: number; name: string; args: unknown }
 export type CheckedCall =
   | { tool: 'shell'; command: string; timeoutMs: number }
   | { tool: 'read_file'; path: string; offset: number; limit: number }
@@ -16,16 +16,16 @@ export type CheckedCall =
   | { tool: 'write_file'; path: string; text: string }
   | { tool: 'edit_file'; path: string; old: string; new: string }
   | { tool: 'web_fetch'; url: string }
-  | { tool: 'mcp'; serverId: string; origin: string; name: string; args: Record<string, unknown> }
+  | { tool: 'mcp'; serverId: string; origin: string; name: string; toolDigest: string; args: Record<string, unknown> } // toolDigest: of the tool the model was shown
   | { tool: 'own'; name: string; args: Record<string, unknown> }
-export interface ToolResult { ok: boolean; text: string }
+export interface ToolResult { state: 'ok' | 'error' | 'unknown'; text: string } // unknown: started, and nobody can say whether it was done
 export interface ToolRunner { run(allowed: Allowed, signal: AbortSignal): Promise<ToolResult> }
 ```
 `requestId` is `<runId>:<step>:<call>`. A `switch` over `tool` has no default, so a new kind fails to compile until each place handles it.
 
 **2. `allowed.ts`**, the only door:
 ```ts
-export interface Allowed { readonly call: CheckedCall; readonly place: Place; readonly digest: string; readonly requestId: string }
+export interface Allowed { readonly call: CheckedCall; readonly place: Place; readonly digest: string; readonly requestId: string; readonly runId: string; readonly agentId: string }
 export function allow(facts: …): Allowed           // only runtimes/score/gate.ts may import it
 export function take(allowed: Allowed): CheckedCall // every runner's first line
 ```
@@ -36,14 +36,14 @@ export function take(allowed: Allowed): CheckedCall // every runner's first line
 export type SandboxProgram = { kind: 'shell'; command: string } | { kind: 'files'; request: FileRequest }
 export type SandboxEnd = { kind: 'exited'; code: number; out: Buffer; err: Buffer; cut: boolean }
   | { kind: 'timeout' | 'stopped'; out: Buffer; err: Buffer } | { kind: 'unavailable' }
-export interface Sandbox { run(req: { requestId: string; runId: string; place: Place; program: SandboxProgram
+export interface Sandbox { run(req: { requestId: string; runId: string; agentId: string; place: Place; program: SandboxProgram
   timeoutMs: number; signal: AbortSignal }): Promise<SandboxEnd> }
 ```
 **Shared pieces, so that 2, 3, 5 and 6 don't wait for each other:** `file-request-types.ts` (`FileRequest`, `FileAnswer` and `FileErrorCode` as in `RT.R3-5-file-tools.md`); `domain/engine/command-check/types.ts` (`CommandCheck` as in `RT.R3-3-command-check.md`); `host-key.ts`: `hostKeyOf(url: string): string | null`, scheme, lower-case punycode host and port, null for anything but http and https.
-**4. `names.ts`**: `modelName(name)` turns `orch.start` into `orch_start` and an MCP tool into `mcp_<server>_<tool>`, only `[A-Za-z0-9_-]`, at most 64 characters; `nameTable(names)` maps back and gives a second tool that would get the same name a suffix from its hash. A name outside the table is an unknown tool.
+**4. `names.ts`**: `modelName(name)` turns `orch.start` into `orch_start` and an MCP tool into `mcp_<server>_<tool>`, only `[A-Za-z0-9_-]`, at most 64 characters; `nameTable(names)` maps back and gives a second tool that would get the same name a suffix from its hash. A name outside the table is an unknown tool. The table holds each MCP tool with its address and digest as they were when the model was shown it, and gives them back.
 **5. `limits.ts`**: 50 steps, 16 calls per step, shell 120 s and at most 600 s, result 65,536 bytes, card 2048 bytes, approval 1 h, web 5 MB and 30 s, arguments 256 KB.
 
-A static test: `allow` is imported by `gate.ts` alone, and every file that implements `ToolRunner` calls `take`.
+A static test: `allow` is imported by `gate.ts` alone, which may call it and neither export it nor hand it on; the first statement of every `run` of a `ToolRunner` is an unconditional `take(<its parameter>)`.
 
 ## Part B: migrations, rehearsed now
 
@@ -77,13 +77,14 @@ CREATE INDEX score_sandboxes_open ON score_sandboxes(agent_id) WHERE gone_at IS 
 **The rehearsal** (`apps/server/test/db-score-approvals.test.ts`, no real database, no copy of one): build 0001-0113 in memory, fill `approvals` with a row for every pair of origin and target kind the old CHECKs allow, links between rows, deliveries in every state and `kanban_history_id`. Until R2-1 lands, the test creates empty stand-ins for `score_sessions`; then it runs the real chain. Compare before and after:
 - `SELECT *` of `approvals` and `approval_deliveries` equal, column order included; the eight index definitions equal as text; `foreign_key_check` empty; the time for 100,000 rows reported.
 - Each new CHECK refuses its bad row. The trigger: a decided `score-agent` row can't change choice or decider; the other origins still can.
-- A row that expired without a choice **can** get one from the database's side: write that down as the reason why the gate also reads `status` (task 7).
+- A row that ended without a choice can't get one (review, finding 2). `place` (JSON: kind, network, folder) and `grant_text` are required for `score-agent` and fixed with the decision (finding 4); an older row has neither.
 
 ## Part C: contract (doc first, then `packages/contract`)
+- An older tab skips an approval it can't read, counts it and offers a reload; the same when the server's `contract` is higher (finding 6).
 - `ApprovalSchema`: `origin` gains `score-agent`; optional `sandbox: { kind: 'docker' | 'local' | null, network: boolean, folder: string | null }`, `grant: string | null` (what "for this session" would cover, in words) and `expiresAt` when it isn't there yet.
 - `PatchAgentProfileRequest` gains `sandbox?`, `network?`, `workspace?`, `password?`; `password` is needed for `sandbox: 'local'` and for `network: true`.
-- `EngineChangePreviewSchema` (12.2) plus `instructions: { text, bytes, limit } | null`; `PutEngineRequest = strictObject({ engine: 'score' | 'codex', model?, confirm: z.literal(true) })`.
-- `McpServerSchema`, `McpToolSchema`, create, patch and test requests; the secret is only in a request, and answers carry `hasSecret`.
+- `EngineChangePreviewSchema` (12.2) plus `instructions: { text, bytes, limit } | null`; `PutEngineRequest = strictObject({ engine: 'score' | 'codex', model?, confirm: z.literal(true), password? })`; the answer `EngineChanged { engine, reset, taken }`.
+- `McpServerSchema`, `McpToolSchema`, create, patch and test requests; the secret is only in a request, and answers carry `hasSecret`. The password is needed for a secret, a new address and `local: true`.
 - `SandboxStatusSchema { docker: { ready, reason }, local: { ready, reason } }`, `GET /api/settings/sandbox`. Raise `CONTRACT_VERSION`.
 
 ## Tests

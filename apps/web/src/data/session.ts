@@ -1,3 +1,4 @@
+import { clearUnreadApprovals } from './unread-approvals.ts'
 import type { QueryClient } from '@tanstack/react-query'
 import type { StreamClient } from './stream.ts'
 import type { StreamQueryRegistry } from './resync.ts'
@@ -19,4 +20,5 @@ export function clearBrowserSession(
   context.client.close()
   void queryClient.cancelQueries()
   queryClient.clear()
+  clearUnreadApprovals()
 }

@@ -15,6 +15,8 @@ Conventions
 - Errors: HTTP 4xx/5xx with `{ "error": { "code": string, "message": string, "details"?: unknown } }`.
   Common codes: `bad_request`, `not_found`, `conflict`, `not_paired`, `hermes_unavailable`, `hermes_unsupported`,
   `feature_disabled` (compatibility gate), `forbidden`, `https_required` (426, plain HTTP in remote mode).
+- `GET /api/health` gives the server's `contract` number. A tab built for a lower one offers a reload. An approval a tab can't read is
+  skipped and counted, never the reason to drop the others; the tab says so and offers the same reload.
 - Snapshot endpoints (marked **S**) return `asOfSeq: number`, read in the same transaction as the data. Each
   cached query keeps its own `asOfSeq` and applies only stream events with `seq > asOfSeq` (resync rules in §2).
 - Lists are cursor-paginated: `?limit=50&cursor=<opaque>` → `{ items: T[], nextCursor: string | null }`.
@@ -3340,7 +3342,7 @@ RT.R2 it answers in Direct chats only. The routes below are added by the tasks o
 The routes below are added by the tasks of RT.R3; until then they answer `404`.
 
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
-always has `sandbox` and `expiresAt`, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
+always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
 completely never becomes an approval.
 
 **Where tools run**
@@ -3360,19 +3362,22 @@ completely never becomes an approval.
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/agents/:id/engine?to=score\|codex` | | | `EngineChangePreview` |
-| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password? }` | `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
+| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password? }` | `EngineChanged`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
 
 - `EngineChangePreview` `{ from, to, blockers, instructions }`. A blocker `{ kind, id, label }` is what the new engine can't do or what
   isn't finished: `room`, `lead`, `schedule`, `workflow` or `run`. While there is one, the change is refused.
 - `instructions` `{ text, bytes, limit }`: the one text Codex would get; null when the change isn't to Codex.
+- `EngineChanged` `{ engine, reset, taken }`. `reset` lists what went back to its strict start: `network`, `sandbox`, `grants`,
+  `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
+  `role`, `workspace` and `instructions` that the two sides had differently. The value that lost isn't kept.
 
 **Outside MCP servers** (over http only; Hermes' own are at `/api/tool-servers`)
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/mcp-servers` | | | `{ items: McpServer[] }` |
-| `POST /api/mcp-servers` | paired browser, Idempotency-Key; the security password with a `secret` | `CreateMcpServerRequest` `{ id, label, url, local, auth, headerName?, secret?, password? }` | `201` `McpServer` |
-| `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password for a new `url` or `secret` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
+| `POST /api/mcp-servers` | paired browser, Idempotency-Key; the security password with a `secret` or `local: true` | `CreateMcpServerRequest` `{ id, label, url, local, auth, headerName?, secret?, password? }` | `201` `McpServer` |
+| `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password with a `url`, a `secret` or `local: true` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
 | `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
@@ -3380,6 +3385,8 @@ completely never becomes an approval.
 
 - `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,
   only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- A request that needs the password and has none is `400 bad_request`, also when nothing would change. `local: true` opens addresses
+  inside this computer and its network, so it needs the password in both requests.
 - The secret goes only to the address it was given for: another origin deletes it, sets `auth` to `none` and every tool to `ask`.
 - `McpTool` `{ name, description, digest, level, changed, gone, saysReadOnly }`. `level`: `run` (without asking), `ask` (every tool at
   first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true

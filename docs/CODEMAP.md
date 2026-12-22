@@ -184,7 +184,7 @@ likely to be the entry point for a change.
 - `apps/web/src/live/` — live status, activity and recently-resolved widgets.
 - `apps/web/src/motion/` — animation helpers and arrival/tween components.
 - `apps/web/src/notifications/` — browser notifications, preferences and click routing.
-- `apps/web/src/pwa/` — service worker and update banner.
+- `apps/web/src/pwa/` — service worker, the check for a server newer than this tab, and the update banner.
 - `apps/web/src/routes/` — destination pages mounted by the app router.
 - `apps/web/src/routes/attempts/` — attempt detail and replay page.
 - `apps/web/src/routes/chat/` — classic chat page, composer, message rendering (parts, tools, actions, stop), context meter, dialogs and ordered stylesheets.
@@ -629,6 +629,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/bold-room-job-bar.css` — job bar, Next up, busy dialog and job-strip states.
 - `apps/web/src/data/api.ts` — API request wrapper and session handling.
 - `apps/web/src/data/stream.ts` — resumable browser SSE client.
+- `apps/web/src/data/unread-approvals.ts` — reads approvals one by one; those this tab is too old to read are skipped and counted.
 - `apps/web/src/data/query-client.ts` — query client and stream context.
 - `apps/web/src/data/stream-helpers.ts` — shared fake EventSource, stream fixtures and query-registry setup for the stream tests.
 - `apps/web/src/routes/chat/Composer.tsx` — classic chat composer and send flow.
@@ -1412,6 +1413,7 @@ likely to be the entry point for a change.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
 - `apps/server/test/db-score-approvals.test.ts` — the rebuild of the approvals table on a used database and on random rows; its CHECKs and its trigger.
+- `apps/server/test/domain/score-approval-closed.property.test.ts` — a Score agent's approval that ended takes no answer; its place and grant on the card.
 - `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
 - `apps/server/test/score/` — tests of Score's own tools: permissions, tool names and host keys.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
@@ -1597,7 +1599,7 @@ likely to be the entry point for a change.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
 - `scripts/score-runtime-static.test.mjs` — who may ask for a provider's key, the test setup without a network, and where `@ai-sdk/*` may be imported.
-- `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and every tool runner calls `take` first.
+- `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and only to call it; every tool runner calls `take` before anything else.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.

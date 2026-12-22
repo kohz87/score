@@ -10,8 +10,8 @@ export interface Place {
   folder: string
 }
 
-/** What the model asked for, unchecked. `requestId` is `<runId>:<step>:<call>`. */
-export interface ToolCall {
+/** What the model asked for, unchecked; a vendor's own call is `ToolCall` in `../types.ts`. `requestId` is `<runId>:<step>:<call>`. */
+export interface AskedCall {
   requestId: string
   runId: string
   step: number
@@ -31,11 +31,20 @@ export type CheckedCall =
   | { tool: 'write_file'; path: string; text: string }
   | { tool: 'edit_file'; path: string; old: string; new: string }
   | { tool: 'web_fetch'; url: string }
-  | { tool: 'mcp'; serverId: string; origin: string; name: string; args: Record<string, unknown> }
+  /** `toolDigest`: of the tool as the model was shown it. A tool that changed since is another call. */
+  | {
+      tool: 'mcp'
+      serverId: string
+      origin: string
+      name: string
+      toolDigest: string
+      args: Record<string, unknown>
+    }
   | { tool: 'own'; name: string; args: Record<string, unknown> }
 
+/** `unknown`: it was started, and nobody can say whether it was done. It is never started again. */
 export interface ToolResult {
-  ok: boolean
+  state: 'ok' | 'error' | 'unknown'
   text: string
 }
 

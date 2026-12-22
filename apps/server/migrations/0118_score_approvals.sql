@@ -20,11 +20,28 @@ CREATE TABLE approvals_new (
   status TEXT NOT NULL CHECK (status IN ('pending','approved','denied','expired','withdrawn','unknown')),
   blocking TEXT, created_at TEXT NOT NULL, expires_at TEXT, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0,
   kanban_history_id TEXT,
+  place TEXT, grant_text TEXT, -- score-agent: where the call runs ({kind, network, folder}), and what "session" covers, in words
+  CHECK (place IS NULL OR (json_valid(place) AND json_extract(place, '$.kind') IS NOT NULL
+    AND json_extract(place, '$.kind') IN ('docker','local')
+    AND json_type(place, '$.network') IS NOT NULL AND json_type(place, '$.network') IN ('true','false')
+    AND json_type(place, '$.folder') IS 'text')),
   CHECK ((origin = 'score-agent') = (target_kind = 'score_tool')),
   CHECK (origin != 'score-agent' OR (run_id IS NOT NULL AND request_id IS NOT NULL AND command_digest IS NOT NULL
-    AND expires_at IS NOT NULL AND (decision_choice IS NULL OR decision_choice != 'always')))
+    AND expires_at IS NOT NULL AND place IS NOT NULL AND grant_text IS NOT NULL AND (decision_choice IS NULL OR decision_choice != 'always')))
 ) STRICT;
-INSERT INTO approvals_new SELECT * FROM approvals;
+INSERT INTO approvals_new (
+  id, origin, stage, target_kind, visible, profile, session_key, run_id, request_id, transport_request_id,
+  producer_id, producer_incarnation, gate_id, tool_call_id, turn_id, hook_session_id, surface, coalesced, linked_to,
+  kanban_task_id, kanban_run_id, command, command_digest, description, pattern_keys, choices, guardian_verdict,
+  decision_choice, decision_by, decided_at, closed_reason, closed_at, tool_outcome, phase, status, blocking,
+  created_at, expires_at, updated_at, version, kanban_history_id
+) SELECT
+  id, origin, stage, target_kind, visible, profile, session_key, run_id, request_id, transport_request_id,
+  producer_id, producer_incarnation, gate_id, tool_call_id, turn_id, hook_session_id, surface, coalesced, linked_to,
+  kanban_task_id, kanban_run_id, command, command_digest, description, pattern_keys, choices, guardian_verdict,
+  decision_choice, decision_by, decided_at, closed_reason, closed_at, tool_outcome, phase, status, blocking,
+  created_at, expires_at, updated_at, version, kanban_history_id
+FROM approvals;
 DROP TABLE approvals;
 ALTER TABLE approvals_new RENAME TO approvals;
 CREATE UNIQUE INDEX approvals_request ON approvals(profile, session_key, request_id) WHERE request_id IS NOT NULL;
@@ -40,14 +57,17 @@ CREATE UNIQUE INDEX approvals_kanban_denial_no_run ON approvals(
   kanban_task_id, COALESCE(kanban_history_id, ''), command_digest
 ) WHERE origin = 'kanban' AND kanban_run_id IS NULL;
 CREATE TRIGGER approvals_score_decided_once BEFORE UPDATE OF
-  decision_choice, decision_by, origin, profile, session_key, run_id, request_id, command, command_digest ON approvals
-WHEN OLD.origin = 'score-agent' AND OLD.decision_choice IS NOT NULL
+  decision_choice, decision_by, closed_reason, origin, profile, session_key, run_id, request_id, command, command_digest,
+  place, grant_text ON approvals
+WHEN OLD.origin = 'score-agent' AND (OLD.decision_choice IS NOT NULL OR OLD.closed_reason IS NOT NULL)
   AND (NEW.decision_choice IS NOT OLD.decision_choice OR NEW.decision_by IS NOT OLD.decision_by
+    OR (OLD.closed_reason IS NOT NULL AND NEW.closed_reason IS NOT OLD.closed_reason)
     OR NEW.origin IS NOT OLD.origin OR NEW.profile IS NOT OLD.profile OR NEW.session_key IS NOT OLD.session_key
     OR NEW.run_id IS NOT OLD.run_id OR NEW.request_id IS NOT OLD.request_id
-    OR NEW.command IS NOT OLD.command OR NEW.command_digest IS NOT OLD.command_digest)
+    OR NEW.command IS NOT OLD.command OR NEW.command_digest IS NOT OLD.command_digest
+    OR NEW.place IS NOT OLD.place OR NEW.grant_text IS NOT OLD.grant_text)
 BEGIN
-  SELECT RAISE(ABORT, 'a decided approval cannot change');
+  SELECT RAISE(ABORT, 'a decided approval cannot change, nor a closed one');
 END;
 CREATE TABLE score_grants ( -- "session" decisions
   approval_id TEXT PRIMARY KEY REFERENCES approvals(id),
