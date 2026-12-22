@@ -1,0 +1,4 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Good "}]},"index":0}],"usageMetadata":{"promptTokenCount":0,"candidatesTokenCount":0,"totalTokenCount":0},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"morning ☀."}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":0,"candidatesTokenCount":0,"totalTokenCount":0},"modelVersion":"made-up-model","responseId":"made-up-1"}
+
