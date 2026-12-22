@@ -1,4 +1,4 @@
-import type { AgentDetail } from '@score/contract'
+import { ENGINE_CAPABILITIES, type AgentDetail } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { readAgent, readAgentNames, reconcileAgents } from '../../src/domain/agents.ts'
@@ -72,9 +72,9 @@ test('in any order of reading, removing and writing, a removed agent stays out a
           const live = !removed.has(kind)
           expect(readAgent(sqlite, id(kind)) !== null, `${kind} stored`).toBe(live)
           expect(names.includes(id(kind)), `${kind} named`).toBe(live)
-          // A Score agent works in its Direct chat only (RT.R2-9), so it never has a place in the team room.
+          // A Score agent has a place in the team room once its engine has rooms (RT.R3-11).
           expect(teamMembers().includes(id(kind)), `${kind} in the team room`).toBe(
-            live && kind === 'codex',
+            live && (kind === 'codex' || ENGINE_CAPABILITIES.score.rooms),
           )
           // Open browsers heard of the removal last.
           if (!live) expect(eventsOf(id(kind))).toHaveLength(removed.get(kind)!)

@@ -74,6 +74,10 @@ export function capabilitiesOf(sqlite: DatabaseSync, agentId: string): EngineCap
   return engine === null ? null : ENGINE_CAPABILITIES[engine]
 }
 
+/** Whether the agent's tools run inside Score: it hands work on and leads without a capability in its text. */
+export const actsInProcess = (sqlite: DatabaseSync, agentId: string): boolean =>
+  engineOf(sqlite, agentId) === 'score'
+
 /** Whether a coding agent runs the id, whatever its program and also after it was removed. */
 export const isCodingId = (sqlite: DatabaseSync, agentId: string): boolean =>
   isCodingRuntime(runtimeOfAgent(sqlite, agentId))

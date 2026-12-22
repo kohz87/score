@@ -4,7 +4,9 @@ import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records
 import { completeRunMessage, MessageRunSchema } from '../../domain/message-runs.ts'
 import { flushHeld } from '../../domain/message-runs-stream.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
+import { joinsRooms } from '../../domain/room-agents.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
+import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { PICTURES_NOT_READ, picturesOf } from './pictures.ts'
@@ -136,6 +138,9 @@ export async function finishRun(
         output: reply === null ? null : redactBounded(reply, OUTPUT_BYTES),
         error: failed ? reason : null,
       })
+      // A step of a workflow is judged by its whole reply. A stopped run has none that counts.
+      if (end.status === 'completed' || end.status === 'failed')
+        recordRunResult(sqlite, runId, reply, now)
       const unread = reply !== null && picturesOf(sqlite, { runId }) !== 'none'
       // The reason first: by its beginning the chat knows a reply that failed, and offers Retry.
       const notice = [reason, leftOut(end.leftOutTurns), unread ? PICTURES_NOT_READ : null].filter(
@@ -146,7 +151,8 @@ export async function finishRun(
         runDraft(sqlite, runId),
         ...completeRunMessage(sqlite, runId, now, {
           status: end.status,
-          handoffs: false,
+          // In a room that routes by @mention; elsewhere the hand-off tools do it.
+          handoffs: end.status === 'completed' && joinsRooms(sqlite, run.profile),
           output: reply,
           reply,
           mayBeCut: true,

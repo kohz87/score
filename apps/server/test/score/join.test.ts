@@ -1,3 +1,4 @@
+import { ENGINE_CAPABILITIES } from '@score/contract'
 import net from 'node:net'
 import { chmodSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -67,9 +68,9 @@ test('a message to the finished reply: text, tokens, cost, one call, two entries
   expect([row.runs, row.spendUnknownRuns ?? 0]).toEqual([2, 0])
   expect(row.spendUsd).toBeCloseTo(2 * COST, 12)
 
-  // The agent works in its Direct chat only.
+  // It is in the team room once its engine has rooms (RT.R3-11).
   const { room } = await api<{ room: { members: string[] } }>('GET', '/api/team-room')
-  expect(room.members).not.toContain('helper')
+  expect(room.members.includes('helper')).toBe(ENGINE_CAPABILITIES.score.rooms)
 }, 60_000)
 
 test('each word of fake mode: cut, no usage, a rate limit, a busy model and its fallback, and Stop', async () => {

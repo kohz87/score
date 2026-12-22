@@ -10,6 +10,7 @@ import { HttpError } from '../../errors.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import { admissible, admitTurn, planTurn, runOfTurn, type StartRequest } from './admission.ts'
 import { finishRun, type RunEnd } from './finish.ts'
+import { leadProblem } from './lead-ready.ts'
 import { Places } from './places.ts'
 import { recoverRuns } from './recovery.ts'
 import { agentIsStopping, runIsStopping } from './tool-rows.ts'
@@ -51,6 +52,8 @@ export interface ScoreEngineDeps {
   onError(this: void, error: unknown): void
 }
 
+/** Nothing of the turn was stored or sent: the executor of a job may try it again. */
+const NOTHING_SENT = { notDispatched: true }
 const NO_PLACE: Place = { sandbox: 'docker', network: false, folder: '' }
 
 /** How long a turn that was told to stop may take to say how its call ended. Then it ends without it. */
@@ -228,13 +231,17 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
         429,
         'no_place',
         'The last command of this agent is still being stopped. This turn waits for that.',
+        NOTHING_SENT,
       )
+    if (req.leadCapability !== undefined && !tools?.leadBegan)
+      throw new HttpError(422, 'unsupported_agent', 'This agent has no tools to lead a job with.')
     const runId = `sr_${randomUUID()}`
     if (!places.take(runId))
       throw new HttpError(
         429,
         'no_place',
         'Score’s agents are all busy. This turn waits for a place.',
+        NOTHING_SENT,
       )
     const run: ActiveRun = {
       id: runId,
@@ -269,6 +276,8 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       const place = tools?.placeOf(db.sqlite, agentId) ?? NO_PLACE
       const { jobId } = where
       const known = { runId, turnId: req.turnId, agentId, sessionId, jobId, place }
+      if (req.leadCapability !== undefined)
+        tools?.leadBegan?.({ runId, agentId, capability: req.leadCapability })
       run.done = drive(run, turn, known)
         .catch(onError)
         .finally(() => active.delete(runId))
@@ -286,6 +295,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       !closed &&
       places.free() > 0 &&
       (agentId === undefined || !agentIsStopping(db.sqlite, agentId)),
+    leadProblem: (agentId) => db.read((sqlite) => leadProblem(sqlite, agentId, deps.provider)),
     workspaceOf: (agentId) => getScoreAgent(db.sqlite, agentId)?.workspace ?? null,
     async startRun(req) {
       const known = runOfTurn(db.sqlite, req.turnId)

@@ -23,6 +23,9 @@ import {
   type Harness,
 } from '../workflows/wf-harness.ts'
 import { scoreStub } from './score-stub.ts'
+import { scoreCanNothing } from './score-can.ts'
+
+scoreCanNothing()
 
 // RT.R2-9: every way to give an agent work outside its Direct chat, tried with an agent of an engine without rooms.
 

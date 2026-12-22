@@ -23,6 +23,8 @@ export type ToolRun = Omit<GateRun, 'table'> & { runId: string; turnId: string }
 export interface EngineTools {
   gate: Gate
   runners: ToolDeps['runners']
+  /** Hand-offs and leading (`team-tools.ts`). */
+  ownRunners?: ToolDeps['ownRunners']
   /** Also handed to the gate: where the agent works, by its settings. */
   placeOf: GateDeps['placeOf']
   /** What the agent can use now. Asked before each model call, so it only reads. */
@@ -39,6 +41,8 @@ export interface EngineTools {
   cleanUp(): Promise<unknown>
   /** The question tool of RT.R3-10. */
   answerQuestion?: ScoreEngine['answerQuestion']
+  /** The turn leads a job: its capability is kept in memory until `runEnded`. Without this no Score agent can lead. */
+  leadBegan?(turn: { runId: string; agentId: string; capability: string }): void
   /** A run is over: what was kept in memory for it can go. */
   runEnded?(runId: string): void
   /** The server ends and every run is over: no more tries to remove a sandbox. */
@@ -100,6 +104,7 @@ export function turnTools(
                 gate: parts.gate,
                 run: { ...where, table },
                 runners: parts.runners,
+                ownRunners: parts.ownRunners,
                 refusals,
                 onError: (error) => deps.onError(withoutSecrets(error)),
                 results: {

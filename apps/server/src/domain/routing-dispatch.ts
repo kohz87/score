@@ -2,7 +2,7 @@ import { effortForTurn } from './chat-efforts.ts'
 import { modelForTurn } from './chat-models.ts'
 import { startRoomThreadCount } from './subagents.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { isCodingId } from '../engines/engine-of.ts'
+import { actsInProcess, isCodingId } from '../engines/engine-of.ts'
 import { enginePort, type EnginePort } from '../engines/registry.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -176,6 +176,7 @@ export class RoutingDispatcher {
               exchangesRoom(sqlite, job.room_id) &&
               !job.plan_first &&
               !isCodingId(sqlite, job.agent_id) &&
+              !actsInProcess(sqlite, job.agent_id) &&
               joinsRooms(sqlite, job.agent_id),
           )
             ? mintXtc()

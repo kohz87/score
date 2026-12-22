@@ -17,7 +17,7 @@ import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
-import { enginePort, type EnginePort } from '../../src/engines/registry.ts'
+import { enginePort, type EnginePort, type ScoreEngine } from '../../src/engines/registry.ts'
 import { CodingRuntime, type CodingRuntimeDeps } from '../../src/runtimes/coding/service.ts'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { processStart } from '../../src/runtimes/coding/proc.ts'
@@ -43,6 +43,8 @@ export interface WorkerHarnessOptions {
   coding?: Partial<CodingRuntimeDeps>
   maxTurnMs?: number
   graceMs?: number
+  /** Score's own engine beside them (RT.R3-11); the orchestrator is there once it is asked. */
+  score?(parts: { db: ScoreDb; ingest: Ingest; raw: FakePort; orch(): Orchestrator }): ScoreEngine
 }
 
 export interface WorkerHarness {
@@ -63,6 +65,7 @@ export interface WorkerHarness {
   fence: GlobalFenceStore
   orch: Orchestrator
   coding: CodingRuntime
+  score: ScoreEngine | undefined
   backend: UnitBackend
   errors: unknown[]
   /** Starts every layer again on the same database, journal and fake systemd (a Score restart). */
@@ -193,7 +196,9 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       ...options.coding,
     })
     await coding.recover()
-    const composite = enginePort({ port: raw, db, coding })
+    const score = options.score?.({ db, ingest, raw, orch: () => self.orch })
+    await score?.recover()
+    const composite = enginePort({ port: raw, db, coding, score })
     const orch = new Orchestrator({
       db,
       ingest,
@@ -206,12 +211,13 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       ...options.orchestrator,
     })
     attachFakeLead(raw, orch, options.lead)
-    Object.assign(self, { backend, coding, orch, port: composite })
+    Object.assign(self, { backend, coding, score, orch, port: composite })
     await orch.start()
   }
 
   async function stop(): Promise<void> {
     await self.orch?.close()
+    await self.score?.close()
     await self.coding?.close()
   }
 

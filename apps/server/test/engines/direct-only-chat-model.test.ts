@@ -7,6 +7,9 @@ import { enginePort } from '../../src/engines/registry.ts'
 import { wfHarness, type Harness } from '../workflows/wf-harness.ts'
 import { NOW } from './engines-helpers.ts'
 import { scoreStub } from './score-stub.ts'
+import { scoreCanNothing } from './score-can.ts'
+
+scoreCanNothing()
 
 // RT.R2-9 part B 5: a Score agent's model in its chat comes from the person's own providers, never from Hermes's list.
 

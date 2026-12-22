@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { isCodingId } from '../engines/engine-of.ts'
+import { actsInProcess, isCodingId } from '../engines/engine-of.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { jobRunInput } from './exchanges/context.ts'
 import { usesRoomSession } from './job-sessions.ts'
@@ -24,6 +24,7 @@ export async function freezeInput(ingest: Pick<Ingest, 'submit'>, job: MessageRu
           ? jobRunInput(sqlite, job, {
               coding: isCodingId(sqlite, job.agent_id),
               actions: joinsRooms(sqlite, job.agent_id),
+              inProcess: actsInProcess(sqlite, job.agent_id),
             })
           : roomRunInput(
               sqlite,

@@ -47,15 +47,17 @@ export function admissible(
       `SELECT r.id AS roomId, COALESCE(m.job_id, j.id) AS jobId
        FROM message_runs m JOIN rooms r ON r.id = m.room_id
        JOIN jobs j ON j.room_id = r.id AND j.is_default = 1
-       WHERE m.turn_id = ? AND m.agent_id = ? AND r.role = 'direct' AND r.lead_agent_id = m.agent_id
-         AND m.orchestration_attempt_id IS NULL`,
+       WHERE m.turn_id = ? AND m.agent_id = ?
+         AND (r.lead_agent_id = m.agent_id OR EXISTS (SELECT 1 FROM json_each(r.members) WHERE value = m.agent_id)
+              -- The person chose the agents of a job; they may differ from the members of its room.
+              OR EXISTS (SELECT 1 FROM orc_attempts a
+                         WHERE a.id = m.orchestration_attempt_id AND a.agent_id = m.agent_id))`,
     )
     .get(req.turnId, req.agentId) as { roomId: string; jobId: string } | undefined
   if (picturesOf(sqlite, { turnId: req.turnId }) === 'only') refuse('only_pictures', ONLY_PICTURES)
   return {
     agent,
-    ...(room ??
-      refuse('unsupported_agent', 'Score agents work in their Direct chat only for now.')),
+    ...(room ?? refuse('not_member', 'This agent isn’t in this room, so it can’t answer here.')),
   }
 }
 

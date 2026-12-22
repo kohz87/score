@@ -1,6 +1,6 @@
-import { isCodingId, isCodingRuntime } from '../../engines/engine-of.ts'
+import { actsInProcess, isCodingId, isCodingRuntime } from '../../engines/engine-of.ts'
 import { runSubagentRule } from './subagent-scope.ts'
-import { ORCH_CAPACITY, ORC_CAPABILITY_PLACEHOLDER } from '@score/contract'
+import { ENGINE_CAPABILITIES, ORCH_CAPACITY, ORC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { z } from 'zod'
 import { agentAdmits, agentPausedAt, lifecycleOf } from '../agent-lifecycle.ts'
 import { teamPausedAt } from '../team-pause.ts'
@@ -113,7 +113,9 @@ export const admissionMethods = {
         const n = attempts.filter((a) => a.kind === 'lead').length + 1
         const attemptId = `orc-${o.id.slice(4)}-lead-${n}`
         const claimTo = pending.at(-1)!.id
+        const inProcess = actsInProcess(sqlite, lead.agentId)
         const input = renderLeadInput({
+          inProcess,
           o: { ...o, lead_turns_used: turn },
           turn,
           steps,
@@ -125,10 +127,13 @@ export const admissionMethods = {
           check: this.leadCheck(sqlite, o.id),
           helperLines: [
             ...helperLines(sqlite, o),
-            ...(o.lead_agent_id ? [runSubagentRule(sqlite, o.id, o.lead_agent_id)] : []),
+            // Score's own agents have no subagents until RT.R4: they aren't told of any.
+            ...(o.lead_agent_id && (!inProcess || ENGINE_CAPABILITIES.score.subagents)
+              ? [runSubagentRule(sqlite, o.id, o.lead_agent_id)]
+              : []),
           ],
         })
-        if (!input.includes(ORC_CAPABILITY_PLACEHOLDER))
+        if (!inProcess && !input.includes(ORC_CAPABILITY_PLACEHOLDER))
           throw new Error('Lead input lost its capability placeholder')
         this.insertAttempt(ctx, o, {
           id: attemptId,

@@ -1,4 +1,4 @@
-import type { Message } from '@score/contract'
+import { ENGINE_CAPABILITIES, type Message } from '@score/contract'
 import { expect, test } from 'vitest'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
@@ -19,11 +19,12 @@ scoreAgentsSuite()
 const AT = '2026-12-22T00:00:00.000Z'
 const accessRows = () => world.env.db.sqlite.prepare('SELECT agent_id FROM mcp_access').all()
 
-test('removing a Score agent takes its MCP access and tells open browsers; it never had a team room place', async () => {
+test('removing a Score agent takes its MCP access and tells open browsers, and it has no team room place any more', async () => {
   await makeTeamRoom()
   await made()
   expect(teamMembers()).toContain('lead')
-  expect(teamMembers()).not.toContain('writer')
+  // It had one if its engine has rooms (RT.R3-11).
+  expect(teamMembers().includes('writer')).toBe(ENGINE_CAPABILITIES.score.rooms)
   const token = await world.request('POST', '/api/agents/writer/mcp/token')
   expect(token.statusCode, token.body).toBe(200)
   const access = new McpAccessStore(world.env.db)
