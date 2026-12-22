@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { SUBAGENT_LIMITS, type AgentDetail, type AgentSubagents } from '@score/contract'
 import { useAgentSubagents, useSaveAgentSubagents } from '../subagents/subagent-queries.ts'
+import { agentCan } from '../agent-page/engine-sections.ts'
 import { Fail, Loading, MoreCard, problem } from './MoreCard.tsx'
 
 /** A whole number from a text field, or null when blank or not a whole number. */
@@ -15,7 +16,8 @@ const MAX_SECONDS = 86_400
 
 /**
  * SA.3 part 10 (decision 173): the agent's ceiling for its subagents. Hermes agents get the limits; Claude Code gets
- * an on/off; Codex says it isn't supported yet. A job or a chat can only narrow what is set here.
+ * an on/off; Codex says it isn't supported yet. A job or a chat can only narrow what is set here. Helpers of Score's own
+ * agents work with the agent's model and Score's own limits of steps and time, so those three fields aren't drawn.
  */
 export function SubagentsCard({ agent }: { agent: AgentDetail }) {
   const query = useAgentSubagents(agent.id)
@@ -35,6 +37,7 @@ export function SubagentsCard({ agent }: { agent: AgentDetail }) {
           key={JSON.stringify(query.data)}
           agentId={agent.id}
           agentName={agent.name}
+          ownModel={agentCan(agent, 'ownProviders')}
           value={query.data}
         />
       )}
@@ -45,10 +48,13 @@ export function SubagentsCard({ agent }: { agent: AgentDetail }) {
 function SubagentsForm({
   agentId,
   agentName,
+  ownModel,
   value,
 }: {
   agentId: string
   agentName: string
+  /** Its helpers have its own model, and no limits of their own that a person sets. */
+  ownModel: boolean
   value: AgentSubagents
 }) {
   const save = useSaveAgentSubagents(agentId)
@@ -86,6 +92,10 @@ function SubagentsForm({
     if (!valid) return
     if (value.control === 'on_off') {
       save.mutate({ enabled })
+      return
+    }
+    if (ownModel) {
+      save.mutate({ enabled, maxConcurrent: concurrent! })
       return
     }
     save.mutate({
@@ -142,39 +152,43 @@ function SubagentsForm({
             value={atOnce}
             onChange={(event) => edit(setAtOnce)(event.target.value)}
           />
-          <label className="lab" htmlFor={`subagents-model-${agentId}`}>
-            Model
-          </label>
-          <input
-            id={`subagents-model-${agentId}`}
-            className="field"
-            placeholder={`Same as ${agentName}`}
-            value={model}
-            onChange={(event) => edit(setModel)(event.target.value)}
-          />
-          <label className="lab" htmlFor={`subagents-steps-${agentId}`}>
-            Steps for each
-          </label>
-          <input
-            id={`subagents-steps-${agentId}`}
-            className="field"
-            inputMode="numeric"
-            aria-invalid={!stepsOk}
-            value={steps}
-            onChange={(event) => edit(setSteps)(event.target.value)}
-          />
-          <label className="lab" htmlFor={`subagents-time-${agentId}`}>
-            Time for each (minutes)
-          </label>
-          <input
-            id={`subagents-time-${agentId}`}
-            className="field"
-            inputMode="decimal"
-            placeholder="No limit"
-            aria-invalid={!minutesOk}
-            value={minutes}
-            onChange={(event) => edit(setMinutes)(event.target.value)}
-          />
+          {!ownModel && (
+            <>
+              <label className="lab" htmlFor={`subagents-model-${agentId}`}>
+                Model
+              </label>
+              <input
+                id={`subagents-model-${agentId}`}
+                className="field"
+                placeholder={`Same as ${agentName}`}
+                value={model}
+                onChange={(event) => edit(setModel)(event.target.value)}
+              />
+              <label className="lab" htmlFor={`subagents-steps-${agentId}`}>
+                Steps for each
+              </label>
+              <input
+                id={`subagents-steps-${agentId}`}
+                className="field"
+                inputMode="numeric"
+                aria-invalid={!stepsOk}
+                value={steps}
+                onChange={(event) => edit(setSteps)(event.target.value)}
+              />
+              <label className="lab" htmlFor={`subagents-time-${agentId}`}>
+                Time for each (minutes)
+              </label>
+              <input
+                id={`subagents-time-${agentId}`}
+                className="field"
+                inputMode="decimal"
+                placeholder="No limit"
+                aria-invalid={!minutesOk}
+                value={minutes}
+                onChange={(event) => edit(setMinutes)(event.target.value)}
+              />
+            </>
+          )}
           <p className="small muted">
             Subagents can’t spawn their own, ask you questions directly, write {agentName}’s memory
             or send messages. Their risky commands come to you as approvals.

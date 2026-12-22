@@ -3,7 +3,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
 import { readRun, runLifecycle } from '../../domain/engine/run-records.ts'
 import { guardedUpsert } from '../../hub/projections.ts'
-import { runTotals } from './run-totals.ts'
+import { runTotals, type RunTotals } from './run-totals.ts'
 
 // The only writes to a Score run's row after its admission.
 
@@ -23,16 +23,25 @@ const CallRowSchema = z
     outputTokens: row.output_tokens,
   }))
 
-/** The columns of `runs` that follow from the run's model calls. */
-export function totalsOf(sqlite: DatabaseSync, runId: string): Record<string, SQLInputValue> {
-  const totals = runTotals(
+/** The sum of a run's model calls; with `only`, of those with these numbers: what one helper of the run cost. */
+export const callTotals = (
+  sqlite: DatabaseSync,
+  runId: string,
+  only?: readonly number[],
+): RunTotals =>
+  runTotals(
     sqlite
       .prepare(
-        'SELECT outcome, cost_kind, cost_usd, input_tokens, output_tokens FROM model_calls WHERE run_id = ?',
+        `SELECT outcome, cost_kind, cost_usd, input_tokens, output_tokens FROM model_calls
+         WHERE run_id = ?1 AND (?2 IS NULL OR n IN (SELECT value FROM json_each(?2)))`,
       )
-      .all(runId)
+      .all(runId, only ? JSON.stringify(only) : null)
       .map((row) => CallRowSchema.parse(row)),
   )
+
+/** The columns of `runs` that follow from the run's model calls. */
+export function totalsOf(sqlite: DatabaseSync, runId: string): Record<string, SQLInputValue> {
+  const totals = callTotals(sqlite, runId)
   return {
     input_tokens: totals.inputTokens,
     output_tokens: totals.outputTokens,
@@ -40,6 +49,19 @@ export function totalsOf(sqlite: DatabaseSync, runId: string): Record<string, SQ
     cost_kind: totals.costKind,
   }
 }
+
+/** Whether a run of this session is open: a turn, or a summary that a person asked for; with `by`, only of that kind. */
+export const hasOpenRun = (
+  sqlite: DatabaseSync,
+  { agentId, sessionId }: { agentId: string; sessionId: string },
+  by: 'any' | 'hand' = 'any',
+): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM runs WHERE profile = ? AND session_id = ? AND runtime = 'score'
+       AND status IN ('queued', 'running', 'waiting_for_approval') AND (? = 'any' OR score_turn_id IS NULL) LIMIT 1`,
+    )
+    .get(agentId, sessionId, by) !== undefined
 
 /** Changes an open run; false when it has ended. */
 export function setRun(

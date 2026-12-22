@@ -1,6 +1,7 @@
 import {
   AgentSubagentsRequestSchema,
   AgentSubagentsSchema,
+  ENGINE_CAPABILITIES,
   ApplySubagentSetupSchema,
   SUBAGENT_LIMITS,
   SubagentSetupSchema,
@@ -46,18 +47,20 @@ export function registerSubagentSetupRoutes(
     },
   )
 
+  const ownedByHermes = (agentId: string) => port.engines.engineOf(agentId) === 'hermes'
   async function view(agentId: string): Promise<AgentSubagents> {
     const agent = (await port.engines.listAgents()).find((one) => one.id === agentId)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
-    const ownedByHermes = port.engines.engineOf(agentId) === 'hermes'
+    const engine = port.engines.engineOf(agentId)
+    const limits = engine !== null && ENGINE_CAPABILITIES[engine].subagents
     const ceiling = db?.read((sqlite) => ceilingOf(sqlite, agentId)) ?? {
       enabled: true,
       maxConcurrent: SUBAGENT_LIMITS.defaultConcurrent,
     }
-    const config = ownedByHermes ? await port.subagentConfig(agentId) : null
+    const config = ownedByHermes(agentId) ? await port.subagentConfig(agentId) : null
     return AgentSubagentsSchema.parse({
       agentId,
-      control: ownedByHermes ? 'limits' : agent.runtime === 'claude-code' ? 'on_off' : 'none',
+      control: limits ? 'limits' : agent.runtime === 'claude-code' ? 'on_off' : 'none',
       enabled: ceiling.enabled,
       maxConcurrent: ceiling.maxConcurrent,
       model: config?.model ?? null,
@@ -78,7 +81,11 @@ export function registerSubagentSetupRoutes(
       const before = await view(agentId)
       if (before.control === 'none')
         throw new HttpError(409, 'conflict', 'Score can’t control this agent’s subagents yet.')
-      if (before.control === 'limits') {
+      if (before.control === 'limits' && !ownedByHermes(agentId)) {
+        const { model, maxIterations, timeoutSeconds } = change
+        if ([model, maxIterations, timeoutSeconds].some((value) => value !== undefined))
+          throw new HttpError(422, 'unsupported', 'Helpers of this agent use its own model.')
+      } else if (before.control === 'limits') {
         const config = Object.fromEntries(
           Object.entries(change).filter(([field]) => field !== 'enabled'),
         )

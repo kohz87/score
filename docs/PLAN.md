@@ -873,7 +873,11 @@ Done when (proposed, the owner may change it), in fake mode and once live, a Sco
 command and edits a file in Docker, a dangerous command waits for a card, "Don't" and a restart leave it not run, and nothing on
 the way reads a key.
 
-**RT.R4 Session, memory, skills, subagents.** **RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
+**RT.R4 Session, memory, skills, subagents.** Done when (proposed, the owner may change it), in fake mode and once live, a chat of
+200 turns goes on after a summary; a rewind across that summary gives the old text back; an agent uses in a second chat what it was
+told to remember in the first; it follows a skill; and two helpers work at once, one of them waits for a card, and Stop ends all three.
+
+**RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
 
 **RT.M The move from 3.x**, after R6: one rehearsed copy with a way back (design section 11). Not part of any other task.
 

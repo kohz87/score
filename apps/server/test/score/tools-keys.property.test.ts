@@ -16,6 +16,7 @@ import { registerKnownSecret } from '../../src/redact.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { runTurn } from '../../src/runtimes/score/loop.ts'
 import type { ToolCall } from '../../src/runtimes/score/types.ts'
+import { createHelpers } from '../../src/runtimes/score/sub-agents/helpers.ts'
 import { buildScoreTools } from '../../src/start-server-score-tools.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { anyKey, shapedKey } from '../helpers/made-up-keys.ts'
@@ -31,6 +32,7 @@ import { step } from './tools-loop-helpers.ts'
 // the tools as they are joined. Docker, the network and the model are made up.
 
 engineSuite()
+const priceCall = () => ({ kind: 'unknown' as const })
 beforeEach(() => {
   vi.stubEnv('DOCKER_HOST', undefined)
   vi.stubEnv('XDG_RUNTIME_DIR', undefined)
@@ -110,6 +112,12 @@ test('a key in a file, a command’s output, a page or an outside server’s ans
         const tools = buildScoreTools({
           ...{ ...made, clock, programs, home, net, secrets, fake: false },
           installationId: INSTALLATION,
+          helpers: createHelpers({
+            ...made,
+            clock,
+            priceCall,
+            onError: (e) => void errors.push(e),
+          }),
           policy: defaultRootPolicy([home]),
           onError: (error) => void errors.push(error),
           onNote: (text) => void notes.push(text),

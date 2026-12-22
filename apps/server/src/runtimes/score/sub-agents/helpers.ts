@@ -5,6 +5,7 @@ import { childGates, type MakeGate } from './child-gate.ts'
 import type { ChildStoreDeps } from './child-store.ts'
 import { createDelegate, DELEGATE, DELEGATE_SPEC, type ParentTurn } from './delegate.ts'
 import type { Ingest } from '../../../hub/ingest.ts'
+import { helperJob, helperLimits } from './limits.ts'
 
 // What the engine gets so that its turns can have helpers: a turn that is known while it runs, and the tools with `delegate`.
 
@@ -57,7 +58,11 @@ export function createHelpers(
         ]),
         facts(run) {
           const facts = parts.facts(run)
-          return { ...facts, own: [...facts.own, DELEGATE_SPEC] }
+          // Asked before each model call: without it in the list, the gate doesn't know the name either.
+          const { sqlite } = deps.db
+          const { agentId, turnId } = run
+          const { enabled } = helperLimits(sqlite, { agentId, jobId: helperJob(sqlite, turnId) })
+          return enabled ? { ...facts, own: [...facts.own, DELEGATE_SPEC] } : facts
         },
       }
     },

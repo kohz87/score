@@ -43,8 +43,10 @@ test('a Score agent’s page shows what it is, one line for each section it lack
   expect(screen.queryByText(/no longer available/)).toBeNull()
   expect(screen.queryByRole('link', { name: 'Its screen' })).toBeNull()
   const memory = document.getElementById('agent-memory-skills')!
-  expect(within(memory).getByText(/don’t have memory or skills/)).toBeDefined()
-  expect(memory.querySelector('button, a, input, select, textarea')).toBeNull()
+  // RT.R4-9: it has both now, and the line that said it doesn't is gone.
+  expect(within(memory).getByRole('button', { name: 'Open memory' })).toBeDefined()
+  expect(within(memory).getByRole('button', { name: 'Manage skills' })).toBeDefined()
+  expect(within(memory).queryByText(/don’t have memory or skills/)).toBeNull()
   // RT.R3-16: it runs commands and has tools now, so the lines that said it can't are gone.
   expect(screen.queryByText(/nothing to ask you about|don’t have tools yet/)).toBeNull()
   expect(

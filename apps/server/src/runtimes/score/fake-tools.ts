@@ -3,15 +3,19 @@ import type { ModelRequest, ToolCall } from './types.ts'
 
 // What the made-up model of fake mode does with tools: `[fake:tool]` runs a command, `[fake:dangerous]` one that the person
 // is asked about, `[fake:lead]` leads two steps to their end (`[fake:lead-asks]`: the first of them has to ask the person),
-// `[fake:handoff] a b` hands the work from one of the two to the other, for ever. Like a real model it knows only what is
-// in the request.
+// `[fake:handoff] a b` hands the work from one of the two to the other, for ever. `[fake:remember …]` keeps a note and
+// `[fake:recall]` says its notes, `[fake:skill name]` loads a skill, `[fake:delegate 3]` has three helpers run a command
+// (`[fake:delegate-asks 3]`: the first of them has to ask the person). Like a real model it knows only what is in the request.
 
-const WORDS = ['tool', 'dangerous', 'lead', 'lead-asks', 'handoff'] as const
+const WORDS = [
+  ...(['tool', 'dangerous', 'lead', 'lead-asks', 'handoff'] as const),
+  ...(['remember', 'recall', 'skill', 'delegate', 'delegate-asks'] as const),
+] as const
 export type FakeToolWord = (typeof WORDS)[number]
 
 /** The last `[fake:…]` word counts, whichever kind it is; for a lead its own, since its input quotes the steps too. */
 export function toolWord(input: string, { tools }: ModelRequest): FakeToolWord | null {
-  const words = [...input.matchAll(/\[fake:([a-z-]+)\]/g)].map((match) => match[1])
+  const words = [...input.matchAll(/\[fake:([a-z-]+)(?: [^\]]*)?\]/g)].map((match) => match[1])
   const leads = tools.some((tool) => tool.name === modelName('orch.assign'))
   const word = leads ? words.find((each) => each?.startsWith('lead')) : words.at(-1)
   return WORDS.find((each) => each === word) ?? null
@@ -35,10 +39,38 @@ export function toolReply(word: FakeToolWord, input: string, request: ModelReque
     return leadReply(input, resultsOf(request), offered, word === 'lead-asks')
   if (word === 'handoff') return handOffReply(input, resultsOf(request), offered)
   const last = resultsOf(request).at(-1)
+  if (word !== 'tool' && word !== 'dangerous') return ownReply(word, input, request, last, offered)
   if (last)
     return { say: `The command ${last.ok ? 'ran' : 'did not run'}: ${last.text.slice(0, SHOWN)}` }
   if (!offered('shell')) return { say: 'I have no tool for commands here.' }
   return { call: [{ name: modelName('shell'), args: { command: COMMAND[word] } }] }
+}
+
+type OwnWord = 'remember' | 'recall' | 'skill' | 'delegate' | 'delegate-asks'
+
+/** What it does with its notes, its skills and its helpers. */
+function ownReply(
+  word: OwnWord,
+  input: string,
+  { system }: ModelRequest,
+  last: { ok: boolean; text: string } | undefined,
+  offered: (name: string) => boolean,
+): FakeToolReply {
+  if (word === 'recall')
+    return { say: /\n# Memory\n\n([^]*?)(?=\n# |$)/.exec(system)?.[1] ?? 'I have no notes.' }
+  if (last) return { say: `${last.ok ? 'Done' : 'That did not work'}: ${last.text}` }
+  const given = [...input.matchAll(/\[fake:[a-z-]+ ([^\]]*)\]/g)].at(-1)?.[1] ?? ''
+  const tasks = Array.from({ length: Number(given) || 1 }, (_, i) => ({
+    goal: `Part ${i + 1} [fake:${word === 'delegate-asks' && i === 0 ? 'dangerous' : 'tool'}]`,
+  }))
+  const calls = {
+    remember: { name: 'remember', args: { text: given, about: 'work' } },
+    skill: { name: 'load_skill', args: { name: given } },
+    delegate: { name: 'delegate', args: { tasks } },
+  }
+  const call = calls[word === 'delegate-asks' ? 'delegate' : word]
+  if (!offered(call.name)) return { say: `I have no tool ${call.name} here.` }
+  return { call: [{ ...call, name: modelName(call.name) }] }
 }
 
 function handOffReply(

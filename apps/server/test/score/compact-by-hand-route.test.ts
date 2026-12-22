@@ -20,7 +20,7 @@ import {
   type Joined,
 } from './join-helpers.ts'
 
-// The routes of today on a whole server in fake mode. The two engine calls are put in here as RT.R4-9 will join them.
+// The routes of today on a whole server in fake mode. The two engine calls are put in here, so that a test has the model and the places in its hand; `r4-join.test.ts` has them as the server joins them.
 
 const LONG = 'word '.repeat(800)
 type Writable = { -readonly [K in keyof AgentEngine]: AgentEngine[K] }

@@ -1,6 +1,6 @@
 import { subagentRule } from '../subagents.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import { ENGINE_CAPABILITIES, XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
+import { XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
 import { agentText } from '../message-text.ts'
@@ -181,10 +181,8 @@ export function jobRunInput(
     role(sqlite, turn),
     turnsLine(sqlite, turn.exchange_id),
     actions && howToAct(coding, inProcess),
-    // Score's own agents have no subagents until RT.R4: they aren't told of any.
-    actions && (!inProcess || ENGINE_CAPABILITIES.score.subagents)
-      ? subagentRule(sqlite, turn.agent_id, job.id)
-      : '',
+    // Score's own agents have it in their system text, in every chat.
+    actions && !inProcess ? subagentRule(sqlite, turn.agent_id, job.id) : '',
   ]
     .filter(Boolean)
     .join('\n')

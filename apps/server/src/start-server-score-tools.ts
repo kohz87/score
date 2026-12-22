@@ -14,6 +14,8 @@ import { PinnedError } from './net/pinned-error.ts'
 import { redactKeys } from './redact-keys.ts'
 import { createGate } from './runtimes/score/gate.ts'
 import { inTime } from './runtimes/score/sandbox/docker-client.ts'
+import type { MakeGate } from './runtimes/score/sub-agents/child-gate.ts'
+import type { Helpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { McpTool } from './runtimes/score/tool-specs.ts'
 import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.ts'
 import { take } from './runtimes/score/tools/allowed.ts'
@@ -57,6 +59,7 @@ export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   db: ScoreDb
   ingest: Ingest
   secrets: McpSecrets
+  helpers: Pick<Helpers, 'join'>
   /** For the server's log: Score's own words, and never those of a server or a model. */
   onNote(this: void, text: string): void
   /** Tests only: a made-up network. Fake mode has none, whatever is given here. */
@@ -120,10 +123,12 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       // Leading is offered only by a turn of the orchestrator, so it is there by then.
       orchestrator: () => handlers.orchestrator!,
     })
-    const gate = createGate({ ...common, placeOf, ownRight: team.ownRight })
+    const makeGate: MakeGate = (own) =>
+      createGate({ ...common, placeOf, ownRight: team.ownRight, ...own })
+    const gate = makeGate(common)
     const askPerson = createAskPerson(common)
     const files = createFileTools({ sandbox, redactKeys, seen })
-    return {
+    const parts: EngineTools = {
       gate,
       runners: {
         shell: createShellTool({ sandbox, redactKeys }),
@@ -180,6 +185,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       },
       close: () => sandboxes.close(),
     }
+    return deps.helpers.join(parts, makeGate)
   }
   return {
     engineTools,

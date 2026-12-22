@@ -20,8 +20,13 @@ export class AllWaiting {
     this.tell = tell
   }
   waits(helper: string, on: boolean): void {
-    if (on && this.left.has(helper)) this.asking.add(helper)
-    else this.asking.delete(helper)
+    this.held([helper], on)
+  }
+  /** They may not start yet, because so many of this call are at work already. So only those count for the time. */
+  held(helpers: Iterable<string>, on: boolean): void {
+    for (const helper of helpers)
+      if (on && this.left.has(helper)) this.asking.add(helper)
+      else this.asking.delete(helper)
     this.look()
   }
   finished(helper: string): void {

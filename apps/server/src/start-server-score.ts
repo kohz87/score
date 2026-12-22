@@ -15,8 +15,8 @@ import type { ScoreEngine } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { createScoreEngine } from './runtimes/score/engine.ts'
 import { fakeModeProviders } from './runtimes/score/fake-provider.ts'
-import { runTurn } from './runtimes/score/loop.ts'
 import { createProvider } from './runtimes/score/providers/create.ts'
+import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
 import type { SandboxPrograms } from './start-server-score-sandboxes.ts'
 import { buildScoreTools, type ScoreTools } from './start-server-score-tools.ts'
@@ -69,7 +69,10 @@ export function buildScoreParts(deps: {
     keys,
     create: fake ? fakeModeProviders() : createProvider,
   })
+  const priceCall = createPriceCall(db)
+  const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
   const { engineTools, ...tools } = buildScoreTools({
+    helpers,
     ...{ fake, db, ingest, clock, onError, home: config.home, policy: rootPolicyFor(config) },
     ...{ secrets: mcpSecrets(() => sealer), programs: deps.programs },
     installationId: deps.installationId ?? null,
@@ -81,9 +84,9 @@ export function buildScoreParts(deps: {
     db,
     ingest,
     clock,
-    runTurn,
+    runTurn: helpers.runTurn,
     provider,
-    priceCall: createPriceCall(db),
+    priceCall,
     windowOf: ({ providerId, model }) => prices.windowOf(providerId, model),
     agents: async () => db.read((sqlite) => scoreAgentDetails(sqlite, labelOf)),
     frozen,

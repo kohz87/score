@@ -124,9 +124,17 @@ export function fakeModeProviders(): () => FakeProvider {
 /** Between two agents that hand over for ever, so that a person can follow, and press Stop. */
 const HANDOFF_MS = 400
 
+/** How the system text of a request for a summary begins (`compact.ts`). */
+const SUMMARY_TASK = 'The earlier part of a conversation of yours'
+
 /** What fake mode answers to a whole request. */
 function replyTo(request: ModelRequest, n: number): FakeStep[] {
   const input = lastInput(request)
+  // The text to sum up quotes earlier messages, `[fake:…]` words too.
+  if (request.system.startsWith(SUMMARY_TASK))
+    return [say('A made-up summary of the earlier part.'), finish(USAGE)]
+  // As a vendor whose window is smaller than Score knows: the loop makes room and asks again.
+  if (/\[fake:full\][^[]*$/.test(input) && n === 1) return [{ fail: 'context_full' }]
   const word = toolWord(input, request)
   if (word === null) return scriptFor(input, n)
   const reply = toolReply(word, input, request)

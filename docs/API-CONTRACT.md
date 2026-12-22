@@ -3186,8 +3186,8 @@ at each `delegate_task`: no file for a session Score named, or one it can't trus
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes, and Score agents, whose `model` and `maxIterations` are null), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
-| `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none` |
+| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes, and Score agents, whose `model`, `maxIterations` and `timeoutSeconds` are null), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
+| `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none`; `422 unsupported` when `model`, `maxIterations` or `timeoutSeconds` is sent for a Score agent, whose helpers use its own model |
 | `PUT /api/jobs/:jobId/subagents` | paired browser | `JobSubagentsRequest` (`maxConcurrent: null` = the agent's own; `maxTotal: null` = no limit in total) | `Job` |
 
 - `POST /api/rooms/:roomId/jobs` and a run's `topic` take `subagents`; a run's `helpers` may now name `voterIds` with no `agentIds` (old runs keep their helpers; a scan or audit still needs one); `Job.subagents` carries `{ enabled, maxConcurrent, maxTotal, used }`. `maxTotal: int | null`: `null`, the default, is no limit (decision 197); any number a person sends is a limit, 20 too.
@@ -3438,11 +3438,11 @@ absent while the approval waits, once it was answered, and for every other origi
 
 ## 25. Memory, skills and long chats of Score agents (RT.R4; schemas in `packages/contract/src/agent-tabs.ts`, `compaction.ts` and `subagents.ts`; design docs/design/RT-runtime.md 3.1 and 8)
 
-The team routes below are added by RT.R4-6; until then they answer `404`. Until RT.R4 is joined, a Score agent answers the older
-routes named here as before.
+Since RT.R4 a Score agent has all of this: `compact`, `memory`, `skills` and `subagents` are true in `ENGINE_CAPABILITIES`, and
+`rewind` is `yes`.
 
 **Memory** uses the routes of §8. A `MemoryItem.source` is `Agent notes` (ids `m-…`) or `About you` (`u-…`), as for Hermes.
-`writable` is absent. A deleted note's text is gone; no answer shows a removed note.
+`writable` is absent. A deleted note's text is gone, also from the step in the chat that wrote it; no answer shows a removed note.
 
 **The team's skills.** A skill is a set of text files with a `SKILL.md` at the top. An agent has none until a person turns it on.
 

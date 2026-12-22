@@ -1,7 +1,12 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { SessionContextReadingSchema } from '@score/contract'
-import { estimateTokens, historyBytes, requestTokens } from '../../src/runtimes/score/context.ts'
+import {
+  estimateTokens,
+  historyBytes,
+  requestTokens,
+  specBytes,
+} from '../../src/runtimes/score/context.ts'
 import { sessionContextOf } from '../../src/runtimes/score/session-context.ts'
 import type { TurnTools } from '../../src/runtimes/score/types.ts'
 import { runTurn } from '../../src/runtimes/score/loop.ts'
@@ -76,12 +81,11 @@ test('R4-4a: the parts together are the estimate of the request that the next tu
         const { requests } = await made.play('next', input)
         const sent = requests.at(-1)
         if (!sent) return
-        const specs = sent.tools.map((tool) => JSON.stringify(tool)).join('')
-        const size = requestTokens(sent.system + specs, sent.messages)
+        const size = requestTokens(sent.system, sent.messages, specBytes(sent.tools))
         // The new message is one byte. It may take one token more, and with a summary alone two line breaks go before it.
         const most =
           facts.window === null ? Infinity : historyBytes([{ windowTokens: facts.window }])! / 3
-        if (Math.abs(size - estimateTokens(Buffer.byteLength(specs)) - most) <= 2) return
+        if (Math.abs(size - most) <= 2) return
         expect(size - sum(read)).toBeGreaterThanOrEqual(0)
         expect(size - sum(read)).toBeLessThanOrEqual(1)
         seen.compared += 1

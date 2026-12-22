@@ -14,6 +14,8 @@ export interface UntilGone<T> {
   end(target: T): Promise<boolean>
   /** Those of a run that aren't known to be gone. */
   openOf(runId: string): T[]
+  /** Of those, the ones that were still there after a try. Not one that is being ended for the first time. */
+  leftOf(runId: string): T[]
   /** Ends the tries to come. The rows stay open for the next start. */
   close(): void
 }
@@ -51,7 +53,8 @@ export function createUntilGone<T extends { runId: string | null }>(
       if (!(await waited(clock, retryMs(n), closed.signal))) break
       if (open.has(key)) await attempt(target)
     }
-    retried.delete(key)
+    // After `close` it stays: nobody has seen it gone.
+    if (!open.has(key)) retried.delete(key)
   }
 
   return {
@@ -62,6 +65,10 @@ export function createUntilGone<T extends { runId: string | null }>(
       return false
     },
     openOf: (runId) => [...open.values()].filter((target) => target.runId === runId),
+    leftOf: (runId) =>
+      [...open].flatMap(([key, target]) =>
+        target.runId === runId && retried.has(key) ? [target] : [],
+      ),
     close: () => closed.abort(),
   }
 }

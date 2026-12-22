@@ -22,8 +22,16 @@ test('the known lists hold every offered one', () => {
 
 test('every engine has a row; Score’s own works in rooms, leads and asks, on models of its own providers', () => {
   expect(Object.keys(ENGINE_CAPABILITIES).sort()).toEqual([...EngineSchema.options].sort())
-  const { apiCost, ownProviders, rewind, rooms, lead, worker, approvals, ...rest } =
+  const { apiCost, ownProviders, rewind, rooms, lead, worker, approvals, ...more } =
     ENGINE_CAPABILITIES.score
+  // RT.R4-9.
+  const { compact, memory, skills, subagents, ...rest } = more
+  expect({ compact, memory, skills, subagents }).toEqual({
+    compact: true,
+    memory: true,
+    skills: true,
+    subagents: true,
+  })
   expect({ rooms, lead, worker, approvals }).toEqual({
     rooms: true,
     lead: true,
@@ -33,7 +41,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
   expect({ apiCost, ownProviders, rewind }).toEqual({
     apiCost: true,
     ownProviders: true,
-    rewind: 'no',
+    rewind: 'yes',
   })
   for (const engine of EngineSchema.options)
     expect(ENGINE_CAPABILITIES[engine].ownProviders).toBe(engine === 'score')

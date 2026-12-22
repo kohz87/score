@@ -191,6 +191,8 @@ export function deleteRoom(
   for (const table of [
     'job_sessions',
     'job_reads',
+    // Their tasks are words of the chat.
+    'subagents',
     'coding_sessions',
     'review_comments',
     'agent_questions',

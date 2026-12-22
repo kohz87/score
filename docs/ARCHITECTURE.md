@@ -316,6 +316,14 @@ offers an exact invocation id.
 - Only `start-server-score-tools.ts` makes the gate, the sandboxes and the runners. The engine gets them; no route does.
 - At start: clean-up of sandboxes, then recovery, then the outbox, then the dispatcher. A card doesn't outlive a restart.
 
+**D4.5 What a Score agent's model gets (v2, RT.R4).** Every request is built anew from Score's own database, in this order:
+- The system text (`runtimes/score/prompt.ts`): Score's base text, persona, instructions, the rules of the workspace, the names of
+  its skills, its notes, and how many helpers it may use. It is read once, when the turn is admitted.
+- The chat: the newest summary, then every turn after it word for word, with each tool call and its result. A rewind or a summary
+  marks or adds entries and never deletes one (invariants 13 #21 and #22).
+- The turn's input, then the steps of this turn. The tools are listed again before each call, from the same facts as the gate's, so a tool
+  that isn't offered is unknown to the gate too (R4-9a).
+
 ### D5. Score-owned state (`~/.score/score.db`, node:sqlite, forward-only SQL migrations)
 **Infrastructure:**
 - `events`: the stream log, with `epoch`.

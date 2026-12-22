@@ -12,6 +12,8 @@ import { entryBytes, estimateTokens, requestTokens } from './context.ts'
 import type { ScoreEngineDeps } from './engine.ts'
 import { finishRun, type RunEnd } from './finish.ts'
 import type { Places } from './places.ts'
+import { hasOpenRun } from './run-row.ts'
+import { spentByHand } from './spend.ts'
 import { pairTools } from './tool-pairs.ts'
 import { addSummary, liveEntries, type SessionKey } from './transcript.ts'
 import { createTurnStore } from './turn-store.ts'
@@ -123,12 +125,10 @@ function planOf(
 
 /** Whether a turn of this session waits or runs, or another summary of it is being made. */
 const isBusy = (sqlite: DatabaseSync, { agentId, sessionId }: SessionKey): boolean =>
+  hasOpenRun(sqlite, { agentId, sessionId }) ||
   sqlite
     .prepare(
-      `SELECT 1 FROM runs WHERE profile = ?1 AND session_id = ?2
-         AND status IN ('queued', 'running', 'waiting_for_approval')
-       UNION ALL
-       SELECT 1 FROM score_sessions s JOIN message_runs m ON m.room_id = s.room_id AND m.agent_id = s.agent_id
+      `SELECT 1 FROM score_sessions s JOIN message_runs m ON m.room_id = s.room_id AND m.agent_id = s.agent_id
        WHERE s.agent_id = ?1 AND s.session_id = ?2 AND m.state IN ('pending', 'active')
          AND COALESCE(m.job_id, (SELECT id FROM jobs WHERE room_id = m.room_id AND is_default = 1)) = s.job_id
        LIMIT 1`,
@@ -224,17 +224,9 @@ function spendOfJob(
     .get(agentId, sessionId) as
     { id: string; cap: number | null; spent: number; accepted: string; unknown: number } | undefined
   if (!job || job.cap === null) return 'ok'
-  const byHand = sqlite
-    .prepare(
-      `SELECT COALESCE(SUM(CAST(ROUND(c.cost_usd * 1e9) AS INTEGER)), 0) AS nanos,
-         TOTAL(c.outcome NOT IN ('rejected', 'started') AND c.cost_usd IS NULL AND c.ended_at > ?) AS unknown_calls
-       FROM score_sessions s JOIN runs r ON r.profile = s.agent_id AND r.session_id = s.session_id
-       JOIN model_calls c ON c.run_id = r.id
-       WHERE s.job_id = ? AND r.runtime = 'score' AND r.score_turn_id IS NULL`,
-    )
-    .get(job.accepted, job.id) as { nanos: number; unknown_calls: number }
+  const byHand = spentByHand(sqlite, job.id, job.accepted)
   if (job.spent + byHand.nanos >= job.cap * 1e9) return 'over'
-  return job.unknown || byHand.unknown_calls > 0 ? 'unknown' : 'ok'
+  return job.unknown || byHand.unknown ? 'unknown' : 'ok'
 }
 
 class NotStored extends Error {}

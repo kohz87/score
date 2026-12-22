@@ -104,6 +104,21 @@ test('no answer, event, log line, transcript or byte of the database holds a key
       // A key the person pastes stays in their own message, as they typed it (R2-12d, open). It goes no further.
       const pasted = await say(joined, chats['stored']!, `Is it ${stored} or ${environment} ?`)
       await settled(joined, pasted)
+      // Nor does it stay in a note, a summary or a helper's transcript (RT.R4-9).
+      const chat = chats['stored']!
+      for (const text of [`[fake:remember ${stored}]`, `[fake:delegate 1] ${environment}`])
+        await settled(joined, await say(joined, chat, text))
+      const [session] = rows(
+        db,
+        "SELECT session_id AS id FROM score_sessions WHERE agent_id = 'stored' AND session_id NOT LIKE 'sa_%'",
+      )
+      await joined.server.port.engines.engineOfRun(null, 'stored').compactSession!({
+        agentId: 'stored',
+        sessionId: String(session!['id']),
+        keepRecent: 1,
+      })
+      for (const table of ['score_memory', 'subagents', 'score_tool_runs', 'tool_calls'])
+        said.push([table, JSON.stringify(rows(db, `SELECT * FROM ${table}`))])
       said.push(['log after a paste', joined.log.join('\n')])
       said.push(['reply after a paste', shown(joined, pasted)])
       said.push([
