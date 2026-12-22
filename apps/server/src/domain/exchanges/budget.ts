@@ -6,9 +6,10 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { reserveMessageRun } from '../message-runs.ts'
 import { exchangeRow, jobRow, updateExchange, updateJob } from './store.ts'
+import { turnsCounted } from './turn-limits.ts'
 
-// Budgets and held turns (docs/briefs/11.1c-budgets.md). Before a job's agent-started turn is queued, its exchange's
-// budget, the job's turn limit and the job's spend cap are checked; a turn that may not be queued is held on an exchange
+// Budgets and held turns (docs/briefs/11.1c-budgets.md). Before a job's agent-started turn is queued, the limits
+// a person set are checked (turns, spend; no limit on turns by default, decision 197); a turn that may not be queued is held on an exchange
 // with the reason, and the person decides. Turns the person starts never count.
 
 export const HeldTurnSchema = z.object({
@@ -35,30 +36,28 @@ const count = (sqlite: DatabaseSync, sql: string, ...args: (string | number)[]) 
 export function limitFor(sqlite: DatabaseSync, exchangeId: string): ExchangePauseReason | null {
   const exchange = exchangeRow(sqlite, exchangeId)
   if (!exchange) return null
-  // Started turns are counted at admission; queued ones count too, so two queued turns can't both slip under.
-  const queued = count(
-    sqlite,
-    "SELECT count(*) AS n FROM message_runs WHERE exchange_id = ? AND state = 'pending'",
-    exchangeId,
-  )
-  if (exchange.turns_used + queued >= exchange.budget) return 'exchange_budget'
+  if (exchange.turns_max !== null) {
+    // Started turns are counted at admission; queued ones count too, so two queued turns can't both slip under.
+    const queued = count(
+      sqlite,
+      "SELECT count(*) AS n FROM message_runs WHERE job_id = ? AND state = 'pending' AND exchange_id = ?",
+      exchange.job_id,
+      exchangeId,
+    )
+    if (exchange.turns_used + queued >= exchange.turns_max) return 'exchange_budget'
+  }
   return jobLimitFor(sqlite, exchange.job_id)
 }
 
 /**
- * The job-wide limit a further agent-started turn would cross: the job's turn limit, or its spend cap. Every turn an
- * agent started counts (hop > 0), in an exchange or not (an answer back to a person-started turn).
+ * The job-wide limit a further agent-started turn would cross: the turn limit or the
+ * spend cap a person set, or its subagent total. Without a limit nothing is counted.
  */
 export function jobLimitFor(sqlite: DatabaseSync, jobId: string): ExchangePauseReason | null {
   const job = jobRow(sqlite, jobId)
   if (!job) return null
-  const jobTurns = count(
-    sqlite,
-    `SELECT count(*) AS n FROM message_runs WHERE job_id = ? AND hop > 0 AND purpose IS NULL
-       AND (state IN ('pending', 'active', 'completed') OR run_id IS NOT NULL)`,
-    job.id,
-  )
-  if (jobTurns >= job.job_turn_limit) return 'job_limit'
+  if (job.turns_max !== null && turnsCounted(sqlite, job, job.turns_max) >= job.turns_max)
+    return 'job_limit'
   if (subagentTotalReached(sqlite, job.id)) return 'subagent_total'
   const cap = sqlite
     .prepare('SELECT spend_cap_usd, cost_unknown_accepted_at FROM jobs WHERE id = ?')

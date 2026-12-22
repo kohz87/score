@@ -18,7 +18,10 @@ export function useStartJobState(options: StartJobOptions | undefined, refs: Sta
   const [when, setWhen] = useState<When>('once')
   const [ask, setAsk] = useState<Ask>('risky')
   const [turns, setTurns] = useState(8)
-  const [cap, setCap] = useState(5)
+  // Decision 197: a plain job has no turn limit and no spend cap until the person sets one.
+  const [turnLimit, setTurnLimit] = useState<number | null>(null)
+  const [capChoice, setCap] = useState<number | null>(null)
+  const cap = capChoice ?? (recipe.kind === 'none' ? 0 : 5)
   // 3.27.0: a lead-decides run keeps going until the person stops it; that choice needs a spend cap.
   const [untilStoppedChoice, setUntilStopped] = useState(true)
   const [deadlineEnabled, setDeadlineEnabled] = useState(false)
@@ -109,6 +112,8 @@ export function useStartJobState(options: StartJobOptions | undefined, refs: Sta
     setAsk,
     turns,
     setTurns,
+    turnLimit,
+    setTurnLimit,
     cap,
     setCap,
     untilStoppedChoice,

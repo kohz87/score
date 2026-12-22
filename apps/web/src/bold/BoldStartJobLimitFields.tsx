@@ -2,6 +2,9 @@ import { ORCH_LIMITS } from '@score/contract'
 import { sourceName } from '../routes/orchestrations/decision-parts.tsx'
 import type { StartJobView } from './use-start-job-view.ts'
 
+/** Where the slider starts when the person asks for a limit. */
+const TURN_LIMIT_START = 40
+
 export function LimitsFields({ view }: { view: StartJobView }) {
   return (
     <>
@@ -25,7 +28,8 @@ export function LimitsFields({ view }: { view: StartJobView }) {
           the spend cap is reached.
         </span>
       )}
-      {!view.isSavedRecipe && !view.untilStopped && (
+      {view.isPlain && <PlainTurnLimit view={view} />}
+      {!view.isSavedRecipe && !view.isPlain && !view.untilStopped && (
         <>
           <label htmlFor="start-turns" className="row small">
             <span className="grow">Turns per back-and-forth</span>
@@ -66,6 +70,12 @@ export function LimitsFields({ view }: { view: StartJobView }) {
       {view.capProblem && (
         <span className="small" role="alert">
           {view.capProblem}
+        </span>
+      )}
+      {view.isPlain && view.cap === 0 && (
+        <span className="small muted">
+          A spend cap is a good idea when agents may talk for long: they pause and ask you when it
+          is reached. You can start without one.
         </span>
       )}
       {view.isSavedRecipe && view.cap > 0 && (
@@ -109,6 +119,49 @@ export function LimitsFields({ view }: { view: StartJobView }) {
       )}
       {view.isPlain && (
         <span className="small muted">A plain job has no plan to approve and no run deadline.</span>
+      )}
+    </>
+  )
+}
+
+/** Decision 197: agents talk without a turn limit; the person may set one here, or later in the job's Info. */
+function PlainTurnLimit({ view }: { view: StartJobView }) {
+  const limit = view.turnLimit
+  return (
+    <>
+      <div className="row small">
+        <span className="grow">Turns between agents</span>
+        <b>{limit === null ? 'No turn limit' : `Pause after ${limit}`}</b>
+      </div>
+      <label className="check small">
+        <input
+          type="checkbox"
+          checked={limit !== null}
+          onChange={(event) => {
+            view.setTurnLimit(event.target.checked ? TURN_LIMIT_START : null)
+            view.touch()
+          }}
+        />
+        Set a turn limit
+      </label>
+      {limit === null ? (
+        <span className="small muted">
+          The agents talk to each other until the work is done or you press Stop.
+        </span>
+      ) : (
+        <input
+          type="range"
+          aria-label="Turns before the job pauses"
+          min={5}
+          max={200}
+          step={5}
+          value={limit}
+          onChange={(event) => {
+            view.setTurnLimit(Number(event.target.value))
+            view.touch()
+          }}
+          style={{ accentColor: 'var(--ink)' }}
+        />
       )}
     </>
   )

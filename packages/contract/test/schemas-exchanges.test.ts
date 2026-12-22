@@ -11,3 +11,11 @@ describe.each(exchangeCases)('%s', (name, valid, invalid) => {
     expect(schema.safeParse(invalid).success).toBe(false)
   })
 })
+
+test('a job change sets a turn limit or takes it off, and changes something (decision 197)', () => {
+  const ok = (value: unknown) => contract.JobChangeRequestSchema.safeParse(value).success
+  expect(ok({ jobTurnLimit: 20 })).toBe(true)
+  expect(ok({ jobTurnLimit: null })).toBe(true)
+  expect(ok({ jobTurnLimit: 0 })).toBe(false)
+  expect(ok({})).toBe(false)
+})

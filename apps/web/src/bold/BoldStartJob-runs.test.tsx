@@ -42,7 +42,9 @@ test('3.23.0: a lead-decides run carries its topic in the one call and makes no 
   expect(state.orchestrationBodies[0]).toMatchObject({
     topic: { roomId: 'team-room', title: 'Fix the failing tests' },
   })
-  expect(state.orchestrationBodies[0]?.topic).toHaveProperty('exchangeBudget')
+  // Decision 197: no turn limit goes along unless the person set one.
+  expect(state.orchestrationBodies[0]?.topic).not.toHaveProperty('exchangeBudget')
+  expect(state.orchestrationBodies[0]?.topic).not.toHaveProperty('jobTurnLimit')
   expect(state.calls).toEqual(['orchestrations'])
   expect(state.roomJobPosts).toEqual([])
   // The old "the orchestration exists, the job doesn't" card is gone: the failure stays a plain error.
@@ -114,7 +116,32 @@ test('3.23.0: a plain job (recipe None) still makes its job with the room call',
   fireEvent.click(start)
   await waitFor(() => expect(state.roomJobPosts).toHaveLength(1))
   expect(state.roomJobPosts[0]).not.toHaveProperty('recipe')
+  // Decision 197: neither a turn limit nor a spend cap goes along unless the person set one.
+  for (const limit of ['exchangeBudget', 'jobTurnLimit', 'spendCapUsd'])
+    expect(state.roomJobPosts[0]).not.toHaveProperty(limit)
   expect(state.orchestrationBodies).toEqual([])
+})
+
+test('decision 197: a plain job says "No turn limit", suggests a spend cap, and sends the limit a person sets', async () => {
+  open('/b?start=job')
+  const dialog = await startDialog()
+  fireEvent.click(await within(dialog).findByRole('radio', { name: 'None' }))
+  expect(within(dialog).getByText('No turn limit')).toBeDefined()
+  expect(within(dialog).getByText(/A spend cap is a good idea/)).toBeDefined()
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Set a turn limit' }))
+  fireEvent.change(within(dialog).getByLabelText('Turns before the job pauses'), {
+    target: { value: '60' },
+  })
+  expect(within(dialog).getByText('Pause after 60')).toBeDefined()
+  fireEvent.change(within(dialog).getByLabelText('What should the team do?'), {
+    target: { value: 'Write the notes' },
+  })
+  fireEvent.click(acknowledgement(dialog))
+  const start = within(dialog).getByRole('button', { name: 'Start the job' })
+  await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(start)
+  await waitFor(() => expect(state.roomJobPosts).toHaveLength(1))
+  expect(state.roomJobPosts[0]).toMatchObject({ jobTurnLimit: 60 })
 })
 
 test('3.23.0: /run <name> preselects the saved recipe with that name, in any case', async () => {

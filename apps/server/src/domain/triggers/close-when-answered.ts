@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { closeJobNow } from '../exchanges/job-life.ts'
+import { OPEN_EXCHANGE } from '../exchanges/row-reads.ts'
 
 // 3.39.0 (decision 187): a trigger set to "close the job when the lead has answered" closes its job once a turn leaves it
 // waiting on the person with nothing else open, so the team room's next queued call starts (the queue listens for a job
@@ -41,7 +42,7 @@ export function closeIfAnswered(
   if (!mode.success || mode.data.mode !== 'off' || job.report_back !== null) return []
   const open = sqlite
     .prepare(
-      `SELECT 1 FROM exchanges WHERE job_id = ? AND state NOT IN ('done', 'stopped')
+      `SELECT 1 FROM exchanges WHERE job_id = ? AND ${OPEN_EXCHANGE}
        UNION ALL SELECT 1 FROM agent_questions WHERE job_id = ? AND status = 'pending'
        UNION ALL SELECT 1 FROM message_runs WHERE job_id = ? AND turn_id != ? AND state IN ('pending', 'active')
        LIMIT 1`,

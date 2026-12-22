@@ -548,6 +548,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/loaded-pages.ts` — which older message pages a chat's stream has on screen (cursors only).
 - `apps/web/src/bold/BoldShell-panel.test.tsx` — full screen keeps the draft and ends by itself, Escape, the viewer, focus, the tab per chat, the width, the sheet, and Activity with older pages.
 - `apps/web/src/bold/chats/MembersInfo.tsx` — Chat info › Members: the member list with effort tags; opens by itself, and its header counts agents set differently here.
+- `apps/web/src/bold/chats/TurnLimit.tsx` — a running job's turn limit in Info: none by default, set, changed or taken off.
 - `apps/web/src/bold/jobmap/JobMap.tsx` — job-map public entry, loaded-data graph view and live-job wrapper.
 - `apps/web/src/bold/jobmap/WorkerBox.tsx` — worker layer node with its coding program, recent step chips and advisor asks.
 - `apps/web/src/bold/jobmap/Node.tsx` — selectable job-map layer node shell with pressed and pulse states.
@@ -947,6 +948,7 @@ likely to be the entry point for a change.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
 - `apps/server/test/orchestration/` — orchestration executor and HTTP integration tests split by feature; shared setup lives in `fix-h-helpers.ts` and `http-helpers.ts`.
+- `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent; `direct-only-*` hold that a Score agent works in its Direct chat only (`score-stub.ts` stands in for its engine), `engine-lacks.test.ts` who may lead and take steps.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
@@ -1055,6 +1057,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/brief-links.ts` — brief creation, task links and flow edges.
 - `apps/server/src/domain/brief-holds.ts` — arrival holds for paused briefs, agents and the team.
 - `apps/server/src/domain/brief-events.ts` — ingest hook that keeps brief links and blocks in step with events.
+- `apps/server/src/domain/room-agents.ts` — `joinsRooms` (may this agent be in rooms and act there), `turnRefusal` (may it take this turn) and the sentences `DIRECT_ONLY` and `NO_HANDOFFS`.
 - `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
 - `apps/server/src/http/score-agents.ts` — create, remove, profile and text routes of Score agents.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
@@ -1186,6 +1189,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/row-lists.ts` — job and exchange list queries.
 - `apps/server/src/domain/exchanges/row-writes.ts` — job updates, exchange updates and exchange creation.
 - `apps/server/src/domain/exchanges/job-store.ts` — active-job rules, job creation and latest-message lookup.
+- `apps/server/src/domain/exchanges/turn-limits.ts` — the turn limits a person may set (none by default): counting, raising, and what an agent is told.
+- `apps/server/src/domain/exchanges/job-limits.ts` — sets or takes off a running job's turn limit and lets go what waited at it.
+- `apps/server/src/domain/message-reads.ts` — the reads of a conversation every turn makes, each bounded by an index.
 - `apps/server/src/domain/triggers/triggers.ts` — public trigger facade: lifecycle, call and secret re-exports.
 - `apps/server/src/domain/triggers/trigger-rows.ts` — trigger row schema, reads and contract mapping.
 - `apps/server/src/domain/triggers/trigger-content.ts` — payload value lookup, redaction, opening message, links and samples.
@@ -1400,7 +1406,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/` — domain tests split by feature, with shared approval, exchange, and budget harnesses.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, including feature-split SQLite and SSE suites.
 - `apps/server/test/hub/` — ingest test suites split by commit, listeners, snapshot, lifecycle, checkpoints, sync safety and projection order, plus their shared harness.
-- `apps/server/test/mcp/` — MCP integration tests split by tools, auth, management, lifecycle, content and limits.
+- `apps/server/test/mcp/` — MCP integration tests split by tools, auth, management, lifecycle, removed profiles, content and limits.
 - `apps/server/test/orchestration/` — orchestrator, journal and coding-worker integration suites, split by feature with shared harness helpers.
 - `apps/server/test/triggers/` — webhook trigger tests split by delivery, validation, secrets, payload safety, report-back, limits and team routing; shared setup lives in `webhooks-helpers.ts`.
 
@@ -1411,6 +1417,10 @@ likely to be the entry point for a change.
 - `apps/server/test/score3-home-helpers.ts` — the migrations of Score 3 and a home's database as it leaves it.
 - `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
+- `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse.
+- `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
+- `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
+- `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
 - `apps/server/test/db-score-approvals.test.ts` — the rebuild of the approvals table on a used database and on random rows; its CHECKs and its trigger.
 - `apps/server/test/domain/score-approval-closed.property.test.ts` — a Score agent's approval that ended takes no answer; its place and grant on the card.

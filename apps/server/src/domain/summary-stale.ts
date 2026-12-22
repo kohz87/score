@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { MessagePartSchema, type MessagePart } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { HAS_SUMMARY } from './message-reads.ts'
 
 // Kept free of imports from rooms.ts so that rooms.ts and versions.ts can call it (PLAN 7.4a).
 
@@ -26,8 +27,9 @@ export function visibleSummaries(
 }[] {
   const rows = sqlite
     .prepare(
-      `SELECT id, job_id, created_at, updated_at, author_agent_id, parts FROM messages
-       WHERE room_id = ? AND (? IS NULL OR job_id = ?) AND deleted_at IS NULL AND streaming = 0
+      `SELECT id, job_id, created_at, updated_at, author_agent_id, parts
+       FROM messages INDEXED BY messages_summaries
+       WHERE room_id = ? AND ${HAS_SUMMARY} AND (? IS NULL OR job_id = ?) AND deleted_at IS NULL AND streaming = 0
          AND EXISTS (SELECT 1 FROM json_each(messages.parts) WHERE json_extract(value, '$.kind') = 'summary')
        ORDER BY created_at DESC, id DESC`,
     )
@@ -78,7 +80,8 @@ export function coveredMessageHidden(
   return Boolean(
     sqlite
       .prepare(
-        `SELECT 1 FROM messages WHERE room_id = ? AND job_id IS ? AND (created_at, id) <= (?, ?)
+        `SELECT 1 FROM messages INDEXED BY messages_room_deleted
+         WHERE room_id = ? AND job_id IS ? AND (created_at, id) <= (?, ?)
            AND deleted_at IS NOT NULL AND deleted_at > ?
            AND NOT EXISTS (SELECT 1 FROM json_each(messages.parts) WHERE json_extract(value, '$.kind') = 'summary') LIMIT 1`,
       )

@@ -9,7 +9,9 @@ import {
 import { z } from 'zod'
 import { redactValue } from '../../redact.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
+import { joinsRooms, NO_HANDOFFS } from '../room-agents.ts'
 import { exchangeRow, jobRow, type ExchangeRow } from './store.ts'
+import { leadExtensionMax } from './turn-limits.ts'
 import { hasCapabilityText, hashXtc } from './capability.ts'
 
 // Staging an agent's action (docs/briefs/11.0-bold.md §4.2–§4.4). A call is checked at once and answered with a
@@ -111,7 +113,7 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
         'not_allowed',
         'Only the lead, when asked to decide on a paused exchange, can do that.',
       ]
-    const budget = jobRow(sqlite, turn.job_id)?.exchange_budget ?? 0
+    const budget = leadExtensionMax(jobRow(sqlite, turn.job_id))
     if (action.action === 'extend' && action.turns > budget)
       return ['not_allowed', `You can give at most ${budget} more turns.`]
     return null
@@ -122,6 +124,8 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
     if (action.to === turn.agent_id) return ['self', 'You can’t send this to yourself.']
     if (!roomMembers(sqlite, turn.room_id).includes(action.to))
       return ['not_member', `${action.to} isn’t in this room.`]
+    // It is a member of its own Direct chat, where others may work too.
+    if (!joinsRooms(sqlite, action.to)) return ['not_allowed', NO_HANDOFFS(action.to)]
     if (!agentAdmits(sqlite, action.to))
       return ['not_member', `${action.to} can’t take work right now (retired or being removed).`]
   }

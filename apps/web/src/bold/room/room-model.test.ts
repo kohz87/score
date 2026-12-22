@@ -7,6 +7,7 @@ import {
   exchangePauseTitle,
   exchangeStatus,
   exchangeTurns,
+  withExchange,
   activeJobs,
   holdsSeveralJobs,
   isActiveJob,
@@ -167,4 +168,25 @@ test('one job per chat: active means not the chat’s own thread and not done or
   expect(theActiveJob([own, one, two])).toBeNull()
   expect(holdsSeveralJobs([own, one, two])).toBe(true)
   expect(activeJobs([own, one, two]).map((item) => item.id)).toEqual(['second!', 'one'])
+})
+
+test('decision 197: an open tab keeps every open exchange and the newest 500, however long agents talk', () => {
+  let list = [makeExchange({ id: 'first', createdAt: '2026-01-01T00:00:00.000Z' })]
+  for (let at = 0; at < 1200; at++)
+    list = withExchange(
+      list,
+      makeExchange({
+        id: `x${at}`,
+        state: 'done',
+        pause: null,
+        createdAt: new Date(Date.UTC(2026, 1, 1) + at * 1000).toISOString(),
+      }),
+    )
+  expect(list).toHaveLength(501)
+  expect([list[0]!.id, list[1]!.id, list.at(-1)!.id]).toEqual(['first', 'x700', 'x1199'])
+})
+
+test('decision 197: an exchange whose turn limit is gone says so', () => {
+  const pause = { reason: 'exchange_budget' as const, options: ['continue' as const] }
+  expect(exchangePauseAsk(makeExchange({ budget: null, pause }))).toMatch(/no turn limit any more/)
 })

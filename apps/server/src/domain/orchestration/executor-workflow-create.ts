@@ -24,7 +24,7 @@ export const workflowCreateMethods = {
   async createWorkflowRun(
     this: OrchestratorRuntime,
     body: WorkflowRunCreate,
-    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime'>[],
+    agents?: Pick<AgentSummary, 'id' | 'served' | 'runtime' | 'engine'>[],
   ): Promise<WorkflowRunCreated> {
     const found = this.db.read((sqlite) => readVersion(sqlite, body.workflowId, body.version))
     validateInputs(found, body.inputs)

@@ -154,3 +154,39 @@ test('Stop job asks first, then ends the job (stops the work and closes it)', as
   )
   expect(await screen.findByText('Stopped. It moves to Past jobs.')).toBeTruthy()
 })
+
+test('decision 197: a running job says "No turn limit"; a limit is set, and taken off again', async () => {
+  const sent: unknown[] = []
+  const base = stub({
+    exchanges: [makeExchange({ budget: null, turnsUsed: 61, pause: null, state: 'live' })],
+  })
+  const free = { ...makeJob(), exchangeBudget: null, jobTurnLimit: null, turnsUsed: null }
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== 'PATCH') return base(input, init)
+    const body = JSON.parse(String(init.body)) as { jobTurnLimit: number | null }
+    sent.push(body)
+    return Promise.resolve(jsonResponse({ ...free, jobTurnLimit: body.jobTurnLimit, turnsUsed: 0 }))
+  })
+  const view = renderInRoom(<TopicInfo roomId="room-1" job={free} agents={agents} />)
+  const row = screen.getByRole('group', { name: 'Turn limit' })
+  expect(row.textContent).toContain('No turn limit')
+  expect(within(row).queryByRole('button', { name: 'Take it off' })).toBeNull()
+  expect(await screen.findByText(/61 turns$/)).toBeTruthy()
+  fireEvent.click(within(row).getByRole('button', { name: 'Set a limit' }))
+  const field = within(row).getByLabelText('Pause after this many more turns')
+  fireEvent.change(field, { target: { value: '0' } })
+  expect(within(row).getByRole('button', { name: 'Set the limit' }).hasAttribute('disabled')).toBe(
+    true,
+  )
+  fireEvent.change(field, { target: { value: '25' } })
+  fireEvent.click(within(row).getByRole('button', { name: 'Set the limit' }))
+  await waitFor(() => expect(sent).toEqual([{ jobTurnLimit: 25 }]))
+  view.unmount()
+  renderInRoom(
+    <TopicInfo roomId="room-1" job={{ ...free, jobTurnLimit: 25, turnsUsed: 3 }} agents={agents} />,
+  )
+  const limited = screen.getByRole('group', { name: 'Turn limit' })
+  expect(limited.textContent).toContain('Turn limit: 3 of 25 used')
+  fireEvent.click(within(limited).getByRole('button', { name: 'Take it off' }))
+  await waitFor(() => expect(sent.at(-1)).toEqual({ jobTurnLimit: null }))
+})

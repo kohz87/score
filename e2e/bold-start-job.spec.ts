@@ -104,6 +104,8 @@ for (const size of sizes) {
       // The team-room job is linked to the orchestration it started (11.10c contract).
       const job = (await roomJobs(page, team.id)).find((item) => item.title === title)
       expect(job?.recipe).toEqual({ kind: 'orchestration', ref: run!.id })
+      // Decision 197: no turn limit unless the person set one.
+      expect(job).toMatchObject({ jobTurnLimit: null, exchangeBudget: null })
     })
 
     test('None starts a plain job in the team room from the composer + menu', async ({ page }) => {
@@ -112,6 +114,9 @@ for (const size of sizes) {
       const title = tag('Plain job')
       const dialog = await openStart(page, 'room', team.id)
       await dialog.getByRole('radio', { name: 'None' }).click()
+      // Decision 197: no turn limit, with a way to set one; a spend cap is suggested, not required.
+      await expect(dialog.getByText('No turn limit', { exact: true })).toBeVisible()
+      await expect(dialog.getByRole('checkbox', { name: 'Set a turn limit' })).not.toBeChecked()
       const { start } = await fillAndAcknowledge(page, title)
       await start.click()
 

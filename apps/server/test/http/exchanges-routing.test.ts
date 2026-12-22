@@ -139,8 +139,8 @@ test('jobs: create, list, post into one, and its exchanges', async () => {
   expect(job).toMatchObject({
     isDefault: false,
     state: 'open',
-    exchangeBudget: 8,
-    jobTurnLimit: 40,
+    exchangeBudget: null,
+    jobTurnLimit: null,
   })
   const listed = (await app.inject({ url: `/api/rooms/${roomId}/jobs`, headers })).json()
   expect(listed.items.map((item: { title: string }) => item.title)).toEqual([
@@ -220,8 +220,8 @@ test('a job can start with its limits and the recipe run it belongs to (11.10c)'
   expect((await post(`/api/jobs/${created.json().id}/close`, {})).statusCode).toBe(200)
   const plain = (await post(`/api/rooms/${roomId}/jobs`, { title: 'Plain' })).json()
   expect(plain).toMatchObject({
-    exchangeBudget: 8,
-    jobTurnLimit: 40,
+    exchangeBudget: null,
+    jobTurnLimit: null,
     spendCapUsd: null,
     recipe: null,
   })

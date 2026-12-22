@@ -1,3 +1,4 @@
+import { DIRECT_ONLY } from '../domain/room-agents.ts'
 import { HttpError } from '../errors.ts'
 import type { HermesPort } from '../hermes/index.ts'
 
@@ -16,12 +17,14 @@ type Result<K extends keyof HermesPort> = Required<HermesPort>[K] extends (
   : never
 type Keep = (ids: readonly string[]) => string[]
 type Ids = readonly (string | null | undefined)[]
+/** A refusal in words of its own, for the agent it is about. */
+type Refusal = (agentId: string, facts: GuardFacts) => HttpError
 
 export type GuardRule<K extends keyof HermesPort> =
   /** Names no agent. */
   | { kind: 'open' }
   /** Names these agents: refused when one of them isn't Hermes's. `sync` methods throw, the others reject. */
-  | { kind: 'ids'; ids: (...args: Args<K>) => Ids; sync?: true; error?: () => HttpError }
+  | { kind: 'ids'; ids: (...args: Args<K>) => Ids; sync?: true; error?: Refusal }
   /** Asks about a list of agents: the others are left out of the question. */
   | { kind: 'ask'; ask: (keep: Keep, ...args: Args<K>) => Args<K> }
   /** Answers with a list of agents: the others are left out of the answer. */
@@ -34,8 +37,14 @@ const inRequest = { kind: 'ids', ids: (req: { agentId: string }) => [req.agentId
 const routine = { kind: 'ids', ids: (id: string) => [ownerOfRoutine(id)] } as const
 const ownerOfRoutine = (id: string): string => id.split(':', 1)[0]!
 
-const noTasks = () =>
-  new HttpError(422, 'unsupported', 'Coding agents can only take room work for now, not tasks.')
+const noTasks: Refusal = (agentId, facts) =>
+  new HttpError(
+    422,
+    'unsupported',
+    facts.joinsRooms(agentId)
+      ? 'Coding agents can only take room work for now, not tasks.'
+      : DIRECT_ONLY([agentId], 'take tasks'),
+  )
 
 /** Every member of the port. The type makes a new one fail to compile until it has a rule; an unlisted one is refused. */
 export const GUARD_RULES: { readonly [K in keyof Required<HermesPort>]: GuardRule<K> } = {
@@ -179,6 +188,8 @@ export interface GuardFacts {
   isHermes(agentId: string): boolean
   /** The name of the engine behind an id that isn't Hermes's, for the refusal. */
   engineName(agentId: string): string
+  /** Whether it may work in rooms with others. */
+  joinsRooms(agentId: string): boolean
 }
 
 /** The Hermes port as everything outside the Hermes engine sees it. */
@@ -203,7 +214,7 @@ export function guardHermes(port: HermesPort, facts: GuardFacts): HermesPort {
             .ids(...args)
             .find((id) => typeof id === 'string' && !facts.isHermes(id))
           if (typeof other === 'string') {
-            const error = rule.error?.() ?? unsupported(facts.engineName(other))
+            const error = rule.error?.(other, facts) ?? unsupported(facts.engineName(other))
             if (rule.sync) throw error
             return Promise.reject(error)
           }
@@ -218,7 +229,7 @@ export function guardHermes(port: HermesPort, facts: GuardFacts): HermesPort {
 
 type AnyRule =
   | { kind: 'open' }
-  | { kind: 'ids'; ids: (...args: unknown[]) => Ids; sync?: true; error?: () => HttpError }
+  | { kind: 'ids'; ids: (...args: unknown[]) => Ids; sync?: true; error?: Refusal }
   | { kind: 'ask'; ask: (keep: Keep, ...args: unknown[]) => unknown[] }
   | { kind: 'answer'; answer: (keep: Keep, result: unknown) => unknown }
 

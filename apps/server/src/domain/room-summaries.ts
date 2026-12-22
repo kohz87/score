@@ -12,6 +12,7 @@ import { assertAgentAdmits } from './agent-lifecycle.ts'
 import { agentText } from './message-text.ts'
 import { defaultJobId } from './job-sessions.ts'
 import { reserveMessageRun } from './message-runs.ts'
+import { HAS_SUMMARY } from './message-reads.ts'
 import { rewindingRooms } from './room-rewinding.ts'
 import { messageFromRow, roomRow } from './rooms.ts'
 import { coveredMessageHidden, visibleSummaries, type SummaryPart } from './summary-stale.ts'
@@ -117,12 +118,23 @@ export function summaryContext(
 ): string | null {
   const summary = usableSummary(sqlite, roomId, jobId)
   if (!summary) return null
-  const after = transcript(sqlite, roomId, jobId, summary.boundary, excludeId).slice(
-    -MAX_TAIL_MESSAGES,
-  )
+  const after = sqlite
+    .prepare(
+      `SELECT * FROM messages WHERE +room_id = ? AND job_id = ? AND deleted_at IS NULL AND id != ?
+         AND NOT (${HAS_SUMMARY}) AND (created_at, id) > (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`,
+    )
+    .all(
+      roomId,
+      jobId,
+      excludeId,
+      summary.boundary.createdAt,
+      summary.boundary.id,
+      MAX_TAIL_MESSAGES,
+    )
+    .map(messageFromRow)
   const lines: string[] = []
   let size = 0
-  for (const message of after.toReversed()) {
+  for (const message of after) {
     const text = redactBounded(line(message), MAX_TAIL_CHARS)
     if (size + text.length > MAX_TAIL_CHARS && lines.length) break
     lines.unshift(text)
@@ -136,14 +148,28 @@ export function summaryContext(
   ].join('\n')
 }
 
-/** Estimated tokens (characters / 4) of the room's visible text that no usable summary covers. */
-export function uncoveredTokens(sqlite: DatabaseSync, roomId: string, jobId?: string): number {
+/**
+ * Estimated tokens (characters / 4) of the room's visible text that no usable summary covers. `enough`: the reading
+ * stops once there are more than that.
+ */
+export function uncoveredTokens(
+  sqlite: DatabaseSync,
+  roomId: string,
+  jobId?: string,
+  enough = Infinity,
+): number {
   const job = jobFor(sqlite, roomId, jobId)
   const summary = usableSummary(sqlite, roomId, job)
-  const chars = transcript(sqlite, roomId, job, summary?.boundary ?? null).reduce(
-    (sum, message) => sum + textOf(message).length,
-    0,
-  )
+  let chars = 0
+  for (const row of sqlite
+    .prepare(
+      `SELECT * FROM messages WHERE +room_id = ? AND job_id = ? AND deleted_at IS NULL
+         AND NOT (${HAS_SUMMARY}) AND (created_at, id) > (?, ?) ORDER BY created_at DESC, id DESC`,
+    )
+    .iterate(roomId, job, summary?.boundary.createdAt ?? '', summary?.boundary.id ?? '')) {
+    chars += textOf(messageFromRow(row)).length
+    if (Math.ceil(chars / 4) > enough) break
+  }
   return Math.ceil(chars / 4)
 }
 
@@ -253,5 +279,5 @@ export function shouldAutoSummarise(sqlite: DatabaseSync, roomId: string, jobId?
       .get(roomId, job, failed.created_at)
   )
     return false
-  return uncoveredTokens(sqlite, roomId, job) > setting.thresholdTokens
+  return uncoveredTokens(sqlite, roomId, job, setting.thresholdTokens) > setting.thresholdTokens
 }

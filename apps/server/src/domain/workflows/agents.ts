@@ -1,12 +1,17 @@
 import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { AgentSummary, ValidationIssue, ValidationResult } from '@score/contract'
-import { WORKER_RUNTIMES, type CodingWorkerFacts } from '../orchestration/supported-agents.ts'
+import { DIRECT_ONLY } from '../room-agents.ts'
+import {
+  engineLacks,
+  WORKER_RUNTIMES,
+  type CodingWorkerFacts,
+} from '../orchestration/supported-agents.ts'
 
 // 7.7c §1: the runtime half of workflow validation. The graph rules (`validateDefinition`) look at the definition alone;
 // these look at the team and the host. They are never part of a definition or its hash: whether a CLI is installed or a
 // host runs coding turns as units can change without the definition changing, and a stored version stays valid data.
 
-type TeamMember = Pick<AgentSummary, 'id' | 'runtime'>
+type TeamMember = Pick<AgentSummary, 'id' | 'runtime' | 'engine'>
 
 const LABELS: Record<string, string> = {
   antigravity: 'Antigravity',
@@ -42,7 +47,7 @@ export const codingAgentsOf = (
 /**
  * Structured issues for the agents of a workflow (never throws). Claude Code and Codex may be the agent of a step node
  * when their permission is read-only or workspace-write and the host runs coding turns as supervised units; anything
- * else that isn't a Hermes agent is refused. Graph `gate` nodes have no agent.
+ * else whose engine can't take steps is refused. Graph `gate` nodes have no agent.
  */
 export function validateWorkflowAgents(
   definition: Parameters<typeof codingNodesOf>[0],
@@ -53,6 +58,10 @@ export function validateWorkflowAgents(
   const issue = (code: ValidationIssue['code'], nodeId: string, message: string): void => {
     issues.push({ code, severity: 'error', nodeId, edgeId: null, field: 'agentId', message })
   }
+  const byId = new Map(team.map((agent) => [agent.id, agent]))
+  for (const { id, kind, agentId } of definition.nodes)
+    if (kind === 'agent' && agentId !== undefined && engineLacks(byId.get(agentId), 'worker'))
+      issue('coding_agent_unsupported', id, DIRECT_ONLY([agentId], 'take workflow steps'))
   for (const node of codingNodesOf(definition, team)) {
     const label = LABELS[node.runtime] ?? node.runtime
     const agent = facts?.agent(node.agentId)

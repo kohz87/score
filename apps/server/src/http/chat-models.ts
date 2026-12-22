@@ -12,8 +12,9 @@ import type { ScoreDb } from '../db/index.ts'
 import { isMember } from '../domain/chat-efforts.ts'
 import { chatModelsOfAgent, chatModelsOfRoom, setChatModel } from '../domain/chat-models.ts'
 import { resolveAlias } from '../domain/model-aliases.ts'
+import { providerRef } from '../domain/model-provider-ref.ts'
 import { HttpError } from '../errors.ts'
-import { isCodingId } from '../engines/engine-of.ts'
+import { capabilitiesOf, isCodingId } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -87,7 +88,8 @@ export function registerChatModelRoutes(
    * What a chat runs: a coding agent takes the name as its CLI's `--model` (one of its own program's models; the
    * picker lists them, and a name its CLI refuses fails that turn visibly). A Hermes agent's alias is resolved to the
    * model and provider it stands for; the model must be one Hermes lists as available, when Hermes can list them. A
-   * name several providers offer needs the provider (a pick from the list sends it).
+   * name several providers offer needs the provider (a pick from the list sends it). An agent on Score's own providers
+   * takes the name as given; without a provider the engine uses the one of its profile.
    */
   async function choose(
     agentId: string,
@@ -96,6 +98,11 @@ export function registerChatModelRoutes(
   ): Promise<{ model: string; provider: string | null; label: string }> {
     if (db.read((sqlite) => isCodingId(sqlite, agentId)))
       return { model: name, provider: null, label: name }
+    if (db.read((sqlite) => capabilitiesOf(sqlite, agentId)?.ownProviders)) {
+      if (provider !== null && !db.read((sqlite) => providerRef(sqlite, provider)))
+        throw new HttpError(400, 'bad_request', 'Choose one of your providers.')
+      return { model: name, provider, label: name }
+    }
     if (!(await port.engines.listAgents()).some((agent) => agent.id === agentId))
       throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     const alias = provider ? null : await resolveAlias(port, agentId, name)

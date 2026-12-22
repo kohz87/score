@@ -1,4 +1,11 @@
-import type { Approval, Exchange, ExchangeOption, Job, Room } from '@score/contract'
+import {
+  EXCHANGE_LIMITS,
+  type Approval,
+  type Exchange,
+  type ExchangeOption,
+  type Job,
+  type Room,
+} from '@score/contract'
 
 export function jobStateLabel(job: Job): string {
   // 3.30.1: the agents are done and it is the person's move; a decision is `needsYou`, not this state.
@@ -52,8 +59,13 @@ export function exchangePauseTitle(exchange: Exchange): string {
   return PAUSE_TITLE[exchange.pause.reason] ?? 'This exchange needs you'
 }
 
+const isTurnPause = (reason: string) => reason === 'exchange_budget' || reason === 'job_limit'
+
 export function exchangePauseAsk(exchange: Exchange): string {
   if (!exchange.pause) return ''
+  // The limit it paused at was taken off since.
+  if (isTurnPause(exchange.pause.reason) && exchange.pause.options.includes('continue'))
+    return 'There is no turn limit any more. Continue, step in, or stop it.'
   return PAUSE_ASK[exchange.pause.reason] ?? 'Choose what happens next.'
 }
 
@@ -88,6 +100,17 @@ export function optionLabel(option: ExchangeOption): string {
   }
 }
 
+/** An open tab keeps what the server lists: every exchange that goes on or waits, and the newest finished ones. */
+export function withExchange(list: Exchange[], changed: Exchange): Exchange[] {
+  const all = [...list.filter((item) => item.id !== changed.id), changed].sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  )
+  const cut = all.length - EXCHANGE_LIMITS.listed
+  return cut <= 0
+    ? all
+    : all.filter((item, at) => at >= cut || (item.state !== 'done' && item.state !== 'stopped'))
+}
+
 export function needsYou(exchange: Exchange): boolean {
   return Boolean(
     exchange.pause && (exchange.state === 'paused_budget' || exchange.state === 'waiting_on_you'),
@@ -103,6 +126,8 @@ export function exchangeStatus(exchange: Exchange): string {
 }
 
 export function exchangeTurns(exchange: Exchange): string {
+  if (exchange.budget === null)
+    return `${exchange.turnsUsed} ${exchange.turnsUsed === 1 ? 'turn' : 'turns'}`
   return `${exchange.turnsUsed} of ${exchange.budget} turns`
 }
 

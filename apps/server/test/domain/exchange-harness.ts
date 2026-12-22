@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,10 +28,26 @@ export interface Running {
   capability: string
 }
 
+let migrated: Buffer | undefined
+/** An empty migrated database, built once per test file: a property test opens hundreds, and migrating is the slow part. */
+function migratedFile(): Buffer {
+  if (migrated) return migrated
+  const dir = mkdtempSync(join(tmpdir(), 'score-xh-'))
+  try {
+    const db = openDatabase(join(dir, 'score.db'))
+    migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
+    db.sqlite.prepare('VACUUM INTO ?').run(join(dir, 'whole.db'))
+    db.close()
+    return (migrated = readFileSync(join(dir, 'whole.db')))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 export function exchangeHarness() {
   const dir = mkdtempSync(join(tmpdir(), 'score-xh-'))
+  writeFileSync(join(dir, 'score.db'), migratedFile())
   const db: ScoreDb = openDatabase(join(dir, 'score.db'))
-  migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
   let clock = 0
   let seq = 0
   const tick = () => new Date(Date.UTC(2026, 9, 24, 9, 0, 0, ++clock * 10)).toISOString()
@@ -90,14 +106,15 @@ export function exchangeHarness() {
       )
       db.sqlite.prepare('UPDATE jobs SET holder_agent_id = ? WHERE id = ?').run(agentId, job())
     },
-    /** Starts the oldest queued turn of an agent: a fresh capability, then admission. */
-    start(agentId: string): Running {
+    /** Starts the oldest queued turn of an agent (or the one named): a fresh capability, then admission. */
+    start(agentId: string, turnId?: string): Running {
       const row = MessageRunSchema.parse(
         db.sqlite
           .prepare(
-            "SELECT * FROM message_runs WHERE agent_id = ? AND state = 'pending' ORDER BY created_at, rowid LIMIT 1",
+            `SELECT * FROM message_runs WHERE agent_id = ? AND state = 'pending' AND (?2 IS NULL OR turn_id = ?2)
+             ORDER BY created_at, rowid LIMIT 1`,
           )
-          .get(agentId),
+          .get(agentId, turnId ?? null),
       )
       const capability = mintXtc()
       db.sqlite
@@ -141,6 +158,18 @@ export function exchangeHarness() {
     stopJob() {
       return db.tx((sqlite) => stopJob(sqlite, job(), tick()))
     },
+    /** The turn limits a person chose for the job (none by default, decision 197). */
+    limits({
+      exchange = null,
+      job: total = null,
+    }: {
+      exchange?: number | null
+      job?: number | null
+    }) {
+      db.sqlite
+        .prepare('UPDATE jobs SET exchange_turns_max = ?, turns_max = ? WHERE id = ?')
+        .run(exchange, total, job())
+    },
     exchanges: (): Exchange[] => listExchanges(db.sqlite, job()),
     pending: () =>
       db.sqlite
@@ -150,10 +179,10 @@ export function exchangeHarness() {
         .all() as { agent_id: string; input: string; exchange_id: string | null }[],
     jobRow: () =>
       db.sqlite
-        .prepare('SELECT state, job_turn_limit, spend_cap_usd FROM jobs WHERE id = ?')
+        .prepare('SELECT state, turns_max, spend_cap_usd FROM jobs WHERE id = ?')
         .get(job()) as {
         state: string
-        job_turn_limit: number
+        turns_max: number | null
         spend_cap_usd: number | null
       },
     /** The job as lists read it (3.30.1: `needsYou`). */
