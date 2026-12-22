@@ -14,7 +14,7 @@ type What =
   | 'changed'
   /** What happened, or the runtime's own record of a run that is over. */
   | 'history only'
-  /** Rows only of agents that Hermes runs, which can't be changed yet (R7). */
+  /** Rows only of agents that Hermes runs: what a move from there does with them is in FROM_HERMES. */
   | 'hermes only'
   /** Reads like an agent and is none. */
   | 'no agent'
@@ -157,6 +157,43 @@ const REFERENCES: Record<string, Record<string, What>> = {
   workflow_versions: { definition: 'checked' },
   workspace_agents: { agent_id: 'moves along' },
 }
+
+/** RT.R7-3: the same question for a move from Hermes, for the rows that only its agents have. */
+type FromHermes =
+  /** The preview of the move asks about it (domain/hermes-copy/blockers.ts), or the reader about what it mirrors. */
+  | 'checked'
+  /** What happened there. */
+  | 'history only'
+  /** Hermes' side of the agent: at rest after the move, and needed again by "Back to Hermes". */
+  | 'rests'
+const FROM_HERMES: Record<string, FromHermes> = {
+  'agent_paused_tasks.agent_id': 'checked',
+  'approval_signals.payload': 'history only',
+  'approval_signals.profile': 'history only',
+  'bot_takeovers.agent_id': 'checked',
+  'credentials.profile': 'rests',
+  'hermes_left.agent_id': 'checked',
+  'kanban_attempts.profile': 'history only', // one that is going on belongs to a running task, which is checked
+  'producers.profile': 'rests',
+  'profile_operations.target_identity': 'history only', // of the row that its name finds
+  'profile_operations.target_name': 'checked',
+  'session_cost_snapshots.profile': 'history only',
+  'session_successors.agent_id': 'rests',
+  'session_tool_calls.profile': 'history only',
+  'subagent_agents.profile': 'rests',
+  'subagent_sessions.profile': 'rests',
+  'subagents.profile': 'history only', // ends with its run, which is checked
+  'task_projections.detail': 'checked', // through the reader: running there, or assigned to it
+}
+
+test('every column with rows of Hermes agents only is sorted for a move from there', () => {
+  const only = Object.entries(REFERENCES).flatMap(([table, columns]) =>
+    Object.entries(columns)
+      .filter(([, what]) => what === 'hermes only')
+      .map(([column]) => `${table}.${column}`),
+  )
+  expect(only.sort()).toEqual(Object.keys(FROM_HERMES).sort())
+})
 
 /** Tables without a column that could hold an agent. A trigger names a team room only, and that room's lead is checked. */
 const NONE =
