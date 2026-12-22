@@ -2,6 +2,7 @@ import type { AgentDetail } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { defaultAgentStyle, readAgentStyle } from '../agents.ts'
+import { ownPermissions } from '../team-rules.ts'
 import { listScoreAgents, profileTexts } from './store.ts'
 
 const EXCERPT_CHARACTERS = 280
@@ -70,7 +71,7 @@ export function scoreAgentDetails(
       helpersMax: null,
       routines: [],
       channels: [],
-      permissions: [],
+      permissions: ownPermissions(sqlite, agent.id),
     }
   })
 }

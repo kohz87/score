@@ -142,6 +142,9 @@ export class ApprovalOutbox {
               .all(),
           )
         return rows.flatMap((row) => {
+          // The gate of a Score agent's call ended with the server, so nothing took this answer and nothing will.
+          if (readApprovalRow(sqlite, row.approval_id)!.origin === 'score-agent')
+            return finishDelivery(sqlite, row, 'not_pending', at)
           sqlite
             .prepare(
               `UPDATE approval_deliveries SET maybe_applied = 1, state = 'intent', next_attempt_at = NULL, updated_at = ? WHERE id = ?`,

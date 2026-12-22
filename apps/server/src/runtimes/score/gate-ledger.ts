@@ -1,0 +1,153 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
+import { readFacts, type Facts, type OwnRight } from './gate-facts.ts'
+import { callDigest } from './tools/digest.ts'
+import { decide, type GateDecision } from './tools/gate-rules.ts'
+import type { AskedCall, CheckedCall, Place } from './tools/types.ts'
+
+// What the database says about one call, always read at that moment, and the one write that lets a tool start.
+
+/** The call that would run, and for whom. */
+export interface Wanted extends Pick<AskedCall, 'requestId' | 'runId' | 'step' | 'call'> {
+  agentId: string
+  sessionId: string
+  jobId: string
+  checked: CheckedCall
+  place: Place
+}
+export interface Sources {
+  /** Where the agent works now, by its settings; null when it has no such place any more. */
+  placeOf(sqlite: DatabaseSync, agentId: string): Place | null
+  ownRight: OwnRight
+}
+export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'stopped'
+
+/** Takes the run, the agent, the session and the job. */
+const OPEN_RUN = `FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
+  WHERE r.id = ? AND r.profile = ? AND r.session_id = ? AND s.job_id = ?
+    AND r.runtime = 'score' AND r.status IN ('queued', 'running', 'waiting_for_approval')`
+const MOVED = "Where this agent works was changed, so this call didn't run."
+
+/** Whether the run is open, and the agent's own, in the session and the job it was named with. */
+export const isOpen = (
+  sqlite: DatabaseSync,
+  run: Pick<Wanted, 'runId' | 'agentId' | 'sessionId' | 'jobId'>,
+): boolean =>
+  sqlite.prepare(`SELECT 1 ${OPEN_RUN}`).get(run.runId, run.agentId, run.sessionId, run.jobId) !==
+  undefined
+
+/** The table's answer with the settings of now. `digest` is of the call where it would run now. */
+export function judge(
+  sqlite: DatabaseSync,
+  wanted: Wanted,
+  sources: Sources,
+): { digest: string | null; decision: GateDecision; approvalOf: Facts['approvalOf'] } {
+  const { checked, place } = wanted
+  const now = sources.placeOf(sqlite, wanted.agentId)
+  const digest = now && callDigest(checked, now)
+  if (digest !== callDigest(checked, place))
+    return { digest, decision: { do: 'error', text: MOVED }, approvalOf: new Map() }
+  const facts = readFacts(sqlite, checked, place, wanted, sources.ownRight)
+  return { digest, decision: decide(checked, place, facts), approvalOf: facts.approvalOf }
+}
+
+/** Whether the person's answer lets this call run. Everything counts as "no" but the one row that says yes. */
+export function look(
+  sqlite: DatabaseSync,
+  approvalId: string,
+  wanted: Wanted,
+  sources: Sources,
+): Seen {
+  if (!isOpen(sqlite, wanted)) return 'stopped'
+  const row = readApprovalRow(sqlite, approvalId)
+  if (!row) return 'refused'
+  if (row.status === 'pending') return 'pending'
+  if (row.status === 'expired') return 'expired'
+  const { digest, decision } = judge(sqlite, wanted, sources)
+  return row.status === 'approved' &&
+    row.origin === 'score-agent' &&
+    row.profile === wanted.agentId &&
+    row.run_id === wanted.runId &&
+    row.request_id === wanted.requestId &&
+    (row.decision_choice === 'once' || row.decision_choice === 'session') &&
+    row.decision_by === 'you' &&
+    row.closed_reason === null &&
+    readDelivery(sqlite, approvalId)?.state === 'applied' &&
+    row.command_digest === digest &&
+    decision.do !== 'block' &&
+    decision.do !== 'error'
+    ? 'go'
+    : 'refused'
+}
+
+/** The card a call waited for, and the key that "for this session" is kept under, as it was asked. */
+export interface Card {
+  approvalId: string
+  grantKey: string
+}
+export type Start =
+  { ok: true; digest: string } | { ok: false; seen: Exclude<Seen, 'go'>; text?: string }
+
+/**
+ * The start of a tool, for the caller's `durableTx`: every check again, and the row, in one write. The database refuses a
+ * second start of a request and a second tool for one "once" (0119).
+ */
+export function startTool(
+  sqlite: DatabaseSync,
+  wanted: Wanted,
+  card: Card | null,
+  sources: Sources,
+  at: string,
+): Start {
+  let by: string
+  let approvalId: string | null
+  if (card) {
+    const seen = look(sqlite, card.approvalId, wanted, sources)
+    if (seen !== 'go') return { ok: false, seen }
+    by = 'approval'
+    approvalId = card.approvalId
+  } else {
+    const { decision, approvalOf } = judge(sqlite, wanted, sources)
+    if (decision.do === 'block' || decision.do === 'error')
+      return { ok: false, seen: 'refused', text: decision.text }
+    // A call that asked a person once never starts another way.
+    if (decision.do !== 'run' || wasAsked(sqlite, wanted)) return { ok: false, seen: 'pending' }
+    by = decision.by
+    approvalId = (decision.grantKey && approvalOf.get(decision.grantKey)) || null
+  }
+  const { runId, agentId, sessionId, jobId } = wanted
+  const open = sqlite
+    .prepare(`UPDATE runs SET updated_at = ? WHERE id = (SELECT r.id ${OPEN_RUN})`)
+    .run(at, runId, agentId, sessionId, jobId)
+  if (Number(open.changes) !== 1) return { ok: false, seen: 'stopped' }
+  const digest = callDigest(wanted.checked, wanted.place)
+  sqlite
+    .prepare(
+      `INSERT INTO score_tool_runs (request_id, run_id, step, call, tool, digest, allowed_by, approval_id, state, started_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'started', ?)`,
+    )
+    .run(
+      wanted.requestId,
+      wanted.runId,
+      wanted.step,
+      wanted.call,
+      wanted.checked.tool,
+      digest,
+      by,
+      approvalId,
+      at,
+    )
+  if (card && readApprovalRow(sqlite, card.approvalId)!.decision_choice === 'session')
+    sqlite
+      .prepare(
+        `INSERT INTO score_grants (approval_id, agent_id, session_id, grant_key, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (agent_id, session_id, grant_key) WHERE ended_at IS NULL DO NOTHING`,
+      )
+      .run(card.approvalId, wanted.agentId, wanted.sessionId, card.grantKey, at)
+  return { ok: true, digest }
+}
+
+const wasAsked = (sqlite: DatabaseSync, { agentId, runId, requestId }: Wanted): boolean =>
+  sqlite
+    .prepare('SELECT 1 FROM approvals WHERE profile = ? AND session_key = ? AND request_id = ?')
+    .get(agentId, runId, requestId) !== undefined

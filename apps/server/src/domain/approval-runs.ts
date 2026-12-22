@@ -28,6 +28,8 @@ export function requestRunApproval(
 ): DomainEventDraft[] {
   const drafts = mutate(sqlite, at, options, () => {
     const row = byRequest(sqlite, req.profile, req.runId, req.requestId)
+    // Hermes can't ask again, or in other words, for what a Score agent asks.
+    if (row?.origin === 'score-agent') return
     if (!row) {
       insertApproval(sqlite, {
         id: req.id ?? randomUUID(),

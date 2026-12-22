@@ -78,6 +78,52 @@ export function insertApproval(
   return row.id
 }
 
+/** What a Score agent asks a person: the texts of its card and where the call runs, as they are at this moment. */
+export interface ScoreApproval {
+  id: string
+  agentId: string
+  runId: string
+  requestId: string
+  digest: string
+  command: string
+  description: string
+  grant: string
+  place: { sandbox: 'docker' | 'local'; network: boolean; folder: string }
+  patternKeys: readonly string[]
+  createdAt: string
+  expiresAt: string
+}
+
+/**
+ * The card of a Score agent's tool. It throws when redacting or cutting would change a text: a person never allows more than
+ * they were shown. "Always" is never offered.
+ */
+export function insertScoreApproval(sqlite: DatabaseSync, ask: ScoreApproval): void {
+  for (const text of [ask.command, ask.description, ask.grant])
+    if (redactBounded(text, 2048) !== text)
+      throw new Error('This approval would not show the whole call')
+  const { sandbox: kind, network, folder } = ask.place
+  insertApproval(sqlite, {
+    id: ask.id,
+    origin: 'score-agent',
+    target_kind: 'score_tool',
+    profile: ask.agentId,
+    session_key: ask.runId,
+    run_id: ask.runId,
+    request_id: ask.requestId,
+    command_digest: ask.digest,
+    surface: 'score',
+    command: ask.command,
+    description: ask.description,
+    pattern_keys: [...ask.patternKeys],
+    choices: ['once', 'session', 'deny'],
+    place: { kind, network, folder },
+    grant_text: ask.grant,
+    created_at: ask.createdAt,
+    expires_at: ask.expiresAt,
+  })
+}
+
 // Capture changes once and emit the final projection, including links revealed by a hidden target.
 export function mutate(
   sqlite: DatabaseSync,

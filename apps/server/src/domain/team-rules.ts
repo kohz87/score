@@ -1,8 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { ApprovalModeSchema, type AgentDetail } from '@score/contract'
-import { neverId, type AgentOverrides, type Baseline } from './engine/approval-rules.ts'
-import { isKnownPatternKey } from './engine/pattern-keys.ts'
+import {
+  neverId,
+  patternLabel,
+  type AgentOverrides,
+  type Baseline,
+} from './engine/approval-rules.ts'
+import { isKnownPatternKey, KNOWN_PATTERN_KEYS } from './engine/pattern-keys.ts'
 
 // Team baseline + per-agent stricter-only deltas (task 2.18). The Hermes config itself is written through the
 // adapter; this is only Score's record of what the team asked for.
@@ -70,6 +75,26 @@ export function removeOverride(
   sqlite
     .prepare('DELETE FROM agent_rule_overrides WHERE agent_id = ? AND kind = ? AND value = ?')
     .run(agentId, kind, value)
+}
+
+/** The rules of an agent that Score runs itself, from this record alone, in the shape and order of a Hermes agent's. */
+export function ownPermissions(sqlite: DatabaseSync, agentId: string): AgentDetail['permissions'] {
+  const baseline = readBaseline(sqlite)
+  const { withoutGoAhead, extraNever } = readOverrides(sqlite, agentId)
+  const row = (id: string, label: string, level: 'allowed' | 'never', inherited: boolean) => ({
+    id,
+    label,
+    level,
+    inherited,
+  })
+  return [
+    ...KNOWN_PATTERN_KEYS.filter(
+      (key) => baseline.goAhead.includes(key) && !withoutGoAhead.includes(key),
+    ).map((key) => row(key, patternLabel(key), 'allowed', true)),
+    ...[...new Set([...baseline.never, ...extraNever])].map((glob) =>
+      row(neverId(glob), glob, 'never', baseline.never.includes(glob)),
+    ),
+  ]
 }
 
 /** Marks which permission rows simply come from the team baseline (as opposed to this agent's own choice). */

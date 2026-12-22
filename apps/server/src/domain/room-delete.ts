@@ -2,6 +2,7 @@ import type { RoomDeletePlan } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { deleteToolRowsOfRoom, roomIsStopping, stillStopping } from '../runtimes/score/tool-rows.ts'
 import { deleteScoreRowsOfRoom } from '../runtimes/score/transcript.ts'
 import { releaseMessageMedia, releaseShareMedia } from './media-refs.ts'
 import { isHeld, ownerOfRoom } from './orchestration/ownership.ts'
@@ -14,10 +15,8 @@ import { roomRow } from './rooms.ts'
 const count = (sqlite: DatabaseSync, sql: string, ...args: string[]): number =>
   Number((sqlite.prepare(sql).get(...args) as { n: number | bigint }).n)
 
-function blockedBy(sqlite: DatabaseSync, roomId: string, kind: string): RoomDeletePlan['blocked'] {
-  if (kind === 'direct') return 'direct'
-  if (isHeld(ownerOfRoom(sqlite, roomId))) return 'orchestration_owned'
-  if (
+function isWorking(sqlite: DatabaseSync, roomId: string): boolean {
+  return (
     rewindingRooms.has(roomId) ||
     [...compactingSessions].some((key) => key.startsWith(`${roomId}\0`)) ||
     count(
@@ -34,8 +33,12 @@ function blockedBy(sqlite: DatabaseSync, roomId: string, kind: string): RoomDele
       roomId,
     ) > 0
   )
-    return 'room_busy'
-  return null
+}
+
+function blockedBy(sqlite: DatabaseSync, roomId: string, kind: string): RoomDeletePlan['blocked'] {
+  if (kind === 'direct') return 'direct'
+  if (isHeld(ownerOfRoom(sqlite, roomId))) return 'orchestration_owned'
+  return isWorking(sqlite, roomId) || roomIsStopping(sqlite, roomId) ? 'room_busy' : null
 }
 
 /** What deleting the room removes, for the confirmation dialog (PLAN 5.36). Changes nothing. */
@@ -100,7 +103,9 @@ export function deleteRoom(
     )
   }
   if (blocked === 'room_busy')
-    throw new HttpError(409, 'room_busy', 'An agent is working in this room; stop it first.')
+    throw isWorking(sqlite, roomId)
+      ? new HttpError(409, 'room_busy', 'An agent is working in this room; stop it first.')
+      : stillStopping()
   const orchestration = sqlite
     .prepare('SELECT id FROM orchestrations WHERE room_id = ?')
     .get(roomId) as { id: string } | undefined
@@ -142,6 +147,7 @@ export function deleteRoom(
   // 3.28.0: trigger calls waiting for this room's job go with the room.
   sqlite.prepare('DELETE FROM room_queue WHERE room_id = ?').run(roomId)
   sqlite.prepare('DELETE FROM briefs WHERE room_id = ?').run(roomId)
+  deleteToolRowsOfRoom(sqlite, roomId)
   sqlite
     .prepare(
       'DELETE FROM exchange_actions WHERE turn_id IN (SELECT turn_id FROM message_runs WHERE room_id = ?)',
