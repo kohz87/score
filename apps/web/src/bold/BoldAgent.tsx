@@ -29,6 +29,11 @@ import { PersonalitySection } from './agent-page/PersonalitySection.tsx'
 import { SafetySection } from './agent-page/SafetySection.tsx'
 import { ToolsSection } from './agent-page/ToolsSection.tsx'
 import { useAgentFiles } from './agent-page/use-agent-files.ts'
+import { BackToHermes } from './move-from-hermes/BackToHermes.tsx'
+import { useMoveState } from './move-from-hermes/move-queries.ts'
+import { MoveDialog } from './move-from-hermes/MoveDialog.tsx'
+import { focusBack } from './move-from-hermes/MoveFrame.tsx'
+import { MOVE_BUTTON } from './move-from-hermes/MoveOffer.tsx'
 import { WorkSection } from './agent-page/WorkSection.tsx'
 import './bold-team.css'
 import './agent-more/agent-more.css'
@@ -58,6 +63,9 @@ function AgentProfile({ agentId }: { agentId: string }) {
   const pause = useAgentPause(agentId)
   const [removing, setRemoving] = useState(false)
   const [editing, setEditing] = useState(false)
+  // Here and not in a section: the page of the other engine takes the sections' place during the move.
+  const [moving, setMoving] = useState(false)
+  const move = useMoveState(agentId)
   // A workspace link opens the Files panel: on one file with `?path=`, at the root without it.
   const wantsFiles = ['#agent-workspace', '#agent-files'].includes(location.hash)
   const { files, close: dropFiles } = useAgentFiles(search.get('path') ?? (wantsFiles ? '' : null))
@@ -206,6 +214,16 @@ function AgentProfile({ agentId }: { agentId: string }) {
         </p>
       )}
 
+      {(moving || (move !== null && move !== 'moving')) && (
+        <MoveDialog
+          agentId={agent.id}
+          name={agentDisplayName(agent)}
+          onClose={() => {
+            setMoving(false)
+            focusBack(MOVE_BUTTON, 'agent-title')
+          }}
+        />
+      )}
       <div className="bold-agent-body">
         <AgentSectionMenu
           personaLabel={personaWords(agent).title}
@@ -216,6 +234,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
           onRemove={openRemove}
         />
         <div className="bold-agent-sections">
+          <BackToHermes agentId={agent.id} name={agentDisplayName(agent)} asks={own || coding} />
           {own ? (
             <ScoreSections
               agent={agent}
@@ -233,7 +252,11 @@ function AgentProfile({ agentId }: { agentId: string }) {
           ) : (
             <>
               <PersonalitySection agent={agent} />
-              <ModelSection agent={agent} initialOpen={target?.open} />
+              <ModelSection
+                agent={agent}
+                initialOpen={target?.open}
+                onMove={() => setMoving(true)}
+              />
               <SafetySection agent={agent} initialOpen={target?.open} />
               <ToolsSection agent={agent} coding={false} initialOpen={target?.open} />
               <MemorySection agent={agent} initialOpen={target?.open} />

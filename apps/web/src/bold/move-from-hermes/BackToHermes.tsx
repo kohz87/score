@@ -1,0 +1,223 @@
+import type { EngineChanged } from '@score/contract'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { ApiError } from '../../data/api.ts'
+import { enginePreviewQuery } from '../agent-page/engine-change-queries.ts'
+import { settingProblem } from '../setting-problem.ts'
+import { HermesCommands } from './HermesCommands.tsx'
+import { listed, PART_NAME } from './move-model.ts'
+import { blockersNow, returnToHermes, useReadAgain } from './move-queries.ts'
+import { BlockerList } from './MoveFirst.tsx'
+import { focusBack, MoveFrame } from './MoveFrame.tsx'
+import './move.css'
+
+const GONE = 'This agent can’t go back to Hermes any more.'
+
+/** On the page of an agent that was moved: the way back, for as long as the server has one. */
+export function BackToHermes({
+  agentId,
+  name,
+  asks,
+}: {
+  agentId: string
+  name: string
+  /** Not for an agent that is on Hermes. */
+  asks: boolean
+}) {
+  const read = enginePreviewQuery(agentId, 'hermes')
+  // Only the server knows whether a move is still open. "No" is an answer, and is asked once per page.
+  const offered = useQuery({
+    queryKey: ['hermes-back', agentId],
+    queryFn: async (context) => {
+      try {
+        await read.queryFn(context)
+        return true
+      } catch (error) {
+        if (error instanceof ApiError && error.status < 500) return false
+        throw error
+      }
+    },
+    enabled: asks,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  const [open, setOpen] = useState(false)
+  if (!open && asks && offered.isError)
+    return (
+      <p role="alert" className="small">
+        Couldn’t check whether this agent can go back to Hermes.{' '}
+        <button type="button" className="link" onClick={() => void offered.refetch()}>
+          Try again
+        </button>
+      </p>
+    )
+  if (!open && !(asks && offered.data)) return null
+  return (
+    <section className="bold-move-back" aria-labelledby="agent-back-title">
+      <div>
+        <h2 id="agent-back-title">Moved from Hermes</h2>
+        <p className="muted">Hermes still has all of it. You can go back for now.</p>
+      </div>
+      <button type="button" id="agent-back-open" className="btn" onClick={() => setOpen(true)}>
+        Back to Hermes
+      </button>
+      {open && (
+        <BackDialog
+          agentId={agentId}
+          name={name}
+          onClose={() => {
+            setOpen(false)
+            focusBack('agent-back-open', 'agent-title')
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
+function BackDialog({
+  agentId,
+  name,
+  onClose,
+}: {
+  agentId: string
+  name: string
+  onClose: () => void
+}) {
+  const client = useQueryClient()
+  const readAgain = useReadAgain(agentId)
+  const preview = useQuery(enginePreviewQuery(agentId, 'hermes'))
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [refused, setRefused] = useState<ReturnType<typeof blockersNow>>(null)
+  const [done, setDone] = useState<EngineChanged | null>(null)
+  const blockers = refused ?? preview.data?.blockers ?? []
+
+  async function back() {
+    setBusy(true)
+    setProblem(null)
+    try {
+      setDone(await returnToHermes(client, agentId))
+      readAgain()
+    } catch (error) {
+      setRefused(blockersNow(error))
+      setProblem(settingProblem(error, GONE).text)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (done)
+    return (
+      <MoveFrame
+        key="done"
+        title={`${name} runs on Hermes again`}
+        onClose={onClose}
+        foot={
+          <button type="button" className="btn primary" autoFocus onClick={onClose}>
+            Done
+          </button>
+        }
+      >
+        <BackDone back={done.back} />
+      </MoveFrame>
+    )
+  const free = preview.isSuccess && !preview.isFetching && blockers.length === 0
+  return (
+    <MoveFrame
+      title={`Take ${name} back to Hermes`}
+      onClose={busy ? undefined : onClose}
+      foot={
+        <>
+          <button
+            type="button"
+            className="btn ghost bold-move-cancel"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!free || busy}
+            onClick={() => void back()}
+          >
+            {busy ? 'Going back…' : 'Back to Hermes'}
+          </button>
+        </>
+      }
+    >
+      <p>
+        Its chats stay in Score. From the next message Hermes answers in them, with the texts, notes
+        and skills it has.
+      </p>
+      <div className="bold-move-reset" data-protected="block">
+        <h4>What Hermes doesn’t know</h4>
+        <ul>
+          <li>What was said and done here since the move.</li>
+          <li>Texts, notes and skills you changed in Score. They stay stored here.</li>
+        </ul>
+        <h4>What is turned off in Score</h4>
+        <ul>
+          <li>The repeating jobs that came along.</li>
+          <li>The network, and everything you allowed.</li>
+        </ul>
+      </div>
+      <p>Score shows you afterwards how to turn its jobs and gateway in Hermes on again.</p>
+      {preview.isFetching && <p role="status">Checking whether something is in the way…</p>}
+      {preview.isError && !preview.isFetching && (
+        <p role="alert">{settingProblem(preview.error, GONE).text}</p>
+      )}
+      {problem && <p role="alert">{problem}</p>}
+      {blockers.length > 0 && (
+        <section className="bold-move-block">
+          <h4>In the way</h4>
+          <BlockerList blockers={blockers} agentId={agentId} />
+          <button
+            type="button"
+            className="btn"
+            disabled={preview.isFetching}
+            onClick={() => {
+              setRefused(null)
+              setProblem(null)
+              void preview.refetch()
+            }}
+          >
+            Look again
+          </button>
+        </section>
+      )}
+    </MoveFrame>
+  )
+}
+
+function BackDone({ back }: { back: EngineChanged['back'] }) {
+  if (!back) return <p>Turn on its jobs and gateway in Hermes if they were on before.</p>
+  const { turns, texts, jobsOff, commands } = back
+  return (
+    <>
+      <div className="bold-move-reset" data-protected="block">
+        <ul>
+          <li>
+            {turns === 0
+              ? 'It did nothing in Score since the move, so Hermes has missed nothing.'
+              : `Hermes doesn’t know the last ${turns === 1 ? 'turn' : `${turns} turns`} it made in Score.`}
+          </li>
+          {texts.length > 0 && (
+            <li>
+              Hermes still has the old {listed(texts.map((part) => PART_NAME[part].toLowerCase()))}.
+            </li>
+          )}
+          {jobsOff.length > 0 && <li>Turned off in Score: {jobsOff.join(', ')}.</li>}
+        </ul>
+      </div>
+      {commands.length > 0 && (
+        <section className="bold-move-block" aria-labelledby="back-commands">
+          <h4 id="back-commands">Now, in Hermes</h4>
+          <p>Copy these before you close this. Score doesn’t run them.</p>
+          <HermesCommands commands={commands} />
+        </section>
+      )}
+    </>
+  )
+}

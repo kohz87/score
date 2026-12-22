@@ -13,6 +13,7 @@ import { ModelChatsCard } from '../models/ModelChatsCard.tsx'
 import { useAgentChatModels } from '../models/model-queries.ts'
 import { useRoutines } from '../../routes/team/routine-queries.ts'
 import { useAgentSubagents } from '../subagents/subagent-queries.ts'
+import { MoveOffer } from '../move-from-hermes/MoveOffer.tsx'
 import { ModelChangeForm } from './ModelChangeForm.tsx'
 import { ModelRow } from './ModelRow.tsx'
 import {
@@ -28,7 +29,16 @@ type RowId = 'model' | 'effort' | 'fallback' | 'aliases' | 'voice' | 'subagents'
  * Runs on (mock-up 26, RT.U1-7): one summary row per setting, each opening today's form for it in place. Rows open independently,
  * so opening one never drops another's unsaved draft.
  */
-export function ModelSection({ agent, initialOpen }: { agent: AgentDetail; initialOpen?: string }) {
+export function ModelSection({
+  agent,
+  initialOpen,
+  onMove,
+}: {
+  agent: AgentDetail
+  initialOpen?: string
+  /** Opens the move from Hermes, which outlives this section. */
+  onMove: () => void
+}) {
   const [open, setOpen] = useState<ReadonlySet<RowId>>(new Set())
   // A link to `#agent-subagents` opens that row, also when it arrives on a page that is already open.
   const [subagentsLinked, setSubagentsLinked] = useOpenState(initialOpen === 'subagents')
@@ -67,6 +77,7 @@ export function ModelSection({ agent, initialOpen }: { agent: AgentDetail; initi
     <section className="bold-agent-section" id="agent-model" aria-labelledby="agent-model-title">
       <h2 id="agent-model-title">Runs on</h2>
       <div className="bold-model-rows">
+        <MoveOffer agentId={agent.id} onMove={onMove} />
         <ModelRow
           id="agent-model-model"
           label="Model"
