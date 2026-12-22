@@ -1,5 +1,6 @@
 import type { Room } from '@score/contract'
 import { useId, useRef, useState, type RefObject } from 'react'
+import { useNavigate } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { patchRoom } from '../../routes/chat/conversation-api.ts'
 import { setShowDeleted, useShowDeleted } from '../../routes/chat/deleted-toggle.ts'
@@ -15,7 +16,7 @@ import {
   TeamLeadDialog,
 } from './RoomDialogs.tsx'
 import { isEveryoneRoom } from './room-model.ts'
-import { TeamMembersDialog } from './TeamDialogs.tsx'
+import { NewTeamDialog, TeamMembersDialog } from './TeamDialogs.tsx'
 
 export function RoomMenu({
   room,
@@ -23,6 +24,7 @@ export function RoomMenu({
   onDelete,
   onOtherRooms,
   triggerRef,
+  offerNewRoom = false,
 }: {
   room: Room
   onShare: (room: Room) => void
@@ -31,7 +33,10 @@ export function RoomMenu({
   onOtherRooms?: () => void
   /** Lets the room switcher return focus to this button when it closes. */
   triggerRef?: RefObject<HTMLButtonElement | null>
+  /** Below 1180px the chat list, and its "New room" button, are hidden. */
+  offerNewRoom?: boolean | undefined
 }) {
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   useMenuPlacement(root, open)
@@ -48,7 +53,7 @@ export function RoomMenu({
   const workspaceName =
     workspaces.data?.find((workspace) => workspace.id === room.workspaceId)?.name ?? null
   const [dialog, setDialog] = useState<
-    'rename' | 'project' | 'lead' | 'members' | 'workspace' | null
+    'rename' | 'project' | 'lead' | 'members' | 'workspace' | 'new' | null
   >(null)
   const [failure, setFailure] = useState<string | null>(null)
   async function organise(body: { pinned: boolean } | { archived: boolean }, what: string) {
@@ -83,6 +88,19 @@ export function RoomMenu({
           data-protected="flex"
           onKeyDown={moveInMenu}
         >
+          {offerNewRoom && (
+            <button
+              type="button"
+              className="mi"
+              role="menuitem"
+              onClick={() => {
+                close(false)
+                setDialog('new')
+              }}
+            >
+              New room…
+            </button>
+          )}
           {onOtherRooms && (
             <button
               type="button"
@@ -264,6 +282,18 @@ export function RoomMenu({
             </button>
           )}
         </div>
+      )}
+      {dialog === 'new' && (
+        <NewTeamDialog
+          onClose={() => {
+            setDialog(null)
+            trigger.current?.focus()
+          }}
+          onCreated={(made) => {
+            setDialog(null)
+            void navigate(`/b?room=${encodeURIComponent(made.id)}`)
+          }}
+        />
       )}
       {dialog === 'lead' && (
         <TeamLeadDialog

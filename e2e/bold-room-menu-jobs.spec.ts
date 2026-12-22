@@ -123,10 +123,7 @@ forEachMenuViewport((at, viewport) => {
     }
     await expect(page.locator('.bold-job-bar.is-past')).toContainText('Activity feed v2')
     // The past job's bar carries its menu on a desktop; a phone's chat head is expected to (see the report: it does not).
-    await page
-      .locator('.bold-job-bar.is-past, .bold-chat-phone-bar')
-      .getByRole('button', { name: 'Job menu' })
-      .click()
+    await page.locator('.bold-job-bar.is-past').getByRole('button', { name: 'Job menu' }).click()
     await page.getByRole('menuitem', { name: 'Reopen' }).click()
     await expect(
       page.getByRole('status').filter({ hasText: 'Reopened “Activity feed v2”' }),

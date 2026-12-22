@@ -3,6 +3,7 @@ import { openInfoSection } from './bold-chat-helpers.ts'
 import { openBoldJob, openBoldRoom, openRoomPicker } from './bold-room-fixtures.ts'
 import { openMenuRoom } from './bold-room-menu-fixtures.ts'
 import { holdLockPerTest } from './locks.ts'
+import { pickChat } from './chat-picker.ts'
 import { pair } from './pair.ts'
 import { goTo, openSearch } from './shell.ts'
 
@@ -109,9 +110,10 @@ for (const size of sizes) {
       await openBoldJob(page, /^Activity feed$/)
       await openBoldJob(page, /^Activity feed\./)
       await expect(page).toHaveURL(/job=job-activity/)
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
-      await expect(page.locator('.bold-chat-phone-id')).toContainText('Activity feed')
-      await expect(page.locator('.bold-chat-phone-id')).toContainText('working')
+      // The head names the chat; the job and its state are on the job bar.
+      await expect(page.locator('[data-phone-chat-title]')).toHaveText('Team room')
+      await expect(page.locator('.bold-job-bar')).toContainText('Activity feed')
+      await expect(page.locator('.bold-job-bar')).toContainText(/working/i)
       await expectAboveTabBar(page, page.locator('.bold-room-composer'))
       // 3.22.0: the Thread panel is gone (the chat is the thread) and "Show deleted messages" moved into the room menu;
       // a topic divider has its own Job menu.
@@ -135,8 +137,9 @@ for (const size of sizes) {
       ).toMatchObject({ jobId: 'job-activity', text: 'Check the activity feed on a phone.' })
       await page.screenshot({ path: testInfo.outputPath(`bold-phone-chat-${size.width}.png`) })
 
-      await page.getByRole('button', { name: 'Back to chats' }).click()
-      await expect(page.getByRole('complementary', { name: 'Chats', exact: true })).toBeVisible()
+      // RT.U1-4: there is no list screen to go back to; the head's picker opens another chat.
+      await pickChat(page, '@ builder')
+      await expect(page).toHaveURL(/with=builder/)
     })
 
     test('browser Back leaves the topic and stays in the chat, not out of /b', async ({ page }) => {
@@ -146,7 +149,7 @@ for (const size of sizes) {
 
       await page.goBack()
       expect(new URL(page.url()).searchParams.get('job')).toBeNull()
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
+      await expect(page.locator('[data-phone-chat-title]')).toHaveText('Team room')
       await expect(page.getByRole('region', { name: 'All topics' })).toHaveCount(0)
     })
 
@@ -171,7 +174,6 @@ for (const size of sizes) {
       await expect(page).toHaveURL(/job=job-default/)
       await expect(page.locator('[data-phone-chat-title]')).toHaveText('Team room')
       await expect(page.getByText('Event cursors are (created_at, id).')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
     })
 
     test('answers the pinned approval in place and reports the POST', async ({ page }) => {
@@ -293,13 +295,11 @@ for (const size of sizes) {
       await tabs(page).getByRole('button', { name: 'Chats' }).click()
       await expect(page).toHaveURL(/\/b(\?open=1)?$/)
       await expectTabBar(page, 'Chats')
-      const chats = page.getByRole('complementary', { name: 'Chats', exact: true })
-      await expect(chats).toBeVisible()
-      // Opening the team chat from the list lands in its conversation: its stream and composer, and a way back.
-      await chats.getByRole('link', { name: /^Team room/ }).click()
+      // The Chats tab lands in the team chat's conversation: its stream and composer, and the picker for the others.
       await expect(page.getByRole('region', { name: 'Team room' })).toBeVisible()
       await expect(page.getByRole('combobox', { name: /^Message Team room/ })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
+      await expect(page.getByRole('combobox', { name: 'Chat', exact: true })).toBeVisible()
+      await expectAtLeast44(page.getByRole('combobox', { name: 'Chat', exact: true }))
     })
 
     test('the Room tab keeps the Needs-you count while Agents is open', async ({ page }) => {
@@ -331,7 +331,6 @@ for (const size of sizes) {
       await picker.getByRole('option', { name: /#activity-feed/ }).click()
 
       await expect(page).toHaveURL(/room=room-old/)
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
       await expect(page.locator('[data-phone-chat-title]')).toHaveText('#activity-feed')
       await expect(
         page.getByText('The feed is live. Ask builder for the cursor work.'),
@@ -340,19 +339,17 @@ for (const size of sizes) {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
       expect(overflow).toBeLessThanOrEqual(0)
-      await expectAtLeast44(page.getByRole('button', { name: 'Back to chats' }))
+      await expectAtLeast44(page.getByRole('combobox', { name: 'Chat', exact: true }))
       await expectAtLeast44(page.getByRole('button', { name: 'Room menu' }))
       await page.screenshot({ path: testInfo.outputPath(`bold-phone-older-${size.width}.png`) })
 
-      await page.getByRole('button', { name: 'Back to chats' }).click()
+      await pickChat(page, '# Team room')
       await expect(page).toHaveURL(/\/b(\?open=1)?$/)
-      await expect(page.getByRole('complementary', { name: 'Chats', exact: true })).toBeVisible()
 
       await page.goto('/b?open=1')
       const second = await openRoomPicker(page)
       await second.getByRole('option', { name: /#telegram-plan #imported/ }).click()
       await expect(page).toHaveURL(/room=room-imported/)
-      await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
       await expect(page.locator('[data-phone-chat-title]')).toHaveText('#telegram-plan #imported')
       await expect(page.getByText('Outline the launch checklist.')).toBeVisible()
       expect(
@@ -389,16 +386,16 @@ for (const size of sizes) {
     await expectAtLeast44(page.locator('button.chat-send'))
     await page.screenshot({ path: testInfo.outputPath(`bold-phone-one-to-one-${size.width}.png`) })
 
-    await page.getByRole('button', { name: 'Back to chats' }).click()
-    // Back returns to the chat list.
+    await pickChat(page, '# Team room')
     await expect(page).toHaveURL(/\/b(\?open=1)?$/)
     await expect(composer).toBeHidden()
-    await expect(page.getByRole('complementary', { name: 'Chats', exact: true })).toBeVisible()
     await expectTabBar(page, 'Chats')
   })
 }
 
-test('Search opens a one-to-one full screen and Back returns to the job list', async ({ page }) => {
+test('Search opens a one-to-one full screen and the picker returns to the team room', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await openBoldRoom(page)
   await openSearch(page)
@@ -413,7 +410,7 @@ test('Search opens a one-to-one full screen and Back returns to the job list', a
   await expect(page.locator('[data-protected].bold-dm-privacy')).toContainText(
     'Only you and reviewer see this',
   )
-  await page.getByRole('button', { name: 'Back to chats' }).click()
+  await pickChat(page, '# Team room')
   await expect(page).toHaveURL(/\/b(\?open=1)?$/)
   await expect(composer).toBeHidden()
 })

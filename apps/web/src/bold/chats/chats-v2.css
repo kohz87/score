@@ -1,29 +1,4 @@
-/* RT.U1-4 chat list, room head and one 820px column (prototype: chat.js chatList(), style.css 99–113, 138–142, 157, 291, 301, 310). */
-[data-ui='bold'] .bold-chat-list-v2 {
-  width: 236px;
-  padding: 14px 10px;
-  border-right: 1px solid var(--line2);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-[data-ui='bold'] .bold-chat-row-v2 {
-  padding: 7px 10px;
-  border-radius: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-[data-ui='bold'] .bold-chat-row-v2:hover {
-  background: var(--panel);
-}
-
-[data-ui='bold'] .bold-chat-row-v2.on {
-  background: var(--field);
-}
-
+/* RT.U1-4 room head and one 820px column (prototype: chat.js, style.css 99–113, 138–142, 157, 291, 301, 310). */
 [data-ui='bold'] .bold-room-head {
   display: flex;
   flex-wrap: wrap;
@@ -33,17 +8,47 @@
   border-bottom: 1px solid var(--line2);
 }
 
-[data-ui='bold'] .bold-room-head h1 {
-  font-size: 20px;
-  margin: 0;
-}
-
 [data-ui='bold'] .bold-room-head-main {
+  flex: 1;
   min-width: 160px;
 }
 
 [data-ui='bold'] .bold-room-kicker {
   font-size: 12px;
+  color: var(--muted);
+}
+
+/* The privacy promise sits in the kicker and is never clipped. */
+[data-ui='bold'] .bold-room-kicker .bold-dm-privacy {
+  margin-left: 0;
+  font-size: 12px;
+  white-space: normal;
+}
+
+[data-ui='bold'] .bold-room-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-room-head h1.roomtitle {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-d);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-room-kind {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--muted);
 }
 
@@ -70,64 +75,178 @@
   color: var(--muted);
 }
 
+[data-ui='bold'] .bold-chat-picker {
+  display: inline-flex;
+  min-width: 0;
+}
+
 [data-ui='bold'] .bold-chat-select {
   font: inherit;
   font-size: 13px;
+  max-width: 220px;
+  min-height: 36px;
   padding: 6px 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--panel);
-  color: inherit;
+  color: var(--ink);
 }
 
-/* One column: the stream and the message box share the same side padding, so their edges line up. */
-[data-ui='bold'] .bold-room-stream-v2,
-[data-ui='bold'] .bold-room-composer-v2 {
-  --side: max(20px, calc((100% - 820px) / 2));
-  padding-left: var(--side);
-  padding-right: var(--side);
+/* The ⋯ menu and the older-chats list both open from the right end of the head. */
+[data-ui='bold'] .bold-room-head-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+[data-ui='bold'] .bold-room-head-menu .bold-room-switch-wrap {
+  position: static;
+}
+
+[data-ui='bold'] .bold-room-head-menu .bold-room-switch {
+  left: auto;
+  right: 0;
+  top: 40px;
+  width: min(420px, calc(100vw - 28px));
+}
+
+[data-ui='bold'] .bold-room-panel-toggle {
+  /* A head that wraps keeps its panel button at the column's right edge. */
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--faint);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-room-panel-toggle[aria-expanded='true'] {
+  background: var(--field);
+}
+
+/* One column. Sizes are read off the chat column itself (cqw), so the stream's scrollbar cannot shift an edge: the
+   cards and the message box keep plain side margins, and the stream's children subtract whatever the bar took. */
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol {
+  container-type: inline-size;
+}
+
+[data-ui='bold']
+  .roomgrid.bold-chats
+  > .roomcol
+  > :not(.bold-room-head, .stream, .bold-viewer-sheet, dialog) {
+  --side: max(20px, calc((100cqw - 820px) / 2));
+  margin-inline: var(--side);
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .bold-room-composer {
+  width: auto;
+  margin-bottom: 12px;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream {
+  --side: max(20px, calc((100cqw - 820px) / 2));
+  padding: 18px 0 18px var(--side);
   scrollbar-gutter: stable;
 }
 
-[data-ui='bold'] .bold-room-message-own {
-  align-self: flex-end;
-  max-width: min(560px, 85%);
-  background: var(--field);
-  border-radius: 14px;
-  padding: 9px 13px;
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream::-webkit-scrollbar {
+  width: 8px;
 }
 
-[data-ui='bold'] .bold-room-box-v2 {
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream::-webkit-scrollbar-thumb {
+  background: var(--field);
+  border-radius: 4px;
+}
+
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream > * {
+  margin-right: calc(2 * var(--side) - 100cqw + 100%);
+}
+
+/* Your own message: a right-aligned block. */
+[data-ui='bold'] .roomgrid.bold-chats .bold-message .chat-message--you .chat-message-body {
+  max-width: min(560px, 85%);
+}
+
+[data-ui='bold'] .roomgrid.bold-chats .bold-message .chat-message--you .chat-text {
+  padding: 9px 13px;
+  border-radius: 14px;
+  background: var(--field);
+  /* With the ground: the bubble it replaces wrote in the highlight's ink, which cannot be read on this one. */
+  color: var(--ink);
+}
+
+[data-ui='bold'] .roomgrid.bold-chats .chat-composer-box--room {
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 10px 12px;
 }
 
-[data-ui='bold'] .bold-room-status-v2 {
-  font-family: var(--mono, 'JetBrains Mono', monospace);
+/* The status line under the box. */
+[data-ui='bold'] .roomgrid.bold-chats .bold-context-bar {
+  justify-content: center;
+  font-family: var(--font-m);
   font-size: 11px;
-  text-align: center;
 }
 
-@media (max-width: 1180px) {
-  [data-ui='bold'] .bold-chat-list-v2 {
-    display: none;
+[data-ui='bold'] .roomgrid.bold-chats .bold-context-spacer {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-room-chip,
+  [data-ui='bold'] .bold-chat-select,
+  [data-ui='bold'] .bold-room-panel-toggle {
+    min-height: 44px;
   }
 }
 
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-room-head {
+    gap: 8px;
     padding: 10px 14px;
+  }
+
+  /* Two rows: the title, then the picker taking what the menu and the panel button leave. */
+  [data-ui='bold'] .bold-room-head-main {
+    flex-basis: 100%;
+  }
+
+  [data-ui='bold'] .bold-chat-picker {
+    flex: 1 1 0;
+  }
+
+  [data-ui='bold'] .bold-chat-select {
+    width: 100%;
+    max-width: none;
   }
 
   [data-ui='bold'] .bold-room-chips {
     display: none;
   }
 
-  [data-ui='bold'] .bold-room-stream-v2 {
-    padding: 14px;
+  [data-ui='bold'] .bold-chat-select,
+  [data-ui='bold'] .bold-room-panel-toggle {
+    min-height: 44px;
   }
 
-  [data-ui='bold'] .bold-room-composer-v2 {
+  [data-ui='bold']
+    .roomgrid.bold-chats
+    > .roomcol
+    > :not(.bold-room-head, .stream, .bold-viewer-sheet, dialog) {
+    --side: 14px;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .stream {
+    --side: 14px;
+    padding: 14px 0 14px var(--side);
+    scrollbar-gutter: auto;
+  }
+
+  [data-ui='bold'] .roomgrid.bold-chats > .roomcol > .bold-room-composer {
     margin: 0 10px 10px;
   }
 }

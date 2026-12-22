@@ -27,6 +27,8 @@ export function RoomHead({
   menu: ReactNode
   panel: RoomHeadPanel | null
 }) {
+  // Read apart: `panel.ref` in the markup makes the hooks lint treat every field of `panel` as a ref.
+  const { ref: toggleRef, ...toggle }: Partial<RoomHeadPanel> = panel ?? {}
   return (
     <header className="bold-room-head">
       <div className="bold-room-head-main">
@@ -49,13 +51,13 @@ export function RoomHead({
       {panel && (
         <button
           type="button"
-          ref={panel.ref}
+          ref={toggleRef}
           className="bold-room-panel-toggle"
-          aria-expanded={panel.expanded}
+          aria-expanded={toggle.expanded}
           aria-controls="bold-side-panel"
-          onClick={panel.onOpen}
+          onClick={toggle.onOpen}
         >
-          {panel.label}
+          {toggle.label}
         </button>
       )}
     </header>

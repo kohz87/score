@@ -99,24 +99,15 @@ test('moving to a topic without a run resets the panel to Info, so Graph does no
   expect(screen.queryByLabelText('Graph of Review and ship')).toBeNull()
 })
 
-test('under 1280px the chat list folds to its rail while Graph is open', async () => {
-  shellState.narrow = true
-  shellState.runSummaries = [runSummary]
-  shellState.runJobs = [fullTopic(runTopic)]
-  open('/b?job=job-run&work=graph', [runTopic])
-  expect(await screen.findByRole('complementary', { name: 'Chats, folded' })).toBeDefined()
-  expect(screen.queryByRole('button', { name: 'Show the chat list' })).toBeNull()
-  const tabs = screen.getByRole('tablist', { name: 'Panel' })
-  fireEvent.click(within(tabs).getByRole('tab', { name: 'Info' }))
-  expect(await screen.findByRole('complementary', { name: 'Chats' })).toBeDefined()
-})
-
-test('from 1280px the chat list stays open beside the Graph tab', async () => {
+// was: 'under 1280px the chat list folds to its rail while Graph is open': the fold is gone (RT.U1-4); the list is
+// 236px and stays above 1180px, whatever the panel shows.
+test('the chat list stays beside the Graph tab', async () => {
   shellState.runSummaries = [runSummary]
   shellState.runJobs = [fullTopic(runTopic)]
   open('/b?job=job-run&work=graph', [runTopic])
   expect(await screen.findByLabelText('Graph of Review and ship')).toBeDefined()
   expect(screen.getByRole('complementary', { name: 'Chats' })).toBeDefined()
+  expect(screen.queryByRole('complementary', { name: 'Chats, folded' })).toBeNull()
 })
 
 test('on a phone ?work=graph opens the side sheet on its Graph tab', async () => {

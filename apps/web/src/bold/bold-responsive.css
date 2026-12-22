@@ -21,18 +21,20 @@
   html:has(.bold-shell) {
     scroll-padding-bottom: 96px;
   }
-}
 
-/* The room's own phone layout stays at 860px until RT.U1 task 4, because BoldRoom.tsx does. */
-@media (max-width: 860px) {
-  [data-ui='bold'] .roomgrid {
-    min-height: auto;
+  [data-ui='bold'] .stream {
+    min-height: 320px;
   }
 
-  /* The room head also carries Start a job on a phone: let the side-panel button take the next line rather than push
-     either control off the edge. */
-  [data-ui='bold'] .roomhead {
-    flex-wrap: wrap;
+  body.fit [data-ui='bold'] .stream {
+    min-height: 120px;
+  }
+}
+
+/* The side panel is a sheet from SHEET (900px) down, because BoldRoom.tsx draws it as one there. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .roomgrid {
+    min-height: auto;
   }
 
   [data-ui='bold'] .bold-sidecol {
@@ -51,14 +53,6 @@
     padding: max(10px, env(safe-area-inset-top, 0px)) 10px
       calc(10px + env(safe-area-inset-bottom, 0px));
     background: var(--bg);
-  }
-
-  [data-ui='bold'] .stream {
-    min-height: 320px;
-  }
-
-  body.fit [data-ui='bold'] .stream {
-    min-height: 120px;
   }
 }
 
@@ -85,9 +79,8 @@
   }
 }
 
-/* 3.7.0: a portrait tablet (601-860) gets the phone shell, but its room column fills the width instead of stopping at
-   the desktop's 600px cap. */
-@media (min-width: 601px) and (max-width: 860px) {
+/* A portrait tablet's room column fills the width instead of stopping at the desktop's 600px cap. */
+@media (min-width: 601px) and (max-width: 900px) {
   [data-ui='bold'] .roomgrid > .roomcol {
     flex: 1 1 100%;
     max-width: none;
@@ -95,7 +88,7 @@
   }
 }
 
-@media (min-width: 861px) {
+@media (min-width: 901px) {
   [data-ui='bold'] .sideclose {
     display: none;
   }

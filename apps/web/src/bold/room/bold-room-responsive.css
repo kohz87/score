@@ -4,11 +4,13 @@
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   [data-ui='bold'] .roomcol {
     max-width: none;
   }
+}
 
+@media (max-width: 600px) {
   /* PLAN 11.10a: board 18's job list, then board 03's full-screen job chat. The shell's tab bar stays under both. */
 
   [data-ui='bold'] .bold-phone-chat-id {

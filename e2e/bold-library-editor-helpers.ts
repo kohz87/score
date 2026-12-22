@@ -24,8 +24,6 @@ export async function openLibrary(
   size: { name: string; width: number; height: number } = sizes[0],
 ) {
   await page.setViewportSize({ width: size.width, height: size.height })
-  // The Library needs the width: a folded chat list (3.21.0) gives it back.
-  await page.addInitScript(() => localStorage.setItem('score.chats.folded', '1'))
   // 3.22.0: the Library side-panel mode is gone; the same editor is the Knowledge page.
   await page.goto('/b/knowledge')
   await expect(page.locator('[data-ui="bold"]')).toBeVisible()

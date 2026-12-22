@@ -31,8 +31,8 @@ test('one chip per member, named and labelled with its state, in member order', 
     'needs you',
     'free',
   ])
-  expect(chips[0].textContent).toContain('Builder')
-  expect(chips[1].textContent).toContain('Lead')
+  expect(chips[0]!.textContent).toContain('Builder')
+  expect(chips[1]!.textContent).toContain('Lead')
 })
 
 test('links go to the agent page, with the id encoded', () => {
@@ -53,8 +53,8 @@ test('a working agent gets its name colour as the chip border, others get none',
     ['a', 'b'],
   )
   const [working, idle] = screen.getAllByRole('link')
-  expect(working.style.borderColor).toBe('var(--agent-jade-name)')
-  expect(idle.style.borderColor).toBe('')
+  expect(working!.style.borderColor).toBe('var(--agent-jade-name)')
+  expect(idle!.style.borderColor).toBe('')
 })
 
 test('no members render an empty group', () => {

@@ -346,7 +346,7 @@ export async function openBoldJob(page: Page, title: RegExp) {
     .first()
     .click()
   // 3.22.0: no job tabs on a desktop; the pick makes the topic current (the conversation scrolls to its divider).
-  if (phone) await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
+  if (phone) await expect(page.locator('[data-phone-chat-title]')).toBeVisible()
 }
 
 /**

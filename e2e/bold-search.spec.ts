@@ -283,7 +283,8 @@ for (const size of sizes) {
       const input = page.getByRole('combobox', { name: 'Search or run a command' })
       await expect(input).toBeFocused()
       await input.fill(prefix)
-      const options = page.getByRole('option')
+      // Only the search's own rows: the chat head's picker (RT.U1-4) has options too.
+      const options = page.getByRole('dialog', { name: 'Search and commands' }).getByRole('option')
       await expect(options).toHaveCount(2)
       await expect(options.first()).toHaveAttribute('aria-selected', 'true')
       await page.screenshot({ path: testInfo.outputPath(`bold-search-${size.name}.png`) })

@@ -46,7 +46,7 @@ test('two groups, Rooms and Direct, and the empty group is left out', () => {
   render(
     <ChatSelect lists={{ groups: [], directs: lists.directs }} selected={null} onPick={() => {}} />,
   )
-  const direct = screen.getAllByRole('combobox', { name: 'Chat' })[1]
+  const direct = screen.getAllByRole('combobox', { name: 'Chat' })[1]!
   expect(direct.querySelectorAll('optgroup')).toHaveLength(1)
 })
 

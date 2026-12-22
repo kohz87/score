@@ -95,7 +95,7 @@ for (const id of boldThemeIds) {
         })
         // Desktop lists the jobs as tabs; 3.21.0: a phone opens the chat's conversation, with its bar and composer.
         if (variant === 'phone') {
-          await expect(page.locator('.bold-chat-phone-bar')).toBeVisible()
+          await expect(page.locator('.bold-room-head')).toBeVisible()
           await expect(page.getByRole('combobox', { name: 'Message Team room' })).toBeVisible()
         } else
           await expect(

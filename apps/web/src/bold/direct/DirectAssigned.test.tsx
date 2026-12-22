@@ -116,6 +116,6 @@ test('following a link leaves the sheet', async () => {
 
 test('on a phone "All in Tasks" is a 44px target', () => {
   const css = readFileSync(join(__dirname, './bold-direct.css'), 'utf8')
-  const phone = css.slice(css.indexOf('@media (max-width: 860px)'))
+  const phone = css.slice(css.indexOf('@media (max-width: 600px)'))
   expect(phone).toMatch(/\.bold-dm-assigned-all \{[^}]*min-height: 44px/)
 })

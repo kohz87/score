@@ -2,12 +2,16 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { expect, test, vi } from 'vitest'
 import { agents, open, shellState } from './BoldShell-helpers.tsx'
-import { PHONE } from './bold-shell-model.ts'
+import { PHONE, SHEET } from './bold-shell-model.ts'
+
+const shellBanners = () =>
+  screen.queryAllByRole('banner').filter((item) => !item.classList.contains('bold-room-head'))
 
 test('/b draws the frame, and the rail has no agent row', async () => {
   open('/b')
   // RT.U1-1: the top bar is gone; the rail is the only navigation.
-  expect(screen.queryByRole('banner')).toBeNull()
+  // The only banner left is the chat's own head; the shell draws no top bar.
+  expect(shellBanners()).toEqual([])
   expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1)
   expect(screen.getByRole('main')).toBeDefined()
   expect(screen.getByRole('complementary', { name: 'Side panel' })).toBeDefined()
@@ -162,7 +166,8 @@ test('a phone has one bar, at the bottom, and reaches the terminal through More'
   const router = open('/b')
   const nav = screen.getByRole('navigation', { name: 'Main' })
   expect(nav.className).toBe('bold-tabbar')
-  expect(screen.queryByRole('banner')).toBeNull()
+  // The only banner left is the chat's own head; the shell draws no top bar.
+  expect(shellBanners()).toEqual([])
   expect(document.querySelector('.bold-rail')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Terminal' })).toBeNull()
   fireEvent.click(within(nav).getByRole('button', { name: 'More' }))
@@ -172,12 +177,19 @@ test('a phone has one bar, at the bottom, and reaches the terminal through More'
   await waitFor(() => expect(router.state.location.pathname).toBe('/b/terminal'))
 })
 
-// The script's PHONE width and the stylesheets' are two copies of one number (docs/invariants/v2-runtime.md).
+// The script's widths and the stylesheets' are two copies of the same numbers (docs/invariants/v2-runtime.md).
 test('the stylesheets switch to the tab bar at the same width as the shell', () => {
   const width = /max-width: (\d+)px/.exec(PHONE)![1]!
+  const sheet = /max-width: (\d+)px/.exec(SHEET)![1]!
   const read = (file: string) => readFileSync(`${__dirname}/${file}`, 'utf8')
+  // `min-width: N + 1` is the same switch, seen from the other side.
   const widths = (css: string) =>
-    new Set([...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((match) => match[1]))
+    new Set([
+      ...[...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((match) => match[1]!),
+      ...[...css.matchAll(/@media \(min-width: (\d+)px\)/g)].map((match) =>
+        String(Number(match[1]) - 1),
+      ),
+    ])
   for (const file of [
     'shell/shell-rail.css',
     'bold-topbar.css',
@@ -187,11 +199,15 @@ test('the stylesheets switch to the tab bar at the same width as the shell', () 
     'bold-fit.css',
   ])
     expect(widths(read(file)), file).toEqual(new Set([width]))
-  // Two files also hold the room's own 860px layout (BoldRoom.tsx): those blocks must not know the tab bar.
-  for (const file of ['bold-responsive.css', 'bold-first-run.css']) {
+  // Two files also hold wider layouts (the panel sheet; the first-run screen at 860px): those blocks must not know
+  // the tab bar.
+  for (const [file, other] of [
+    ['bold-responsive.css', sheet],
+    ['bold-first-run.css', '860'],
+  ] as const) {
     const css = read(file)
-    expect(widths(css), file).toEqual(new Set([width, '860']))
-    const room = css.slice(css.indexOf('@media (max-width: 860px)'))
-    expect(room.slice(0, room.indexOf('\n}\n')), file).not.toMatch(/tabbar|76px|96px/)
+    expect(widths(css), file).toEqual(new Set([width, other]))
+    const block = css.slice(css.indexOf(`@media (max-width: ${other}px)`))
+    expect(block.slice(0, block.indexOf('\n}\n')), file).not.toMatch(/tabbar|76px|96px/)
   }
 })

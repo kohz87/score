@@ -95,7 +95,7 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-run-card {
     max-width: none;
     margin-left: 0;

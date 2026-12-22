@@ -48,11 +48,10 @@ export const topicRow = (page: Page, title: string) =>
 export async function expectOlderRoomLabel(page: Page) {
   if ((page.viewportSize()?.width ?? 0) > 600) {
     // 3.22.0: the composer's "Older room · @name" chip is gone; the header badge and the context bar say it.
-    await expect(page.locator('.roomtitle .bold-room-kind')).toHaveText('Older room')
+    await expect(page.locator('.bold-room-head .bold-room-kind')).toHaveText('Older room')
     await expect(page.getByPlaceholder('Message this room')).toBeVisible()
   } else {
     await expect(page.locator('[data-phone-chat-title]')).toHaveText('#activity-feed')
-    await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
     await expect(page.getByPlaceholder('Message this room')).toBeAttached()
   }
 }

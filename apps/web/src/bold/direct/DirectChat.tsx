@@ -8,7 +8,7 @@ import '../room/bold-thread.css'
 import '../room/bold-room.css'
 import './bold-direct.css'
 import { agentDisplayName } from '../bold-agents.ts'
-import { DirectChatBar } from './DirectChatBar.tsx'
+import { DirectBar } from './DirectHeader.tsx'
 import type { DirectChatProps } from './direct-chat-props.ts'
 import { directChatsQuery } from './direct-queries.ts'
 import { LoadedDirect } from './LoadedDirect.tsx'
@@ -23,7 +23,7 @@ export function DirectChat(props: DirectChatProps) {
   const definition = useMemo(() => directChatsQuery(agent.id), [agent.id])
   const direct = useStreamQuery(definition)
   const room = direct.data?.room ?? null
-  const bar = <DirectChatBar {...props} />
+  const bar = <DirectBar agent={agent} head={props.head} />
   if (direct.status === 'pending' && !direct.data)
     return (
       <>

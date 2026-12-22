@@ -109,9 +109,7 @@
 }
 
 /* The busy dialog: a modal <dialog> (the browser puts it above everything), light because it asks the person to decide. */
-/* The room column makes every child full width with 24px gutters; the longer selector keeps this dialog its own size. */
-[data-ui='bold'] dialog.bold-busy-dialog,
-[data-ui='bold'] .roomgrid.bold-chats > .roomcol > dialog.bold-busy-dialog {
+[data-ui='bold'] dialog.bold-busy-dialog {
   width: min(520px, calc(100vw - 32px));
   max-width: min(520px, calc(100vw - 32px));
   box-sizing: border-box;
@@ -209,7 +207,7 @@
   color: var(--hi-sub);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-job-bar {
     padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
     border-radius: calc(18px * var(--bold-r, 1));
