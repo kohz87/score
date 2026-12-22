@@ -1,7 +1,7 @@
-import { CodingRuntimeSchema, type AgentDetail } from '@score/contract'
+import { CodingRuntimeSchema, type AgentDetail, type Engine } from '@score/contract'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { enginePort, type EnginePort } from '../../src/engines/registry.ts'
+import { enginePort, type EnginePort, type ScoreEngine } from '../../src/engines/registry.ts'
 import { migrate, type ScoreDb } from '../../src/db/index.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
 import type { CodingRuntime } from '../../src/runtimes/coding/service.ts'
@@ -40,6 +40,22 @@ export function storeAgent(db: ScoreDb, id: string, runtime: string, removed = f
     createdAt: NOW,
   })
   if (removed) removeCodingAgent(db.sqlite, id, NOW)
+}
+
+/** A profile row (RT.R2) with a provider of its own. */
+export function storeProfile(db: ScoreDb, id: string, engine: Engine, removed = false): void {
+  db.sqlite
+    .prepare(
+      `INSERT OR IGNORE INTO model_providers (id, kind, label, base_url, origin, pricing, created_at, updated_at)
+       VALUES ('example', 'openai-compatible', 'Example', 'https://models.example', 'https://models.example', 'none', ?, ?)`,
+    )
+    .run(NOW, NOW)
+  db.sqlite
+    .prepare(
+      `INSERT INTO agent_profiles (id, name, engine, provider_id, model, created_at, updated_at, removed_at)
+       VALUES (?, ?, ?, 'example', 'example-large', ?, ?, ?)`,
+    )
+    .run(id, id, engine, NOW, NOW, removed ? NOW : null)
 }
 
 export function storeRun(db: ScoreDb, id: string, agentId: string, runtime: string): void {
@@ -86,5 +102,25 @@ export function recordingCoding(details: AgentDetail[] = []): {
   return { coding: coding as unknown as CodingRuntime, calls }
 }
 
-export const registryOver = (db: ScoreDb, port: HermesPort, coding?: CodingRuntime): EnginePort =>
-  enginePort({ port, db, coding })
+/** Score's own engine, as a stand-in that writes its calls down. */
+export function recordingScore(
+  agents: AgentDetail[] = [],
+  own: Partial<ScoreEngine> = {},
+): { score: ScoreEngine; calls: Call[] } {
+  const { port, calls } = recordingPort({ agents, stopRun: 'stopped', deliverDecision: 'applied' })
+  const fixed: Partial<ScoreEngine> = { engine: 'score', ...own }
+  const score = new Proxy(port as object, {
+    get: (target, name) =>
+      name in fixed
+        ? (Reflect.get(fixed, name) as unknown)
+        : (Reflect.get(target, name) as unknown),
+  })
+  return { score: score as unknown as ScoreEngine, calls }
+}
+
+export const registryOver = (
+  db: ScoreDb,
+  port: HermesPort,
+  coding?: CodingRuntime,
+  score?: ScoreEngine,
+): EnginePort => enginePort({ port, db, coding, score })

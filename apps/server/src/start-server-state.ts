@@ -13,7 +13,7 @@ import { deriveTaskEvents } from './domain/tasks.ts'
 import { kanbanAttemptsEnabled, seedFakeAttempts } from './hermes/index.ts'
 import { createIngest, type Ingest } from './hub/ingest.ts'
 import { resolveInstallation, type InstallationResult } from './installation.ts'
-import { assertV2Home, writeV2Marker } from './installation-v2-home.ts'
+import { assertHomeResolved, assertV2Home, writeV2Marker } from './installation-v2-home.ts'
 import {
   canonicalPath,
   homeProvenance,
@@ -88,6 +88,7 @@ export function initializeScoreState(
         installationBlock = `The execution journal could not be moved into this installation's folder: ${migrated.reason}`
     }
   }
+  assertHomeResolved(homeKind, installation)
   const database = openDatabase(join(config.home, 'score.db'))
   onDatabase(database)
   const marked = installation.ok ? installation.id : null

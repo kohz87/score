@@ -2,14 +2,17 @@ import { CodingRuntimeSchema, type AgentDetail } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { engineOf, isCodingId, runtimeOfAgent } from '../../src/engines/engine-of.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import '../db-helpers.ts'
 import '../helpers/fast-check-seed.ts'
 import {
   migrated,
   recordingCoding,
   recordingPort,
+  recordingScore,
   registryOver,
   storeAgent,
+  storeProfile,
   storeRun,
 } from './engines-helpers.ts'
 
@@ -139,4 +142,62 @@ test('a run stored for an engine this server doesn’t have is refused, and reac
   expect(await engine.deliverDecision({} as never)).toBe('failed')
   expect(hermes.calls).toEqual([])
   expect(coding.calls).toEqual([])
+})
+
+test('with Score’s own engine there, it gets its runs, and a run of an unknown engine still reaches nobody', async () => {
+  const run = fc.constantFrom('hermes', ...RUNTIMES, 'score', 'later-engine')
+  await fc.assert(
+    fc.asyncProperty(team, fc.array(run, { minLength: 1, maxLength: 5 }), async (rows, stored) => {
+      const { db, hermes, coding } = world(rows)
+      const own = recordingScore()
+      const { engines } = registryOver(db, hermes.port, coding.coding, own.score)
+      const parts = [hermes, coding, own]
+      for (const [at, runtime] of stored.entries()) {
+        for (const { calls } of parts) calls.length = 0
+        storeRun(db, `run-${at}`, 'lead', runtime)
+        const stop = engines
+          .engineOfRun(`run-${at}`, 'lead')
+          .stopRun({ agentId: 'lead', runId: `run-${at}` })
+        if (runtime === 'later-engine') await expect(stop).rejects.toMatchObject({ status: 422 })
+        else await stop
+        const asked =
+          runtime === 'later-engine'
+            ? null
+            : runtime === 'hermes'
+              ? hermes
+              : runtime === 'score'
+                ? own
+                : coding
+        for (const part of parts) expect(part.calls).toHaveLength(part === asked ? 1 : 0)
+      }
+    }),
+    { numRuns: 25 },
+  )
+})
+
+test('only Score’s own engine can be out of places, and its folder is its own answer', async () => {
+  const { db, hermes, coding } = world([])
+  storeProfile(db, 'builder', 'score')
+  storeAgent(db, 'coder', 'codex')
+  const without = registryOver(db, hermes.port, coding.coding).engines
+  expect(IDS.every((id) => without.hasPlace(id))).toBe(true)
+  hermes.calls.length = 0
+  expect(await without.workspaceOf('builder')).toEqual({ cwd: null, backend: null })
+  const { score } = recordingScore([], { hasPlace: () => false, workspaceOf: (id) => `/w/${id}` })
+  const full = registryOver(db, hermes.port, coding.coding, score).engines
+  expect(IDS.filter((id) => !full.hasPlace(id))).toEqual(['builder'])
+  expect(await full.workspaceOf('builder')).toEqual({ cwd: '/w/builder', backend: null })
+  expect(hermes.calls).toEqual([])
+})
+
+test('a port built without Score’s engine gets it when it is wrapped again, and nothing is wrapped twice', () => {
+  const { db, hermes, coding } = world([])
+  const { score } = recordingScore()
+  const first = registryOver(db, hermes.port, coding.coding)
+  const second = enginePort({ port: first, score })
+  expect(second).not.toBe(first)
+  storeProfile(db, 'builder', 'score')
+  expect(second.engines.engineFor('builder')).toBe(score)
+  expect(enginePort({ port: second })).toBe(second)
+  expect(enginePort({ port: second, score })).toBe(second)
 })

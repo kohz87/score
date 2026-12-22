@@ -5,10 +5,11 @@ import { isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { readHomeInstallation } from './installation-home.ts'
 import { writeDurable } from './installation-io.ts'
+import type { InstallationResult } from './installation-types.ts'
 
 export const V2_HOME_FILE = 'v2-home'
-/** The first migration Score 3 doesn't have. */
-const FIRST_V2_MIGRATION = 114
+/** The first migration Score 3 doesn't have. By name: a 0114 of Score 3's own would be another file. */
+const FIRST_V2_MIGRATION = '0114_model_prices.sql'
 export const FOREIGN_HOME_SENTENCE =
   'This folder belongs to Score 3. Version 2 needs a folder of its own: set SCORE_HOME to a new one.'
 
@@ -63,9 +64,11 @@ function migrationsIn(home: string): Pick<HomeFacts, 'appliedMigrations' | 'has0
       .get()
     if (table === undefined) return { appliedMigrations: 0, has0114: false }
     const row = sqlite
-      .prepare('SELECT count(*) AS applied, max(version) AS latest FROM schema_migrations')
-      .get() as { applied: number; latest: number | null }
-    return { appliedMigrations: row.applied, has0114: (row.latest ?? 0) >= FIRST_V2_MIGRATION }
+      .prepare(
+        'SELECT count(*) AS applied, count(iif(name = ?, 1, NULL)) AS v2 FROM schema_migrations',
+      )
+      .get(FIRST_V2_MIGRATION) as { applied: number; v2: number }
+    return { appliedMigrations: row.applied, has0114: row.v2 > 0 }
   } finally {
     sqlite.close()
   }
@@ -83,11 +86,20 @@ export function readHomeKind(home: string, env: NodeJS.ProcessEnv): HomeKind {
   })
 }
 
-/** Throws for a home of Score 3. Runs under the home's lock and before the first write to it. */
+/** Throws for a home of Score 3. Runs under the home's lock file and before anything else is written in the home. */
 export function assertV2Home(home: string, env: NodeJS.ProcessEnv): HomeKind {
   const kind = readHomeKind(home, env)
   if (kind === 'foreign') throw new Error(FOREIGN_HOME_SENTENCE)
   return kind
+}
+
+/**
+ * An older database is upgraded only for the installation it was marked or accepted for. While nobody can say which one
+ * this home is (a moved or copied folder), only a home without one, or one already upgraded, may start.
+ */
+export function assertHomeResolved(kind: HomeKind, installation: InstallationResult): void {
+  if (!installation.ok && kind !== 'new' && kind !== 'migrated')
+    throw new Error(installation.message)
 }
 
 /** Says that the home is this version's. Needed only until 0114 is applied: an interrupted first start leaves fewer. */

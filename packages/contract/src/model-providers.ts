@@ -65,8 +65,9 @@ export const PatchModelProviderRequestSchema = z
     /** Needed for a new address only: it decides where the key goes. */
     password: Password.optional(),
   })
-  .refine(({ password: _password, ...changes }) =>
-    Object.values(changes).some((value) => value !== undefined),
+  // The password alone changes nothing.
+  .refine((body) =>
+    Object.entries(body).some(([field, value]) => field !== 'password' && value !== undefined),
   )
 export type PatchModelProviderRequest = z.infer<typeof PatchModelProviderRequestSchema>
 

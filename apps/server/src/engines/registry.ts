@@ -10,6 +10,7 @@ import { codingEngine } from './coding-engine.ts'
 import {
   engineOf,
   engineOfRuntime,
+  hasLeftCoding,
   isCodingRuntime,
   isRemovedProfile,
   runtimeOfAgent,
@@ -143,8 +144,15 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
   const keeper = (runtime: string): AgentEngine => {
     if (runtime === 'hermes') return ofHermes
     if (isCodingRuntime(runtime)) return ofCoding ?? absentEngine(runtime, 'codex')
-    return score ?? absentEngine(runtime, 'score')
+    // Any other name is an engine this version doesn't know: its run isn't Score's to touch.
+    return runtime === 'score' && score ? score : absentEngine(runtime, 'score')
   }
+
+  /** The coding agents that still are one: a profile may give an id to another engine while its coding row stays. */
+  const codingAgents = async (): Promise<AgentDetail[]> =>
+    ((await ofCoding?.agents()) ?? []).filter(
+      ({ id }) => db === undefined || !hasLeftCoding(db.sqlite, id),
+    )
 
   return {
     engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId)),
@@ -184,7 +192,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
       }))
       return [
         ...own,
-        ...((await coding?.details()) ?? []).map(summaryOf),
+        ...(await codingAgents()).map(summaryOf),
         ...((await score?.agents()) ?? []).map(summaryOf),
       ]
     },
@@ -195,7 +203,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
       }))
       return [
         ...own,
-        ...((await ofCoding?.agents()) ?? []).map((agent) => ({
+        ...(await codingAgents()).map((agent) => ({
           ...agent,
           engine: engineOfRuntime(agent.runtime),
         })),

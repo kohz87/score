@@ -15,16 +15,21 @@ export function homeKind(facts: {
   has0114: boolean
   marker: string | null                // content of v2-home, trimmed
   installationId: string | null
-  acceptHome: string | null            // SCORE_V2_ACCEPT_HOME
+  acceptedHome: string | null          // real path of SCORE_V2_ACCEPT_HOME; null when unset, relative or gone
   home: string                         // real path
 }): HomeKind                           // pure
-export function assertV2Home(sqlite, home, installationId, env): void // throws before anything is written
+export function readHomeKind(home, env): HomeKind // reads score.db read-only, writes nothing
+export function assertV2Home(home, env): HomeKind // throws for a foreign home
+export function assertHomeResolved(kind, installation): void
+export function writeV2Marker(home, installationId): void
 ```
-`migrated` when 0114 is applied; else `new` with no applied migration; else `own` when the marker equals the installation id (and there is
-one); else `accepted` when `acceptHome` is absolute and its real path equals `home`; else `foreign`. `foreign` throws: "This folder belongs to
-Score 3. Version 2 needs a folder of its own: set SCORE_HOME to a new one." A `copiedFrom` entry alone is still `foreign`. `new`, `own` and
-`accepted` write the marker (`writeDurable`, id as content) **after** `migrate` succeeded. With an unresolved installation only `new` and
-`migrated` pass and no marker is written. Fake mode follows the same rules.
+`migrated` when 0114 is applied (by its file name); else `new` with no applied migration; else `own` when the marker equals the installation id
+(and there is one); else `accepted` when `acceptedHome` equals `home`; else `foreign`. `foreign` throws: "This folder belongs to Score 3. Version 2
+needs a folder of its own: set SCORE_HOME to a new one." A `copiedFrom` entry alone is still `foreign`. Fake mode follows the same rules.
+**Order:** the home is judged under its lock file and before any other write to it. A `new` home is marked (`writeDurable`, id as content) before its
+first migration, so that a start that was cut off can go on; an `accepted` one after the last, because until 0114 it is still a home of Score 3.
+When the installation is unresolved nothing is marked, and only `new` and `migrated` start: `assertHomeResolved` throws the installation's own
+message for the others, after the installation is resolved and before the database is opened for writing.
 
 **2. Migrations**, SQL copied from design 12.1 without changes: `0114_model_prices.sql`, `0115_model_providers.sql`, `0116_agent_profiles.sql`,
 `0117_score_transcripts.sql`. That SQL was never run. If a statement fails or allows what 13 #19 forbids, fix the design text and the file together.
@@ -49,18 +54,19 @@ ProviderModelsResponse = { items: ProviderModel[] (max 2000) }
 
 ## Part B: edits
 
-1. `start-server-state.ts`: `assertV2Home` between `openDatabase` and `migrate`, the marker after it. `installation-confirm.ts`: `confirmCopy` writes the
-   marker with the new id, before the registry entry. SQLite makes `-wal` and `-shm` when it opens: the file `score.db` itself must stay
+1. `start-server-state.ts`: `assertV2Home` right after the home's lock, `assertHomeResolved` before `openDatabase`, the marker as above.
+   `confirmCopy` writes no marker: a copy of a v2 home has 0114, and confirming whose copy a 3.x home is must not allow its upgrade. SQLite makes `-wal` and `-shm` when it opens: the file `score.db` itself must stay
    byte for byte the same for a refused home (13 #28).
 2. Contract edits: `CostSourceSchema` gains `score`; the lists of cost sources allow 4 instead of 3 (`orchestration.ts`, `orchestration-limits.ts`
    twice, `workflows.ts`). `ReportsSchema`: `totals.spendUnknownRuns` and `byAgent[].spendUnknownRuns`, `int >= 0`, optional. `AgentDetailSchema.personality.source`
-   becomes `'SOUL.md' | 'profile'`. Export the new files from `index.ts`; raise `CONTRACT_VERSION` as earlier changes did.
+   becomes `'SOUL.md' | 'profile'`. Export the new files from `index.ts`. `CONTRACT_VERSION` stays 1: no earlier change raised it.
 3. `domain/engine/run-records.ts`: `cost_kind` uses `CostKindSchema` (it refuses a stored `reported` today).
    `ENGINE_CAPABILITIES` gains `ownProviders`, true for `score` only: its models come from `/api/model-providers`. Tasks 9 and 13 ask it instead of a name.
    New `domain/model-provider-ref.ts`: `providerRef(sqlite, id): { id; kind; label; origin; pricing } | null` (not removed). Tasks 6, 8 and 9 read providers
    through it; a removed one's price needs `{ removed: true }`. Everything else on that table is task 10's.
 4. `engines/engine-of.ts`:
-   - `runtimeOfAgent`: an `agent_profiles` row with `removed_at IS NULL` decides alone and gives its `engine`; otherwise today's rules.
+   - `runtimeOfAgent`: an `agent_profiles` row with `removed_at IS NULL` decides alone and gives its `engine`; otherwise today's rules, and after them a removed
+     profile keeps its engine unless a Hermes agent holds the id since, like `coding_agents`: nothing of it reaches a Hermes profile of the same name.
    - `engineOfRuntime('score')` is `'score'`.
    - `capabilitiesOf(sqlite, agentId): EngineCapabilities | null` (null: an engine that is not run any more).
    - `isCodingIdTaken` becomes `isIdTaken`: true for a row in either table, removed or not. Callers: `profiles-begin.ts`, `profiles-preview.ts`
@@ -82,11 +88,12 @@ hasPlace(agentId: string): boolean   // true for every engine but score; score w
 
 ## Tests
 - `homeKind`: exhaustive over applied (0, 113, 114), marker (none, own, other), installation id, `acceptHome` (none, this home, a link to it, another, relative).
-  A start on a foreign home: same hash of `score.db`, no marker, the sentence above. `confirmCopy`, then a start: passes.
+  A start on a foreign home: same hash of `score.db`, no marker, the sentence above. `confirmCopy` on a copy of a v2 home, then a start:
+  passes; on a copy of a 3.x home: still foreign. A first start cut off before any migration goes on. Unresolved: only `new` and `migrated` start.
 - Migrations on a database with 0001-0113 and rows in rooms, jobs, runs, coding agents: every old row unchanged, `foreign_key_check` empty.
   Then the CHECKs of 0117: every pair of outcome and cost kind, with and without tokens and a price version, against the table in design 6.1.
 - `engineOf`: property over random rows in `coding_agents`, `agent_profiles`, `agent_lifecycle` and `agents_proj`: one engine, a live profile wins,
-  a removed profile decides nothing. Extend `engine-registry.property.test.ts` and `stored-engines.property.test.ts`; weaken nothing.
+  a removed one keeps its engine unless a Hermes agent holds the id. Extend `engine-registry.property.test.ts` and `stored-engines.property.test.ts`; weaken nothing.
 - Contract cases for each new schema: an id ending in `-origin`, a key of 15 and 513 characters, unknown fields, `password` in no response schema.
 - `readRun` accepts each value of `CostKindSchema`.
 
