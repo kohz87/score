@@ -16,7 +16,7 @@ body.fit [data-ui='bold'] .bold-first-run {
   scroll-padding-bottom: 96px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   body.fit [data-ui='bold'] .bold-first-run {
     padding-bottom: calc(96px * var(--bold-d, 1));
   }

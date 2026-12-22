@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
+import { openSearch as openShellSearch, shellNav } from './shell.ts'
 
 const web = { 'x-score-client': 'web' }
 const sizes = [
@@ -17,7 +18,7 @@ async function openBold(page: Page) {
 }
 
 async function openSearch(page: Page) {
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await openShellSearch(page)
   const dialog = page.getByRole('dialog', { name: 'Search and commands' })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('combobox', { name: 'Search or run a command' })).toBeFocused()
@@ -272,7 +273,11 @@ for (const size of sizes) {
       const alpha = (await makeChat(page, `${prefix} alpha`, 'first note')).chat
       const beta = (await makeChat(page, `${prefix} beta`, 'second note')).chat
 
-      const trigger = page.getByRole('button', { name: 'Search', exact: true })
+      // The rail has Search; on a phone it is inside More, so More is where focus comes back to.
+      const trigger = shellNav(page).getByRole('button', {
+        name: size.viewport.width <= 600 ? 'More' : 'Search',
+        exact: true,
+      })
       await trigger.focus()
       await page.keyboard.press('Control+K')
       const input = page.getByRole('combobox', { name: 'Search or run a command' })

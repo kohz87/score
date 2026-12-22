@@ -2,10 +2,13 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { expect, test, vi } from 'vitest'
 import { agents, open, shellState } from './BoldShell-helpers.tsx'
+import { PHONE } from './bold-shell-model.ts'
 
-test('/b draws the frame, and the top bar has no agent row', async () => {
+test('/b draws the frame, and the rail has no agent row', async () => {
   open('/b')
-  expect(screen.getByRole('banner')).toBeDefined()
+  // RT.U1-1: the top bar is gone; the rail is the only navigation.
+  expect(screen.queryByRole('banner')).toBeNull()
+  expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1)
   expect(screen.getByRole('main')).toBeDefined()
   expect(screen.getByRole('complementary', { name: 'Side panel' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Score, go to the team room' })).toBeDefined()
@@ -14,7 +17,7 @@ test('/b draws the frame, and the top bar has no agent row', async () => {
   expect(screen.getByRole('heading', { name: 'Team room' })).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Team room' })).toBeNull()
 
-  // Decision 184: the top bar has no agent row; who needs you is the count on Chats and the chat rows.
+  // Decision 184: the shell has no agent row; who needs you is the count on Chats and the chat rows.
   expect(screen.queryByRole('group', { name: /Your team/ })).toBeNull()
   expect(screen.queryByText('Rings show progress')).toBeNull()
   expect(document.querySelector('.dock, .ring')).toBeNull()
@@ -26,23 +29,28 @@ test('/b draws the frame, and the top bar has no agent row', async () => {
   ).toEqual(expect.arrayContaining(['Chats', 'Agents']))
 })
 
-test('a phone keeps the wordmark and avatar, shows the tab bar and opens the side panel as a sheet', async () => {
+test('a phone shows the tab bar with More and opens the side panel as a sheet', async () => {
   shellState.phone = true
   open('/b?open=1')
   const nav = screen.getByRole('navigation', { name: 'Main' })
-  for (const label of ['Chats', 'Agents', 'Knowledge', 'Search', 'Settings'])
-    expect(within(nav).getByRole('button', { name: label })).toBeDefined()
+  for (const label of ['Chats', 'Tasks', 'Screens', 'More', 'Settings'])
+    expect(within(nav).getByRole('button', { name: new RegExp(`^${label}`) })).toBeDefined()
+  expect(within(nav).getAllByRole('button')).toHaveLength(5)
+  // Agents, Knowledge and Search are one press away, in More.
+  fireEvent.click(within(nav).getByRole('button', { name: 'More' }))
+  const more = screen.getByRole('dialog', { name: 'Go to' })
+  for (const label of ['Chats', 'Tasks', 'Knowledge', 'Screens', 'Agents', 'Settings', 'Search'])
+    expect(within(more).getByRole('button', { name: label })).toBeDefined()
+  fireEvent.click(within(more).getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog', { name: 'Go to' })).toBeNull()
   expect(screen.queryByRole('complementary', { name: 'Side panel' })).toBeNull()
   expect(screen.queryByRole('group', { name: /Your team/ })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Score, go to the team room' })).toBeDefined()
-  expect(screen.getByText('Y')).toBeDefined()
   const openPanel = screen.getByRole('button', { name: 'Chat info' })
   expect(openPanel.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(openPanel)
   const panel = screen.getByRole('complementary', { name: 'Side panel' })
   expect(panel.getAttribute('aria-modal')).toBe('true')
   expect(openPanel.getAttribute('aria-expanded')).toBe('true')
-  expect(screen.getByRole('banner').hasAttribute('inert')).toBe(true)
   expect(nav.hasAttribute('inert')).toBe(true)
   expect(document.querySelector('.roomcol')?.hasAttribute('inert')).toBe(true)
   const close = screen.getByRole('button', { name: 'Close side panel' })
@@ -51,7 +59,6 @@ test('a phone keeps the wordmark and avatar, shows the tab bar and opens the sid
   expect(screen.queryByRole('complementary', { name: 'Side panel' })).toBeNull()
   expect(document.getElementById('bold-side-panel')).not.toBeNull()
   expect(document.querySelector('.bold-sidecol')?.hasAttribute('hidden')).toBe(true)
-  expect(screen.getByRole('banner').hasAttribute('inert')).toBe(false)
   expect(nav.hasAttribute('inert')).toBe(false)
   expect(document.querySelector('.roomcol')?.hasAttribute('inert')).toBe(false)
   const openPanelAgain = screen.getByRole('button', { name: 'Chat info' })
@@ -147,33 +154,36 @@ test('a removed agent, and one still setting up, are not in the Direct list', as
   expect(direct.queryByRole('link', { name: /fresh/ })).toBeNull()
 })
 
-// New (3.22.0 item 11): the phone top bar fits one row with the terminal button on.
-test('the phone top bar keeps wordmark, section pills, terminal button and avatar in one row', async () => {
+// RT.U1-1: the phone's top bar is gone. The bar at the bottom holds the phone destinations and nothing else; the
+// terminal moved into More, and one width rule decides when the bar replaces the rail.
+test('a phone has one bar, at the bottom, and reaches the terminal through More', async () => {
   shellState.phone = true
   shellState.terminalFixture = { terminal: true, terminalUnavailable: null }
-  open('/b')
-  const terminal = await screen.findByRole('button', { name: 'Terminal' })
-  const bar = screen.getByRole('banner')
-  const mark = within(bar).getByRole('button', { name: 'Score, go to the team room' })
-  const avatar = within(bar).getByText('Y')
-  const links = bar.querySelector('.bold-top-links') as HTMLElement
-  for (const name of ['Tasks', 'Screens'])
-    expect(within(links).getByRole('button', { name })).toBeDefined()
-  // 3.27.0: Recipes moved into Settings.
-  expect(within(links).queryByRole('button', { name: 'Recipes' })).toBeNull()
-  // All four parts are direct children of the one bar, in reading order, and nothing else is on a phone's bar.
-  const parts = [...bar.children]
-  expect(parts).toEqual([mark, links, terminal, avatar])
-  expect(terminal.classList.contains('sm')).toBe(true)
+  const router = open('/b')
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  expect(nav.className).toBe('bold-tabbar')
+  expect(screen.queryByRole('banner')).toBeNull()
+  expect(document.querySelector('.bold-rail')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Terminal' })).toBeNull()
+  fireEvent.click(within(nav).getByRole('button', { name: 'More' }))
+  const more = screen.getByRole('dialog', { name: 'Go to' })
+  fireEvent.click(await within(more).findByRole('button', { name: 'Terminal' }))
+  expect(screen.queryByRole('dialog', { name: 'Go to' })).toBeNull()
+  await waitFor(() => expect(router.state.location.pathname).toBe('/b/terminal'))
+})
 
-  // jsdom has no layout, so the rules that keep it on one row are read from the stylesheet: the bar never wraps on a
-  // phone, the pills take only the room that is left and scroll, and the other three parts never shrink.
-  const css = readFileSync(`${__dirname}/bold-topbar.css`, 'utf8')
-  const phoneRules = readFileSync(`${__dirname}/bold-responsive.css`, 'utf8')
-  expect(phoneRules).toMatch(/\.top \{[^}]*flex-wrap: nowrap/)
-  expect(css).toMatch(/\.bold-top-links \{[^}]*flex: 1 1 0;[^}]*overflow-x: auto/)
-  const chatsCss = readFileSync(`${__dirname}/chats/chats-conversation.css`, 'utf8')
-  expect(chatsCss).toMatch(
-    /\.top \.word,\s*\[data-ui='bold'\] \.bold-avatar,\s*\[data-ui='bold'\] \.bold-terminal-btn \{\s*flex-shrink: 0/,
-  )
+// The script's PHONE width and the stylesheets' are two copies of one number (docs/invariants/v2-runtime.md).
+test('the stylesheets switch to the tab bar at the same width as the shell', () => {
+  const width = /max-width: (\d+)px/.exec(PHONE)![1]!
+  for (const file of [
+    'shell/shell-rail.css',
+    'bold-topbar.css',
+    'bold-base.css',
+    'bold-theme.css',
+  ]) {
+    const css = readFileSync(`${__dirname}/${file}`, 'utf8')
+    const widths = [...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((match) => match[1])
+    expect(widths.length, file).toBeGreaterThan(0)
+    expect(new Set(widths), file).toEqual(new Set([width]))
+  }
 })

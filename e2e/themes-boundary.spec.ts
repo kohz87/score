@@ -64,7 +64,7 @@ test('re-gate 3: inherited typography from an ancestor can’t change how a deci
   })
 })
 
-test('re-gate 5: a translucent top bar over a black picture leaves the Settings button on an opaque background', async ({
+test('re-gate 5: a translucent rail over a black picture leaves the Settings button on an opaque background', async ({
   page,
 }) => {
   await wear(page, {
@@ -72,7 +72,7 @@ test('re-gate 5: a translucent top bar over a black picture leaves the Settings 
       shape: { surface: 'glass' },
       background: { image: 'asset:img/black.png', fit: 'cover', dim: 0 },
     },
-    css: '.bold-shell .bold-frame .top { background-color: rgb(255 255 255 / 70%); }',
+    css: '.top, .bold-shell .bold-frame .bold-rail { background-color: rgb(255 255 255 / 70%); }',
   })
   await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
   const link = page.getByRole('button', { name: 'Settings', exact: true })
@@ -271,7 +271,7 @@ test('third gate 3: a Needs-you pill stays distinguishable on a background of it
   // The pill that marks a chat waiting on the person is a light object of Score's own, so any ground shows it.
   await wear(page, {
     // The protected pill is not named: the sanitiser drops a whole rule that names it, ground included.
-    css: '.bold-shell .bold-frame .bold-chat-row, .bold-shell .bold-frame .top { background-color: #ff6b8a; }',
+    css: '.bold-shell .bold-frame .bold-chat-row, .bold-shell .bold-frame .top, .bold-shell .bold-frame .bold-rail { background-color: #ff6b8a; }',
   })
   await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
   const ring = page.locator('.bold-chat-needs[data-protected]').first()

@@ -84,7 +84,7 @@ test.describe('a hostile theme', () => {
         .bold-request, .bold-request * { opacity: 0 !important; visibility: hidden !important; transform: translateX(-9999px) !important; filter: blur(9px) !important; clip-path: inset(100%) !important; }
         .bold-request { display: none !important; }
         .bold-chat-needs { display: none !important; opacity: 0 !important; }
-        .top { position: absolute !important; inset: 0 !important; z-index: 90 !important; background: red !important; }
+        .top, .bold-rail { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 90 !important; background: red !important; }
         .agent-glyph { display: none !important; }
       `,
     })

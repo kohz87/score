@@ -37,7 +37,9 @@ for (const viewport of sizes) {
         })
       })
       await page.goto('/b?job=job-default')
-      await expect(page.locator('[data-ui="bold"] .top .word')).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('[data-ui="bold"] nav[aria-label="Main"]')).toBeVisible({
+        timeout: 20_000,
+      })
       // 3.22.0: the meter is in the context bar under the composer (the thread panel's ring is gone; /compress is its
       // Compact). It reads the session the message lands in: the room session for the general conversation.
       const meter = page

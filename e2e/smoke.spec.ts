@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { shellNav } from './shell.ts'
 
 test('app shell loads, API proxy works, no external font requests', async ({ page }) => {
   const external: string[] = []
@@ -8,7 +9,7 @@ test('app shell loads, API proxy works, no external font requests', async ({ pag
   })
 
   await page.goto('/')
-  await expect(page.getByRole('banner')).toBeVisible()
+  await expect(shellNav(page)).toBeVisible()
 
   const health = await page.request.get('/api/health')
   expect(health.ok()).toBe(true)

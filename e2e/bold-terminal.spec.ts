@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
+import { shellNav } from './shell.ts'
 
 // 2.1.3: the terminal icon in the bold top bar opens the web terminal inside the frame; Back returns.
 
@@ -21,13 +22,17 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     await offerTerminal(page, true, null)
     await page.goto('/b/agents')
-    const icon = page.getByRole('banner').getByRole('button', { name: 'Terminal' })
+    // A desktop has it on the rail; a phone has it in More.
+    const phone = viewport.width <= 600
+    if (phone) await shellNav(page).getByRole('button', { name: 'More' }).click()
+    const holder = phone ? page.getByRole('dialog', { name: 'Go to' }) : shellNav(page)
+    const icon = holder.getByRole('button', { name: 'Terminal' })
     await expect(icon).toBeVisible()
     const box = await icon.boundingBox()
     expect(box?.width).toBeGreaterThanOrEqual(36)
     await icon.click()
     await expect(page).toHaveURL(/\/b\/terminal$/)
-    await expect(page.getByRole('banner')).toBeVisible()
+    await expect(shellNav(page)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.getByRole('button', { name: '← Back' }).click()

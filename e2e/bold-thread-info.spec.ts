@@ -57,7 +57,9 @@ for (const viewport of sizes) {
         return route.fallback()
       })
       await page.goto('/b?open=1')
-      await expect(page.locator('[data-ui="bold"] .top .word')).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('[data-ui="bold"] nav[aria-label="Main"]')).toBeVisible({
+        timeout: 20_000,
+      })
       const info = await openTopicInfo(page, /Activity feed plan/, true)
       await expect(info).toContainText('Activity feed plan')
       const card = page.getByRole('region', { name: 'Recipe run' })

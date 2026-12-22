@@ -1,0 +1,202 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { createRef } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { View } from '../bold-shell-model.ts'
+import { MoreSheet } from './MoreSheet.tsx'
+import { ShellRail, ShellTabBar, type NavProps } from './ShellRail.tsx'
+
+// RT.U1-1: the rail and the phone tab bar carry the same destinations, the active one is marked, and the protected
+// Settings controls carry their marker. The repo has no jest-dom matchers, so attributes are read directly.
+
+afterEach(cleanup)
+
+function props(overrides: Partial<NavProps> = {}): NavProps {
+  return {
+    view: 'room' as View,
+    badge: '3',
+    chatsLabel: 'Chats, 3 need you',
+    inert: false,
+    terminal: { on: false, toggle: vi.fn() },
+    searchOpen: false,
+    onSearch: vi.fn(),
+    searchRef: createRef<HTMLButtonElement>(),
+    onGo: vi.fn(),
+    moreOpen: false,
+    onMore: vi.fn(),
+    ...overrides,
+  }
+}
+
+test('the rail lists the destinations in order, with Search, Terminal and Settings at the bottom', () => {
+  render(<ShellRail {...props()} />)
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  const labels = Array.from(nav.querySelectorAll('button.bold-rail-item')).map(
+    (button) => button.textContent,
+  )
+  expect(labels).toEqual([
+    'Chats3',
+    'Tasks',
+    'Knowledge',
+    'Screens',
+    'Agents',
+    'Search',
+    'Terminal',
+    'Settings',
+  ])
+  expect(nav.querySelectorAll('.bold-rail-div')).toHaveLength(2)
+  expect(nav.querySelector('.bold-rail-space')).not.toBeNull()
+})
+
+test('the active destination is the current page, and the Chats item keeps its full name and count', () => {
+  render(<ShellRail {...props({ view: 'tasks' })} />)
+  const tasks = screen.getByRole('button', { name: 'Tasks' })
+  expect(tasks.getAttribute('aria-current')).toBe('page')
+  expect(tasks.classList.contains('on')).toBe(true)
+  const chats = screen.getByRole('button', { name: 'Chats, 3 need you' })
+  expect(chats.getAttribute('aria-current')).toBeNull()
+  const count = chats.querySelector('.bold-nav-count')
+  expect(count?.textContent).toBe('3')
+  expect(count?.getAttribute('data-protected')).toBe('inline-flex')
+})
+
+test('no count is drawn when the badge is null', () => {
+  render(<ShellRail {...props({ badge: null })} />)
+  expect(document.querySelector('.bold-nav-count')).toBeNull()
+})
+
+test('Settings is protected in the rail; the Terminal item is left out when the server offers none', () => {
+  render(<ShellRail {...props({ terminal: null })} />)
+  const settings = screen.getByRole('button', { name: 'Settings' })
+  expect(settings.getAttribute('data-protected')).toBe('raised')
+  expect(settings.classList.contains('gear')).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Terminal' })).toBeNull()
+})
+
+test('a click on a destination calls onGo with its address, and Search reports its state', () => {
+  const p = props({ searchOpen: true })
+  render(<ShellRail {...p} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+  expect(p.onGo).toHaveBeenLastCalledWith('/b/knowledge')
+  fireEvent.click(screen.getByRole('button', { name: 'Chats, 3 need you' }))
+  expect(p.onGo).toHaveBeenLastCalledWith('/b')
+  const search = screen.getByRole('button', { name: 'Search' })
+  expect(search.getAttribute('aria-haspopup')).toBe('dialog')
+  expect(search.getAttribute('aria-expanded')).toBe('true')
+  expect(search.getAttribute('title')).toBe('Search (⌘K)')
+  fireEvent.click(search)
+  expect(p.onSearch).toHaveBeenCalledOnce()
+})
+
+test('Terminal shows its state and the shortcut when the server offers it', () => {
+  const toggle = vi.fn()
+  render(<ShellRail {...props({ terminal: { on: true, toggle } })} />)
+  const terminal = screen.getByRole('button', { name: 'Terminal' })
+  expect(terminal.classList.contains('bold-terminal-btn')).toBe(true)
+  expect(terminal.getAttribute('aria-pressed')).toBe('true')
+  expect(terminal.getAttribute('aria-keyshortcuts')).toBe('Control+` Meta+`')
+  fireEvent.click(terminal)
+  expect(toggle).toHaveBeenCalledOnce()
+})
+
+test('the rail is inert while asked, and the score word goes to the team room', () => {
+  const p = props({ inert: true })
+  render(<ShellRail {...p} />)
+  expect(screen.getByRole('navigation', { name: 'Main' }).hasAttribute('inert')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Score, go to the team room' }))
+  expect(p.onGo).toHaveBeenLastCalledWith('/b')
+})
+
+test('every view has an icon, so no rail item is blank', () => {
+  render(<ShellRail {...props()} />)
+  for (const item of screen
+    .getByRole('navigation', { name: 'Main' })
+    .querySelectorAll('button.bold-rail-item')) {
+    expect(item.querySelector('svg')).not.toBeNull()
+  }
+})
+
+test('the phone bar holds the phone destinations, then More, then Settings', () => {
+  render(<ShellTabBar {...props({ view: 'screens' })} />)
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  const labels = Array.from(nav.querySelectorAll('button')).map((button) => button.textContent)
+  expect(labels).toEqual(['Chats3', 'Tasks', 'Screens', 'More', 'Settings'])
+  expect(screen.getByRole('button', { name: 'Screens' }).getAttribute('aria-current')).toBe('page')
+  const more = screen.getByRole('button', { name: 'More' })
+  expect(more.getAttribute('aria-haspopup')).toBe('dialog')
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  expect(more.getAttribute('data-protected')).toBe('raised')
+  expect(nav.querySelector('.bold-tab-settings')?.getAttribute('data-protected')).toBe('raised')
+  expect(nav.querySelector('.bold-tab-count')?.textContent).toBe('3')
+})
+
+test('More reports its open state and calls onMore; Settings in the bar goes to settings', () => {
+  const p = props({ moreOpen: true })
+  render(<ShellTabBar {...p} />)
+  const more = screen.getByRole('button', { name: 'More' })
+  expect(more.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(more)
+  expect(p.onMore).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(p.onGo).toHaveBeenLastCalledWith('/b/settings')
+})
+
+test('More lists every destination, Search and Terminal, and a pick closes the sheet before it acts', () => {
+  const onClose = vi.fn()
+  const onGo = vi.fn(() => expect(onClose).toHaveBeenCalledOnce())
+  const onTerminal = vi.fn()
+  render(
+    <MoreSheet
+      view="agents"
+      terminal={true}
+      onGo={onGo}
+      onSearch={vi.fn()}
+      onTerminal={onTerminal}
+      onClose={onClose}
+    />,
+  )
+  const sheet = screen.getByRole('dialog', { name: 'Go to' })
+  expect(sheet.isConnected).toBe(true)
+  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(8)
+  expect(screen.getByRole('button', { name: 'Agents' }).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('data-protected')).toBe(
+    'raised',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+  expect(onGo).toHaveBeenLastCalledWith('/b/knowledge')
+  fireEvent.click(screen.getByRole('button', { name: 'Terminal' }))
+  expect(onTerminal).toHaveBeenCalledOnce()
+})
+
+// Escape raises `cancel` before the queued `close`: the shell must hear it at once, or an immediate reopen is lost.
+test('Escape closes More and tells the shell without waiting for the close event', () => {
+  const onClose = vi.fn()
+  render(
+    <MoreSheet
+      view="room"
+      terminal={false}
+      onGo={vi.fn()}
+      onSearch={vi.fn()}
+      onTerminal={vi.fn()}
+      onClose={onClose}
+    />,
+  )
+  fireEvent(
+    screen.getByRole('dialog', { name: 'Go to' }),
+    new Event('cancel', { cancelable: true }),
+  )
+  expect(onClose).toHaveBeenCalled()
+})
+
+test('More leaves Terminal out when the server offers none', () => {
+  render(
+    <MoreSheet
+      view="room"
+      terminal={false}
+      onGo={vi.fn()}
+      onSearch={vi.fn()}
+      onTerminal={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  )
+  expect(screen.queryByRole('button', { name: 'Terminal' })).toBeNull()
+})

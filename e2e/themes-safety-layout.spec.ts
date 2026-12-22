@@ -150,10 +150,17 @@ test.describe('layout options never weaken a protected surface', () => {
       await page.goto('/b?open=1')
       await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
       await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
-      // Room, Agents, Knowledge (3.19.0), Tasks (3.16.0) and Screens (3.18.0); Recipes left the bar in 3.27.0: the shell's own buttons, whatever the theme's menu says.
-      await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveCount(
-        5,
-      )
+      // RT.U1-1: the wordmark and the rail's own items (no terminal here), whatever the theme's menu says.
+      await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveText([
+        'score',
+        /^Chats/,
+        'Tasks',
+        'Knowledge',
+        'Screens',
+        'Agents',
+        'Search',
+        'Settings',
+      ])
       await page.unrouteAll({ behavior: 'ignoreErrors' })
     }
   })

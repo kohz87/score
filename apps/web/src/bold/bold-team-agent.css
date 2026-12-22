@@ -1,8 +1,8 @@
 /* Agent page (header, sections and rows: agent-page/agent-page.css) */
 [data-ui='bold'] .bold-agent,
 [data-ui='bold'] .bold-team {
-  /* The page header sits where Tasks' and Knowledge's do (the shell's `.bold-page` top spacing), not against the bar. */
-  padding-top: calc(44px * var(--bold-d, 1));
+  /* The page header sits where Tasks' and Screens' do: the frame's own top padding, nothing more. */
+  padding-top: 0;
   /* The classic Team components keep their markup; these tokens make them read as bold cards. */
   --card: var(--panel);
   --hairline: var(--line);

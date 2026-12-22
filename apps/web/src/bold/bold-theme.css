@@ -27,6 +27,8 @@
   --deep: color-mix(in srgb, var(--t-ground) 50%, var(--t-card));
   --field: var(--t-subtle);
   --line: var(--t-hairline);
+  --rail: var(--t-ground);
+  --line2: var(--t-hairline);
   --ink: var(--t-ink);
   --ink2: var(--t-chat-secondary);
   --muted: var(--t-ink-muted);
@@ -56,7 +58,7 @@
 }
 
 /* The escape-hatch banner (themes/look.css) sits above the phone tab bar instead of covering Settings. */
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   body:has([data-ui='bold']) .look-banner {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }

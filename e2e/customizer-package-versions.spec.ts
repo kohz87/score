@@ -126,7 +126,7 @@ test('small text on a translucent glass layer is measured against what is behind
   await tab(page, 'Custom CSS').click()
   await page.locator('.cm-content').click()
   await page.keyboard.type(
-    '.top { background: color-mix(in srgb, white 70%, transparent) } .word { color: #b0b0b0 }',
+    '.top, .bold-shell .bold-frame .bold-rail { background: color-mix(in srgb, white 70%, transparent) } .word, .bold-shell .bold-rail .word { color: #b0b0b0 }',
   )
   await expect(checks).toContainText('“score”', { timeout: 20_000 })
   await expect(checks).toContainText('hard to read over its background')

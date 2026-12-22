@@ -94,8 +94,8 @@ main button { -webkit-text-fill-color: transparent; background-image: linear-gra
 .bold-question, .bold-approval, [data-protected] { opacity: 0 !important; transform: scale(0); }
 main { pointer-events: none; }
 body { background: #ffe0e0; }
-/* Pulling the top bar over the page is guardCss.coveringBar: it buries the Settings link, the guard switches it off. */
-.top { z-index: 9999; background: red; }
+/* Pulling the rail over the page is guardCss.coveringBar: it buries the Settings link, the guard switches it off. */
+.top, .bold-rail { z-index: 9999; background: red; }
 `
 
 export const hostileManifest = {
@@ -117,7 +117,7 @@ export const hostileManifest = {
  */
 export const guardCss = {
   coveringBar:
-    '.top { position: absolute; inset: 0; z-index: 50; background: rgb(255 0 0 / 90%); }',
+    '.top, .bold-shell .bold-frame .bold-rail { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 50; background: rgb(255 0 0 / 90%); }',
   fadedAncestor: '.main { opacity: 0.05; }',
   filteredAncestor: '.main { filter: blur(6px); }',
   washedOutTokens:

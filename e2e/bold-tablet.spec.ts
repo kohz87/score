@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { makeDirectChat } from './bold-chat-helpers.ts'
 import { pair } from './pair.ts'
 
-// 3.7.0: the bold shell on tablets. Portrait tablets (744-834) use the phone shell but must use the width; landscape
-// ones use the desktop shell. Touch screens have no hover, so nothing may be reachable only by hovering.
+// 3.7.0: the bold shell on tablets. Every tablet width has the desktop shell (the rail, RT.U1-1); portrait ones
+// (744-834) still use the room's phone layout until RT.U1-4 and must use the width. Touch screens have no hover, so nothing may be reachable only by hovering.
 test.use({ reducedMotion: 'reduce' })
 
 const sizes = [
@@ -115,8 +115,8 @@ for (const size of sizes) {
         ).toBeVisible()
       for (const control of [
         page
-          .locator('.roomhead, .top')
-          .locator('.btn.sm, .icon-btn.sm, .chip')
+          .locator('.roomhead, .bold-rail')
+          .locator('.btn.sm, .icon-btn.sm, .chip, .bold-rail-item')
           .filter({ visible: true }),
         // The room's message actions (always shown without hover) are fingers' targets too.
         page.locator('.bold-acts .bold-act').filter({ visible: true }),
@@ -135,6 +135,9 @@ for (const size of sizes) {
       await pair(page)
       const portrait = size.width < 861
       await open(page, roomPath(), roomReady)
+      // RT.U1-1: every tablet width has the rail; the bottom bar starts at 600px.
+      await expect(page.locator('.bold-rail')).toBeVisible()
+      await expect(page.locator('.bold-tabbar')).toHaveCount(0)
       if (portrait) {
         // The chat bar's Back, the conversation's first topic divider and the composer share a left edge; the bar's
         // tools, the divider and the composer share a right edge.

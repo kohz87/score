@@ -19,6 +19,15 @@
   margin: 0;
 }
 
+/* The page's title, at the size and height of the other pages'. */
+[data-ui='bold'] .pagehead h1.big {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 28px;
+  line-height: 1.1;
+}
+
 /* A text link keeps its 32px touch height; its text sits on the row's bottom line like the "/" next to it (an anchor
    would otherwise draw its text at the top of that box, higher than its neighbours). */
 [data-ui='bold'] .pagehead > .link {

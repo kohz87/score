@@ -23,7 +23,7 @@ test.describe('the way back', () => {
     // Score's own light ground (the look's mode), not the hostile theme's #ffe0e0.
     await expect(page.locator('[data-ui="bold"]')).toHaveCSS(
       'background-color',
-      'rgb(236, 238, 242)',
+      'rgb(246, 247, 249)',
     )
     // The link goes to Settings › Look without leaving safe mode.
     await banner.getByRole('link', { name: 'Settings › Look' }).click()

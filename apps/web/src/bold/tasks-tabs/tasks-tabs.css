@@ -67,9 +67,6 @@
 }
 /* On a phone the views take the whole second row, below the title and action. */
 @media (max-width: 600px) {
-  [data-ui='bold'] .bold-th h1 {
-    font-size: 28px;
-  }
   [data-ui='bold'] .bold-th-sub {
     font-size: 14px;
   }

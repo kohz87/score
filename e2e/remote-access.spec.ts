@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { shellNav } from './shell.ts'
 
 // Remote mode serves the built web app; build it when a fresh checkout doesn't have one yet.
 test.beforeAll(() => {
@@ -136,7 +137,7 @@ test('remote pairing over HTTPS requires consent, protects reads, serves the gui
     await expect(page.getByText('This browser is paired')).toBeVisible()
     expect(redeemed).toBe(1)
     await page.getByRole('link', { name: 'Open Score' }).click()
-    await expect(page.getByRole('banner')).toBeVisible()
+    await expect(shellNav(page)).toBeVisible()
     // The remote-access controls live in Settings › Remote access and security.
     await page.goto(`${origin}/b/settings`)
     const sections = page.getByRole('navigation', { name: 'Settings', exact: true })

@@ -1,33 +1,7 @@
-/* shell */
-[data-ui='bold'] .top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(14px * var(--bold-d, 1));
-  padding: 14px max(20px, env(safe-area-inset-right, 0px)) 14px
-    max(20px, env(safe-area-inset-left, 0px));
-  /* Board 18: a full-width hairline under the top bar. */
-  border-bottom: 1px solid var(--line);
-}
+/* The page frame: the column beside the icon rail (above the tab bar on a phone). The rail's own styles are in
+   shell/shell-rail.css. */
 
-/* 3.18.0: three section links on a phone's top bar (Recipes, Tasks, Screens) stay on one line beside the avatar. */
-[data-ui='bold'] .bold-top-links {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  /* One row in every configuration (the terminal button on or off): the pills scroll if the room runs out. */
-  flex: 1 1 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-[data-ui='bold'] .bold-top-links .btn.sm {
-  flex: none;
-}
-[data-ui='bold'] .bold-top-links .btn.sm {
-  padding-inline: 8px;
-  font-size: 12.5px;
-}
-
+/* The wordmark on the first run. */
 [data-ui='bold'] .word {
   font-family: var(--font-d);
   font-weight: 800;
@@ -39,41 +13,6 @@
   color: var(--ink);
 }
 
-[data-ui='bold'] .nav {
-  display: flex;
-  gap: 2px;
-}
-
-[data-ui='bold'] .nav button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 999px;
-  min-height: 40px;
-  padding: 0 calc(14px * var(--bold-d, 1));
-  font-weight: 600;
-  font-size: 0.93em;
-}
-
-[data-ui='bold'] .nav button.on {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
-[data-ui='bold'] .searchbtn {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: calc(10px * var(--bold-d, 1));
-  border: 0;
-  background: var(--panel);
-  color: var(--muted);
-  border-radius: 999px;
-  min-height: 40px;
-  padding: 0 calc(8px * var(--bold-d, 1)) 0 calc(14px * var(--bold-d, 1));
-  font-size: 0.93em;
-}
-
 [data-ui='bold'] .kbd {
   font-family: var(--font-m);
   font-size: 12px;
@@ -83,28 +22,29 @@
   color: var(--ink2);
 }
 
-[data-ui='bold'] .bold-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 14px;
-  flex: none;
+/* Pages sit in one centred frame. The percentage resolves against .bold-frame, which holds the 76px rail too, so
+   the rail is taken off first. */
+[data-ui='bold'] .main {
+  --frame: 1200px;
+  flex: 1;
+  min-width: 0;
+  padding: 18px max(24px, env(safe-area-inset-right, 0px), calc((100% - 76px - var(--frame)) / 2))
+    28px max(24px, calc((100% - 76px - var(--frame)) / 2));
 }
 
-[data-ui='bold'] .main {
-  padding: 4px max(20px, env(safe-area-inset-right, 0px)) 24px
-    max(20px, env(safe-area-inset-left, 0px));
+/* The room and the Customizer keep the full width. */
+[data-ui='bold'] .main.bold-main-wide {
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 24px 16px;
 }
 
 [data-ui='bold'] .bold-home-loading {
-  min-height: calc(100vh - 110px);
+  min-height: calc(100vh - 46px);
 }
 
-[data-ui='bold'] .bold-tabbar {
-  display: none;
+@media (max-width: 600px) {
+  [data-ui='bold'] .main,
+  [data-ui='bold'] .main.bold-main-wide {
+    padding: 20px max(16px, env(safe-area-inset-right, 0px))
+      calc(76px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
 }

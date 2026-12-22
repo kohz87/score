@@ -37,8 +37,8 @@ test('Team › agent › Tools › Plugins: toggles per agent, the bridge is loc
   await page.goto('/b/settings/look')
   const html = page.locator('html')
   const shell = page.locator('[data-ui="bold"]')
-  const dark = 'rgb(18, 19, 26)'
-  const light = 'rgb(236, 238, 242)'
+  const dark = 'rgb(17, 19, 24)'
+  const light = 'rgb(246, 247, 249)'
   const mode = page.getByRole('radiogroup', { name: 'Mode on this device' })
   await mode.getByRole('radio', { name: /^Dark/ }).click()
   await expect(html).toHaveAttribute('data-theme', 'dark')

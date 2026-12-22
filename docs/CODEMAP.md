@@ -36,6 +36,7 @@ likely to be the entry point for a change.
 - `apps/web/src/` — SPA bootstrap, root router and the classic/bold shell choice.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, colocated tests and other bold-only styles.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles and other bold-only styles; Team tests are split by feature under `bold-team-*.test.tsx`.
+- `apps/web/src/bold/shell/` — the RT.U1 shell parts: icon rail, phone tab bar, More sheet, rail items and their icons.
 - `apps/web/src/bold/bold-team-fixtures.ts` — shared Team test agents, runtimes, operations and response fixtures.
 - `apps/web/src/bold/bold-team-helpers.tsx` — shared Team test fetch stub, render setup, lifecycle state and removal helpers.
 - `apps/web/src/bold/BoldTeam.tsx` — the Agents page: agent cards, Add agent, subagent setup and Pause everyone.
@@ -229,9 +230,20 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSettings-*.test.tsx` — Settings suites split by feature: sections, system, security and recipes.
 - `apps/web/src/bold/bold-library-model.ts` — Library types, layout constants, collapsed-state storage and grouping helpers.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the route outlet.
-- `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state and chrome: top bar, phone tab bar, search, start-job and terminal controls.
+- `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/use-needs-elsewhere.ts` — approvals and questions waiting in chats other than the team room (the Chats badge adds them).
 - `apps/web/src/bold/BoldShellNotices.tsx` — global fence and Hermes-version notices shown outside Settings.
+- `apps/web/src/bold/shell/rail-items.ts` — the rail's items (view, label, address, group, phone flag) and the group split.
+- `apps/web/src/bold/shell/rail-items.test.ts` — property test: grouping keeps every rail item once, in group order.
+- `apps/web/src/bold/shell/RailIcon.tsx` — the icon for each rail view (a table over every view; Tasks has its own grid icon).
+- `apps/web/src/bold/shell/ShellRail.tsx` — the desktop icon rail (`ShellRail`) and the phone tab bar (`ShellTabBar`): items, badge, Search, Terminal, Settings.
+- `apps/web/src/bold/shell/ShellRail.test.tsx` — rail and tab bar: order, active item, badge, protected Settings, Terminal and More.
+- `apps/web/src/bold/shell/MoreSheet.tsx` — the phone's "Go to" sheet: every destination, Search and Terminal in a 4-column grid.
+- `apps/web/src/bold/shell/shell-rail.css` — rail, tab bar and More sheet styles under `[data-ui='bold']`; the tab bar and the phone rules at 600px.
+- `apps/web/src/bold/shell/needs-badge.ts` — the Chats needs-you count and the button name that explains it.
+- `apps/web/src/bold/shell/shell-badge.test.tsx` — the Chats badge on the phone bar and the rail, and its property test.
+- `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion.
+- `e2e/shell.ts` — shell helpers for specs: `goTo`, `openSearch` and `shellNav`, through the rail or More by width.
 - `apps/web/src/bold/bold-shell-model.ts` — bold shell view types and path-to-view helper.
 - `apps/web/src/bold/BoldTaskEdit.tsx` — New task dialog and the compatibility exports for task edit, moves and archive.
 - `apps/web/src/bold/BoldTaskEditForm.tsx` — task title, description and assignee editing form.
@@ -302,7 +314,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/direct/direct-chat-props.ts` — props shared by the one-to-one chat parts.
 - `apps/web/src/bold/BoldShell.tsx` — bold frame, navigation and route outlet.
 - `apps/web/src/bold/BoldShell-*.test.tsx` — bold shell suites split by feature: frame, navigation, side panel, run graph and files/results.
-- `apps/web/src/bold/BoldShell-helpers.tsx` — shared bold shell test harness: state, fetch fixtures, router render and cleanup.
+- `apps/web/src/bold/BoldShell-helpers.tsx` — shared bold shell test harness: state, phone media queries, router render and cleanup.
+- `apps/web/src/bold/BoldShell-fetch.ts` — the shell tests' canned server replies.
 - `apps/web/src/bold/BoldShell-run-fixtures.ts` — shared run topic and run summary fixtures for the bold shell suites.
 - `apps/web/src/bold/BoldRoom.tsx` — team-room page composition, address state and chat/panel coordination.
 - `apps/web/src/bold/BoldRoomChatColumn.tsx` — direct or team chat column and its viewer sheet.
@@ -319,13 +332,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
-- `apps/web/src/bold/bold-topbar.css` — top bar, section links, wordmark, navigation, search and avatar (no agent row, decision 184).
+- `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
 - `apps/web/src/bold/bold-menus.css` — floating menu primitives and room-picker preview rows.
 - `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`.
 - `apps/web/src/bold/bold-motion.css` — live and pulse animations with the reduced-motion reset.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
-- `apps/web/src/bold/bold-responsive.css` — laptop, phone and tablet shell, room layout and touch targets.
+- `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the room's own phone layout (860px) and touch screens.
 - `apps/web/src/bold/bold-notices.css` — fence and update notices, project and archive surfaces, and the classic primary-button fix.
 - `apps/web/src/bold/bold-screen.css` — Agent screen style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-screen-shell.css` — Agent screen page frame, title, actions and terminal link.

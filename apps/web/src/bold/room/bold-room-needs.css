@@ -301,7 +301,7 @@
 }
 
 /* On the phone the tab bar sits at the bottom: the toast must not cover it. */
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-job-toasts {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
@@ -317,7 +317,7 @@
   color: var(--hi-ink);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 600px) {
   [data-ui='bold'] .bold-delete-toasts {
     bottom: calc(132px + env(safe-area-inset-bottom, 0px));
   }

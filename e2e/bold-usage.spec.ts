@@ -64,7 +64,7 @@ test('Usage fits 1440×900 and 390×844 with the phone nav above the content', a
   await page.screenshot({ path: testInfo.outputPath('bold-usage-1440.png'), fullPage: true })
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByRole('button', { name: 'Score, go to the team room' })).toBeVisible()
+  await expect(page.locator('.bold-tabbar')).toBeVisible()
   // And on a phone, where the card is narrowest.
   const phoneCard = (await spend.boundingBox())!
   for (const value of await spend.locator('.usage-spend-value').all()) {

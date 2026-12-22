@@ -5,9 +5,10 @@ test.describe('the way back is always reachable (gate #8)', () => {
   const hideSettings =
     '.gear, .icon-btn, button[aria-label="Settings"], .searchbtn, .bold-tabbar button { display: none; opacity: 0; }' +
     'nav[aria-label="Main"] button:last-child { visibility: hidden; }' +
-    '[role=dialog] button, [role=dialog] input { display: none; }'
+    '[role=dialog] button, [role=dialog] input { display: none; }' +
+    '.bold-rail button, .bold-rail-item, .bold-more button { display: none; opacity: 0; }'
 
-  test('#8: Settings stays on the top bar and “Reset look” in the palette', async ({ page }) => {
+  test('#8: Settings stays on the rail and “Reset look” in the palette', async ({ page }) => {
     await wear(page, hideSettings)
     await page.goto('/b?open=1')
     await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
