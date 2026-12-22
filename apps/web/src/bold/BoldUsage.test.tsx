@@ -106,9 +106,9 @@ function open(path = '/b/settings') {
   return router
 }
 
-test('the Settings nav has the prototype sections plus Workspaces, opens Usage and selects a section', async () => {
+test('the Settings nav has the prototype sections plus Workspaces, opens Connections and selects a section', async () => {
   const router = open('/b/settings')
-  expect(await screen.findByRole('heading', { name: 'Usage' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Connections' })).toBeDefined()
   const nav = screen.getByRole('navigation', { name: 'Settings' })
   const labels = [
     'Connections',
@@ -117,7 +117,6 @@ test('the Settings nav has the prototype sections plus Workspaces, opens Usage a
     'Rules',
     'Notifications',
     'Look',
-    'Usage',
     'Remote access and security',
     'Advanced',
     'System',
@@ -125,9 +124,11 @@ test('the Settings nav has the prototype sections plus Workspaces, opens Usage a
   for (const label of labels) {
     expect(within(nav).getByRole('button', { name: new RegExp(`^${label}`) })).toBeDefined()
   }
+  expect(within(nav).queryByRole('button', { name: /^Usage/ })).toBeNull()
+
   expect(
     within(nav)
-      .getByRole('button', { name: /^Usage/ })
+      .getByRole('button', { name: /^Connections/ })
       .getAttribute('aria-current'),
   ).toBe('page')
 
@@ -146,7 +147,7 @@ test('the Settings nav has the prototype sections plus Workspaces, opens Usage a
 })
 
 test('every headline number equals the Reports API fixture and approvals stay folded in', async () => {
-  open('/b/settings/usage')
+  open('/b/reports')
   const numbers = await screen.findByRole('region', { name: 'Usage in numbers' })
   const value = (stat: string) =>
     numbers.querySelector<HTMLElement>(`[data-stat="${stat}"]`)?.textContent ?? ''
@@ -170,7 +171,7 @@ test('jobs per day is one neutral series with the busiest day highlighted and an
         { date: '2026-03-11', perAgent: { builder: 5, reviewer: 2 } },
       ],
     })
-  open('/b/settings/usage')
+  open('/b/reports')
   const card = await screen.findByRole('region', { name: 'Jobs done per day' })
   const columns = [...card.querySelectorAll<HTMLElement>('.usage-jobs-column')]
   expect(columns.map((column) => column.dataset.total)).toEqual(['3', '4', '7'])
@@ -209,7 +210,7 @@ test('spend by agent sorts highest first and keeps each agent glyph', async () =
     const fixture = reportFixture(range)
     return reportFixture(range, { byAgent: [...fixture.byAgent].reverse() })
   }
-  open('/b/settings/usage')
+  open('/b/reports')
   const card = await screen.findByRole('region', { name: 'Spend by agent' })
   expect(
     [...card.querySelectorAll('.usage-spend-name')].map((name) => name.textContent?.trim()),
@@ -239,7 +240,7 @@ test('3.10.0: speed by agent shows medians and a dash where nothing was measured
         { agentId: 'builder', runs: 7, medianTtftMs: 1200, medianTokensPerSecond: 48.2 },
       ],
     })
-  open('/b/settings/usage')
+  open('/b/reports')
   const card = await screen.findByRole('region', { name: 'Speed by agent' })
   const rows = within(within(card).getByRole('table', { name: 'Speed by agent' })).getAllByRole(
     'row',
@@ -261,7 +262,7 @@ test('a coding agent’s estimated or unknown spend is marked beside the figure'
       ],
     })
   }
-  open('/b/settings/usage')
+  open('/b/reports')
   const card = await screen.findByRole('region', { name: 'Spend by agent' })
   expect(
     [...card.querySelectorAll('.usage-spend-value')].map((value) => value.textContent),
@@ -285,7 +286,7 @@ test('a removed agent with nothing spent is left out; one that spent stays (3.7.
       ],
     })
   }
-  open('/b/settings/usage')
+  open('/b/reports')
   const card = await screen.findByRole('region', { name: 'Spend by agent' })
   const names = [...card.querySelectorAll('.usage-spend-name')].map((name) =>
     name.textContent?.trim(),
@@ -295,7 +296,7 @@ test('a removed agent with nothing spent is left out; one that spent stays (3.7.
 })
 
 test('range switching refetches and the CSV link carries the same range', async () => {
-  const router = open('/b/settings/usage')
+  const router = open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
   const link = screen.getByRole('link', { name: 'Download CSV' })
   expect(link.getAttribute('href')).toContain('range=7d')
@@ -314,7 +315,7 @@ test('range switching refetches and the CSV link carries the same range', async 
 })
 
 test('the Journey view draws one row per agent with a legend and a count table', async () => {
-  const router = open('/b/settings/usage')
+  const router = open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
   fireEvent.click(screen.getByRole('button', { name: 'Journey' }))
   expect(router.state.location.search).toContain('tab=journey')
@@ -332,7 +333,7 @@ test('the Journey view draws one row per agent with a legend and a count table',
 })
 
 test('Custom range asks for the days, refetches them and the CSV link follows', async () => {
-  const router = open('/b/settings/usage')
+  const router = open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
   fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
   const form = screen.getByRole('form', { name: 'Custom range' })
@@ -349,7 +350,7 @@ test('Custom range asks for the days, refetches them and the CSV link follows', 
 })
 
 test('Custom range refuses a first day after the last day', async () => {
-  open('/b/settings/usage')
+  open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
   fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
   const form = screen.getByRole('form', { name: 'Custom range' })
@@ -362,7 +363,7 @@ test('Custom range refuses a first day after the last day', async () => {
 })
 
 test('the By agent table lists each agent with its figures', async () => {
-  open('/b/settings/usage')
+  open('/b/reports')
   const table = await screen.findByRole('table', { name: /^By agent$/ })
   const headers = within(table)
     .getAllByRole('columnheader')
@@ -381,7 +382,7 @@ test('the By agent table lists each agent with its figures', async () => {
 })
 
 test('a reviewer with no first-time figure reads "n/a, reviews"', async () => {
-  open('/b/settings/usage')
+  open('/b/reports')
   const table = await screen.findByRole('table', { name: /^By agent$/ })
   const row = within(table)
     .getByRole('rowheader', { name: /Reviewer/ })
@@ -394,7 +395,7 @@ test('the By agent table has an Unknown agent row for unattributed runs', async 
     ...reportFixture(range),
     unattributed: { runs: 4, workingSec: 120 },
   })
-  open('/b/settings/usage')
+  open('/b/reports')
   const table = await screen.findByRole('table', { name: /^By agent$/ })
   const row = within(table).getByRole('rowheader', { name: 'Unknown agent' }).closest('tr')!
   expect(within(row).getAllByRole('cell')[1]!.textContent).toBe('4')
@@ -410,13 +411,13 @@ test('the By agent table says it is loading before the report arrives', async ()
       return new Promise(() => {})
     }),
   )
-  open('/b/settings/usage')
+  open('/b/reports')
   expect(await screen.findByText('Loading the table…')).toBeDefined()
   expect(screen.queryByText('No agents yet.')).toBeNull()
 })
 
 test('the custom form follows a preset picked while it is open', async () => {
-  open('/b/settings/usage')
+  open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
   fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
   const form = screen.getByRole('form', { name: 'Custom range' })

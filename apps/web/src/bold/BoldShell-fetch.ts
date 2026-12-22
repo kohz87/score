@@ -44,6 +44,28 @@ export function shellFetch(input: RequestInfo | URL): Promise<Response> {
         nextCursor: null,
       }),
     )
+  // The Needs you count reads these on every page; each answers in its own shape, so the badge stays quiet.
+  if (url.pathname === '/api/team-room')
+    return Promise.resolve(
+      Response.json({
+        asOfSeq: 1,
+        room: {
+          id: 'team-room',
+          name: 'Team room',
+          kind: 'room',
+          leadAgentId: 'lead',
+          members: agents.map((agent) => agent.id),
+          unread: 0,
+          activeAgents: [],
+          channels: [],
+          role: 'team',
+          routing: 'exchanges',
+        },
+        jobs: [],
+      }),
+    )
+  if (url.pathname === '/api/approvals' || url.pathname === '/api/questions')
+    return Promise.resolve(Response.json({ asOfSeq: 0, items: [], nextCursor: null }))
   if (url.pathname === '/api/knowledge')
     return Promise.resolve(
       Response.json({

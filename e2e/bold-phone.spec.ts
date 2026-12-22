@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openInfoSection } from './bold-chat-helpers.ts'
 import { openBoldJob, openBoldRoom, openRoomPicker } from './bold-room-fixtures.ts'
+import { room as teamRoom } from './bold-room-fixture-data.ts'
 import { openMenuRoom } from './bold-room-menu-fixtures.ts'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
@@ -21,7 +22,7 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 async function expectTabBar(page: Page, current: 'Chats' | 'Agents' | 'Settings') {
   const bar = tabs(page)
   await expect(bar).toBeVisible()
-  for (const label of ['Chats', 'Tasks', 'Screens', 'More'])
+  for (const label of ['Chats', 'Tasks', 'Needs you', 'Screens', 'More'])
     await expect(bar.getByRole('button', { name: label })).toBeVisible()
   if (current === 'Chats') {
     await expect(bar.getByRole('button', { name: current })).toHaveAttribute('aria-current', 'page')
@@ -302,11 +303,30 @@ for (const size of sizes) {
       await expect(page.getByRole('button', { name: 'Back to chats' })).toBeVisible()
     })
 
-    test('the Room tab keeps the Needs-you count while Agents is open', async ({ page }) => {
-      await openBoldRoom(page)
+    test('the Needs you tab keeps its count while Agents is open', async ({ page }) => {
+      // RT.U1-6: the count covers every chat and run, so the other specs' rooms on the shared server are left out.
+      await openBoldRoom(page, {
+        handle: ({ method, path }) => {
+          if (method !== 'GET') return undefined
+          if (path === '/api/rooms')
+            return { body: { asOfSeq: 12, rooms: [], directs: [], projects: [] } }
+          if (path === '/api/team-rooms') return { body: { asOfSeq: 12, items: [teamRoom] } }
+          if (['/api/orchestrations', '/api/workflow-runs'].includes(path))
+            return { body: { asOfSeq: 12, items: [] } }
+          if (path === '/api/questions') return { body: { asOfSeq: 12, items: [] } }
+          if (path === '/api/tasks')
+            return {
+              body: {
+                asOfSeq: 12,
+                columns: { planned: [], working: [], in_review: [], needs_you: [], done: [] },
+              },
+            }
+          return undefined
+        },
+      })
       const nav = tabs(page)
-      const room = nav.getByRole('button', { name: /^Chats, \d+ need you$/ })
-      await expect(room).toHaveAccessibleName('Chats, 2 need you')
+      const room = nav.getByRole('button', { name: /^Needs you, \d+ waiting$/ })
+      await expect(room).toHaveAccessibleName('Needs you, 2 waiting')
       const badge = room.locator('.bold-tab-count')
       await expect(badge).toHaveText('2')
       await expect(badge).toHaveAttribute('data-protected', 'inline-flex')
@@ -317,7 +337,7 @@ for (const size of sizes) {
       await goTo(page, 'Agents')
       await expect(page).toHaveURL('/b/agents')
       await expectTabBar(page, 'Agents')
-      await expect(room).toHaveAccessibleName('Chats, 2 need you')
+      await expect(room).toHaveAccessibleName('Needs you, 2 waiting')
       await expect(badge).toHaveText('2')
     })
 

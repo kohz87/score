@@ -1,8 +1,9 @@
 import type { AgentSummary } from '@score/contract'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { BoldTools } from './BoldTools.tsx'
-import { renderInRoom } from './room/room-test-utils.tsx'
+import { renderInRoom } from '../room/room-test-utils.tsx'
+import { BoldTools } from '../BoldTools.tsx'
+import { BoldConnectors } from './BoldConnectors.tsx'
 
 const builder: AgentSummary = {
   id: 'builder',
@@ -20,9 +21,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mount() {
+function mount(page = <BoldConnectors />) {
   const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://x')
+    if (url.pathname === '/api/agents')
+      return Promise.resolve(Response.json({ asOfSeq: 1, items: [builder] }))
     if (url.pathname === '/api/settings/connections')
       return Promise.resolve(
         Response.json({
@@ -46,7 +49,7 @@ function mount() {
     )
   })
   vi.stubGlobal('fetch', fetch)
-  renderInRoom(<BoldTools agents={[builder]} />, ['/'])
+  renderInRoom(page, ['/'])
   return fetch
 }
 
@@ -81,7 +84,16 @@ test('tool testing points to Hermes while the contract lacks its endpoint', asyn
   await screen.findByText('files')
   expect(screen.queryByRole('button', { name: /Send a test call/ })).toBeNull()
   expect(screen.getByText(/Testing a tool server is done in Hermes for now/)).toBeDefined()
-  expect(screen.getByRole('button', { name: 'New trigger' })).toBeDefined()
+  expect(screen.getByText(/What each tool may do is still set in Hermes/)).toBeDefined()
+})
+
+test('Settings keeps the triggers and links to Connectors', async () => {
+  mount(<BoldTools />)
+  expect(await screen.findByRole('button', { name: 'New trigger' })).toBeDefined()
+  expect(screen.getByRole('link', { name: 'Connectors' }).getAttribute('href')).toBe(
+    '/b/connectors',
+  )
+  expect(screen.queryByRole('form', { name: 'Add a tool server' })).toBeNull()
 })
 
 test('a command with an unclosed quote is refused before it is sent', async () => {

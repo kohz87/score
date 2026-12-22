@@ -14,7 +14,7 @@ function props(overrides: Partial<NavProps> = {}): NavProps {
   return {
     view: 'room' as View,
     badge: '3',
-    chatsLabel: 'Chats, 3 need you',
+    needsLabel: 'Needs you, 3 waiting',
     inert: false,
     terminal: { on: false, toggle: vi.fn() },
     searchOpen: false,
@@ -34,28 +34,31 @@ test('the rail lists the destinations in order, with Search, Terminal and Settin
     (button) => button.textContent,
   )
   expect(labels).toEqual([
-    'Chats3',
+    'Chats',
     'Tasks',
     'Workflows',
+    'Needs you3',
     'Knowledge',
     'Screens',
     'Agents',
+    'Reports',
     'Search',
     'Terminal',
+    'Connectors',
     'Settings',
   ])
   expect(nav.querySelectorAll('.bold-rail-div')).toHaveLength(2)
   expect(nav.querySelector('.bold-rail-space')).not.toBeNull()
 })
 
-test('the active destination is the current page, and the Chats item keeps its full name and count', () => {
+test('the active destination is the current page, and the Needs you item keeps its full name and count', () => {
   render(<ShellRail {...props({ view: 'tasks' })} />)
   const tasks = screen.getByRole('button', { name: 'Tasks' })
   expect(tasks.getAttribute('aria-current')).toBe('page')
   expect(tasks.classList.contains('on')).toBe(true)
-  const chats = screen.getByRole('button', { name: 'Chats, 3 need you' })
-  expect(chats.getAttribute('aria-current')).toBeNull()
-  const count = chats.querySelector('.bold-nav-count')
+  const needs = screen.getByRole('button', { name: 'Needs you, 3 waiting' })
+  expect(needs.getAttribute('aria-current')).toBeNull()
+  const count = needs.querySelector('.bold-nav-count')
   expect(count?.textContent).toBe('3')
   expect(count?.getAttribute('data-protected')).toBe('inline-flex')
 })
@@ -78,7 +81,7 @@ test('a click on a destination calls onGo with its address, and Search reports i
   render(<ShellRail {...p} />)
   fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
   expect(p.onGo).toHaveBeenLastCalledWith('/b/knowledge')
-  fireEvent.click(screen.getByRole('button', { name: 'Chats, 3 need you' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Chats' }))
   expect(p.onGo).toHaveBeenLastCalledWith('/b')
   const search = screen.getByRole('button', { name: 'Search' })
   expect(search.getAttribute('aria-haspopup')).toBe('dialog')
@@ -120,7 +123,7 @@ test('the phone bar holds the phone destinations, then More, then Settings', () 
   render(<ShellTabBar {...props({ view: 'screens' })} />)
   const nav = screen.getByRole('navigation', { name: 'Main' })
   const labels = Array.from(nav.querySelectorAll('button')).map((button) => button.textContent)
-  expect(labels).toEqual(['Chats3', 'Tasks', 'Screens', 'More', 'Settings'])
+  expect(labels).toEqual(['Chats', 'Tasks', 'Needs you3', 'Screens', 'More', 'Settings'])
   expect(screen.getByRole('button', { name: 'Screens' }).getAttribute('aria-current')).toBe('page')
   const more = screen.getByRole('button', { name: 'More' })
   expect(more.getAttribute('aria-haspopup')).toBe('dialog')
@@ -157,7 +160,7 @@ test('More lists every destination, Search and Terminal, and a pick closes the s
   )
   const sheet = screen.getByRole('dialog', { name: 'Go to' })
   expect(sheet.isConnected).toBe(true)
-  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(9)
+  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(12)
   expect(screen.getByRole('button', { name: 'Agents' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('data-protected')).toBe(
     'raised',

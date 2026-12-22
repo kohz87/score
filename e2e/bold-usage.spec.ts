@@ -2,33 +2,35 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
 
-// PLAN 11.9c: Settings › Usage on the bold shell, at desktop and phone widths, with its range, table and motion.
+// PLAN 11.9c, RT.U1-6: the Reports page (was Settings › Usage), at desktop and phone widths, with its range, table and motion.
 
 async function openUsage(page: Page) {
   await pair(page)
-  await page.goto('/b/settings/usage')
-  await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()
+  await page.goto('/b/reports')
+  await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Usage in numbers' })).toBeVisible()
 }
 
-test('Usage fits 1440×900 and 390×844 with the phone nav above the content', async ({
+test('Reports fits 1440×900 and 390×844 with the phone nav above the content', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openUsage(page)
+  await pair(page)
+  await page.goto('/b/settings')
   const nav = page.getByRole('navigation', { name: 'Settings' })
+  await expect(nav.getByRole('button', { name: /^Usage/ })).toHaveCount(0)
   for (const label of [
     'Connections',
     'Tools and triggers',
     'Rules',
     'Notifications',
     'Look',
-    'Usage',
     'Remote access and security',
     'Advanced',
     'System',
   ])
     await expect(nav.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible()
+  await openUsage(page)
   await expect(page.getByRole('region', { name: 'Jobs done per day' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Spend by agent' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Your approvals' })).toHaveCount(0)
@@ -71,7 +73,18 @@ test('Usage fits 1440×900 and 390×844 with the phone nav above the content', a
     const box = (await value.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(phoneCard.x + phoneCard.width)
   }
-  const navBox = await nav.boundingBox()
+  const titleBox = await page.getByRole('heading', { name: 'Reports' }).boundingBox()
+  const statsBox = await page.getByRole('region', { name: 'Usage in numbers' }).boundingBox()
+  expect(titleBox).not.toBeNull()
+  expect(statsBox).not.toBeNull()
+  expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(statsBox!.y)
+  expect(statsBox!.width).toBeGreaterThan(300)
+
+  // Settings on a phone: its section list sits above the section's content.
+  await page.goto('/b/settings')
+  const sections = page.getByRole('navigation', { name: 'Settings' })
+  await expect(sections).toBeVisible()
+  const navBox = await sections.boundingBox()
   const mainBox = await page.locator('.bold-settings-page .setmain').boundingBox()
   expect(navBox).not.toBeNull()
   expect(mainBox).not.toBeNull()
@@ -89,7 +102,7 @@ test('switching the range refetches and updates the CSV link', async ({ page }) 
   )
   await page.getByRole('button', { name: '30 days' }).click()
   await response
-  await expect(page).toHaveURL(/\/b\/settings\/usage\?range=30d/)
+  await expect(page).toHaveURL(/\/b\/reports\?range=30d/)
   await expect(page.getByRole('button', { name: '30 days' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -165,7 +178,7 @@ test('Custom range and the By agent table, desktop and phone', async ({ page }) 
 
 test('Journey view shows one row per agent and a text alternative', async ({ page }) => {
   await pair(page)
-  await page.goto('/b/settings/usage?tab=journey')
+  await page.goto('/b/reports?tab=journey')
   await expect(page.getByRole('heading', { name: /^Journey: tasks, notes/ })).toBeVisible()
   await expect(page.locator('.journey__row').first()).toBeVisible()
   await expect(page.getByRole('list', { name: 'Legend' })).toBeVisible()
@@ -177,7 +190,7 @@ test('Journey view shows one row per agent and a text alternative', async ({ pag
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } })
 
-  test('nothing on Settings › Usage keeps a running animation', async ({ page }) => {
+  test('nothing on Reports keeps a running animation', async ({ page }) => {
     await openUsage(page)
     await page.locator('[data-ui="bold"]').evaluate((root) => {
       const probe = document.createElement('span')

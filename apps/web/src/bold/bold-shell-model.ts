@@ -3,7 +3,17 @@ export const PHONE = '(max-width: 600px)'
 export const SHEET = '(max-width: 900px)'
 export const NO_LIST = '(max-width: 1180px)'
 
-export type View = 'room' | 'agents' | 'knowledge' | 'tasks' | 'workflows' | 'screens' | 'settings'
+export type View =
+  | 'room'
+  | 'agents'
+  | 'knowledge'
+  | 'tasks'
+  | 'workflows'
+  | 'needs'
+  | 'screens'
+  | 'reports'
+  | 'connectors'
+  | 'settings'
 
 export function viewOf(path: string): View {
   if (path.startsWith('/b/agents')) return 'agents'
@@ -12,5 +22,8 @@ export function viewOf(path: string): View {
   if (path.startsWith('/b/tasks')) return 'tasks'
   if (path.startsWith('/b/workflows')) return 'workflows'
   if (path.startsWith('/b/screen')) return 'screens'
+  if (path.startsWith('/b/needs-you')) return 'needs'
+  if (path.startsWith('/b/reports')) return 'reports'
+  if (path.startsWith('/b/connectors')) return 'connectors'
   return 'room'
 }

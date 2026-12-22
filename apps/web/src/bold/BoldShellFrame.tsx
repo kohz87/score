@@ -13,15 +13,14 @@ import { useStreamQuery } from '../data/query-client.ts'
 import { useTextScale } from '../data/text-scale.ts'
 import { useMediaQuery } from '../data/use-media.ts'
 import { agentsQuery, roomsQuery } from '../routes/chat/queries.ts'
-import { useNeedsElsewhere } from './use-needs-elsewhere.ts'
-import { useRoomNeedsYouState } from './room/use-needs-you.ts'
+import { useNeedsEverywhere } from './needs/use-needs-everywhere.ts'
 import { NotificationBridge } from '../notifications/NotificationBridge.tsx'
 import { UpdateBanner } from '../pwa/UpdateBanner.tsx'
 import { usePreview } from '../themes/preview-context.ts'
 import { useLook } from '../themes/use-look.ts'
 import { BoldSearch } from './BoldSearch.tsx'
 import { MoreSheet } from './shell/MoreSheet.tsx'
-import { chatsName, needsBadge } from './shell/needs-badge.ts'
+import { needsBadge, needsName } from './shell/needs-badge.ts'
 import { ShellRail, ShellTabBar, type NavProps } from './shell/ShellRail.tsx'
 import { useTerminalAvailable } from '../shell/TerminalButton.tsx'
 import { isTerminalShortcut } from './terminal-shortcut.ts'
@@ -39,16 +38,10 @@ export function BoldShellFrame() {
   const location = useLocation()
   const view = viewOf(location.pathname)
   const phone = useMediaQuery(PHONE)
-  // The phone badge counts the same job the strip does. It waits for the canonical team-room read: before that the
-  // room's jobs are unknown, and counting All would briefly inflate the badge and then change it.
-  const roomJob = new URLSearchParams(location.search).get('job') ?? 'all'
-  const roomNeeds = useRoomNeedsYouState({ roomId: null, jobs: [], selectedJob: roomJob })
-  // Decision 184: with the dock gone the Chats button is where every page says something waits, so it also counts the
-  // approvals and questions in other chats; the team room counts its own items.
-  const elsewhere = useNeedsElsewhere()
-  const needsYou = roomNeeds.total + elsewhere
-  const badge = needsBadge(needsYou, roomNeeds.incomplete)
-  const chatsLabel = chatsName(needsYou, roomNeeds.incomplete)
+  // Decision 190: the count sits on Needs you and matches that page, so every page says when something waits anywhere.
+  const needs = useNeedsEverywhere()
+  const badge = needsBadge(needs.total, needs.incomplete)
+  const needsLabel = needsName(needs.total, needs.incomplete)
   const systemLight = useMediaQuery('(prefers-color-scheme: light)')
   const look = useLook()
   const preview = usePreview()
@@ -179,7 +172,7 @@ export function BoldShellFrame() {
   const navProps: NavProps = {
     view,
     badge,
-    chatsLabel,
+    needsLabel,
     inert: sheetOpen,
     terminal: terminalOffered ? { on: onTerminal, toggle: toggleTerminal } : null,
     searchOpen: commandOpen,

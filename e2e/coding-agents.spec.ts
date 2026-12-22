@@ -106,7 +106,7 @@ test('add a coding agent, give it work in a room, stop one turn, see it in Usage
       })
 
       // Usage (the old Reports) lists the agent.
-      await page.goto('/b/settings/usage')
+      await page.goto('/b/reports')
       await expect(page.getByRole('row', { name: new RegExp(`^${id} `) }).first()).toBeVisible({
         timeout: 15_000,
       })

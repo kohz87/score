@@ -217,7 +217,7 @@ for (const size of sizes) {
 
 // The pages that scroll (RT.U1): the shell ends above the banner and the page scrolls inside `.main`, so nothing of a
 // page can be under it. A tall filler and a protected card are added at the page's end, so every page has to scroll.
-const pages = ['/b/screens', '/b/tasks', '/b/agents', '/b/settings/security', '/b/settings/usage']
+const pages = ['/b/screens', '/b/tasks', '/b/agents', '/b/settings/security', '/b/reports']
 
 /** The longest text the banner can carry (themes/LookRuntime.tsx): it wraps to the most lines. */
 const longest =

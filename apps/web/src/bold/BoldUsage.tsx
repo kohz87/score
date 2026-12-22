@@ -88,7 +88,7 @@ export function BoldUsage() {
   return (
     <div className="usage">
       <div className="row wrap usage-head">
-        <h2 className="grow">Usage</h2>
+        <h1 className="grow">Reports</h1>
         <div className="seg" role="group" aria-label="View">
           <button
             type="button"
@@ -210,9 +210,9 @@ export function BoldUsage() {
             />
             <Headline
               stat="waiting-on-you"
-              label="Needs you"
+              label="Median wait for you"
               value={waiting}
-              detail={`${answered} ${answered === 1 ? 'approval' : 'approvals'} answered · median wait`}
+              detail={`${answered} ${answered === 1 ? 'approval' : 'approvals'} answered`}
             />
             <Headline
               stat="spend"

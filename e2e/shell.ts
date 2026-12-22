@@ -10,8 +10,8 @@ export function shellNav(page: Page) {
 // Presses an item in the bar or rail; on a phone an item the bar lacks is reached through More.
 export async function goTo(page: Page, label: string) {
   await shellNav(page).waitFor()
-  // Chats carries the needs-you count in its name ("Chats, 3 need you"); the others are exact.
-  const item = shellNav(page).getByRole('button', { name: label, exact: label !== 'Chats' })
+  // Needs you carries its count in its name ("Needs you, 3 waiting"); the others are exact.
+  const item = shellNav(page).getByRole('button', { name: label, exact: label !== 'Needs you' })
   if ((await item.count()) > 0) {
     await item.first().click()
     return

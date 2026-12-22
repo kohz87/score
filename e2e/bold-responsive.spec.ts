@@ -15,10 +15,10 @@ const routes = [
   { name: 'settings', path: '/b/settings', ready: '.bold-settings-page' },
   {
     name: 'usage',
-    path: '/b/settings/usage',
+    path: '/b/reports',
     ready: '.usage-stats, [aria-label="Usage in numbers"]',
   },
-  { name: 'journey', path: '/b/settings/usage?tab=journey', ready: '.journey__row' },
+  { name: 'journey', path: '/b/reports?tab=journey', ready: '.journey__row' },
   { name: 'screen', path: '/b/screen/builder', ready: '.bold-screen-badge' },
 ] as const
 

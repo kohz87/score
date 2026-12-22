@@ -37,7 +37,7 @@ test('?ui=bold opens the frame at 1440×900 and 390×844', async ({ page }) => {
   await expect(page.getByRole('complementary', { name: 'Side panel' })).toHaveCount(0)
   await expect(page.getByRole('group', { name: /Your team/ })).toHaveCount(0)
   const tabs = shellNav(page)
-  for (const label of ['Chats', 'Tasks', 'Screens', 'More'])
+  for (const label of ['Chats', 'Tasks', 'Needs you', 'Screens', 'More'])
     await expect(tabs.getByRole('button', { name: label })).toBeVisible()
   await tabs.getByRole('button', { name: 'More' }).click()
   const more = page.getByRole('dialog', { name: 'Go to' })

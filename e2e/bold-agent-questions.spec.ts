@@ -116,12 +116,12 @@ for (const { name, viewport } of sizes) {
       const team = (await (await page.request.get('/api/team-room')).json()) as {
         room: { id: string }
       }
-      // The Chats button's count says how many things wait on the person (a phone's tab carries the same name).
+      // The Needs you button's count says how many things wait on the person (a phone's tab carries the same name).
       const chats = page
         .getByRole('navigation', { name: 'Main' })
-        .getByRole('button', { name: /^Chats/ })
+        .getByRole('button', { name: /^Needs you/ })
       const waitingCount = async () =>
-        Number((await chats.getAttribute('aria-label'))?.match(/(\d+) need you/)?.[1] ?? 0)
+        Number((await chats.getAttribute('aria-label'))?.match(/(\d+) waiting/)?.[1] ?? 0)
       await expect(chats).toBeVisible()
       // The count settles once every read has answered: take it when two reads a second apart agree.
       let before = await waitingCount()

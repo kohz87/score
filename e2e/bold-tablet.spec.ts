@@ -70,7 +70,7 @@ const pages: { name: string; path: string; ready: Ready }[] = [
   { name: 'agent', path: '/b/agents/builder', ready: visible('.bold-agent') },
   { name: 'recipes', path: '/b/recipes', ready: recipesReady },
   { name: 'settings', path: '/b/settings', ready: visible('.bold-settings-page') },
-  { name: 'usage', path: '/b/settings/usage', ready: usageReady },
+  { name: 'usage', path: '/b/reports', ready: usageReady },
   { name: 'screen', path: '/b/screen/builder', ready: screenReady },
   { name: 'library', path: '/b/knowledge', ready: libraryReady },
 ]
@@ -214,7 +214,7 @@ for (const size of sizes) {
         ).toBeLessThanOrEqual(2)
 
         // Usage numbers sit two to a row.
-        await open(page, '/b/settings/usage', usageReady)
+        await open(page, '/b/reports', usageReady)
         const cards = await page
           .locator('.usage-stats > *')
           .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))

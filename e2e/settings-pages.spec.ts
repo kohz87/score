@@ -11,7 +11,6 @@ const sections = [
   { id: 'rules', label: 'Rules', heading: 'Rules' },
   { id: 'notifications', label: 'Notifications', heading: 'Notifications' },
   { id: 'look', label: 'Look', heading: 'Look' },
-  { id: 'usage', label: 'Usage', heading: 'Usage' },
   { id: 'security', label: 'Remote access and security', heading: 'Remote access and security' },
   { id: 'advanced', label: 'Advanced', heading: 'Advanced' },
   { id: 'system', label: 'System', heading: 'System' },
@@ -28,8 +27,8 @@ test('/b/settings opens a section and every section is a page of its own', async
   await page.goto('/b/settings')
   const nav = sectionNav(page)
   await expect(nav.getByRole('button')).toHaveCount(sections.length)
-  // The default section is Usage.
-  await expect(entry(page, 'Usage')).toHaveAttribute('aria-current', 'page')
+  // The default section is Connections.
+  await expect(entry(page, 'Connections')).toHaveAttribute('aria-current', 'page')
   for (const section of sections) {
     await entry(page, section.label).click()
     await expect(page).toHaveURL(new RegExp(`/b/settings/${section.id}$`))
@@ -68,13 +67,13 @@ test('the old /settings links land on the page and keep the query', async ({ pag
   await expect(page).toHaveURL(/\/b\/settings\/look\?look=safe$/)
   await expect(page.locator('.look-banner')).toContainText('Safe look')
   await expect(heading(page, 'Look')).toBeVisible()
-  // Not a section: Usage, the default one.
+  // Not a section: Connections, the default one.
   await page.goto('/settings/nope')
-  await expect(page).toHaveURL(/\/b\/settings\/usage$/)
-  await expect(heading(page, 'Usage')).toBeVisible()
+  await expect(page).toHaveURL(/\/b\/settings\/connections$/)
+  await expect(heading(page, 'Connections')).toBeVisible()
   // An old classic section id is not a section either; it never shows an empty page.
   await page.goto('/settings/logs')
-  await expect(page).toHaveURL(/\/b\/settings\/usage$/)
+  await expect(page).toHaveURL(/\/b\/settings\/connections$/)
 })
 
 test('back and forward move between sections', async ({ page }) => {

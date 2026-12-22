@@ -6,7 +6,6 @@ import {
   useSetKnowledgeAccess,
 } from '../../routes/team/knowledge-access-queries.ts'
 import { tabFailure } from '../../routes/team/tab-errors.ts'
-import { boldSettingsSectionLink } from '../bold-links.ts'
 import { Fail, MoreCard, useFoldedList } from './MoreCard.tsx'
 
 export function CanUseCard({ agent, coding }: { agent: AgentDetail; coding: boolean }) {
@@ -58,7 +57,7 @@ export function CanUseCard({ agent, coding }: { agent: AgentDetail; coding: bool
           ? servers.map((tool) => `${tool.label}${tool.enabled ? '' : ' (off)'}`).join(', ')
           : 'none'}{' '}
         ·{' '}
-        <Link className="link" to={boldSettingsSectionLink('tools')}>
+        <Link className="link" to="/b/connectors">
           Manage
         </Link>
       </span>

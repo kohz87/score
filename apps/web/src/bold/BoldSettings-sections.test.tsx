@@ -11,8 +11,12 @@ test('the nine Settings sections open their bold views, including Connections, T
   const nav = screen.getByRole('navigation', { name: 'Settings' })
   fireEvent.click(within(nav).getByRole('button', { name: /^Tools and triggers/ }))
   expect(await screen.findByRole('heading', { name: 'Tools and triggers' })).toBeDefined()
-  expect(await screen.findByText('files')).toBeDefined()
-  expect(screen.getByRole('button', { name: 'New trigger' })).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'New trigger' })).toBeDefined()
+  // RT.U1-6: the tool servers are on the Connectors page, which Settings links to.
+  expect(screen.getByRole('link', { name: 'Connectors' }).getAttribute('href')).toBe(
+    '/b/connectors',
+  )
+  expect(screen.queryByRole('form', { name: 'Add a tool server' })).toBeNull()
   fireEvent.click(within(nav).getByRole('button', { name: /^Look/ }))
   expect(await screen.findByRole('heading', { name: 'Look' })).toBeDefined()
   expect(screen.getByRole('radiogroup', { name: 'Mode on this device' })).toBeDefined()

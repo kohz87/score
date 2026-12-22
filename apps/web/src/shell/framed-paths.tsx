@@ -47,6 +47,8 @@ export function toBoldPath(to: string, rooms: readonly FrameRoom[] = []): string
   if (under(path, '/team')) return `/b/agents${path.slice('/team'.length)}${rest}`
   const recipes = recipesPath(path, rest)
   if (recipes) return recipes
+  // RT.U1-6: Reports is a page of its own; Settings no longer has Usage.
+  if (path === '/reports' || path === '/settings/usage') return `/b/reports${rest}`
   // A run opens in the room's Runs side panel (2.5.0); the query and #hash go with it.
   const run = /^\/runs\/([^/]+)$/.exec(path)
   if (run) {
@@ -125,7 +127,7 @@ export function classicRedirectFor(pathname: string, search: string, hash = ''):
     const query = params.toString()
     return `/b/knowledge${query ? `?${query}` : ''}${hash}`
   }
-  if (pathname === '/reports') return `/b/settings/usage${search}${hash}`
+  if (pathname === '/reports' || pathname === '/settings/usage') return `/b/reports${search}${hash}`
   if (under(pathname, '/settings') || under(pathname, '/terminal'))
     return `/b${pathname}${search}${hash}`
   return null
