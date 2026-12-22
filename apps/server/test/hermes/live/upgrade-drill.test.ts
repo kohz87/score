@@ -7,7 +7,7 @@ import {
   type Fingerprint,
   type TestedFingerprint,
 } from '../../../src/hermes/live/fingerprint.ts'
-import { KNOWN_PATTERN_KEYS } from '../../../src/hermes/pattern-keys.ts'
+import { KNOWN_PATTERN_KEYS } from '../../../src/domain/engine/pattern-keys.ts'
 
 // Task 5.4 (docs/reviews/2026-10-08-hermes-upgrade-drill.md). The fixture is what
 // `scripts/hermes-drill-facts.py` reads out of the hermes-agent sources at the two revisions; nothing here runs Hermes.
