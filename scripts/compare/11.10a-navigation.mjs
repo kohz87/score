@@ -14,6 +14,6 @@ export async function openBoard(page, number) {
 
 export async function openApp(page, path) {
   await page.goto(`${baseURL}${path}`)
-  await page.locator('[data-ui="bold"] .top .word').waitFor({ timeout: 20_000 })
+  await page.locator('[data-ui="bold"] :is(.bold-rail, .bold-tabbar)').waitFor({ timeout: 20_000 })
   await waitForFonts(page)
 }

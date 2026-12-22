@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CHIP_MIN_HEIGHT, chipClearance, jumpTarget } from './needs-jump.ts'
+import { jumpTarget } from './needs-jump.ts'
 
 const view = { top: 100, bottom: 500 }
 
@@ -40,35 +40,20 @@ test('with cards on both sides the count is all of them and the target is the ne
   ).toEqual({ count: 2, direction: 'down', key: 'near-down' })
 })
 
-test('the chip clears its own height, its lift and a gap; a chip never counts shorter than its CSS height', () => {
-  expect(chipClearance(36)).toBe(52)
-  expect(chipClearance(40)).toBe(56)
-  expect(chipClearance(0)).toBe(CHIP_MIN_HEIGHT + 16)
-})
-
-test('a card whose bottom is under the chip counts as below, so the chip never covers its buttons', () => {
-  const clearance = chipClearance(36)
-  // Inside the view, but its bottom edge is within the chip's strip (500 - 52 = 448).
-  expect(jumpTarget(view, [{ key: 'a', top: 300, bottom: 460 }], clearance)).toEqual({
+// Until RT.U1-1 the chip floated over the stream and a card under it was counted as out of view (chipClearance). The
+// chip has a row of its own now (needs-inline.test.tsx, e2e/v2-protected-clear.spec.ts), so the view's edge is the limit.
+test('a card cut off at the bottom counts as below, however little of it is missing', () => {
+  expect(jumpTarget(view, [{ key: 'a', top: 300, bottom: 501 }])).toEqual({
     count: 1,
     direction: 'down',
     key: 'a',
   })
-  // Its bottom is just above the strip: in view.
-  expect(jumpTarget(view, [{ key: 'a', top: 300, bottom: 448 }], clearance)).toBeNull()
-  // Without a chip the same card is in view.
-  expect(jumpTarget(view, [{ key: 'a', top: 300, bottom: 460 }])).toBeNull()
 })
 
-test('the nearest card is measured from the top of the chip’s strip', () => {
-  const clearance = 52
-  const result = jumpTarget(
-    view,
-    [
-      { key: 'far', top: 900, bottom: 1000 },
-      { key: 'near', top: 440, bottom: 480 },
-    ],
-    clearance,
-  )
+test('the nearest card is measured from the view’s bottom edge', () => {
+  const result = jumpTarget(view, [
+    { key: 'far', top: 900, bottom: 1000 },
+    { key: 'near', top: 490, bottom: 530 },
+  ])
   expect(result).toEqual({ count: 2, direction: 'down', key: 'near' })
 })

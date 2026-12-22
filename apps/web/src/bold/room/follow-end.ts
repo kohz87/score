@@ -33,7 +33,11 @@ export function useFollowEnd(
     let lastHeight = element.scrollHeight
     // Up means the reader moved: a stream that got shorter also lowers scrollTop (the browser clamps it), and that
     // is not the reader leaving the end.
-    const movedUp = () => element.scrollTop < lastTop - 1 && element.scrollHeight >= lastHeight
+    // Still on the last pixel is not leaving either: a view that got taller (the needs-you chip's row went) is clamped.
+    const movedUp = () =>
+      element.scrollTop < lastTop - 1 &&
+      element.scrollHeight >= lastHeight &&
+      element.scrollHeight - element.scrollTop - element.clientHeight > 1
     const remember = () => {
       lastTop = element.scrollTop
       lastHeight = element.scrollHeight

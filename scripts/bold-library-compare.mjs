@@ -330,7 +330,9 @@ try {
 
     await page.setViewportSize(viewport)
     await page.goto(`${baseURL}/b`)
-    await page.locator('[data-ui="bold"] .top .word').waitFor({ timeout: 20_000 })
+    await page
+      .locator('[data-ui="bold"] :is(.bold-rail, .bold-tabbar)')
+      .waitFor({ timeout: 20_000 })
     if (viewport.width < 861) await page.getByRole('button', { name: 'Open side panel' }).click()
     await page.getByRole('button', { name: /^Work/ }).click()
     await page.getByRole('button', { name: /^Library/ }).click()

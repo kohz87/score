@@ -441,8 +441,6 @@ export function RoomMessageStream({
       {nodes}
       <NeedsSlot id={slotIds.end} />
       <RoomTyping agents={agents} typing={typing} />
-      {/* Sticks above the composer: "2 need you ↑" when a card is out of view. */}
-      <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
     </div>
   )
 }
