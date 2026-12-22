@@ -107,8 +107,8 @@ test('conflict, older version, scrubbed export and delete', async ({ page }) => 
   await exported.getByRole('button', { name: 'Close' }).click()
 
   page.once('dialog', (dialog) => dialog.accept())
-  await (await openMore(page)).getByRole('button', { name: 'Delete recipe' }).click()
-  await expect(page.getByText('Deleted the recipe.')).toBeVisible({ timeout: 20_000 })
+  await (await openMore(page)).getByRole('button', { name: 'Delete workflow' }).click()
+  await expect(page.getByText('Deleted the workflow.')).toBeVisible({ timeout: 20_000 })
   expect((await workflows(page)).some((workflow) => workflow.id === id)).toBe(false)
 })
 
@@ -138,7 +138,7 @@ test('a saved version opens read-only, Preview plays without running, and Run op
     edges: [{ id: 'e1', from: 'one', port: 'ok', to: 'done' }],
   })
   await openRecipes(page, id)
-  await expect(page.getByRole('textbox', { name: 'Recipe name' })).toHaveValue(name)
+  await expect(page.getByRole('textbox', { name: 'Workflow name' })).toHaveValue(name)
 
   await openMore(page)
   await page.getByLabel('View a saved version (read-only)').selectOption('1')

@@ -1,45 +1,4 @@
-/* Decision 183, mock-up 28-tasks-main: the Tasks views as pills; the open one is the light object. */
-[data-ui='bold'] .bold-tt {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 0.93em;
-}
-[data-ui='bold'] .bold-tt-tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--ink2);
-  font-weight: 600;
-  text-decoration: none;
-}
-[data-ui='bold'] .bold-tt-tab:hover {
-  color: var(--ink);
-}
-[data-ui='bold'] .bold-tt-tab[aria-current='page'] {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
-/* On a phone the three views share the row, each a 44px chip (mock-up 28-tasks-phone). */
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-tt {
-    width: 100%;
-    flex-wrap: nowrap;
-  }
-
-  [data-ui='bold'] .bold-tt-tab {
-    flex: 1;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0;
-  }
-}
-
-/* The one Tasks header (TasksHeader): title, action and views on one row at the same place on every Tasks page. */
+/* The Tasks header (TasksHeader): title, action and "needs you" on one row. */
 [data-ui='bold'] .bold-th {
   display: flex;
   flex-direction: column;
@@ -53,7 +12,7 @@
 }
 [data-ui='bold'] .bold-th h1 {
   margin: 0;
-  /* As tall as a page's action button: a page without one (Recipes) puts the views at the same height, wrapped or not. */
+  /* As tall as the action button beside it. */
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -65,13 +24,9 @@
   margin: 0;
   max-width: 640px;
 }
-/* On a phone the views take the whole second row, below the title and action. */
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-th-sub {
     font-size: 14px;
-  }
-  [data-ui='bold'] .bold-th .bold-tt {
-    order: 10;
   }
   [data-ui='bold'] .bold-th-gap {
     display: none;

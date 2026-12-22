@@ -57,7 +57,7 @@ export function BoldRecipeWorkspace({
   )
   return (
     <div className="bold-rp-body">
-      <section className="bold-rp-main" aria-label="The recipe">
+      <section className="bold-rp-main" aria-label="The workflow">
         {graph ? (
           <div className="bold-rp-graph wf-editor">
             {overlay && previewing === null && !viewing && (
@@ -100,8 +100,11 @@ export function BoldRecipeWorkspace({
         ) : (
           <div className="bold-rp-text">
             {analysis.listable ? null : (
-              <section className="bold-inner bold-recipes-graphnote" aria-label="Graph-only recipe">
-                <b>This recipe is easier to edit as a graph.</b>
+              <section
+                className="bold-inner bold-recipes-graphnote"
+                aria-label="Graph-only workflow"
+              >
+                <b>This workflow is easier to edit as a graph.</b>
                 <p>
                   {analysis.graphOnlyReasons.join(' ')} The step list can’t show every path
                   faithfully, so it is read-only here.
@@ -148,7 +151,7 @@ export function BoldRecipeWorkspace({
         )}
 
         <details className="bold-inner bold-recipes-details">
-          <summary>Recipe details</summary>
+          <summary>Workflow details</summary>
           <fieldset className="bold-recipes-details-fields" disabled={viewing}>
             <label className="bold-lab">
               Description (optional)

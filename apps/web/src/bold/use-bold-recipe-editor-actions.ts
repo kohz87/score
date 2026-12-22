@@ -235,8 +235,8 @@ export function useBoldRecipeEditorActions(
         onSuccess: () =>
           onNotice(
             archiving
-              ? 'Archived the recipe. Its runs stay.'
-              : 'Unarchived the recipe. It is offered again.',
+              ? 'Archived the workflow. Its runs stay.'
+              : 'Unarchived the workflow. It is offered again.',
           ),
         onError: (error) => onNotice(describeError(error)),
       },

@@ -77,7 +77,7 @@ describe('the step list is a faithful face of the workflow definition', () => {
       ],
     }
     expect(analyzeRecipe(cycle)).toMatchObject({ listable: false })
-    expect(analyzeRecipe(cycle).graphOnlyReasons).toContain('The recipe contains a loop.')
+    expect(analyzeRecipe(cycle).graphOnlyReasons).toContain('The workflow contains a loop.')
 
     const unknown = {
       ...releaseDefinition,
@@ -88,7 +88,7 @@ describe('the step list is a faithful face of the workflow definition', () => {
     }
     expect(analyzeRecipe(unknown).listable).toBe(false)
     expect(analyzeRecipe(unknown).graphOnlyReasons).toContain(
-      'Edge missing points at a step that is not in this recipe.',
+      'Edge missing points at a step that is not in this workflow.',
     )
 
     const badPort = {

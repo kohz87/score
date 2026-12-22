@@ -95,7 +95,7 @@ test('3.23.0: a run answered without its topic shows an error, never a success c
   fireEvent.click(await fillLeadJob(dialog))
   expect(
     await within(dialog).findByText(
-      'The run started but Score didn’t get its topic; open it from Recipes.',
+      'The run started but Score didn’t get its topic; open it from Workflows.',
     ),
   ).toBeDefined()
   expect(within(dialog).queryByText(/Open the job|Open it/)).toBeNull()
@@ -125,14 +125,14 @@ test('3.23.0: /run <name> preselects the saved recipe with that name, in any cas
       within(dialog).getByRole('radio', { name: 'Release recipe' }).getAttribute('aria-checked'),
     ).toBe('true'),
   )
-  expect(within(dialog).queryByText(/No saved recipe is called/)).toBeNull()
+  expect(within(dialog).queryByText(/No saved workflow is called/)).toBeNull()
 })
 
 test('3.23.0: /run <name> with no such recipe opens on lead decides and says so', async () => {
   openWith({ roomId: 'team-room', recipeName: 'Nothing like it' })
   const dialog = await startDialog()
   expect(
-    await within(dialog).findByText(/No saved recipe is called “Nothing like it”/),
+    await within(dialog).findByText(/No saved workflow is called “Nothing like it”/),
   ).toBeDefined()
   expect(
     within(dialog).getByRole('radio', { name: 'lead decides' }).getAttribute('aria-checked'),
@@ -143,7 +143,7 @@ test('3.23.0: several recipes with the same name are not guessed at', async () =
   state.extraWorkflows = [{ ...workflow, id: 'wf_other' }]
   openWith({ roomId: 'team-room', recipeName: 'release recipe' })
   const dialog = await startDialog()
-  expect(await within(dialog).findByText(/More than one recipe is called/)).toBeDefined()
+  expect(await within(dialog).findByText(/More than one workflow is called/)).toBeDefined()
 })
 
 test('3.23.0: a run asked for in a direct chat is refused in the checklist', async () => {

@@ -86,7 +86,7 @@ test('the editor offers coding agents for a step, refuses Antigravity with the r
     })
   })
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/b/recipes/new')
+  await page.goto('/b/workflows/new')
   await page.locator('[data-node="step1"]').click()
   const inspector = page.getByRole('complementary', { name: 'Selected step' })
   const picker = inspector.getByLabel(/^Agent/)

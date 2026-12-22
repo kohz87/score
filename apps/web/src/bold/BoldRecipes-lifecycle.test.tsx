@@ -32,14 +32,14 @@ test('a recipe with runs can be archived, and an archived one is hidden until Ar
     return undefined
   }
   try {
-    mount('/b/tasks/recipes/wf-release')
+    mount('/b/workflows/wf-release')
     fireEvent.click(await screen.findByRole('button', { name: 'More' }))
     // Delete recipe is for a recipe nothing has run; this one has runs.
-    expect(screen.queryByRole('button', { name: 'Delete recipe' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete workflow' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
-    expect(await screen.findByText(/Archived: this recipe is hidden/)).toBeDefined()
+    expect(await screen.findByText(/Archived: this workflow is hidden/)).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }))
-    await waitFor(() => expect(screen.queryByText(/Archived: this recipe is hidden/)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/Archived: this workflow is hidden/)).toBeNull())
   } finally {
     fixtures['/api/workflows'] = original
   }
@@ -59,28 +59,28 @@ test('Delete with runs asks for the recipe name and says it can not be undone', 
     return json({ deletedRuns: 2 })
   }
   try {
-    const router = mount('/b/tasks/recipes/wf-release')
+    const router = mount('/b/workflows/wf-release')
     fireEvent.click(await screen.findByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete with runs…' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete recipe with its runs' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete workflow with its runs' })
     expect(dialog.getAttribute('data-protected')).toBe('flex')
     expect(dialog.textContent).toContain('can’t be undone')
     const confirm = within(dialog).getByRole('button', {
-      name: 'Delete recipe and runs',
+      name: 'Delete workflow and runs',
     }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
-    fireEvent.change(within(dialog).getByLabelText(/Type the recipe/), {
+    fireEvent.change(within(dialog).getByLabelText(/Type the workflow/), {
       target: { value: releaseDetail.name },
     })
     expect(confirm.disabled).toBe(false)
     fireEvent.click(confirm)
     await waitFor(() => expect(body).toEqual({ confirm: releaseDetail.name }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/b/tasks/recipes'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/b/workflows'))
     // The library says what happened.
-    expect((await screen.findByText('Deleted the recipe.')).getAttribute('role')).toBe('status')
+    expect((await screen.findByText('Deleted the workflow.')).getAttribute('role')).toBe('status')
     // The history entry no longer carries it, so a reload or a later visit doesn't repeat it (3.29.0 review).
     await waitFor(() => expect(router.state.location.state).toBeNull())
-    expect(screen.getByText('Deleted the recipe.')).toBeDefined()
+    expect(screen.getByText('Deleted the workflow.')).toBeDefined()
   } finally {
     fixtures['/api/workflows'] = original
   }
@@ -94,12 +94,12 @@ test('the delete-with-runs dialog takes focus, Escape cancels, and focus returns
     items: [{ ...releaseDetail, used: true, archivedAt: null }],
   }
   try {
-    mount('/b/tasks/recipes/wf-release')
+    mount('/b/workflows/wf-release')
     const more = await screen.findByRole('button', { name: 'More' })
     fireEvent.click(more)
     fireEvent.click(screen.getByRole('button', { name: 'Delete with runs…' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete recipe with its runs' })
-    const field = within(dialog).getByLabelText(/Type the recipe/)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete workflow with its runs' })
+    const field = within(dialog).getByLabelText(/Type the workflow/)
     await waitFor(() => expect(document.activeElement).toBe(field))
     fireEvent.keyDown(dialog, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())

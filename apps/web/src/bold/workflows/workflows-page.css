@@ -1,0 +1,173 @@
+/* RT.U1-3: the Workflows page head and the Runs table. Values follow docs/design/v2/prototype/style.css (the Workflows
+   rules) and the shell's 16px page inset. Class names start with bold-wfp- so they cannot collide with classic CSS. */
+/* A Workflows page starts at the rail: the head and the view carry their own 16px. */
+[data-ui='bold'] .main:has(.bold-wfp-page) {
+  padding: 0 env(safe-area-inset-right, 0px) 24px 0;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .main:has(.bold-wfp-page) {
+    padding: 0 env(safe-area-inset-right, 0px) calc(76px + env(safe-area-inset-bottom, 0px))
+      env(safe-area-inset-left, 0px);
+  }
+}
+
+/* `.bold-page` centres a 1200px column with gaps; a Workflows page is as wide as the frame and its head is flush. */
+[data-ui='bold'] .bold-wfp-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+}
+
+[data-ui='bold'] .bold-wfp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12px * var(--bold-d, 1));
+}
+
+[data-ui='bold'] .bold-wfp-lede-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+[data-ui='bold'] .bold-wfp-lede-row p {
+  flex: 1 1 260px;
+  max-width: 640px;
+}
+
+[data-ui='bold'] .bold-wfp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  /* 18px (20px on a phone) is the page frame's top: the title sits as high as on Tasks, Agents and Screens. */
+  padding: 18px 16px 12px;
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-wfp-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+[data-ui='bold'] .bold-wfp-gap {
+  flex: 1 1 auto;
+}
+
+[data-ui='bold'] .bold-wfp-view {
+  min-width: 0;
+  padding: 16px;
+}
+
+[data-ui='bold'] .bold-wfp-head .seg a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 calc(14px * var(--bold-d, 1));
+  border-radius: 999px;
+  color: var(--ink2);
+  font-size: 0.87em;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-wfp-head .seg a.on {
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+/* A phone: the views take a row of their own, at the same height on all three. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-wfp-head {
+    flex-wrap: wrap;
+    padding-top: 20px;
+  }
+
+  [data-ui='bold'] .bold-wfp-head .seg {
+    order: 2;
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  [data-ui='bold'] .bold-wfp-head .seg a {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+  }
+}
+
+[data-ui='bold'] .bold-wfp-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-wfp-scroll {
+  overflow-x: auto;
+}
+
+[data-ui='bold'] .bold-wfp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-wfp-table th {
+  padding: 0 8px 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+[data-ui='bold'] .bold-wfp-table td {
+  padding: 10px 8px 10px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+[data-ui='bold'] .bold-wfp-table .bold-wfp-open {
+  text-align: right;
+}
+
+[data-ui='bold'] .bold-wfp-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--line2);
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-wfp-chip-wait {
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-wfp-chip-ok {
+  color: var(--ok);
+}
+
+[data-ui='bold'] .bold-wfp-chip-bad {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .bold-wfp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The page's action sits at the far end of its line, as in the prototype. */
+[data-ui='bold'] .bold-wfp-lede-row button {
+  margin-left: auto;
+}

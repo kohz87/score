@@ -1,4 +1,4 @@
-/* Decision 183, mock-up 28-tasks-recipe: the cards beside a saved recipe, and the recipes list on the left. */
+/* Decision 183, mock-up 28-tasks-recipe: the cards of a saved workflow, and the workflows list on the left. */
 [data-ui='bold'] .bold-rs-col {
   display: flex;
   flex-direction: column;
@@ -80,7 +80,7 @@
   }
 }
 
-/* The recipes list: a column on wide screens only; the library's cards serve a narrower page. */
+/* The workflows list: a column from 901px; the library's cards serve a narrower page. */
 [data-ui='bold'] .bold-rn {
   display: none;
   flex-direction: column;
@@ -126,35 +126,42 @@
   font-weight: 700;
 }
 
-/* The page: title and views, then the list, the recipe and its cards. */
-/* The same width as the other Tasks pages, so the views don't move when switching between them. */
-[data-ui='bold'] .bold-rt {
-  max-width: 1392px;
-}
+/* The Designer: the list at 220px, the editor, and its step settings (340px; 300px at 1280px and below). The Repeats
+   and runs cards of a saved workflow sit under the editor. At 900px and below the list column goes and the settings
+   stack under the canvas (a bottom sheet at 860px and below, as before). */
 [data-ui='bold'] .bold-rt-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
   align-items: start;
 }
-@media (min-width: 1280px) {
+@media (min-width: 901px) {
   [data-ui='bold'] .bold-rt-cols--recipe {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
   }
   [data-ui='bold'] .bold-rt-cols--recipe .bold-rn {
     display: flex;
   }
-}
-@media (min-width: 1280px) {
   [data-ui='bold'] .bold-rt-cols--saved .bold-rs-col {
     grid-column: 2;
   }
-}
-@media (min-width: 1700px) {
-  [data-ui='bold'] .bold-rt-cols--saved .bold-rs-col {
-    grid-column: auto;
+  [data-ui='bold'] .bold-rt .bold-rp-aside:not(.bold-rp-sheet) {
+    width: 340px;
   }
-  [data-ui='bold'] .bold-rt-cols--saved {
-    grid-template-columns: 260px minmax(0, 1fr) 400px;
+}
+@media (min-width: 901px) and (max-width: 1280px) {
+  [data-ui='bold'] .bold-rt .bold-rp-aside:not(.bold-rp-sheet) {
+    width: 300px;
+  }
+}
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-rt .bold-rp-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  [data-ui='bold'] .bold-rt .bold-rp-aside:not(.bold-rp-sheet) {
+    width: 100%;
+    position: static;
+    max-height: none;
   }
 }

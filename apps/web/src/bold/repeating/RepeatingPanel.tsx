@@ -128,7 +128,7 @@ export function RepeatingPanel({
   return (
     <div className="bold-rj-panel-body">
       <div className="bold-rj-panel-head">
-        <h2>{current ? current.title : 'New repeating job'}</h2>
+        <h2>{current ? current.title : 'New schedule'}</h2>
         <button type="button" className="bold-rj-quiet" onClick={onClose}>
           Close
         </button>

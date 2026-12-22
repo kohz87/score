@@ -89,7 +89,7 @@ test("a failed live check says it couldn't check the recipe and keeps Save disab
   await page.locator('[data-node="step1"]').click()
   await inspector(page).getByLabel('Agent').selectOption({ label: 'builder' })
   await inspector(page).getByRole('combobox', { name: 'Instruction' }).fill('Write a short note.')
-  await expect(page.getByText("Couldn't check this recipe", { exact: true })).toBeVisible({
+  await expect(page.getByText("Couldn't check this workflow", { exact: true })).toBeVisible({
     timeout: 20_000,
   })
   // Other tests save versions on the shared fake server, so the number varies.

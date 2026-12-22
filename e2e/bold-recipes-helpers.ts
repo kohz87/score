@@ -21,19 +21,19 @@ export async function showText(page: Page) {
 }
 
 export async function openRecipes(page: Page, id = 'new') {
-  await page.goto(`/b/recipes/${id}`)
-  await expect(page.getByRole('region', { name: 'Recipe editor' })).toBeVisible()
+  await page.goto(`/b/workflows/${id}`)
+  await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
 }
 
 /** Opens a saved recipe from the library and switches to its step list. */
 export async function openRecipeText(page: Page, name: string) {
   // 3.29.0: Settings > Recipes is a library of cards; Edit opens one.
-  await page.goto('/b/recipes')
+  await page.goto('/b/workflows')
   await page
     .getByRole('listitem', { name, exact: true })
     .getByRole('link', { name: /^Edit/ })
     .click()
-  await expect(page.getByRole('region', { name: 'Recipe editor' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
   await showText(page)
 }
 
@@ -52,7 +52,7 @@ export async function openDetails(page: Page) {
 }
 
 export async function nameRecipe(page: Page, name: string) {
-  await page.getByRole('textbox', { name: 'Recipe name' }).fill(name)
+  await page.getByRole('textbox', { name: 'Workflow name' }).fill(name)
 }
 
 export async function chooseStep(page: Page, text: string) {

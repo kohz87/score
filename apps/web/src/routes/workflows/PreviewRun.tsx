@@ -172,7 +172,7 @@ export function WorkflowPreview({
         states={cards}
         edges={state.edges}
         readOnly
-        ariaLabel="Preview of the recipe. Nothing runs."
+        ariaLabel="Preview of the workflow. Nothing runs."
       />
     </section>
   )

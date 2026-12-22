@@ -35,7 +35,7 @@ test('a blocked task reads as needs you, a working one as in progress', () => {
   ).toBe('needs you')
 })
 
-test('repeating counts jobs and recipe steps together; tasks count on their own', () => {
+test('repeating counts jobs and workflow steps together; tasks count on their own', () => {
   const assigned = assignedFixture({
     repeating: [repeatingJob({ id: 'r1', title: 'Morning summary' })],
     recipeSteps: [

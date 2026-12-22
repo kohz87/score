@@ -40,7 +40,7 @@ export async function finishStartJob(
   const start = dialog.getByRole('button', { name: 'Start the job' })
   await expect(start).toBeEnabled({ timeout: 30_000 })
   // 3.28.0: Run… opens in the team room, which holds jobs already; the run starts in a chat of its own.
-  await startInOwnChat(page, 'Recipe')
+  await startInOwnChat(page, 'Workflow')
   await expect(dialog.getByRole('heading', { name: 'Started' })).toBeVisible({ timeout: 30_000 })
 }
 
@@ -67,8 +67,8 @@ export async function startRecipe(
   inputs: Record<string, string> = {},
   options: StartOptions = {},
 ) {
-  await page.goto(`/b/recipes/${id}`)
-  await expect(page.getByRole('region', { name: 'Recipe editor' })).toBeVisible()
+  await page.goto(`/b/workflows/${id}`)
+  await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
   // 3.29.0: Run… is in the editor's ⋯ menu.
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Run…' }).click()

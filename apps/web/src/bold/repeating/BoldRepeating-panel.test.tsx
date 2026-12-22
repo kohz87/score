@@ -22,8 +22,8 @@ const writes = () => state.requests.filter((item) => item.method !== 'GET')
 test('a new job: agent chips (Hermes agents only), fields, and one create with a key and the browser zone', async () => {
   seed()
   mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'New repeating job' }))
-  const panel = await screen.findByRole('complementary', { name: 'New repeating job' })
+  fireEvent.click(await screen.findByRole('button', { name: 'New schedule' }))
+  const panel = await screen.findByRole('complementary', { name: 'New schedule' })
   const who = within(panel).getByRole('radiogroup', { name: 'Assigned to' })
   expect(within(who).queryByRole('radio', { name: 'coder' })).toBeNull()
   expect(within(who).getByRole('radio', { name: 'builder' }).getAttribute('aria-checked')).toBe(
@@ -43,7 +43,7 @@ test('a new job: agent chips (Hermes agents only), fields, and one create with a
   fireEvent.click(within(panel).getByRole('radio', { name: 'Nowhere, just the run' }))
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   await waitFor(() =>
-    expect(screen.queryByRole('complementary', { name: 'New repeating job' })).toBeNull(),
+    expect(screen.queryByRole('complementary', { name: 'New schedule' })).toBeNull(),
   )
   const made = sent('POST', '/api/agents/')
   expect(made).toHaveLength(1)
@@ -224,10 +224,10 @@ test('A recipe… swaps the agents for the recipes, and back', async () => {
   seed()
   mount()
   const panel = await openEdit('Morning summary')
-  fireEvent.click(within(panel).getByRole('button', { name: 'A recipe…' }))
+  fireEvent.click(within(panel).getByRole('button', { name: 'A workflow…' }))
   expect(
     (await within(panel).findByRole('link', { name: 'Release notes' })).getAttribute('href'),
-  ).toBe('/b/tasks/recipes/wf1')
+  ).toBe('/b/workflows/wf1')
   expect(within(panel).queryByRole('radio', { name: 'builder' })).toBeNull()
   fireEvent.click(within(panel).getByRole('button', { name: 'Back to agents' }))
   expect(within(panel).getByRole('radio', { name: 'builder' })).toBeTruthy()

@@ -75,10 +75,10 @@ test('each kind of assignment is a link into Tasks, with its schedule in words o
   renderAssigned()
   const job = await screen.findByRole('link', { name: /^Morning summary/ })
   expect(job.textContent).toBe('Morning summary · 0 8 * * * · next in 14 h')
-  expect(job.getAttribute('href')).toBe('/b/tasks/repeating?agent=builder')
+  expect(job.getAttribute('href')).toBe('/b/workflows/scheduled?agent=builder')
   const step = screen.getByRole('link', { name: /^Release notes/ })
-  expect(step.textContent).toBe('Release notes (Draft) · recipe step · 0 16 * * 5')
-  expect(step.getAttribute('href')).toBe('/b/tasks/recipes/wf-1')
+  expect(step.textContent).toBe('Release notes (Draft) · workflow step · 0 16 * * 5')
+  expect(step.getAttribute('href')).toBe('/b/workflows/wf-1')
   const working = screen.getByRole('link', { name: 'Fix the feed cursor · task · in progress' })
   expect(working.getAttribute('href')).toBe('/b/tasks')
   expect(screen.getByRole('link', { name: 'Paginate the feed · task · to do' })).toBeDefined()
@@ -86,7 +86,7 @@ test('each kind of assignment is a link into Tasks, with its schedule in words o
   expect(screen.getByText('Read here, set in Tasks.')).toBeDefined()
 })
 
-test('a recipe step with no schedule says only that it is a recipe step', async () => {
+test('a workflow step with no schedule says only that it is a workflow step', async () => {
   stub(
     assignedFixture({
       recipeSteps: [
@@ -95,7 +95,9 @@ test('a recipe step with no schedule says only that it is a recipe step', async 
     }),
   )
   renderAssigned()
-  expect(await screen.findByRole('link', { name: 'Hand-off (Review) · recipe step' })).toBeDefined()
+  expect(
+    await screen.findByRole('link', { name: 'Hand-off (Review) · workflow step' }),
+  ).toBeDefined()
 })
 
 test('nothing assigned says so, and the Tasks link stays', async () => {

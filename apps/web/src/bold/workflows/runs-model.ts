@@ -1,0 +1,73 @@
+// RT.U1-3: the rows of the Runs view. A workflow run and a lead-decides run share one list; both come from the stream.
+import type { OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
+import { boldRunLink } from '../bold-links.ts'
+import { statusLabel } from '../../routes/orchestrations/orch-model.ts'
+
+export type RunRow = {
+  id: string
+  name: string
+  status: string
+  tone: 'ok' | 'bad' | 'wait' | 'quiet'
+  startedAt: string
+  endedAt: string | null
+  to: string
+}
+
+type RunLike = {
+  id: string
+  status: WorkflowRunSummary['status']
+  needsYou: readonly unknown[]
+  briefId: string
+  createdAt: string
+  endedAt: string | null
+}
+
+function rowFrom(run: RunLike, name: string): RunRow {
+  const waiting = run.needsYou.length > 0
+  const tone: RunRow['tone'] = waiting
+    ? 'wait'
+    : run.status === 'succeeded'
+      ? 'ok'
+      : run.status === 'failed'
+        ? 'bad'
+        : 'quiet'
+  return {
+    id: run.id,
+    name,
+    status: waiting ? 'Needs you' : statusLabel[run.status],
+    tone,
+    startedAt: run.createdAt,
+    endedAt: run.endedAt,
+    to: boldRunLink(run.briefId),
+  }
+}
+
+/** Every run, newest first (ties by id). An id in both lists is shown once, as the workflow run. */
+export function runRows(
+  workflows: readonly WorkflowRunSummary[],
+  leads: readonly OrchestrationSummary[],
+): RunRow[] {
+  const rows = new Map<string, RunRow>()
+  for (const lead of leads) rows.set(lead.id, rowFrom(lead, lead.title))
+  for (const run of workflows) rows.set(run.id, rowFrom(run, run.workflowName))
+  return [...rows.values()].sort(
+    (a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id),
+  )
+}
+
+function minutesAndSeconds(ms: number): string {
+  const total = Math.floor(ms / 1000)
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`
+}
+
+/** How long a run has taken: up to `now` while it has no end. "" when a date is unreadable; never negative. */
+export function took(startedAt: string, endedAt: string | null, now: Date): string {
+  const start = Date.parse(startedAt)
+  const end = endedAt === null ? now.getTime() : Date.parse(endedAt)
+  if (Number.isNaN(start) || Number.isNaN(end)) return ''
+  return minutesAndSeconds(Math.max(0, end - start))
+}

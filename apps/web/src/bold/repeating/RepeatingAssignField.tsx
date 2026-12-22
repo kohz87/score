@@ -6,7 +6,7 @@ import { useWorkflows } from '../../routes/workflows/workflow-queries.ts'
 import { Field } from './RepeatingFields.tsx'
 import { recipePath } from './RepeatingCells.tsx'
 
-// Tasks › Repeating (TR.2): Assigned to. "A recipe…" swaps the agent chips for the recipes; picking one opens that
+// Tasks › Repeating (TR.2): Assigned to. "A workflow…" swaps the agent chips for the recipes; picking one opens that
 // recipe's own Repeats card (Tasks › Recipes), where a recipe's schedule is set.
 
 export function AssignField({
@@ -41,7 +41,7 @@ export function AssignField({
             </button>
           ))}
           <button type="button" onClick={() => onRecipes(true)}>
-            A recipe…
+            A workflow…
           </button>
         </span>
       )}
@@ -54,10 +54,10 @@ function RecipeChoices({ onBack }: { onBack: () => void }) {
   const items = (recipes.data?.items ?? []).filter((recipe) => !recipe.archivedAt)
   return (
     <span className="bold-rj-recipes">
-      {recipes.isPending && <span className="bold-rj-hint">Reading recipes…</span>}
-      {recipes.isError && <span className="bold-rj-hint">Couldn’t read the recipes.</span>}
+      {recipes.isPending && <span className="bold-rj-hint">Reading workflows…</span>}
+      {recipes.isError && <span className="bold-rj-hint">Couldn’t read the workflows.</span>}
       {recipes.isSuccess && items.length === 0 && (
-        <span className="bold-rj-hint">No recipes yet.</span>
+        <span className="bold-rj-hint">No workflows yet.</span>
       )}
       <span className="bold-rj-agents">
         {items.map((recipe) => (
@@ -70,7 +70,7 @@ function RecipeChoices({ onBack }: { onBack: () => void }) {
         </button>
       </span>
       <span className="bold-rj-hint">
-        A recipe repeats from its own Repeats card; pick one to open it.
+        A workflow repeats from its own Repeats card; pick one to open it.
       </span>
     </span>
   )
