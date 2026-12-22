@@ -47,6 +47,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     const agent = getCodingAgent(this.deps.db.sqlite, agentId)
     if (!agent) return null
     const driver = driverFor(agent.runtime)
+    if (!this.deps.locator.offers(driver)) return null
     const file = resolveOnPath(driver.executable, this.deps.locator.childEnv().PATH)
     if (!file) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)

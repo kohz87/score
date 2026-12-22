@@ -5,7 +5,7 @@ import { CodingBackend } from './CodingBackend.tsx'
 const cliStates = {
   ready: 'Ready',
   not_installed: 'Not installed',
-  not_supported: 'Not supported yet',
+  not_supported: 'Turned off',
   untested_version: 'Newer than tested',
 } as const
 

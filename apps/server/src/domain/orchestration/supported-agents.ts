@@ -91,7 +91,7 @@ export function assertOrchestrationWorkers(
     throw new HttpError(
       422,
       'unsupported_agent',
-      `${unsupported.join(', ')} can’t take orchestration steps. Choose Hermes, Claude Code or Codex agents.`,
+      `${unsupported.join(', ')} can’t take orchestration steps. Choose Hermes or Codex agents.`,
     )
   const full = coding.filter((id) => isForbiddenPermission(facts!.agent(id)!.permission))
   if (full.length > 0) throw forbiddenPermissionError(full)
