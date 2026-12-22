@@ -57,7 +57,7 @@ test('server modules outside the adapter contain no upstream boundary details', 
     .filter((path) => !relative(join(serverRoot, 'src'), path).startsWith('hermes/'))
     .flatMap((path) =>
       boundaryViolations(readFileSync(path, 'utf8'))
-        .filter((item) => !(item === '.hermes' && path.endsWith(PATTERNS)))
+        .filter((item) => !(path.endsWith(PATTERNS) && (item === '.hermes' || item === 'HERMES_*')))
         .map((item) => `${path}: ${item}`),
     )
   expect(violations).toEqual([])

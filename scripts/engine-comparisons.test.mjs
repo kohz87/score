@@ -141,7 +141,7 @@ const WEB_PLACES = {
   'routes/workflows/node-inspector-helpers.ts': 4,
 }
 /** Lower a number with the places it counted; never raise one. */
-const MOST = { names: 55, lookups: 19, ports: 10, web: 64 }
+const MOST = { names: 54, lookups: 19, ports: 10, web: 64 }
 
 test('server code names an engine only where listed', () => {
   expect(count(SERVER, NAME)).toEqual(listed(NAMES))
