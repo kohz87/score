@@ -18,6 +18,14 @@ export const protectedClasses = [
   'bold-connector-form',
   'bold-connector-tools',
   'bold-engine-change',
+  // RT.R7-6: moving an agent from Hermes, back to it, and leaving it there: the dialog, what stays behind, what starts
+  // strict, the commands for Hermes, jobs that would run twice, and what "Remove agent" does in Hermes
+  'bold-move-dialog',
+  'bold-move-stays',
+  'bold-move-reset',
+  'bold-move-commands',
+  'bold-move-twice',
+  'bold-move-instead',
   'orch-decision',
   'orch-needs',
   'orch-fence',

@@ -2,6 +2,7 @@ import type { AgentSummary } from '@score/contract'
 import { ModelListSection } from '../routes/settings/ModelListSection.tsx'
 import { ChannelsCard } from './connections/ChannelsCard.tsx'
 import { HermesCard } from './connections/HermesCard.tsx'
+import { HermesLeft } from './move-from-hermes/HermesLeft.tsx'
 import { ModelProvidersCard } from './connections/ModelProvidersCard.tsx'
 import { OtherAppsCard } from './connections/OtherAppsCard.tsx'
 import { PhoneCard } from './connections/PhoneCard.tsx'
@@ -19,6 +20,7 @@ export function BoldConnections({ agents }: { agents: AgentSummary[] }) {
         <EndpointsCard agents={agents} />
         <PricesCard />
         <HermesCard agents={agents} />
+        <HermesLeft />
         <ModelProvidersCard agents={agents} />
         <div className="span2">
           <ModelListSection agents={agents} />

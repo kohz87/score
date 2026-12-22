@@ -1,5 +1,5 @@
 /* protected.css is at its size limit: the Agents page's subagent setup card (SA.1, the colours of a needs-you card) and the
-   chat picker (RT.U1-4), and the chat's amber cards and job-line link (RT.U1-8). */
+   chat picker (RT.U1-4), the chat's amber cards and job-line link (RT.U1-8), and the move from Hermes (RT.R7-6). */
 @layer score-protected {
   html[data-look='custom'] [data-ui='bold'] .bold-subagent-setup[data-protected] {
     background-color: #ececf1 !important;
@@ -156,5 +156,33 @@
     --need-quiet-line: #12131a;
     --need-line: #12131a;
     --ink: #12131a;
+  }
+  /* RT.R7-6: what stays in Hermes, what starts strict and the commands for Hermes are read whole before a person agrees:
+     no look squeezes, cuts or shrinks them. The scroll is the dialog's own. */
+  html[data-look='custom']
+    :is(
+      .bold-move-stays,
+      .bold-move-reset,
+      .bold-move-commands,
+      .bold-move-twice,
+      .bold-move-instead
+    )[data-protected] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    font-size: 14px !important;
+    color: inherit !important;
+  }
+  html[data-look='custom']
+    :is(.bold-move-stays, .bold-move-reset, .bold-move-commands, .bold-move-twice)[data-protected]
+    li {
+    display: list-item !important;
+  }
+  html[data-look='custom'] .bold-move-commands[data-protected] code {
+    display: block !important;
+    font-family: var(--font-m) !important;
+    font-size: 13px !important;
+    color: inherit !important;
+    unicode-bidi: bidi-override !important;
   }
 }

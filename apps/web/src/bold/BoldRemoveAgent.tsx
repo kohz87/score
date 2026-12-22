@@ -7,6 +7,7 @@ import { newId } from '../data/ids.ts'
 import { ProfileOperation, useProfileOperation } from '../routes/team/ProfileOperation.tsx'
 import { typedMatches, useAgentDelete } from '../routes/team/use-agent-delete.ts'
 import { useOperationDone } from './BoldAgentOperation.tsx'
+import { LeaveInstead } from './move-from-hermes/LeaveInHermes.tsx'
 import { removeProblem } from './RemoveConfirm.tsx'
 
 /**
@@ -150,6 +151,9 @@ export function BoldRemoveAgent({
         }
       }}
     >
+      {!coding && !del.operation && (
+        <LeaveInstead agentId={agentId} name={name} onLeft={() => void navigate('/b/agents')} />
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault()
