@@ -1,46 +1,49 @@
-/* The chat list column (prototype style.css 99–103): 236px, a hairline on its right; hidden at 1180px and below. */
+/* RT.U1-8: the chat list, rebuilt to the prototype (style.css "chats"): quiet names, a status dot, one small "you" tag
+   and a grey unread count. 280px; hidden at 1180px and below. Sizes come from space.css. */
 [data-ui='bold'] .bold-chat-list {
   flex: none;
-  width: 236px;
+  width: var(--list-w);
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s2);
   box-sizing: border-box;
-  padding: 14px 10px;
+  padding: var(--s4) var(--list-x);
   border-right: 1px solid var(--line2);
 }
 
 [data-ui='bold'] .bold-chat-search {
   min-width: 0;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
+  min-height: 40px;
+  margin-bottom: var(--s2);
+  padding: 0 var(--s3);
+  border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 [data-ui='bold'] .bold-chat-search::placeholder {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 [data-ui='bold'] .bold-chat-sectionhead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--s1);
+  min-height: 32px;
 }
 
 [data-ui='bold'] .bold-chat-new {
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--muted);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
@@ -48,6 +51,7 @@
 
 [data-ui='bold'] .bold-chat-new:hover {
   background: var(--panel);
+  color: var(--ink);
 }
 
 [data-ui='bold'] .bold-chat-scroll {
@@ -57,43 +61,45 @@
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: var(--s6);
+  /* Room for the focus ring of a row, which the scroll box would otherwise cut. */
+  margin: 0 calc(-1 * var(--s1));
+  padding: var(--s1);
 }
 
 [data-ui='bold'] .bold-chat-scroll section {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: var(--s1);
 }
 
 [data-ui='bold'] .bold-chat-kicker {
-  margin: 6px 6px 0;
+  flex: 1;
+  margin: 0;
+  padding: 0 var(--s3);
   font-family: var(--font-b);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--muted);
 }
 
-[data-ui='bold'] .bold-chat-scroll section + section .bold-chat-kicker {
-  margin-top: 8px;
-}
-
 [data-ui='bold'] .bold-chat-note {
-  margin: 4px 6px;
-  font-size: 13px;
+  margin: 0 var(--s3);
+  font-size: var(--text-quiet);
+  line-height: 1.6;
   color: var(--muted);
 }
 
 [data-ui='bold'] .bold-chat-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 7px 10px;
+  gap: var(--s3);
+  min-height: 44px;
+  padding: 0 var(--s3);
   border-radius: 10px;
   color: var(--ink);
+  font-size: 14px;
   text-decoration: none;
   min-width: 0;
 }
@@ -111,7 +117,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--s2);
   min-width: 0;
 }
 
@@ -119,32 +125,39 @@
 [data-ui='bold'] .bold-chat-top b {
   flex: 0 1 auto;
   min-width: 0;
-  font-weight: 700;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-[data-ui='bold'] .bold-chat-tile,
-[data-ui='bold'] .bold-chat-avatar {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
+[data-ui='bold'] .bold-chat-row:is(.on, .has-unread) .bold-chat-top b {
+  font-weight: 500;
 }
 
-/* A room's tile: the lead's colour lightened with the dark ink on it. */
-[data-ui='bold'] .bold-chat-tile {
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--chat-color, #9aa0ad) 55%, #ffffff);
-  color: #12131a;
-  font-size: 11px;
-  font-weight: 700;
+/* A room's state as a dot (the words are the row's tag and its unread count): amber waits for you, green works. */
+[data-ui='bold'] .bold-chat-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: #7c6cf2;
+}
+
+[data-ui='bold'] .bold-chat-dot.needs {
+  background: var(--you);
+}
+
+[data-ui='bold'] .bold-chat-dot.working {
+  background: var(--build);
 }
 
 /* Decision 184: the agent's body is the icon, with no circle behind it. */
 [data-ui='bold'] .bold-chat-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
   width: 18px;
   height: 18px;
 }
@@ -153,19 +166,29 @@
   --glyph-svg-size: 100%;
 }
 
-/* The light "for you" pill, the same light object the room's Needs-you card uses. */
+[data-ui='bold'] .bold-chat-list .bold-unread {
+  flex: none;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* The small amber "you" tag (prototype .ambchip). The words "needs you" are read out. */
 [data-ui='bold'] .bold-chat-needs {
   flex: none;
-  padding: 2px 8px;
+  padding: 1px var(--s2);
   border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 @media (pointer: coarse) {
-  [data-ui='bold'] .bold-chat-row,
   [data-ui='bold'] .bold-chat-search {
     min-height: 44px;
   }

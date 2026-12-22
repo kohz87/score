@@ -81,9 +81,11 @@ async function geometry(page: Page, width: number) {
     return
   }
   await expect(page.locator('.bold-tabbar')).toHaveCount(0)
-  expect((await page.locator('.bold-rail').boundingBox())!.width).toBe(76)
+  // RT.U1-8: the rail is 88px, and 76px from 1180 down.
+  const rail = width <= 1180 ? 76 : 88
+  expect((await page.locator('.bold-rail').boundingBox())!.width).toBe(rail)
   for (const item of await page.locator('.bold-rail-item').all())
-    expect((await item.boundingBox())!.width).toBe(68)
+    expect((await item.boundingBox())!.width).toBe(rail - 8)
   // The frame: at most 1200px of content, centred in the space beside the rail.
   const frame = await page.locator('main.main').evaluate((main) => {
     const style = getComputedStyle(main)
@@ -91,7 +93,7 @@ async function geometry(page: Page, width: number) {
     const right = parseFloat(style.paddingRight)
     return { content: main.clientWidth - left - right, left, right }
   })
-  expect(Math.round(frame.content)).toBe(Math.min(1200, width - 76 - 48))
+  expect(Math.round(frame.content)).toBe(Math.min(1200, width - rail - 48))
   expect(frame.left).toBe(frame.right)
 }
 
@@ -199,7 +201,7 @@ for (const size of sizes) {
 
 // Asking for the phone's side sheet at a desktop width used to set the flag that makes the rail inert, with no sheet to
 // close: every rail item, Settings included, stopped answering until a reload.
-for (const width of [1440, 1000] as const) {
+for (const width of [1440, 1100] as const) {
   test.describe(`room at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } })
 
@@ -214,7 +216,7 @@ for (const width of [1440, 1000] as const) {
       }
       // A fresh visit: a click before the last landing has rendered would leave the address unchanged for React.
       await page.goto('/b')
-      await page.getByRole('button', { name: /more open$/ }).click()
+      await page.getByRole('button', { name: /^\+\d+ more$/ }).click()
       await expect(page).toHaveURL(/\/b$/)
       await expect(dead).toHaveCount(0)
       await shellNav(page).getByRole('button', { name: 'Settings' }).click()
@@ -223,8 +225,8 @@ for (const width of [1440, 1000] as const) {
   })
 }
 
-// 601–860px: the rail is drawn and the room still uses its phone layout.
-for (const width of [601, 700, 860] as const) {
+// The rail is drawn and the side panel is a sheet: 601–860px, and 1000px, where a 640px chat column leaves it no room.
+for (const width of [601, 700, 860, 1000] as const) {
   test.describe(`room at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } })
 

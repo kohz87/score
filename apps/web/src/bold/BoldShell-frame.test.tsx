@@ -49,7 +49,7 @@ test('a phone shows the tab bar with More and opens the side panel as a sheet', 
   expect(screen.queryByRole('dialog', { name: 'Go to' })).toBeNull()
   expect(screen.queryByRole('complementary', { name: 'Side panel' })).toBeNull()
   expect(screen.queryByRole('group', { name: /Your team/ })).toBeNull()
-  const openPanel = screen.getByRole('button', { name: 'Chat info' })
+  const openPanel = screen.getByRole('button', { name: 'Results' })
   expect(openPanel.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(openPanel)
   const panel = screen.getByRole('complementary', { name: 'Side panel' })
@@ -65,7 +65,7 @@ test('a phone shows the tab bar with More and opens the side panel as a sheet', 
   expect(document.querySelector('.bold-sidecol')?.hasAttribute('hidden')).toBe(true)
   expect(nav.hasAttribute('inert')).toBe(false)
   expect(document.querySelector('.roomcol')?.hasAttribute('inert')).toBe(false)
-  const openPanelAgain = screen.getByRole('button', { name: 'Chat info' })
+  const openPanelAgain = screen.getByRole('button', { name: 'Results' })
   await waitFor(() => expect(document.activeElement).toBe(openPanelAgain))
 })
 

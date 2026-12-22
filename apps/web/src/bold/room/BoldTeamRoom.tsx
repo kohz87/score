@@ -8,6 +8,7 @@ import { roomsQuery } from '../../routes/chat/queries.ts'
 import '../../routes/chat/chat.css'
 import { NO_HEAD, type HeadSlots } from '../chats/room-head-slots.ts'
 import { LoadedTeamRoom } from './LoadedTeamRoom.tsx'
+import { isPersonBusy } from './menu-primitives.tsx'
 import { RoomUnavailable, RoomWaiting } from './RoomEntryStates.tsx'
 import { RoomTitle } from './RoomMenus.tsx'
 import { isEveryoneRoom } from './room-model.ts'
@@ -82,9 +83,10 @@ export function BoldTeamRoom({
 
   useEffect(() => {
     if (!phone || !phoneJobId) return
-    const frame = requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>('[data-phone-chat-title]')?.focus(),
-    )
+    const frame = requestAnimationFrame(() => {
+      // The chat can finish loading after the person has opened its menu or begun to write: the focus stays with them.
+      if (!isPersonBusy()) document.querySelector<HTMLElement>('[data-phone-chat-title]')?.focus()
+    })
     return () => cancelAnimationFrame(frame)
   }, [phone, phoneJobId])
 

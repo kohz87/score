@@ -27,9 +27,9 @@ export function forEachRoomViewport(
   }
 }
 
-/** The composer's destination pill. On a phone it is hidden by design (the pill composer), so read its text, not its visibility. */
+/** Who the message goes to, in the message box's first row (RT.U1-8). */
 export async function expectDestination(page: Page, label: string) {
-  await expect(page.locator('.bold-context-bar .bold-context-to')).toContainText(`in ${label}`)
+  await expect(page.locator('.chat-composer-head .bold-context-to')).toContainText(`in ${label}`)
 }
 
 export async function openJob(page: Page, title: RegExp) {

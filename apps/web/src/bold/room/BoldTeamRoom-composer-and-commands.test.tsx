@@ -1,7 +1,15 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { agents, jsonResponse, makeJob, makeMessage, renderInRoom } from './room-test-utils.tsx'
+import {
+  agents,
+  jsonResponse,
+  makeJob,
+  makeMessage,
+  openOtherRooms,
+  renderInRoom,
+} from './room-test-utils.tsx'
 import { BoldTeamRoom } from './BoldTeamRoom.tsx'
+import { isPersonBusy } from './menu-primitives.tsx'
 import { lastRequest, ParamsProbe, setupRoomTest, stubRoom } from './BoldTeamRoom-helpers.tsx'
 
 setupRoomTest()
@@ -203,4 +211,52 @@ test('on a phone, opening a chat moves focus to the chat title', async () => {
     expect(title).not.toBeNull()
     expect(document.activeElement).toBe(title)
   })
+})
+
+/** Holds the chat's jobs back, so the title's focus comes after what the person has done; `release` lets them in. */
+function stubLateJobs() {
+  const fetchMock = stubRoom([makeJob({ id: 'job-1', title: 'Activity feed' })], { older: true })
+  const fallback = fetchMock.getMockImplementation()!
+  let release = () => undefined as void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  fetchMock.mockImplementation(async (input, init) => {
+    if (String(input).startsWith('/api/rooms/room-old/jobs')) await held
+    return fallback(input, init)
+  })
+  return () => release()
+}
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 20))
+  })
+
+test('on a phone, a chat that finishes loading late leaves an open menu and its older chats open', async () => {
+  const release = stubLateJobs()
+  renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
+  await screen.findByRole('heading', { level: 1, name: '#activity-feed' })
+  await openOtherRooms()
+  const list = screen.getByRole('listbox', { name: 'Rooms and chats elsewhere' })
+  await waitFor(() => expect(list.contains(document.activeElement)).toBe(true))
+  release()
+  await frames()
+  expect(screen.getByRole('listbox', { name: 'Rooms and chats elsewhere' })).toBe(list)
+  expect(list.contains(document.activeElement)).toBe(true)
+})
+
+test('a person is busy with a menu open or words in a field, and not with an empty one', () => {
+  const show = (html: string) => {
+    document.body.innerHTML = html
+    document.querySelector<HTMLElement>('input, textarea, button')?.focus()
+    return isPersonBusy()
+  }
+  for (const role of ['menu', 'listbox']) expect(show(`<div role="${role}"></div>`)).toBe(true)
+  for (const words of ['a', ' ', 'half a thought']) {
+    expect(show(`<textarea>${words}</textarea>`)).toBe(true)
+    expect(show(`<input value="${words}" />`)).toBe(true)
+  }
+  for (const idle of ['', '<textarea></textarea>', '<input />', '<button>Go</button>'])
+    expect(show(idle)).toBe(false)
+  document.body.innerHTML = ''
 })

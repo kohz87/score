@@ -75,9 +75,9 @@ const NAME = /['"`/](?:claude|agy|codex)(?:\.exe)?['"`]/g
 const NAMED = {
   'domain/orchestration/executor-preflight.ts': [1, 'the codex runtime id, in a type'],
   'domain/orchestration/executor-workflow-preflight.ts': [1, 'the codex runtime id, in a type'],
-  'domain/orchestration/views.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'domain/orchestration/views.ts': [1, 'the codex runtime id, in types and a comparison'],
   'domain/orchestration/supported-agents.ts': [1, 'the codex runtime id: who may take steps'],
-  'domain/workflows/views-summary.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'domain/workflows/views-summary.ts': [1, 'the codex runtime id, in types and a comparison'],
   'engines/coding-engine.ts': [1, 'the codex engine’s name'],
   'engines/registry.ts': [1, 'the codex engine’s name'],
   'runtimes/coding/antigravity.ts': [1, 'the Antigravity driver declares its program'],

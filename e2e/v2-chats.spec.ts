@@ -4,7 +4,7 @@ import { makeTeam } from './one-job-helpers.ts'
 import { pair } from './pair.ts'
 import { mockThemes } from './themes-fixtures.ts'
 
-// RT.U1-4: the chat list, the room head and the one 820px column, at the prototype's widths, dark and light.
+// RT.U1-4: the chat list, the room head and the one 860px column, at the prototype's widths, dark and light.
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -38,7 +38,12 @@ async function expectOneColumn(page: Page) {
     })
     .toBeLessThanOrEqual(1)
   const { box } = await edges(page)
-  expect(box.width).toBeLessThanOrEqual(820.5)
+  // 860px at most beside the chat list; without it (601 to 1180px) the whole width between the 24px at each side.
+  const window = page.viewportSize()!.width
+  if (window > 600 && window <= 1180) {
+    const room = (await page.locator('.roomcol').boundingBox())!.width
+    expect(Math.abs(box.width - (room - 48))).toBeLessThanOrEqual(1)
+  } else expect(box.width).toBeLessThanOrEqual(860.5)
   return box.width
 }
 
@@ -104,20 +109,34 @@ for (const scheme of ['dark', 'light'] as const) {
   test.describe(scheme, () => {
     test.use({ colorScheme: scheme })
 
-    test('1440px: a 236px list, and the messages and message box share both edges', async ({
+    test('1440px: a 280px list, and the messages and message box share both edges', async ({
       page,
     }) => {
       const room = await chatWithMessages(page)
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto(`/b?room=${room.id}`)
       const list = page.getByRole('complementary', { name: 'Chats', exact: true })
-      expect((await list.boundingBox())!.width).toBe(236)
+      expect((await list.boundingBox())!.width).toBe(280)
       await expect(page.getByRole('combobox', { name: 'Chat', exact: true })).toHaveCount(0)
       await expectOneColumn(page)
       await expectReadableOwnMessage(page)
-      // With room to spare the column stops at 820px, and stays one column.
+      // Narrower, the side panel keeps its 300px, or opens over the chat: neither squeezes the other.
+      const side = page.locator('.bold-sidecol')
+      for (const width of [1394, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect
+          .poll(async () => (await side.boundingBox())?.width ?? 0)
+          .toBeGreaterThanOrEqual(300)
+        await expectOneColumn(page)
+      }
+      for (const width of [1181, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(side).toBeHidden()
+        expect(await expectOneColumn(page)).toBeGreaterThanOrEqual(639.5)
+      }
+      // With room to spare the column stops at 860px, and stays one column.
       await page.setViewportSize({ width: 1920, height: 1000 })
-      expect(Math.round(await expectOneColumn(page))).toBe(820)
+      expect(Math.round(await expectOneColumn(page))).toBe(860)
       // Your own message is a right-aligned block no wider than 560px.
       const own = (await page
         .locator('.chat-message--you .chat-message-body')
@@ -127,9 +146,11 @@ for (const scheme of ['dark', 'light'] as const) {
       const { box } = await edges(page)
       expect(Math.abs(own.x + own.width - box.right)).toBeLessThanOrEqual(1)
       await noSideScroll(page)
-      await page.getByRole('searchbox', { name: 'Search chats' }).focus()
+      await page.getByRole('button', { name: 'Find a chat' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('searchbox', { name: 'Search chats' })).toBeFocused()
       await tabTo(page, 'New room')
-      await tabTo(page, 'Chat info')
+      await tabTo(page, 'Room menu')
     })
 
     test('1000px: no list; the picker shows the open chat and switches by keyboard', async ({
@@ -183,11 +204,11 @@ for (const scheme of ['dark', 'light'] as const) {
       await noSideScroll(page)
       await head.getByRole('combobox', { name: 'Chat', exact: true }).focus()
       await tabTo(page, 'Room menu')
-      await tabTo(page, 'Chat info')
+      await tabTo(page, 'Results')
       await page.keyboard.press('Enter')
       await expect(page.getByRole('complementary', { name: 'Side panel' })).toBeVisible()
       await page.keyboard.press('Escape')
-      await expect(page.getByRole('button', { name: 'Chat info' })).toBeFocused()
+      await expect(page.getByRole('button', { name: 'Results', exact: true })).toBeFocused()
     })
   })
 }
@@ -205,7 +226,8 @@ const barLines = (page: Page) =>
     }
   })
 
-for (const width of [1000, 1440]) {
+// 1040 and 1440: the panel is beside the chat (at 1040 the column has its least, 640px); at the others it is a sheet.
+for (const width of [1000, 1040, 1200, 1440]) {
   test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
     page,
   }) => {
@@ -239,13 +261,17 @@ for (const width of [1000, 1440]) {
     await composer.press('Enter')
     const bar = page.locator('.bold-context-bar')
     await expect(bar.getByText('/compress')).toBeVisible()
-    await expect(bar.getByRole('button', { name: 'Subagents: up to 4' })).toBeVisible()
-    await expect(bar.locator('.bold-effort-choice')).toBeVisible()
-    await expect(page.locator('.bold-sidecol')).toBeVisible()
+    // RT.U1-8: who it goes to and what this message's job sets are the box's first row; the facts stay under it.
+    const who = page.locator('.chat-composer-head')
+    await expect(who.getByRole('button', { name: 'Subagents: up to 4' })).toBeVisible()
+    await expect(who.locator('.bold-effort-choice')).toBeVisible()
+    // Beside the chat only where its 640px column and the panel's 300px both fit (RT.U1-5).
+    const beside = width === 1440
+    await expect(page.locator('.bold-sidecol')).toBeVisible({ visible: beside })
     await expect.poll(async () => (await barLines(page)).spread).toBeLessThanOrEqual(3)
     expect((await barLines(page)).over).toBeLessThanOrEqual(1)
     // Who it goes to is still there to read.
-    expect((await bar.locator('.bold-context-to').boundingBox())!.width).toBeGreaterThanOrEqual(40)
+    expect((await who.locator('.bold-context-to').boundingBox())!.width).toBeGreaterThanOrEqual(40)
     // What opens from the line wraps inside itself and stays on screen.
     await bar.locator('.chat-ctx-bar-trigger').click()
     const details = page.locator('.chat-ctx-panel')

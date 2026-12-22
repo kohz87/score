@@ -28,6 +28,7 @@ import {
   seekMarker,
   type PageState,
 } from './room-message-pages.tsx'
+import { useReportOlder } from '../chats/loaded-pages.ts'
 import { RoomTyping } from './RoomTyping.tsx'
 import { useRoomLiveCards } from './use-room-live-cards.ts'
 import { useSubagentCards } from '../subagents/use-subagent-cards.ts'
@@ -86,6 +87,7 @@ export function RoomMessageStream({
       />
     ) : null
   const [older, setOlder] = useState<string[]>([])
+  useReportOlder(roomId, older)
   const [pageStates, setPageStates] = useState<Record<string, PageState>>({})
   const seeked = useRef<string | null>(null)
   const [messageNotice, setMessageNotice] = useState('')

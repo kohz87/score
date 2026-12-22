@@ -5,6 +5,7 @@ import type { ReportApproval, ReportAttempt, ReportRun } from './reports-types.t
 
 const RunRowSchema = z.object({
   profile: z.string(),
+  runtime: z.string(),
   started_at: z.iso.datetime(),
   ended_at: z.iso.datetime().nullable(),
 })
@@ -30,12 +31,17 @@ export function readReportRows(
   const toIso = new Date(to).toISOString()
   const runs = sqlite
     .prepare(
-      `SELECT profile, started_at, ended_at FROM runs
+      `SELECT profile, runtime, started_at, ended_at FROM runs
        WHERE started_at <= ? AND (ended_at IS NULL OR ended_at >= ?)`,
     )
     .all(toIso, fromIso)
     .map((row) => RunRowSchema.parse(row))
-    .map((row) => ({ agentId: row.profile, startedAt: row.started_at, endedAt: row.ended_at }))
+    .map((row) => ({
+      agentId: row.profile,
+      runtime: row.runtime,
+      startedAt: row.started_at,
+      endedAt: row.ended_at,
+    }))
   const approvals = sqlite
     .prepare(
       `SELECT profile, stage, visible, status, decision_by, created_at, decided_at, closed_at FROM approvals

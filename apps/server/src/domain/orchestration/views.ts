@@ -15,7 +15,7 @@ import { runSubagentJob } from './subagent-scope.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { workerPoliciesOf } from './coding-policy.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
-import { budgetView } from './budget.ts'
+import { acceptedCostSources, budgetView } from './budget.ts'
 import { isFenced } from './fence.ts'
 import { holdView, holdsOf, type HoldRow } from './quota-guard.ts'
 import {
@@ -330,10 +330,7 @@ export function detailOf(sqlite: DatabaseSync, o: OrchRow): OrchestrationDetail 
     subagentJob: runSubagentJob(sqlite, o.id),
     coding: {
       stepLimit: o.coding_steps,
-      acceptedUnknownCost: o.accepted_unknown_cost.filter(
-        (source): source is 'hermes' | 'claude-code' | 'codex' =>
-          source === 'hermes' || source === 'claude-code' || source === 'codex',
-      ),
+      acceptedUnknownCost: acceptedCostSources(o),
       workers: workerPoliciesOf(sqlite, o.id).map((stored) => ({
         agentId: stored.agentId,
         runtime: stored.policy.runtime as 'claude-code' | 'codex',

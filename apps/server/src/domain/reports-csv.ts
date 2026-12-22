@@ -7,6 +7,8 @@ export const reportCsvColumns = [
   'Median time (min)',
   'First-time pass (%)',
   'Spend (USD)',
+  'Runs without a known cost',
+  'Runs still open without a cost',
 ] as const
 
 const FORMULA_START = /^[=+\-@\t\r]/
@@ -27,10 +29,12 @@ export function reportsToCsv(report: Reports, names: Record<string, string>): st
     row.medianSec === null ? null : Math.round(row.medianSec / 6) / 10,
     row.firstPassRate === null ? 'n/a' : Math.round(row.firstPassRate * 100),
     row.spendUsd === null ? null : row.spendUsd.toFixed(2),
+    row.spendUnknownRuns ?? (row.spendUsd === null && !row.spendOpenRuns ? null : 0),
+    row.spendOpenRuns ?? 0,
   ])
   // Kanban attempts without a known agent (5.17a-1): counted, never assigned to anybody.
   if (report.unattributed)
-    rows.push(['Unknown agent', null, report.unattributed.runs, null, null, null])
+    rows.push(['Unknown agent', null, report.unattributed.runs, null, null, null, null, null])
   return (
     [reportCsvColumns, ...rows]
       .map((row) => row.map((cell) => csvCell(cell)).join(','))

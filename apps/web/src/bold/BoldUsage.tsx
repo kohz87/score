@@ -18,7 +18,7 @@ import { Headline } from './BoldUsageHeadline.tsx'
 import { SpendFigure } from './BoldUsageSpendFigure.tsx'
 import { SpeedByAgent } from './BoldUsageSpeedTable.tsx'
 import { TaskFigure } from './BoldUsageTaskFigure.tsx'
-import { customLabel, rangeFrom, type Range } from './bold-usage-model.ts'
+import { customLabel, rangeFrom, spendGap, type Range } from './bold-usage-model.ts'
 import { useMoney } from './use-bold-usage-money.ts'
 
 export function BoldUsage() {
@@ -218,7 +218,7 @@ export function BoldUsage() {
               stat="spend"
               label="Spend"
               value={money(report.totals.spendUsd)}
-              detail="where providers report it"
+              detail={spendGap(report.byAgent) || 'where providers report it'}
             />
           </section>
 

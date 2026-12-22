@@ -1,4 +1,5 @@
 import type { EnginePort } from '../../../src/engines/registry.ts'
+import { mergeSpend } from '../../../src/domain/run-spend.ts'
 import type { TaskDetail } from '@score/contract'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { renameSync } from 'node:fs'
@@ -273,7 +274,7 @@ describe('resumed observation', () => {
       agentIds: ['builder'],
       runs: [],
       approvals: [],
-      facts: { tasks: [], spendUsd: { builder: 0 } },
+      facts: { tasks: [], spendUsd: mergeSpend({ builder: 0 }, [], []) },
       attempts: [
         {
           agentId: null,

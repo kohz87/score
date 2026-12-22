@@ -196,10 +196,12 @@ export const ReportsSchema = z.object({
     spendUsd: z.number().nonnegative().nullable(),
     /** True when `spendUsd` includes a coding agent's API-price equivalent (a subscription is not billed per token). */
     spendEstimated: z.boolean().optional(),
-    /** Coding agents whose CLI gave no cost in the window: left out of `spendUsd` (never counted as zero). */
+    /** Agents of another engine than Hermes without any amount: left out of `spendUsd` (never counted as zero). */
     spendExcluded: z.array(AgentIdSchema).optional(),
     /** RT.R2: runs that may have cost something nobody could say; they are not in `spendUsd`. */
     spendUnknownRuns: z.int().nonnegative().optional(),
+    /** RT.R2: runs still open (running, queued or waiting) without an amount so far; not in `spendUsd` either. */
+    spendOpenRuns: z.int().nonnegative().optional(),
     /** Cached share of prompt tokens over the agents that report cache tokens; null when none does. */
     cacheHitRate: z.number().min(0).max(1).nullable().default(null),
   }),
@@ -225,9 +227,10 @@ export const ReportsSchema = z.object({
       medianSec: z.number().nonnegative().nullable(),
       firstPassRate: z.number().min(0).max(1).nullable(),
       spendUsd: z.number().nonnegative().nullable(),
-      /** Absent = `reported` (Hermes). `estimated` = coding agent API-price equivalent; `unknown` = no cost given. */
+      /** Absent = Hermes, or no run in the range. `estimated` = API-price equivalent; `unknown` = no amount (so far). */
       spendBasis: CostKindSchema.optional(),
       spendUnknownRuns: z.int().nonnegative().optional(),
+      spendOpenRuns: z.int().nonnegative().optional(),
       runtime: RuntimeSchema.optional(),
       cacheHitRate: z.number().min(0).max(1).nullable().default(null),
     }),

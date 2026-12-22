@@ -22,14 +22,15 @@
   color: var(--ink2);
 }
 
-/* Pages sit in one centred frame. The percentage resolves against .bold-frame, which holds the 76px rail too, so
+/* Pages sit in one centred frame. The percentage resolves against .bold-frame, which holds the rail too, so
    the rail is taken off first. */
 [data-ui='bold'] .main {
   --frame: 1200px;
   flex: 1;
   min-width: 0;
-  padding: 18px max(24px, env(safe-area-inset-right, 0px), calc((100% - 76px - var(--frame)) / 2))
-    28px max(24px, calc((100% - 76px - var(--frame)) / 2));
+  padding: 18px
+    max(24px, env(safe-area-inset-right, 0px), calc((100% - var(--rail-w) - var(--frame)) / 2)) 28px
+    max(24px, calc((100% - var(--rail-w) - var(--frame)) / 2));
 }
 
 /* The room and the Customizer keep the full width. */

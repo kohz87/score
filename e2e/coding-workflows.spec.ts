@@ -206,8 +206,9 @@ test.describe('a coding step in the live workflow view', () => {
     })
     await page
       .getByRole('region', { name: 'Current job' })
-      .getByRole('button', { name: 'Graph' })
+      .getByRole('button', { name: 'Job menu' })
       .click()
+    await page.getByRole('menuitem', { name: 'Show graph' }).click()
     await expect(page.locator('[data-node="draft"]')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
   }

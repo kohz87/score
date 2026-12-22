@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { agents, jsonResponse, makeJob, renderInRoom } from './room-test-utils.tsx'
 import { BoldTeamRoom } from './BoldTeamRoom.tsx'
@@ -136,14 +136,14 @@ test('an older chat that still holds several active jobs keeps choosing: the con
       'in Release notes',
     ),
   )
-  // 3.30.0: the bar is the newest active job's, with "+N more open"; the dividers stay for the rest.
+  // 3.30.0: the bar is the newest active job's, with "+N more"; the dividers stay for the rest.
   const bar = await screen.findByRole('region', { name: 'Current job' })
   expect(within(bar).getByText('Release notes')).toBeDefined()
-  expect(within(bar).getByRole('button', { name: '+1 more open' })).toBeDefined()
+  expect(within(bar).getByRole('button', { name: '+1 more' })).toBeDefined()
   expect(screen.getAllByRole('separator').length).toBeGreaterThan(1)
 })
 
-test('"+N more open" on an older chat’s bar asks for Info’s Open jobs', async () => {
+test('"+N more" on an older chat’s bar asks for Info’s Open jobs', async () => {
   stubRoom([
     makeJob({ id: 'job-default', title: 'Team room', isDefault: true }),
     makeJob({ id: 'job-1', title: 'Activity feed', createdAt: '2026-10-24T09:00:00.000Z' }),
@@ -159,31 +159,20 @@ test('"+N more open" on an older chat’s bar asks for Info’s Open jobs', asyn
   )
   const bar = await screen.findByRole('region', { name: 'Current job' })
   expect(within(bar).getByText('Docs')).toBeDefined()
-  fireEvent.click(within(bar).getByRole('button', { name: '+2 more open' }))
+  fireEvent.click(within(bar).getByRole('button', { name: '+2 more' }))
   await waitFor(() => expect(screen.getByTestId('params').textContent).toContain('jobs=open'))
 })
 
-test('a job waiting on you says so in its bar with a protected Needs you pill', async () => {
+test('a job waiting on you says so in its line, with no button while no card is out of view', async () => {
   stubRoom([
     makeJob({ id: 'job-default', title: 'Team room', isDefault: true }),
     makeJob({ id: 'job-1', title: 'Activity feed', state: 'waiting_on_you', needsYou: true }),
   ])
   renderInRoom(<BoldTeamRoom agents={agents} />, ['/b'])
   const bar = await screen.findByRole('region', { name: 'Current job' })
-  const pill = within(bar).getByRole('button', { name: /needs you/i })
-  expect(pill.getAttribute('data-protected')).toBe('inline-flex')
-  expect(pill.textContent).toBe('Needs you')
-  // Tapping with no card in view does nothing and breaks nothing.
-  fireEvent.click(pill)
-  expect(screen.getByRole('region', { name: 'Current job' })).toBeDefined()
-  cleanup()
-  stubRoom([
-    makeJob({ id: 'job-default', title: 'Team room', isDefault: true }),
-    makeJob({ id: 'job-1', title: 'Activity feed', state: 'working' }),
-  ])
-  renderInRoom(<BoldTeamRoom agents={agents} />, ['/b'])
-  const working = await screen.findByRole('region', { name: 'Current job' })
-  expect(within(working).queryByText('Needs you')).toBeNull()
+  expect(bar.textContent).toContain('needs you')
+  // "Show what waits" is offered only when a card is out of view (needs-inline.test.tsx).
+  expect(within(bar).queryByRole('button', { name: /needs you|what waits/i })).toBeNull()
 })
 
 test('the job bar shows only with an active job, with its title, state line and Stop job', async () => {
@@ -200,18 +189,19 @@ test('the job bar shows only with an active job, with its title, state line and 
   renderInRoom(<BoldTeamRoom agents={agents} />, ['/b'])
   const bar = await screen.findByRole('region', { name: 'Current job' })
   expect(bar.getAttribute('data-protected')).toBe('block')
-  expect(bar.textContent).toContain('JOB')
+  expect(bar.textContent).not.toContain('JOB')
   expect(within(bar).getByText('Activity feed').getAttribute('title')).toBe('Activity feed')
   expect(bar.textContent).toContain('builder is working')
   expect(bar.textContent).toContain('cap $5.00')
   expect(within(bar).getByRole('button', { name: 'Stop job' })).toBeDefined()
-  // No run, no Graph.
-  expect(within(bar).queryByRole('button', { name: 'Graph' })).toBeNull()
+  // No run, no Graph in the job's menu.
+  fireEvent.click(within(bar).getByRole('button', { name: 'Job menu' }))
+  expect(screen.queryByRole('menuitem', { name: 'Show graph' })).toBeNull()
   // One job: no divider in the stream.
   expect(screen.queryByRole('separator')).toBeNull()
 })
 
-test('a job with a run shows Graph on the bar, which opens the side panel’s Graph tab for it', async () => {
+test('a job with a run has Show graph in its line’s menu, which opens the side panel’s Graph tab for it', async () => {
   stubRoom([
     makeJob({
       id: 'job-1',
@@ -222,7 +212,8 @@ test('a job with a run shows Graph on the bar, which opens the side panel’s Gr
   const shown: string[] = []
   renderInRoom(<BoldTeamRoom agents={agents} onShowGraph={(id) => shown.push(id)} />, ['/b'])
   const bar = await screen.findByRole('region', { name: 'Current job' })
-  fireEvent.click(within(bar).getByRole('button', { name: 'Graph' }))
+  fireEvent.click(within(bar).getByRole('button', { name: 'Job menu' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Show graph' }))
   expect(shown).toEqual(['job-1'])
 })
 

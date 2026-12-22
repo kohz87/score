@@ -269,6 +269,7 @@ likely to be the entry point for a change.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
+- `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 640px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
 - `e2e/chat-picker.ts` — opening another chat through the head’s picker.
 - `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
 - `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
@@ -347,8 +348,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShell-run-fixtures.ts` — shared run topic and run summary fixtures for the bold shell suites.
 - `apps/web/src/bold/BoldRoom.tsx` — team-room page composition, address state and chat/panel coordination.
 - `apps/web/src/bold/BoldRoomChatColumn.tsx` — direct or team chat column and its viewer sheet.
-- `apps/web/src/bold/BoldRoomSidePanel.tsx` — Info, Graph and Elsewhere side panel with phone sheet chrome.
-- `apps/web/src/bold/bold-room-types.ts` — side-panel mode for the bold room.
+- `apps/web/src/bold/BoldRoomSidePanel.tsx` — the side panel: its Results, Activity, Info and Graph tabs and the Elsewhere view, beside the chat or as a sheet; what Results and Activity read.
+- `apps/web/src/bold/bold-room-types.ts` — what the side panel shows: one of its tabs, or Elsewhere.
 - `apps/web/src/bold/BoldScreen.tsx` — agent screen page data, replay state and composition.
 - `apps/web/src/bold/BoldScreenApproval.tsx` — screen approval bar and needs-you ask panel.
 - `apps/web/src/bold/BoldScreenHeader.tsx` — screen header, pause control and replay notices.
@@ -359,6 +360,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearch.tsx` — search and command palette state, commands and keyboard navigation.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
+- `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
 - `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
@@ -460,7 +462,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-system.css` — System cards, logs, pause and about facts.
 - `apps/web/src/bold/bold-settings-usage.css` — Usage summary, charts, tables and spending bars.
 - `apps/web/src/bold/BoldUsage.tsx` — Reports screen body: view switch, range controls and report layout.
-- `apps/web/src/bold/bold-usage-model.ts` — Usage ranges, chart tones, agent fallbacks and date labels.
+- `apps/web/src/bold/bold-usage-model.ts` — Usage ranges, chart tones, agent fallbacks, date labels and the words beside a partial spend.
 - `apps/web/src/bold/use-bold-usage-money.ts` — Reports display-currency hook.
 - `apps/web/src/bold/BoldUsageCustomRangeForm.tsx` — custom report range form.
 - `apps/web/src/bold/BoldUsageAgentTable.tsx` — Usage by-agent table.
@@ -506,13 +508,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-responsive.css` — Settings frame, grid and section-page responsive rules.
 - `apps/web/src/bold/bold-settings-workspaces.css` — Workspace cards, agent chips and shared folders.
 - `apps/web/src/bold/chats/chats.css` — bold chats style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/chats/chats-list.css` — the 236px chat list: search, the Rooms and Direct sections, rows, tiles and the needs-you pill.
-- `apps/web/src/bold/chats/chats-info.css` — Info section folds, members, topics and Chat info controls.
+- `apps/web/src/bold/chats/chats-list.css` — the 280px chat list: Find a chat, the Rooms and Direct sections, rows, status marks and the "you" tag.
+- `apps/web/src/bold/chats/chats-info.css` — the Info tab: a card per section, its fold, members, topics and Chat info controls.
 - `apps/web/src/bold/chats/chats-layout.css` — the chat screen’s columns, side-panel widths and phone page padding.
-- `apps/web/src/bold/chats/chats-conversation.css` — topic divider, system line, composer palette, context bar, side tabs and top-bar links.
+- `apps/web/src/bold/chats/chats-conversation.css` — topic line, system line, composer palette, the quiet facts under the message box and top-bar links.
 - `apps/web/src/bold/chats/chats-topic.css` — This topic, context details, Graph tab and phone topic targets.
-- `apps/web/src/bold/chats/chats-files.css` — Info files rows and the viewer sheet.
-- `apps/web/src/bold/chats/chats-v2.css` — room head, chips, chat picker, and the one 820px column shared by the messages and the message box, down to the phone shape.
+- `apps/web/src/bold/chats/chats-files.css` — the Results tab's light file cards, and the viewer sheet.
+- `apps/web/src/bold/chats/chats-panel.css` — the side panel's separator and its touch area, tab row, body, cards, quiet buttons, Agents and Activity lists, and the sheet over the chat above 900px.
+- `apps/web/src/bold/chats/chats-v2.css` — room head, chips, chat picker, and the one 860px column shared by the job line, messages and message box, down to the phone shape.
 - `apps/web/src/bold/chats/ChatSelect.tsx` — the chat picker shown where the list is hidden: Rooms and Direct option groups, labels with needs you or unread.
 - `apps/web/src/bold/chats/ChatSelect.test.tsx` — picker labels, groups, selection, pick callback, and a property test that every chat is an option once.
 - `apps/web/src/bold/chats/AgentChips.tsx` — the agents in a chat as links to their pages, with state text; unknown members skipped.
@@ -523,11 +526,27 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/use-chat-picker.tsx` — the head’s picker: opens the picked chat and keeps keyboard focus when the head is swapped.
 - `apps/web/src/bold/chats/use-room-links.ts` — old and deep-link `/b` addresses (note, library, run, jobs): where each one goes.
 - `apps/web/src/bold/chats/use-room-sheet.ts` — the side panel as a sheet: open, close, Escape and focus.
-- `apps/web/src/bold/chats/ChatList.tsx` — the chat list: search, rooms with New room, direct chats and their state.
+- `apps/web/src/bold/chats/use-room-sheet.test.tsx` — a sheet asked for where the panel is none closes again.
+- `apps/web/src/bold/chats/ChatList.tsx` — the chat list: Find a chat, rooms with New room, direct chats and their state.
 - `apps/web/src/bold/chats/chats-list.test.tsx` — the chat list: sections, rows, needs-you, unread, search and New room.
 - `apps/web/src/bold/chats/chats-head.test.tsx` — the head at each width: picker, panel button, sheet and New room in the menu.
 - `apps/web/src/bold/chats/chats-params.test.tsx` — every `/b` address parameter still opens what it did.
 - `apps/web/src/bold/chats/chats-test-helpers.tsx` — width-aware mounting for the chats tests.
+- `apps/web/src/bold/chats/panel-model.ts` — the side panel's width rules (default, minimum, maximum, keys, when it fits beside a 640px chat column), storage of the width, and when full screen ends.
+- `apps/web/src/bold/chats/panel-model.test.ts` — panel width limits, separator keys, when full screen ends, and stored width (with properties).
+- `apps/web/src/bold/chats/PanelResizer.tsx` — the separator between the room and the panel: drag, double-click reset and keys.
+- `apps/web/src/bold/chats/PanelResizer.test.tsx` — separator attributes, drag start and end, secondary button, reset and key handling.
+- `apps/web/src/bold/chats/PanelTabs.tsx` — the panel's tab row (Results, Activity, Info, Graph) and its full-screen, hide or close control.
+- `apps/web/src/bold/chats/PanelTabs.test.tsx` — tab roles and roving focus, arrow and Home/End keys, full-screen and close controls.
+- `apps/web/src/bold/chats/step-activity.ts` — every tool call of a chat as one Activity row: agent, verb, target and status.
+- `apps/web/src/bold/chats/step-activity.test.ts` — Activity rows: order, agent, running-to-ok, and unique keys (with a property).
+- `apps/web/src/bold/chats/ActivityTab.tsx` — the Activity tab: "Every step in this chat", its empty and older-messages notes.
+- `apps/web/src/bold/chats/ActivityTab.test.tsx` — Activity rows as lines, agent glyph only on agent steps, empty and older notes, Running word.
+- `apps/web/src/bold/chats/use-panel.ts` — the panel's mode (open, full, hidden), whether it is a sheet, tab and width: measuring, `?work=`, when full screen ends, Escape.
+- `apps/web/src/bold/chats/PanelResults.tsx` — the Results tab: Files and results, then Agents in this chat with Watch for a screen.
+- `apps/web/src/bold/chats/ChatSteps.tsx` — reads the messages the room has loaded for the Activity tab and its count.
+- `apps/web/src/bold/chats/loaded-pages.ts` — which older message pages a chat's stream has on screen (cursors only).
+- `apps/web/src/bold/BoldShell-panel.test.tsx` — full screen keeps the draft and ends by itself, Escape, the viewer, focus, the tab per chat, the width, the sheet, and Activity with older pages.
 - `apps/web/src/bold/chats/MembersInfo.tsx` — Chat info › Members: the member list with effort tags; opens by itself, and its header counts agents set differently here.
 - `apps/web/src/bold/jobmap/JobMap.tsx` — job-map public entry, loaded-data graph view and live-job wrapper.
 - `apps/web/src/bold/jobmap/WorkerBox.tsx` — worker layer node with its coding program, recent step chips and advisor asks.
@@ -566,6 +585,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/ReportBackRequests.tsx` — report-back cards and their send action.
 - `apps/web/src/bold/room/RoomQuestionRequests.tsx` — agent question cards.
 - `apps/web/src/bold/room/NeedsJumpChip.tsx` — out-of-view needs jump chip, in its own row under the conversation.
+- `apps/web/src/bold/room/message-model.test.ts` — property test: a reply is hidden only when every part has its card.
+- `apps/web/src/bold/room/needs-chip.test.ts` — static check: the jump chip is hidden only by the rule that matches the job line’s link.
+- `apps/web/src/bold/room/message-model.ts` — message text, author name, retryable replies, and `isCardPointer` (a reply that only points at drawn cards).
+- `apps/web/src/bold/room/use-needs-jump.ts` — `useNeedsJump`: the nearest needs-you card out of view, for the chip and the job line.
 - `apps/web/src/bold/room/NeedsFocusTracker.tsx` — document focus tracking for cards outside the React tree.
 - `apps/web/src/bold/room/RunSafetyRequests.tsx` — routes recipe jobs to their orchestration or workflow request cards.
 - `apps/web/src/bold/room/run-safety-entries.ts` — need-entry grouping and keys for runs and workflows; `workflowNeeds`, the one filter of what a workflow run still asks.
@@ -581,7 +604,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomMessageStream-helpers.tsx` — shared stream fixtures, setup, request stubs and DOM probes for the split RoomMessageStream tests.
 - `apps/web/src/bold/room/RoomRequests-helpers.tsx` — shared approval, exchange and task fixtures, setup and request stubs for the split RoomRequests tests.
 - `apps/web/src/bold/room/RoomMenus.tsx` — compatibility barrel for the room, job and chat menu exports.
-- `apps/web/src/bold/room/menu-primitives.tsx` — menu dots, focus and Escape lifecycle, and arrow-key navigation.
+- `apps/web/src/bold/room/menu-primitives.tsx` — menu dots, focus and Escape lifecycle, arrow-key navigation, and `isPersonBusy` (don't take the focus).
 - `apps/web/src/bold/room/room-menu-model.ts` — the older-room predicate shared by the room title and switcher.
 - `apps/web/src/bold/room/RoomSwitcher.tsx` — older, team, imported and elsewhere-session room list.
 - `apps/web/src/bold/room/ArchivedBadge.tsx` — archived-room badge and unarchive action.
@@ -596,9 +619,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/use-needs-you.ts` — needs-you selection and state.
 - `apps/web/src/bold/room/bold-room.css` — team-room style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/room/bold-room-header.css` — room tabs, job filters, tools and the deleted toggle.
-- `apps/web/src/bold/room/bold-room-needs.css` — needs-you slots, jump chip, request cards, source and report-back.
+- `apps/web/src/bold/room/bold-room-needs.css` — needs-you slots, jump chip, the amber card family, source and report-back.
 - `apps/web/src/bold/room/bold-room-run-cards.css` — classic run request cards and run capsules.
-- `apps/web/src/bold/room/bold-room-messages.css` — message stream, bubbles, actions, history, versions and results.
+- `apps/web/src/bold/room/bold-room-messages.css` — message stream, message layout, steps, actions, history, versions and results.
 - `apps/web/src/bold/room/bold-room-states.css` — read-only agent chats and the empty-team-room onboarding.
 - `apps/web/src/bold/room/bold-room-composer.css` — room composer shell, attachments, send controls and editing notice.
 - `apps/web/src/bold/room/bold-room-responsive.css` — phone and narrow-screen room layout and touch targets.
@@ -827,7 +850,7 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-violation.ts` — protected-surface scans, glyph-shape comparison and theme-off baseline measurement.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
-- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card and the chat picker.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker and the chat's amber cards.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
@@ -1013,6 +1036,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
 - `apps/server/src/domain/reports-metrics.ts` — cache rates, medians, interval math, waits, percentages and scalar aggregates.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
+- `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.
 - `apps/server/src/domain/rooms-rows.ts` — room and message row schemas, name tags, import metadata and row lookup.

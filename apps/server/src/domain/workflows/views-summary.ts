@@ -7,6 +7,7 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { lifecycleOf } from '../agent-lifecycle.ts'
+import { acceptedCostSources } from '../orchestration/budget.ts'
 import { engineOffReason } from '../orchestration/engine-off.ts'
 import { readWorkerPolicy, workerPoliciesOf } from '../orchestration/coding-policy.ts'
 import type { CodingWorkerFacts } from '../orchestration/supported-agents.ts'
@@ -251,10 +252,7 @@ function codingBlockOf(sqlite: DatabaseSync, o: OrchRow): WorkflowCodingBlock | 
     })),
     codingSteps: o.coding_steps,
     used: executedLaunches(sqlite, o.id),
-    acceptedUnknownCost: o.accepted_unknown_cost.filter(
-      (source): source is 'hermes' | 'claude-code' | 'codex' =>
-        source === 'hermes' || source === 'claude-code' || source === 'codex',
-    ),
+    acceptedUnknownCost: acceptedCostSources(o),
     unknownSpend: o.accepted_unknown_spend ? 'continue' : 'pause',
     quotaFloorPercent: o.quota_floor_percent,
   }

@@ -11,6 +11,20 @@
   --rail: #0b0d11;
   --line2: #1f232b;
   --you: #e0a526;
+  --build: #2fbf8f;
+  /* "Needs you" (RT.U1-8): the small tag, and the card's ground, edge, heading, reason, command box, filled button and
+     quiet button's edge. The edges are 3:1 and the words 4.5:1 on their ground in both looks (need-contrast.test.ts). */
+  --tag-bg: #3a2f14;
+  --tag-ink: #f0c66a;
+  --need-bg: #221d12;
+  --need-line: #8a6d22;
+  --need-title: #e0a526;
+  --need-sub: #b8a77e;
+  --need-code-bg: #111318;
+  --need-btn: #e0a526;
+  --need-btn-ink: #111318;
+  --need-btn-line: #e0a526;
+  --need-quiet-line: #727786;
   --ink: #e8eaee;
   --ink2: #c3c8d1;
   --muted: #9aa1ad;
@@ -65,6 +79,15 @@
   --line: #d9dde4;
   --rail: #eceef2;
   --line2: #e3e6ec;
+  --tag-bg: #fbeccb;
+  --tag-ink: #7a5200;
+  --need-bg: #fff8e6;
+  --need-line: #9a7413;
+  --need-title: #7a5200;
+  --need-sub: #6b5a2e;
+  --need-code-bg: #ffffff;
+  --need-btn-line: #8a6200;
+  --need-quiet-line: #7d828e;
   --ink: #1d1f24;
   --ink2: #3d424c;
   --muted: #626875;

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { MessageSpeed } from '@score/contract'
+import type { CountsRun } from './run-spend.ts'
 
 /** Shorter spans say nothing about throughput (a few tokens arriving at once). */
 const MIN_SPAN_MS = 500
@@ -91,6 +92,7 @@ export function median(values: number[]): number | null {
 
 interface SpeedRunRow {
   profile: string
+  runtime: string
   started_at: string
   first_output_at: string | null
   ended_at: string | null
@@ -102,6 +104,7 @@ export function speedByAgent(
   sqlite: DatabaseSync,
   from: number,
   to: number,
+  counts: CountsRun = () => true,
 ): {
   agentId: string
   runs: number
@@ -110,12 +113,13 @@ export function speedByAgent(
 }[] {
   const rows = sqlite
     .prepare(
-      `SELECT profile, started_at, first_output_at, ended_at, output_tokens FROM runs
+      `SELECT profile, runtime, started_at, first_output_at, ended_at, output_tokens FROM runs
        WHERE started_at >= ? AND started_at <= ? AND first_output_at IS NOT NULL`,
     )
     .all(new Date(from).toISOString(), new Date(to).toISOString()) as unknown as SpeedRunRow[]
   const byAgent = new Map<string, { ttft: number[]; tps: number[]; runs: number }>()
   for (const row of rows) {
+    if (!counts(row.profile, row.runtime)) continue
     const speed = deriveSpeed({
       startedAt: row.started_at,
       firstOutputAt: row.first_output_at,

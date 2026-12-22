@@ -239,8 +239,9 @@ test.describe('a coding step on the Job map', () => {
     await expect(card.getByRole('button', { name: 'Use the new settings' })).toBeEnabled()
     await page
       .getByRole('region', { name: 'Current job' })
-      .getByRole('button', { name: 'Graph' })
+      .getByRole('button', { name: 'Job menu' })
       .click()
+    await page.getByRole('menuitem', { name: 'Show graph' }).click()
     // 3.29.1: the step diagram was removed (owner); the job map's worker card names the program instead.
     const map = page.getByRole('region', { name: 'Job map' })
     await expect(map).toBeVisible()

@@ -47,17 +47,16 @@ const NAMES = {
   'domain/engine/run-records.ts': [1, 'the default of a stored run without a runtime'],
   'domain/orchestration/advisor.ts': [1, 'only Claude Code has an advisor'],
   'domain/orchestration/attempt-rows.ts': [1, 'verifier and lead attempts always run on Hermes'],
-  'domain/orchestration/budget.ts': [1, 'verifier and lead attempts always run on Hermes'],
   'domain/orchestration/executor-admission.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/executor-preflight.ts': [2, "the type of a worker's runtime"],
   'domain/orchestration/executor-signals.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/executor-workflow-preflight.ts': [2, "the type of a worker's runtime"],
   'domain/orchestration/quota-guard.ts': [1, "Antigravity's quota is read per model group"],
   'domain/orchestration/supported-agents.ts': [2, 'the programs that may take steps'],
-  'domain/orchestration/views.ts': [8, "cost sources, and the type of a worker's runtime"],
+  'domain/orchestration/views.ts': [2, "the type of a worker's runtime"],
   'domain/routing-dispatch.ts': [1, 'asks engineOf: only Hermes has outside sessions'],
   'domain/workflows/agents.ts': [1, 'a display name'],
-  'domain/workflows/views-summary.ts': [8, "cost sources, and the type of a worker's runtime"],
+  'domain/workflows/views-summary.ts': [2, "the type of a worker's runtime"],
   'http/agent-directory.ts': [1, 'asks engineOf: the directory holds Hermes agents'],
   'http/coding-agents.ts': [1, 'only Claude Code has an advisor'],
   'http/routines.ts': [1, "asks engineOf: routines are Hermes's"],
@@ -143,7 +142,7 @@ const WEB_PLACES = {
   'routes/workflows/node-inspector-helpers.ts': 4,
 }
 /** Lower a number with the places it counted; never raise one. */
-const MOST = { names: 68, lookups: 20, ports: 10, web: 64 }
+const MOST = { names: 55, lookups: 20, ports: 10, web: 64 }
 
 test('server code names an engine only where listed', () => {
   expect(count(SERVER, NAME)).toEqual(listed(NAMES))

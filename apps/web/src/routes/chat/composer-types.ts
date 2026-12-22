@@ -46,6 +46,8 @@ export type ComposerFooterState = {
   /** Bumped by `/compress`: the footer's meter opens its compaction confirmation (for `compactSubject`). */
   compactSignal: number
   compactSubject: string | null
+  /** The message box's first row, above the text (null until it is drawn). */
+  head: HTMLElement | null
 }
 
 export type ComposerProps = {

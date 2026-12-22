@@ -1,7 +1,7 @@
 import type { AgentSummary, Reports } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { formatDuration, formatPercent } from '../routes/reports/reports-format.ts'
-import { agentFor } from './bold-usage-model.ts'
+import { agentFor, spendText } from './bold-usage-model.ts'
 
 const noFigure = (why: string) => <span aria-label={why}>—</span>
 
@@ -14,14 +14,6 @@ export function ByAgentTable({
   agents: AgentSummary[]
   money: (usd: number | null) => string
 }) {
-  const spendCell = (row: Reports['byAgent'][number]) =>
-    row.spendBasis === 'unknown' ? (
-      <span aria-label="This coding agent’s CLI gave no cost">unknown</span>
-    ) : row.spendBasis === 'estimated' ? (
-      `${money(row.spendUsd)} estimated`
-    ) : (
-      money(row.spendUsd)
-    )
   return (
     <section className="card usage-figure usage-by-agent" aria-labelledby="usage-by-agent-title">
       <h3 id="usage-by-agent-title">By agent</h3>
@@ -76,7 +68,7 @@ export function ByAgentTable({
                         ? noFigure('Hermes gave no cache figures')
                         : formatPercent(row.cacheHitRate)}
                     </td>
-                    <td>{spendCell(row)}</td>
+                    <td>{spendText(row, money)}</td>
                   </tr>
                 )
               })}

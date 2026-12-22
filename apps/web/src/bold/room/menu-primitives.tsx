@@ -52,6 +52,16 @@ export function useMenu(
   return close
 }
 
+/** Whether the person has a menu open or is writing: something that comes late must not take the focus from them. */
+export function isPersonBusy(): boolean {
+  if (document.querySelector('[role="menu"], [role="listbox"]')) return true
+  const field = document.activeElement
+  return (
+    (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) &&
+    field.value !== ''
+  )
+}
+
 export function moveInMenu(event: KeyboardEvent<HTMLElement>) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
   const root = event.currentTarget

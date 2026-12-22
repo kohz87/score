@@ -1,4 +1,5 @@
 import type { AgentSummary, Reports } from '@score/contract'
+import { runtimeLabel } from '../components/runtime-label.ts'
 import { reportRanges, viewerToday } from '../routes/reports/reports-queries.ts'
 
 export type Range = Exclude<Reports['range'], 'custom'>
@@ -65,4 +66,33 @@ export function dayTitle(date: string): string {
   const [y, m, d] = date.slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return date
   return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] ?? date} ${date}`
+}
+
+type SpendRow = Reports['byAgent'][number]
+
+/** What the spend of these rows leaves out, in words; empty when nothing is missing. */
+export function spendGap(rows: readonly SpendRow[]): string {
+  const unknown = rows.reduce((total, row) => total + (row.spendUnknownRuns ?? 0), 0)
+  const open = rows.reduce((total, row) => total + (row.spendOpenRuns ?? 0), 0)
+  // Hermes says only that something is unknown, never how many runs, so its count is no number to show.
+  const uncounted = rows.some((row) => row.spendUnknownRuns && runtimeLabel(row.runtime) === null)
+  return [
+    unknown === 0
+      ? ''
+      : uncounted
+        ? 'some runs not known'
+        : `${unknown} ${unknown === 1 ? 'run' : 'runs'} not known`,
+    open === 0 ? '' : `${open} still running`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** An agent's spend with what it leaves out beside it: a partial amount never stands alone. */
+export function spendText(row: SpendRow, money: (usd: number | null) => string): string {
+  const gap = spendGap([row])
+  if (row.spendUsd === null)
+    return gap || (row.spendBasis === 'unknown' ? 'unknown' : money(row.spendUsd))
+  const amount = `${money(row.spendUsd)}${row.spendBasis === 'estimated' ? ' estimated' : ''}`
+  return gap ? `${amount} · ${gap}` : amount
 }

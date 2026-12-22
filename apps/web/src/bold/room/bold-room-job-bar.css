@@ -1,19 +1,21 @@
-/* 3.28.0 (decision 164): one job per chat. The job bar and Next up are mock-up 22 (22-one-job.dc.html, -busy, -phone). */
+/* 3.28.0 (decision 164): one job per chat. RT.U1-8: one 56px line on a solid ground with a hairline under it, not a
+   filled box: status dot, title, status, "+1 more", "Stop job" and ⋯. */
 [data-ui='bold'] .bold-job-bar {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
-  margin: calc(14px * var(--bold-d, 1)) 0 0;
-  padding: calc(14px * var(--bold-d, 1)) calc(16px * var(--bold-d, 1));
+  gap: var(--s3);
+  min-height: 56px;
+  justify-content: center;
+  padding: var(--s2) 0;
   box-sizing: border-box;
-  border-radius: calc(20px * var(--bold-r, 1));
-  background: var(--panel);
+  border-bottom: 1px solid var(--line2);
+  background: var(--bg);
 }
 
 [data-ui='bold'] .bold-job-bar-row {
   display: flex;
   align-items: center;
-  gap: calc(14px * var(--bold-d, 1));
+  gap: var(--s3);
   min-width: 0;
 }
 
@@ -28,37 +30,47 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-}
-
-[data-ui='bold'] .bold-job-bar-eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  color: var(--muted);
+  align-items: baseline;
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-job-bar-title {
-  font-size: 16px;
+  flex: 0 1 auto;
+  min-width: 6ch;
+  font-size: 14px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 [data-ui='bold'] .bold-job-bar-line {
-  font-size: 13px;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: var(--text-quiet);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-[data-ui='bold'] .bold-job-bar .btn {
+/* "Stop job" is a quiet outline, ⋯ a quiet icon. */
+[data-ui='bold'] .bold-job-bar .btn,
+[data-ui='bold'] .bold-job-bar .btn.sm {
   flex: none;
-  min-height: 40px;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+  font-weight: 500;
 }
 
-[data-ui='bold'] .bold-job-bar .bold-job-bar-graph {
+[data-ui='bold'] .bold-job-bar .icon-btn {
+  background: transparent;
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-job-bar .icon-btn:hover {
   background: var(--field);
 }
 
@@ -71,12 +83,11 @@
 [data-ui='bold'] .bold-next-up {
   display: flex;
   align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
-  margin: calc(8px * var(--bold-d, 1)) 0 0;
-  padding: calc(12px * var(--bold-d, 1)) calc(18px * var(--bold-d, 1));
+  gap: var(--s3);
+  padding: var(--s3) 0;
   box-sizing: border-box;
-  border-radius: calc(20px * var(--bold-r, 1));
-  background: var(--panel);
+  border-bottom: 1px solid var(--line2);
+  background: var(--bg);
 }
 
 [data-ui='bold'] .bold-next-up-dot {
@@ -97,10 +108,11 @@
 
 [data-ui='bold'] .bold-next-up-text b {
   color: var(--ink);
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-next-up-error {
-  margin: calc(6px * var(--bold-d, 1)) 0 0;
+  margin: var(--s2) 0 0;
 }
 
 [data-ui='bold'] .bold-topic-anchor {
@@ -208,42 +220,29 @@
 }
 
 @media (max-width: 600px) {
-  [data-ui='bold'] .bold-job-bar {
-    padding: calc(12px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-    border-radius: calc(18px * var(--bold-r, 1));
-  }
-
-  /* 3.30.0 gate: with Needs you, Stop job, the menu and "+N more open" the row ran out of room (the title cut to a
-     word): the title keeps at least 10rem, and the buttons wrap under it, to the right, only when they don't fit. */
+  /* The title keeps at least 10rem; the buttons wrap under it, to the right, only when they don't fit. */
   [data-ui='bold'] .bold-job-bar-row {
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: calc(10px * var(--bold-d, 1));
   }
 
   [data-ui='bold'] .bold-job-bar-text {
-    flex: 1 1 10rem;
-    min-width: 10rem;
+    flex: 1 1 8rem;
+    flex-wrap: wrap;
+    column-gap: var(--s2);
+    row-gap: 0;
   }
 
-  /* The phone board: title, state line, Stop job. Graph and the JOB label wait in the side sheet / are dropped. */
-  [data-ui='bold'] .bold-job-bar-eyebrow,
-  [data-ui='bold'] .bold-job-bar-graph {
-    display: none;
-  }
-
+  /* The title has its own line; the status and "+1 more" share the next. */
   [data-ui='bold'] .bold-job-bar-title {
-    font-size: 15px;
+    flex-basis: 100%;
   }
 
-  [data-ui='bold'] .bold-job-bar-line {
-    font-size: 12px;
-  }
-
-  [data-ui='bold'] .bold-job-bar .btn {
-    min-height: 44px;
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--line);
+  /* "Show what waits" has a line of its own, so the title and Stop job keep theirs. */
+  [data-ui='bold'] .bold-job-bar-needs {
+    order: 1;
+    flex-basis: 100%;
+    text-align: right;
   }
 }
 
@@ -258,9 +257,10 @@
   display: none;
 }
 
-/* 3.30.0: "+N more open" in an older chat's bar, the bar's Needs you pill, and the Stopped line where the bar was. */
-[data-ui='bold'] .bold-job-bar-more {
-  align-self: flex-start;
+/* 3.30.0: "+N more" (older chats), "Show what waits" when the card is out of view, and the Stopped line. */
+[data-ui='bold'] .bold-job-bar-more,
+[data-ui='bold'] .bold-job-bar-needs {
+  flex: none;
   white-space: nowrap;
   min-height: 0;
   padding: 0;
@@ -268,30 +268,34 @@
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-size: var(--text-quiet);
   cursor: pointer;
 }
 
 [data-ui='bold'] .bold-job-bar-needs {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 calc(16px * var(--bold-d, 1));
-  border: 0;
-  border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
+  color: var(--need-title);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-job-bar-more,
+  [data-ui='bold'] .bold-job-bar-needs {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  [data-ui='bold'] .bold-job-bar .btn {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-job-bar .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 [data-ui='bold'] .bold-job-stopped {
-  margin: calc(14px * var(--bold-d, 1)) 0 0;
+  margin: var(--s4) 0 0;
 }
