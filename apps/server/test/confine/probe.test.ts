@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -9,12 +18,16 @@ import { probeConfinement, type ProbeDeps } from '../../src/runtimes/confine/pro
 // The real bwrap, on made-up folders only: a made-up home of Score with a made-up key, and a made-up login folder.
 let top: string
 let deps: Omit<ProbeDeps, 'network'>
+let before: Set<string>
+/** What the probes of this process left. Other servers and tests on this computer have probes of their own. */
 const temporary = () =>
-  [...readdirSync(tmpdir()), ...readdirSync('/tmp')].filter((name) =>
-    name.startsWith('score-confine-'),
+  [...readdirSync(tmpdir()), ...readdirSync('/tmp')].filter(
+    (name) => /^score-confine-(?:canary-)?/.test(name) && name.includes(`-${process.pid}-`),
   )
+const left = () => temporary().filter((name) => !before.has(name))
 
 beforeEach(() => {
+  before = new Set(temporary())
   top = realpathSync(mkdtempSync(join(tmpdir(), 'made-up-')))
   for (const name of ['score', 'login', 'services', 'other']) mkdirSync(join(top, name))
   writeFileSync(join(top, 'score', 'sealing.key'), 'made up')
@@ -29,7 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   // Nothing stays behind, whichever way the probe ended.
   expect(readdirSync(join(top, 'score'))).toEqual(['sealing.key'])
-  expect(temporary()).toEqual([])
+  expect(left()).toEqual([])
   rmSync(top, { recursive: true, force: true })
 })
 
@@ -205,6 +218,30 @@ test('a bwrap that can’t start, or isn’t there, fails the probe', async () =
     reason: 'bwrap isn’t installed.',
     checks: [],
   })
+})
+
+test('what a killed probe left is removed by a later one, and what may still be in use is not (NEW-6)', async () => {
+  const word = `0-made-up-${process.pid}`
+  const old = [
+    join(top, 'score', `confine-canary-${word}`),
+    `/tmp/score-confine-canary-${word}`,
+    join(tmpdir(), `score-confine-${word}`),
+  ]
+  const [young, other] = [`/tmp/score-confine-canary-young-${word}`, `/tmp/other-${word}`]
+  try {
+    for (const path of [old[0]!, old[1]!, young, other]) writeFileSync(path, 'made up')
+    mkdirSync(join(old[2]!, 'writable'), { recursive: true })
+    const hourAgo = new Date(Date.now() - 3_600_000)
+    for (const path of [...old, other]) utimesSync(path, hourAgo, hourAgo)
+    await probeConfinement({
+      ...{ ...deps, network: false, find: bwrap },
+      command: instead('exit 0'),
+    })
+    expect(old.filter((path) => existsSync(path))).toEqual([])
+    expect([young, other].map((path) => existsSync(path))).toEqual([true, true])
+  } finally {
+    for (const path of [...old, young, other]) rmSync(path, { recursive: true, force: true })
+  }
 })
 
 test('a home that can’t be written in fails the probe', async () => {

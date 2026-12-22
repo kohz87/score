@@ -37,6 +37,8 @@ const preview = {
 
 export const scoreToolCases = [
   ['SandboxKindSchema', 'local', 'none'],
+  ['ApprovalClosedReasonSchema', 'settings_changed', 'superseded'],
+  ['MakeAgentFolderRequestSchema', { password: 'example' }, { path: '/tmp' }],
   [
     'ApprovalPlaceSchema',
     { kind: null, network: false, folder: null },

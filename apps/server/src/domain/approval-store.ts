@@ -4,6 +4,7 @@ import {
   ApprovalPlaceSchema,
   ApprovalSchema,
   type Approval,
+  ApprovalClosedReasonSchema,
 } from '@score/contract'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
@@ -110,6 +111,17 @@ export function closedUnanswered(
   row: Pick<ApprovalRow, 'origin' | 'closed_reason' | 'decision_choice'>,
 ): boolean {
   return row.origin === 'score-agent' && row.closed_reason !== null && row.decision_choice === null
+}
+
+/** Why it ended without an answer. What ended its run is read from the run, so a card says "stopped" only when it was. */
+function closedReasonOf(sqlite: DatabaseSync, row: ApprovalRow): Approval['closedReason'] {
+  if (!closedUnanswered(row)) return undefined
+  if (row.closed_reason === 'run_ended') {
+    const run = sqlite.prepare('SELECT status FROM runs WHERE id = ?').get(row.run_id)
+    if (run?.['status'] === 'cancelled') return 'stopped'
+    if (run?.['status'] === 'interrupted') return 'restarted'
+  }
+  return ApprovalClosedReasonSchema.safeParse(row.closed_reason).data
 }
 
 export function deriveApproval(
@@ -269,6 +281,7 @@ export function approvalView(
   row: ApprovalRow,
   options: ApprovalReadOptions = {},
 ): Approval {
+  const closedReason = closedReasonOf(sqlite, row)
   const target = row.linked_to ? readApprovalRow(sqlite, row.linked_to) : undefined
   return ApprovalSchema.parse({
     id: row.id,
@@ -288,6 +301,7 @@ export function approvalView(
     choices: row.choices,
     // As it was asked, never the agent's settings of now.
     ...(row.place ? { sandbox: row.place, grant: row.grant_text } : {}),
+    ...(closedReason ? { closedReason } : {}),
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     decision:

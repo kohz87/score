@@ -23,8 +23,23 @@ export const SandboxStatusSchema = z.object({
 })
 export type SandboxStatus = z.infer<typeof SandboxStatusSchema>
 
+/**
+ * Why an approval of a Score agent ended without an answer. `cancelled`: an error in Score. `run_ended`: the turn ended in
+ * another way than by Stop or a restart.
+ */
+export const ApprovalClosedReasonSchema = z.enum([
+  'stopped',
+  'restarted',
+  'settings_changed',
+  'run_ended',
+  'expired',
+  'cancelled',
+])
+export type ApprovalClosedReason = z.infer<typeof ApprovalClosedReasonSchema>
+
 /** What an approval has only for `score-agent`. Without `grant` (what `session` would cover, in words) `session` isn't offered. */
 export const SCORE_AGENT_APPROVAL_FIELDS = {
   sandbox: ApprovalPlaceSchema.optional(),
   grant: z.string().nullable().optional(),
+  closedReason: ApprovalClosedReasonSchema.optional(),
 }

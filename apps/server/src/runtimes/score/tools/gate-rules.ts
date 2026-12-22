@@ -37,6 +37,14 @@ const run = (by: Extract<GateDecision, { do: 'run' }>['by']): GateDecision => ({
 const error = (text: string): GateDecision => ({ do: 'error', text })
 const UNCHECKED = "Score couldn't check this call, so it didn't run it."
 const NOT_AVAILABLE = "This tool isn't available to you."
+const NO_FOLDER = 'This agent has no folder, so it can run no commands and open no files.'
+const IN_FOLDER: readonly CheckedCall['tool'][] = [
+  'shell',
+  'read_file',
+  'search_files',
+  'write_file',
+  'edit_file',
+]
 
 /** `*` is any text, `?` any one character. It walks instead of using an expression, whose time could explode. */
 function globMatches(glob: readonly string[], text: readonly string[]): boolean {
@@ -151,6 +159,7 @@ function decideShell(
 
 /** The first row that fits decides. `smart` is `manual`: Score has no judge of its own. */
 export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateDecision {
+  if (place.folder === '' && IN_FOLDER.includes(call.tool)) return error(NO_FOLDER)
   switch (call.tool) {
     case 'shell':
       return decideShell(call, place, facts)

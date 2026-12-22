@@ -1,7 +1,7 @@
 import type { JSONSchema7 } from 'json-schema'
 import { z } from 'zod'
 
-// The arguments of the tools a turn has because of its work (hand-offs, leading): the schema a model is sent and the check.
+// The arguments of Score's own tools, those a turn has because of its work (hand-offs, leading) included: the schema a model is sent and the check.
 
 export function parametersOf(input: z.ZodObject): JSONSchema7 {
   const made = z.toJSONSchema(input, { target: 'draft-7', io: 'input' })

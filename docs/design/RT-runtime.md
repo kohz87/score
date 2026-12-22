@@ -475,7 +475,7 @@ An explicit setting per agent (owner), behind the security password. It runs in 
 | Persona, Instructions | Text, each with a revision number | Warning above 32 KB, refused above 256 KB. Only the current text is kept |
 | Name, role, engine | Text; `hermes`, `score` or `codex` | |
 | Provider, model, effort, fallbacks | Typed | Up to 3 fallbacks |
-| Sandbox, network | `docker` or `local`; on or off | Default `docker`, off. `local` needs the security password |
+| Sandbox, network | `docker` or `local`; on or off | Default `docker`, off. `local` needs the security password, and so does another folder while it is `local` |
 | Workspace | Folder | `checkRoot` on save and on every use |
 | Allowed outside MCP tools | List | R3, with its own migration |
 

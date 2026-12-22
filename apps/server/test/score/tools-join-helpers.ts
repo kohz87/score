@@ -1,3 +1,4 @@
+import type { Approval } from '@score/contract'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -31,6 +32,15 @@ export const waitingCard = (joined: Joined, runId: string): Promise<Row> =>
   until(() => cards(joined, runId).find((card) => card['status'] === 'pending'))
 export const decide = (joined: Joined, card: Row, choice: string) =>
   joined.request('POST', `/api/approvals/${String(card['id'])}/decision`, { choice })
+/** Why its card says it ended, as every browser reads it. */
+export async function closedReason(joined: Joined, runId: string): Promise<string | undefined> {
+  const card = cards(joined, runId)[0]!
+  const { closedReason: why } = await joined.api<Approval>(
+    'GET',
+    `/api/approvals/${String(card['id'])}`,
+  )
+  return why
+}
 export const status = ({ server: { db } }: Joined, runId: string) =>
   String(runRow(db, runId)['status'])
 /** The reply without what the made-up model says before it calls a tool. */

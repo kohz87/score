@@ -3,6 +3,7 @@ import { calls, say, settled, start, stop, until } from './join-helpers.ts'
 import {
   addWorker,
   cards,
+  closedReason,
   decide,
   said,
   status,
@@ -82,6 +83,7 @@ test('an agent without a folder is told of no command, and one that loses it ask
   expect(cards(joined, run)).toMatchObject([
     { status: 'withdrawn', closed_reason: 'settings_changed' },
   ])
+  expect(await closedReason(joined, run)).toBe('settings_changed')
   expect(toolRows(joined, run)).toEqual([])
   const next = await say(joined, chat, 'Look around [fake:tool]')
   await settled(joined, next)
@@ -97,6 +99,7 @@ test('Stop while the card waits closes it, and the answer that comes later runs 
   await until(() => status(joined, run) === 'cancelled')
   expect((await decide(joined, card, 'once')).statusCode).toBeGreaterThanOrEqual(400)
   expect(cards(joined, run)).toMatchObject([{ status: 'withdrawn' }])
+  expect(await closedReason(joined, run)).toBe('stopped')
   expect(toolRows(joined, run)).toEqual([])
   expect(rows(joined.server.db, "SELECT 1 FROM agent_questions WHERE status = 'pending'")).toEqual(
     [],

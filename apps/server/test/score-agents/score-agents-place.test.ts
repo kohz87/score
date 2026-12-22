@@ -78,6 +78,64 @@ test('local is refused with its reason while this computer can’t confine that 
   expect((await patch({ sandbox: 'docker' })).statusCode).toBe(200)
 })
 
+test('while local isn’t ready, rights can still be taken away, and none added (NEW-4)', async () => {
+  await made()
+  const secret = { password: PASSWORD }
+  const all = { sandbox: 'local', network: true, workspace: world.workspace, ...secret }
+  expect((await patch(all)).statusCode).toBe(200)
+  offers.on = offers.off = { ready: false, reason: 'A wall is missing.' }
+  expect((await patch({ network: false })).json()).toMatchObject({ network: false })
+  expect(refusal(await patch({ network: true, ...secret }))[1]).toBe('sandbox_unavailable')
+  expect((await patch({ workspace: null })).json()).toMatchObject({ workspace: null })
+  expect((await patch({ sandbox: 'docker' })).statusCode).toBe(200)
+  expect(refusal(await patch({ sandbox: 'local', ...secret }))[1]).toBe('sandbox_unavailable')
+})
+
+test('another folder needs the password while the agent runs on this computer, and not in Docker', async () => {
+  await made()
+  const [one, two] = ['one', 'two'].map((name) => join(realpathSync(world.workspace), name))
+  for (const path of [one!, two!]) mkdirSync(path)
+  expect((await patch({ workspace: one })).statusCode).toBe(200)
+  await patch({ sandbox: 'local', password: PASSWORD })
+  const before = await profile()
+  expect(refusal(await patch({ workspace: two, role: 'New' }))).toEqual([
+    400,
+    'bad_request',
+    expect.stringContaining('security password'),
+  ])
+  expect((await patch({ workspace: two, password: 'wrong' })).statusCode).toBeGreaterThan(400)
+  expect(await profile()).toEqual(before)
+  // The same folder is no change, and none at all takes rights away.
+  expect((await patch({ workspace: one, role: 'New' })).statusCode).toBe(200)
+  const other = { workspace: two, password: PASSWORD }
+  expect((await patch(other)).json()).toMatchObject({ workspace: two })
+  expect((await patch({ workspace: null })).statusCode).toBe(200)
+
+  const make = (body: object) => world.request('POST', `${URL}/workspace`, body)
+  expect(refusal(await make({}))[1]).toBe('bad_request')
+  expect(() => statSync(join(world.workspace, 'agents'))).toThrow()
+  expect((await make({ password: PASSWORD })).statusCode).toBe(200)
+  expect((await patch({ sandbox: 'docker', workspace: one })).json()).toMatchObject({
+    workspace: one,
+  })
+})
+
+test('"Make a folder" refuses one that is there, and changes nothing (NEW-2)', async () => {
+  await made()
+  const theirs = join(realpathSync(world.workspace), 'agents', 'writer')
+  mkdirSync(theirs, { recursive: true })
+  const make = () => world.request('POST', `${URL}/workspace`, {})
+  expect(refusal(await make())).toEqual([
+    422,
+    'workspace_unavailable',
+    expect.stringContaining(theirs),
+  ])
+  expect(await profile()).toMatchObject({ workspace: null })
+  // Chosen by the person it is the agent's, and then asking again is no problem.
+  await patch({ workspace: theirs })
+  expect((await make()).json()).toMatchObject({ workspace: theirs })
+})
+
 test('the same request again changes nothing twice, and no receipt holds the password or its plain hash', async () => {
   await made()
   const body = { network: true, password: PASSWORD }

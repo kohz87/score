@@ -107,10 +107,7 @@ export async function finishRun(
         )
         .run(end.status === 'cancelled' ? 'cancelled' : 'failed', end.code, now, runId)
       endUnknown(sqlite, runId, TOOL_CUT[end.status], now)
-      const drafts: DomainEventDraft[] = [
-        ...closeRunApprovals(sqlite, runId, now),
-        ...closeRunQuestions(sqlite, runId, now),
-      ]
+      const drafts: DomainEventDraft[] = closeRunQuestions(sqlite, runId, now)
       let reply = replyOf(sqlite, runId)
       if (reply === null || lastCallCut(sqlite, runId)) {
         // Of a call that wasn't committed, what the person has read is what the model said. It comes from the chat, also when
@@ -138,6 +135,8 @@ export async function finishRun(
         output: reply === null ? null : redactBounded(reply, OUTPUT_BYTES),
         error: failed ? reason : null,
       })
+      // After the run's own end: the cards say what it was.
+      drafts.push(...closeRunApprovals(sqlite, runId, now))
       // A step of a workflow is judged by its whole reply. A stopped run has none that counts.
       if (end.status === 'completed' || end.status === 'failed')
         recordRunResult(sqlite, runId, reply, now)

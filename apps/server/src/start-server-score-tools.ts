@@ -13,6 +13,7 @@ import type { PinnedDeps } from './net/pinned-client.ts'
 import { PinnedError } from './net/pinned-error.ts'
 import { redactKeys } from './redact-keys.ts'
 import { createGate } from './runtimes/score/gate.ts'
+import { inTime } from './runtimes/score/sandbox/docker-client.ts'
 import type { McpTool } from './runtimes/score/tool-specs.ts'
 import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.ts'
 import { take } from './runtimes/score/tools/allowed.ts'
@@ -27,7 +28,6 @@ import type { Place, ToolRunner } from './runtimes/score/tools/types.ts'
 import { createWebFetch } from './runtimes/score/tools/web-fetch.ts'
 import { readWorkspaceRules } from './runtimes/score/tools/workspace-rules.ts'
 import type { EngineTools, WaitHooks } from './runtimes/score/turn-tools.ts'
-import type { Clock } from './runtimes/score/types.ts'
 import {
   fakeSandboxes,
   liveSandboxes,
@@ -80,11 +80,10 @@ const fakeAnswer = (text: string): ToolRunner => ({
   },
 })
 
-/** Where the agent works, by its settings; null without a folder. */
+/** Where the agent works, by its settings. Without a folder that is `''`, and no command or file tool runs. Null: no such agent. */
 export function placeOf(sqlite: DatabaseSync, agentId: string): Place | null {
   const agent = getScoreAgent(sqlite, agentId)
-  if (!agent?.workspace) return null
-  return { sandbox: agent.sandbox, network: agent.network, folder: agent.workspace }
+  return agent && { sandbox: agent.sandbox, network: agent.network, folder: agent.workspace ?? '' }
 }
 
 export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
@@ -170,7 +169,8 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         const servers = [...new Set(names.map(({ serverId }) => serverId))].join(', ')
         onNote(`${names.length} MCP tools didn’t fit into a turn of ${run.agentId} (${servers})`)
       },
-      stopSandboxes: (runId) => stopInTime(sandboxes, runId, clock),
+      stopSandboxes: async (runId) =>
+        (await inTime(clock, sandboxes.stop(runId), STOP_MS)) ?? 'unconfirmed',
       cleanUp: () => sandboxes.cleanUp(),
       answerQuestion: (req) => Promise.resolve(askPerson.answered(req)),
       runEnded(runId) {
@@ -198,22 +198,3 @@ const labelled = (sqlite: DatabaseSync, tools: readonly McpToolForModel[]): McpT
 
 /** A server that ends waits no longer than this. What isn't known to be gone keeps its row, and the next start ends it. */
 const STOP_MS = 10_000
-
-async function stopInTime(
-  sandboxes: Pick<ScoreSandboxes, 'stop'>,
-  runId: string,
-  clock: Clock,
-): Promise<'stopped' | 'unconfirmed'> {
-  const timer = new AbortController()
-  try {
-    return await Promise.race([
-      sandboxes.stop(runId),
-      clock.sleep(STOP_MS, timer.signal).then(
-        () => 'unconfirmed' as const,
-        () => 'unconfirmed' as const,
-      ),
-    ])
-  } finally {
-    timer.abort()
-  }
-}

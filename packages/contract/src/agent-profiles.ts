@@ -58,7 +58,7 @@ export const PatchAgentProfileRequestSchema = z
     sandbox: SandboxKindSchema.optional(),
     network: z.boolean().optional(),
     workspace: z.string().min(1).max(4096).nullable().optional(),
-    /** The security password, for the two settings that let the agent's commands reach more than its container. */
+    /** The security password: for the two settings that let commands reach more, and for another folder of a `local` agent. */
     password: z.string().min(1).max(1024).optional(),
   })
   // The password alone changes nothing.
@@ -71,6 +71,10 @@ export const PatchAgentProfileRequestSchema = z
     { path: ['password'] },
   )
 export type PatchAgentProfileRequest = z.infer<typeof PatchAgentProfileRequestSchema>
+/** "Make a folder". The security password is needed when the agent's sandbox is `local`. */
+export const MakeAgentFolderRequestSchema = z.strictObject({
+  password: z.string().min(1).max(1024).optional(),
+})
 
 /** `baseRevision` is the one the text was read at; a newer one answers 409 and changes nothing. */
 export const PutProfileTextRequestSchema = z.strictObject({

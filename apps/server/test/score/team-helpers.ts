@@ -13,9 +13,9 @@ import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
 import type { ToolRunner } from '../../src/runtimes/score/tools/types.ts'
 import type { ModelRequest, ProviderFor } from '../../src/runtimes/score/types.ts'
 import { engineOn, realClock, USAGE } from './engine-helpers.ts'
-import { DOCKER } from './gate-helpers.ts'
+import { placeOf } from '../../src/start-server-score-tools.ts'
 
-// Score's own engine with the tools of a team member: the real loop, gate, team tools and database. Only the model and the
+// Score's own engine with the tools of a team member: the real loop, gate, place, team tools and database. Only the model and the
 // sandbox are made up.
 
 /** What the model says to a request; `input` is the text of the turn. It may take its time. */
@@ -84,7 +84,7 @@ export function teamEngine(
         db.read((sqlite) => scoreAgentDetails(sqlite, () => 'Example')),
       tools(hooks) {
         const gate = createGate({
-          ...{ db, ingest, clock: realClock, placeOf: () => DOCKER, ownRight: team.ownRight },
+          ...{ db, ingest, clock: realClock, placeOf, ownRight: team.ownRight },
           ...{ onError, ...hooks },
         })
         return {
@@ -99,9 +99,10 @@ export function teamEngine(
             team.leadBegan(turn)
           },
           runEnded: team.runEnded,
-          placeOf: () => DOCKER,
+          placeOf,
           facts: (run) => ({
-            ...{ hasWorkspace: true, sandboxReady: true, webFetch: false, mcp: [] },
+            hasWorkspace: run.place.folder !== '',
+            ...{ sandboxReady: true, webFetch: false, mcp: [] },
             own: team.ownSpecs(db.sqlite, run),
           }),
           stopSandboxes: () => Promise.resolve('stopped' as const),

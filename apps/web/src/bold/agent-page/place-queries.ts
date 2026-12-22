@@ -31,5 +31,7 @@ export type PlaceChange = Pick<
 export const patchPlace = async (agentId: string, body: PlaceChange): Promise<AgentProfile> =>
   AgentProfileSchema.parse(await apiFetch(pathOf(agentId), send('PATCH', body)))
 /** "Make a folder": a new one of the agent's own, which only its owner can open. */
-export const makeFolder = async (agentId: string): Promise<AgentProfile> =>
-  AgentProfileSchema.parse(await apiFetch(`${pathOf(agentId)}/workspace`, send('POST', {})))
+export const makeFolder = async (agentId: string, password?: string): Promise<AgentProfile> =>
+  AgentProfileSchema.parse(
+    await apiFetch(`${pathOf(agentId)}/workspace`, send('POST', password ? { password } : {})),
+  )

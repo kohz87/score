@@ -36,6 +36,8 @@ export function placeChange(from: Place, to: Place): PlaceChange | null {
   if (to.workspace !== from.workspace) change.workspace = to.workspace
   return Object.keys(change).length > 0 ? change : null
 }
-/** The contract asks for it with these two values, and only when they are sent. */
-export const needsPassword = (change: PlaceChange | null) =>
-  change?.sandbox === 'local' || change?.network === true
+/** The contract asks for it with these two values, and for another folder of an agent whose commands run on this computer. */
+export const needsPassword = (from: Place, change: PlaceChange | null) =>
+  change?.sandbox === 'local' ||
+  change?.network === true ||
+  (typeof change?.workspace === 'string' && (change.sandbox ?? from.sandbox) === 'local')

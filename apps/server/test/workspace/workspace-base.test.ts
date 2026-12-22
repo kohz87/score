@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -237,6 +246,28 @@ test('a base that belongs to another user is refused before anything is made in 
   expect(await makeAgentWorkspace(shared, 'lead', policy)).toBe(join(shared, 'lead'))
   const { add } = await server({ SCORE_WORKSPACES: shared })
   expect((await add('maker')).json().workspace).toBe(join(shared, 'maker'))
+})
+
+test('a new folder is never one that is there, nor a link; the agent’s own one is kept (NEW-2)', async () => {
+  const policy = rootPolicyFor(configOf())
+  const base = folder('agents')
+  const own = (path: string | null) => ({ mode: 0o700, onlyNew: { own: path } })
+  const made = await makeAgentWorkspace(base, 'lead', policy, own(null))
+  expect(statSync(made).mode & 0o777).toBe(0o700)
+  writeFileSync(join(made, 'notes.txt'), 'another agent’s work')
+  symlinkSync(folder('elsewhere'), join(base, 'builder'))
+  for (const [id, path] of [
+    ['lead', null],
+    ['lead', join(base, 'other')],
+    ['builder', null],
+  ] as const)
+    await expect(makeAgentWorkspace(base, id, policy, own(path))).rejects.toMatchObject({
+      status: 422,
+      code: 'workspace_unavailable',
+      message: expect.stringContaining('already something'),
+    })
+  expect(await makeAgentWorkspace(base, 'lead', policy, own(made))).toBe(made)
+  expect(readdirSync(made)).toEqual(['notes.txt'])
 })
 
 test('the approved policy of a worker is unchanged: the added folders are kept beside the old list', () => {

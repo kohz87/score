@@ -1009,7 +1009,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/lead-ready.ts` — why an agent can't lead.
 - `apps/server/src/runtimes/score/tools/hand-off.ts` — the tools for handing work over in a room.
 - `apps/server/src/runtimes/score/tools/lead.ts` — the lead's tools; its capability stays in memory.
-- `apps/server/src/runtimes/score/tools/checked-arguments.ts` — argument checks of these tools.
+- `apps/server/src/runtimes/score/tools/checked-arguments.ts` — schema and argument check of all of Score's own tools.
 - `apps/server/src/runtimes/score/turn-tools.ts` — a turn's tools; `EngineTools`, what RT.R3-15 supplies.
 - `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
@@ -1058,12 +1058,12 @@ likely to be the entry point for a change.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
-- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
+- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
 - `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
-- `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start.
+- `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start, and whether systemd has listed them.
 - `apps/server/src/runtimes/score/sandbox/local-store.ts` — local rows.
 - `apps/server/src/mcp/handlers/rights.ts` — switches and refusal texts, shared by both ways in.
 - `apps/server/src/runtimes/score/tools/own-tools.ts` — Score's own tools in-process: rights, specs, caller, runner.
@@ -1120,7 +1120,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-mutations.ts` — write, upload, create, move and remove operations.
 - `apps/server/src/workspace/workspace-reader.ts` — workspace listing and file reads.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
-- `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default.
+- `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
@@ -1209,6 +1209,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/agent-engine.ts` — preview and change routes.
 - `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/test/score-agents/engine-change-http.test.ts` — the two routes.
+- `apps/server/test/score-agents/score-agents-place.property.test.ts` — changes of the place against grants, waiting cards and late answers, through the routes; `score-agents-place.test.ts` — its examples and the password.
 - `apps/server/src/domain/reports.ts` — public report facade for aggregation, range and row-read exports.
 - `apps/server/src/domain/reports-types.ts` — report fact, input, run, attempt, approval and window types.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
@@ -1266,7 +1267,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/executor-recovery-repair.ts` — startup repairs and legacy backfills.
 - `apps/server/src/domain/orchestration/executor-recovery.ts` — crash recovery and unknown-attempt marking.
 - `apps/server/src/domain/orchestration/executor-release.ts` — send failures and release decisions.
-- `apps/server/src/domain/orchestration/executor-run-facts.ts` — terminal run evidence helpers.
+- `apps/server/src/domain/orchestration/executor-run-facts.ts` — when a run counts as ended, as what, and what the lead reads of one that was cut.
 - `apps/server/src/domain/orchestration/executor-runtime.ts` — internal runtime shape and prototype assembly.
 - `apps/server/src/domain/orchestration/executor-send.ts` — coding turn start, send handles and generation rows.
 - `apps/server/src/domain/orchestration/executor-settling.ts` — per-run settling and pause helpers.
@@ -1546,7 +1547,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/engine-change.ts` — the coding side of a change.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
-- `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace.
+- `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
 - `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).

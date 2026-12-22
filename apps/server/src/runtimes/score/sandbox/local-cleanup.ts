@@ -1,6 +1,6 @@
 import type { Clock } from '../types.ts'
 import { FIRST_ANSWER_MS, type CleanUp } from './cleanup.ts'
-import { waited } from './docker-client.ts'
+import { inTime, waited } from './docker-client.ts'
 import { createEnder, type Processes } from './local-ending.ts'
 import type { LocalStore } from './local-store.ts'
 import type { LocalUnits } from './local-unit.ts'
@@ -58,8 +58,6 @@ export async function cleanUpLocal(deps: LocalCleanUpDeps): Promise<CleanUp> {
     )
   }
 
-  const timer = new AbortController()
-  await Promise.race([work(), waited(clock, FIRST_ANSWER_MS, timer.signal)])
-  timer.abort()
+  await inTime(clock, work(), FIRST_ANSWER_MS)
   return { blocked: new Set(store.open().map((row) => row.agentId)), listed: () => listed }
 }

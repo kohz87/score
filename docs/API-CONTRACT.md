@@ -3369,21 +3369,24 @@ The engine routes below are added by RT.R3-13; until then they answer `404`.
 
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
 always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
-completely never becomes an approval.
+completely never becomes an approval. One that ended without an answer has `closedReason`: `stopped` (the agent was), `restarted`
+(Score was), `settings_changed`, `run_ended` (the turn ended in another way), `expired` or `cancelled` (an error in Score). It is
+absent while the approval waits, once it was answered, and for every other origin. `sandbox.folder` is null for an agent without a folder.
 
 **Where tools run**
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason, note } }`; `reason` is a sentence, and null while `ready`; `note` says what is weaker here although it is ready, or null |
-| `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'` and for `network: true` | `sandbox`, `network`, `workspace` | `AgentProfile`; `422 workspace_unavailable` or `422 sandbox_unavailable` with a sentence |
-| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key | `{}` | `AgentProfile` with the new folder, which only its owner can open |
+| `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'`, for `network: true`, and for another folder while the agent is `local` | `sandbox`, `network`, `workspace` | `AgentProfile`; `422 workspace_unavailable` or `422 sandbox_unavailable` with a sentence |
+| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key; the security password while the agent is `local` | `MakeAgentFolderRequest` `{ password? }` | `AgentProfile` with the new folder, which only its owner can open; `422 workspace_unavailable` when something is there already that isn't this agent's folder |
 
 - `sandbox` is `docker` (a new container for each command) or `local` (a sandbox on this computer). `network` is off at first.
-  `workspace: null`: no shell and no file tools.
+  `workspace: null`: no shell and no file tools; every other tool works.
 - A request with `sandbox: 'local'` or `network: true` and no `password` is `400 bad_request`, also when nothing would change.
-- `workspace` is stored as its real path; a folder Score doesn't work in is refused. `local` is refused while this computer can't confine
-  that setting. A new agent has `docker`, no network and no folder until its person asks for one.
+  So is another folder (not null) without one when the agent is `local`, or becomes it. In Docker a folder needs none.
+- `workspace` is stored as its real path; a folder Score doesn't work in is refused. Choosing `local`, or the network for it, is
+  refused while this computer can't confine that; what takes rights away never is. A new agent has `docker`, no network and no folder until its person asks for one.
 - A change of one of the three ends the agent's grants and counts from its next call. A card that waits is closed (`closedReason`
   `settings_changed`); a command that runs keeps its place.
 

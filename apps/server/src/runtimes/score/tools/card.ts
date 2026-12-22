@@ -110,7 +110,7 @@ export function cardText(
   reason: string,
   keys: readonly string[],
 ): CardText {
-  const where = `${place.sandbox === 'docker' ? 'in the sandbox' : 'on this computer'}, network ${place.network ? 'on' : 'off'}, folder ${place.folder}`
+  const where = `${place.sandbox === 'docker' ? 'in the sandbox' : 'on this computer'}, network ${place.network ? 'on' : 'off'}, ${place.folder === '' ? 'no folder' : `folder ${place.folder}`}`
   const limit =
     call.tool === 'shell' ? ` It is stopped after ${call.timeoutMs / 1000} seconds.` : ''
   return {

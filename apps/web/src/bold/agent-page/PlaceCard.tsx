@@ -27,7 +27,7 @@ const lastPart = (path: string) => path.split('/').findLast((part) => part !== '
 
 /**
  * Where a Score agent's commands run, whether they reach the network, and its folder. One form with one Save; what a change
- * resets is said before it, and the two settings that let commands reach more ask for the security password.
+ * resets is said before it, and what lets commands reach more asks for the security password.
  */
 export function PlaceCard({ profile }: { profile: AgentProfile }) {
   const client = useQueryClient()
@@ -47,7 +47,8 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
     ...place,
     workspace: place.workspace?.trim() || null,
   })
-  const secret = needsPassword(change)
+  const canMake = stored.workspace === null && change === null
+  const secret = needsPassword(stored, change) || (canMake && !typing && stored.sandbox === 'local')
   const folders = shared.data ?? []
   const listed = place.workspace === null || folders.some(({ path }) => path === place.workspace)
   const own = typing || (!listed && place.workspace !== stored.workspace)
@@ -208,8 +209,13 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
           <button
             type="button"
             className="btn sm bold-place-make"
-            disabled={busy || change !== null}
-            onClick={() => void run(() => makeFolder(profile.id), 'Made a folder for it.')}
+            disabled={busy || !canMake || (secret && password === '')}
+            onClick={() =>
+              void run(
+                () => makeFolder(profile.id, secret ? password : undefined),
+                'Made a folder for it.',
+              )
+            }
           >
             Make a folder
           </button>

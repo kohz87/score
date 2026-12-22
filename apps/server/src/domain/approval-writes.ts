@@ -88,6 +88,7 @@ export interface ScoreApproval {
   command: string
   description: string
   grant: string
+  /** `folder` is `''` for an agent without one. */
   place: { sandbox: 'docker' | 'local'; network: boolean; folder: string }
   patternKeys: readonly string[]
   createdAt: string
@@ -117,7 +118,7 @@ export function insertScoreApproval(sqlite: DatabaseSync, ask: ScoreApproval): v
     description: ask.description,
     pattern_keys: [...ask.patternKeys],
     choices: ['once', 'session', 'deny'],
-    place: { kind, network, folder },
+    place: { kind, network, folder: folder === '' ? null : folder },
     grant_text: ask.grant,
     created_at: ask.createdAt,
     expires_at: ask.expiresAt,

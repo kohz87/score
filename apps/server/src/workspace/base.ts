@@ -1,4 +1,4 @@
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, realpath, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceBase } from '@score/contract'
@@ -53,13 +53,14 @@ export async function setWorkspaceBase(
 
 /**
  * Makes `<base>/<id>`, and the base when it is missing, after both pass the rules; answers the resolved folder. `mode` is for
- * a folder that is made now: one that is there already keeps its own.
+ * a folder that is made now: one that is there already keeps its own. With `onlyNew` such a folder is refused, a link too,
+ * unless it is `onlyNew.own`, the one this agent works in: it can hold another agent's work.
  */
 export async function makeAgentWorkspace(
   base: string,
   id: string,
   policy: RootPolicy,
-  mode = 0o777,
+  { mode = 0o777, onlyNew }: { mode?: number; onlyNew?: { own: string | null } } = {},
 ): Promise<string> {
   const folder = join(base, id)
   // One that is there already must also belong to the user: it can come from the environment, which nobody checked.
@@ -78,9 +79,16 @@ export async function makeAgentWorkspace(
   if (refused !== null) throw new HttpError(422, 'workspace_unavailable', refused)
   try {
     await mkdir(base, { recursive: true })
-    await mkdir(folder, { recursive: true, mode })
-  } catch {
-    throw new HttpError(422, 'workspace_unavailable', `Score can’t make a folder in ${base}.`)
+    await mkdir(folder, { recursive: !onlyNew, mode })
+  } catch (error) {
+    if (!onlyNew || (error as NodeJS.ErrnoException).code !== 'EEXIST')
+      throw new HttpError(422, 'workspace_unavailable', `Score can’t make a folder in ${base}.`)
+    if (onlyNew.own === null || (await realpath(folder).catch(() => null)) !== onlyNew.own)
+      throw new HttpError(
+        422,
+        'workspace_unavailable',
+        `There is already something at ${folder}. Look at what it holds, and choose it as the folder if this agent should work there.`,
+      )
   }
   const checked = await checkRoot(folder, policy)
   if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)

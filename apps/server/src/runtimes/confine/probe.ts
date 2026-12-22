@@ -1,6 +1,15 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -117,16 +126,36 @@ const readOrNull = (path: string): string | null => {
   }
 }
 
+/** Longer than any probe takes, so what is older belongs to none that still runs, of this server or another one. */
+const LEFT_BEHIND_MS = 10 * 60_000
+
+/** Removes what probes left that were killed. What can't be read or removed stays: it changes no answer. */
+function removeLeftBehind(home: string): void {
+  for (const folder of new Set([home, '/tmp', tmpdir()]))
+    try {
+      for (const name of readdirSync(folder)) {
+        if (!/^(?:confine-canary|score-confine)-/.test(name)) continue
+        const path = join(folder, name)
+        const found = lstatSync(path, { throwIfNoEntry: false })
+        if (found?.uid === process.getuid?.() && Date.now() - found!.mtimeMs > LEFT_BEHIND_MS)
+          rmSync(path, { recursive: true, force: true })
+      }
+    } catch {
+      continue
+    }
+}
+
 /** One probe for one network setting: a writable workspace, then a read-only one. Never throws. */
 export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
   const found = (deps.find ?? findBwrap)()
   if (!found.ok) return { passed: false, reason: found.reason, checks: [] }
   const checks: Check[] = []
   const failed = (reason: string): ProbeResult => ({ passed: false, reason, checks })
-  // Of random name and content, and only the owner may read them. A Score killed in this second leaves them behind; they
-  // are no secret of anyone. The second lies in /tmp itself, wherever this process keeps its temporary files.
+  removeLeftBehind(deps.home)
+  // Of random name and content, and only the owner may read them. A Score killed in this second leaves them behind for a
+  // later probe to remove; they are no secret of anyone. The second lies in /tmp itself, wherever this process keeps its temporary files.
   const canary = join(deps.home, `confine-canary-${word()}`)
-  const tmpCanary = `/tmp/score-confine-canary-${word()}`
+  const tmpCanary = `/tmp/score-confine-canary-${process.pid}-${word()}`
   const socket = `score-confine-${word()}`
   const socketServer = createServer((connection) => connection.destroy())
   let folder: string | undefined
@@ -137,7 +166,7 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
     for (const path of [canary, tmpCanary])
       writeFileSync(path, word() + word(), { mode: 0o600, flag: 'wx' })
     await listen(socketServer, { path: `\0${socket}` })
-    folder = realpathSync(mkdtempSync(join(tmpdir(), 'score-confine-')))
+    folder = realpathSync(mkdtempSync(join(tmpdir(), `score-confine-${process.pid}-`)))
     if (!deps.network) opened = await openPort()
     for (const workspaceWritable of [true, false]) {
       const workspace = join(folder, workspaceWritable ? 'writable' : 'read-only')

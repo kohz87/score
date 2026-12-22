@@ -21,7 +21,15 @@ import {
 } from './store.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
-import { type RunFacts, isEvidence, isCodingStep, codingProofIn } from './executor-run-facts.ts'
+import {
+  codingProofIn,
+  endingOf,
+  errorOf,
+  isCodingStep,
+  isEvidence,
+  readRunFacts,
+  type RunFacts,
+} from './executor-run-facts.ts'
 
 export const observationMethods = {
   // ------------------------------------------------------------------------------------------------ observation
@@ -42,9 +50,7 @@ export const observationMethods = {
       )
     const work: { attempt: AttemptRow; run: RunFacts; spend: ReturnType<SpendReader> }[] = []
     for (const attempt of rows) {
-      const run = sqlite
-        .prepare('SELECT status, output, error, ended_at, terminal_source FROM runs WHERE id = ?')
-        .get(attempt.run_id!) as RunFacts | undefined
+      const run = readRunFacts(sqlite, attempt.run_id!)
       if (!run) continue
       const spend = this.spend(sqlite, attempt)
       const terminalRun = ['completed', 'failed', 'cancelled', 'interrupted'].includes(run.status)
@@ -124,12 +130,12 @@ export const observationMethods = {
           .prepare(
             'UPDATE orc_attempts SET evidence = ?, terminated_at = ?, updated_at = ? WHERE id = ?',
           )
-          .run(run.status, run.ended_at ?? now, now, attempt.id)
+          .run(endingOf(run), run.ended_at ?? now, now, attempt.id)
         addHistory(sqlite, o.id, 'late_result', { attemptId: attempt.id, status: run.status }, now)
         continue
       }
-      if (evidence) this.accept(ctx, o, attempt, run.status as 'completed' | 'failed', run)
-      // `cancelled` / `interrupted` do not prove the agent loop ended (7.1 v6): the attempt is unknown, not terminated.
+      if (evidence) this.accept(ctx, o, attempt, endingOf(run), { ...run, error: errorOf(run) })
+      // Outside this process `cancelled` / `interrupted` do not prove the agent loop ended (7.1 v6): the attempt is unknown, not terminated.
       else if (run.terminal_source === 'recovered') {
         // The text is shown to the person (chat is unchanged) but proves nothing about the agent loop: obligations stay.
         addHistory(
