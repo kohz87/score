@@ -1,4 +1,8 @@
-import { ENGINE_CAPABILITIES, type EngineChangePreview } from '@score/contract'
+import {
+  ENGINE_CAPABILITIES,
+  type EngineCapabilities,
+  type EngineChangePreview,
+} from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { unprovenRuns } from '../../runtimes/coding/engine-change.ts'
 import { attemptsOf, OrchRowSchema } from '../orchestration/store.ts'
@@ -9,7 +13,11 @@ import { compactingSessions, rewindingRooms } from '../room-rewinding.ts'
 // test/engines/engine-change-references.test.ts; one that is "checked" there is asked about here.
 
 export type Blocker = EngineChangePreview['blockers'][number]
-type Target = EngineChangePreview['to']
+/** `none`: the agent leaves the team, so nothing can go on doing its work. */
+type Target = EngineChangePreview['to'] | 'none'
+type Can = Pick<EngineCapabilities, 'rooms' | 'lead' | 'worker' | 'schedules' | 'tasks'>
+const NOTHING: Can = { rooms: false, lead: false, worker: false, schedules: false, tasks: false }
+const capabilitiesAt = (to: Target): Can => (to === 'none' ? NOTHING : ENGINE_CAPABILITIES[to])
 const SHOWN = 50
 
 const named = (
@@ -117,7 +125,7 @@ function inOrchestrations(sqlite: DatabaseSync, agentId: string, to: Target): Bl
     if (state !== 'owned') continue
     // Leading goes on with the next turn, on whatever engine the agent has then.
     if (row.lead_agent_id === agentId) {
-      if (!ENGINE_CAPABILITIES[to].lead) blockers.push({ kind: 'lead', ...own })
+      if (!capabilitiesAt(to).lead) blockers.push({ kind: 'lead', ...own })
     }
     // What the person approved for the job names the agent as it was: its folder, its access, its program.
     else blockers.push({ kind: 'workflow', ...own })
@@ -126,7 +134,7 @@ function inOrchestrations(sqlite: DatabaseSync, agentId: string, to: Target): Bl
 }
 
 export function blockersOf(sqlite: DatabaseSync, agentId: string, to: Target): Blocker[] {
-  const can = ENGINE_CAPABILITIES[to]
+  const can = capabilitiesAt(to)
   const all = [...unfinished(sqlite, agentId), ...inOrchestrations(sqlite, agentId, to)]
   // Its Direct chat is its own: there it leads nobody.
   if (!can.lead)

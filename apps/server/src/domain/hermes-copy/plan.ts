@@ -40,7 +40,8 @@ export interface Have {
   last: boolean
   /** RT.R7-5. `text` is what the person reads of it; a job's next times change by themselves, so the digest leaves it out. */
   mapJob(job: HermesJob): Mapped & { text: string | null }
-  mapTask(task: HermesTask): Mapped & { text: string | null }
+  /** `all`: every task that was found, as a task can wait for another. */
+  mapTask(task: HermesTask, all: readonly HermesTask[]): Mapped & { text: string | null }
 }
 
 /** What a move writes. The rights are types and no values of Hermes': a copy can't carry one. */
@@ -259,7 +260,8 @@ export function planCopy(given: Found, to: HermesCopyTarget, have: Have): CopyPl
   }
 
   const taskId = idMaker()
-  for (const task of read(found.tasks, ['tasks'], true) ?? []) {
+  const tasks = read(found.tasks, ['tasks'], true) ?? []
+  for (const task of tasks) {
     const mine = task.assignee === have.agentId
     const running = task.status === 'running'
     if (running && mine) blockers.push({ kind: 'hermes_task', id: task.id, label: task.title })
@@ -276,7 +278,7 @@ export function planCopy(given: Found, to: HermesCopyTarget, have: Have): CopyPl
       result,
       why: mapped,
       text,
-    } = why === null ? have.mapTask(task) : { result: 'left' as const, why, text: null }
+    } = why === null ? have.mapTask(task, tasks) : { result: 'left' as const, why, text: null }
     const shown = {
       ...{ id: taskId(`${task.board}:${task.id}`), label: task.title, text: text ?? task.body },
       texts: [task.title, task.body, task.note ?? '', ...task.comments.map((one) => one.text)],

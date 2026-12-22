@@ -1,8 +1,9 @@
-import type { Engine } from '@score/contract'
+import type { AgentDetail, Engine } from '@score/contract'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ScoreDb } from '../../src/db/index.ts'
+import { defaultAgentStyle, reconcileAgents } from '../../src/domain/agents.ts'
 import { runDraft } from '../../src/domain/engine/run-records.ts'
 import { changeEngine, folderAfter } from '../../src/domain/engine-change/apply.ts'
 import type { ChangeableEngine } from '../../src/domain/engine-change/preview.ts'
@@ -25,7 +26,7 @@ import { recordingPort, recordingScore, storeAgent, storeProfile } from './engin
 
 export const MODEL = { providerId: 'example', model: 'example-large' }
 export interface Started {
-  engine: ChangeableEngine
+  engine: Engine
   agentId: string
   turnId: string
   runId: string
@@ -43,8 +44,10 @@ export interface ChangeWorld {
   dispatcher: RoutingDispatcher
   started: Started[]
   /** Every Stop, by the engine that got it. */
-  stopped: { engine: ChangeableEngine; runId: string }[]
+  stopped: { engine: Engine; runId: string }[]
   errors: unknown[]
+  /** What a Hermes of `team.hermes` was asked beyond its list and its turns. Each such call throws. */
+  asked: string[]
   room(id: string, members: string[], kind?: 'room' | 'direct', lead?: string | null): void
   /** The person writes in the chat; the agent's turn is queued. Gives the message's id. */
   ask(roomId: string, agentId: string, text?: string): Promise<string>
@@ -52,9 +55,9 @@ export interface ChangeWorld {
   change(agentId: string, to: ChangeableEngine): ReturnType<typeof changeEngine>['changed']
 }
 
-/** `coders` start on Codex, `writers` on Score. */
+/** `coders` start on Codex, `writers` on Score, `hermes` (RT.R7-4) on Hermes, whose port has nothing else but their turns. */
 export async function withChangeWorld(
-  team: { coders: string[]; writers: string[] },
+  team: { coders: string[]; writers: string[]; hermes?: string[] },
   work: (world: ChangeWorld) => Promise<void>,
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'score-change-'))
@@ -68,8 +71,9 @@ export async function withChangeWorld(
   const started: Started[] = []
   const stopped: ChangeWorld['stopped'] = []
   const errors: unknown[] = []
+  const asked: string[] = []
   const startOn =
-    (engine: ChangeableEngine) =>
+    (engine: Engine) =>
     async (req: {
       agentId: string
       input: string
@@ -96,13 +100,14 @@ export async function withChangeWorld(
             )
             .run(runId, agentId, turnId, req.sessionId ?? null, now, now, engine)
           if (engine === 'codex') rememberCliSession(sqlite, jobId, agentId, `cli-${runId}`, now)
-          else upsertSession(sqlite, { agentId, sessionId: req.sessionId!, roomId, jobId }, now)
+          else if (engine === 'score')
+            upsertSession(sqlite, { agentId, sessionId: req.sessionId!, roomId, jobId }, now)
           return [runDraft(sqlite, runId), ...attachRunMessage(sqlite, turnId, runId, now)]
         },
       })
       return { runId }
     }
-  const stopOn = (engine: ChangeableEngine) => (req: { runId: string }) => {
+  const stopOn = (engine: Engine) => (req: { runId: string }) => {
     stopped.push({ engine, runId: req.runId })
     return Promise.resolve('stopped')
   }
@@ -117,16 +122,33 @@ export async function withChangeWorld(
     stopRun: stopOn('score') as never,
     hasPlace: () => true,
   })
+  // A Hermes that still has every profile, whatever Score did with the agent meanwhile.
+  const profiles = (team.hermes ?? []).map((id, at) => hermesDetail(id, at))
+  const theirs: Record<string, unknown> = {
+    executionHold: () => null,
+    ...(team.hermes && {
+      ...{ startRun: startOn('hermes'), stopRun: stopOn('hermes') },
+      ...{ listAgents: async () => profiles, listAgentDetails: async () => profiles },
+    }),
+  }
   const hermes = new Proxy(recordingPort().port, {
-    get: (target, name) =>
-      name === 'executionHold' ? () => null : (Reflect.get(target, name) as unknown),
+    get: (target, name) => {
+      if (Object.hasOwn(theirs, name)) return theirs[name as string]
+      if (team.hermes)
+        return () => {
+          asked.push(String(name))
+          throw new Error(`Hermes was asked for ${String(name)}`)
+        }
+      return Reflect.get(target, name) as unknown
+    },
   })
   const port = enginePort({ port: hermes, db, coding, score })
   const dispatcher = new RoutingDispatcher(db, ingest, port, (error) => errors.push(error))
   let seq = 0
+  if (profiles.length > 0) await reconcileAgents(ingest, await port.engines.listAgentDetails())
   try {
     await work({
-      ...{ db, ingest, port, dispatcher, started, stopped, errors },
+      ...{ db, ingest, port, dispatcher, started, stopped, errors, asked },
       room(id, members, kind = 'room', lead = null) {
         const now = new Date().toISOString()
         db.tx((sqlite) =>
@@ -195,6 +217,13 @@ export async function withChangeWorld(
     rmSync(dir, { recursive: true, force: true })
   }
 }
+
+export const hermesDetail = (id: string, at = 0): AgentDetail => ({
+  ...{ id, name: id, role: 'Helps', style: defaultAgentStyle(at), status: 'idle', activity: null },
+  ...{ model: null, served: true, tagline: '', personality: { excerpt: '', source: 'SOUL.md' } },
+  ...{ reportsTo: null, worksIn: null, rulesFile: null, skills: [], memory: [], tools: [] },
+  ...{ helpersMax: null, routines: [], channels: [], permissions: [] },
+})
 
 /** The change as the route makes it, with a made-up folder instead of the disk's. */
 export function changeNow(db: ScoreDb, agentId: string, to: ChangeableEngine) {

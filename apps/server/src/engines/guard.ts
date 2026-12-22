@@ -181,6 +181,8 @@ export interface GuardFacts {
   isHermes(agentId: string): boolean
   /** The name of the engine behind an id that isn't Hermes's, for the refusal. */
   engineName(agentId: string): string
+  /** The refusal for an agent that was left in Hermes: its profile there is none of Score's business any more. */
+  left?(agentId: string): HttpError | null
   /** Whether it may work in rooms with others. */
   joinsRooms(agentId: string): boolean
 }
@@ -207,7 +209,10 @@ export function guardHermes(port: HermesPort, facts: GuardFacts): HermesPort {
             .ids(...args)
             .find((id) => typeof id === 'string' && !facts.isHermes(id))
           if (typeof other === 'string') {
-            const error = rule.error?.(other, facts) ?? unsupported(facts.engineName(other))
+            const error =
+              facts.left?.(other) ??
+              rule.error?.(other, facts) ??
+              unsupported(facts.engineName(other))
             if (rule.sync) throw error
             return Promise.reject(error)
           }

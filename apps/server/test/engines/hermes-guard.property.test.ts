@@ -4,9 +4,9 @@ import { expect, test } from 'vitest'
 import { GUARD_RULES } from '../../src/engines/guard.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
-import '../db-helpers.ts'
+import { insertRow } from '../db-helpers.ts'
 import '../helpers/fast-check-seed.ts'
-import { migrated, recordingPort, registryOver, storeAgent } from './engines-helpers.ts'
+import { migrated, NOW, recordingPort, registryOver, storeAgent } from './engines-helpers.ts'
 
 // RT.R1b: no call for an agent of another engine reaches the Hermes profile of the same name. The method list is the port's
 // own: the types make a new method fail to compile here until it says how an agent could be named in its arguments.
@@ -149,11 +149,14 @@ test('no method of the port reaches a profile for an agent of another engine', a
     id,
     runtime: fc.constantFrom(...CodingRuntimeSchema.options),
     removed: fc.boolean(),
+    /** RT.R7-4: a Hermes agent that was left there, instead of one of another engine. */
+    left: fc.boolean(),
   })
   await fc.assert(
-    fc.asyncProperty(stored, async ({ id, runtime, removed }) => {
-      db.sqlite.exec('DELETE FROM coding_agents')
-      storeAgent(db, id, runtime, removed)
+    fc.asyncProperty(stored, async ({ id, runtime, removed, left }) => {
+      db.sqlite.exec('DELETE FROM coding_agents; DELETE FROM hermes_left')
+      if (left) insertRow(db.sqlite, 'hermes_left', { agent_id: id, name: id, left_at: NOW })
+      else storeAgent(db, id, runtime, removed)
       const agents = [{ id: 'lead' }, { id }]
       const raw = recordingPort({
         listAgents: agents,
@@ -177,7 +180,7 @@ test('no method of the port reaches a profile for an agent of another engine', a
           }
           const kind = GUARD_RULES[method].kind
           if (kind === 'ids') {
-            expect(refused, method).toMatchObject({ code: 'unsupported' })
+            expect(refused, method).toMatchObject({ code: left ? 'agent_removed' : 'unsupported' })
             expect(raw.calls, method).toEqual([])
           } else {
             expect(refused, method).toBeUndefined()

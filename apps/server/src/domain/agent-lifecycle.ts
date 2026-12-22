@@ -1,7 +1,7 @@
 import { AgentSummarySchema, type AgentDetail } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { engineOf } from '../engines/engine-of.ts'
+import { engineOf, isLeftInHermes } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 
 const Row = z.object({
@@ -31,7 +31,23 @@ export function applyLifecycle(sqlite: DatabaseSync, agent: AgentDetail): AgentD
     return next
   return { ...next, status: 'paused', activity: 'Paused' }
 }
+/** For an agent without a row of its own. Always the same, so that a poll finds nothing new to tell. */
+const NO_INCARNATION = '00000000-0000-4000-8000-000000000000'
+/** Left in Hermes: its projection stays, for its name in old chats, and says "removed" whatever a poll of Hermes brings. */
+function asLeft(sqlite: DatabaseSync, agent: AgentDetail): AgentDetail {
+  const row = lifecycleOf(sqlite, agent.id)
+  return {
+    ...agent,
+    ...{ name: row?.display_name ?? agent.name, served: false, status: 'offline' },
+    activity: 'Left in Hermes',
+    lifecycle: {
+      ...{ state: 'removed', operationId: null },
+      incarnationId: row?.incarnation_id ?? NO_INCARNATION,
+    },
+  }
+}
 function applyLifecycleRow(sqlite: DatabaseSync, agent: AgentDetail): AgentDetail {
+  if (isLeftInHermes(sqlite, agent.id)) return asLeft(sqlite, agent)
   const row = lifecycleOf(sqlite, agent.id)
   if (!row) return agent
   const ready = row.state === 'ready'
@@ -60,9 +76,15 @@ function applyLifecycleRow(sqlite: DatabaseSync, agent: AgentDetail): AgentDetai
 }
 export function agentAdmits(sqlite: DatabaseSync, id: string): boolean {
   const row = lifecycleOf(sqlite, id)
-  return !row || row.state === 'ready'
+  return (!row || row.state === 'ready') && !isLeftInHermes(sqlite, id)
+}
+/** Why a left agent takes no work; the code tells the queue not to ask again. */
+export const leftInHermes = (): HttpError => {
+  const notice = 'This agent was left in Hermes.'
+  return new HttpError(422, 'agent_removed', notice, { notice })
 }
 export function assertAgentAdmits(sqlite: DatabaseSync, id: string): void {
+  if (isLeftInHermes(sqlite, id)) throw leftInHermes()
   if (!agentAdmits(sqlite, id))
     throw new HttpError(
       409,

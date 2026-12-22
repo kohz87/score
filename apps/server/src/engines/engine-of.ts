@@ -17,6 +17,9 @@ const OFFERED: ReadonlySet<unknown> = new Set(OfferedCodingRuntimeSchema.options
 /** A runtime name of a coding program, one this version no longer runs included. */
 export const isCodingRuntime = (value: unknown): value is CodingRuntime => CODING.has(value)
 
+/** For who has to name the engine an agent comes from or goes back to. */
+export const HERMES = 'hermes' satisfies Engine
+
 /** Hermes itself; an absent runtime means Hermes on the wire. */
 export const isHermesRuntime = (value: string | null | undefined): boolean =>
   value === undefined || value === null || value === 'hermes'
@@ -107,6 +110,18 @@ export const isIdTaken = (sqlite: DatabaseSync, agentId: string): boolean =>
     .prepare(
       `SELECT 1 FROM coding_agents WHERE id = ?1 UNION ALL SELECT 1 FROM agent_profiles WHERE id = ?1
        UNION ALL SELECT 1 FROM hermes_left WHERE agent_id = ?1`,
+    )
+    .get(agentId) !== undefined
+
+/**
+ * Whether the agent was left in Hermes (RT.R7-4): it keeps its engine, for its old runs, and is no agent of the team. One that
+ * was moved and then removed has a row there too, but that one is removed.
+ */
+export const isLeftInHermes = (sqlite: DatabaseSync, agentId: string): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM hermes_left h WHERE h.agent_id = ?
+       AND NOT EXISTS (SELECT 1 FROM hermes_copies m WHERE m.agent_id = h.agent_id AND m.returned_at IS NULL)`,
     )
     .get(agentId) !== undefined
 

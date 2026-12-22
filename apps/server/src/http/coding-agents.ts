@@ -23,6 +23,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { removeProfile } from '../domain/engine-change/profile-rows.ts'
+import { noteRemoved } from '../domain/hermes-copy/leave.ts'
 import { removeAllTicks } from '../domain/skills/store.ts'
 import { syncTeamRoomMembers } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
@@ -280,6 +281,7 @@ export function registerCodingAgentRoutes(
       )
     db.tx((sqlite) => {
       const now = new Date(clock()).toISOString()
+      noteRemoved(sqlite, agentId, now)
       removeCodingAgent(sqlite, agentId, now)
       removeProfile(sqlite, agentId, now)
       // Of the time when it was a Score agent. `removeAllNotes` goes here too, from RT.R4-9 on.

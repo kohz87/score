@@ -4,6 +4,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { engineOfRuntime } from '../../src/engines/engine-of.ts'
 import { enginePort } from '../../src/engines/registry.ts'
 import { readAgent, reconcileAgents } from '../../src/domain/agents.ts'
+import { returnToHermes } from '../../src/domain/hermes-copy/back.ts'
+import { copiedWork } from '../../src/domain/hermes-copy/copied-work.ts'
+import { leaveInHermes } from '../../src/domain/hermes-copy/leave.ts'
 import '../db-helpers.ts'
 import '../helpers/fast-check-seed.ts'
 import {
@@ -239,6 +242,27 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
       expect(await listed()).toEqual(live.filter((id) => !changeable.includes(id)))
       for (const id of changeable) changeNow(db, id, 'codex')
       expect(await listed()).toEqual(live)
+    }),
+    { numRuns: 25 },
+  )
+})
+
+test('any mix of stored agents: whoever has none of its rows of a move can’t go to Hermes, and nobody of them is left there', async () => {
+  const stored = fc.record({ runtime: fc.constantFrom(...STORED), removed: fc.boolean() })
+  await fc.assert(
+    fc.asyncProperty(fc.array(stored, { minLength: 1, maxLength: 6 }), async (rows) => {
+      db.sqlite.exec('DELETE FROM coding_agents')
+      rows.forEach((row, at) => storeAgent(db, `stored-${at}`, row.runtime, row.removed))
+      await publish()
+      const before = await ok('/api/coding-agents')
+      const now = new Date().toISOString()
+      for (const at of rows.keys()) {
+        const id = `stored-${at}`
+        expect(() => db.tx((sqlite) => returnToHermes(sqlite, copiedWork, id, now))).toThrow()
+        expect(() => db.tx((sqlite) => leaveInHermes(sqlite, id, now))).toThrow()
+      }
+      expect(await ok('/api/coding-agents')).toEqual(before)
+      expect(db.sqlite.prepare('SELECT 1 FROM hermes_left').all()).toEqual([])
     }),
     { numRuns: 25 },
   )
