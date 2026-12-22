@@ -7,7 +7,7 @@ import { nameTable } from '../../src/runtimes/score/tools/names.ts'
 const mcp = {
   serverId: 'example',
   name: 'search',
-  origin: 'https://tools.example',
+  address: 'https://tools.example/mcp',
   toolDigest: 'a'.repeat(64),
 }
 const BUILT_IN = ['shell', 'read_file', 'search_files', 'write_file', 'edit_file', 'web_fetch']

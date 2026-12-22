@@ -36,7 +36,8 @@ const patch = (sqlite: DatabaseSync, change: ScoreAgentPatch) =>
   patchScoreAgent(sqlite, 'builder', change, NOW)
 const team = (sqlite: DatabaseSync, goAhead: string[]) =>
   writeBaseline(sqlite, { mode: 'manual', goAhead, never: [] }, NOW)
-const { serverId, origin, name: toolName, toolDigest: digest } = MCP
+const { serverId, address, name: toolName, toolDigest: digest } = MCP
+const { origin } = new URL(address)
 const level = (sqlite: DatabaseSync, to: 'ask' | 'off') =>
   setMcpToolLevel(sqlite, { serverId, name: toolName, digest }, to, NOW)
 const server = (sqlite: DatabaseSync, over: { url?: string; label?: string }) =>
@@ -70,7 +71,7 @@ const ENDS: Record<string, (at: At) => void> = {
   },
   'the path of a server'({ sqlite }) {
     server(sqlite, { url: `${origin}/other` })
-    server(sqlite, { url: origin })
+    server(sqlite, { url: address })
   },
   'a server lost'({ sqlite }) {
     setMcpAgents(sqlite, serverId, [], NOW)
@@ -108,7 +109,7 @@ function start() {
   const times = { created_at: AT, updated_at: AT }
   // The default thread is never closed; a job of its own is.
   db.sqlite.exec('UPDATE jobs SET is_default = 0')
-  insertRow(db.sqlite, 'mcp_servers', { id: serverId, label: 'x', url: origin, origin, ...times })
+  insertRow(db.sqlite, 'mcp_servers', { id: serverId, label: 'x', url: address, origin, ...times })
   insertRow(db.sqlite, 'mcp_server_tools', {
     ...{ server_id: serverId, name: toolName, input_schema: '{}', digest, level: 'ask' },
     seen_at: AT,

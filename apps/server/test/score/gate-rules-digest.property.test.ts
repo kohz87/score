@@ -42,7 +42,7 @@ const call = fc
     fc.record({
       tool: fc.constant('mcp' as const),
       serverId: word,
-      origin: fc.constantFrom('https://a.example', 'https://b.example'),
+      address: fc.constantFrom('https://a.example/', 'https://a.example/b', 'https://b.example/'),
       name: word,
       toolDigest: fc.constantFrom('a'.repeat(64), 'b'.repeat(64)),
       args,
@@ -191,14 +191,19 @@ test('a redefined tool, another address or another place voids a grant', () => {
   const tool: CheckedCall = {
     tool: 'mcp',
     serverId: 's',
-    origin: 'https://a.example',
+    address: 'https://a.example/a',
     name: 'n',
     toolDigest: 'a',
     args: {},
   }
   const key = grantKey(tool, here, [])
   expect(grantKey({ ...tool, args: { a: 1 } }, here, [])).toBe(key)
-  for (const change of [{ toolDigest: 'b' }, { origin: 'https://b.example' }, { name: 'm' }])
+  for (const change of [
+    { toolDigest: 'b' },
+    { address: 'https://b.example/a' },
+    { address: 'https://a.example/b' },
+    { name: 'm' },
+  ])
     expect(grantKey({ ...tool, ...change }, here, [])).not.toBe(key)
   for (const change of [{ network: true }, { folder: '/work/b' }, { sandbox: 'local' as const }])
     expect(grantKey(tool, { ...here, ...change }, [])).not.toBe(key)

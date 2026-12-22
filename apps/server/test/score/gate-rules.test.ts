@@ -68,7 +68,7 @@ const CALLS: Record<CheckedCall['tool'], CheckedCall> = {
   mcp: {
     tool: 'mcp',
     serverId: 'example',
-    origin: 'https://tools.example',
+    address: 'https://tools.example/mcp',
     name: 'search',
     toolDigest: 'a'.repeat(64),
     args: {},

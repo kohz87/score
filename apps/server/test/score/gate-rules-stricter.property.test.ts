@@ -20,7 +20,14 @@ const call = fc.constantFrom<CheckedCall[]>(
   { tool: 'web_fetch', url: 'https://example.com/' },
   { tool: 'read_file', path: 'a', offset: 1, limit: 1 },
   { tool: 'own', name: 'orch.start', args: {} },
-  { tool: 'mcp', serverId: 's', origin: 'https://a.example', name: 'n', toolDigest: 'd', args: {} },
+  {
+    tool: 'mcp',
+    serverId: 's',
+    address: 'https://a.example/',
+    name: 'n',
+    toolDigest: 'd',
+    args: {},
+  },
 )
 const match = fc.subarray(KEYS).map((keys): CommandCheck => ({ kind: 'match', keys, parts: [] }))
 const command: fc.Arbitrary<CommandCheck | null> = fc.oneof(

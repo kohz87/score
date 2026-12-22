@@ -111,7 +111,7 @@ const ELSEWHERE = 'The server points somewhere else, so Score stopped.'
 const html = page('<p>Hello</p>', 'text/html')
 test.each([
   ['401', page('no', 'text/plain', '401 No'), TOKEN, ['error', TOKEN]],
-  ['a redirect', redirect('https://other.example/'), ELSEWHERE, ['error', ELSEWHERE]],
+  ['a redirect', redirect('https://other.example/'), ELSEWHERE, ['unknown', UNKNOWN]],
   ['404', page('no', 'text/plain', '404 No'), "This isn't an MCP server.", ['error', "The server's answer couldn't be read."]],
   ['500', page('no', 'text/plain', '500 No'), "Score couldn't reach the server.", ['unknown', UNKNOWN]],
   ['a web page', html, "This isn't an MCP server.", ['unknown', UNKNOWN]],
@@ -225,3 +225,20 @@ test('events are found however the bytes are cut', async () => {
     expect(found).toEqual(['é one\ntwo', 'three'])
   }
 })
+
+test('after the call only a status that refuses it says that nothing was done; any other may hide a done one', async () => {
+  const w = await withServer()
+  const refuses = [400, 401, 403, 404, 405, 413, 415, 429]
+  // Not sent again, and not called an error: the model would do the same thing a second time.
+  for (let status = 300; status < 600; status += 1) {
+    w.server.asked.length = 0
+    w.server.say = (asked) => (isCall(asked) ? page('no', 'text/plain', `${status} No`) : undefined)
+    const { state, text } = await w.run(w.asked())
+    expect([status, state, w.server.calls().length]).toEqual([
+      status,
+      refuses.includes(status) ? 'error' : 'unknown',
+      1,
+    ])
+    if (state === 'unknown') expect(text).toBe(UNKNOWN)
+  }
+}, 60_000)

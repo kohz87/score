@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto'
 export interface McpToolName {
   serverId: string
   name: string
-  origin: string
+  /** Where a call goes: scheme, host, port and path. */
+  address: string
   toolDigest: string
 }
 /** One of Score's own names (`shell`, `orch.start`), or the tool of an MCP server. */

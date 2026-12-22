@@ -132,3 +132,22 @@ test('when the vendor says "too long" and no turn is left, the older results go;
     '3'.repeat(100),
   ])
 })
+
+test('the tools of a request take their place in the window like the system text (R3-8i)', () => {
+  let less = 0
+  fc.assert(
+    fc.property(cases, fc.nat({ max: 6000 }), (c, toolBytes) => {
+      const rest = { ...c, maxOutputTokens: 8192 }
+      const fitted = fitHistory({ ...rest, system: 'S', toolBytes })
+      expect(fitted).toEqual(fitHistory({ ...rest, system: `S${'x'.repeat(toolBytes)}` }))
+      if (fitted.leftOutTurns > fit(c).leftOutTurns) less += 1
+      const turns = new Set(c.history.map((entry) => entry.turnId)).size
+      if (c.windowTokens !== null && fitted.leftOutTurns < turns)
+        expect(estimateTokens(1 + toolBytes + bytesOf(fitted.messages))).toBeLessThanOrEqual(
+          c.windowTokens * 0.8,
+        )
+    }),
+    { numRuns: 300 },
+  )
+  expect(less).toBeGreaterThan(20)
+})

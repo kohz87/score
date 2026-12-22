@@ -37,6 +37,8 @@ export function outputLimit(windowTokens: number | null): number {
  */
 export function fitHistory(input: {
   system: string
+  /** The size of the tool specs that go with the request (`toolSpecs().bytes`). Left out: there are none. */
+  toolBytes?: number
   history: readonly ToolEntry[]
   input: string
   /** What the current turn did so far, oldest first. */
@@ -53,7 +55,7 @@ export function fitHistory(input: {
     ...(input.steps ?? []),
   ]
   const turns = turnsOf(history)
-  const systemBytes = Buffer.byteLength(input.system)
+  const systemBytes = Buffer.byteLength(input.system) + (input.toolBytes ?? 0)
   let currentBytes = sizeOf(pairTools(current))
   const most = windowTokens === null ? Infinity : windowTokens * WINDOW_SHARE
   let start = fromUser(turns, 0)

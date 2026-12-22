@@ -88,35 +88,32 @@ export function respondRunApproval(
     if (row) recordChoice(sqlite, row.id, choice, at)
   })
 }
-export function closeRunApprovals(
+/** Ends the approvals that still wait and fit `which`, a condition with one value. One that was answered stays as it is. */
+function closeWaiting(
   sqlite: DatabaseSync,
-  runId: string,
+  which: 'id = ?' | 'run_id = ?' | 'expires_at <= ?',
+  value: string,
+  reason: 'run_ended' | 'expired' | 'cancelled',
   at: string,
 ): DomainEventDraft[] {
   return mutate(sqlite, at, {}, () => {
-    for (const { id } of z
-      .array(IdSchema)
-      .parse(
-        sqlite
-          .prepare(
-            `SELECT id FROM approvals WHERE run_id = ? AND phase IN ('guardian_evaluating', 'human_pending')`,
-          )
-          .all(runId),
-      ))
-      patchApproval(sqlite, id, { closed_reason: 'run_ended', closed_at: at }, at)
+    const waiting = sqlite
+      .prepare(
+        `SELECT id FROM approvals WHERE phase IN ('guardian_evaluating', 'human_pending') AND ${which}`,
+      )
+      .all(value)
+    for (const { id } of z.array(IdSchema).parse(waiting))
+      patchApproval(sqlite, id, { closed_reason: reason, closed_at: at }, at)
   })
 }
-export function expireApprovals(sqlite: DatabaseSync, at: string): DomainEventDraft[] {
-  return mutate(sqlite, at, {}, () => {
-    for (const { id } of z
-      .array(IdSchema)
-      .parse(
-        sqlite
-          .prepare(
-            `SELECT id FROM approvals WHERE phase IN ('guardian_evaluating', 'human_pending') AND expires_at <= ?`,
-          )
-          .all(at),
-      ))
-      patchApproval(sqlite, id, { closed_reason: 'expired', closed_at: at }, at)
-  })
-}
+export const closeRunApprovals = (sqlite: DatabaseSync, runId: string, at: string) =>
+  closeWaiting(sqlite, 'run_id = ?', runId, 'run_ended', at)
+export const expireApprovals = (sqlite: DatabaseSync, at: string) =>
+  closeWaiting(sqlite, 'expires_at <= ?', at, 'expired', at)
+/** Only this one: its time is over, or nobody waits for its answer any more. */
+export const closeApproval = (
+  sqlite: DatabaseSync,
+  id: string,
+  reason: 'expired' | 'cancelled',
+  at: string,
+) => closeWaiting(sqlite, 'id = ?', id, reason, at)

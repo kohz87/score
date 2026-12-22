@@ -7,10 +7,11 @@ import { endGrants } from '../../runtimes/score/grants.ts'
 import { canonicalJson, sha256 } from '../../runtimes/score/tools/digest.ts'
 import type { McpToolName } from '../../runtimes/score/tools/names.ts'
 import type { CheckedCall } from '../../runtimes/score/tools/types.ts'
-import { holdsMcpSecret } from './store.ts'
+import { holdsMcpSecret, mcpAddress } from './store.ts'
 
 // The tools a server listed last, and what the person said about each (RT-runtime.md 7.2 row 8). What a person allows is one
-// digest: of the name, the description and the schema, exactly as they are stored and as a model is shown them.
+// digest: of the name, the description and the schema, exactly as they are stored. A model is shown less of the
+// schema (tool-schema.ts).
 
 const NAME_MAX = 128
 const DESCRIPTION_MAX = 4000
@@ -171,15 +172,16 @@ export function mcpLevel(
 ): McpToolLevel | 'unknown' {
   const row = sqlite
     .prepare(
-      `SELECT t.level, EXISTS (SELECT 1 FROM mcp_server_agents a WHERE a.server_id = s.id AND a.agent_id = ?) AS ticked
+      `SELECT t.level, s.url, EXISTS (SELECT 1 FROM mcp_server_agents a WHERE a.server_id = s.id AND a.agent_id = ?) AS ticked
        FROM mcp_servers s JOIN mcp_server_tools t ON t.server_id = s.id
-       WHERE s.id = ? AND s.removed_at IS NULL AND s.origin = ? AND t.name = ? AND t.digest = ? AND t.gone_at IS NULL`,
+       WHERE s.id = ? AND s.removed_at IS NULL AND t.name = ? AND t.digest = ? AND t.gone_at IS NULL`,
     )
-    .get(agentId, call.serverId, call.origin, call.name, call.toolDigest)
+    .get(agentId, call.serverId, call.name, call.toolDigest)
   if (row === undefined) return 'unknown'
-  const { level, ticked } = z
-    .object({ level: McpToolLevelSchema, ticked: z.literal([0, 1]) })
+  const { level, url, ticked } = z
+    .object({ level: McpToolLevelSchema, url: z.string(), ticked: z.literal([0, 1]) })
     .parse(row)
+  if (mcpAddress(url) !== call.address) return 'unknown'
   return ticked === 1 ? level : 'off'
 }
 
@@ -192,7 +194,7 @@ export interface McpToolForModel extends McpToolName {
 export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForModel[] =>
   sqlite
     .prepare(
-      `SELECT s.id, s.origin, t.name, t.digest, t.description, t.input_schema
+      `SELECT s.id, s.url, t.name, t.digest, t.description, t.input_schema
        FROM mcp_server_agents a JOIN mcp_servers s ON s.id = a.server_id JOIN mcp_server_tools t ON t.server_id = s.id
        WHERE a.agent_id = ? AND s.removed_at IS NULL AND t.gone_at IS NULL AND t.level <> 'off'
        ORDER BY s.id, t.name`,
@@ -202,7 +204,7 @@ export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForMo
       const tool = ForModel.parse(row)
       return {
         serverId: tool.id,
-        origin: tool.origin,
+        address: mcpAddress(tool.url),
         name: tool.name,
         toolDigest: tool.digest,
         description: tool.description,
@@ -211,7 +213,7 @@ export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForMo
     })
 const ForModel = z.object({
   id: z.string(),
-  origin: z.string(),
+  url: z.string(),
   name: z.string(),
   digest: z.string(),
   description: z.string(),

@@ -1,5 +1,6 @@
 import type { JSONSchema7 } from 'json-schema'
 import { z } from 'zod'
+import { foreignSchema, plain } from './tool-schema.ts'
 import { BUILT_IN_ARGUMENTS } from './tools/check-call.ts'
 import { nameTable, type McpToolName, type NameTable, type ToolName } from './tools/names.ts'
 import type { ToolSpec } from './types.ts'
@@ -65,11 +66,12 @@ const DESCRIPTIONS: readonly (readonly [BuiltIn, string])[] = [
 
 /**
  * The tools an agent can use now, in a fixed order, so that a vendor's prompt cache can work. `table` holds what each name
- * meant when this list was made: the gate gets it with the calls that answer this request, never a newer one. `leftOut` names
- * the MCP tools that didn't fit, for the run's log.
+ * meant when this list was made: the gate gets it with the calls that answer this request, never a newer one. `bytes` is the
+ * size of the specs, for `fitHistory`. `leftOut` names the MCP tools that didn't fit, for the run's log.
  */
 export function toolSpecs(facts: ToolFacts): {
   specs: ToolSpec[]
+  bytes: number
   table: NameTable
   leftOut: McpToolName[]
 } {
@@ -82,12 +84,12 @@ export function toolSpecs(facts: ToolFacts): {
   // Score's own tools come first: `nameTable` then lets no server take the name of one.
   const notMcp = tools.length
   for (const tool of [...facts.mcp].sort(byServerAndName)) {
-    const { serverId, name, origin, toolDigest, parameters } = tool
+    const { serverId, name, address, toolDigest, parameters } = tool
     tools.push({
-      name: { serverId, name, origin, toolDigest },
+      name: { serverId, name, address, toolDigest },
       description: foreignText(tool),
       // Every vendor wants an object here, and refuses the whole request for one tool without it.
-      parameters: { ...parameters, type: 'object' },
+      parameters: { ...foreignSchema(parameters), type: 'object' },
     })
   }
 
@@ -103,17 +105,18 @@ export function toolSpecs(facts: ToolFacts): {
     if (shown === null || used.has(shown)) continue
     used.add(shown)
     const spec = { name: shown, description, parameters }
-    bytes += Buffer.byteLength(JSON.stringify(spec))
-    const fits = specs.length < MAX_TOOLS && bytes <= MAX_SPEC_BYTES
+    const size = Buffer.byteLength(JSON.stringify(spec))
+    const fits = specs.length < MAX_TOOLS && bytes + size <= MAX_SPEC_BYTES
     if (index >= notMcp && typeof name !== 'string' && (leftOut.length > 0 || !fits)) {
       leftOut.push(name)
       continue
     }
+    bytes += size
     specs.push(spec)
     kept.push(name)
   }
   // Names are given out in order, so the ones that stay keep theirs.
-  return { specs, table: nameTable(kept), leftOut }
+  return { specs, bytes, table: nameTable(kept), leftOut }
 }
 
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -126,13 +129,6 @@ function foreignText({ label, description }: McpTool): string {
   // A cut can leave half a character behind.
   return text.slice(0, MCP_DESCRIPTION_MAX).toWellFormed().trim()
 }
-
-/** Also without the invisible marks that turn text around or hide it. */
-const plain = (text: string) =>
-  text
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
-    .replace(/ {2,}/g, ' ')
-    .trim()
 
 const SCHEMAS = Object.fromEntries(
   Object.entries(BUILT_IN_ARGUMENTS).map(([name, schema]) => [name, toJsonSchema(schema)]),

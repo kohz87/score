@@ -91,13 +91,15 @@ function fromPinned(error: PinnedError): McpError {
   }
 }
 
+/** With these a server refuses before it does anything. After any other the work may be done: a proxy can answer 408 late. */
+const REFUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 405, 413, 415, 429])
+
 function checkStatus(status: number): void {
   if (status >= 200 && status < 300) return
-  if (status >= 300 && status < 400) throw new McpError('redirect', false)
-  if (status === 401 || status === 403) throw new McpError('token', false)
-  // A server that broke may have done the work first.
-  if (status >= 500) throw new McpError('unreachable')
-  throw new McpError('unreadable', false)
+  const maybeDone = !REFUSES.has(status)
+  if (status >= 300 && status < 400) throw new McpError('redirect', maybeDone)
+  if (status === 401 || status === 403) throw new McpError('token', maybeDone)
+  throw new McpError(status >= 500 ? 'unreachable' : 'unreadable', maybeDone)
 }
 
 function parse(text: string): unknown {

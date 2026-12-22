@@ -31,11 +31,11 @@ export type CheckedCall =
   | { tool: 'write_file'; path: string; text: string }
   | { tool: 'edit_file'; path: string; old: string; new: string }
   | { tool: 'web_fetch'; url: string }
-  /** `toolDigest`: of the tool as the model was shown it. A tool that changed since is another call. */
+  /** Address and digest are of the tool as the model was shown it. One that moved or changed since is another call. */
   | {
       tool: 'mcp'
       serverId: string
-      origin: string
+      address: string
       name: string
       toolDigest: string
       args: Record<string, unknown>

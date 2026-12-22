@@ -147,8 +147,8 @@ test('names of servers can’t take the place of each other or of Score’s own 
   tools.forEach((one, n) => expect(table.fromModel(shown[n]!)).toMatchObject({ serverId: one.serverId, name: one.name }))
   // The same tool of two servers: a grant for one says nothing about the other.
   const grantOf = (serverId: string) => {
-    const { origin, name, toolDigest } = tools.find((one) => one.serverId === serverId && one.name === 'a/b')!
-    const decision = w.gate({ tool: 'mcp', serverId, origin, name, toolDigest, args: {} })
+    const { address, name, toolDigest } = tools.find((one) => one.serverId === serverId && one.name === 'a/b')!
+    const decision = w.gate({ tool: 'mcp', serverId, address, name, toolDigest, args: {} })
     return decision.do === 'ask' ? decision.grantKey : null
   }
   expect(grantOf('example')).not.toBeNull()

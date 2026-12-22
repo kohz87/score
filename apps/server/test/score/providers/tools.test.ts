@@ -331,7 +331,7 @@ test('arguments that are no object, too long, too deep or not whole characters a
 })
 
 test('no tool runs with unreadable arguments, not even one of a server that would take these fields (R3-8c)', () => {
-  const mcp = { serverId: 's', name: 't', origin: 'https://tools.invalid', toolDigest: 'd' }
+  const mcp = { serverId: 's', name: 't', address: 'https://tools.invalid/mcp', toolDigest: 'd' }
   const table = nameTable(['shell', 'web_fetch', 'orch.start', mcp])
   for (const name of ['shell', 'web_fetch', 'orch_start', table.toModel(mcp)!]) {
     expect(checkCall(name, UNREADABLE, table).ok).toBe(false)

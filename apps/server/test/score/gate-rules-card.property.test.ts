@@ -170,7 +170,7 @@ test('a value that may be a command is never hidden', () => {
     {
       tool: 'mcp',
       serverId: 's',
-      origin: 'https://a.example',
+      address: 'https://a.example/',
       name: 'n',
       toolDigest: 'd',
       args: { password: 'two words' },
@@ -244,19 +244,19 @@ test('the card says what runs, where, and what a session covers', () => {
   const mcp: CheckedCall = {
     tool: 'mcp',
     serverId: 'example',
-    origin: 'https://tools.example',
+    address: 'https://tools.example/team-a',
     name: 'send',
     toolDigest: 'a',
     args: { to: 'b', deep: [{ c: 1 }] },
   }
   expect(JSON.parse(callText(mcp))).toEqual({
     server: 'example',
-    address: 'https://tools.example',
+    address: 'https://tools.example/team-a',
     tool: 'send',
     arguments: { to: 'b', deep: [{ c: 1 }] },
   })
   expect(callText(mcp)).toContain('\n  "tool": "send"')
   expect(cardText(mcp, docker, 'x', []).grant).toContain(
-    'send of the server example at https://tools',
+    'send of the server example at https://tools.example/team-a, with',
   )
 })
