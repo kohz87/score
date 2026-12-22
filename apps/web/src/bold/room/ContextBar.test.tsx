@@ -127,7 +127,7 @@ test('the meter reads the session the message lands in: the room session for the
   )
   const meter = await screen.findByRole('button', { name: /^lead context: 40 % of/ })
   expect(meter.textContent).toContain('40%')
-  expect(bar().textContent).toContain('Model demo-model')
+  expect(bar().textContent).toContain('lead · demo-model')
   // Never the agent's last session (which may be another chat's): 90% must not show.
   expect(bar().textContent).not.toContain('90%')
   expect(
@@ -158,7 +158,7 @@ test("a topic's meter reads that topic's own session", async () => {
   const meter = await screen.findByRole('button', { name: /^lead context: 75 % of/ })
   expect(meter.textContent).toContain('75%')
   // A session that has not run yet has no model: the agent's model is shown.
-  expect(bar().textContent).toContain('Model agent-model')
+  expect(bar().textContent).toContain('lead · agent-model')
 })
 
 test('leaves out what the read does not give instead of inventing it', async () => {

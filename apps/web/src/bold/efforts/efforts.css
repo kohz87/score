@@ -198,9 +198,8 @@
 
 [data-ui='bold'] .bold-effort-this-title {
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-effort-row {

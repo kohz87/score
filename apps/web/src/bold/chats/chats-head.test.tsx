@@ -11,7 +11,7 @@ const head = async (title: string) =>
     '.bold-room-head',
   )!
 
-test('the room head counts its agents and links them; Info holds owner and workspace and Chat info closes it', async () => {
+test('the room head counts its agents and links them; Info holds owner and workspace and the panel hides and shows', async () => {
   openAllInfoSections()
   open('/b?room=feed')
   const bar = await head('Feed crew')
@@ -19,8 +19,9 @@ test('the room head counts its agents and links them; Info holds owner and works
   const chips = within(bar).getByRole('group', { name: 'Agents in this chat' })
   await waitFor(() => expect(within(chips).getAllByRole('link')).toHaveLength(2))
 
-  const button = within(bar).getByRole('button', { name: 'Chat info' })
-  expect(button.getAttribute('aria-expanded')).toBe('true')
+  // Beside an open panel the head has no button of its own.
+  expect(within(bar).queryByRole('button', { name: /panel|Results/ })).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
   const info = await screen.findByLabelText('Feed crew, chat info')
   const members = within(within(info).getByRole('heading', { name: 'Members' }).parentElement!)
   expect(members.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
@@ -35,11 +36,14 @@ test('the room head counts its agents and links them; Info holds owner and works
   const past = await pastJobs.findByRole('link', { name: /Feed pagination/ })
   expect(past.getAttribute('href')).toBe('/b?room=feed&job=j-page')
 
-  fireEvent.click(button)
-  expect(button.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(screen.getByRole('button', { name: 'Hide the panel' }))
   expect(document.querySelector('.bold-sidecol')?.hasAttribute('hidden')).toBe(true)
-  fireEvent.click(button)
-  expect(button.getAttribute('aria-expanded')).toBe('true')
+  const show = within(bar).getByRole('button', { name: 'Show panel' })
+  expect(show.getAttribute('aria-expanded')).toBe('false')
+  await waitFor(() => expect(document.activeElement).toBe(show))
+  fireEvent.click(show)
+  expect(document.querySelector('.bold-sidecol')?.hasAttribute('hidden')).toBe(false)
+  expect(within(bar).queryByRole('button', { name: 'Show panel' })).toBeNull()
 })
 
 test('the team room has the same head', async () => {
@@ -56,13 +60,14 @@ test('a one-to-one is the chat view: the agent’s head in the chat column and i
   expect(bar.textContent).toContain('Direct chat')
   expect(bar.textContent).toContain('Only you and builder see this')
   expect(screen.getByRole('region', { name: 'Chat with builder' })).toBeDefined()
+  fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
   const info = await screen.findByLabelText('builder, chat info')
   expect(within(info).getByRole('heading', { name: 'Chats' })).toBeDefined()
   expect(await within(info).findByRole('link', { name: /Sockets or polling/ })).toBeDefined()
-  expect(screen.queryByRole('tab', { name: 'Results' })).toBeNull()
-  const button = within(bar).getByRole('button', { name: 'Chat info' })
-  expect(button.getAttribute('aria-expanded')).toBe('true')
-  fireEvent.click(button)
+  // Another tab keeps the person in this chat.
+  fireEvent.click(screen.getByRole('tab', { name: 'Results' }))
+  expect(screen.getByRole('region', { name: 'Chat with builder' })).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Hide the panel' }))
   expect(document.querySelector('.bold-sidecol')?.hasAttribute('hidden')).toBe(true)
 })
 
@@ -114,16 +119,17 @@ test('below 1180px the room menu offers New room…, above it the list does', as
   }
 })
 
-test('at 900px and below Chat info opens the panel as a sheet over an inert chat', async () => {
+test('at 900px and below Results opens the panel as a sheet over an inert chat', async () => {
   for (const width of [390, 900]) {
     chatsState.width = width
     open('/b?with=builder')
     // Wait for the chat itself: the loading head is replaced by the loaded one.
     await screen.findByPlaceholderText('Message builder privately')
-    const button = await screen.findByRole('button', { name: 'Chat info' })
+    const button = await screen.findByRole('button', { name: 'Results' })
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('complementary', { name: 'Side panel' })).toBeNull()
     fireEvent.click(button)
+    fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
     expect(await screen.findByLabelText('builder, chat info')).toBeDefined()
     expect(document.querySelector('.bold-sidecol')?.classList.contains('open')).toBe(true)
     expect(document.querySelector('.roomcol')?.hasAttribute('inert')).toBe(true)

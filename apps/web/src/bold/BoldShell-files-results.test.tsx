@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { disposers, open, shellState } from './BoldShell-helpers.tsx'
 import { fullTopic, plainTopic, runTopic } from './BoldShell-run-fixtures.ts'
 
-// 3.25.0: Results folded into Info (DECISIONS 161): the Files and results section and the viewer sheet.
+// 3.25.0: the Files and results section and the viewer sheet. RT.U1-5: the section lives in the panel's Results tab.
 const madeAt = (minute: number) => `2026-10-24T10:${String(minute).padStart(2, '0')}:00.000Z`
 const filesResults = (count: number) => ({
   asOfSeq: 2,
@@ -77,7 +77,7 @@ const openWithFiles = (path: string, count = 2) => {
   return open(path, [plainTopic])
 }
 
-test('Info lists what the current topic made: icon, name, who made it, newest first', async () => {
+test('Results lists what the current topic made: icon, name, who made it, newest first', async () => {
   openWithFiles('/b?job=job-plain')
   const section = await screen.findByTestId('files-results')
   const rows = await within(section).findAllByRole('link')
@@ -95,7 +95,7 @@ test('Info lists what the current topic made: icon, name, who made it, newest fi
   expect(within(section).queryByRole('button', { name: /Show all/ })).toBeNull()
 })
 
-test('Info says so quietly when nothing was made in the job', async () => {
+test('Results says so quietly when nothing was made in the job', async () => {
   shellState.runJobs = [{ ...fullTopic(plainTopic as unknown as typeof runTopic), recipe: null }]
   open('/b?job=job-plain', [plainTopic])
   const section = await screen.findByTestId('files-results')
@@ -149,7 +149,7 @@ test('the conversation under the viewer sheet is inert, and a waiting card is cu
 test('on a phone the cue also closes the Info sheet, so the card it goes to is not covered', async () => {
   shellState.phone = true
   openWithFiles('/b?job=job-plain')
-  fireEvent.click(await screen.findByRole('button', { name: 'Chat info' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Results' }))
   const panel = await screen.findByRole('complementary', { name: 'Side panel' })
   fireEvent.click(await within(panel).findByRole('link', { name: /Release notes/ }))
   const sheet = await screen.findByRole('dialog', { name: 'Workbench viewer' })
@@ -215,9 +215,11 @@ test('?work=draft and ?work=code&file= open the viewer on that item', async () =
   const fileTab = await within(sheet).findByRole('button', { name: 'api/file-1.py' })
   expect(fileTab.getAttribute('aria-pressed')).toBe('true')
   expect(sheet.textContent).toContain('PAGE_SIZE')
-  // Nothing opened a dead tab: Info is the tab, there is no Results tab.
+  // Nothing opened a dead tab: the viewer's rows are in Results, so that is the tab.
   const tabs = screen.getByRole('tablist', { name: 'Panel' })
-  expect(within(tabs).getByRole('tab', { name: 'Info' }).getAttribute('aria-selected')).toBe('true')
+  expect(within(tabs).getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe(
+    'true',
+  )
   cleanup()
   disposers.splice(0).forEach((dispose) => dispose())
   openWithFiles('/b?job=job-plain&work=draft')
@@ -225,16 +227,18 @@ test('?work=draft and ?work=code&file= open the viewer on that item', async () =
   expect(await within(draft).findByText('Release notes', { selector: 'h2' })).toBeDefined()
 })
 
-test('?work=results opens Info at Files and results, with no viewer sheet', async () => {
+test('?work=results opens Results at Files and results, with no viewer sheet', async () => {
   openWithFiles('/b?job=job-plain&work=results')
   await screen.findByTestId('files-results')
   expect(screen.queryByRole('dialog', { name: 'Workbench viewer' })).toBeNull()
   const tabs = screen.getByRole('tablist', { name: 'Panel' })
-  expect(within(tabs).getByRole('tab', { name: 'Info' }).getAttribute('aria-selected')).toBe('true')
+  expect(within(tabs).getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe(
+    'true',
+  )
   expect(screen.getByRole('heading', { name: 'Files and results' })).toBeDefined()
 })
 
-test('a one-to-one has the same Files and results in its Info', async () => {
+test('a one-to-one has the same Files and results in its Results', async () => {
   shellState.resultsFixture = filesResults(1)
   shellState.workbenchFixture = filesWorkbench
   open('/b?with=builder&chat=chat-1')

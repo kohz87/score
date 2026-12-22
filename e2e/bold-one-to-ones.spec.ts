@@ -35,7 +35,8 @@ async function expectPrivacy(page: Page, agent: string) {
 /** Chat info: open by default on a desktop, a sheet behind the "i" button on a phone. Returns the Info panel. */
 async function openInfo(page: Page) {
   const panel = page.getByRole('complementary', { name: 'Side panel' })
-  if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Chat info' }).click()
+  if (!(await panel.isVisible()))
+    await page.getByRole('button', { name: 'Results', exact: true }).click()
   await expect(panel).toBeVisible()
   const info = panel.getByRole('tab', { name: 'Info' })
   if ((await info.count()) > 0 && (await info.getAttribute('aria-selected')) !== 'true')

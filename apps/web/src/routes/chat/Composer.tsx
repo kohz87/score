@@ -55,6 +55,8 @@ export function Composer({
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const latestSend = useRef<(force?: boolean) => Promise<void>>(async () => {})
+  // The box's first row (who gets it): the footer draws it in here, above the text (RT.U1-8).
+  const [head, setHead] = useState<HTMLDivElement | null>(null)
   const latest = useRef({ leaveEdit: () => {} })
   const mounted = useRef(true)
   useEffect(() => {
@@ -334,6 +336,7 @@ export function Composer({
             {roomToLabel}
           </span>
         )}
+        {roomMode && footer && <div className="chat-composer-head" ref={setHead} />}
         <textarea
           id={`${ids}-text`}
           ref={textarea}
@@ -429,7 +432,7 @@ export function Composer({
       </form>
       {roomMode &&
         footer &&
-        footer({ to, subject, finishedReplies, compactSignal, compactSubject })}
+        footer({ to, subject, finishedReplies, compactSignal, compactSubject, head })}
     </div>
   )
 }

@@ -13,7 +13,8 @@ import { jobStateLabel } from './room-model.ts'
 import { useStopJob } from './StopJob.tsx'
 import { recipeRun } from './thread-model.ts'
 import { jobDot } from './job-dot.ts'
-import { goToNearestCard } from './needs-jump-dom.ts'
+import { goToCard } from './needs-jump-dom.ts'
+import { useNeedsJump } from './use-needs-jump.ts'
 import { useJobSubagentRows } from '../subagents/subagent-queries.ts'
 import { subagentJobLine } from '../subagents/subagent-model.ts'
 
@@ -59,15 +60,14 @@ export function jobBarLine(
 }
 
 /**
- * The job bar (3.28.0, mock-up 22): under the chat header while the chat has an active job. A state dot, the JOB
- * eyebrow, the title on one line (its tooltip has all of it), who is working with the step and the spend when the run
- * says so, Graph when the job has a run, and Stop job (asks first, then ends the run and the work). It asks the person
- * to decide, so it carries data-protected.
+ * The job line (3.28.0; RT.U1-8: one line, no box): under the chat header while the chat has an active job. A state dot,
+ * the title (its tooltip has all of it), who is working with the step and the spend when the run says so, "Show what
+ * waits" when a card is out of view, Stop job (asks first, then ends the run and the work) and the job's ⋯ menu (which
+ * holds Show graph). It asks the person to decide, so it carries data-protected.
  */
 export function JobBar({
   job,
   agents,
-  onShowGraph,
   menu,
   moreOpen = 0,
   onShowMore,
@@ -75,7 +75,6 @@ export function JobBar({
 }: {
   job: Job
   agents: AgentSummary[]
-  onShowGraph?: (jobId: string) => void
   /** The job's ⋯ menu (rename, close, share, export, delete): the dividers that carried it are gone with one job. */
   menu?: ReactNode
   /** An older chat that still holds several open jobs: the bar is the newest one's, and "+N more open" opens Info. */
@@ -114,7 +113,6 @@ export function JobBar({
       <JobBarBody
         job={job}
         line={jobBarLine(job, agents, step, spent, subagents)}
-        onShowGraph={job.recipe ? onShowGraph : undefined}
         menu={menu}
         moreOpen={moreOpen}
         onShowMore={onShowMore}
@@ -125,18 +123,10 @@ export function JobBar({
 }
 
 /**
- * A finished job the person opened from Past jobs (`?job=`): the same bar shape without Stop job, with its ⋯ menu
- * (Reopen, Rename, Share, Export, Delete), since the divider that used to carry that menu is gone.
+ * A finished job the person opened from Past jobs (`?job=`): the same line without Stop job, with its ⋯ menu (Show
+ * graph, Reopen, Rename, Share, Export, Delete), since the divider that used to carry that menu is gone.
  */
-export function PastJobBar({
-  job,
-  onShowGraph,
-  menu,
-}: {
-  job: Job
-  onShowGraph?: (jobId: string) => void
-  menu?: ReactNode
-}) {
+export function PastJobBar({ job, menu }: { job: Job; menu?: ReactNode }) {
   return (
     <section
       className="bold-job-bar is-past"
@@ -151,21 +141,13 @@ export function PastJobBar({
           style={{ background: jobDot(job.state, job.needsYou) }}
         />
         <div className="bold-job-bar-text">
-          <span className="bold-job-bar-eyebrow">PAST JOB</span>
           <b className="bold-job-bar-title" title={job.title}>
             {job.title}
           </b>
-          <span className="bold-job-bar-line">{jobStateLabel(job)} · opened read-only</span>
+          <span className="bold-job-bar-line">
+            Past job · {jobStateLabel(job)} · opened read-only
+          </span>
         </div>
-        {job.recipe && onShowGraph && (
-          <button
-            type="button"
-            className="btn sm bold-job-bar-graph"
-            onClick={() => onShowGraph(job.id)}
-          >
-            Graph
-          </button>
-        )}
         {menu}
       </div>
     </section>
@@ -175,7 +157,6 @@ export function PastJobBar({
 function JobBarBody({
   job,
   line,
-  onShowGraph,
   menu,
   moreOpen,
   onShowMore,
@@ -183,13 +164,13 @@ function JobBarBody({
 }: {
   job: Job
   line: string
-  onShowGraph: ((jobId: string) => void) | undefined
   menu: ReactNode
   moreOpen: number
   onShowMore: (() => void) | undefined
   onStopped: ((job: Job) => void) | undefined
 }) {
   const stop = useStopJob(job, { onStopped: () => onStopped?.(job) })
+  const { jump } = useNeedsJump(0, job.id)
   return (
     <>
       <div className="bold-job-bar-row">
@@ -199,35 +180,24 @@ function JobBarBody({
           style={{ background: jobDot(job.state, job.needsYou) }}
         />
         <div className="bold-job-bar-text">
-          <span className="bold-job-bar-eyebrow">JOB</span>
           <b className="bold-job-bar-title" title={job.title}>
             {job.title}
           </b>
           <span className="bold-job-bar-line">{line}</span>
           {moreOpen > 0 && onShowMore && (
             <button type="button" className="bold-job-bar-more" onClick={onShowMore}>
-              +{moreOpen} more open
+              +{moreOpen} more
             </button>
           )}
         </div>
-        {job.needsYou && (
+        {job.needsYou && jump && (
           <button
             type="button"
             className="bold-job-bar-needs"
             data-protected="inline-flex"
-            aria-label="This job needs you. Go to the card."
-            onClick={() => goToNearestCard()}
+            onClick={() => goToCard(jump.key)}
           >
-            Needs you
-          </button>
-        )}
-        {onShowGraph && (
-          <button
-            type="button"
-            className="btn sm bold-job-bar-graph"
-            onClick={() => onShowGraph(job.id)}
-          >
-            Graph
+            Show what waits
           </button>
         )}
         {stop.button}

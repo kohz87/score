@@ -105,7 +105,6 @@
   overscroll-behavior: contain;
   min-height: 260px;
   padding: calc(14px * var(--bold-d, 1)) 2px calc(4px * var(--bold-d, 1)) 0;
-  mask-image: linear-gradient(to bottom, transparent 0, var(--stream-mask) 22px);
 }
 
 [data-ui='bold'] .bold-page {

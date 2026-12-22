@@ -1,5 +1,5 @@
 /* protected.css is at its size limit: the Agents page's subagent setup card (SA.1, the colours of a needs-you card) and the
-   chat picker (RT.U1-4). */
+   chat picker (RT.U1-4), and the chat's amber cards and job-line link (RT.U1-8). */
 @layer score-protected {
   html[data-look='custom'] [data-ui='bold'] .bold-subagent-setup[data-protected] {
     background-color: #ececf1 !important;
@@ -52,5 +52,47 @@
     box-shadow:
       0 0 0 2px #ececf1,
       0 0 0 4px #12131a !important;
+  }
+  /* RT.U1-8: the shell's own card is amber with a command box and amber words. Under a custom look the card is the light
+     (or dark) object the rules above make it, so its inner parts wear Score's own pair too, and agent names the tints
+     that read on that object. */
+  html[data-look='custom'] [data-ui='bold'] .bold-request[data-protected] {
+    border-color: #12131a !important;
+    --need-title: #12131a;
+    --need-sub: #3a3d45;
+    --need-code-bg: #ffffff;
+    --need-btn-line: #12131a;
+    --need-quiet-line: #12131a;
+    --ink: #12131a;
+    --agent-violet-name: #4a2fd9;
+    --agent-jade-name: #00694f;
+    --agent-saffron-name: #8a5a00;
+    --agent-coral-name: #b01e43;
+    --agent-violet-text: #4a2fd9;
+    --agent-jade-text: #00694f;
+    --agent-saffron-text: #8a5a00;
+    --agent-coral-text: #b01e43;
+  }
+  html[data-look='custom'] [data-ui='bold'][data-look='light'] .bold-request[data-protected] {
+    border-color: #ffffff !important;
+    --need-title: #ffffff;
+    --need-sub: #c9cbd2;
+    --need-code-bg: #23252e;
+    --need-btn-line: #ffffff;
+    --need-quiet-line: #ffffff;
+    --ink: #ffffff;
+    --agent-violet-name: #b3a6ff;
+    --agent-jade-name: #5ee3bf;
+    --agent-saffron-name: #ffc94d;
+    --agent-coral-name: #ff97ae;
+    --agent-violet-text: #b3a6ff;
+    --agent-jade-text: #5ee3bf;
+    --agent-saffron-text: #ffc94d;
+    --agent-coral-text: #ff97ae;
+  }
+  /* RT.U1-8: the job line's "Show what waits" is amber words in the shell's look; here it is a light object. */
+  html[data-look='custom'] .bold-job-bar-needs[data-protected] {
+    background-color: #ececf1 !important;
+    color: #12131a !important;
   }
 }

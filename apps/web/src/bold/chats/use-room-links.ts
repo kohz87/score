@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { orchestrationsQuery } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
-import type { SideMode } from '../bold-room-types.ts'
 import { chatForRun, runIdOf } from './chat-model.ts'
 import type { useChatLists } from './chat-queries.ts'
 
@@ -15,15 +14,14 @@ export function useRoomLinks({
   chatLists,
   directMode,
   phone,
-  setMode,
-  setPanelShut,
+  showInfoTab,
   setSheetOpen,
 }: {
   chatLists: ReturnType<typeof useChatLists>
   directMode: boolean
   phone: boolean
-  setMode: (mode: SideMode) => void
-  setPanelShut: (shut: boolean) => void
+  /** The panel on Info, brought back if it was hidden. */
+  showInfoTab: () => void
   setSheetOpen: (open: boolean) => void
 }): number {
   const location = useLocation()
@@ -77,8 +75,7 @@ export function useRoomLinks({
       const next = new URLSearchParams(params)
       next.delete('jobs')
       setTopicsLanding((count) => count + 1)
-      setMode('info')
-      setPanelShut(false)
+      showInfoTab()
       if (phone) setSheetOpen(true)
       setParams(next, { replace: true, state: location.state })
       requestAnimationFrame(() => {
@@ -96,9 +93,8 @@ export function useRoomLinks({
     location.state,
     params,
     phone,
-    setMode,
-    setPanelShut,
     setParams,
+    showInfoTab,
     setSheetOpen,
   ])
 

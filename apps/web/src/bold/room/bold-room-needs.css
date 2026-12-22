@@ -3,30 +3,25 @@
 [data-ui='bold'] .bold-needs-slot {
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
+  gap: var(--gap-card);
 }
 
 [data-ui='bold'] .bold-needs-slot:empty {
   display: none;
 }
 
+/* A card under its message's words stands off them like the next block of the card family. */
+[data-ui='bold'] .bold-message > * + .bold-needs-slot:not(:empty) {
+  margin-top: var(--s3);
+}
+
 [data-ui='bold'] .bold-needs-host {
   display: block;
 }
 
-[data-ui='bold'] .bold-needs-slot .bold-request {
-  max-width: 78%;
-  margin-left: 40px;
-}
-
-/* Where no conversation is drawn (an empty room) the cards stand above the composer, full width. */
+/* Where no conversation is drawn (an empty room) the cards stand above the composer. */
 [data-ui='bold'] .bold-needs-fallback {
   flex: none;
-}
-
-[data-ui='bold'] .bold-needs-fallback .bold-request {
-  max-width: none;
-  margin-left: 0;
 }
 
 /* The jump chip has a row of its own between the conversation and the composer, so it can never cover a card. The row
@@ -46,85 +41,88 @@
   min-height: 36px;
   padding: 0 16px;
   border-radius: 999px;
-  background: #ececf1;
-  color: #12131a;
-  font-size: 13px;
-  font-weight: 700;
+  border: 1px solid var(--need-line);
+  background: var(--need-bg);
+  color: var(--need-title);
+  font-size: var(--text-quiet);
+  font-weight: 500;
   align-items: center;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
 }
 
+/* RT.U1-8 (prototype .appr): the full column, a dark amber ground (pale amber in the light look), a thin amber edge, the
+   command in its own box, one filled amber button and quiet outlines. Colours are tokens.css's --need-*; a custom look
+   draws the card in Score's own light or dark pair instead (styles/protected-setup.css). */
 [data-ui='bold'] .bold-request {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  border-radius: calc(22px * var(--bold-r, 1));
-  padding: calc(14px * var(--bold-d, 1)) calc(16px * var(--bold-d, 1));
+  background: var(--need-bg);
+  color: var(--ink);
+  border: 1px solid var(--need-line);
+  border-radius: calc(12px * var(--bold-r, 1));
+  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
-  gap: calc(10px * var(--bold-d, 1));
-}
-
-/* Agent names read against the light object (dark mode) or the dark one (light mode): the other mode's tints. The
-   prototype's name tints are one set per mode, chosen for the ground, and unreadable on the object for you. */
-[data-ui='bold'] .bold-request {
-  --agent-violet-name: #4a2fd9;
-  --agent-jade-name: #00694f;
-  --agent-saffron-name: #8a5a00;
-  --agent-coral-name: #b01e43;
-}
-
-/* The shared pieces' `-text` and `-tint` were resolved on the shell; on this card they follow the flipped names. */
-[data-ui='bold'] .bold-request {
-  --agent-violet-text: var(--agent-violet-name);
-  --agent-jade-text: var(--agent-jade-name);
-  --agent-saffron-text: var(--agent-saffron-name);
-  --agent-coral-text: var(--agent-coral-name);
-  --agent-violet-tint: color-mix(in srgb, var(--agent-violet-name) 18%, transparent);
-  --agent-jade-tint: color-mix(in srgb, var(--agent-jade-name) 18%, transparent);
-  --agent-saffron-tint: color-mix(in srgb, var(--agent-saffron-name) 18%, transparent);
-  --agent-coral-tint: color-mix(in srgb, var(--agent-coral-name) 18%, transparent);
-}
-
-[data-ui='bold'][data-look='light'] .bold-request {
-  --agent-violet-name: #b3a6ff;
-  --agent-jade-name: #5ee3bf;
-  --agent-saffron-name: #ffc94d;
-  --agent-coral-name: #ff97ae;
+  gap: var(--s3);
+  font-size: calc(var(--text) * var(--scale));
+  line-height: 1.5;
 }
 
 [data-ui='bold'] .bold-request-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: calc(7px * var(--bold-d, 1));
-  font-size: 0.93em;
+  gap: var(--s2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--need-title);
+}
+
+/* On a phone the name and the title run on as one sentence, so a wrapped line never starts with the dot. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) {
+    display: block;
+  }
+
+  [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) > * + * {
+    margin-left: var(--s1);
+  }
+}
+
+[data-ui='bold'] .bold-request-head > b {
+  /* The card says who needs the person in the card's own amber; the glyph beside it keeps the agent's colour. */
+  color: inherit !important;
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-request-job {
-  color: var(--hi-sub);
-  font-size: 0.87em;
+  color: var(--need-sub);
+  font-weight: 400;
+  font-size: var(--text-quiet);
   margin-left: auto;
 }
 
 [data-ui='bold'] .bold-request-title {
   font-family: var(--font-d);
-  font-size: 18px;
-  line-height: 1.25;
+  font-size: var(--text);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 [data-ui='bold'] .bold-request-command {
   font-family: var(--font-m);
-  font-size: 15px;
-  font-weight: 500;
+  display: block;
+  padding: var(--s3) var(--s4);
+  border-radius: 8px;
+  background: var(--need-code-bg);
+  font-size: 13px;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 [data-ui='bold'] .bold-approval .row {
-  gap: calc(8px * var(--bold-d, 1));
+  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-request-failed {
-  color: var(--hi-sub);
+  color: var(--need-sub);
   font-size: 13px;
   font-weight: 700;
 }
@@ -172,18 +170,42 @@
 [data-ui='bold'] .bold-request .small,
 [data-ui='bold'] .bold-request .muted,
 [data-ui='bold'] .bold-request-form label {
-  color: var(--hi-sub);
+  color: var(--need-sub);
 }
 
-[data-ui='bold'] .bold-request .btn {
-  background: var(--hi-ink);
-  color: var(--hi-bg);
+[data-ui='bold'] .bold-request > .chat-approval-note {
+  margin: 0;
 }
 
-[data-ui='bold'] .bold-request .btn.ghost {
+/* The space between the words and the buttons. */
+[data-ui='bold'] .bold-request > :is(.row, .bold-question-options) {
+  margin-top: var(--s1);
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-request .btn,
+[data-ui='bold'] .bold-request .btn.sm {
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--need-btn);
+  color: var(--need-btn-ink);
+  box-shadow: inset 0 0 0 1px var(--need-btn-line);
+}
+
+/* One filled button per card: the choices of a question are quiet until picked. */
+[data-ui='bold'] .bold-request .btn.ghost,
+[data-ui='bold'] .bold-request .btn.bold-question-pill {
+  font-weight: 500;
   background: transparent;
-  color: var(--hi-ink);
-  box-shadow: inset 0 0 0 1.5px var(--hi-ink);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+}
+
+[data-ui='bold'] .bold-request .btn.bold-question-pill[aria-pressed='true'] {
+  background: var(--need-code-bg);
+  box-shadow: inset 0 0 0 2px var(--need-btn-line);
 }
 
 [data-ui='bold'] .bold-request-form,
@@ -206,8 +228,9 @@
   border-radius: calc(14px * var(--bold-r, 1));
   min-height: 42px;
   padding: calc(10px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
-  background: color-mix(in srgb, var(--hi-bg) 78%, var(--hi-ink));
-  color: var(--hi-ink);
+  background: var(--need-code-bg);
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+  color: var(--ink);
 }
 
 [data-ui='bold'] .bold-request-sent,
@@ -402,4 +425,10 @@
 
 [data-ui='bold'] .bold-request-error {
   color: var(--bad);
+}
+
+/* While the job line offers "Show what waits", the chip would only say it a second time. It keeps its row (the row's
+   height must not follow what is in view) and is only hidden. */
+[data-ui='bold'] .roomcol:has(.bold-job-bar-needs) .bold-needs-jump {
+  visibility: hidden;
 }

@@ -1,5 +1,5 @@
 import type { OutsideSession } from '@score/contract'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import { useStream, useStreamQuery } from '../data/query-client.ts'
 import { useMediaQuery } from '../data/use-media.ts'
@@ -7,7 +7,10 @@ import { agentsQuery } from '../routes/chat/queries.ts'
 import type { BoldSheetState } from './bold-ui.ts'
 import { BoldRoomChatColumn } from './BoldRoomChatColumn.tsx'
 import { BoldRoomSidePanel } from './BoldRoomSidePanel.tsx'
-import type { SideMode } from './bold-room-types.ts'
+import { PanelResizer } from './chats/PanelResizer.tsx'
+import type { PanelTab } from './chats/PanelTabs.tsx'
+import { PANEL_MIN, type PanelMode } from './chats/panel-model.ts'
+import { usePanel } from './chats/use-panel.ts'
 import { forgetBroughtOutsideSessions } from './room/BoldElsewhere.tsx'
 import { roomJobsQuery } from './room/room-queries.ts'
 import { isViewerWork } from './chats/files-model.ts'
@@ -24,32 +27,21 @@ import { isEveryoneRoom } from './room/room-model.ts'
 export function BoldRoom() {
   const agentsState = useStreamQuery(agentsQuery)
   const agents = agentsState.data ?? []
-  // Three widths (bold-shell-model): the phone's job-at-a-time layout, the side panel as a sheet, and no chat list.
+  // Three widths (bold-shell-model): the phone's job-at-a-time layout, the side panel always a sheet, and no chat list.
   const phone = useMediaQuery(PHONE)
-  const sheet = useMediaQuery(SHEET)
+  const narrow = useMediaQuery(SHEET)
   const noList = useMediaQuery(NO_LIST)
   const { sheetOpen, setSheetOpen } = useOutletContext<BoldSheetState>()
   const location = useLocation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [mode, setMode] = useState<SideMode>('info')
-  // 3.21.0: Chat info opens and closes the side panel.
-  const [panelShut, setPanelShut] = useState(false)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const panel = usePanel({ narrow, noList, gridRef, setSheetOpen })
+  const { sheet, tab, setTab, show } = panel
   const chatLists = useChatLists()
   const [elsewhere, setElsewhere] = useState<OutsideSession | null>(null)
   const [deletedNotice, setDeletedNotice] = useState<string | null>(null)
-  // 3.25.0: Results folded into Info. `?work=results` opens Info at Files and results; a Workbench address (`?work=draft`,
-  // `code`, `screen`, `workbench`) opens the viewer sheet on that item; `?work=graph` opens the Graph tab. No old link
-  // lands on a dead tab.
   const workRequest = params.get('work')
-  const [seenWorkRequest, setSeenWorkRequest] = useState<string | null>(null)
-  if (workRequest !== seenWorkRequest) {
-    setSeenWorkRequest(workRequest)
-    if (workRequest) {
-      setMode(workRequest === 'graph' ? 'graph' : 'info')
-      setPanelShut(false)
-    }
-  }
   const stream = useStream()
   const { sideRef, phoneOpenRef, phoneCloseRef, openSheet, closeSheet } = useRoomSheet(
     sheet,
@@ -71,26 +63,12 @@ export function BoldRoom() {
   const currentJob = currentTopic(openGroupJobs ?? [], params.get('job'))
   const graphJob =
     !directMode && currentJob?.recipe && !currentJob.isDefault ? currentJob : undefined
-  const shownMode: SideMode = mode === 'graph' && !graphJob ? 'info' : mode
+  const shownMode = tab === 'graph' && !graphJob ? 'info' : tab
   // Moving to a topic without a run puts the panel back on Info, so Graph never comes back by itself on a later topic.
   const [seenTopic, setSeenTopic] = useState<string | undefined>(undefined)
   if (currentJob?.id !== seenTopic) {
     setSeenTopic(currentJob?.id)
-    if (currentJob && !graphJob && mode === 'graph') setMode('info')
-  }
-  const panelClosed = !sheet && panelShut
-  // A one-to-one is a chat: its side panel is the chat's Info.
-  const infoShown = !panelClosed && (shownMode === 'info' || directMode)
-  const graphShown = !panelClosed && shownMode === 'graph'
-  // Info's Files and results reads only while it can be seen (not a closed phone sheet or a shut panel).
-  const filesVisible = !panelClosed && (!sheet || sheetOpen)
-  const toggleInfo = () => {
-    if (infoShown) {
-      setPanelShut(true)
-      return
-    }
-    setMode('info')
-    setPanelShut(false)
+    if (currentJob && !graphJob && tab === 'graph') setTab('info')
   }
   const selectedChat = directMode
     ? `direct:${directId}`
@@ -139,25 +117,22 @@ export function BoldRoom() {
     return next
   }
 
-  const choose = (next: SideMode) => {
-    setMode(next)
-    setPanelShut(false)
-    setParams(withoutDirect(new URLSearchParams(params)), { replace: true })
-  }
-
+  const showInfoTab = useCallback(() => {
+    setTab('info')
+    show()
+  }, [setTab, show])
   const topicsLanding = useRoomLinks({
     chatLists,
     directMode,
     phone: sheet,
-    setMode,
-    setPanelShut,
+    showInfoTab,
     setSheetOpen,
   })
 
   const openElsewhere = (session: OutsideSession) => {
     setElsewhere(session)
-    setMode('elsewhere')
-    setPanelShut(false)
+    setTab('elsewhere')
+    show()
     setParams(withoutDirect(new URLSearchParams(params)), { replace: true })
     openSheet()
     if (!sheet)
@@ -166,7 +141,7 @@ export function BoldRoom() {
       )
   }
   const broughtIntoJob = (jobId: string) => {
-    setMode('info')
+    setTab('info')
     setSheetOpen(false)
     void navigate(`/b?job=${encodeURIComponent(jobId)}`)
     if (sheet) requestAnimationFrame(() => phoneOpenRef.current?.focus())
@@ -185,8 +160,8 @@ export function BoldRoom() {
     next.delete('message')
     next.delete('jobs')
     // Not `?work=graph`: the tab is state, and the same address keeps working when the person picks Info again.
-    setMode('graph')
-    setPanelShut(false)
+    setTab('graph')
+    show()
     setParams(next, { replace: true })
     openSheet()
   }
@@ -198,28 +173,66 @@ export function BoldRoom() {
   }, [sheet, workRequest, graphJobId, setSheetOpen])
 
   const showInfo = () => {
-    setMode('info')
-    setPanelShut(false)
+    showInfoTab()
     openSheet()
   }
+  const focusSoon = (find: () => HTMLElement | null | undefined) =>
+    requestAnimationFrame(() => find()?.focus())
+  // Beside the chat the head has a button only while the panel is hidden; over it, one that opens the sheet.
+  const headPanel = sheet
+    ? {
+        label: 'Results',
+        expanded: sheetOpen,
+        onOpen: () => {
+          setTab('results')
+          openSheet()
+        },
+        ref: phoneOpenRef,
+      }
+    : panel.hidden
+      ? {
+          label: 'Show panel',
+          expanded: false,
+          onOpen: () => {
+            panel.setMode('open')
+            focusSoon(() =>
+              sideRef.current?.querySelector<HTMLElement>('[role="tab"][tabindex="0"]'),
+            )
+          },
+          ref: phoneOpenRef,
+        }
+      : null
   const picker = useChatPicker(chatLists, selectedChat, noList)
   const head = {
     picker,
     newRoomInMenu: noList,
-    panel: {
-      label: 'Chat info',
-      expanded: sheet ? sheetOpen : infoShown,
-      // Over a sheet the button only opens; beside the chat it opens and closes.
-      onOpen: sheet ? showInfo : toggleInfo,
-      ref: phoneOpenRef,
-    },
+    panel: headPanel,
+  }
+
+  // Hiding the panel leaves focus on the way back to it. An open viewer keeps the head inert, so then it takes the focus.
+  const setMode = (next: PanelMode) => {
+    panel.setMode(next)
+    if (next !== 'hidden') return
+    focusSoon(() =>
+      viewerOpen
+        ? gridRef.current?.querySelector<HTMLElement>('.bold-viewer-close')
+        : phoneOpenRef.current,
+    )
   }
 
   return (
     <div
-      className={`roomgrid bold-chats${panelClosed ? ' bold-panel-shut' : ''}${infoShown || graphShown ? ' bold-info-open' : ' bold-wide-panel'}${graphShown ? ' bold-graph-open' : ''}`}
+      ref={gridRef}
+      className={`roomgrid bold-chats${panel.full ? ' bold-panel-full' : ''}${sheet ? ' bold-panel-over' : ''}`}
     >
-      {!noList && <ChatList lists={chatLists} ready={chatLists.ready} selected={selectedChat} />}
+      {!noList && (
+        <ChatList
+          lists={chatLists}
+          ready={chatLists.ready}
+          selected={selectedChat}
+          hidden={panel.full}
+        />
+      )}
       {deletedNotice && (
         <p className="bold-job-lifecycle-notice" data-protected="block" role="status">
           {deletedNotice}
@@ -231,20 +244,31 @@ export function BoldRoom() {
         agents={agents}
         agentsPending={agentsState.status === 'pending'}
         phone={phone}
+        sheet={sheet}
         covered={sheet && sheetOpen}
+        hidden={panel.full}
         head={head}
         viewerOpen={viewerOpen}
         currentJob={currentJob}
-        onChatInfo={() => {
-          setPanelShut(false)
-          openSheet()
-        }}
+        onChatInfo={showInfo}
         onOpenElsewhere={openElsewhere}
         onOpenThread={openThread}
         onShowGraph={showGraph}
         onCloseViewer={() => setSheetOpen(false)}
       />
 
+      {!sheet && !panel.hidden && (
+        <PanelResizer
+          width={panel.width}
+          min={PANEL_MIN}
+          max={panel.max}
+          hidden={panel.full}
+          onWidth={panel.setWidth}
+          onReset={panel.reset}
+          onKey={panel.onKey}
+          rightEdge={panel.rightEdge}
+        />
+      )}
       <BoldRoomSidePanel
         directMode={directMode}
         directAgent={directAgent}
@@ -253,20 +277,23 @@ export function BoldRoom() {
         phone={phone}
         sheet={sheet}
         sheetOpen={sheetOpen}
-        panelClosed={panelClosed}
+        mode={panel.mode}
+        width={sheet || panel.full ? null : panel.width}
         sideRef={sideRef}
         phoneCloseRef={phoneCloseRef}
         shownMode={shownMode}
         elsewhereAgent={elsewhereAgent}
         label={label}
         graphJob={graphJob}
-        filesVisible={filesVisible}
+        currentJob={currentJob}
         openGroup={openGroup}
         openGroupJobs={openGroupJobs}
         everyoneOpen={everyoneOpen}
         topicsLanding={topicsLanding}
         elsewhere={elsewhere}
-        onChoose={choose}
+        onPick={(next: PanelTab) => setTab(next)}
+        onMode={setMode}
+        onOpenRow={panel.leaveFull}
         onCloseSheet={closeSheet}
         onNavigate={() => setSheetOpen(false)}
         onBroughtIntoJob={broughtIntoJob}

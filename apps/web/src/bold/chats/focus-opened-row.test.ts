@@ -44,4 +44,17 @@ describe('focusOpenedRowSoon', () => {
     expect(document.activeElement).toBe(row)
     expect(fallback).not.toHaveBeenCalled()
   })
+
+  it('leaves a row in a hidden panel to the fallback, tried until it can take focus', () => {
+    document.body.innerHTML =
+      '<button id="show" disabled></button><div hidden><a href="#" data-files-row="code:a.py">a</a></div>'
+    const show = document.querySelector<HTMLButtonElement>('#show')!
+    rememberOpenedRow('code:a.py')
+    focusOpenedRowSoon(() => show)
+    vi.advanceTimersByTime(16 * 3)
+    expect(document.activeElement).toBe(document.body)
+    show.disabled = false
+    vi.advanceTimersByTime(16 * 2)
+    expect(document.activeElement).toBe(show)
+  })
 })

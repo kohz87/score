@@ -97,21 +97,12 @@
   overflow-wrap: anywhere;
 }
 
-/* 3.22.1: the phone mock-up has no context bar; on a phone it is one line — who and where (shortened) and the meter.
-   The model and the /compress hint stay in the meter's details. */
+/* On a phone the facts under the box stay one line: the model gives way (shortened), the /compress hint stays in the
+   meter's details. */
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-context-bar {
     flex-wrap: nowrap;
-    gap: 10px;
-    padding-top: 6px;
-  }
-
-  [data-ui='bold'] .bold-context-to {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    padding-top: var(--s2);
   }
 
   [data-ui='bold'] .bold-context-bar .chat-ctx-bar-trigger,
@@ -119,9 +110,7 @@
     flex: none;
   }
 
-  [data-ui='bold'] .bold-context-model,
-  [data-ui='bold'] .bold-context-hint,
-  [data-ui='bold'] .bold-context-spacer {
+  [data-ui='bold'] .bold-context-hint {
     display: none;
   }
   /* The meter sits at the line's right end here: its details open up and to the left, inside the screen. */

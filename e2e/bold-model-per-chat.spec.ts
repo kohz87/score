@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { acquireLock } from './locks.ts'
 import { pair } from './pair.ts'
-import { composerOf, makeRoom, openAllInfoSections } from './bold-chat-helpers.ts'
+import { composerOf, makeRoom, openAllInfoSections, showInfo } from './bold-chat-helpers.ts'
 
 // Decision 182: /model sets an agent's model for one chat. Against the fake adapter, which lists `fake-model` and
 // `local-gpt-mini`; the alias `e2edeep` points at the second and is set through the agent's model settings.
@@ -78,6 +78,7 @@ test('@builder /model in a group sets this chat’s model: the palette, the tag,
 
   // The tag reads "model · effort" with the own part muted; Chat info › Members has it too.
   const panel = page.getByRole('complementary', { name: 'Side panel' })
+  await showInfo(page)
   await openAllInfoSections(panel)
   const tag = panel.getByRole('button', {
     name: /builder in this chat: model e2edeep, effort its own\. Change/,

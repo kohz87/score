@@ -12,7 +12,6 @@ export function RoomJobStrip({
   menu,
   moreOpen,
   onShowMore,
-  onShowGraph,
   onStopped,
 }: {
   roomId: string
@@ -24,7 +23,6 @@ export function RoomJobStrip({
   menu: (job: Job) => ReactNode
   moreOpen: number
   onShowMore: () => void
-  onShowGraph: (jobId: string) => void
   onStopped: (job: Job) => void
 }) {
   if (!barJob && !stoppedNote && !pastPicked && !showNextUp) return null
@@ -35,7 +33,6 @@ export function RoomJobStrip({
         <JobBar
           job={barJob}
           agents={agents}
-          onShowGraph={onShowGraph}
           menu={menu(barJob)}
           moreOpen={moreOpen}
           onShowMore={onShowMore}
@@ -47,9 +44,7 @@ export function RoomJobStrip({
           {stoppedNote.text}
         </p>
       )}
-      {pastPicked && (
-        <PastJobBar job={pastPicked} onShowGraph={onShowGraph} menu={menu(pastPicked)} />
-      )}
+      {pastPicked && <PastJobBar job={pastPicked} menu={menu(pastPicked)} />}
       {showNextUp && <NextUp roomId={roomId} />}
     </div>
   )

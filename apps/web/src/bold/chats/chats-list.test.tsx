@@ -39,6 +39,9 @@ test('search filters by name and says so when nothing matches', async () => {
   open('/b')
   const chats = await list()
   await within(chats).findByRole('link', { name: /Feed crew/ })
+  // The box is one press away (RT.U1-8), so it does not push the list down.
+  expect(within(chats).queryByRole('searchbox')).toBeNull()
+  fireEvent.click(within(chats).getByRole('button', { name: 'Find a chat' }))
   const box = within(chats).getByRole('searchbox', { name: 'Search chats' })
   fireEvent.change(box, { target: { value: 'feed' } })
   expect(within(chats).queryByRole('link', { name: /Team room/ })).toBeNull()
@@ -47,6 +50,11 @@ test('search filters by name and says so when nothing matches', async () => {
   expect(within(chats).getByRole('button', { name: 'New room' })).toBeDefined()
   fireEvent.change(box, { target: { value: 'zzz' } })
   expect(within(chats).getByRole('status').textContent).toContain('No chat matches')
+  // Escape closes it, shows every chat again and puts focus back on the button.
+  fireEvent.keyDown(box, { key: 'Escape' })
+  expect(within(chats).queryByRole('searchbox')).toBeNull()
+  expect(within(chats).getByRole('link', { name: /Team room/ })).toBeDefined()
+  expect(document.activeElement).toBe(within(chats).getByRole('button', { name: 'Find a chat' }))
 })
 
 test('selecting a chat opens it at its address', async () => {

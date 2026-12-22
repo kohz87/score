@@ -1,0 +1,68 @@
+/* RT.U1-8: the one spacing scale of the v2 shell, and the sizes each width takes from it. Every page of the shell may use
+   these; spacing is written from --s1…--s7, never a new number. The widths are the shell's own breakpoints
+   (bold-shell-model.ts): 1181 and wider, 601 to 1180, and the phone. */
+[data-ui='bold'] {
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --rail-w: 88px;
+  --rail-item-h: 56px;
+  --list-w: 280px;
+  --list-x: 20px;
+  --head-h: 80px;
+  --head-x: var(--s6);
+  /* The chat column: its widest, the least room beside it, and what stands above its first block. */
+  --col-w: 860px;
+  --col-x: 40px;
+  --col-top: var(--s6);
+  /* Between two people's blocks, and between a name and its text or one step and the next. */
+  --gap-block: var(--s6);
+  --gap-line: var(--s2);
+  --gap-card: 20px;
+  --card-y: 20px;
+  --card-x: var(--s5);
+  --btn-h: 40px;
+  --box-pad: 20px;
+  --box-y: var(--s5);
+  --text: 16px;
+  --text-lh: 1.65;
+  --text-quiet: 13px;
+}
+
+@media (max-width: 1180px) {
+  [data-ui='bold'] {
+    --rail-w: 76px;
+    --rail-item-h: 52px;
+    --head-h: 72px;
+    --head-x: var(--s5);
+    /* The whole width, in line with the head above it. */
+    --col-w: 100vw;
+    --col-x: var(--s5);
+    --col-top: var(--s5);
+    --gap-block: 28px;
+    --box-pad: var(--s4);
+    --box-y: var(--s4);
+    --text: 15px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] {
+    --head-h: 60px;
+    --head-x: var(--s4);
+    --col-x: var(--s2);
+    --col-top: var(--s4);
+    --gap-block: var(--s5);
+    --card-y: var(--s4);
+    --card-x: var(--s4);
+    --btn-h: 44px;
+    --box-pad: var(--s3);
+    --box-y: var(--s3);
+    --text: 16px;
+  }
+}

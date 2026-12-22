@@ -19,47 +19,13 @@ import {
 import { saveCandidates, SaveToKnowledge } from '../../routes/knowledge/SaveToKnowledge.tsx'
 import { boldWorkspaceLink } from '../bold-links.ts'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
-import { agentDisplayName } from '../bold-agents.ts'
 import { ReplyGroup, type ReplyGroupParts } from './ReplyGroup.tsx'
 import { clearPickedVersion, groupKey, groupReplies, isFailedReply } from './reply-versions.ts'
+import { atOrAfter, authorName, isCardPointer, messageText, retryableIds } from './message-model.ts'
 
 // One message with the prototype's action row (Edit, Copy, Save, Retry, Pin, Delete) and its versions. The team room,
 // the one-to-one chat and the job thread all draw their messages with it, so a message does the same everywhere.
-export function messageText(message: Message) {
-  return message.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')
-}
-
-export function authorName(message: Message, agents: AgentSummary[]) {
-  if (message.author.kind === 'you') return 'You'
-  const id = message.author.agentId
-  const agent = agents.find((item) => item.id === id)
-  return agent ? agentDisplayName(agent) : id
-}
-
-export function atOrAfter(message: Message, anchor: Message) {
-  return (
-    message.createdAt > anchor.createdAt ||
-    (message.createdAt === anchor.createdAt && message.id >= anchor.id)
-  )
-}
-
-/**
- * Retry is offered on an agent reply that answers the person: the server's `retryable` when it sends one (3.5.0), else
- * walking back over the job's agent-authored messages, the first other message is the person's own. (The server refuses an agent-to-agent hand-off or a step of a recipe.) Pass
- * the job's whole, oldest-first list, not a filtered one, so a filter or a pending delete never changes the answer.
- */
-export function retryableIds(messages: Message[]): Set<string> {
-  const ids = new Set<string>()
-  const lastOther = new Map<string, Message['author']['kind']>()
-  for (const message of messages) {
-    const job = message.jobId ?? ''
-    if (message.author.kind === 'agent') {
-      // The server says (3.5.0); older messages fall back to the walk.
-      if (message.retryable ?? lastOther.get(job) === 'you') ids.add(message.id)
-    } else lastOther.set(job, message.author.kind)
-  }
-  return ids
-}
+export { atOrAfter, authorName, messageText, retryableIds }
 
 export type BranchSelection = NonNullable<VersionView>
 
@@ -273,6 +239,14 @@ export function BoldMessage({
   }
 
   const failed = isFailedReply(message)
+  // Only a pointer to a card: no words to draw. The block keeps its place for `?message=`, and its children hold the
+  // slot the card is drawn into.
+  if (isCardPointer(message, approvalPointerIds))
+    return (
+      <div className="bold-message bold-message--pointer" data-message-id={message.id}>
+        {children}
+      </div>
+    )
 
   async function retryReply(another: boolean) {
     setRetry('busy')

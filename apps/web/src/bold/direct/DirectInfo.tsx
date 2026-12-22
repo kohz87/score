@@ -16,7 +16,6 @@ import { ScreenShortcut, hasScreen } from './DirectHeader.tsx'
 import { AddSomeone } from './direct-parts.tsx'
 import { DirectAssigned } from './DirectAssigned.tsx'
 import { InfoSection } from '../chats/InfoSection.tsx'
-import { FilesAndResults } from '../chats/FilesResults.tsx'
 import { DirectQuotaInfo } from '../quota/DirectQuotaInfo.tsx'
 import { isCodingRuntime } from '../../routes/team/quota-view.ts'
 import { useTurnedOff } from '../../routes/team/turned-off.ts'
@@ -30,14 +29,11 @@ export function DirectInfo({
   agent,
   agents,
   chatId,
-  visible = true,
   onNavigate,
 }: {
   agent: AgentSummary
   agents: AgentSummary[]
   chatId: string | null
-  /** False while the panel is out of sight (a closed phone sheet or panel): Files and results reads nothing then. */
-  visible?: boolean
   /** A link or button here leaves the sheet (the phone closes it). */
   onNavigate?: (() => void) | undefined
 }) {
@@ -125,12 +121,6 @@ export function DirectInfo({
           Open {name}’s workspace files
         </Link>
       </InfoSection>
-      <FilesAndResults
-        jobId={current?.id ?? null}
-        agents={agents}
-        visible={visible}
-        agentIds={[agent.id]}
-      />
       <InfoSection
         kind="chats"
         headingId="dm-info-chats"

@@ -7,37 +7,74 @@
   padding: 0;
 }
 
+/* RT.U1-8, the prototype's box: who gets it, two rows of text, then + at the left and send at the right. */
 [data-ui='bold'] .chat-composer-box--room {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    'plus to text send'
-    'attach attach attach attach';
+    'head head head'
+    'to to to'
+    'text text text'
+    'attach attach attach'
+    'plus . send';
   align-items: center;
-  gap: calc(8px * var(--bold-d, 1));
-  border: 0;
-  border-radius: calc(26px * var(--bold-r, 1));
+  column-gap: var(--s2);
+  row-gap: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
   background: var(--panel);
-  padding: calc(6px * var(--bold-d, 1));
+  padding: var(--box-pad);
   box-shadow: none;
 }
 
 [data-ui='bold'] .chat-composer-box--room:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 30%, transparent);
+  border-color: var(--muted);
+}
+
+[data-ui='bold'] .chat-composer-head {
+  grid-area: head;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-compose-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  min-width: 0;
+  font-size: var(--text-quiet);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .chat-composer-head strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* This message's job choices are quiet outlines in the row, not filled pills. */
+[data-ui='bold'] .chat-composer-head .bold-subagents-button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font-weight: 500;
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .chat-composer-head .bold-context-to {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 [data-ui='bold'] .chat-composer-box--room > .chat-composer-room-to {
   grid-area: to;
-  max-width: 150px;
+  justify-self: start;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: 999px;
-  background: var(--field);
-  padding: calc(6px * var(--bold-d, 1)) calc(12px * var(--bold-d, 1));
-  color: var(--ink2);
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--muted);
+  font-size: var(--text-quiet);
 }
 
 [data-ui='bold'] .chat-composer-box--room > textarea {
@@ -50,9 +87,11 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text);
   line-height: 1.5;
-  padding: calc(10px * var(--bold-d, 1)) 0;
+  padding: var(--s1) 0;
+  /* Two rows of height, empty or not. */
+  min-height: calc(3em + var(--s2));
 }
 
 /* Read by screen readers always (aria-describedby); shown on the composer's own top edge while it has focus, so it
@@ -87,7 +126,7 @@
 [data-ui='bold'] .chat-composer-box--room > textarea {
   overflow-x: hidden;
   overflow-y: auto;
-  max-height: calc(8 * 1.5em + 20px);
+  max-height: calc(8 * 1.5em + var(--s2));
 }
 
 [data-ui='bold'] .chat-composer-box--room > textarea::placeholder {
@@ -103,13 +142,17 @@
   align-self: center;
 }
 
+[data-ui='bold'] .chat-composer-box--room .chat-send-group {
+  justify-self: end;
+}
+
 [data-ui='bold'] .chat-composer-box--room .chat-attach {
-  width: 36px;
-  height: 36px;
-  border: 0;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink2);
 }
 
 [data-ui='bold'] .chat-composer-box--room .chat-attach:hover {
@@ -129,8 +172,8 @@
 }
 
 [data-ui='bold'] .chat-composer-box--room .chat-send {
-  width: 36px;
-  height: 36px;
+  width: var(--btn-h);
+  height: var(--btn-h);
   padding: 0;
   border-radius: 999px;
   background: var(--hi-bg);

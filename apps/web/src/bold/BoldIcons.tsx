@@ -259,3 +259,12 @@ export function TerminalIcon({ size = 18 }: IconProps) {
     </svg>
   )
 }
+
+export function PanelIcon({ size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M15 4v16" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}

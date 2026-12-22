@@ -141,7 +141,7 @@ const READS: Record<string, [count: number, why: string]> = {
   'bold/bold-runs-model.ts': [1, 'the lead-run thread'],
   'routes/orchestrations/RoomRunPanel.tsx': [1, 'a lead run'],
   'routes/orchestrations/RunDecisions.tsx': [5, 'a lead run'],
-  'bold/chats/ChatList.tsx': [1, "a chat row's own flag"],
+  'bold/chats/ChatList.tsx': [2, "a chat row's own flag: its dot and its tag"],
   'bold/chats/ChatSelect.tsx': [1, "a chat's own flag, in its option label"],
   'bold/chats/chat-model.ts': [1, "a job's flag"],
   'bold/chats/ChatInfo.tsx': [3, "a job's flag"],

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { makeRoom, openInfoSection } from './bold-chat-helpers.ts'
+import { makeRoom, openInfoSection, showInfo } from './bold-chat-helpers.ts'
 import { pickChat } from './chat-picker.ts'
 import { pair } from './pair.ts'
 
@@ -34,7 +34,7 @@ test('the list shows the team room and the directs; a direct opens and the list 
   await expect(page.getByRole('heading', { name: 'Team room', level: 1 })).toBeVisible()
 })
 
-test('Chat info opens the Info tab with members and past jobs, and closing it gives the chat the width', async ({
+test('the Info tab has members and past jobs, and hiding the panel gives the chat the width', async ({
   page,
 }) => {
   await pair(page)
@@ -47,9 +47,9 @@ test('Chat info opens the Info tab with members and past jobs, and closing it gi
     head.getByRole('group', { name: 'Agents in this chat' }).getByRole('link'),
   ).toHaveCount(2)
 
-  // 3.21.0: the side panel opens on Info by default, so Chat info starts expanded.
-  const info = page.getByRole('button', { name: 'Chat info' })
-  await expect(info).toHaveAttribute('aria-expanded', 'true')
+  // RT.U1-5: the panel opens on Results; beside it the head has no panel button.
+  await expect(head.getByRole('button', { name: 'Show panel' })).toHaveCount(0)
+  await showInfo(page)
   const panel = page.getByLabel(`${room.name}, chat info`)
   await expect(panel.getByRole('heading', { name: 'Members' })).toBeVisible()
   await openInfoSection(panel, 'Members')
@@ -57,9 +57,10 @@ test('Chat info opens the Info tab with members and past jobs, and closing it gi
   await expect(panel.getByRole('heading', { name: 'Past jobs' })).toBeVisible()
 
   const wide = (await page.locator('.roomcol').boundingBox())!.width
-  await info.click()
+  await page.getByRole('button', { name: 'Hide the panel' }).click()
   await expect(page.getByRole('complementary', { name: 'Side panel' })).toBeHidden()
   expect((await page.locator('.roomcol').boundingBox())!.width).toBeGreaterThan(wide)
+  await expect(head.getByRole('button', { name: 'Show panel' })).toBeFocused()
 })
 
 test('on a phone `/b` is the default room, and the head’s picker moves between chats', async ({

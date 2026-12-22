@@ -1,5 +1,6 @@
 import type { AgentSummary, Job } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
+import { createPortal } from 'react-dom'
 import { useAgentModel } from './agent-model-query.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { ContextMeter } from '../../routes/chat/ContextMeter.tsx'
@@ -25,9 +26,10 @@ export function topicSessionId(
 }
 
 /**
- * Under the composer (mock-up board 18): who the message goes to and in which topic, the context meter of that agent,
- * its model, what this chat sets for it (the "model · effort" tag) and, above 70% full, the /compress hint. Everything comes from reads that exist (the session's `…/context`, the agent's model); a missing figure is
- * left out rather than invented.
+ * Around the composer (prototype): in the box's first row (`head`) who the message goes to, in which topic, and what
+ * this chat sets for it (the "model · effort" tag, subagents); under the box the quiet facts: the agent and its model,
+ * the context meter and, above 70% full, the /compress hint. Everything comes from reads that exist (the session's
+ * `…/context`, the agent's model); a missing figure is left out rather than invented.
  */
 export function ContextBar({
   roomId,
@@ -44,7 +46,9 @@ export function ContextBar({
   runEffort,
   roomKind = 'group',
   onChatInfo,
+  head = null,
 }: {
+  head?: HTMLElement | null
   roomId: string
   to: string[]
   subjectId: string | null
@@ -93,8 +97,10 @@ export function ContextBar({
   const where = showTopic && topic && !topic.isDefault ? topic.title : null
   // The control belongs to the job the message goes to; a message to the general conversation uses the room's own job.
   const controlJob = topic && !topic.isDefault ? topic : subagentJob
-  return (
-    <div className="bold-context-bar" aria-label="Where this message goes">
+  const whereLabel = 'Where this message goes'
+  // Who gets the message and what this message's job sets for it: the box's first row when it has one (RT.U1-8).
+  const who = (
+    <>
       <span className="bold-context-to">
         To{' '}
         {names.length > 0 ? (
@@ -119,6 +125,33 @@ export function ContextBar({
           </>
         )}
       </span>
+      {subject && !turnedOff && (chatEffort || chatModel) && runEffort && (
+        <EffortControl
+          agent={subject}
+          model={chatModel}
+          current={chatEffort}
+          runEffort={runEffort}
+          runModel={runModel}
+        />
+      )}
+      {controlJob?.subagents && (
+        <SubagentControl
+          job={controlJob}
+          agentId={controlJob.activeAgents[0] ?? controlJob.holderAgentId ?? subjectId ?? ''}
+        />
+      )}
+    </>
+  )
+  return (
+    <div className="bold-context-bar" aria-label={head ? 'About this message' : whereLabel}>
+      {head
+        ? createPortal(
+            <div className="bold-compose-who" role="group" aria-label={whereLabel}>
+              {who}
+            </div>,
+            head,
+          )
+        : who}
       {subject && sessionId && (
         // The meter is the one the old thread and one-to-one used (its popover holds the breakdown and Compact);
         // the bar variant draws it as the mock-up's track.
@@ -136,28 +169,13 @@ export function ContextBar({
       )}
       {model && (
         <span className="bold-context-model">
-          Model <code>{model}</code>
+          {subject ? `${agentDisplayName(subject)} · ` : 'Model '}
+          <code>{model}</code>
         </span>
       )}
       {subject && !turnedOff && roomKind === 'direct' && isCodingRuntime(subject.runtime) && (
         <QuotaPill agent={subject} runtime={subject.runtime} onOpen={() => onChatInfo?.()} />
       )}
-      {subject && !turnedOff && (chatEffort || chatModel) && runEffort && (
-        <EffortControl
-          agent={subject}
-          model={chatModel}
-          current={chatEffort}
-          runEffort={runEffort}
-          runModel={runModel}
-        />
-      )}
-      {controlJob?.subagents && (
-        <SubagentControl
-          job={controlJob}
-          agentId={controlJob.activeAgents[0] ?? controlJob.holderAgentId ?? subjectId ?? ''}
-        />
-      )}
-      <span className="bold-context-spacer" />
       {filling && (
         <span className="bold-context-hint">
           <code>/compress</code>

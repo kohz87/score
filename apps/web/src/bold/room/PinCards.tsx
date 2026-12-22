@@ -119,6 +119,12 @@ export function PinCard({
     target.appendChild(host)
     hadFocus?.focus({ preventScroll: true })
   }, [host, inSlots, target])
+  // The card's job is named on the host, not the card: the card is the same element on the Needs you page.
+  const job = anchor?.job
+  useEffect(() => {
+    if (job) host.setAttribute('data-pin-job', job)
+    else host.removeAttribute('data-pin-job')
+  }, [host, job])
   useEffect(() => () => host.remove(), [host])
   if (!inSlots) return card
   return createPortal(card, host)
