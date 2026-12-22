@@ -1,9 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { HttpError } from '../errors.ts'
-import { redactValue } from '../redact.ts'
 import { isOrchestrationTool, ownTools } from './handlers/index.ts'
 import type { OrchestrationTool } from './handlers/orchestration.ts'
+import { assertSwitches, refusalText } from './handlers/rights.ts'
 import type { Caller, HandlerDeps } from './handlers/types.ts'
 
 export type McpToolDeps = HandlerDeps
@@ -55,25 +55,10 @@ export function createMcpServer(
       const end = begin()
       if (!end) return failure('aborted: the MCP request ended before this tool could start')
       try {
-        const state = access.get(agentId)
-        if (!state.enabled)
-          throw new HttpError(403, 'mcp_off', 'MCP access is turned off for this agent in Score')
-        if (write && !state.writesEnabled)
-          throw new HttpError(
-            403,
-            'mcp_writes_off',
-            'Writing through MCP is turned off for this agent in Score. Read tools still work.',
-          )
+        assertSwitches(access.get(agentId), write)
         return text(await run(args))
       } catch (error) {
-        // The details (the current etag of a conflict, retryAfterSeconds) are what the agent needs to act, as on the
-        // bridge path; only the error's own typed payload, redacted, never a stack.
-        if (error instanceof HttpError)
-          return failure(
-            error.details === undefined
-              ? `${error.code}: ${error.message}`
-              : `${error.code}: ${error.message}\n${JSON.stringify({ details: redactValue(error.details) })}`,
-          )
+        if (error instanceof HttpError) return failure(refusalText(error))
         throw error
       } finally {
         end()

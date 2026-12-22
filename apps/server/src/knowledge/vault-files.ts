@@ -79,7 +79,7 @@ export const fileMethods = {
     this: VaultRuntime,
     abs: string,
     content: string | Uint8Array,
-    expect?: { hash: string | null },
+    expect?: { hash: string | null; assertStill?: (() => void) | undefined },
     durable = false,
   ): Promise<void> {
     const parent = path.dirname(abs)
@@ -101,6 +101,7 @@ export const fileMethods = {
             etag: first === null ? null : etagOf(first),
           })
         }
+        expect.assertStill?.()
       }
       if (expect?.hash === null) {
         await this.moveNoReplace(temp, abs)

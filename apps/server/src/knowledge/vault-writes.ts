@@ -125,6 +125,8 @@ export const writeMethods = {
     author: KnowledgeAuthor = 'you',
     /** Uploads: `request.body` is the whole file (frontmatter included), written byte for byte. */
     rawContent = false,
+    /** Throws when the author may not write any more: the save may have waited for others, and for Git. */
+    assertStill?: () => void,
   ): Promise<{ etag: string; path: string } & HistoryOutcome> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
@@ -159,9 +161,11 @@ export const writeMethods = {
         return { etag: etagOf(hash), path: rel, ...repaired }
       }
       await this.commitOutside()
+      // Before the folder is made, and once more before the file is there.
+      assertStill?.()
       const abs = await this.prepareParent(rel)
       // An outside edit that landed since the etag check is now in history; the save must not silently replace it.
-      await this.atomicWrite(abs, content, { hash: currentHash })
+      await this.atomicWrite(abs, content, { hash: currentHash, assertStill })
       const history = await this.commit([rel], `${stat ? 'Update' : 'Create'} ${rel}`, author, rel)
       await this.indexFile(rel, author)
       await this.publish({ path: rel, kind: 'written', to: null, by: author })
