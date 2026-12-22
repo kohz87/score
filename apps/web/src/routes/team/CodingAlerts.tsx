@@ -1,14 +1,23 @@
 import type { CodingAgent } from '@score/contract'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { ReleaseHeld } from './ReleaseHeld.tsx'
+import { turnedOffReason } from './turned-off.ts'
 
 /** Things that stop the agent working: held programs and a CLI version that failed Score's check. Shown only when they apply. */
 export function CodingAlerts({ coding }: { coding: CodingAgent }) {
   const held = coding.heldGroups.length > 0
-  const broken = coding.cli.problem !== null
-  if (!held && !broken) return null
+  const turnedOff = turnedOffReason(coding)
+  const broken = turnedOff === null && coding.cli.problem !== null
+  if (!held && !broken && turnedOff === null) return null
   return (
     <section className="team-card" aria-label="Needs attention" data-protected="block">
+      {turnedOff !== null && (
+        <div role="status">
+          <p className="team-muted-strong">
+            <b>Turned off.</b> {turnedOff} Its history stays. You can remove the agent.
+          </p>
+        </div>
+      )}
       {held && (
         <div role="alert">
           <p className="team-muted-strong">

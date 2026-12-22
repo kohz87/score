@@ -48,7 +48,7 @@ export interface WorkerReport {
 }
 export type PolicyCheck =
   | { ok: true; id: string }
-  | { ok: false; cause: 'agent_changed' | 'reach_unverifiable'; detail: string }
+  | { ok: false; cause: 'agent_changed' | 'reach_unverifiable' | 'engine_off'; detail: string }
 
 /** Permissions a coding worker may never run with: one rule for create, remap and the release check (7.7c F1 #1). */
 export const isForbiddenPermission = (permission: string): boolean => permission === 'full'
@@ -91,7 +91,7 @@ export function assertOrchestrationWorkers(
     throw new HttpError(
       422,
       'unsupported_agent',
-      `${unsupported.join(', ')} can’t take orchestration steps. Choose Hermes, Claude Code or Codex agents.`,
+      `${unsupported.join(', ')} can’t take orchestration steps. Choose Hermes or Codex agents.`,
     )
   const full = coding.filter((id) => isForbiddenPermission(facts!.agent(id)!.permission))
   if (full.length > 0) throw forbiddenPermissionError(full)

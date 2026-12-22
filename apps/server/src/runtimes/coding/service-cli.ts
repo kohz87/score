@@ -18,7 +18,8 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
         code: 'cli_not_installed',
         message: cli.message ?? 'The CLI isn’t available.',
         notice: `${driver.label} can't run: ${cli.message ?? 'not available'}`,
-        cause: 'cli_missing',
+        // Turned off (RT.E1) is not "not installed": an executor ends the step on it instead of trying again.
+        cause: this.deps.locator.offers(driver) ? 'cli_missing' : 'engine_off',
       }
     if (!this.deps.locator.verifiedPermissions(driver).includes(agent.permission))
       return {

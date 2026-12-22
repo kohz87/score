@@ -8,6 +8,7 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { createProject, patchRoom, PROJECT_COLORS } from '../../routes/chat/conversation-api.ts'
 import { agentsQuery } from '../../routes/chat/queries.ts'
 import { roomNameProblem } from '../../routes/chat/room-actions.ts'
+import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { setRoomWorkspace, useSharedWorkspaces, workspacesKey } from '../workspaces-queries.ts'
 import { teamNameProblem } from './TeamDialogs.tsx'
@@ -22,7 +23,10 @@ export function TeamLeadDialog({ room, onClose }: { room: Room; onClose: () => v
   const dialog = useRef<HTMLDialogElement>(null)
   const all = useStreamQuery(agentsQuery).data ?? NO_AGENTS
   // 3.7.5: coding agents lead rooms too (since 2.0.1); only "lead decides" planning needs a Hermes agent.
-  const options = all.filter((agent) => !agent.lifecycle || agent.lifecycle.state === 'ready')
+  const turnedOff = useTurnedOffAgents(all)
+  const options = all.filter(
+    (agent) => (!agent.lifecycle || agent.lifecycle.state === 'ready') && !turnedOff.has(agent.id),
+  )
   const [chosen, setChosen] = useState(room.leadAgentId ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -6,13 +7,24 @@ import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
 
 // Coding agents (PLAN 7.2) against the fake adapter and a fake CLI script that prints hand-made fixtures: no model is
-// called and no real CLI is started. Each test puts a coding agent on the shared team for a moment, so it holds the
-// roster lock (bold-team.spec.ts counts the team, locks.ts).
+// called and no real CLI is started. Only Codex can be added (RT.E1; turned-off agents: engines-off.spec.ts). Each test
+// puts a coding agent on the shared team for a moment, so it holds the roster lock (bold-team.spec.ts counts the team,
+// locks.ts).
 
 // Where the quota-meter screenshots go, when asked for (SCORE_QUOTA_SHOTS=<folder>).
 async function shot(target: Locator, name: string): Promise<void> {
   const folder = process.env['SCORE_QUOTA_SHOTS']
   if (folder) await target.screenshot({ path: join(folder, name) })
+}
+
+/** Codex reads its model list from a file in its home: the run's own throwaway one, never ~/.codex. */
+function seedCodexModels(): void {
+  const home = join(process.env['SCORE_E2E_HOME']!, 'codex-home')
+  mkdirSync(home, { recursive: true })
+  copyFileSync(
+    'apps/server/test/fixtures/coding/codex-models-cache.json',
+    join(home, 'models_cache.json'),
+  )
 }
 
 async function openAdd(page: Page): Promise<Locator> {
@@ -30,147 +42,43 @@ test('add a coding agent, give it work in a room, stop one turn, see it in Usage
   await pair(page)
   await withLock('roster', async () => {
     try {
-      // Team › Add an agent › A coding tool
+      seedCodexModels()
+      // Team › Add an agent › A coding tool. Only Codex is offered.
       const dialog = await openAdd(page)
-      await expect(dialog.getByRole('radio', { name: 'Claude Code' })).toBeChecked()
-      await expect(dialog).toContainText('Uses your Claude plan quota')
-      await expect(dialog.getByRole('note')).toContainText(
-        'Score blocks your Hermes, Score and SSH folders',
-      )
-      // Model picker (PLAN 8.5): Claude Code has no listing command, so its list is the documented aliases.
-      const claudeModel = dialog.getByRole('combobox', { name: 'Model' })
-      await expect(claudeModel.locator('option')).toHaveText([
-        'CLI default',
-        'Fable',
-        'Opus',
-        'Sonnet',
-        'Other…',
-      ])
-      await expect(claudeModel).toHaveValue('')
+      await expect(dialog.getByRole('radiogroup', { name: 'Which tool' })).toHaveText('Codex')
+      await expect(dialog.getByRole('radio', { name: 'Codex' })).toBeChecked()
+      await expect(dialog).toContainText('Uses your ChatGPT plan quota')
+      await expect(dialog).toContainText('Codex can read every file your user can')
+      // Model picker (PLAN 8.5): Codex's list is its own cache file, with CLI default first and Other… last.
+      const model = dialog.getByRole('combobox', { name: 'Model' })
+      await expect(model).toContainText('GPT-6.1 Sol')
+      await expect(model.locator('option').first()).toHaveText('CLI default')
+      await expect(model.locator('option').last()).toHaveText('Other…')
+      await expect(model).toHaveValue('')
+      await model.selectOption('__other__')
+      await dialog.getByLabel('Model name').fill('some-other-model')
+      await model.selectOption('gpt-6.1-sol')
+      await expect(dialog.getByLabel('Model name')).toHaveCount(0)
       await dialog.getByLabel('Name').fill(id)
       await dialog.getByRole('radio', { name: /Full access/ }).check()
       await expect(dialog.getByText(/turns the CLI’s own sandbox off/)).toBeVisible()
       await dialog.getByRole('radio', { name: /Workspace write/ }).check()
-      await dialog.screenshot({ path: testInfo.outputPath('coding-add.png') })
-      await dialog.getByRole('button', { name: 'Add coding agent' }).click()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible()
-      await dialog.getByRole('link', { name: /^Open / }).click()
-      const card = page.locator('.bold-coding')
-      await expect(card).toContainText('Claude Code 2.1.295 · Ready')
-      await expect(page.getByRole('tab', { name: 'Skills' })).toHaveCount(0)
-      await page.screenshot({ path: testInfo.outputPath('coding-overview.png') })
-
-      // The team room, an @mention, a streamed reply with tool cards.
-      const room = await openRoom(page, 'coding')
-      await say(room, `@${id} please add a greeting`)
-      const reply = from(room, id).filter({ hasText: 'Created hello.txt and changed it.' })
-      await expect(reply).toBeVisible({ timeout: 30_000 })
-      await expect(reply).toContainText('ls -la')
-      await page.screenshot({ path: testInfo.outputPath('coding-room.png') })
-
-      // Stop a long turn.
-      await say(room, `@${id} [fixture:slow] take your time`)
-      const slow = from(room, id).filter({ hasText: 'Working on' })
-      const stop = slow.getByRole('button', { name: /^Stop reply from/ })
-      await expect(stop).toBeVisible({ timeout: 30_000 })
-      await stop.click()
-      await expect(from(room, id).filter({ hasText: 'This run was stopped.' })).toBeVisible({
-        timeout: 30_000,
-      })
-
-      // Usage (the old Reports): Claude Code's figure is an estimate.
-      await page.goto('/b/settings/usage')
-      // The By agent table (3.1.0) lists the agent too: read the spend row of the coding agents' table.
-      const row = page
-        .getByRole('row', { name: new RegExp(`^${id} `) })
-        .filter({ hasText: 'estimated' })
-        .first()
-      await expect(row).toContainText('estimated', { timeout: 15_000 })
-
-      // Its screen (the old Watch): frames came from the parsed events.
-      await page.goto(`/b/screen/${encodeURIComponent(id)}`)
-      await expect(page.getByText(/Ran ls -la/).first()).toBeVisible({ timeout: 15_000 })
-
-      // Quota meters (PLAN 8.1): the turn's own rate-limit record, as "% left" with when Score saw it.
-      await page.goto(`/b/agents/${encodeURIComponent(id)}`)
-      const meters = page.locator('.bold-coding').getByRole('group', {
-        name: 'Claude Code limits',
-      })
-      await expect(meters.getByRole('meter', { name: '5 hours left' })).toHaveAttribute(
-        'aria-valuenow',
-        '94',
-      )
-      await expect(meters.getByRole('meter', { name: 'week left' })).toHaveAttribute(
-        'aria-valuenow',
-        '22',
-      )
-      await expect(meters).toContainText('As of')
-      await shot(meters, 'meters-claude-code.png')
-    } finally {
-      // Clean up so other specs see the usual team.
-      await removeCodingAgent(page, id)
-    }
-  })
-})
-
-test('Antigravity: warning, quota, unverified level disabled, a turn with tool cards and a refusal card', async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(120_000)
-  const id = `agy-${Date.now().toString(36)}`
-  await pair(page)
-  await withLock('roster', async () => {
-    try {
-      const dialog = await openAdd(page)
-      await dialog.getByRole('radio', { name: 'Antigravity' }).click()
-      await expect(dialog).toContainText('browse the web, generate images')
-      // The add form names the quota in words; the live meters are on the agent's page (asserted below).
-      await expect(dialog).toContainText('Uses your Google Antigravity plan quota')
-      await expect(dialog.getByRole('radio', { name: /Full access/ })).toBeDisabled()
-      await expect(dialog).toContainText('not verified for agy yet')
-      // Model picker (PLAN 8.5): `agy models`, grouped by family, with CLI default first and Other… last.
-      const model = dialog.getByRole('combobox', { name: 'Model' })
-      await expect(model.locator('option').first()).toHaveText('CLI default')
-      await expect(model.locator('option').last()).toHaveText('Other…')
-      await expect(model.locator('optgroup')).toHaveCount(4)
-      await expect(model.locator('optgroup[label="Gemini 4 Argon"] option')).toHaveText([
-        'Gemini 4 Argon (Medium)',
-        'Gemini 4 Argon (High)',
-        'Gemini 4 Argon (Low)',
-      ])
-      await model.selectOption('gemini-4-argon-high')
-      await expect(dialog.getByLabel('Model name')).toHaveCount(0)
-      await model.selectOption('__other__')
-      await dialog.getByLabel('Model name').fill('some-other-model')
-      await model.selectOption('gemini-4-argon-high')
-      await expect(dialog.getByLabel('Model name')).toHaveCount(0)
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByRole('radio', { name: /Read only/ }).check()
       const add = dialog.getByRole('button', { name: 'Add coding agent' })
-      // Read only keeps Antigravity in its sandbox: no read acknowledgement is asked, so Add is ready at once.
-      await expect(add).toBeEnabled()
-      await expect(dialog.getByRole('checkbox', { name: /can read any file/ })).toHaveCount(0)
-      await dialog.screenshot({ path: testInfo.outputPath('agy-add.png') })
+      await expect(add).toBeDisabled()
+      await dialog.getByRole('checkbox', { name: /can read any file/ }).check()
+      await dialog.screenshot({ path: testInfo.outputPath('coding-add.png') })
       await add.click()
       await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible()
       await dialog.getByRole('link', { name: /^Open / }).click()
       const card = page.locator('.bold-coding')
-      await expect(card).toContainText('Antigravity 1.3.3 · Ready')
-      await expect(card).toContainText('Gemini Models')
-      const agyMeters = card.getByRole('group', { name: 'Antigravity limits' })
-      await expect(
-        agyMeters.getByRole('meter', { name: 'Gemini Models, 5 hours left' }),
-      ).toHaveAttribute('aria-valuenow', '87')
-      await expect(agyMeters).toContainText('Claude and GPT models, week')
-      await expect(agyMeters).toContainText('75% left')
-      await expect(agyMeters).toContainText(/resets .*(am|pm)/)
-      await page.screenshot({ path: testInfo.outputPath('agy-overview.png') })
-      await shot(agyMeters, 'meters-antigravity.png')
+      await expect(card).toContainText('Codex 0.160.1 · Ready')
+      await expect(page.getByRole('tab', { name: 'Skills' })).toHaveCount(0)
+      await page.screenshot({ path: testInfo.outputPath('coding-overview.png') })
 
       // The chosen model is the agent's setting; an unknown one comes back as Other… with its name.
       await card.getByRole('button', { name: 'Change model' }).click()
       const settingsModel = card.getByRole('combobox', { name: 'Model' })
-      await expect(settingsModel).toHaveValue('gemini-4-argon-high')
+      await expect(settingsModel).toHaveValue('gpt-6.1-sol')
       await settingsModel.selectOption('__other__')
       await card.getByLabel('Model name').fill('retired-model-1')
       await card.getByRole('button', { name: 'Save' }).click()
@@ -179,20 +87,44 @@ test('Antigravity: warning, quota, unverified level disabled, a turn with tool c
         await expect(page.getByRole('region', { name: 'Model' })).toContainText('retired-model-1')
       }).toPass({ timeout: 15_000 })
 
-      const room = await openRoom(page, 'agy')
-      await say(room, `@${id} [fixture:denied] list the files`)
-      const refused = from(room, id).filter({ hasText: 'Antigravity refused' })
-      await expect(refused).toBeVisible({ timeout: 30_000 })
-      await expect(refused).toContainText('RunCommand')
-      await say(room, `@${id} [fixture:basic] please update the notes`)
-      const reply = from(room, id).filter({ hasText: 'Updated notes.txt and checked the docs.' })
+      // The team room, an @mention, a streamed reply with tool cards.
+      const room = await openRoom(page, 'coding')
+      await say(room, `@${id} please add a greeting`)
+      const reply = from(room, id).filter({ hasText: 'Updated notes.txt and added new.txt.' })
       await expect(reply).toBeVisible({ timeout: 30_000 })
-      await expect(reply).toContainText('ls -la')
-      await page.screenshot({ path: testInfo.outputPath('agy-room.png') })
+      await expect(reply).toContainText('bash -lc ls')
+      await page.screenshot({ path: testInfo.outputPath('coding-room.png') })
 
+      // Stop a long turn.
+      await say(room, `@${id} [fixture:slow] take your time`)
+      // Codex's messages reach the reply when its turn ends, so the running reply is found by its Stop button.
+      const stop = from(room, id).getByRole('button', { name: /^Stop reply from/ })
+      await expect(stop).toBeVisible({ timeout: 30_000 })
+      await stop.click()
+      await expect(from(room, id).filter({ hasText: 'This run was stopped.' })).toBeVisible({
+        timeout: 30_000,
+      })
+
+      // Usage (the old Reports) lists the agent.
+      await page.goto('/b/settings/usage')
+      await expect(page.getByRole('row', { name: new RegExp(`^${id} `) }).first()).toBeVisible({
+        timeout: 15_000,
+      })
+
+      // Its screen (the old Watch): frames came from the parsed events.
       await page.goto(`/b/screen/${encodeURIComponent(id)}`)
-      await expect(page.getByText(/Ran ls -la/).first()).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByText(/Ran .*ls/).first()).toBeVisible({ timeout: 15_000 })
+
+      // Quota meters (PLAN 8.1): the run's own log, as "% left" with when Score saw it.
+      await page.goto(`/b/agents/${encodeURIComponent(id)}`)
+      const meters = page.locator('.bold-coding').getByRole('group', { name: 'Codex limits' })
+      await expect(meters.getByRole('meter', { name: '5 hours left' })).toHaveAttribute(
+        'aria-valuenow',
+        '88',
+      )
+      await expect(meters).toContainText('As of')
     } finally {
+      // Clean up so other specs see the usual team.
       await removeCodingAgent(page, id)
     }
   })
@@ -250,6 +182,7 @@ test('Release: a coding agent held for programs Score can’t attribute is relea
     try {
       const dialog = await openAdd(page)
       await dialog.getByLabel('Name').fill(id)
+      await dialog.getByRole('checkbox', { name: /can read any file/ }).check()
       await dialog.getByRole('button', { name: 'Add coding agent' }).click()
       await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible()
       await dialog.getByRole('link', { name: /^Open / }).click()
@@ -267,7 +200,7 @@ test('Release: a coding agent held for programs Score can’t attribute is relea
         const now = new Date().toISOString()
         db.prepare(
           `INSERT INTO runs (id, profile, origin, score_turn_id, status, started_at, updated_at, runtime)
-           VALUES (?, ?, 'score', ?, 'interrupted', ?, ?, 'claude-code')`,
+           VALUES (?, ?, 'score', ?, 'interrupted', ?, ?, 'codex')`,
         ).run(`cr_${id}`, id, `turn-${id}`, now, now)
         db.prepare(
           `INSERT INTO coding_processes (run_id, pid, pgid, start_time, boot_id, created_at, unresolved, unobservable)

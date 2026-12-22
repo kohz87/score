@@ -7,6 +7,7 @@ import type {
 import { WORKFLOW_LIMITS } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
+import { engineOffReason } from '../orchestration/engine-off.ts'
 import { journalSoft, touch, type Ctx } from '../orchestration/ctx.ts'
 import { acceptCodingRemap, stopRun } from '../orchestration/decisions.ts'
 import type { WorkerReport } from '../orchestration/supported-agents.ts'
@@ -201,6 +202,8 @@ export function tryAgain(
   // identities are never reused (7.7c §4).
   if (latest && latest.runtime !== 'hermes' && latest.state === 'created') {
     const step = node.step_id ? readStep(sqlite, orchId, node.step_id) : undefined
+    const off = latest.suspended ? engineOffReason(step?.disposition) : null
+    if (off) throw new HttpError(409, 'conflict', off)
     if (latest.needs_person || (latest.suspended && step?.disposition === 'held_back'))
       return renewDispatch(ctx, o, node, latest, step!)
   }

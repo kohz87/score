@@ -260,8 +260,8 @@ export function StartWorkflowDialog({
           {workers.length > 0 && unknownSpend === 'pause' && (
             <>
               <small className="orch-muted">
-                Claude Code and Codex don’t always say what a step cost. Choose which of them may
-                keep going when that happens; this only matters when you set a budget.
+                Codex doesn’t always say what a step cost. Choose which agents may keep going when
+                that happens; this only matters when you set a budget.
               </small>
               {codingSources.map((source) => (
                 <label key={source} className="orch-check">

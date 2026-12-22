@@ -25,8 +25,9 @@ test('edit a coding agent’s personality, then the fake CLI reports that it rec
       id,
       name: id,
       role: 'Reviews build scripts',
-      runtime: 'claude-code',
+      runtime: 'codex',
       style: { color: '#6B4EFF', shape: 'hexagon' },
+      acknowledgeReads: true,
     })
 
     await page.goto(`/b/agents/${encodeURIComponent(id)}`)

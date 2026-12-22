@@ -365,22 +365,23 @@ If a theme fails to load or damages a protected part such as an approval, Score 
 
 ## Coding agents
 
-Claude Code, Codex and Antigravity (`agy`) can join the team next to your Hermes agents: **Team › Add an agent › A coding
-tool**. They use your own CLI login and plan quota, so install and sign in to the CLI first. Choose the tool (the form shows
-whether it is installed and whether Score has tested its version), a name, a workspace folder and a permission level:
+Codex can join the team next to your Hermes agents: **Team › Add an agent › A coding tool**. It uses your own CLI login
+and plan quota, so install and sign in to the CLI first. Choose a name, a workspace folder and a permission level (the form
+shows whether Codex is installed and whether Score has tested its version):
 
 - **Read only**: looks at files, changes nothing;
 - **Workspace write**: edits files in its workspace (the default);
 - **Full access**: no sandbox, anything it is told runs as your user. It needs the security password, and so does raising
   an agent to it later.
 
-**What they can read.** The level limits what an agent can **change**, not what it can **read**. Claude Code runs with deny
-rules for `~/.hermes`, `~/.score`, `~/.ssh` and `.env` files. Codex can read every file your user can, including secrets
-outside its workspace; Score can't block that, and you tick an acknowledgement before the agent is created. Antigravity's
-sandbox keeps it inside its workspace below full access (and below that level it can't run shell commands). Start a job
-asks you to accept what the coding agents in it can read.
+Claude Code and Antigravity are turned off in this version. An agent you already made with one keeps its page, its history
+and its spend, says **Turned off**, takes no new work, and can be removed.
 
-**Sessions per job.** A Claude Code or Codex agent keeps one session for each job and agent, resumed on every turn, so it
+**What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
+your user can, including secrets outside its workspace; Score can't block that, and you tick an acknowledgement before the
+agent is created. Start a job asks you to accept what the coding agents in it can read.
+
+**Sessions per job.** A Codex agent keeps one session for each job and agent, resumed on every turn, so it
 remembers the job. A step of a recipe or a "lead decides" run starts fresh each time. One turn runs at a time (others queue), a turn stops after 30
 minutes, and **Stop** works as for other agents.
 

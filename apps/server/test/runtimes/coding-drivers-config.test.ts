@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { claudeDriver, claudeDenyRules } from '../../src/runtimes/coding/claude.ts'
 import { antigravityDriver, parseAntigravityUsage } from '../../src/runtimes/coding/antigravity.ts'
 import { codexDriver } from '../../src/runtimes/coding/codex.ts'
+import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { isTestedVersion } from '../../src/runtimes/coding/drivers.ts'
 import { buildChildEnv } from '../../src/runtimes/coding/env.ts'
 import { base, deny } from './coding-drivers-helpers.ts'
@@ -146,12 +147,22 @@ test('fake mode never starts a real CLI, whatever the environment says (review: 
   const { locatorForMode } = await import('../../src/runtimes/coding/cli.ts')
   const { codexDriver: codex } = await import('../../src/runtimes/coding/codex.ts')
   const fakeMode = locatorForMode('fake', { PATH: process.env.PATH ?? '' })
-  expect((await fakeMode.info()).map((item) => item.state)).toEqual([
+  // A real server offers Codex only (RT.E1), and in fake mode even that is never started.
+  expect((await fakeMode.info()).map((item) => item.state)).toEqual(['not_installed'])
+  expect(() => fakeMode.command(codex)).toThrow(/fake mode/)
+  expect(() => fakeMode.command(claudeDriver)).toThrow(/turned off/)
+  expect(() => fakeMode.command(antigravityDriver)).toThrow(/turned off/)
+  // The fake-mode refusal itself holds for every runtime, offered or not.
+  const all = new CliLocator({
+    disabled: 'Coding agents need a real CLI, which fake mode never starts.',
+  })
+  expect((await all.info()).map((item) => item.state)).toEqual([
     'not_installed',
     'not_installed',
     'not_installed',
   ])
-  expect(() => fakeMode.command(codex)).toThrow(/fake mode/)
+  for (const driver of [claudeDriver, codex, antigravityDriver])
+    expect(() => all.command(driver)).toThrow(/fake mode/)
   // With the fake script it is the script that runs, never the binary.
   const scripted = locatorForMode('fake', { SCORE_CODING_FAKE_CLI: '/x/fake.mjs' })
   expect(scripted.command(codex)).toEqual({

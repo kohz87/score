@@ -1,6 +1,7 @@
 import { ORCH_CAPACITY, type WaitingFor } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { agentAdmits, agentPausedAt } from '../agent-lifecycle.ts'
+import { engineOffReason } from '../orchestration/engine-off.ts'
 import { budgetView, canReserve, unknownCostBlocks } from '../orchestration/budget.ts'
 import { isFenced } from '../orchestration/fence.ts'
 import { activeStepCounts, codingUnsentSlots } from '../orchestration/ops.ts'
@@ -43,9 +44,11 @@ export function waitingFor(
   if (step.status === 'blocked' && attempt?.suspended)
     return step.disposition === 'coding_limit'
       ? 'coding_limit'
-      : step.disposition === 'held_back'
-        ? 'held_back'
-        : 'coding_settings'
+      : engineOffReason(step.disposition)
+        ? 'agent_unavailable'
+        : step.disposition === 'held_back'
+          ? 'held_back'
+          : 'coding_settings'
   if (attempt?.needs_person) return 'refusal_limit'
   if (
     ['queued', 'pending_gate'].includes(step.status) &&

@@ -716,6 +716,8 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/UsageCard.tsx` — the `/usage` card (mock-up 30-quota-usage) with its visually hidden plain-text twin.
 - `apps/web/src/routes/chat/usage-card.test.ts` — tests for the card data.
 - `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
+- `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
+- `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
 - `apps/web/src/routes/team/WorkspaceBrowser.tsx` — workspace tree, file pane, splitter, file actions and uploads.
 - `apps/web/src/routes/team/WorkspaceTab.tsx` — workspace tab states, folder form and browser entry.
 - `apps/web/src/routes/team/team.css` — team style entry; imports the area stylesheets in cascade order.
@@ -845,6 +847,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-reader.ts` — workspace listing and file reads.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
+- `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
 - `apps/server/src/app-route-port.ts` — the route-visible Hermes port with the agent directory and coding agents.
@@ -1009,6 +1012,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/ops-admission.ts` — active capacity counts and admission revisions.
 - `apps/server/src/domain/orchestration/ops-finish.ts` — finish barriers and control-history compaction.
 - `apps/server/src/domain/orchestration/ops-refusal.ts` — refusal retry, wait and lifetime transitions.
+- `apps/server/src/domain/orchestration/engine-off.ts` — the reason a step ends or is held when its engine is turned off, and the engine’s name for refusal texts.
 - `apps/server/src/domain/orchestration/ops-steps.ts` — step, attempt and gate state transitions.
 - `apps/server/src/domain/orchestration/ops-storage.ts` — storage accounting and coding reserve sizing.
 - `apps/server/src/domain/exchanges/apply.ts` — applies accepted exchange results.
@@ -1428,6 +1432,8 @@ likely to be the entry point for a change.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
 - `scripts/server-invariants-static.mjs` — static server invariants (Hermes boundary, no shell spawns, CSRF guard order, local-time allowlist); run by `structure-check.mjs`. Its test is `scripts/server-invariants-static.test.mjs`.
+- `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
+- `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.
 - `scripts/license-policy.mjs` — allowed license policy.

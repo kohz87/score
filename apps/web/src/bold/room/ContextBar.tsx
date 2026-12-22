@@ -11,6 +11,7 @@ import { chatModelOf, useRoomModels } from '../models/model-queries.ts'
 import { useRunModel } from '../models/use-run-model.ts'
 import { QuotaPill } from '../quota/QuotaPill.tsx'
 import { isCodingRuntime } from '../../routes/team/quota-view.ts'
+import { useTurnedOff } from '../../routes/team/turned-off.ts'
 
 /** The session the next message goes to: the room's own for the general conversation, else the topic's own. */
 export function topicSessionId(
@@ -66,6 +67,8 @@ export function ContextBar({
   onChatInfo?: (() => void) | undefined
 }) {
   const subject = agents.find((agent) => agent.id === subjectId)
+  // A turned-off engine (RT.E1) takes no turn: no quota pill and no effort or model control for it.
+  const turnedOff = useTurnedOff(subject)
   const chatEffort = chatEffortOf(useRoomEfforts(roomId).items, subjectId ?? '')
   const chatModel = chatModelOf(useRoomModels(roomId).items, subjectId ?? '')
   const runModel = useRunModel(roomId, roomKind)
@@ -133,10 +136,10 @@ export function ContextBar({
           Model <code>{model}</code>
         </span>
       )}
-      {subject && roomKind === 'direct' && isCodingRuntime(subject.runtime) && (
+      {subject && !turnedOff && roomKind === 'direct' && isCodingRuntime(subject.runtime) && (
         <QuotaPill agent={subject} runtime={subject.runtime} onOpen={() => onChatInfo?.()} />
       )}
-      {subject && (chatEffort || chatModel) && runEffort && (
+      {subject && !turnedOff && (chatEffort || chatModel) && runEffort && (
         <EffortControl
           agent={subject}
           model={chatModel}

@@ -81,7 +81,7 @@ test('the coding tool shows install state and checks the CLI version again', asy
   open('/b/agents?add=agent')
   const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
   fireEvent.click(within(dialog).getByRole('radio', { name: /A coding tool/ }))
-  expect(await within(dialog).findByText(/Installed · version 2\.1\.295/)).toBeDefined()
+  expect(await within(dialog).findByText(/Installed · version 0\.160\.1/)).toBeDefined()
   expect(within(dialog).queryByLabelText('Works on')).toBeNull()
   expect(within(dialog).getByText('Runs on this machine as you.')).toBeDefined()
   expect(

@@ -32,8 +32,8 @@ export function CodingWorkers({
     <section aria-label="Coding agents in this run" className="orch-workers" data-protected="block">
       <h3>Coding agents in this run</h3>
       <p className="orch-muted">
-        Claude Code and Codex work on this computer, in the workspace you gave them. This is what
-        each one can read and do in this run.
+        Codex works on this computer, in the workspace you gave it. This is what each agent can read
+        and do in this run.
       </p>
       <ul>
         {workers.map((worker) => (

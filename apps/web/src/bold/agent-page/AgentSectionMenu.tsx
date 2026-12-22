@@ -7,18 +7,20 @@ import { sectionsFor, scrollToId } from './agent-sections.ts'
  */
 export function AgentSectionMenu({
   coding,
+  turnedOff = false,
   name,
   canRemove,
   removing,
   onRemove,
 }: {
   coding: boolean
+  turnedOff?: boolean
   name: string
   canRemove: boolean
   removing: boolean
   onRemove: () => void
 }) {
-  const sections = sectionsFor(coding)
+  const sections = sectionsFor(coding, turnedOff)
   const [current, setCurrent] = useState<string>(sections[0]!.id)
   // Follows the scroll where the browser can tell us (jsdom has no IntersectionObserver).
   useEffect(() => {

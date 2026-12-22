@@ -1,0 +1,133 @@
+// RT.E1: every file under apps/server/src that can start a process is listed here with its reason, as is every mention
+// of an engine's program name and every read of `.executable`; no file starts an engine by naming it.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { expect, test } from 'vitest'
+
+const SRC = 'apps/server/src'
+
+const STARTS = {
+  'domain/about.ts': 'git and version facts for the About page',
+  'hermes/live/cli.ts': 'the hermes CLI',
+  'hermes/live/docker-check.ts': 'asks docker whether it runs',
+  'hermes/live/fingerprint.ts': 'reads the Hermes checkout with git',
+  'hermes/live/source-facts.ts': 'reads facts from the Hermes source',
+  'http/terminal.ts': 'node-pty: the shell or live session the person opens',
+  'knowledge/git.ts': 'git in the knowledge vault',
+  'knowledge/rename-noreplace.ts': 'the helper that renames without replacing',
+  'runtimes/check/spawn-check.ts': 'the result check the person wrote',
+  'runtimes/coding/cli.ts': 'the locator: version and help probes',
+  'runtimes/coding/pdeathsig-exec.py': 'ties a child to Score and execs the command it is given',
+  'runtimes/coding/pdeathsig-exec.ts': 'finds python for the helper above',
+  'runtimes/coding/pidfd-signal.ts': 'signals a process by pidfd',
+  'runtimes/coding/process-spawn.ts': 'a coding turn, with the program the locator gave',
+  'runtimes/coding/service-views.ts': 'usage and model listings, with the locator’s command',
+  'runtimes/coding/supervisor-run.mjs': 'a supervised turn, with the program in its launch spec',
+  'runtimes/coding/supervisor-watchdog.mjs': 'systemctl, to watch and stop a unit',
+  'runtimes/coding/unit-systemd-types.ts': 'systemctl and systemd-run',
+  'tls-names.ts': 'asks for this computer’s network names',
+  'workspace/git.ts': 'git in an agent’s workspace',
+}
+
+const STARTER =
+  /(?:from\s+|import\(\s*|require\(\s*)['"](?:node:)?(?:child_process|cluster)['"]|['"]node-pty['"]\)|\bos\.(?:exec|spawn|posix_spawn|system|popen)\w*\(|^\s*(?:import|from)\s+subprocess\b/m
+
+function files(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return files(path)
+    return /\.(?:[cm]?[jt]s|tsx|py)$/.test(entry.name) && !entry.name.endsWith('.d.mts')
+      ? [path]
+      : []
+  })
+}
+
+const sources = files(SRC).map((path) => ({
+  rel: relative(SRC, path).split(sep).join('/'),
+  // Whole-line comments never trip the check.
+  text: readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => !/^\s*(\/\/|\*|\/\*|#)/.test(line))
+    .join('\n'),
+}))
+
+test('every file that can start a process is listed with its reason', () => {
+  const found = sources.filter((file) => STARTER.test(file.text)).map((file) => file.rel)
+  expect(found.sort()).toEqual(Object.keys(STARTS).sort())
+})
+
+test('the pattern catches each way of starting a process', () => {
+  for (const line of [
+    "import { spawn } from 'node:child_process'",
+    'import { execFile } from "child_process"',
+    "await import('node:child_process')",
+    "const pty = require('node-pty')",
+    'os.execv(command[0], command)',
+    'import subprocess',
+  ])
+    expect(STARTER.test(line), line).toBe(true)
+})
+
+// Every mention of an engine's program name, and every read of `.executable`, in all of the server, counted per file:
+// one more anywhere (a new spawn in a file already listed, too) fails until it is added here with its reason. `codex` is
+// also the runtime's id, which is why ordinary comparisons are listed.
+const NAME = /['"`/](?:claude|agy|codex)(?:\.exe)?['"`]/g
+const NAMED = {
+  'domain/orchestration/executor-preflight.ts': [1, 'the codex runtime id, in a type'],
+  'domain/orchestration/executor-workflow-preflight.ts': [1, 'the codex runtime id, in a type'],
+  'domain/orchestration/views.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'domain/orchestration/supported-agents.ts': [1, 'the codex runtime id: who may take steps'],
+  'domain/workflows/views-summary.ts': [3, 'the codex runtime id, in types and a comparison'],
+  'runtimes/coding/antigravity.ts': [1, 'the Antigravity driver declares its program'],
+  'runtimes/coding/claude-driver.ts': [1, 'the Claude Code driver declares its program'],
+  'runtimes/coding/codex-driver.ts': [2, 'the Codex driver: its id and its program'],
+  'runtimes/coding/cli.ts': [1, 'the offered runtimes'],
+  'runtimes/coding/native-exec.ts': [5, 'finds the native Codex binary behind its launcher'],
+  'runtimes/coding/service-views.ts': [2, 'the codex runtime id'],
+}
+const EXECUTABLE = /\.executable\b/g
+const EXECUTABLES = {
+  'runtimes/coding/cli.ts': [4, 'the locator: the launch, and its “not installed” messages'],
+  'runtimes/coding/pdeathsig-exec.py': [1, 'Python’s own sys.executable'],
+  'runtimes/coding/service-views.ts': [1, 'the live session, after `offers()` (below)'],
+}
+
+const counts = (pattern) =>
+  Object.fromEntries(
+    sources
+      .map((file) => [file.rel, file.text.match(pattern)?.length ?? 0])
+      .filter(([, count]) => count > 0),
+  )
+const listed = (allowed) =>
+  Object.fromEntries(
+    Object.entries(allowed)
+      .map(([file, [count]]) => [file, count])
+      .filter(([, count]) => count > 0),
+  )
+
+test('engine program names and `.executable` appear only where listed', () => {
+  expect(counts(NAME)).toEqual(listed(NAMED))
+  expect(counts(EXECUTABLE)).toEqual(listed(EXECUTABLES))
+})
+
+// What would start a CLI without the locator.
+const BY_NAME =
+  /\b(?:execFile|execFileSync|exec|execSync|spawn|spawnSync|fork)\(\s*['"`](?:[^'"`\s]*\/)?(?:claude|agy|codex)(?=['"`\s])/
+
+test('no file starts an engine by naming its program', () => {
+  expect(sources.filter((file) => BY_NAME.test(file.text)).map((file) => file.rel)).toEqual([])
+  for (const line of [
+    "spawn('claude', args)",
+    'execFile("/usr/bin/agy", [])',
+    "exec('codex login')",
+  ])
+    expect(BY_NAME.test(line), line).toBe(true)
+})
+
+test('the live session asks the locator whether the engine is offered before it looks for the program', () => {
+  const views = sources.find((file) => file.rel === 'runtimes/coding/service-views.ts').text
+  const gate = views.indexOf('!this.deps.locator.offers(driver)) return null')
+  expect(gate).toBeGreaterThan(-1)
+  expect(gate).toBeLessThan(views.indexOf('resolveOnPath(driver.executable'))
+  expect(views.match(/driver\.executable/g)).toHaveLength(1)
+})

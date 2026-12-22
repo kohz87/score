@@ -122,6 +122,31 @@ export function CodingHeldBackCard({
   const view = run.nodeStates.find((item) => item.nodeId === nodeId)
   const label = labelOf(run, nodeId)
   const left = Math.max(0, WORKFLOW_LIMITS.maxRenewalsPerNode - (view?.renewals ?? 0))
+  // The server says a step can't start at all, and why, on the node itself (RT.E1).
+  const off = view?.waitingFor === 'agent_unavailable' ? view.reason : null
+  // A turned-off engine would refuse another try, so only Stop is offered.
+  if (off)
+    return (
+      <Arrival
+        arrivalId={`engine-off-${nodeId}`}
+        data-protected="block"
+        className="orch-decision"
+        aria-label={`${label} can’t start`}
+      >
+        <h3>{label} can’t start</h3>
+        <p>{off} Nothing ran. You can stop the run.</p>
+        <div className="orch-actions">
+          <button
+            type="button"
+            disabled={actions.stop.isPending}
+            onClick={() => actions.stop.mutate({ orchestrationRevision: run.revision })}
+          >
+            Stop the run
+          </button>
+        </div>
+        <ErrorLine error={actions.stop.error} />
+      </Arrival>
+    )
   return (
     <Arrival
       arrivalId={`held-back-${nodeId}-${view?.renewals ?? 0}`}

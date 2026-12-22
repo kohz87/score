@@ -5,7 +5,7 @@ import { CodingBackend } from './CodingBackend.tsx'
 const cliStates = {
   ready: 'Ready',
   not_installed: 'Not installed',
-  not_supported: 'Not supported yet',
+  not_supported: 'Turned off',
   untested_version: 'Newer than tested',
 } as const
 
@@ -30,10 +30,12 @@ export function CodingFacts({ coding }: { coding: CodingAgent }) {
           <code>{coding.workspace}</code>
         </dd>
       </div>
-      <div>
-        <dt>Quota source</dt>
-        <dd className="team-facts-plain">{coding.quota}</dd>
-      </div>
+      {coding.cli.state !== 'not_supported' && (
+        <div>
+          <dt>Quota source</dt>
+          <dd className="team-facts-plain">{coding.quota}</dd>
+        </div>
+      )}
     </dl>
   )
 }

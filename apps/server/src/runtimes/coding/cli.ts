@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import type { CliState, CodingPermission, CodingRuntimeInfo } from '@score/contract'
+import type { CliState, CodingPermission, CodingRuntime, CodingRuntimeInfo } from '@score/contract'
 import { DRIVERS, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
@@ -19,7 +19,15 @@ export interface CliLocatorOptions {
   probeTimeoutMs?: number
   /** Fake mode without a fake CLI: no CLI is ever started; every one reports this reason. */
   disabled?: string
+  /**
+   * The runtimes this server may start (RT.E1, decision 190). A runtime left out is turned off: it is never run, not even
+   * for its version. Its agents, old runs, stops and recovery still work. Absent: every runtime (tests of the launcher).
+   */
+  offered?: readonly CodingRuntime[]
 }
+
+/** What a real server offers (RT.E1): set once, by `locatorForMode`. No environment variable widens it. */
+export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = ['codex']
 
 export interface DetectedCli {
   state: CliState
@@ -38,8 +46,17 @@ export class CliLocator {
     this.fake = Boolean(options.fakeCli)
   }
 
-  /** The executable and leading arguments for a driver. */
+  /** False for a runtime that is turned off (RT.E1): nothing below gives out or runs its program. */
+  offers(driver: CodingDriver): boolean {
+    return this.options.offered?.includes(driver.runtime) ?? true
+  }
+
+  /**
+   * The executable and leading arguments for a driver. Every launch, probe and live session gets its program here or from
+   * `nativeCommand`, so this refusal is the last one a turned-off runtime can meet.
+   */
   command(driver: CodingDriver): { file: string; args: string[] } {
+    if (!this.offers(driver)) throw new Error(turnedOff(driver))
     if (this.options.disabled) throw new Error(this.options.disabled)
     return this.options.fakeCli
       ? { file: process.execPath, args: [this.options.fakeCli, driver.runtime] }
@@ -52,7 +69,10 @@ export class CliLocator {
    */
   nativeCommand(
     driver: CodingDriver,
-  ): { ok: true; file: string; args: string[] } | { ok: false; message: string } {
+  ):
+    | { ok: true; file: string; args: string[] }
+    | { ok: false; cause: 'engine_off' | 'cli_missing'; message: string } {
+    if (!this.offers(driver)) return { ok: false, cause: 'engine_off', message: turnedOff(driver) }
     const command = this.command(driver)
     if (this.fake) return { ok: true, ...command }
     const resolved = resolveNativeExecutable(
@@ -61,7 +81,9 @@ export class CliLocator {
       command.file,
       (this.options.env ?? process.env).PATH,
     )
-    return resolved.ok ? { ok: true, file: resolved.file, args: command.args } : resolved
+    return resolved.ok
+      ? { ok: true, file: resolved.file, args: command.args }
+      : { ...resolved, cause: 'cli_missing' }
   }
 
   childEnv(): Record<string, string> {
@@ -70,8 +92,7 @@ export class CliLocator {
 
   /**
    * The levels offered for a driver. The driver lists what has been live-verified; the owner's environment can widen it
-   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only,workspace-write`) while a level is being verified, and in fake mode
-   * with a fake CLI nothing real can run, so tests and e2e use the override too.
+   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only,workspace-write`) while a level is being verified.
    */
   verifiedPermissions(driver: CodingDriver): CodingPermission[] {
     const raw = (this.options.env ?? process.env)[
@@ -91,7 +112,7 @@ export class CliLocator {
    * Null when it can't be read; the caller never shows or stores the text.
    */
   help(driver: CodingDriver, args: readonly string[]): Promise<string | null> {
-    if (this.options.disabled) return Promise.resolve(null)
+    if (this.options.disabled || !this.offers(driver)) return Promise.resolve(null)
     const command = this.command(driver)
     const file = this.fake
       ? command.file
@@ -123,6 +144,8 @@ export class CliLocator {
   }
 
   private read(driver: CodingDriver): Promise<DetectedCli> {
+    if (!this.offers(driver))
+      return Promise.resolve({ state: 'not_supported', version: null, message: turnedOff(driver) })
     if (!driver.supported)
       return Promise.resolve({
         state: 'not_supported',
@@ -185,9 +208,11 @@ export class CliLocator {
     })
   }
 
+  /** The runtimes a person can pick for a new agent: a turned-off one isn't listed. */
   async info(): Promise<CodingRuntimeInfo[]> {
+    const offered = Object.values(DRIVERS).filter((driver) => this.offers(driver))
     return Promise.all(
-      Object.values(DRIVERS).map(async (driver) => {
+      offered.map(async (driver) => {
         const detected = await this.detect(driver)
         return {
           runtime: driver.runtime,
@@ -207,17 +232,23 @@ export class CliLocator {
   }
 }
 
+export const turnedOff = (driver: CodingDriver): string =>
+  `${driver.label} is turned off in this version of Score.`
+
 /**
  * The locator for a server mode. Fake mode never executes a real CLI, whatever the environment says: it uses the
  * fake script when `SCORE_CODING_FAKE_CLI` names one, and otherwise coding agents are unavailable. Under test the
  * override is honoured in any mode; a live server ignores it.
  */
 export function locatorForMode(mode: 'live' | 'fake', env: NodeJS.ProcessEnv): CliLocator {
+  const offered = OFFERED_CODING_RUNTIMES
   const fakeCli = env.SCORE_CODING_FAKE_CLI
-  if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test')) return new CliLocator({ fakeCli })
+  if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test'))
+    return new CliLocator({ fakeCli, offered })
   if (mode === 'fake')
     return new CliLocator({
+      offered,
       disabled: 'Coding agents need a real CLI, which fake mode never starts.',
     })
-  return new CliLocator()
+  return new CliLocator({ offered })
 }

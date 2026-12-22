@@ -361,7 +361,7 @@ check Hermes and your coding services yourself for anything the old history star
 
 ### Coding runs as supervised services (PLAN 7.7a)
 
-In live mode, every coding run (Claude Code, Codex, Antigravity) starts as a transient **systemd user service**
+In live mode, every coding run (Codex) starts as a transient **systemd user service**
 (`score-<first 8 characters of the installation id>-c-<launch id>.service`) with a small supervisor inside it. When Score
 stops or crashes, the service stops the CLI and every process running inside it, and Score confirms from the service's
 control group that nothing is left before it calls a run finished. Work a tool hands to another service, a scheduler or a
@@ -435,8 +435,7 @@ e2e specs read it from a log). Without it a terminal gets the link and anything 
 line without it; the launcher shows the link once from a 0600 `pair-link` file and deletes it.
 
 ## Coding agents (PLAN 7.2, optional)
-Team › Add agent › Coding agent runs the CLIs you already have, signed in with their own logins (Score never reads or
-passes credentials): `claude` (Claude Code, tested with exactly 2.1.295) and `codex` (Codex CLI, tested with exactly 0.160.1). Both must be
-on the `PATH` Score starts with. A newer or older version shows "untested version" and runs only after you confirm it for that
-agent. Turns use your Claude / ChatGPT plan quota. Tests and the fake mode never start a
+Team › Add agent › Coding agent runs the CLI you already have, signed in with its own login (Score never reads or
+passes credentials): `codex` (Codex CLI, tested with exactly 0.160.1). It must be on the `PATH` Score starts with. Claude
+Code and Antigravity are turned off in this version and are never started. Turns use your ChatGPT plan quota. Tests and the fake mode never start a
 real CLI: `SCORE_CODING_FAKE_CLI` (honoured only in fake mode and under test) points at a script that prints hand-made fixtures.

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery, approvalsQuery } from '../routes/chat/queries.ts'
 import { useAgentDetail } from '../routes/team/team-queries.ts'
+import { useTurnedOffAgents } from '../routes/team/turned-off.ts'
 import { useTerminalAvailable } from '../shell/TerminalButton.tsx'
 import { useAgentPause } from '../routes/watch/watch-queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
@@ -73,6 +74,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
     )
       void navigate('/b/agents')
   }, [lifeState, navigate, removing])
+  const turnedOffIds = useTurnedOffAgents(detail.data ? [detail.data] : [])
   // A link to a card (`#agent-where`, `#agent-workspace`) scrolls once the sections are on the page.
   const ready = Boolean(detail.data)
   const target = hashTarget(location.hash)
@@ -106,6 +108,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
         : detail.data.model,
   }
   const coding = Boolean(agent.runtime && agent.runtime !== 'hermes')
+  const turnedOff = turnedOffIds.has(agent.id)
   const paused = agent.status === 'paused'
   // The server can commit a pause and still answer with an error. While that error shows, the button repeats the
   // action that failed, whatever the status says now (the classic header's rule).
@@ -154,7 +157,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
         inFlight={inFlight}
         failed={failed}
         pausePending={pause.isPending}
-        terminalOffered={terminalOffered}
+        terminalOffered={terminalOffered && !turnedOff}
         canRemove={canRemove}
         onEdit={() => setEditing((open) => !open)}
         onPause={togglePause}
@@ -196,6 +199,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
       <div className="bold-agent-body">
         <AgentSectionMenu
           coding={coding}
+          turnedOff={turnedOff}
           name={agentDisplayName(agent)}
           canRemove={canRemove}
           removing={removing}

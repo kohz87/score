@@ -3,7 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { getCodingAgent } from '../../runtimes/coding/store.ts'
 import { foldCodingLaunches } from './coding-records.ts'
 import type { ExecutionJournal } from './journal.ts'
-import { setStepStatus } from './ops.ts'
+import { engineOffDisposition, engineOffSentence } from './engine-off.ts'
+import { bumpAdmission, refuseAttempt, setStepStatus } from './ops.ts'
 import { addCause, type AttemptRow, type OrchRow } from './store.ts'
 
 // Coding workers in the executor (7.7b): generation identities, the typed release causes and what each does to the
@@ -14,7 +15,13 @@ import { addCause, type AttemptRow, type OrchRow } from './store.ts'
 export const MAX_GENERATIONS = 20
 
 export type CauseClass =
-  'hold' | 'terminal' | 'agent_changed' | 'permission_forbidden' | 'limit' | 'refusal'
+  | 'hold'
+  | 'terminal'
+  | 'agent_changed'
+  | 'permission_forbidden'
+  | 'engine_off'
+  | 'limit'
+  | 'refusal'
 
 const HOLD = new Set([
   'paused',
@@ -37,6 +44,7 @@ export function causeClass(cause: string): CauseClass {
   if (TERMINAL.has(cause)) return 'terminal'
   if (cause === 'agent_changed') return 'agent_changed'
   if (cause === 'permission_forbidden') return 'permission_forbidden'
+  if (cause === 'engine_off') return 'engine_off'
   if (cause === 'limit') return 'limit'
   return 'refusal'
 }
@@ -191,8 +199,10 @@ export function dropUnlaunchedInput(
 
 export function applyClosure(
   sqlite: DatabaseSync,
-  o: Pick<OrchRow, 'id'>,
-  attempt: Pick<AttemptRow, 'id' | 'step_id' | 'dispatch_generation'> & { state: string },
+  o: Pick<OrchRow, 'id' | 'planner'>,
+  attempt: Pick<AttemptRow, 'id' | 'turn_id' | 'step_id' | 'dispatch_generation' | 'runtime'> & {
+    state: string
+  },
   generation: number,
   cause: string,
   now: string,
@@ -228,8 +238,21 @@ export function applyClosure(
     }
     return
   }
+  if (klass === 'engine_off' && o.planner === 'lead' && attempt.step_id) {
+    // Trying again can't help, so the lead gets the step back, failed, with the reason.
+    refuseAttempt(sqlite, attempt, 'engine_off', now)
+    const disposition = engineOffDisposition(attempt.runtime)
+    setStepStatus(sqlite, o.id, attempt.step_id, 'failed', disposition, now)
+    const reason = engineOffSentence(attempt.runtime)
+    addCause(sqlite, o.id, 'step_failed', attempt.step_id, now, reason)
+    bumpAdmission(sqlite)
+    return
+  }
   const suspended =
-    klass === 'agent_changed' || klass === 'permission_forbidden' || klass === 'limit'
+    klass === 'agent_changed' ||
+    klass === 'permission_forbidden' ||
+    klass === 'engine_off' ||
+    klass === 'limit'
   sqlite
     .prepare(
       "UPDATE orc_attempts SET state = 'created', run_id = NULL, suspended = ?, updated_at = ? WHERE id = ?",
@@ -241,7 +264,9 @@ export function applyClosure(
         ? 'coding_limit'
         : klass === 'permission_forbidden'
           ? 'permission_forbidden'
-          : 'agent_changed'
+          : klass === 'engine_off'
+            ? engineOffDisposition(attempt.runtime)
+            : 'agent_changed'
     setStepStatus(sqlite, o.id, attempt.step_id, 'blocked', disposition, now)
     addCause(sqlite, o.id, 'step_blocked', attempt.step_id, now, disposition)
   }

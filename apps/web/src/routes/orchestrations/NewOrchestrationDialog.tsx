@@ -9,6 +9,7 @@ import {
 } from '@score/contract'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { useTurnedOffAgents } from '../team/turned-off.ts'
 import { CodingWorkers, PreflightList } from './new-orchestration-checks.tsx'
 import { describeCreateError } from './new-orchestration-errors.ts'
 import { useCreateOrchestration, usePreflight } from './orchestration-queries.ts'
@@ -68,6 +69,7 @@ export function NewOrchestrationDialog({
   // The policy ids the person accepted the reach of. A changed id is not covered: it has to be accepted again.
   const [reachAccepted, setReachAccepted] = useState<string[]>([])
   const create = useCreateOrchestration()
+  const turnedOff = useTurnedOffAgents(agents)
   const allowedFor = allowed.filter((id) => id !== lead)
   const preflight = usePreflight(lead, allowedFor)
   useEffect(() => {
@@ -189,7 +191,7 @@ export function NewOrchestrationDialog({
                 <label key={agent.id} className="orch-check">
                   <input
                     type="checkbox"
-                    disabled={agent.runtime === 'antigravity'}
+                    disabled={agent.runtime === 'antigravity' || turnedOff.has(agent.id)}
                     checked={allowed.includes(agent.id)}
                     onChange={(event) =>
                       setAllowed((list) =>
@@ -200,12 +202,13 @@ export function NewOrchestrationDialog({
                     }
                   />
                   <AgentChip agentId={agent.id} agents={agents} />
+                  {turnedOff.has(agent.id) && <small className="orch-muted">turned off</small>}
                 </label>
               ))}
           </div>
           <small className="orch-muted">
-            The lead itself isn’t on the list. Only Hermes agents can lead. Claude Code and Codex
-            agents can take steps.
+            The lead itself isn’t on the list. Only Hermes agents can lead. Hermes and Codex agents
+            can take steps.
           </small>
         </fieldset>
         {!compact && (

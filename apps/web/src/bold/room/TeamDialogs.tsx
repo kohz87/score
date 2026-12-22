@@ -4,6 +4,7 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { apiFetch, ApiError } from '../../data/api.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { agentsQuery } from '../../routes/chat/queries.ts'
+import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 
 const NO_AGENTS: AgentSummary[] = []
@@ -28,10 +29,13 @@ function failureText(failure: unknown, fallback: string): string {
         : fallback
 }
 
-/** Agents that can join a team: ready ones only (the server refuses the rest). */
+/** Agents that can join a team: ready ones only (the server refuses the rest), and none whose engine is turned off. */
 function useReadyAgents(): AgentSummary[] {
   const all = useStreamQuery(agentsQuery).data ?? NO_AGENTS
-  return all.filter((agent) => !agent.lifecycle || agent.lifecycle.state === 'ready')
+  const turnedOff = useTurnedOffAgents(all)
+  return all.filter(
+    (agent) => (!agent.lifecycle || agent.lifecycle.state === 'ready') && !turnedOff.has(agent.id),
+  )
 }
 
 function MemberChecklist({

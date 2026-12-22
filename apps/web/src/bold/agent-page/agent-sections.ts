@@ -13,9 +13,14 @@ export type AgentSectionId = (typeof AGENT_SECTIONS)[number]['id']
 /** A coding agent has no memory or skills of its own to manage: its page leaves that section out. */
 const CODING_SECTIONS = AGENT_SECTIONS.filter((section) => section.id !== 'agent-memory-skills')
 
+/** A turned-off engine (RT.E1) takes no turn: there is no model or safety setting to jump to. */
+const TURNED_OFF_SECTIONS = CODING_SECTIONS.filter(
+  (section) => section.id !== 'agent-model' && section.id !== 'agent-safety',
+)
+
 /** The same array each call, so the menu's observer is not rebuilt on every render. */
-export function sectionsFor(coding: boolean) {
-  return coding ? CODING_SECTIONS : AGENT_SECTIONS
+export function sectionsFor(coding: boolean, turnedOff = false) {
+  return turnedOff ? TURNED_OFF_SECTIONS : coding ? CODING_SECTIONS : AGENT_SECTIONS
 }
 
 /**

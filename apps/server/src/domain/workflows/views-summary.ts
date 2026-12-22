@@ -6,6 +6,7 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { lifecycleOf } from '../agent-lifecycle.ts'
+import { engineOffReason } from '../orchestration/engine-off.ts'
 import { readWorkerPolicy, workerPoliciesOf } from '../orchestration/coding-policy.ts'
 import type { CodingWorkerFacts } from '../orchestration/supported-agents.ts'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
@@ -158,9 +159,11 @@ function needsYouOf(
     // A coding step whose start was held back 20 times: Try again renews it (until the last renewal is used).
     const renewals = new Map(nodes.map((n) => [n.node_id, n.renewals]))
     for (const step of held) {
-      if (step.disposition !== 'held_back') continue
+      const engineOff = engineOffReason(step.disposition) !== null
+      if (step.disposition !== 'held_back' && !engineOff) continue
       const nodeId = stepNode.get(step.id) ?? ''
-      if ((renewals.get(nodeId) ?? 0) < WORKFLOW_LIMITS.maxRenewalsPerNode)
+      // A turned-off engine is shown the same way whatever the renewals: the person has to see why the run waits.
+      if (engineOff || (renewals.get(nodeId) ?? 0) < WORKFLOW_LIMITS.maxRenewalsPerNode)
         result.push({ kind: 'coding_held_back', nodeId })
     }
     if (held.some((step) => step.disposition === 'coding_limit'))

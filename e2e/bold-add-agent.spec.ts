@@ -293,7 +293,7 @@ for (const viewport of sizes) {
     })
     try {
       await dialog.getByRole('radio', { name: /A coding tool/ }).click()
-      await expect(dialog.getByText(/Installed · version 2\.1\.295/)).toBeVisible()
+      await expect(dialog.getByText(/Installed · version 0\.160\.1/)).toBeVisible()
       await expect(dialog.getByText(/tested by Score/)).toBeVisible()
       await expect(dialog.getByLabel('Works on')).toHaveCount(0)
       await expect(dialog.getByText('Runs on this machine as you.')).toBeVisible()

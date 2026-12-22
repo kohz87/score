@@ -146,25 +146,29 @@ async function codingAgentPage(page: Page) {
   await pair(page)
   const created = await page.request.post('/api/coding-agents', {
     headers: { 'x-score-client': 'web' },
-    data: { id, name: id, runtime: 'claude-code', style: { color: '#19C39A', shape: 'hexagon' } },
+    data: {
+      id,
+      name: id,
+      runtime: 'codex',
+      style: { color: '#19C39A', shape: 'hexagon' },
+      acknowledgeReads: true,
+    },
   })
   expect(created.ok()).toBe(true)
   expect(((await created.json()) as { quotaFloorPercent: number }).quotaFloorPercent).toBe(10)
-  // One turn, so the fake CLI's rate-limit record gives the page a reading to draw (94% and 78% left).
+  // One turn, so the fake CLI's session log gives the page a reading to draw (88% and 59% left).
   const room = await openRoom(page, 'qg')
   await say(room, `@${id} please add a greeting`)
-  await expect(from(room, id).filter({ hasText: 'Created hello.txt and changed it.' })).toBeVisible(
-    {
-      timeout: 30_000,
-    },
-  )
+  await expect(
+    from(room, id).filter({ hasText: 'Updated notes.txt and added new.txt.' }),
+  ).toBeVisible({ timeout: 30_000 })
 
   await page.goto(`/b/agents/${encodeURIComponent(id)}`)
   const card = page.locator('.bold-coding')
-  const meters = card.getByRole('group', { name: 'Claude Code limits' })
+  const meters = card.getByRole('group', { name: 'Codex limits' })
   await expect(meters.getByRole('meter', { name: '5 hours left' })).toHaveAttribute(
     'aria-valuenow',
-    '94',
+    '88',
   )
   await expect(meters.locator('.quota-floor')).toHaveCount(2)
   await expect(meters.locator('.quota-floor').first()).toHaveAttribute('style', /left: 10%/)

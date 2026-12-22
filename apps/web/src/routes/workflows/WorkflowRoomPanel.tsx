@@ -1,4 +1,5 @@
 import type { AgentSummary, WorkflowRunSummary } from '@score/contract'
+import { runtimeLabel } from '../../components/runtime-label.ts'
 import { useState } from 'react'
 import { Link } from '../../shell/framed-paths.tsx'
 import { statusLabel } from '../orchestrations/orch-model.ts'
@@ -6,7 +7,7 @@ import { AgentChip } from '../orchestrations/RunDecisions.tsx'
 import { BudgetBlock, RunControls, StateMark } from '../orchestrations/RunPanel.tsx'
 import { WorkflowNeeds } from './WorkflowDecisions.tsx'
 import { useWorkflowRun, useWorkflowRunActions } from './workflow-queries.ts'
-import { nodeVisual, outcomeLines, showsWaiting, waitingText } from './workflow-run-model.ts'
+import { nodeVisual, outcomeLines, showsWaiting, waitingLabel } from './workflow-run-model.ts'
 import '../orchestrations/orchestrations.css'
 import './workflows.css'
 
@@ -89,7 +90,16 @@ export function WorkflowRoomPanel({
                         )}
                         <StateMark visual={nodeVisual(node.state)} />
                         {showsWaiting(node) && (
-                          <span className="orch-muted">{waitingText[node.waitingFor]}</span>
+                          <span className="orch-muted">
+                            {waitingLabel(
+                              node.waitingFor,
+                              runtimeLabel(
+                                agents.find(
+                                  (agent) => def?.kind === 'agent' && agent.id === def.agentId,
+                                )?.runtime,
+                              ),
+                            )}
+                          </span>
                         )}
                       </header>
                       {node.verdict && (

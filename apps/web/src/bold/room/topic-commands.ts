@@ -11,6 +11,7 @@ import {
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import type { SlashCommand } from '../../routes/chat/composer-model.ts'
+import { useTurnedOffReasons } from '../../routes/team/turned-off.ts'
 import { agentDisplayName, canTalkTo } from '../bold-agents.ts'
 import { changeCachedJob } from './room-queries.ts'
 import { activeJobs } from './room-model.ts'
@@ -108,6 +109,8 @@ export type TopicCommandContext = {
   room: Room
   agents: AgentSummary[]
   jobs: Job[]
+  /** RT.E1: the server's sentence for each agent whose engine is turned off. */
+  turnedOff?: ReadonlyMap<string, string>
   /** The job the composer sends to: picked, else the active one, else the chat's own thread. */
   current: Job | undefined
   workspaces: { id: string; name: string }[]
@@ -179,6 +182,8 @@ export async function runTopicCommand(
       if (!word) throw new Error(`Say who: /${name} @agent`)
       const agent = findAgent(agents, word, name !== 'remove')
       const who = agentDisplayName(agent)
+      const off = name === 'remove' ? undefined : ctx.turnedOff?.get(agent.id)
+      if (off) throw new Error(off)
       let body: object
       let line: string
       if (name === 'lead') {
@@ -301,6 +306,8 @@ export async function runTopicCommand(
         say(`${agentDisplayName(agent)} isn’t in this chat.`)
         return
       }
+      const off = ctx.turnedOff?.get(agent.id)
+      if (off) throw new Error(off)
       await (name === 'model' ? runModelCommand : runEffortCommand)({
         roomId: room.id,
         roomKind: room.kind === 'direct' ? 'direct' : 'group',
@@ -381,11 +388,12 @@ export const isOlderRoom = (room: Room) =>
 
 /** The hook the room uses: the palette items and a runner bound to the open chat. */
 export function useTopicCommands(
-  ctx: Omit<TopicCommandContext, 'workspaces' | 'queryClient' | 'startRun'>,
+  ctx: Omit<TopicCommandContext, 'workspaces' | 'queryClient' | 'startRun' | 'turnedOff'>,
 ) {
   const workspaces = useSharedWorkspaces().data ?? []
   const queryClient = useQueryClient()
   const startJob = useStartJob()
+  const turnedOff = useTurnedOffReasons(ctx.agents)
   // The efforts of every member are read ahead, so the `/effort` palette has its levels when the person types.
   useQueries({ queries: ctx.room.members.map((id) => agentEffortsQuery(id)) })
   // An older room offers `/effort` only (both forms, typed and in the palette); its other words are sent as before.
@@ -393,10 +401,11 @@ export function useTopicCommands(
   return {
     items: effortOnly ? [] : TOPIC_COMMANDS,
     typedOnly: effortOnly ? ['effort', 'model'] : TYPED_ONLY_COMMANDS,
-    menuFor: (addressee: string | null) => effortMenuFor(queryClient, ctx, addressee),
+    menuFor: (addressee: string | null) =>
+      turnedOff.has(addressee ?? '') ? [] : effortMenuFor(queryClient, ctx, addressee),
     // The `/model` choices (decision 182); a hook the composer calls, since they come from reads.
     useModelMenu: (agentId: string | null, query: string | null) =>
-      useModelPalette(ctx.agents, agentId, query),
+      useModelPalette(ctx.agents, turnedOff.has(agentId ?? '') ? null : agentId, query),
     effortOnly,
     run: (name: string, args: string, target?: string) =>
       effortOnly && name !== 'effort' && name !== 'model'
@@ -404,7 +413,7 @@ export function useTopicCommands(
         : runTopicCommand(
             name,
             args,
-            { ...ctx, workspaces, queryClient, startRun: startJob?.openStartJob },
+            { ...ctx, turnedOff, workspaces, queryClient, startRun: startJob?.openStartJob },
             target,
           ),
   }
