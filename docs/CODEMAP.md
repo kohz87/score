@@ -919,7 +919,9 @@ likely to be the entry point for a change.
 - `apps/server/src/hub/` — ordered event ingest, projections, SSE fan-out, snapshots and retention.
 - `apps/server/src/knowledge/` — vault files, notes, document index/uploads/scanning/zip, links, extraction, export and staging.
 - `apps/server/src/locks/` — OS-level lock helpers.
-- `apps/server/src/mcp/` — MCP access control, routes and tools.
+- `apps/server/src/mcp/` — MCP access control, routes, and the server that checks switches and limits.
+- `apps/server/src/mcp/handlers/` — Score's own tools (rooms, tasks, orchestration, knowledge), one list in `index.ts`.
+- `apps/server/test/mcp/mcp-listing.test.ts` — the tool listing and refusals, against `apps/server/test/fixtures/mcp/tools-list.json`.
 - `apps/server/src/media/` — upload storage, multipart parsing and type sniffing.
 - `apps/server/src/net/` — outgoing requests: `guarded-fetch.ts` (`guardedFetch`: one origin, no redirect, size, silence and total time limits) and `address-problem.ts` (`addressProblem`: why a typed address can't be used).
 - `apps/server/src/runtimes/` — agent runtime implementations.

@@ -218,3 +218,4 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R3-6b | The listed cloud metadata addresses are never reachable, by any rule or wrapped form | `apps/server/src/net/address.ts` | PROVEN (exhaustive) | `apps/server/test/net/address.test.ts`, `apps/server/test/net/pinned-client.test.ts` |
 | R3-6c | The pinned client follows no redirect by itself | `apps/server/src/net/pinned-client.ts` | PROPERTY-TESTED | `apps/server/test/net/pinned-client.test.ts` |
 | R3-6d | Only the pinned client uses its real connections | `apps/server/src/net/pinned-deps.ts` | PROVEN (static check) | `apps/server/test/net/pinned-deps.test.ts` |
+| R3-10d | With MCP access off no tool reaches its handler; with writing off exactly rooms.post, tasks.comment and knowledge.write are refused. All 17 tools are tried | `apps/server/src/mcp/tools.ts` | PROVEN (exhaustive) | `apps/server/test/mcp/mcp-listing.test.ts` |
