@@ -11,7 +11,8 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { CreateRoutineSchema, PatchRoutineSchema, type HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
+import { CreateRoutineSchema, PatchRoutineSchema } from '../hermes/index.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { agentPausedAt, assertAgentAdmits } from '../domain/agent-lifecycle.ts'
 import { teamPausedAt } from '../domain/team-pause.ts'
@@ -24,7 +25,7 @@ const KeySchema = z.string().regex(/^[\x21-\x7e]{1,256}$/)
 
 export function registerRoutineRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   db?: ScoreDb,
   clock = Date.now,
 ): void {
@@ -68,8 +69,8 @@ export function registerRoutineRoutes(
   })
   // Decision 183: every agent's repeating jobs, for Tasks › Repeating; an agent whose jobs can't be read is named.
   app.get('/api/routines', async () => {
-    const agents = (await port.listAgents()).filter(
-      (agent) => !agent.runtime || agent.runtime === 'hermes',
+    const agents = (await port.engines.listAgents()).filter(
+      (agent) => port.engines.engineOf(agent.id) === 'hermes',
     )
     const items: RepeatingJob[] = []
     const unreadable: string[] = []

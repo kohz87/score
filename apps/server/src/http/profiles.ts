@@ -18,7 +18,7 @@ import {
 } from '@score/contract'
 import type { Config } from '../config.ts'
 import type { ScoreDb } from '../db/index.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { humanGuard } from '../auth/human.ts'
 import { HttpError } from '../errors.ts'
@@ -35,7 +35,7 @@ export function registerProfileRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: HermesPort
+    port: EnginePort
     config: Config
     clock?: () => number
   },
@@ -67,7 +67,7 @@ export function registerProfileRoutes(
     await operations.close()
   })
   app.post('/api/agents/preview', mutation, async (request) => {
-    await reconcileAgents(ingest, await port.listAgentDetails())
+    await reconcileAgents(ingest, await port.engines.listAgentDetails())
     // Reconcile task projections before counting unfinished assignments in the delete preview.
     const input = AgentPreviewRequestSchema.parse(request.body)
     if (input.kind === 'delete') await port.listTasks()
@@ -194,14 +194,14 @@ export function registerProfileRoutes(
   app.patch('/api/agents/:agentId', mutation, async (request) => {
     const { agentId } = Params.parse(request.params)
     const body = AgentPatchRequestSchema.parse(request.body)
-    await reconcileAgents(ingest, await port.listAgentDetails())
+    await reconcileAgents(ingest, await port.engines.listAgentDetails())
     if (!readAgent(db.sqlite, agentId))
       throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     assertAgentAdmits(db.sqlite, agentId)
     // The form sends both fields; a description that did not change costs no Hermes process.
     if (body.role && body.role !== readAgent(db.sqlite, agentId)?.role) {
       await port.describeProfile(agentId, body.role)
-      await reconcileAgents(ingest, await port.listAgentDetails())
+      await reconcileAgents(ingest, await port.engines.listAgentDetails())
     }
     let response: z.infer<typeof AgentDetailSchema> | undefined
     await ingest.submit({

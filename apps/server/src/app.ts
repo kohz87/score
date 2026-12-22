@@ -45,8 +45,8 @@ export function buildApp({
   db,
   ingest,
   getEpoch,
-  port = createHermesPort(config),
-  getSystemStatus = () => defaultSystemStatus(config, port, db, clock),
+  port: hermes = createHermesPort(config),
+  getSystemStatus: systemStatus,
   updateFetcher,
   streamOptions,
   bridge,
@@ -61,14 +61,15 @@ export function buildApp({
   terminal,
 }: BuildAppOptions): FastifyInstance {
   const logging = logger ?? process.env.NODE_ENV !== 'test'
-  port = routePort({
+  const port = routePort({
     live: config.mode === 'live',
-    port,
+    port: hermes,
     coding,
     db,
     ingest,
     warn: (error) => app.log.warn({ err: error }, 'Background agent refresh failed'),
   })
+  const getSystemStatus = systemStatus ?? (() => defaultSystemStatus(config, port, db, clock))
   const app = Fastify({
     ...(https ? { https } : {}),
     trustProxy: false,

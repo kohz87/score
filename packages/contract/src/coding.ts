@@ -4,8 +4,17 @@ import { ProfileNameSchema } from './profiles.ts'
 
 // §8 Coding agents (PLAN 7.2, 7.6): Claude Code, Codex CLI and Antigravity (agy) as team members.
 
-export const CodingRuntimeSchema = z.enum(['claude-code', 'codex', 'antigravity'])
+/** Known coding runtimes: every value `coding_agents.runtime` ever allowed (RT.R1b), for reading stored rows. */
+export const CodingRuntimeSchema = z.enum(['claude-code', 'codex', 'antigravity', 'opencode'])
 export type CodingRuntime = z.infer<typeof CodingRuntimeSchema>
+/** What this version starts. */
+export const OfferedCodingRuntimeSchema = z.enum(['codex'])
+/**
+ * What a request may name: a runtime Score has a driver for. One that isn't offered is refused with its own sentence
+ * (`422 cli_not_installed`) rather than as a malformed request; `opencode` never had a driver.
+ */
+export const RequestedCodingRuntimeSchema = CodingRuntimeSchema.exclude(['opencode'])
+export type RequestedCodingRuntime = z.infer<typeof RequestedCodingRuntimeSchema>
 
 /** `read-only` reads; `workspace-write` (default) edits inside the workspace; `full` needs the security password. */
 export const CodingPermissionSchema = z.enum(['read-only', 'workspace-write', 'full'])
@@ -162,8 +171,8 @@ export const CodingAgentCreateSchema = z
     name: NameSchema,
     role: z.string().max(2000).default(''),
     instructions: InstructionsSchema.default(''),
-    runtime: CodingRuntimeSchema,
-    /** Absolute folder (`~/` allowed). Default `~/score-workspaces/<id>`, created on demand. */
+    runtime: RequestedCodingRuntimeSchema,
+    /** Absolute folder (`~/` allowed). Default `<workspace base>/<id>` (`WorkspaceBaseSchema`), created on demand. */
     workspace: z.string().min(1).max(4096).optional(),
     permission: CodingPermissionSchema.default('workspace-write'),
     model: ModelSchema.optional(),

@@ -1,6 +1,7 @@
+import { isCodingRuntime, isHermesRuntime } from '../../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { WORKFLOW_LIMITS } from '@score/contract'
-import { engineLabel } from './engine-off.ts'
+import { engineLabel } from '../../engines/labels.ts'
 import { bumpAdmission } from './ops-admission.ts'
 import { setStepStatus } from './ops-steps.ts'
 import { addCause, type AttemptRow } from './store.ts'
@@ -37,15 +38,16 @@ export function recordRefusal(
       .run(attempt.turn_id, attempt.id)
     if (attempt.step_id) {
       const reason = `${engineLabel(attempt.runtime)} refused this step 20 times`
-      const disposition =
-        attempt.runtime === 'hermes' ? 'hermes_refused' : `engine_refused: ${reason}`
+      const disposition = isHermesRuntime(attempt.runtime)
+        ? 'hermes_refused'
+        : `engine_refused: ${reason}`
       setStepStatus(sqlite, o.id, attempt.step_id, 'failed', disposition, now)
       addCause(sqlite, o.id, 'step_failed', attempt.step_id, now, reason)
     }
     bumpAdmission(sqlite)
     return 'failed'
   }
-  if (lifetime && o.planner === 'workflow' && attempt.runtime !== 'hermes' && attempt.step_id) {
+  if (lifetime && o.planner === 'workflow' && isCodingRuntime(attempt.runtime) && attempt.step_id) {
     // A coding node refused 20 times waits for the person exactly like one held back 20 times (7.7c §4, F1 #4): the one
     // attempt is suspended, the node keeps its step, and Try again renews it under the same bound (past it the node fails
     // and gives up its slot and reservation). It is never left `needs_person` outside that hold.

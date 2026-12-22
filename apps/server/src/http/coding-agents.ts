@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
 import {
   CodingAgentCreateSchema,
   CODING_EFFORTS,
@@ -11,7 +9,7 @@ import {
   CodingAgentsResponseSchema,
   CodingBackendSchema,
   CodingModelsResponseSchema,
-  CodingRuntimeSchema,
+  RequestedCodingRuntimeSchema,
   CodingRuntimesResponseSchema,
   CodingQuotaResponseSchema,
   type CodingPermission,
@@ -22,10 +20,11 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { syncTeamRoomMembers } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { driverFor } from '../runtimes/coding/drivers.ts'
 import { instructionsEtag } from '../runtimes/coding/instructions.ts'
@@ -36,6 +35,7 @@ import {
   removeCodingAgent,
   updateCodingAgent,
 } from '../runtimes/coding/store.ts'
+import { makeAgentWorkspace } from '../workspace/base.ts'
 import { expandHome, checkRoot } from '../workspace/policy.ts'
 import { sessionKey } from './session.ts'
 
@@ -49,18 +49,17 @@ export function registerCodingAgentRoutes(
   app: FastifyInstance,
   deps: {
     coding: CodingRuntime
-    port: HermesPort
+    port: EnginePort
     db: ScoreDb
     ingest: Ingest
     security: SecurityPassword | undefined
-    /** Where default workspaces are made (`~/score-workspaces`). */
-    workspaceBase?: string
+    /** Where default workspaces are made, read for each new agent (workspace/base.ts). */
+    workspaceBase: () => string
     clock?: () => number
   },
 ): void {
   const { coding, port, db, ingest, security } = deps
   const clock = deps.clock ?? Date.now
-  const base = deps.workspaceBase ?? join(homedir(), 'score-workspaces')
   const guard = { preHandler: [humanGuard(app.pairing)] }
 
   async function requirePassword(
@@ -77,9 +76,8 @@ export function registerCodingAgentRoutes(
   }
 
   async function workspaceFor(id: string, requested: string | undefined): Promise<string> {
-    const wanted = requested ? expandHome(requested.trim(), homedir()) : join(base, id)
-    if (!requested) mkdirSync(wanted, { recursive: true })
-    const checked = await checkRoot(wanted, coding.policy)
+    if (!requested) return makeAgentWorkspace(deps.workspaceBase(), id, coding.policy)
+    const checked = await checkRoot(expandHome(requested.trim(), homedir()), coding.policy)
     if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
     return checked.real
   }
@@ -110,13 +108,13 @@ export function registerCodingAgentRoutes(
   )
 
   app.get('/api/coding-agents/runtimes/:runtime/models', async (request) => {
-    const { runtime } = z.object({ runtime: CodingRuntimeSchema }).parse(request.params)
+    const { runtime } = z.object({ runtime: RequestedCodingRuntimeSchema }).parse(request.params)
     const { fresh } = z.object({ fresh: z.enum(['1']).optional() }).parse(request.query)
     return CodingModelsResponseSchema.parse(await coding.models(runtime, fresh === '1'))
   })
 
   app.get('/api/coding-agents/runtimes/:runtime/quota', async (request) => {
-    const { runtime } = z.object({ runtime: CodingRuntimeSchema }).parse(request.params)
+    const { runtime } = z.object({ runtime: RequestedCodingRuntimeSchema }).parse(request.params)
     return CodingQuotaResponseSchema.parse({ quota: await coding.quotaOfRuntime(runtime) })
   })
   app.get('/api/coding-agents/:id/quota', async (request) => {
@@ -131,7 +129,8 @@ export function registerCodingAgentRoutes(
     const driver = driverFor(body.runtime)
     const taken =
       getCodingAgent(db.sqlite, body.id, true) !== null ||
-      (await port.listAgents()).some((agent) => agent.id === body.id)
+      lifecycleOf(db.sqlite, body.id) !== null ||
+      (await port.engines.listAgents()).some((agent) => agent.id === body.id)
     if (taken || body.id === 'default')
       throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
     const cli = await coding.locator.detect(driver)
@@ -147,7 +146,11 @@ export function registerCodingAgentRoutes(
     if (body.permission === 'full') await requirePassword(request, body.password)
     const workspace = await workspaceFor(body.id, body.workspace)
     const createdAt = new Date(clock()).toISOString()
-    db.tx((sqlite) =>
+    db.tx((sqlite) => {
+      // A Hermes agent may have taken the id while this request waited. A removed one's row counts too: it would mark this
+      // agent Removed, and its turns would wait forever.
+      if (lifecycleOf(sqlite, body.id))
+        throw new HttpError(409, 'conflict', 'An agent with this ID already exists.')
       insertCodingAgent(sqlite, {
         id: body.id,
         name: body.name,
@@ -162,8 +165,8 @@ export function registerCodingAgentRoutes(
           ? { quotaFloorPercent: body.quotaFloorPercent }
           : {}),
         createdAt,
-      }),
-    )
+      })
+    })
     await publish(body.id)
     const created = getCodingAgent(db.sqlite, body.id)!
     return reply.code(201).send(CodingAgentSchema.parse(await coding.view(created)))

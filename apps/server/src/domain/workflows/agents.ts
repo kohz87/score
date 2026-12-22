@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { AgentSummary, ValidationIssue, ValidationResult } from '@score/contract'
 import { WORKER_RUNTIMES, type CodingWorkerFacts } from '../orchestration/supported-agents.ts'
 
@@ -22,9 +23,7 @@ export function codingNodesOf(
   return definition.nodes.flatMap((node) => {
     if (node.kind !== 'agent' || node.agentId === undefined) return []
     const runtime = byId.get(node.agentId)?.runtime
-    return runtime === undefined || runtime === 'hermes'
-      ? []
-      : [{ nodeId: node.id, agentId: node.agentId, runtime }]
+    return isCodingRuntime(runtime) ? [{ nodeId: node.id, agentId: node.agentId, runtime }] : []
   })
 }
 

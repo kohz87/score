@@ -39,3 +39,13 @@ export type RoomWorkspaceRequest = z.infer<typeof RoomWorkspaceRequestSchema>
 
 export const UseAsFolderRequestSchema = z.object({ agentId: AgentIdSchema })
 export type UseAsFolderRequest = z.infer<typeof UseAsFolderRequestSchema>
+
+/** `GET /api/settings/workspaces` (RT.R1b): the folder new agents' own workspaces are made in, and what set it. */
+export const WorkspaceBaseSchema = z.object({
+  base: z.string(),
+  source: z.enum(['environment', 'setting', 'default']),
+})
+export type WorkspaceBase = z.infer<typeof WorkspaceBaseSchema>
+export const WorkspaceBaseRequestSchema = z.strictObject({
+  base: z.string().trim().min(1).max(4096),
+})

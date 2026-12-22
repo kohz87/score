@@ -1,3 +1,4 @@
+import { isCodingId } from '../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   ORCH_ACKNOWLEDGEMENT_TEXT,
@@ -99,9 +100,7 @@ export function assertCanRepeat(sqlite: DatabaseSync, workflowId: string): void 
       'This recipe asks for inputs when it starts, so it can’t repeat yet.',
     )
   const coding = version.definition.nodes.some(
-    (node) =>
-      node.kind === 'agent' &&
-      sqlite.prepare('SELECT 1 FROM coding_agents WHERE id = ?').get(node.agentId) !== undefined,
+    (node) => node.kind === 'agent' && isCodingId(sqlite, node.agentId),
   )
   if (coding)
     throw new HttpError(

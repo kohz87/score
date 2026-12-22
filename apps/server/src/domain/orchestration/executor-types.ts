@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
+import type { EnginePort } from '../../engines/registry.ts'
 import type { HermesPort } from '../../hermes/index.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { McpAccessStore } from '../../mcp/access.ts'
@@ -13,7 +14,7 @@ export const ORCHESTRATION_QUOTA_BYTES = 200 * 1024 * 1024
 export interface OrchestratorOptions {
   db: ScoreDb
   ingest: Ingest
-  port: Pick<HermesPort, 'mode' | 'startRun' | 'stopRun' | 'listAgents' | 'mcpTools'>
+  port: Pick<HermesPort, 'mode' | 'startRun' | 'stopRun' | 'listAgents' | 'mcpTools'> | EnginePort
   access: McpAccessStore
   fence: GlobalFenceStore
   clock?: () => number

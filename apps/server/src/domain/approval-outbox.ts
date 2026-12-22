@@ -4,7 +4,9 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import { type HermesPort } from '../hermes/index.ts'
+import { enginePort, type EnginePort } from '../engines/registry.ts'
+import type { HermesPort } from '../hermes/index.ts'
+import { ApprovalNotifier } from './approval-notifier.ts'
 import { ApprovalDeliveryError } from './engine/approval-delivery-error.ts'
 import type { Ingest, DomainEventDraft } from '../hub/ingest.ts'
 import {
@@ -69,56 +71,13 @@ function firstBridgeNotPending(
   return approvalDraft(sqlite, delivery.approval_id, { now: Date.parse(at) })
 }
 
-export class ApprovalNotifier {
-  private readonly listeners = new Map<string, Set<() => void>>()
-  private readonly revisions = new Map<string, number>()
-  private closed = false
-  revision(producerId: string): number {
-    return this.revisions.get(producerId) ?? 0
-  }
-  wake(producerId: string): void {
-    this.revisions.set(producerId, this.revision(producerId) + 1)
-    for (const listener of this.listeners.get(producerId) ?? []) listener()
-  }
-  wait(
-    producerId: string,
-    revision: number,
-    milliseconds: number,
-    signal: AbortSignal,
-  ): Promise<void> {
-    if (this.closed || signal.aborted || this.revision(producerId) !== revision)
-      return Promise.resolve()
-    return new Promise((resolve) => {
-      const set = this.listeners.get(producerId) ?? new Set()
-      this.listeners.set(producerId, set)
-      const finish = () => {
-        clearTimeout(timer)
-        signal.removeEventListener('abort', finish)
-        set.delete(finish)
-        if (!set.size) this.listeners.delete(producerId)
-        resolve()
-      }
-      const timer = setTimeout(finish, milliseconds)
-      set.add(finish)
-      signal.addEventListener('abort', finish, { once: true })
-    })
-  }
-  close(): void {
-    this.closed = true
-    for (const set of this.listeners.values()) for (const finish of [...set]) finish()
-  }
-  /** After close, waits return at once: long-polls must stop instead of claiming in a loop. */
-  get isClosed(): boolean {
-    return this.closed
-  }
-}
-
 export class ApprovalOutbox {
   readonly notifier = new ApprovalNotifier()
   private timer: NodeJS.Timeout | undefined
   private flight: Promise<void> | undefined
   private stopped = false
   private started = false
+  private readonly port: EnginePort
   constructor(
     private readonly deps: {
       db: ScoreDb
@@ -128,7 +87,9 @@ export class ApprovalOutbox {
       getDisabled?: () => readonly string[]
       onError?: (error: unknown) => void
     },
-  ) {}
+  ) {
+    this.port = enginePort(deps)
+  }
   private clock(): number {
     return (this.deps.clock ?? Date.now)()
   }
@@ -141,7 +102,7 @@ export class ApprovalOutbox {
       apply: ({ sqlite }) => {
         const at = new Date(this.clock()).toISOString()
         const drafts = work(sqlite, at)
-        const disabled = this.deps.getDisabled?.() ?? this.deps.port.status().compatibility.disabled
+        const disabled = this.deps.getDisabled?.() ?? this.port.status().compatibility.disabled
         return drafts.map((draft) =>
           draft.type === 'approval.requested' || draft.type === 'approval.updated'
             ? {
@@ -238,14 +199,16 @@ export class ApprovalOutbox {
       const delivery = claim
       const row = readApprovalRow(this.deps.db.sqlite, delivery.approval_id)!
       try {
-        const outcome = await this.deps.port.deliverDecision({
-          approvalId: row.id,
-          origin: row.origin,
-          profile: row.profile,
-          runId: row.run_id,
-          requestId: row.request_id!,
-          choice: delivery.choice,
-        })
+        const outcome = await this.port.engines
+          .engineOfRun(row.run_id, row.profile)
+          .deliverDecision({
+            approvalId: row.id,
+            origin: row.origin,
+            profile: row.profile,
+            runId: row.run_id,
+            requestId: row.request_id!,
+            choice: delivery.choice,
+          })
         await this.change((sqlite, at) =>
           finishDelivery(
             sqlite,
@@ -293,7 +256,7 @@ export class ApprovalOutbox {
       sqlite.prepare('UPDATE producers SET last_seen_at = ? WHERE id = ?').run(at, producerId)
       // A decision leased to the plugin is an outgoing control call: while Score holds all agent work (decisions 71 and
       // 72) nothing is leased, read under the same transaction that would issue the lease (re-review 6 #4).
-      if ((this.deps.port.executionHold?.() ?? null) !== null) return []
+      if ((this.port.executionHold?.() ?? null) !== null) return []
       // Only a producer qualified at its latest hello may receive decisions (gate review #2).
       if (
         !sqlite

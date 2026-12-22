@@ -9,7 +9,7 @@ import { agentPausedAt } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { taskStatus } from '../domain/briefs.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { holdable, recordHolds } from '../domain/holds.ts'
@@ -25,7 +25,7 @@ export function registerAgentPauseRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: HermesPort
+    port: EnginePort
     holds: TaskHolds
     dispatch?: () => Promise<void>
     clock?: () => number
@@ -42,7 +42,7 @@ export function registerAgentPauseRoutes(
 
   // Re-reading the agents re-applies the pause overlay, so the status flips and agent.updated goes out.
   async function refresh(agentId: string) {
-    const details = z.array(AgentDetailSchema).parse(await port.listAgentDetails())
+    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
     await reconcileAgents(ingest, details)
     const agent = db.read((sqlite) => readAgent(sqlite, agentId))
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')

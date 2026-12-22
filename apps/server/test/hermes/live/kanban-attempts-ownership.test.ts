@@ -1,3 +1,4 @@
+import type { EnginePort } from '../../../src/engines/registry.ts'
 import { StreamEventSchema, type TaskDetail } from '@score/contract'
 import { renameSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -6,7 +7,6 @@ import { approvalView, readApprovalRow } from '../../../src/domain/approval-stor
 import { recordKanbanDenial } from '../../../src/domain/kanban-denials.ts'
 import { recordHolds } from '../../../src/domain/holds.ts'
 import { projectTask } from '../../../src/domain/tasks.ts'
-import type { HermesPort } from '../../../src/hermes/index.ts'
 import { createTaskHolds } from '../../../src/http/task-holds.ts'
 import { createHarness, type Harness } from '../../fixtures/kanban/harness.ts'
 import { seedHistory, withFlag } from '../../helpers/kanban-attempts-seed.ts'
@@ -247,7 +247,7 @@ describe('inert holds', () => {
     const port = {
       getTask: async (id: string) => taskDetail(id),
       taskAction,
-    } as unknown as HermesPort
+    } as unknown as EnginePort
     const inert: { owner: unknown; taskIds: string[] }[] = []
     const holds = createTaskHolds({
       port,
@@ -302,7 +302,7 @@ describe('inert holds', () => {
       taskAction,
     }
     const parking = createTaskHolds({
-      port: port as unknown as HermesPort,
+      port: port as unknown as EnginePort,
       db: h.score,
       ingest: h.ingest,
     })

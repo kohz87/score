@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type { AgentSummary, WorkerReadiness } from '@score/contract'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
 import { HttpError } from '../../errors.ts'
@@ -13,10 +14,7 @@ export function assertHermesOnly(
   agents: readonly Pick<AgentSummary, 'id' | 'runtime'>[],
 ): void {
   const byId = new Map(agents.map((agent) => [agent.id, agent]))
-  const coding = [...new Set(ids)].filter((id) => {
-    const runtime = byId.get(id)?.runtime
-    return runtime !== undefined && runtime !== 'hermes'
-  })
+  const coding = [...new Set(ids)].filter((id) => isCodingRuntime(byId.get(id)?.runtime))
   if (coding.length === 0) return
   throw new HttpError(
     422,
@@ -75,17 +73,16 @@ export function assertOrchestrationWorkers(
   facts: CodingWorkerFacts | undefined,
 ): void {
   const byId = new Map(agents.map((agent) => [agent.id, agent]))
-  const runtimeOf = (id: string) => byId.get(id)?.runtime ?? 'hermes'
-  if (runtimeOf(leadId) !== 'hermes')
+  if (isCodingRuntime(byId.get(leadId)?.runtime))
     throw new HttpError(
       422,
       'unsupported_agent',
       `${leadId} is a coding agent. The lead of an orchestration has to be a Hermes agent.`,
     )
-  const coding = [...new Set(workerIds)].filter((id) => runtimeOf(id) !== 'hermes')
+  const coding = [...new Set(workerIds)].filter((id) => isCodingRuntime(byId.get(id)?.runtime))
   if (coding.length === 0) return
   const unsupported = coding.filter(
-    (id) => !WORKER_RUNTIMES.includes(runtimeOf(id)) || facts?.agent(id) === undefined,
+    (id) => !WORKER_RUNTIMES.includes(byId.get(id)!.runtime!) || facts?.agent(id) === undefined,
   )
   if (unsupported.length > 0)
     throw new HttpError(

@@ -16,10 +16,10 @@ import {
   setChatEffort,
 } from '../domain/chat-efforts.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
+import { getCodingAgent } from '../runtimes/coding/store.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
-import { turnedOffFor } from '../runtimes/coding/port.ts'
 
 const RoomParams = z.object({ roomId: z.string().min(1).max(256) })
 const MemberParams = RoomParams.extend({ agentId: z.string().min(1).max(256) })
@@ -31,7 +31,7 @@ export function registerChatEffortRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: Pick<HermesPort, 'listAgents' | 'readModelSettings'>
+    port: Pick<EnginePort, 'engines' | 'readModelSettings'>
     mutation: { preHandler: preHandlerHookHandler[]; onSend: onSendHookHandler }
   },
 ): void {
@@ -51,7 +51,7 @@ export function registerChatEffortRoutes(
     // Going back to its own is always allowed, so a member taken out can still be cleared.
     if (effort !== null && !db.read((sqlite) => isMember(sqlite, roomId, agentId)))
       throw new HttpError(400, 'bad_request', `${agentId} isn’t in this chat.`)
-    const off = effort === null ? null : turnedOffFor(port, agentId)
+    const off = effort === null ? null : port.engines.offReason(agentId)
     if (off) throw new HttpError(422, 'unsupported', off)
     const levels = db.read((sqlite) => effortLevelsOf(sqlite, agentId))
     if (effort !== null && !levels.includes(effort))
@@ -72,13 +72,9 @@ export function registerChatEffortRoutes(
 
   app.get('/api/agents/:agentId/efforts', async (request) => {
     const { agentId } = AgentParams.parse(request.params)
-    const agent = (await port.listAgents()).find((one) => one.id === agentId)
+    const agent = (await port.engines.listAgents()).find((one) => one.id === agentId)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
-    const coding = db.read(
-      (sqlite) =>
-        sqlite.prepare('SELECT effort FROM coding_agents WHERE id = ?').get(agentId) as
-          { effort: string | null } | undefined,
-    )
+    const coding = db.read((sqlite) => getCodingAgent(sqlite, agentId))
     // A Hermes agent's own effort comes from its config. Null means the model's default, so a read that fails says so
     // rather than claiming it.
     const own = coding

@@ -34,7 +34,7 @@ export function registerRewindRoutes(app: FastifyInstance, deps: RoomRouteDeps):
     })
     const checks = await Promise.all(
       found.scope.agents.map(async (agent) => {
-        const result = await port.rewindSession({
+        const result = await port.engines.engineOfRun(null, agent.agentId).rewindSession({
           agentId: agent.agentId,
           sessionId: agent.sessionId,
           turns: agent.turns,
@@ -105,7 +105,7 @@ export function registerRewindRoutes(app: FastifyInstance, deps: RoomRouteDeps):
               return []
             },
           })
-          const result = await port.rewindSession({
+          const result = await port.engines.engineOfRun(null, agent.agentId).rewindSession({
             agentId: agent.agentId,
             sessionId: agent.sessionId,
             turns: agent.turns,

@@ -11,7 +11,7 @@ import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { roomRow } from '../domain/rooms.ts'
 import { hasQueued, listQueue, skipQueued, startQueued } from '../domain/triggers/queue.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -23,7 +23,7 @@ export function registerOneJobRoutes(
   deps: {
     db: ScoreDb
     ingest: Ingest
-    port: HermesPort
+    port: EnginePort
     /** Starts the lead turns a started queue item reserved. */
     dispatch: () => Promise<void>
     orchestrator?: Orchestrator
@@ -122,7 +122,9 @@ export function registerOneJobRoutes(
       },
     })
     // A run that won't stop is reported by its own completion; the job is already closed.
-    await Promise.allSettled(running.map((run) => port.stopRun(run)))
+    await Promise.allSettled(
+      running.map(async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
+    )
     await dispatch()
     return JobSchema.parse(
       db.read((sqlite) => {

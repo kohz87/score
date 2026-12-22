@@ -19,7 +19,7 @@ import { repeatingRunner } from '../domain/repeating-runner.ts'
 import { repeatingJob } from '../domain/routine-targets.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
 
@@ -38,7 +38,7 @@ export function registerRepeatingRoutes(
     orchestrator: Pick<Orchestrator, 'createWorkflowRun'>
     db: ScoreDb
     ingest: Ingest
-    port: Pick<HermesPort, 'listAgents' | 'listRoutines' | 'readRoutineOutputs'>
+    port: Pick<EnginePort, 'engines' | 'listRoutines' | 'readRoutineOutputs'>
     clock?: () => number
     every?: number | null
   },

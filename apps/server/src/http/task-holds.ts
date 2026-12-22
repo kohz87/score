@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { taskStatus } from '../domain/briefs.ts'
 import { HOLD_KINDS, otherHold, PARKABLE, TABLES, type HoldOwner } from '../domain/holds.ts'
@@ -38,7 +38,7 @@ export interface TaskHolds {
  * here, so Resume cannot interleave with a Pause still in flight.
  */
 export function createTaskHolds(deps: {
-  port: HermesPort
+  port: EnginePort
   db: ScoreDb
   ingest: Ingest
   /** Holds Score will not release (5.17a-1): they belong to another board lineage or an unverified one. */

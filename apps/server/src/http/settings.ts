@@ -24,7 +24,7 @@ import {
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { ProviderBase } from '../domain/engine/provider-base.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import { MCP_SERVER_NAME } from '../hermes/index.ts'
 import { readChosenModels, replaceChosenModels } from '../domain/model-visibility.ts'
 import { CUSTOM_ALIAS_REASON } from '../domain/model-aliases.ts'
@@ -38,7 +38,7 @@ const ProviderParamsSchema = z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9._
 
 export function registerSettingsRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   db?: ScoreDb,
   clock = Date.now,
   /** 3.14.4: turning approvals on anyway needs the security password (read at request time: made later in app.ts). */
@@ -56,7 +56,7 @@ export function registerSettingsRoutes(
   async function withUsage(
     pending: Promise<ProviderBase[]> | ProviderBase[],
   ): Promise<ProviderItem[]> {
-    const [items, agents] = await Promise.all([pending, port.listAgentDetails()])
+    const [items, agents] = await Promise.all([pending, port.engines.listAgentDetails()])
     return items.map((item) => ({
       ...item,
       usedBy: agents

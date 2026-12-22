@@ -70,10 +70,10 @@ beforeEach(async () => {
   await reconcileAgents(ingest, await port.listAgentDetails())
   // The startup step: the room is made from the composite port's agents.
   const agents = await (
-    await import('../../src/runtimes/coding/port.ts')
+    await import('../../src/engines/registry.ts')
   )
-    .withCodingAgents(port, coding)
-    .listAgents()
+    .enginePort({ port, db, coding })
+    .engines.listAgents()
   await ingest.submit({
     source: 'rooms',
     identity: 'team',

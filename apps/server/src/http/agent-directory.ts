@@ -6,6 +6,7 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { engineOf } from '../engines/engine-of.ts'
 import { readAgent, readAgentNames, reconcileAgents, storeAgent } from '../domain/agents.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -61,7 +62,12 @@ export function createAgentDirectory(
   /** The projected agents in Hermes's last known order (or Score's, before the first read). */
   function projected(): AgentDetail[] {
     return db.read((sqlite) => {
-      const ids = known ?? readAgentNames(sqlite).map((agent) => agent.id)
+      // The projection holds every engine's agents; the registry adds the others itself.
+      const ids =
+        known ??
+        readAgentNames(sqlite)
+          .map((agent) => agent.id)
+          .filter((id) => engineOf(sqlite, id) === 'hermes')
       return ids.flatMap((id) => {
         const agent = readAgent(sqlite, id)
         return agent ? [AgentDetailSchema.parse(agent)] : []

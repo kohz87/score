@@ -19,11 +19,12 @@ import { codingSpendInWindow } from '../domain/coding-spend.ts'
 import { profileSpendInWindow, recordSessionCosts } from '../domain/spend.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
+import { listCodingAgents } from '../runtimes/coding/store.ts'
 
 export function registerReportRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   db?: ScoreDb,
   clock = Date.now,
   serverTz?: string,
@@ -95,14 +96,8 @@ export function registerReportRoutes(
       ? db.read((sqlite) => codingSpendInWindow(sqlite, window.from, window.to))
       : []
     // Coding agents are not in Hermes's facts: one without runs spent nothing (an unknown would blank the whole total).
-    const codingIds: string[] = db
-      ? db.read((sqlite) =>
-          sqlite
-            .prepare('SELECT id FROM coding_agents')
-            .all()
-            .map((row) => String(row.id)),
-        )
-      : []
+    const codingAgents = db ? db.read((sqlite) => listCodingAgents(sqlite, true)) : []
+    const codingIds = codingAgents.map((agent) => agent.id)
     for (const id of codingIds) facts.spendUsd[id] ??= 0
     for (const item of coding) facts.spendUsd[item.agentId] = item.costUsd ?? 0
     // The Hermes spend trend knows Hermes agents only.
@@ -113,14 +108,7 @@ export function registerReportRoutes(
     const seeded = (await port.reportHistoryRows?.(now, agentIds)) ?? { runs: [], approvals: [] }
     // A removed coding agent leaves the numbers (its runs stay in its rooms and history).
     const removed = new Set(
-      db
-        ? db.read((sqlite) =>
-            sqlite
-              .prepare('SELECT id FROM coding_agents WHERE removed_at IS NOT NULL')
-              .all()
-              .map((row) => String(row.id)),
-          )
-        : [],
+      codingAgents.filter((agent) => agent.removedAt !== null).map((agent) => agent.id),
     )
     const rows = {
       runs: [...own.runs, ...seeded.runs].filter((run) => !removed.has(run.agentId)),

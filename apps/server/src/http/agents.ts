@@ -20,12 +20,12 @@ import {
 import { getCodingAgent } from '../runtimes/coding/store.ts'
 import { unifiedDiff } from '../domain/line-diff.ts'
 import { HttpError } from '../errors.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import {
   AgentFileConflictError,
   AgentFileNameSchema,
   EtagSchema,
   assertFileContent,
-  type HermesPort,
 } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -50,7 +50,7 @@ const StylePatchSchema = AgentStylePatchSchema.extend({
   .refine((body) => Object.keys(body).length > 0)
 export function registerAgentRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   ingest?: Ingest,
   db?: ScoreDb,
   clock = Date.now,
@@ -62,7 +62,7 @@ export function registerAgentRoutes(
   }
   async function refresh() {
     const { db, ingest } = storage()
-    const details = z.array(AgentDetailSchema).parse(await port.listAgentDetails())
+    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
     await reconcileAgents(ingest, details)
     const managed = z
       .array(z.object({ agent_id: z.string() }))
@@ -130,7 +130,7 @@ export function registerAgentRoutes(
     const { agentId, file: name } = FileParamsSchema.parse(params)
     const file = AgentFileNameSchema.safeParse(name)
     if (!file.success) throw new HttpError(404, 'not_found', 'Couldn’t find that file.')
-    const ids = (await port.listAgents()).map((agent) => agent.id)
+    const ids = (await port.engines.listAgents()).map((agent) => agent.id)
     if (!ids.includes(agentId)) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     return { agentId, file: file.data }
   }
@@ -173,7 +173,7 @@ export function registerAgentRoutes(
       // The personality excerpt / rules entry may have changed: refresh the projection and announce it.
       const detail = z
         .array(AgentDetailSchema)
-        .parse(await port.listAgentDetails())
+        .parse(await port.engines.listAgentDetails())
         .find((agent) => agent.id === agentId)
       if (detail)
         await ingest.submit({

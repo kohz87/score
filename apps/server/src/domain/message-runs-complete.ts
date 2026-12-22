@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Message, MessagePart } from '@score/contract'
 import { z } from 'zod'
@@ -232,7 +233,7 @@ export function exchangeRoom(sqlite: DatabaseSync, mapping: MessageRun): boolean
 function codingRun(sqlite: DatabaseSync, runId: string): boolean {
   const row = sqlite.prepare('SELECT runtime FROM runs WHERE id = ?').get(runId) as
     { runtime: string } | undefined
-  return row !== undefined && row.runtime !== 'hermes'
+  return isCodingRuntime(row?.runtime)
 }
 
 /**

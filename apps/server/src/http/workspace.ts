@@ -1,3 +1,4 @@
+import { rootPolicyFor, type RootPolicyConfig } from '../workspace/root-policy.ts'
 import {
   WorkspaceBinarySchema,
   WorkspaceCreateRequestSchema,
@@ -10,15 +11,9 @@ import {
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import type { Config } from '../config.ts'
 import { HttpError } from '../errors.ts'
-import { resolveHermesHome, type HermesPort } from '../hermes/index.ts'
-import {
-  checkRoot,
-  defaultRootPolicy,
-  type RootPolicy,
-  WorkspaceError,
-} from '../workspace/policy.ts'
+import type { EnginePort } from '../engines/registry.ts'
+import { checkRoot, type RootPolicy, WorkspaceError } from '../workspace/policy.ts'
 import { createAgentWorkspaces, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import { gitStatus } from '../workspace/git.ts'
 import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, Workspace } from '../workspace/workspace.ts'
@@ -36,17 +31,12 @@ const DeleteQuery = PathQuery.extend({ recursive: z.enum(['1']).optional() })
 // included: a workspace can hold secrets.
 export function registerWorkspaceRoutes(
   app: FastifyInstance,
-  port: HermesPort,
-  { home, hermesHome }: Pick<Config, 'home' | 'hermesHome'>,
-  policy: RootPolicy = defaultRootPolicy([
-    home,
-    resolveHermesHome(hermesHome),
-    resolveHermesHome(),
-  ]),
+  port: EnginePort,
+  config: RootPolicyConfig,
+  policy: RootPolicy = rootPolicyFor(config),
   workspaces?: AgentWorkspaces,
 ): void {
-  const { info, open: openWorkspace } =
-    workspaces ?? createAgentWorkspaces(port, { home, hermesHome }, policy)
+  const { info, open: openWorkspace } = workspaces ?? createAgentWorkspaces(port, config, policy)
 
   function assertRoot(request: FastifyRequest, current: string): void {
     const { root } = RootQuery.parse(request.query ?? {})
@@ -113,7 +103,7 @@ export function registerWorkspaceRoutes(
       wrap(async (request) => {
         const { agentId } = AgentParams.parse(request.params)
         const { path } = WorkspaceRootRequestSchema.parse(request.body)
-        const current = await port.readWorkspaceConfig(agentId)
+        const current = await port.engines.workspaceOf(agentId)
         if (current.backend !== null && current.backend.trim().toLowerCase() !== 'local')
           throw new HttpError(
             409,

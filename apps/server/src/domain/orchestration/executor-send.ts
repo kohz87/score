@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { hashCapability, mintCapability } from './capability.ts'
 import { journalSoft, touch, type Ctx } from './ctx.ts'
@@ -187,7 +188,7 @@ export const sendMethods = {
     }
     // A coding worker's generation has its own turn id and launch id, minted here and journaled with the send (7.7b §5).
     let coding: { generation: number; turnId: string; launchId: string } | undefined
-    if (attempt.kind === 'step' && attempt.runtime !== 'hermes') {
+    if (attempt.kind === 'step' && isCodingRuntime(attempt.runtime)) {
       if (generation > MAX_GENERATIONS && o.planner === 'workflow' && attempt.step_id) {
         // A workflow node's dispatch held back 20 times waits for the person where it is (7.7c §4): the attempt is
         // suspended, the node keeps its step, and Try again renews it. It is never refused and replaced by the planner.

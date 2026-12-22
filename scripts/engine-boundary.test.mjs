@@ -15,6 +15,12 @@ const CLEAN = {
   [`${SRC}hub/b.ts`]: 'export const x = 1\n',
 }
 
+// The real list is empty since RT.R1b; the rules for an entry keep their tests with this one.
+const EXAMPLE = [
+  { file: `${SRC}runtimes/coding/port.ts`, name: 'HermesPort', reason: 'an example entry' },
+]
+const check = (root, allowed = EXAMPLE, max = 1) => checkEngineBoundary(root, allowed, max)
+
 function project(extra = {}) {
   const root = mkdtempSync(join(tmpdir(), 'score-engine-boundary-'))
   roots.push(root)
@@ -25,13 +31,15 @@ function project(extra = {}) {
   return root
 }
 
-test('a clean tree passes, and the real tree passes with one allowed import', () => {
-  expect(checkEngineBoundary(project())).toEqual([])
+test('a clean tree passes, and the real tree passes with no allowed import', () => {
+  expect(check(project())).toEqual([])
   // The check is skipped when the neutral folder is missing: a rename must not switch it off unnoticed.
   expect(existsSync(join(process.cwd(), SRC, 'domain/engine/run-records.ts'))).toBe(true)
   expect(checkEngineBoundary(process.cwd())).toEqual([])
-  expect(ALLOWED.length).toBeLessThanOrEqual(MAX_ALLOWED)
-  expect(MAX_ALLOWED).toBe(1)
+  expect(ALLOWED).toEqual([])
+  expect(MAX_ALLOWED).toBe(0)
+  // Without its entry the same import is refused.
+  expect(checkEngineBoundary(project()).join()).toMatch(/imports HermesPort .*must not use hermes/)
 })
 
 const RUNTIME = `${SRC}runtimes/coding/x.ts`
@@ -48,17 +56,17 @@ test.each([
   ['an import built at run time', 'void import(`../../hermes/${name}`)\n'],
   ['an import type', "type T = import('../../hermes/index.ts').HermesPort\n"],
 ])('runtimes/ is refused %s', (_, text) => {
-  expect(checkEngineBoundary(project({ [RUNTIME]: text })).join()).toMatch(/must not use hermes/)
+  expect(check(project({ [RUNTIME]: text })).join()).toMatch(/must not use hermes/)
 })
 
 test('the neutral folder is refused hermes/, directly or through another file', () => {
   const direct = { [`${SRC}domain/engine/c.ts`]: "import '../../hermes/index.ts'\n" }
-  expect(checkEngineBoundary(project(direct)).join()).toMatch(/is neutral/)
+  expect(check(project(direct)).join()).toMatch(/is neutral/)
   const indirect = { [`${SRC}hub/b.ts`]: "export * from '../hermes/index.ts'\n" }
-  expect(checkEngineBoundary(project(indirect)).join()).toMatch(/a\.ts reaches .*is neutral/)
+  expect(check(project(indirect)).join()).toMatch(/a\.ts reaches .*is neutral/)
 })
 
-const failures = (extra) => checkEngineBoundary(project(extra)).join('\n')
+const failures = (extra) => check(project(extra)).join('\n')
 
 test.each([
   ['an empty import', "import {} from '../../hermes/index.ts'\n"],
@@ -127,8 +135,8 @@ test.each([
 
 test('the allowlist only shrinks: stale, unexplained and extra entries fail', () => {
   const gone = { [`${SRC}runtimes/coding/port.ts`]: 'export {}\n' }
-  expect(checkEngineBoundary(project(gone)).join()).toMatch(/remove it from the allowlist/)
-  const unexplained = [{ ...ALLOWED[0], reason: '' }]
-  expect(checkEngineBoundary(project(), unexplained).join()).toMatch(/needs a reason/)
-  expect(checkEngineBoundary(project(), ALLOWED, 0).join()).toMatch(/only shrinks/)
+  expect(check(project(gone)).join()).toMatch(/remove it from the allowlist/)
+  const unexplained = [{ ...EXAMPLE[0], reason: '' }]
+  expect(check(project(), unexplained).join()).toMatch(/needs a reason/)
+  expect(check(project(), EXAMPLE, 0).join()).toMatch(/only shrinks/)
 })

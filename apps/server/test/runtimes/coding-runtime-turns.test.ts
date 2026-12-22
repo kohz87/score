@@ -167,6 +167,20 @@ test('3.20.0: a room workspace that fails the root policy is refused at admissio
   expect(runs().every((row) => row.status !== 'completed')).toBe(true)
 })
 
+test('RT.R1b: an agent whose own folder became forbidden is told which folder and what to do, once', async () => {
+  await addAgent()
+  await makeRoom()
+  db.sqlite.prepare("UPDATE coding_agents SET workspace = ? WHERE id = 'coder'").run(home)
+  const before = launches
+  await say('@coder please add a greeting')
+  await vi.waitFor(() => expect(replies()[0]?.streaming).toBe(false))
+  expect(replies()).toHaveLength(1)
+  const text = JSON.stringify(replies()[0]!.parts)
+  expect(text).toContain(`can’t work in ${home}.`)
+  expect(text).toContain('Choose another workspace for this chat')
+  expect(launches).toBe(before)
+})
+
 test('3.20.0: the launch check applies to the room’s workspace too (folder replaced after admission)', async () => {
   await addAgent()
   await makeRoom()
@@ -188,6 +202,7 @@ test('3.20.0: the launch check applies to the room’s workspace too (folder rep
   expect(launches).toBe(before)
   expect(runs()[0]).toMatchObject({ status: 'failed' })
   expect(runs()[0]!.error).toMatch(/workspace is unavailable/)
+  expect(runs()[0]!.error).toContain(`can’t work in ${home}.`)
 })
 
 test('the next turn in the same room resumes the CLI session; another room does not', async () => {

@@ -7,7 +7,7 @@ import {
   taskStatus,
 } from '../domain/briefs.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { holdable, recordHolds } from '../domain/holds.ts'
 import type { TaskHolds } from './task-holds.ts'
@@ -23,7 +23,7 @@ export interface BriefControl {
  * team-wide routes.
  */
 export function createBriefControl(deps: {
-  port: HermesPort
+  port: EnginePort
   db: ScoreDb
   ingest: Ingest
   holds: TaskHolds

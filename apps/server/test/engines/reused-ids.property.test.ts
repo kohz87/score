@@ -1,0 +1,228 @@
+import { OfferedCodingRuntimeSchema, type AgentDetail } from '@score/contract'
+import { randomUUID } from 'node:crypto'
+import fc from 'fast-check'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { readAgent, storeAgent as project } from '../../src/domain/agents.ts'
+import { engineOf, isCodingIdTaken } from '../../src/engines/engine-of.ts'
+import { getCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
+import '../helpers/fast-check-seed.ts'
+import {
+  db,
+  makeRoom,
+  request,
+  say,
+  setupCodingRuntime,
+  style,
+  workspace,
+} from '../runtimes/coding-runtime-helpers.ts'
+import { openReplies } from '../runtimes/engines-off-helpers.ts'
+import {
+  migrated,
+  NOW,
+  recordingCoding,
+  recordingPort,
+  registryOver,
+  storeAgent,
+} from './engines-helpers.ts'
+
+// RT.R1b review, P1: before R1b a Hermes agent could take the id of a removed coding agent. Its row must not hide it.
+
+const detail = (id: string, runtime?: string): AgentDetail => ({
+  id,
+  name: id,
+  role: '',
+  style: { color: '#19C39A', shape: 'hexagon' },
+  status: 'idle',
+  activity: null,
+  model: null,
+  served: true,
+  tagline: '',
+  personality: { excerpt: '', source: 'SOUL.md' },
+  reportsTo: null,
+  worksIn: null,
+  rulesFile: null,
+  skills: [],
+  memory: [],
+  tools: [],
+  helpersMax: null,
+  routines: [],
+  channels: [],
+  permissions: [],
+  ...(runtime ? { runtime: runtime as 'codex' } : {}),
+})
+
+const ID = 'builder'
+const lifecycle = (sqlite: typeof db.sqlite, state: string, operation: string | null) =>
+  sqlite
+    .prepare(
+      `INSERT INTO agent_lifecycle (agent_id, incarnation_id, state, operation_id) VALUES (?, ?, ?, ?)
+       ON CONFLICT (agent_id) DO UPDATE SET state = excluded.state,
+         operation_id = COALESCE(excluded.operation_id, operation_id)`,
+    )
+    .run(ID, randomUUID(), state, operation)
+
+/** What 3.x let happen to one id, written as 3.x wrote it. */
+const OPS = [
+  'add codex',
+  'add claude-code',
+  'rename',
+  'remove',
+  'make hermes profile', // through Score: a lifecycle row from the operation
+  'hermes setup stopped', // the same, and it needs attention
+  'outside hermes profile', // made in Hermes: only its projection
+] as const
+
+test('any order of create, remove and create again: one engine serves the id, the last one that took it', async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.array(fc.constantFrom(...OPS), { maxLength: 9 }), async (ops) => {
+      const world = migrated()
+      const { sqlite } = world
+      sqlite.exec(
+        'DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;',
+      )
+      let codingRow = false
+      let live: string | null = null
+      let owner = 'hermes'
+      for (const op of ops) {
+        if (op === 'rename') {
+          // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
+          if (live !== null) lifecycle(sqlite, 'ready', null)
+        } else if (op === 'remove') {
+          if (live === null) continue
+          if (live === 'hermes') {
+            lifecycle(sqlite, 'removed', randomUUID())
+            if (readAgent(sqlite, ID)) project(sqlite, detail(ID))
+          } else {
+            removeCodingAgent(sqlite, ID, NOW)
+            sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
+          }
+          live = null
+        } else if (live !== null) continue
+        else if (op.startsWith('add ')) {
+          // A coding row keeps its id for good; 3.x already refused a second one.
+          if (codingRow) continue
+          codingRow = true
+          live = owner = op.slice(4)
+          storeAgent(world, ID, live)
+          project(sqlite, detail(ID, live))
+        } else {
+          live = owner = 'hermes'
+          if (op !== 'outside hermes profile')
+            lifecycle(
+              sqlite,
+              op === 'hermes setup stopped' ? 'needs_attention' : 'ready',
+              randomUUID(),
+            )
+          // Score's own setup writes the projection with the lifecycle row, in one transaction.
+          project(sqlite, detail(ID))
+        }
+      }
+      // The update. Hermes has a profile of that name whatever happened: the worst case.
+      const hermes = recordingPort({ listAgents: [detail(ID)], listAgentDetails: [detail(ID)] })
+      const coding = recordingCoding(live !== null && live !== 'hermes' ? [detail(ID, live)] : [])
+      const port = registryOver(world, hermes.port, coding.coding)
+      const engine = owner === 'hermes' ? 'hermes' : owner === 'codex' ? 'codex' : null
+      expect(engineOf(sqlite, ID)).toBe(engine)
+      expect(isCodingIdTaken(sqlite, ID)).toBe(codingRow)
+      const shown = (await port.engines.listAgentDetails()).filter((agent) => agent.id === ID)
+      expect(shown).toHaveLength(live !== null || owner === 'hermes' ? 1 : 0)
+      hermes.calls.length = coding.calls.length = 0
+      const start = async () =>
+        port.engines.engineFor(ID).startRun({ agentId: ID, input: 'x', turnId: 't' })
+      if (owner !== 'hermes' && live === null) {
+        await expect(start()).rejects.toMatchObject({ status: 422, code: 'agent_removed' })
+        expect([...hermes.calls, ...coding.calls]).toEqual([])
+      } else {
+        await start()
+        const [asked, other] = owner === 'hermes' ? [hermes, coding] : [coding, hermes]
+        expect(asked.calls.map((call) => call.method)).toEqual(['startRun'])
+        expect(other.calls).toEqual([])
+      }
+    }),
+    {
+      numRuns: 200,
+      examples: [
+        [['add codex', 'remove', 'make hermes profile']],
+        [['add codex', 'remove', 'hermes setup stopped', 'remove']],
+        [['add codex', 'rename', 'remove']],
+      ],
+    },
+  )
+})
+
+setupCodingRuntime()
+beforeEach(async () => {
+  // The roster of the fake Hermes is projected.
+  expect((await request('GET', '/api/agents')).statusCode).toBe(200)
+})
+
+const createCoding = (id: string) =>
+  request('POST', '/api/coding-agents', {
+    id,
+    name: 'Again',
+    runtime: OfferedCodingRuntimeSchema.options[0],
+    workspace,
+    style,
+    permission: 'read-only',
+    acknowledgeReads: true,
+  })
+
+test('a Hermes agent made on the id of a removed coding agent before the update still works', async () => {
+  storeAgent(db, 'builder', 'codex', true)
+  const listed = (await request('GET', '/api/agents')).json().items as { id: string }[]
+  expect(listed.filter((agent) => agent.id === 'builder')).toMatchObject([{ engine: 'hermes' }])
+  expect((await request('GET', '/api/agents/builder/model-settings')).statusCode).toBe(200)
+  await makeRoom()
+  await say('@builder please do it')
+  await vi.waitFor(() =>
+    expect(
+      db.sqlite.prepare("SELECT runtime FROM runs WHERE profile = 'builder'").all(),
+    ).toMatchObject([{ runtime: 'hermes' }]),
+  )
+  // Nobody else can take the id meanwhile.
+  expect((await createCoding('builder')).statusCode).toBe(409)
+  const create = { id: 'builder', name: 'Again', role: 'Builds', model: 'm', style }
+  expect(
+    (await request('POST', '/api/agents/preview', { kind: 'create', ...create })).statusCode,
+  ).toBe(409)
+})
+
+test('a coding agent can’t be made on the id of a removed Hermes agent: it would never run', async () => {
+  for (const state of ['removed', 'ready', 'deleting']) {
+    db.sqlite
+      .prepare(
+        `INSERT INTO agent_lifecycle (agent_id, incarnation_id, state) VALUES ('old', ?, ?)
+         ON CONFLICT (agent_id) DO UPDATE SET state = excluded.state`,
+      )
+      .run(randomUUID(), state)
+    const response = await createCoding('old')
+    expect(response.statusCode, response.body).toBe(409)
+    expect(response.json().error.message).toBe('An agent with this ID already exists.')
+    expect(getCodingAgent(db.sqlite, 'old', true)).toBeNull()
+  }
+})
+
+test.each(['codex', 'claude-code', 'opencode'])(
+  'a turn waiting for a removed %s agent fails once and says the agent was removed',
+  async (runtime) => {
+    storeAgent(db, 'coder', runtime)
+    await request('GET', '/api/agents')
+    await makeRoom()
+    // The agent goes between the message and its turn.
+    db.sqlite.exec(
+      `CREATE TRIGGER gone AFTER INSERT ON message_runs WHEN NEW.agent_id = 'coder'
+       BEGIN UPDATE coding_agents SET removed_at = '${NOW}' WHERE id = 'coder'; END`,
+    )
+    await say('@coder please do it')
+    await vi.waitFor(() => expect(openReplies()).toEqual([]))
+    const rows = db.sqlite
+      .prepare(
+        `SELECT q.state, m.parts FROM message_runs q JOIN messages m ON m.id = q.message_id
+         WHERE q.agent_id = 'coder'`,
+      )
+      .all() as { state: string; parts: string }[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.state).toBe('failed')
+    expect(rows[0]!.parts).toContain('This agent was removed')
+  },
+)

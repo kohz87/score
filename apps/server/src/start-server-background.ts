@@ -9,7 +9,7 @@ import {
   pruneKanbanAttempts,
   sweepKanbanDenials,
 } from './hermes/index.ts'
-import type { HermesPort } from './hermes/index.ts'
+import type { EnginePort } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { pruneEvents } from './hub/retention.ts'
 import { pruneAuxiliary } from './hub/retention-aux.ts'
@@ -53,7 +53,7 @@ export function startBackgroundServices({
   db: ScoreDb
   ingest: Ingest
   outbox: ApprovalOutbox
-  port: HermesPort
+  port: EnginePort
   lifecycle: ServerLifecycle
 }): void {
   lifecycle.deliverySweep = setInterval(() => {

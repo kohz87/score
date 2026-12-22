@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import {
   type AgentSummary,
   type RunTopicRequest,
@@ -35,7 +36,7 @@ export const createMethods = {
     // 3.13.1: without a launch limit, one is sized for coding helpers, voters and advisor (each consult is a launch).
     if (body.codingSteps === undefined && (body.helpers || body.advisorAgentId !== undefined)) {
       const coding = (id: string) =>
-        (agents ?? []).some((a) => a.id === id && a.runtime && a.runtime !== 'hermes')
+        (agents ?? []).some((a) => a.id === id && isCodingRuntime(a.runtime))
       body = {
         ...body,
         codingSteps: suggestedCodingSteps({

@@ -17,6 +17,12 @@ export const workspaceCases = [
   ['SharedWorkspaceUpdateRequestSchema', { name: 'feed' }, {}],
   ['RoomWorkspaceRequestSchema', { workspaceId: null }, { workspaceId: '' }],
   ['UseAsFolderRequestSchema', { agentId: 'builder' }, { agentId: '' }],
+  [
+    'WorkspaceBaseSchema',
+    { base: '/home/me/score-workspaces', source: 'default' },
+    { base: '/home/me/score-workspaces', source: 'guess' },
+  ],
+  ['WorkspaceBaseRequestSchema', { base: '/work' }, { base: ' ' }],
   ['WorkspaceIdSchema', 'w1', ''],
   ['WorkspaceNameSchema', 'feed', ' '],
   ['WorkspaceInfoSchema', { root: '/w', available: true, reason: null }, { root: '/w' }],

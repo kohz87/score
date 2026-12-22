@@ -6,7 +6,7 @@ import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { readAgent } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import { FRESH_AUTH_MS } from '../terminal/tickets.ts'
 import { sessionKey } from './session.ts'
 
@@ -21,7 +21,7 @@ const ParamsSchema = z.object({ agentId: z.string().min(1).max(100) })
 export function registerBotTakeoverRoutes(
   app: FastifyInstance,
   options: {
-    port: HermesPort
+    port: EnginePort
     db: ScoreDb
     security: SecurityPassword | undefined
     clock?: () => number

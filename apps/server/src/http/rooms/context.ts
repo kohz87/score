@@ -2,13 +2,13 @@ import type { AgentSummary } from '@score/contract'
 import type { onSendHookHandler, preHandlerHookHandler } from 'fastify'
 import type { ScoreDb } from '../../db/index.ts'
 import type { RoutingDispatcher } from '../../domain/routing-dispatch.ts'
-import type { HermesPort } from '../../hermes/index.ts'
+import type { EnginePort } from '../../engines/registry.ts'
 import type { Ingest, IngestResult } from '../../hub/ingest.ts'
 import type { MediaStore } from '../../media/store.ts'
 import type { AgentWorkspaces } from '../../workspace/agent-workspace.ts'
 
 export interface RoomRouteDeps {
-  port: HermesPort
+  port: EnginePort
   db: ScoreDb
   ingest: Ingest
   clock: () => number

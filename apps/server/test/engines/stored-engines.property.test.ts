@@ -1,0 +1,238 @@
+import { CodingRuntimeSchema } from '@score/contract'
+import fc from 'fast-check'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { engineOfRuntime } from '../../src/engines/engine-of.ts'
+import { enginePort } from '../../src/engines/registry.ts'
+import { readAgent, reconcileAgents } from '../../src/domain/agents.ts'
+import '../db-helpers.ts'
+import '../helpers/fast-check-seed.ts'
+import {
+  coding,
+  db,
+  dir,
+  ingest,
+  makeRoom,
+  rebootWith,
+  replies,
+  request,
+  roomId,
+  runRow,
+  say,
+  setupCodingRuntime,
+  style,
+  workspace,
+} from '../runtimes/coding-runtime-helpers.ts'
+import {
+  openReplies,
+  openRuns,
+  recorder,
+  serverLocator,
+  type Recorder,
+} from '../runtimes/engines-off-helpers.ts'
+import { recordingPort, storeAgent, storedRuntimes, storeRun } from './engines-helpers.ts'
+
+// RT.R1b: whatever engine an older database holds, Score opens, lists, explains, settles and removes it, and never runs one
+// it no longer offers. The values come from the migrations' own CHECKs, so a new one is covered the day it is allowed.
+
+setupCodingRuntime()
+
+const STORED = storedRuntimes()
+const LABEL: Record<string, string> = {
+  'claude-code': 'Claude Code',
+  antigravity: 'Antigravity (agy)',
+  opencode: 'OpenCode',
+}
+const NOT_RUN = STORED.filter((runtime) => engineOfRuntime(runtime) === null)
+
+let record: Recorder
+beforeEach(async () => {
+  record = recorder(dir)
+  await rebootWith({ locator: serverLocator(record) })
+})
+
+const publish = async () => reconcileAgents(ingest, await coding.details())
+const ok = async (url: string) => {
+  const response = await request('GET', url)
+  expect(response.statusCode, `${url}: ${response.body}`).toBe(200)
+  return response.json()
+}
+interface Shown {
+  id: string
+  engine: string | null
+  runtime?: string
+}
+
+test('the migrations allow exactly the runtimes the code knows', () => {
+  expect(STORED).toEqual([...CodingRuntimeSchema.options].sort())
+  expect(NOT_RUN).toEqual(Object.keys(LABEL).sort())
+})
+
+test.each(STORED)(
+  'a stored %s agent: lists, rooms, spend, reports, recovery, removal',
+  async (runtime) => {
+    storeAgent(db, 'coder', runtime)
+    storeRun(db, 'left-open', 'coder', runtime)
+    storeRun(db, 'paid', 'coder', runtime)
+    db.sqlite
+      .prepare(
+        `UPDATE runs SET status = 'completed', cost_usd = 0.5, cost_kind = 'estimated', started_at = ?, ended_at = ? WHERE id = 'paid'`,
+      )
+      .run(new Date().toISOString(), new Date().toISOString())
+    // The restarted server ends the run its predecessor left open.
+    await rebootWith({ locator: serverLocator(record) })
+    await coding.recover()
+    expect(runRow('left-open').status).not.toBe('running')
+    await publish()
+    await makeRoom()
+
+    const engine = engineOfRuntime(runtime)
+    const listed = ((await ok('/api/coding-agents')).items as Shown[]).map((agent) => agent.id)
+    expect(listed).toEqual(['coder'])
+    // A projection stored by 3.x has no engine: it is read from the agent's row each time.
+    db.sqlite.exec("UPDATE agents_proj SET detail = json_remove(detail, '$.engine')")
+    const team = (await ok('/api/agents')).items as Shown[]
+    expect(team.filter((agent) => agent.id === 'coder')).toMatchObject([{ engine, runtime }])
+    expect(await ok('/api/agents/coder')).toMatchObject({ engine, runtime })
+    expect(readAgent(db.sqlite, 'lead')!.engine).toBe('hermes')
+    expect(readAgent(db.sqlite, 'coder')!.engine).toBe(engine)
+    await ok('/api/rooms')
+    await ok(`/api/rooms/${roomId}`)
+    const report = await ok('/api/reports?range=7d')
+    expect(
+      report.byAgent.find((row: { agentId: string }) => row.agentId === 'coder'),
+    ).toMatchObject({ spendUsd: 0.5, runtime })
+
+    // Its id stays taken, for both kinds of agent, while it is there and after it was removed.
+    const taken = async () => {
+      const another = await request('POST', '/api/coding-agents', {
+        id: 'coder',
+        name: 'Again',
+        runtime: 'codex',
+        workspace,
+        style,
+      })
+      const create = { id: 'coder', name: 'Again', role: 'Builds', model: 'm', style }
+      const preview = await request('POST', '/api/agents/preview', { kind: 'create', ...create })
+      for (const response of [another, preview]) {
+        expect(response.statusCode, response.body).toBe(409)
+        expect(response.json().error).toMatchObject({
+          code: 'conflict',
+          message: 'An agent with this ID already exists.',
+        })
+      }
+    }
+    await taken()
+    const removed = await request('DELETE', '/api/coding-agents/coder')
+    expect(removed.statusCode, removed.body).toBe(204)
+    expect((await ok('/api/coding-agents')).items).toEqual([])
+    await taken()
+    if (engine === null) expect(record.runtimes()).not.toContain(runtime)
+  },
+)
+
+test.each(NOT_RUN)(
+  'a chat turn waiting for a stored %s agent fails once, with a sentence',
+  async (runtime) => {
+    storeAgent(db, 'coder', runtime)
+    await publish()
+    await makeRoom()
+    await say('@coder please do it')
+    const settled = () =>
+      vi.waitFor(
+        () => {
+          expect(replies()).toHaveLength(1)
+          expect(openReplies()).toEqual([])
+        },
+        { timeout: 15_000, interval: 25 },
+      )
+    await settled()
+    const attempts = () =>
+      db.sqlite.prepare("SELECT turn_id, state FROM message_runs WHERE agent_id = 'coder'").all()
+    const before = attempts()
+    expect(before).toMatchObject([{ state: 'failed' }])
+    const sentence = `${LABEL[runtime]} is turned off in this version of Score.`
+    expect(JSON.stringify(replies()[0]!.parts)).toContain(sentence)
+    // A restart sends it nowhere again.
+    await rebootWith({ locator: serverLocator(record) })
+    await coding.recover()
+    await ingest.drain()
+    await settled()
+    expect(attempts()).toEqual(before)
+    expect(openRuns()).toEqual([])
+    expect(record.runtimes()).not.toContain(runtime)
+  },
+)
+
+test('a waiting turn whose room continued an outside session also fails once instead of being asked forever', async () => {
+  storeAgent(db, 'coder', 'opencode')
+  await publish()
+  await makeRoom()
+  db.sqlite
+    .prepare(
+      `INSERT INTO room_sessions (room_id, agent_id, session_id, mode)
+       VALUES (?, 'coder', 'outside-1', 'same_session')`,
+    )
+    .run(roomId)
+  await say('@coder please go on')
+  await vi.waitFor(() => expect(openReplies()).toEqual([]), { timeout: 5_000, interval: 25 })
+  expect(replies()).toHaveLength(1)
+  expect(JSON.stringify(replies()[0]!.parts)).toContain('OpenCode is turned off')
+})
+
+test('recovery of the coding runtime leaves runs of other engines alone', async () => {
+  storeRun(db, 'of-hermes', 'lead', 'hermes')
+  storeRun(db, 'of-score', 'lead', 'score')
+  for (const runtime of STORED) storeRun(db, `of-${runtime}`, 'gone', runtime)
+  await rebootWith({ locator: serverLocator(record) })
+  await coding.recover()
+  expect(runRow('of-hermes').status).toBe('running')
+  expect(runRow('of-score').status).toBe('running')
+  for (const runtime of STORED) expect(runRow(`of-${runtime}`).status).not.toBe('running')
+})
+
+test('any mix of stored agents lists whole, each with the engine of its row', async () => {
+  const stored = fc.record({ runtime: fc.constantFrom(...STORED), removed: fc.boolean() })
+  await fc.assert(
+    fc.asyncProperty(fc.array(stored, { maxLength: 6 }), async (rows) => {
+      db.sqlite.exec('DELETE FROM coding_agents')
+      rows.forEach((row, at) => storeAgent(db, `stored-${at}`, row.runtime, row.removed))
+      const expected = rows.flatMap((row, at) => (row.removed ? [] : [`stored-${at}`]))
+      const listed = (await ok('/api/coding-agents')).items as Shown[]
+      expect(listed.map((agent) => agent.id).sort()).toEqual(expected)
+      for (const detail of await coding.details())
+        expect(rows[Number(detail.id.slice(7))]!.runtime).toBe(detail.runtime)
+    }),
+    { numRuns: 25 },
+  )
+})
+
+test('a coding agent cannot take the id of a Hermes agent that is still being set up', async () => {
+  db.sqlite
+    .prepare(
+      "INSERT INTO agent_lifecycle (agent_id, incarnation_id, state, operation_id) VALUES ('fresh', '00000000-0000-4000-8000-000000000001', 'setting_up', '00000000-0000-4000-8000-000000000002')",
+    )
+    .run()
+  const made = await request('POST', '/api/coding-agents', {
+    id: 'fresh',
+    name: 'Fresh',
+    runtime: 'codex',
+    workspace,
+    style,
+    permission: 'read-only',
+    acknowledgeReads: true,
+  })
+  expect(made.statusCode, made.body).toBe(409)
+  expect(db.sqlite.prepare("SELECT 1 FROM coding_agents WHERE id = 'fresh'").get()).toBeUndefined()
+})
+
+test('on a real server engineFor refuses exactly the agents engineOf has no engine for', () => {
+  const { engines } = enginePort({ port: recordingPort().port, db, coding })
+  for (const runtime of STORED) {
+    storeAgent(db, `of-${runtime}`, runtime)
+    const refused = () => engines.engineFor(`of-${runtime}`)
+    if (engines.engineOf(`of-${runtime}`) === null)
+      expect(refused).toThrow(`${LABEL[runtime]} is turned off in this version of Score.`)
+    else expect(refused).not.toThrow()
+  }
+  expect(engines.engineFor('lead').engine).toBe('hermes')
+})

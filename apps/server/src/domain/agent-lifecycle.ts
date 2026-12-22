@@ -1,6 +1,7 @@
 import { AgentSummarySchema, type AgentDetail } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { engineOf } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 
 const Row = z.object({
@@ -21,7 +22,8 @@ export function agentPausedAt(sqlite: DatabaseSync, id: string): string | null {
 // "Pause <agent>" shows as the paused status until Resume, even while the agent is offline (the hold is durable and
 // Resume must stay reachable); a half-set-up or removed agent keeps its own status.
 export function applyLifecycle(sqlite: DatabaseSync, agent: AgentDetail): AgentDetail {
-  const next = applyLifecycleRow(sqlite, agent)
+  // Every projection and event passes here, so none can carry an engine other than the one that would run the agent.
+  const next = applyLifecycleRow(sqlite, { ...agent, engine: engineOf(sqlite, agent.id) })
   if (
     (next.lifecycle && next.lifecycle.state !== 'ready') ||
     agentPausedAt(sqlite, agent.id) === null

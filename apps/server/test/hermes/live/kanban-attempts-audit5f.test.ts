@@ -1,3 +1,4 @@
+import type { EnginePort } from '../../../src/engines/registry.ts'
 import type { TaskDetail } from '@score/contract'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { renameSync } from 'node:fs'
@@ -6,7 +7,6 @@ import { attemptSummary, listAttempts } from '../../../src/domain/kanban-attempt
 import { buildLanes } from '../../../src/domain/lanes.ts'
 import { computeReports } from '../../../src/domain/reports.ts'
 import { projectTask, readProjectedTask } from '../../../src/domain/tasks.ts'
-import type { HermesPort } from '../../../src/hermes/index.ts'
 import { LiveTasks } from '../../../src/hermes/live/tasks.ts'
 import { createBriefControl } from '../../../src/http/brief-control.ts'
 import { createTaskHolds } from '../../../src/http/task-holds.ts'
@@ -89,7 +89,7 @@ describe('pausing a brief', () => {
     const port = {
       getTask: async (id: string) => taskDetail(id),
       taskAction,
-    } as unknown as HermesPort
+    } as unknown as EnginePort
     const holds = createTaskHolds({ port, db: h.score, ingest: h.ingest })
     return {
       taskAction,
@@ -139,7 +139,7 @@ describe('hold actions revalidate ownership after reads', () => {
         return taskDetail(id, { hermesStatus: state === 'held' ? 'scheduled' : 'ready' })
       },
       taskAction,
-    } as unknown as HermesPort
+    } as unknown as EnginePort
     return { taskAction, holds: createTaskHolds({ port, db: h.score, ingest: h.ingest }) }
   }
 

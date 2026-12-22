@@ -1,0 +1,46 @@
+import { expect, test } from 'vitest'
+import {
+  AgentSummarySchema,
+  CodingRuntimeSchema,
+  ENGINE_CAPABILITIES,
+  EngineSchema,
+  OfferedCodingRuntimeSchema,
+  RequestedCodingRuntimeSchema,
+  RuntimeSchema,
+} from '../src/index.ts'
+
+test('the known lists hold every offered one', () => {
+  for (const engine of EngineSchema.options) expect(RuntimeSchema.options).toContain(engine)
+  for (const runtime of CodingRuntimeSchema.options)
+    expect(RuntimeSchema.options).toContain(runtime)
+  for (const runtime of OfferedCodingRuntimeSchema.options) {
+    expect(CodingRuntimeSchema.options).toContain(runtime)
+    expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
+    expect(EngineSchema.options).toContain(runtime)
+  }
+})
+
+test('every engine has a row; Score’s own can do nothing yet', () => {
+  expect(Object.keys(ENGINE_CAPABILITIES).sort()).toEqual([...EngineSchema.options].sort())
+  const { apiCost, rewind, ...rest } = ENGINE_CAPABILITIES.score
+  expect({ apiCost, rewind }).toEqual({ apiCost: true, rewind: 'no' })
+  expect(Object.values(rest).every((can) => can === false)).toBe(true)
+  expect(ENGINE_CAPABILITIES.codex).toMatchObject({ lead: false, worker: true, rewind: 'fresh' })
+})
+
+test('an agent summary keeps a null engine apart from a missing one', () => {
+  const agent = {
+    id: 'builder',
+    name: 'Builder',
+    role: '',
+    style: { color: '#19C39A', shape: 'hexagon' },
+    status: 'offline',
+    activity: null,
+    model: null,
+    served: false,
+    runtime: 'opencode',
+  }
+  expect(AgentSummarySchema.parse({ ...agent, engine: null }).engine).toBeNull()
+  expect(AgentSummarySchema.parse(agent).engine).toBeUndefined()
+  expect(AgentSummarySchema.safeParse({ ...agent, engine: 'opencode' }).success).toBe(false)
+})

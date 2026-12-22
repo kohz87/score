@@ -1,12 +1,12 @@
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type { SystemStatus } from '@score/contract'
 import type { BuildAppOptions } from './app-options.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
-import type { HermesPort } from './hermes/index.ts'
+import { registerWorkspaceBaseRoutes } from './http/workspace-base.ts'
+import { workspaceBase } from './workspace/base.ts'
+import type { EnginePort } from './engines/registry.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import type { UpdateFetcher } from './domain/about.ts'
@@ -23,7 +23,6 @@ import { registerBotTakeoverRoutes } from './http/bot-takeover.ts'
 import { registerCodingAgentRoutes } from './http/coding-agents.ts'
 import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
-import { hermesPortOf } from './runtimes/coding/port.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
 import { registerSessionRoutes } from './http/session.ts'
@@ -38,7 +37,7 @@ export interface SystemRouteDeps {
   config: Config
   db: ScoreDb | undefined
   ingest: Ingest | undefined
-  port: HermesPort
+  port: EnginePort
   coding: CodingRuntime | undefined
   clock: (() => number) | undefined
   securityPassword: SecurityPassword | undefined
@@ -77,9 +76,10 @@ export function registerSystemAndSessionRoutes({
       db,
       ingest,
       security: securityPassword,
-      ...(config.mode === 'fake' ? { workspaceBase: join(tmpdir(), 'score-workspaces') } : {}),
+      workspaceBase: () => workspaceBase(config, db).base,
       ...(clock ? { clock } : {}),
     })
+  if (db) registerWorkspaceBaseRoutes(app, { config, db })
   const terminalUnavailable = registerTerminal({
     app,
     config,
@@ -111,7 +111,7 @@ export function registerSystemAndSessionRoutes({
       ...(clock ? { clock } : {}),
     })
   registerSystemRoutes(app, getSystemStatus)
-  registerSubagentSetupRoutes(app, { port, hermes: hermesPortOf(port), db, ingest })
+  registerSubagentSetupRoutes(app, { port, db, ingest })
   // 3.15.0 (owner): update Hermes from Settings › System (a simulated flow in fake mode).
   if (db)
     registerBotTakeoverRoutes(app, {

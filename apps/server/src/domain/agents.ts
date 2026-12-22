@@ -10,6 +10,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { Ingest } from '../hub/ingest.ts'
 import { AgentDetailSchema, type AgentDetail } from '@score/contract'
+import { engineOf } from '../engines/engine-of.ts'
 import { withInheritance } from './team-rules.ts'
 import { applyLifecycle } from './agent-lifecycle.ts'
 import { getCodingAgent, isCodingAgent } from '../runtimes/coding/store.ts'
@@ -31,7 +32,10 @@ const StyleRowSchema = z.object({
 })
 export function readAgent(sqlite: DatabaseSync, id: string): AgentDetail | null {
   const row = sqlite.prepare('SELECT detail FROM agents_proj WHERE id = ?').get(id)
-  return row ? AgentDetailSchema.parse(JSON.parse(DetailRowSchema.parse(row).detail)) : null
+  if (!row) return null
+  const stored = JSON.parse(DetailRowSchema.parse(row).detail) as object
+  // Read now, not from the row: rows from before RT.R1b have none, and an engine can be turned off by an update.
+  return AgentDetailSchema.parse({ ...stored, engine: engineOf(sqlite, id) })
 }
 /** Id and display name of every projected agent: what Reports needs, without asking Hermes. */
 export function readAgentNames(sqlite: DatabaseSync): { id: string; name: string }[] {
@@ -99,6 +103,7 @@ export async function reconcileAgents(
           sqlite,
           AgentDetailSchema.parse({
             ...detail,
+            engine: engineOf(sqlite, detail.id),
             style: readAgentStyle(sqlite, detail.id) ?? detail.style,
           }),
         )
@@ -119,6 +124,7 @@ export async function reconcileAgents(
 export function updateProjectedAgent(sqlite: DatabaseSync, summary: AgentSummary): AgentSummary {
   let safe = AgentSummarySchema.parse({
     ...summary,
+    engine: engineOf(sqlite, summary.id),
     style: readAgentStyle(sqlite, summary.id) ?? summary.style,
   })
   const previous = readAgent(sqlite, summary.id)

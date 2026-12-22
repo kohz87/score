@@ -1,3 +1,4 @@
+import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { randomUUID } from 'node:crypto'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
 import { attachRunMessage, isCancelledTurn } from '../../domain/message-runs.ts'
@@ -14,6 +15,7 @@ import {
   KIND,
   TERMINAL_NOTE,
   UNRESOLVED_NOTE,
+  folderNote,
   oneLine,
   type ActiveRun,
 } from './service-types.ts'
@@ -108,7 +110,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     const checked = await checkRoot(folder, this.deps.policy)
     if (!checked.ok)
       throw new HttpError(422, 'workspace_unavailable', checked.reason, {
-        notice: `The workspace is unavailable: ${checked.reason}`,
+        notice: folderNote(folder, checked.reason),
         cause: 'workspace_unavailable',
       })
     // An owned turn runs only as a supervised unit (7.7b §1): a host that lost its units refuses it before admission.
@@ -252,14 +254,6 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     return { runId }
   }
 
-  /** The runtime a run belongs to (`runs.runtime`), or undefined when Score has no row for it. Controls route by it. */
-  runtimeOfRun(runId: string): string | undefined {
-    return (
-      this.deps.db.sqlite.prepare('SELECT runtime FROM runs WHERE id = ?').get(runId) as
-        { runtime: string } | undefined
-    )?.runtime
-  }
-
   /**
    * Whether any run of this agent is unresolved: queued or running, ended but not proven ended, a launch that isn't
    * settled, or a held process group. Such an agent can't be removed (7.7b §2, `409 agent_busy`).
@@ -269,7 +263,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     return (
       sqlite
         .prepare(
-          `SELECT 1 FROM runs WHERE profile = ? AND runtime != 'hermes' AND
+          `SELECT 1 FROM runs WHERE profile = ? AND runtime IN ${CODING_RUNTIMES_SQL} AND
              (status IN ('queued','running','waiting_for_approval') OR terminal_source = 'unconfirmed') LIMIT 1`,
         )
         .get(agentId) !== undefined ||

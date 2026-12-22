@@ -1,3 +1,4 @@
+import { enginePort } from '../../src/engines/registry.ts'
 import { expect, test, vi } from 'vitest'
 import { AgentPreviewSchema, type AgentStyle } from '@score/contract'
 import { buildApp } from '../../src/app.ts'
@@ -50,7 +51,11 @@ test.each([
   'enable_bridge',
   'verify_ready',
 ])('recovery continues after the verified %s step without repeating it', async (stepName) => {
-  const operations = new ProfileOperations(env.db, env.ingest, port)
+  const operations = new ProfileOperations(
+    env.db,
+    env.ingest,
+    enginePort({ port: port, db: env.db }),
+  )
   const realStep = port.profileStep.bind(port)
   let stopped: Promise<void> | undefined
   const spy = vi.spyOn(port, 'profileStep').mockImplementation(async (step, context) => {
@@ -67,7 +72,7 @@ test.each([
   expect(journal.state).toBe('running')
   expect(journal.steps.find((step) => step.name === stepName)?.state).toBe('completed')
   spy.mockRestore()
-  const resumed = new ProfileOperations(env.db, env.ingest, port)
+  const resumed = new ProfileOperations(env.db, env.ingest, enginePort({ port: port, db: env.db }))
   const calls = vi.spyOn(port, 'profileStep')
   await resumed.recover()
   await vi.waitFor(() => expect(resumed.get(operation.id).state).toBe('completed'), {
@@ -83,7 +88,11 @@ test.each(['export', 'delete_profile', 'purge_identity'])(
   async (stepName) => {
     const added = await create()
     await finished(added.id)
-    const operations = new ProfileOperations(env.db, env.ingest, port)
+    const operations = new ProfileOperations(
+      env.db,
+      env.ingest,
+      enginePort({ port: port, db: env.db }),
+    )
     const realStep = port.profileStep.bind(port)
     let stopped: Promise<void> | undefined
     const spy = vi.spyOn(port, 'profileStep').mockImplementation(async (step, context) => {
@@ -98,7 +107,11 @@ test.each(['export', 'delete_profile', 'purge_identity'])(
     await stopped
     expect(operations.get(operation.id).state).toBe('running')
     spy.mockRestore()
-    const resumed = new ProfileOperations(env.db, env.ingest, port)
+    const resumed = new ProfileOperations(
+      env.db,
+      env.ingest,
+      enginePort({ port: port, db: env.db }),
+    )
     const calls = vi.spyOn(port, 'profileStep')
     await resumed.recover()
     await vi.waitFor(() => expect(resumed.get(operation.id).state).toBe('completed'), {

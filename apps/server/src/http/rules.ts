@@ -23,6 +23,7 @@ import {
   writeBaseline,
 } from '../domain/team-rules.ts'
 import { HttpError } from '../errors.ts'
+import type { EnginePort } from '../engines/registry.ts'
 import {
   KNOWN_PATTERN_KEYS,
   ALWAYS_BLOCKED_KEYS,
@@ -31,7 +32,6 @@ import {
   goAheadRule,
   isKnownPatternKey,
   type ApprovalConfig,
-  type HermesPort,
 } from '../hermes/index.ts'
 import {
   NEVER_PREFIX,
@@ -51,7 +51,7 @@ const DryRunQuery = z.object({ dryRun: z.enum(['0', '1']).optional() })
 // per-profile approval settings are written only through the adapter's verified loop.
 export function registerRulesRoutes(
   app: FastifyInstance,
-  port: HermesPort,
+  port: EnginePort,
   ingest?: Ingest,
   db?: ScoreDb,
   clock = Date.now,
@@ -75,7 +75,7 @@ export function registerRulesRoutes(
   }
 
   async function agentIds(): Promise<string[]> {
-    return (await port.listAgents()).map((agent) => agent.id)
+    return (await port.engines.listAgents()).map((agent) => agent.id)
   }
   async function assertAgent(agentId: string): Promise<void> {
     if (!(await agentIds()).includes(agentId))
@@ -117,7 +117,7 @@ export function registerRulesRoutes(
   // Refreshes the stored detail of these agents (their permissions changed) and announces it.
   async function announce(ids: string[]): Promise<void> {
     const { ingest } = storage()
-    const details = z.array(AgentDetailSchema).parse(await port.listAgentDetails())
+    const details = z.array(AgentDetailSchema).parse(await port.engines.listAgentDetails())
     await ingest.submit({
       source: 'agent-rules',
       identity: randomUUID(),

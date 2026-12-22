@@ -1,3 +1,4 @@
+import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type {
   GateDecision,
   WorkflowRemapDecision,
@@ -200,7 +201,7 @@ export function tryAgain(
   )
   // A coding node held back by Score (20 prepared dispatches, or 20 refusals) is renewed, not reset: its generation
   // identities are never reused (7.7c §4).
-  if (latest && latest.runtime !== 'hermes' && latest.state === 'created') {
+  if (latest && isCodingRuntime(latest.runtime) && latest.state === 'created') {
     const step = node.step_id ? readStep(sqlite, orchId, node.step_id) : undefined
     const off = latest.suspended ? engineOffReason(step?.disposition) : null
     if (off) throw new HttpError(409, 'conflict', off)

@@ -8,6 +8,7 @@ import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
 import { CodingRuntimeLaunch } from './service-launch.ts'
 import {
+  folderNote,
   refusesResume,
   oneLine,
   TERMINAL_NOTE,
@@ -119,7 +120,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
     if (!checked.ok)
       return void (await endUnlaunched('workspace_unavailable', {
         status: 'failed',
-        error: `The workspace is unavailable: ${checked.reason}`,
+        error: folderNote(agent.workspace, checked.reason),
         costKind,
       }))
     // The final check before launching: a Stop or shutdown that arrived during the awaits above ends the turn unlaunched.

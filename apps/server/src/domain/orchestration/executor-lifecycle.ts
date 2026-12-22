@@ -103,7 +103,7 @@ export const lifecycleMethods = {
 
   async observeReadiness(this: OrchestratorRuntime): Promise<void> {
     try {
-      for (const agent of await this.options.port.listAgents()) {
+      for (const agent of await this.port.engines.listAgents()) {
         const before = this.served.get(agent.id)
         this.served.set(agent.id, agent.served)
         if (before === false && agent.served) await this.agentReady(agent.id)

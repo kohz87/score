@@ -5,16 +5,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 
-/** What runtimes/ still takes from hermes/. The list may only get shorter: lower MAX_ALLOWED with each removal. */
-export const ALLOWED = [
-  {
-    file: 'apps/server/src/runtimes/coding/port.ts',
-    name: 'HermesPort',
-    reason:
-      'the coding runtime is a Proxy over the Hermes port; RT.R1b replaces it with the engine registry',
-  },
-]
-export const MAX_ALLOWED = 1
+/**
+ * What runtimes/ may still take from hermes/: nothing since RT.R1b. The list only shrinks. An entry is
+ * `{ file, name, reason }`, and allows a type-only import of that name.
+ */
+export const ALLOWED = []
+export const MAX_ALLOWED = 0
 
 const posix = (path) => path.split(sep).join('/')
 const within = (path, dir) => path === dir || path.startsWith(dir + sep)
