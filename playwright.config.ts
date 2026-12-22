@@ -18,7 +18,8 @@ const attemptsSpec = /attempts\.spec\.ts$/
 // screenshot of another spec changes.
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
-const scoreAgentSpec = /score-(?:agent|tools|team|card|settings|memory-skills|helpers)\.spec\.ts$/
+const scoreAgentSpec =
+  /score-(?:agent|tools|team|card|settings|memory-skills|helpers|tasks|repeating)\.spec\.ts$/
 // The screens that make endpoints, keys and a Score agent: the same, and it sets a security password.
 const providersPort = String(Number(webPort) + 3)
 const providersURL = `http://127.0.0.1:${providersPort}`

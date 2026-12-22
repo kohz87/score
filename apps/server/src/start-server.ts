@@ -39,6 +39,7 @@ import { startBackgroundServices, startHoldRecovery } from './start-server-backg
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { buildScoreParts } from './start-server-score.ts'
+import { buildScoreWork } from './start-server-work.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
@@ -235,7 +236,15 @@ export async function startServer(
     await score.engine.recover()
     // The guarded port and the engine registry (RT.R1b) are built once: from here on only they hold the raw port, and every
     // consumer below gets `composite`. A step for a coding agent must reach the coding runtime, never Hermes.
-    const composite = enginePort({ port, db: database, coding, score: score.engine })
+    const guarded = enginePort({ port, db: database, coding, score: score.engine })
+    // Score's own tasks and repeating jobs (RT.R5-7). What a restart cut off ends here; they start as the last step below.
+    const work = buildScoreWork({
+      ...{ db: database, ingest, guarded, provider: score.provider },
+      onError: (error) => app?.log.error({ err: error }, 'Tasks and repeating jobs failed'),
+    })
+    lifecycle.work = work
+    await work.recover()
+    const composite = enginePort({ port: guarded, own: work.own })
     const codingRuntime = coding
     const executor = new Orchestrator({
       db: database,
@@ -310,6 +319,7 @@ export async function startServer(
       port: composite,
       coding,
       score,
+      work,
       ...(knowledge ? { knowledge } : {}),
       outbox,
       media,
@@ -400,6 +410,7 @@ export async function startServer(
       port: composite,
       lifecycle,
     })
+    work.start(app)
     return {
       app,
       bridgeApp,

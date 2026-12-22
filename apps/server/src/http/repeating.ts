@@ -39,16 +39,16 @@ export function registerRepeatingRoutes(
     orchestrator: Pick<Orchestrator, 'createWorkflowRun'>
     db: ScoreDb
     ingest: Ingest
-    port: Pick<EnginePort, 'engines' | 'listRoutines' | 'readRoutineOutputs'>
+    port: Pick<EnginePort, 'engines' | 'listRoutines' | 'readRoutineOutputs' | 'executionHold'>
     /** Starts the turns a tick reserved. */
     dispatch?: () => void
     clock?: () => number
     every?: number | null
   },
-): { tick: () => Promise<void> } {
+): { tick: () => Promise<void>; settle: () => Promise<void> } {
   const { db, port } = deps
   const clock = deps.clock ?? Date.now
-  const { tick, fire } = repeatingRunner({ ...deps, clock })
+  const { tick, settle, fire } = repeatingRunner({ ...deps, clock })
   const now = () => new Date(clock()).toISOString()
   const receipts = requestIdempotency(db, clock)
   const mutation = {
@@ -113,7 +113,7 @@ export function registerRepeatingRoutes(
     timer.unref?.()
     app.addHook('onClose', async () => clearInterval(timer))
   }
-  return { tick }
+  return { tick, settle }
 }
 
 /** The steps that name the agent in recipes that repeat (their latest version): what's assigned to it on a schedule. */

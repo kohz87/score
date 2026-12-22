@@ -460,3 +460,6 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R7-6b | The page sends the digest it showed | `apps/web/src/bold/move-from-hermes/MoveDialog.tsx` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/MoveDialog.test.tsx` |
 | R7-6c | Nothing that stays is asked for, and another reading ticks nothing that was turned down | `apps/web/src/bold/move-from-hermes/move-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/move-model.test.ts` |
 | R7-6d | No custom look reaches what a move asks a person to agree to | `apps/web/src/themes/protected-surfaces.ts` | PROPERTY-TESTED | `apps/web/src/themes/sanitise.move.test.ts`, `e2e/v2-move-from-hermes.spec.ts` |
+| R5-7a | With Hermes unreachable, Score agents' tasks and repeating jobs work | `apps/server/src/start-server-work.ts` | PROPERTY-TESTED | `apps/server/test/score/r5-join.property.test.ts` |
+| R5-7b | No unattended work starts before recovery is done | `apps/server/src/start-server-work.ts` | PROPERTY-TESTED | `apps/server/test/score/r5-join.property.test.ts`, `apps/server/test/score/r5-join.test.ts` |
+| R5-7c | While work is held, nothing starts by itself | `apps/server/src/start-server-work.ts` | PROPERTY-TESTED | `apps/server/test/score/r5-join.property.test.ts` |

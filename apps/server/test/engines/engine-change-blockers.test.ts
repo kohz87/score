@@ -200,13 +200,14 @@ const CASES: Case[] = [
     end: "UPDATE orchestrations SET status = 'stopped'",
   },
   {
-    ...{ name: 'a schedule', kind: 'schedule', agent: CODER, label: 'Release notes' },
+    // Since RT.R5-7 Score's own engine has schedules, so this stands only in the way to Codex.
+    ...{ name: 'a schedule', kind: 'schedule', agent: WRITER, label: 'Release notes' },
     put({ db }) {
-      workflow(db.sqlite, CODER)
+      workflow(db.sqlite, WRITER)
       insertRow(db.sqlite, 'recipe_schedules', {
         ...{ workflow_id: 'wf-1', schedule: '0 9 * * *', timezone: 'UTC', room_id: 'room-a' },
         ...{ enabled: 1, anchor_at: NOW, set_at: NOW },
-        agent_map: JSON.stringify([{ agentId: CODER, incarnation: 'one' }]),
+        agent_map: JSON.stringify([{ agentId: WRITER, incarnation: 'one' }]),
       })
     },
     end: 'UPDATE recipe_schedules SET enabled = 0',

@@ -50,13 +50,12 @@ test('for any lists: a figure is there exactly when it was counted, and is that 
             report && [report as Reports['byAgent'][number]],
           ).map((figure) => [figure.label, figure.value]),
         )
+        const takesTasks = engine === 'hermes' || engine === 'score'
         const mine = report?.agentId === 'builder' ? report : undefined
         expect(shown['open tasks']).toBe(
-          engine === 'hermes'
-            ? list?.filter(({ to, done }) => to === 'builder' && !done).length
-            : undefined,
+          takesTasks ? list?.filter(({ to, done }) => to === 'builder' && !done).length : undefined,
         )
-        expect(shown['done · 7d']).toBe(engine === 'hermes' ? mine?.finished : undefined)
+        expect(shown['done · 7d']).toBe(takesTasks ? mine?.finished : undefined)
         expect(shown['runs · 7d']).toBe(mine?.runs)
       },
     ),

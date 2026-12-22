@@ -324,6 +324,37 @@ offers an exact invocation id.
 - The turn's input, then the steps of this turn. The tools are listed again before each call, from the same facts as the gate's, so a tool
   that isn't offered is unknown to the gate too (R4-9a).
 
+### D4a. Tasks and schedules (RT.R5)
+
+Score keeps the tasks (`score_tasks`, ids `st_…`) and repeating jobs (`score_repeating`, `rj_…`) of its own agents and starts their
+work itself; Hermes keeps those of Hermes agents. `engines/own-work.ts` is the one place that chooses. A task or a due time becomes
+work like a trigger's call does (`domain/work/`): an opening message and a turn, or a place in the chat's "Next up". No list of what
+runs is kept in memory: every look reads the tables, so a look too many does nothing and a lost one is made up for by the next.
+
+**Start.** `start-server.ts` in this order: the database; Score's engine and its recovery (runs a crash left open end as interrupted);
+`work.recover()` (tasks whose work is over by that end: `blocked`, "Score restarted while this was running."); the app; the pauses'
+own recovery, which may wait for Hermes and isn't waited for, since every start reads the pause itself; the other background
+services; and last `work.start(app)`, from when on the 30 s tick runs. Until then a wake does nothing. **Shutdown** is the other way
+round: `work.close()` comes first, waits for what is being stored, and nothing starts after it.
+
+**What wakes it.** `wake` ends the tasks whose work is quiet and starts what is ready. It is called from these places only:
+
+| When | Where |
+| --- | --- |
+| A task was written, by a person, an agent's tool, a plan or the end of a pause; a turn ended; a job was closed or deleted | the one listener, `start-server-work.ts:123` |
+| Resume of an agent, the team or a brief | `app-routes-collaboration.ts:84` |
+| Every 30 s, for what no event tells (a time that comes, a key somebody added) | `start-server-work.ts:144` |
+| The last step of a start | `start-server-work.ts:149` |
+
+The same tick looks at the repeating jobs (`domain/repeating-runner.ts`). A time that is found more than 90 s late is noted as missed
+and never run by itself. The end of a turn also stores how repeating jobs ended, so a group chat is free at once.
+
+**While Score holds all work** (a copied home, a lost journal) neither starts anything. `reset-history` (`history-reset-work.ts`)
+leaves running tasks `blocked` with "Score’s work history was reset.", drops waiting times and lets repeating jobs go on from now.
+
+**A task's end.** An agent of Score says it with `tasks.finish` or `tasks.block`; both are offered only to a run that works on its
+agent's task. Without them its answer is the result. Hermes is asked nothing on any of these ways.
+
 ### D5. Score-owned state (`~/.score/score.db`, node:sqlite, forward-only SQL migrations)
 **Infrastructure:**
 - `events`: the stream log, with `epoch`.

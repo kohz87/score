@@ -59,6 +59,7 @@ export function buildApp({
   security,
   coding,
   score,
+  work,
   orchestrator,
   terminal,
 }: BuildAppOptions): FastifyInstance {
@@ -194,6 +195,7 @@ export function buildApp({
     ownsHome,
     orchestrator,
     bridge,
+    work,
   })
   if (collaboration && ingest) {
     registerTaskHoldParking(app, ingest, collaboration.holds, collaboration.ownerPaused)
@@ -209,6 +211,8 @@ export function buildApp({
       holds: collaboration.holds,
       control: collaboration.control,
       dispatch: collaboration.dispatch,
+      resumed: collaboration.resumed,
+      work,
       getSecurityPassword: () => securityPassword,
     })
   }

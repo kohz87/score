@@ -10,6 +10,7 @@ import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { PriceJob } from './domain/prices/job.ts'
 import type { ScoreEngine } from './engines/registry.ts'
+import type { ScoreWork } from './start-server-work.ts'
 
 interface DualServer {
   server: Server
@@ -39,6 +40,7 @@ export class ServerLifecycle {
   retention: NodeJS.Timeout | undefined
   score: ScoreEngine | undefined
   spendSnapshots: NodeJS.Timeout | undefined
+  work: ScoreWork | undefined
   stopping = false
   private closing: Promise<void> | undefined
   // Background jobs that touch the database or the adapter after an await (samplers, sweeps). Shutdown stops new ones,
@@ -60,6 +62,8 @@ export class ServerLifecycle {
 
   private async closeResources(): Promise<void> {
     this.stopping = true
+    // First of all: no task and no repeating job starts any more. A start that is being stored is joined with the other jobs.
+    if (this.work) this.track(this.work.close())
     clearInterval(this.retention)
     clearInterval(this.logRotation)
     this.certificateRenewal?.stop()

@@ -1088,6 +1088,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/compact-run.ts` — a summary a person asked for: its run, its limit, its end.
 - `apps/server/src/runtimes/score/session-context.ts` — the context meter of a Score session.
 - `apps/server/src/runtimes/score/session-calls.ts` — what a person does with a whole session: rewind, Compact, the meter.
+- `apps/server/src/runtimes/score/fake-task-tools.ts` — the `[fake:task …]` words.
 - `apps/server/test/score/own-tools-keys.property.test.ts` — keys and cut notes in Score's own tools; `apps/server/test/score/tools-loop-ask.test.ts` — a question inside a real turn; `apps/server/test/score/sandbox-next-command.test.ts` — after a command that could not be ended.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
@@ -1591,6 +1592,9 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
 - `apps/server/src/desks/view/png.ts` — RGBX to PNG.
 - `apps/server/src/desks/view/screens.ts` — screen registry, safety checks, frames, takeover input.
+- `apps/server/src/start-server-work.ts` — joins Score's tasks and jobs: recovery, wake, 30 s tick, close.
+- `apps/server/src/start-server-work-seed.ts` — fake mode's tasks and jobs (`SCORE_E2E_SEED_WORK=1`).
+- `apps/server/src/history-reset-work.ts` — ends Score's own work on a history reset.
 
 ## apps/server/test
 
@@ -1645,6 +1649,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/compaction*.ts` — their tests; `compaction-helpers.ts` plays long chats.
 - `apps/server/test/score/sub-agent-limits.test.ts`, `sub-agent-limits.property.test.ts` — the limits, cards and counts of helpers.
 - `apps/server/test/score/r4-join.test.ts` — RT.R4 through the routes of a whole server in fake mode; `join-chats.property.test.ts` — chats with summaries and rewinds against a chat that never had them, and a crash; `join-offered.property.test.ts` — offered tools against the gate; `join-fixes.test.ts` — what was wrong at the join.
+- `apps/server/test/score/r5-join*.ts` — tasks and jobs on the whole server; `r5-join-helpers.ts` starts it.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
@@ -1958,6 +1963,8 @@ likely to be the entry point for a change.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
+- `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
+- `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.
 - `apps/web/src/bold/tasks-tabs/` — the Tasks board's header and its styles (the views nav left with Workflows, RT.U1-3).
 - `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the Tasks header: title, action, "needs you" and the page's line.
 - `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the side cards (Before each run, Last runs), the recipes list on the left, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).

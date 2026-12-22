@@ -6,6 +6,7 @@ import type { SecurityPassword } from './auth/security-password.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { ScoreParts } from './start-server-score.ts'
+import type { ScoreWork } from './start-server-work.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { TerminalOptions } from './http/terminal.ts'
@@ -30,6 +31,10 @@ declare module 'fastify' {
     recoverPlanStarts?: () => Promise<number>
     // Test aid, present when the app has a database: resolves once no queued turn is being started.
     turnsIdle?: () => Promise<void>
+    // Present when the app has a database: sends the turns that wait. Nobody waits for it.
+    dispatchTurns?: () => void
+    // Present with an orchestrator: one look at what repeats, and at how its runs ended (RT.R5-7).
+    repeating?: { tick(): Promise<void>; settle(): Promise<void> }
     // Present only when the web terminal is on (SCORE_TERMINAL=1) and its native module loaded.
     terminals?: TerminalManager
   }
@@ -62,6 +67,8 @@ export interface BuildAppOptions {
   coding?: CodingRuntime
   /** Score's own agents (RT.R2); without it their routes, the providers' and the prices' are not served. */
   score?: ScoreParts
+  /** Score's tasks and repeating jobs; the server that made it keeps the time. Without it the app has a tick of its own. */
+  work?: Pick<ScoreWork, 'wake'>
   /** The orchestration executor (PLAN 7.5a); without it the orchestration routes are not served. */
   orchestrator?: Orchestrator
   /** Test hooks for the web terminal: a stand-in PTY, a launch description, limits (the origins come from config). */

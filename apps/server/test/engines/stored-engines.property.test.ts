@@ -32,6 +32,8 @@ import {
   serverLocator,
   type Recorder,
 } from '../runtimes/engines-off-helpers.ts'
+import { createRepeating } from '../../src/domain/repeating/store.ts'
+import { capabilitiesOf } from '../../src/engines/engine-of.ts'
 import { changeNow } from './engine-change-helpers.ts'
 import {
   recordingPort,
@@ -222,7 +224,7 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
   await fc.assert(
     fc.asyncProperty(fc.array(stored, { maxLength: 6 }), async (rows) => {
       db.sqlite.exec(
-        "DELETE FROM coding_agents; DELETE FROM agent_profile_texts; DELETE FROM agent_profiles WHERE id != 'provider-only'",
+        "DELETE FROM score_repeating; DELETE FROM coding_agents; DELETE FROM agent_profile_texts; DELETE FROM agent_profiles WHERE id != 'provider-only'",
       )
       rows.forEach((row, at) => storeAgent(db, `stored-${at}`, row.runtime, row.removed))
       const live = rows.flatMap((row, at) => (row.removed ? [] : [`stored-${at}`]))
@@ -240,7 +242,22 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
       const listed = async () =>
         ((await ok('/api/coding-agents')).items as Shown[]).map((agent) => agent.id).sort()
       expect(await listed()).toEqual(live.filter((id) => !changeable.includes(id)))
-      for (const id of changeable) changeNow(db, id, 'codex')
+      // Only while Score itself runs it can an agent have tasks and repeating jobs; the others are told so.
+      rows.forEach((_, at) => {
+        const id = `stored-${at}`
+        const can = changeable.includes(id)
+        expect(capabilitiesOf(db.sqlite, id)?.tasks ?? false).toBe(can)
+        const job = { title: 'Job', prompt: 'x', schedule: 'every 1h', timezone: 'UTC' }
+        const make = () => createRepeating(db.sqlite, id, job, new Date().toISOString())
+        if (can) expect(make()).toMatchObject({ agentId: id, enabled: true })
+        else expect(make).toThrow(/This agent (?:was removed|can’t have repeating jobs)\./)
+      })
+      for (const id of changeable) {
+        // Never left behind with an engine that can't do it: the change waits until the person has ended it.
+        expect(() => changeNow(db, id, 'codex')).toThrow('work that the new engine can’t do')
+        db.sqlite.prepare('DELETE FROM score_repeating WHERE agent_id = ?').run(id)
+        changeNow(db, id, 'codex')
+      }
       expect(await listed()).toEqual(live)
     }),
     { numRuns: 25 },

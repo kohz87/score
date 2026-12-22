@@ -1152,12 +1152,14 @@ string|null; answeredAt: string|null }`.
 ## 7. Tasks
 
 A task is a card on the Tasks page. `TaskSummary.by` says who keeps it: `score` (its own tables, ids `st_…`) or `hermes` (Hermes'
-board; absent means Hermes). **RT.R5-1 adds the shapes only: until RT.R5-7 every task is still made and kept by Hermes.**
+board; absent means Hermes). A new task is kept by the engine of its agent: Score's own agents have Score's tasks, Hermes agents
+Hermes' until they are copied. One without an agent is Score's.
 `hermesStatus` is the status word whoever keeps the task: `todo`, `ready`, `scheduled`, `running`, `review`, `blocked`, `done` or
 `archived` (Hermes also `triage`). Changes arrive on the stream as `task.upserted`. Schemas: `types.ts`, `task-edits.ts`.
 
 - **S** `GET /api/tasks?room=&agent=&needsYou=&column=` → `TasksSnapshot { asOfSeq; columns }`, the five `TaskColumn`s, archived
-  tasks left out. A task with an open approval is in `needs_you`. An agent of another engine than Hermes: empty columns.
+  tasks left out. A task with an open approval is in `needs_you`. An agent whose engine has no tasks: empty columns. `unreadable:
+  true` when Hermes' board couldn't be read: the answer then holds Score's own tasks only.
 - `GET /api/tasks/:taskId` → `TaskDetail`, with `briefId` when a run is linked. `completedAt` is always sent for a task Score keeps.
 - **H** `POST /api/tasks` `TaskCreateRequest` `{ title; body?; assignee?; roomId?; start?: 'now' | 'later'; dependsOn? }` →
   `201 TaskDetail` (`later` is the default). `dependsOn`: at most 20 task ids, each once; the task waits for all of them. The
@@ -2210,7 +2212,9 @@ tool results with `isError` and text `<code>: <message>`.
 | `rooms.list`                                                             | access          | Rooms the agent is a member of (not archived; ≤ 50): `{ rooms: { id; name; kind; members; lastMessage: { from; preview } \| null }[] }`                                                                                                                                  |
 | `rooms.post` `{ roomId; text ≤ 8 KiB }`                                  | access + writes | Stores an agent-authored message (`to: []`, text part `via: 'mcp'`, redacted) in a room the agent is a member of; it starts no run and `@mentions` are not routed. `404` for other rooms; `409` while the room is rewinding or the agent is not ready. → `{ messageId }` |
 | `tasks.list` `{ limit? ≤ 50 }`                                           | access          | Tasks where the agent is assignee or reviewer (`TaskSummary[]`)                                                                                                                                                                                                          |
-| `tasks.comment` `{ taskId; text ≤ 1500 }`                                | access + writes | A comment on such a task, text prefixed `[via MCP: <agentId>]`. `404` for other tasks                                                                                                                                                                                    |
+| `tasks.comment` `{ taskId; text ≤ 1500 }`                                | access + writes | A comment on such a task, text prefixed `[via MCP: <agentId>]`; a Score agent’s own call has no prefix. `404` for other tasks                                                                                                                                            |
+| `tasks.create` `{ title; body?; assignee?; dependsOn? }`                 | access + writes | A task that starts by itself once nothing it waits for is open; at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
+| `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
 
@@ -3257,7 +3261,8 @@ says what it ran on.
 
 Repeating jobs are standalone, like workspaces: one list across agents, each assigned to an agent or to a recipe (a schedule Score
 runs, `ScheduleText`). An agent's job says who keeps it, `by: 'score' | 'hermes'` (absent means Hermes, a cron job in that agent's
-profile). **RT.R5-1 adds the shapes only: until RT.R5-7 every agent's job is still made and kept by Hermes.** Ids are opaque.
+profile). Score's own agents have Score's jobs, Hermes agents Hermes'; an agent whose engine has none is refused with `422`. Ids are
+opaque.
 
 - **Schedules**, in an IANA time zone. Score's own jobs take `ScoreSchedule`: a 5-field cron expression, `every <n><m|h|d>`, or `at
   <UTC time>` for once (`at 2027-01-04T01:00:00.000Z`). Creating or changing one with another form is `400 bad_request` with
@@ -3274,7 +3279,7 @@ profile). **RT.R5-1 adds the shapes only: until RT.R5-7 every agent's job is sti
 | `GET /api/routines` | | | `RepeatingJobsResponse` `{ items: RepeatingJob[], unreadable: AgentId[] }`: every agent's repeating jobs |
 | `POST /api/agents/:agentId/routines` | paired browser, Idempotency-Key | `CreateRepeatingJob` `{ title, schedule, prompt, timezone?, model?, deliverTo?, spendCapUsd? }` | `RepeatingJob` |
 | `PATCH /api/routines/:id` | paired browser | `PatchRepeatingJob` (any of `enabled, title, schedule, prompt, timezone, model, deliverTo, spendCapUsd`; `model: null` unpins, `deliverTo: null` sends nowhere, `spendCapUsd: null` takes the cap away) | `RepeatingJob` |
-| `POST /api/routines/:id/move` | paired browser, Idempotency-Key | `{ agentId }` | `MovedRepeatingJob` `{ job, leftBehind }`: created for the other agent, then removed from this one; `leftBehind` is the old id when its removal failed (both exist) |
+| `POST /api/routines/:id/move` | paired browser, Idempotency-Key | `{ agentId }` | `MovedRepeatingJob` `{ job, leftBehind }`. Score's job goes over whole, with its id, its history and its next time. A Hermes job is created for the other agent, then removed from this one; `leftBehind` is the old id when its removal failed (both exist) |
 | `GET /api/recipe-schedules` | | | `RecipeSchedulesResponse` |
 | `PUT /api/workflows/:workflowId/schedule` | paired browser | `RecipeScheduleRequest` `{ schedule, timezone, roomId, enabled }` | `RecipeSchedule` |
 | `DELETE /api/workflows/:workflowId/schedule` | paired browser | | `{ workflowId }` |
@@ -3284,8 +3289,8 @@ profile). **RT.R5-1 adds the shapes only: until RT.R5-7 every agent's job is sti
 - `RepeatingJob` is `RoutineSummary` plus `agentId`, `nextRunAt`, `provider` (of a pinned model) and `deliverTo`.
 - Results of a Hermes job: one with `deliverTo` has each new run's output (Hermes saves it under the profile's `cron/output/<job>/`) posted into
   that chat as the agent's message, redacted, once. A job without it keeps its output in the agent's runs.
-- Moving a job: Score creates it for the other agent (same title, schedule, prompt, pinned model, results), then removes the old
-  one; past runs stay with the first agent.
+- Moving a Hermes job: Score creates it for the other agent (same title, schedule, prompt, pinned model, results), then removes the
+  old one; past runs stay with the first agent.
 - A recipe's schedule is Score's: one run per fire, started as a job in its chat (`roomId`). Score has to be running at that
   time; a fire it missed is recorded as `missed` and never run late on its own (Run now starts it). A fire Score can't start
   (the recipe was archived, the chat is gone, work is paused) is `failed` with a reason.

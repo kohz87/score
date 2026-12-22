@@ -25,7 +25,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
   const { apiCost, ownProviders, rewind, rooms, lead, worker, approvals, ...more } =
     ENGINE_CAPABILITIES.score
   // RT.R4-9.
-  const { compact, memory, skills, subagents, ...rest } = more
+  const { compact, memory, skills, subagents, tasks, schedules, ...rest } = more
   expect({ compact, memory, skills, subagents }).toEqual({
     compact: true,
     memory: true,
@@ -38,6 +38,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
     worker: true,
     approvals: true,
   })
+  expect({ tasks, schedules }).toEqual({ tasks: true, schedules: true })
   expect({ apiCost, ownProviders, rewind }).toEqual({
     apiCost: true,
     ownProviders: true,
@@ -47,6 +48,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
     expect(ENGINE_CAPABILITIES[engine].ownProviders).toBe(engine === 'score')
   expect(Object.values(rest).every((can) => can === false)).toBe(true)
   expect(ENGINE_CAPABILITIES.codex).toMatchObject({ lead: false, worker: true, rewind: 'fresh' })
+  expect(ENGINE_CAPABILITIES.codex).toMatchObject({ tasks: false, schedules: false })
 })
 
 test('an agent summary keeps a null engine apart from a missing one', () => {

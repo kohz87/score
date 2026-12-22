@@ -1,4 +1,3 @@
-import { ENGINE_CAPABILITIES, type EngineCapabilities } from '@score/contract'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { jobsOf, removeRepeating, turnOffJobsOf } from '../../../src/domain/repeating/store.ts'
 import { storeAgent, storeProfile } from '../../engines/engines-helpers.ts'
@@ -97,20 +96,14 @@ test('moved to another agent it keeps its id, history and next time; a model the
   r.next(id)
   const before = r.job(id)
   expect(r.move(id, 'reviewer')).toEqual({ ...before, agentId: 'reviewer' })
+  storeAgent(r.db, 'coder', 'codex')
+  expect(() => r.move(id, 'coder')).toThrow('This agent can’t have repeating jobs.')
   storeProfile(r.db, 'scorer', 'score')
-  expect(() => r.move(id, 'scorer')).toThrow('This agent can’t have repeating jobs.')
-  // From the join of R5 on it can.
-  const can = ENGINE_CAPABILITIES.score as EngineCapabilities
-  can.schedules = true
-  try {
-    expect(() => r.move(id, 'scorer')).toThrow('a model the other agent can’t use')
-    r.patch(id, { model: null })
-    expect(() => r.move(id, 'scorer')).toThrow('This agent isn’t in that chat.')
-    r.patch(id, { deliverTo: null })
-    expect(r.move(id, 'scorer')).toMatchObject({ id, agentId: 'scorer' })
-  } finally {
-    can.schedules = false
-  }
+  expect(() => r.move(id, 'scorer')).toThrow('a model the other agent can’t use')
+  r.patch(id, { model: null })
+  expect(() => r.move(id, 'scorer')).toThrow('This agent isn’t in that chat.')
+  r.patch(id, { deliverTo: null })
+  expect(r.move(id, 'scorer')).toMatchObject({ id, agentId: 'scorer' })
   // Out of the old agent's Direct chat, into the new one's own.
   const direct = r.make({ deliverTo: 'dm' })
   expect(r.move(direct.id, 'lead').deliverTo).toBeNull()

@@ -877,7 +877,12 @@ the way reads a key.
 200 turns goes on after a summary; a rewind across that summary gives the old text back; an agent uses in a second chat what it was
 told to remember in the first; it follows a skill; and two helpers work at once, one of them waits for a card, and Stop ends all three.
 
-**RT.R5 Schedules and tasks off Hermes.** **RT.R6 Screens run by Score.**
+**RT.R5 Schedules and tasks off Hermes**. Score keeps and does the tasks and repeating jobs of its own agents. Done when, in fake
+mode and once live, with the Hermes gateway stopped, a job repeats twice in its chat, a missed one is shown and not run, a plan of
+three tasks is done in order by two agents, one waits for a card, Pause and Resume hold, and a restart in the middle starts nothing
+twice.
+
+**RT.R6 Screens run by Score.**
 
 **RT.M The move from 3.x**, after R6: one rehearsed copy with a way back (design section 11). Not part of any other task.
 

@@ -105,20 +105,19 @@ describe('a room and a task', () => {
       unmount()
     }
   })
-  test('a task can’t be given to an agent whose engine has none, and says so', () => {
+  test('a task goes to a Score agent, never to an agent whose engine has none, which says so', () => {
     renderInRoom(
       <NewTaskDialog
-        agents={[helper, as('coder', 'codex'), ...agents]}
+        agents={[as('coder', 'codex'), helper, ...agents]}
         rooms={[room]}
         onClose={vi.fn()}
         onCreated={vi.fn()}
       />,
     )
-    expect(screen.getByLabelText<HTMLSelectElement>('Who does it').value).toBe('lead')
-    for (const id of ['helper', 'coder']) {
-      const option = screen.getByRole<HTMLOptionElement>('option', { name: `${id} · ${NO_TASKS}` })
-      expect(option.disabled).toBe(true)
-    }
+    expect(screen.getByLabelText<HTMLSelectElement>('Who does it').value).toBe('helper')
+    const option = (name: string) => screen.getByRole<HTMLOptionElement>('option', { name })
+    expect(option('helper').disabled).toBe(false)
+    expect(option(`coder · ${NO_TASKS}`).disabled).toBe(true)
   })
 })
 

@@ -7,6 +7,12 @@ import fc from 'fast-check'
 import { afterAll, beforeEach, expect, test, vi } from 'vitest'
 import { readAgent, storeAgent as project } from '../../src/domain/agents.ts'
 import { noteRemoved } from '../../src/domain/hermes-copy/leave.ts'
+import {
+  createRepeating,
+  jobsOf,
+  removeRepeating,
+  turnOffJobsOf,
+} from '../../src/domain/repeating/store.ts'
 import { removeProfile } from '../../src/domain/engine-change/profile-rows.ts'
 import {
   addNote,
@@ -111,7 +117,7 @@ test('any order of create, remove and create again: one engine serves the id, th
       sqlite.exec(
         `DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;
          DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;
-         DELETE FROM score_memory; DELETE FROM score_skills;
+         DELETE FROM score_memory; DELETE FROM score_skills; DELETE FROM score_repeating;
          DELETE FROM hermes_copies; DELETE FROM hermes_left;`,
       )
       const moves = movesOver({ db: world, ingest: createIngest(world) }, root)
@@ -152,6 +158,8 @@ test('any order of create, remove and create again: one engine serves the id, th
           }
         } else if (op === 'change engine') {
           if (live !== 'codex' && live !== 'score') continue
+          // The change asks the person to end these first.
+          for (const job of jobsOf(sqlite, ID)) removeRepeating(sqlite, job.id, NOW)
           const next: 'codex' | 'score' = live === 'codex' ? 'score' : 'codex'
           if (next === 'codex' && othersRow) {
             expect(() => changeNow(world, ID, next)).toThrow('belongs to an agent that was removed')
@@ -169,12 +177,15 @@ test('any order of create, remove and create again: one engine serves the id, th
             )
             setSkillFor(sqlite, ID, SKILL.name, true, NOW)
             ticked = agents
+            const job = { title: `Of agent ${agents}`, prompt: 'x', schedule: 'every 1h' }
+            createRepeating(sqlite, ID, { ...job, timezone: 'UTC' }, NOW)
           }
         } else if (op === 'remove') {
           if (live === null) continue
           noteRemoved(sqlite, ID, NOW)
           if (live === 'score') {
             removeScoreAgent(sqlite, ID, NOW)
+            turnOffJobsOf(sqlite, ID, 'This agent was removed.', NOW)
             removeCodingAgent(sqlite, ID, NOW)
             sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
             // If its first row was a program's: nobody runs a removed agent, so only the name of the engine differs.
@@ -219,6 +230,13 @@ test('any order of create, remove and create again: one engine serves the id, th
       // No note of an earlier agent is left for this one.
       expect(notesOf(sqlite, ID).every(({ text }) => text === `Of agent ${agents}`)).toBe(true)
       if (live === null) expect(memorySection(sqlite, ID)).toBe('')
+      // Nor a repeating job that would run: those of an earlier one are off and say why.
+      for (const job of jobsOf(sqlite, ID))
+        expect(job).toMatchObject(
+          live === 'score' && job.title === `Of agent ${agents}`
+            ? { enabled: true }
+            : { enabled: false, pausedReason: 'This agent was removed.' },
+        )
       // Nor a skill; one that was given stays while another engine runs the agent.
       expect(skillNamesOf(sqlite, ID)).toEqual(ticked === agents ? [SKILL.name] : [])
       // The update. Hermes has a profile of that name whatever happened: the worst case.

@@ -6,6 +6,7 @@ import type { Ingest } from '../../hub/ingest.ts'
 import { readAgent } from '../agents.ts'
 import { removeCodingAgent } from '../../runtimes/coding/store.ts'
 import { noteRemoved } from '../hermes-copy/leave.ts'
+import { turnOffJobsOf } from '../repeating/store.ts'
 import { removeAllTicks } from '../skills/store.ts'
 import { syncTeamRoomMembers } from '../team-room.ts'
 import { removeAllNotes } from './memory.ts'
@@ -40,6 +41,7 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
       removeScoreAgent(sqlite, agentId, now)
       removeAllNotes(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
+      turnOffJobsOf(sqlite, agentId, 'This agent was removed.', now)
       // Also the row it kept from another engine, and its MCP access.
       removeCodingAgent(sqlite, agentId, now)
       sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(agentId)

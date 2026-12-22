@@ -3,7 +3,7 @@ import { agentCan, agentEngine } from './agent-page/engine-sections.ts'
 
 // RT.R2-13: an agent whose engine has only direct chats is listed in every picker of rooms, teams, jobs and workflows, but
 // can't be chosen there. What it can do is read from ENGINE_CAPABILITIES; no picker names an engine. Since RT.R3 Score's own
-// engine has rooms, leading and steps, but no tasks yet.
+// engine has rooms, leading and steps, and since RT.R5 tasks.
 
 export const DIRECT_ONLY = 'Direct chats only for now'
 export const NO_TASKS = 'Can’t take tasks yet'
@@ -17,7 +17,7 @@ export const isDirectOnly = (agent: EngineOf) =>
 /** For a list of names (`<option>`, a chip): the reason stands beside the name. */
 export const directOnlyNote = (agent: EngineOf) => (isDirectOnly(agent) ? ` · ${DIRECT_ONLY}` : '')
 
-/** Only Hermes' board has tasks for now: the reason beside an agent that can't be given one, or null. */
+/** The reason beside an agent that can't be given one, or null. */
 export const taskRefusal = (agent: EngineOf): string | null =>
   agentCan(agent, 'tasks') ? null : isDirectOnly(agent) ? DIRECT_ONLY : NO_TASKS
 

@@ -33,6 +33,8 @@ export function repeatingRunner(deps: {
   onError?: (message: string) => void
 }): {
   tick: () => Promise<void>
+  /** Only stores how runs of Score's own jobs ended, which frees their group chats. */
+  settle: () => Promise<void>
   fire: (
     workflowId: string,
     at: string,
@@ -60,6 +62,13 @@ export function repeatingRunner(deps: {
     }
   }
 
+  async function settle(): Promise<void> {
+    for (const fire of db.read(endedFires))
+      await write(`Storing how repeating job ${fire.id} ended`, (sqlite) =>
+        settleFire(sqlite, fire, now()),
+      )
+  }
+
   /** Ends first: a job whose last run has ended is free for its next time, and so is its chat. */
   async function ownJobs(): Promise<void> {
     if (db.read((sqlite) => jobsAhead(sqlite, now())).length)
@@ -67,10 +76,7 @@ export function repeatingRunner(deps: {
         for (const job of jobsAhead(sqlite, now())) correctJob(sqlite, job, now())
         return []
       })
-    for (const fire of db.read(endedFires))
-      await write(`Storing how repeating job ${fire.id} ended`, (sqlite) =>
-        settleFire(sqlite, fire, now()),
-      )
+    await settle()
     let started = false
     const hold = port.executionHold?.() ?? null
     for (const { id, dueAt } of db.read((sqlite) => dueJobs(dueRows(sqlite, now()), now()))) {
@@ -151,5 +157,5 @@ export function repeatingRunner(deps: {
     }
   }
 
-  return { tick, fire }
+  return { tick, settle, fire }
 }

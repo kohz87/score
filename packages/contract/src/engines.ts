@@ -44,8 +44,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     ownProviders: false,
     rewind: 'yes',
   },
-  // R5 adds tasks and schedules;
-  // R6 the screen.
+  // R6 adds the screen.
   score: {
     rooms: true,
     lead: true,
@@ -55,8 +54,8 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     memory: true,
     skills: true,
     subagents: true,
-    tasks: false,
-    schedules: false,
+    tasks: true,
+    schedules: true,
     screen: false,
     quota: false,
     apiCost: true,
