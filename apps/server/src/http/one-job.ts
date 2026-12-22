@@ -25,7 +25,7 @@ export function registerOneJobRoutes(
     ingest: Ingest
     port: EnginePort
     /** Starts the lead turns a started queue item reserved. */
-    dispatch: () => Promise<void>
+    dispatch: () => void
     orchestrator?: Orchestrator
     clock?: () => number
   },
@@ -84,7 +84,7 @@ export function registerOneJobRoutes(
         app.log.error({ err: error, roomId }, 'Starting the next queued trigger call failed')
       }
     }
-    if (started) await dispatch()
+    if (started) dispatch()
   }
 
   // At start: a job that ended while Score was down left its room's queue waiting (review).
@@ -125,7 +125,7 @@ export function registerOneJobRoutes(
     await Promise.allSettled(
       running.map(async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
     )
-    await dispatch()
+    dispatch()
     return JobSchema.parse(
       db.read((sqlite) => {
         const row = jobRow(sqlite, jobId)

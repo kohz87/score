@@ -70,6 +70,7 @@ export interface OrchestratorRuntime
   pumping: Promise<void> | undefined
   again: boolean
   closed: boolean
+  recovered: boolean
   timer: NodeJS.Timeout | undefined
   maintenanceTimer: NodeJS.Timeout | undefined
   unsubscribe: (() => void) | undefined

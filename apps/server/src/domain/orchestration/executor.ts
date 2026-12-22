@@ -29,6 +29,8 @@ const OrchestratorCore = class Orchestrator {
   private pumping: Promise<void> | undefined
   private again = false
   private closed = false
+  /** Until the attempts of the last start are settled nothing is sent: recovery would take a new one for an old one. */
+  private recovered = false
   private timer: NodeJS.Timeout | undefined
   private maintenanceTimer: NodeJS.Timeout | undefined
   private unsubscribe: (() => void) | undefined

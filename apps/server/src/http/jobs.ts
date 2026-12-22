@@ -62,7 +62,7 @@ export function registerJobRoutes(
     port: EnginePort
     mutation: { preHandler: preHandlerHookHandler[]; onSend: onSendHookHandler }
     /** Starts the turns a decision queued. */
-    redispatch: () => Promise<void>
+    redispatch: () => void
   },
 ): void {
   const { db, ingest, port, mutation, redispatch } = deps
@@ -84,7 +84,7 @@ export function registerJobRoutes(
     await Promise.allSettled(
       running.map(async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
     )
-    await redispatch()
+    redispatch()
   }
 
   // PLAN 11.1c: the person's answer to a paused or stuck exchange, and a job's Stop.

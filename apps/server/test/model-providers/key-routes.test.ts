@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import Fastify from 'fastify'
 import { createHash } from 'node:crypto'
 import { chmodSync, rmSync, writeFileSync } from 'node:fs'
@@ -63,6 +64,23 @@ test('a key with a space, another character or the wrong length is refused, neve
   expect(row()?.keySealed).toBeNull()
   expect((await putKey('a'.repeat(16))).statusCode).toBe(200)
   expect((await putKey('b'.repeat(512))).statusCode).toBe(200)
+})
+
+test('a web address in the key field is a mistake the answer names, not a broken key file; nothing is stored', async () => {
+  const { putKey, row } = await withProvider()
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom('https', 'http', 'HTTPS', 'ftp'),
+      fc.stringMatching(/^[a-z0-9]{8,40}\.example(\/[a-z0-9]{0,20})?$/),
+      async (scheme, rest) => {
+        const answer = await putKey(`${scheme}://${rest}`)
+        expect(refusal(answer)).toEqual([400, 'bad_request'])
+        expect(answer.json().error.message).toContain('web address')
+        expect(row()?.keySealed).toBeNull()
+      },
+    ),
+    { numRuns: 20 },
+  )
 })
 
 test('an agent added since the list was read: refused with the new list, then accepted', async () => {

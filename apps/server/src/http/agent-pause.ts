@@ -27,7 +27,7 @@ export function registerAgentPauseRoutes(
     ingest: Ingest
     port: EnginePort
     holds: TaskHolds
-    dispatch?: () => Promise<void>
+    dispatch?: () => void
     clock?: () => number
     orchestrator?: Pick<Orchestrator, 'recordHold'> &
       Partial<Pick<Orchestrator, 'admissionChanged'>>
@@ -106,7 +106,7 @@ export function registerAgentPauseRoutes(
       },
     })
     await orchestrator?.admissionChanged?.()
-    await dispatch?.()
+    dispatch?.()
     const failed = await holds.release({ kind: 'agent', id: agentId })
     const agent = await refresh(agentId)
     if (failed.length)

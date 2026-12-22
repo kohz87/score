@@ -1242,6 +1242,12 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/job-store.ts` — active-job rules, job creation and latest-message lookup.
 - `apps/server/src/domain/exchanges/turn-limits.ts` — the turn limits a person may set (none by default): counting, raising, and what an agent is told.
 - `apps/server/src/domain/exchanges/job-limits.ts` — sets or takes off a running job's turn limit and lets go what waited at it.
+- `apps/server/src/domain/exchanges/result-reads.ts` — the bounded reads behind Results and the Workbench: newest turns, messages with a result.
+- `apps/server/src/domain/routing-dispatch.ts` — the dispatcher: one pass over the queued turns, `kick` for requests, `idle` for tests.
+- `apps/server/src/domain/routing-queue.ts` — which queued turns may start now.
+- `apps/server/src/domain/routing-admission.ts` — what a turn starts with: its frozen input and pictures.
+- `apps/server/src/domain/routing-refusals.ts` — ends a turn refused for good and says so in the room.
+- `apps/server/src/domain/routing-summaries.ts` — automatic summaries after a reply completed; none after Stop.
 - `apps/server/src/domain/message-reads.ts` — the reads of a conversation every turn makes, each bounded by an index.
 - `apps/server/src/domain/triggers/triggers.ts` — public trigger facade: lifecycle, call and secret re-exports.
 - `apps/server/src/domain/triggers/trigger-rows.ts` — trigger row schema, reads and contract mapping.
@@ -1472,6 +1478,15 @@ likely to be the entry point for a change.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
+- `apps/server/test/engines/pass-wakes.test.ts` — a turn queued as a pass ends starts another pass.
+- `apps/server/test/http/pass-not-awaited.test.ts` — no request and no listener waits for a pass or answers with a turn's error.
+- `apps/server/test/helpers/await-turns.ts` — makes a test's requests and `flushListeners` wait for the pass they started.
+- `apps/server/test/domain/spend-total.property.test.ts` — the cost the database keeps per job equals the full sum.
+- `apps/server/test/domain/decision-caps.property.test.ts` — choices that ask the spend cap first; which subagent totals pause a talk.
+- `apps/server/test/domain/job-results-bounds.property.test.ts` — what Results and the Workbench read of a long job.
+- `apps/server/test/domain/summary-after-stop.test.ts` — no automatic summary after Stop or in a closed job.
+- `apps/server/test/hub/turn-key-retention.property.test.ts` — when the keys of a run and a turn are deleted.
+- `apps/server/test/orchestration/kick-before-recovery.test.ts` — a run started while the orchestrator still recovers.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
 - `apps/server/test/db-score-approvals.test.ts` — the rebuild of the approvals table on a used database and on random rows; its CHECKs and its trigger.
 - `apps/server/test/domain/score-approval-closed.property.test.ts` — a Score agent's approval that ended takes no answer; its place and grant on the card.

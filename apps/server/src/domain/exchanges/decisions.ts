@@ -12,7 +12,7 @@ import { storeMessage } from '../rooms.ts'
 import { roomMembers } from './actions.ts'
 import { stopExchanges } from './apply.ts'
 import { stopDecider, stopJobTurns } from './exchange-stops.ts'
-import { heldTurn, hold, release } from './budget.ts'
+import { heldTurn, hold, release, type HeldTurn } from './budget.ts'
 import {
   exchangeRow,
   jobRow,
@@ -185,7 +185,8 @@ export function decideExchange(
       return { drafts: stopped.drafts, running: [...leadRunning, ...stopped.running] }
     }
     case 'retry':
-      return done(release(sqlite, exchange.id, now))
+      // The person's own caps hold for these too: one that is reached is shown, and the turn waits for its answer.
+      return done(release(sqlite, exchange.id, now, { check: true }))
     case 'reassign': {
       if (
         !roomMembers(sqlite, job.room_id).includes(decision.to) ||
@@ -202,21 +203,21 @@ export function decideExchange(
       sqlite
         .prepare('UPDATE exchanges SET to_agent_id = ? WHERE id = ?')
         .run(decision.to, exchange.id)
-      return done(release(sqlite, exchange.id, now, { agentId: decision.to }))
+      return done(release(sqlite, exchange.id, now, { agentId: decision.to, check: true }))
     }
     case 'answer_to_lead': {
       const held = heldTurn(sqlite, exchange.id)
       if (!lead || !held) throw new HttpError(409, 'conflict', 'There is no answer to pass on.')
+      // Written into the held turn first: a cap may hold it once more, and whatever lets it go then must still send it
+      // to the lead and end the exchange.
+      const answer: HeldTurn = { ...held, agentId: lead, exchangeId: null, resume: 'done' }
       const drafts = updateExchange(
         sqlite,
         exchange.id,
-        { state: 'done', outcome: 'answered' },
+        { outcome: 'answered', held: JSON.stringify(answer) },
         now,
       )
-      drafts.push(
-        ...release(sqlite, exchange.id, now, { agentId: lead, exchangeId: null }),
-        ...updateExchange(sqlite, exchange.id, { state: 'done' }, now),
-      )
+      drafts.push(...release(sqlite, exchange.id, now, { check: true }))
       // The exchange the question came from waited on the asker, who can't go on: the person picks who does.
       const parent = exchange.parent_id ? exchangeRow(sqlite, exchange.parent_id) : null
       if (parent?.state === 'waiting_on_agent' && parent.to_agent_id === exchange.from_agent_id) {

@@ -39,7 +39,7 @@ export function registerRoomRoutes(
   media?: MediaStore,
   workspaces?: AgentWorkspaces,
   knowledge?: KnowledgeVault,
-): () => Promise<void> {
+): RoutingDispatcher {
   // JSON escaping can expand a valid 16 KB text beyond the default receipt limit.
   const receipts = requestIdempotency(db, clock, (app.initialConfig.bodyLimit ?? 1048576) + 65536)
   const mutation = {
@@ -69,14 +69,14 @@ export function registerRoomRoutes(
     ingest,
     port,
     mutation,
-    redispatch: () => routing.dispatch(),
+    redispatch: () => routing.kick(),
   })
   registerSessionCompactionRoutes(app, {
     port,
     db,
     ingest,
     mutation,
-    redispatch: () => routing.dispatch(),
+    redispatch: () => routing.kick(),
     clock,
     ...(knowledge ? { knowledge } : {}),
   })
@@ -142,5 +142,5 @@ export function registerRoomRoutes(
   registerVersionRoutes(app, deps)
   registerMessageRunRoutes(app, deps)
   registerMessagePostRoutes(app, deps)
-  return () => routing.dispatch()
+  return routing
 }

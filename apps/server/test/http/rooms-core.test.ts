@@ -2,6 +2,7 @@ import { RoomSchema, type Message } from '@score/contract'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { openDatabase } from '../../src/db/index.ts'
 import { storeMessage, updateMessage } from '../../src/domain/rooms.ts'
@@ -221,14 +222,17 @@ test('read marker persists across reopen', async () => {
   db.close()
   db = openDatabase(join(dir, 'score.db'))
   ingest = createIngest(db, { clock: () => scheduler.now() })
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake' }),
-    logger: false,
-    db,
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake' }),
+      logger: false,
+      db,
+      ingest,
+      port,
+      clock: () => scheduler.now(),
+    }),
     ingest,
-    port,
-    clock: () => scheduler.now(),
-  })
+  )
   expect(DetailSchema.parse((await get(`/api/rooms/${room.id}`)).json()).room.unread).toBe(0)
 })
 

@@ -12,7 +12,8 @@ const ORIGIN = '_ORIGIN'
 const KEY = /^[\x21-\x7e]{16,512}$/
 /** The provider's address, pasted into the wrong field. No key holds this, and as a "secret" it would vanish from all text. */
 const isAddress = (text: string) => text.includes('://')
-const isKey = (text: string) => KEY.test(text) && !isAddress(text)
+/** What `seal` takes; whoever asks a person for a key asks this first. */
+export const isKey = (text: string) => KEY.test(text) && !isAddress(text)
 /** Before anything else is asked of it: a key with a slip in it is still a secret. */
 const hide = (key: string) => {
   if (!isAddress(key)) registerKnownSecret(key)

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { enginePort } from '../../src/engines/registry.ts'
 import { wfHarness, type Harness } from '../workflows/wf-harness.ts'
@@ -18,14 +19,17 @@ let roomId: string
 beforeEach(async () => {
   h = await wfHarness()
   stub = await scoreStub(h, ['score-a'])
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: `${h.dir}/home` }),
-    logger: false,
-    db: h.db,
-    ingest: h.ingest,
-    port: enginePort({ port: h.port, db: h.db, score: stub.score }),
-    clock: () => h.scheduler.now(),
-  })
+  app = awaitTurns(
+    buildApp({
+      config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: `${h.dir}/home` }),
+      logger: false,
+      db: h.db,
+      ingest: h.ingest,
+      port: enginePort({ port: h.port, db: h.db, score: stub.score }),
+      clock: () => h.scheduler.now(),
+    }),
+    h.ingest,
+  )
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

@@ -28,7 +28,7 @@ export function createBriefControl(deps: {
   ingest: Ingest
   holds: TaskHolds
   /** Wakes the room queue after a resume instead of waiting for its periodic sweep. */
-  dispatch?: () => Promise<void>
+  dispatch?: () => void
 }): BriefControl {
   const { db, ingest, holds, dispatch } = deps
   const isPaused = (briefId: string) =>
@@ -82,7 +82,7 @@ export function createBriefControl(deps: {
           return emitBriefChange(sqlite, briefId, true)
         },
       })
-      await dispatch?.()
+      dispatch?.()
       const failed = await holds.release({ kind: 'brief', id: briefId })
       if (failed.length)
         throw new HttpError(
