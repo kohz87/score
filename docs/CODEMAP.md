@@ -878,7 +878,11 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine/stop-outcome.ts` — what a Stop request found.
 - `apps/server/src/domain/engine/provider-base.ts` — a model provider before "used by" is filled in.
 - `apps/server/src/domain/engine/dispatch-marks.ts` — marks a refusal raised before anything was sent (`notDispatched`).
-- `apps/server/src/domain/engine/command-check/` — what a shell command is judged as; `types.ts` holds the answer (`CommandCheck`).
+- `apps/server/src/domain/engine/pattern-keys.ts` — the category names of dangerous commands that rules hold.
+- `apps/server/src/domain/engine/command-check/` — what a shell command is judged as: `check.ts` (`checkCommand`), `split.ts`, `reader.ts` and `words.ts` (reading), `carriers.ts` (programs that run others), `normalise.ts`, `text.ts` (one-pass helpers), `patterns-*.ts` and `score-patterns.ts` (rows), `types.ts` (`CommandCheck`).
+- `apps/server/test/engine/` — the command check against Hermes' answers, its properties and its time.
+- `apps/server/test/fixtures/command-check/` — the commands, Hermes' answers, and the differences with reasons.
+- `scripts/hermes-answers.py` — makes `hermes-answers.json`; runs none of the commands.
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
 - `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
@@ -942,6 +946,22 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/names.ts` — tool names as a model sees them, and the table back.
 - `apps/server/src/runtimes/score/tools/host-key.ts` — the scheme, host and port of an address, for grants.
 - `apps/server/src/runtimes/score/tools/limits.ts` — the limits of a turn with tools.
+- `apps/server/src/runtimes/score/tools/check-call.ts` — a model's words to a checked call: schemas, limits, error texts.
+- `apps/server/src/runtimes/score/tools/digest.ts` — canonical JSON and the digest of a call with its place.
+- `apps/server/src/runtimes/score/tools/card.ts` — the card's texts, and whether a person sees the whole call.
+- `apps/server/src/runtimes/score/tools/gate-rules.ts` — run, block, error or ask, and grant keys; no side effects.
+- `apps/server/src/runtimes/score/tools/file-request.ts` — paths, the request to the sandbox program and its answer.
+- `apps/server/src/runtimes/score/tools/file-script.ts` — the program that opens workspace files, inside the sandbox.
+- `apps/server/src/runtimes/score/tools/file-tools.ts` — read, search, write and edit.
+- `apps/server/src/runtimes/score/tools/seen-files.ts` — which files a run has read.
+- `apps/server/src/runtimes/score/tools/tool-text.ts` — every tool result: keys out, then the cut.
+- `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
+- `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody.
+- `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, TCP, TLS), `pinned-error.ts` (codes).
+- `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
+- `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
+- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker), `start-process.ts` (only process start), `docker-run.ts` (run, Stop), `removal.ts` (remove until gone), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts`.
+- `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
 - `apps/server/src/shares/` — public share pages, markdown and rate limits.
 - `apps/server/src/terminal/` — PTY terminal manager, tickets and environment.
 - `apps/server/src/themes/` — theme packages, built-ins, CSS validation and split storage.

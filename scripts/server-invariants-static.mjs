@@ -72,7 +72,9 @@ export function checkServerInvariants(root = process.cwd()) {
       }
       // INV boundary-2..4: Hermes paths, hook/event names and the CLI verb stay inside hermes/.
       for (const { line, number } of codeLines(text)) {
-        if (HERMES_PATHS.test(line))
+        // The command check knows Hermes' folder as a dangerous target: text of a pattern, never opened.
+        const isPattern = rel.endsWith('domain/engine/command-check/patterns-files.ts')
+        if (HERMES_PATHS.test(line) && !isPattern)
           errors.push(`${rel}:${number} names a Hermes path outside apps/server/src/hermes/.`)
         if (HERMES_NAMES.test(line))
           errors.push(

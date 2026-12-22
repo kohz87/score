@@ -36,7 +36,8 @@ const listed = (allowed) =>
   Object.fromEntries(Object.entries(allowed).map(([file, [found]]) => [file, found]))
 const total = (allowed) => Object.values(allowed).reduce((sum, [found]) => sum + found, 0)
 
-const SERVER = read('apps/server/src', /^(?:engines|hermes)\//)
+// The command check judges the text of shell commands: a program named there is no engine.
+const SERVER = read('apps/server/src', /^(?:engines|hermes|domain\/engine\/command-check)\//)
 const OUTSIDE_LAUNCHER = SERVER.filter((file) => !file.rel.startsWith('runtimes/coding/'))
 const WEB = read('apps/web/src', /fixtures|test-data|test-helpers/)
 
