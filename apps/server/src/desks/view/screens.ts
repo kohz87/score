@@ -1,6 +1,6 @@
 import { lstat } from 'node:fs/promises'
 import { connect } from 'node:net'
-import { join } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type { BotInputEvent } from '@score/contract'
 import {
   CONTROL_IDLE_MS,
@@ -8,25 +8,32 @@ import {
   type BotScreenFrame,
   type BotScreenOptions,
   type BotScreenStatus,
-} from './bot-screen-types.ts'
-import { RfbSession, keyEvent, pointerEvent } from './bot-screen-protocol.ts'
-import { encodePng } from './bot-screen-png.ts'
-import { type LeaseView, readLease, sandboxed } from './bot-screen-lease.ts'
+  type LeaseView,
+  type ScreenPlace,
+  UNREADABLE_LEASE,
+} from './types.ts'
+import { RfbSession, keyEvent, pointerEvent } from './rfb-session.ts'
+import { encodePng } from './png.ts'
 
 const IDLE_CLOSE_MS = 15_000
+
+interface Entry {
+  session: RfbSession
+  /** Where this connection goes; a screen that moved gets a new one. */
+  socket: string
+  lastUsed: number
+  png: BotScreenFrame | null
+}
 
 const ours = (lease: LeaseView, control: BotControl) =>
   lease.holder === 'human' && lease.viewerId === control.viewerId && lease.epoch === control.epoch
 
 /**
- * One shared session per profile, opened on demand and closed after 15 s without a viewer. The lease is read before
+ * One shared session per agent, opened on demand and closed after 15 s without a viewer. The lease is read before
  * every status and frame; while a human holds the screen nothing is served and the framebuffer is dropped.
  */
 export class BotScreens {
-  private sessions = new Map<
-    string,
-    { session: RfbSession; lastUsed: number; png: BotScreenFrame | null }
-  >()
+  private sessions = new Map<string, Entry>()
   private controls = new Map<string, BotControl>()
   private sweeper: NodeJS.Timeout | null = null
   constructor(private readonly options: BotScreenOptions) {}
@@ -35,7 +42,7 @@ export class BotScreens {
   control(agentId: string): BotControl | undefined {
     return this.controls.get(agentId)
   }
-  /** Hermes' lease now names this takeover: frames and input go to its owner only. */
+  /** The lease now names this takeover: frames and input go to its owner only. */
   setControl(agentId: string, control: BotControl) {
     this.controls.set(agentId, control)
   }
@@ -63,20 +70,19 @@ export class BotScreens {
 
   /** The current frame as PNG, or the status explaining why there is none. */
   async frame(agentId: string, viewer?: string): Promise<BotScreenFrame | BotScreenStatus> {
-    const { status, lease, botDir } = await this.inspect(agentId, viewer)
-    if (status.state !== 'running' || !lease || !botDir) return status
-    const entry = this.sessions.get(agentId)
+    const { status, lease, entry } = await this.inspect(agentId, viewer)
+    if (status.state !== 'running' || !lease || !entry) return status
     // Swept or dropped between the status read and here.
-    if (!entry || entry.session.closed) return { state: 'off' }
+    if (entry.session.closed) return { state: 'off' }
     const { session } = entry
     if (entry.png?.seq !== session.seq)
       entry.png = {
         seq: session.seq,
         png: encodePng(session.width, session.height, session.pixels()),
       }
-    // Read again after the grab, as Hermes' own thumbnail does: a takeover racing the read may already show a person's
-    // session, so the frame is dropped rather than served.
-    const after = await readLease(botDir)
+    // Read again after the grab: a takeover racing the read may already show a person's session, so the frame is
+    // dropped rather than served.
+    const after = await this.lease(agentId)
     if (
       after.holder !== lease.holder ||
       after.epoch !== lease.epoch ||
@@ -85,11 +91,13 @@ export class BotScreens {
       this.settle(agentId, after)
       return { state: 'human' }
     }
+    // Another caller found the screen somewhere else meanwhile: this picture is of the old one.
+    if (this.sessions.get(agentId) !== entry) return { state: 'off' }
     return entry.png
   }
 
   /**
-   * Sends one batch of input for a takeover. Checked first: the takeover is this owner's, and Hermes' lease still names
+   * Sends one batch of input for a takeover. Checked first: the takeover is this owner's, and the lease still names
    * it. Anything else ends the takeover and sends nothing.
    */
   async input(
@@ -103,8 +111,7 @@ export class BotScreens {
     // Past the idle window or the hard limit it is over, even if the 5-s sweep hasn't ended it yet.
     const at = this.now()
     if (at - control.lastInput > CONTROL_IDLE_MS || at >= control.expiresAt) return 'lost'
-    const { status } = await this.inspect(agentId, viewer)
-    const entry = this.sessions.get(agentId)
+    const { status, entry } = await this.inspect(agentId, viewer)
     if (status.state !== 'running' || status.control?.takeoverId !== takeoverId || !entry)
       return 'lost'
     const { width, height } = entry.session
@@ -144,20 +151,14 @@ export class BotScreens {
   private async inspect(
     agentId: string,
     viewer: string | undefined,
-  ): Promise<{ status: BotScreenStatus; lease?: LeaseView; botDir?: string }> {
-    const home = this.options.profileHome(agentId)
-    if (!home)
-      return {
-        status: { state: 'unavailable', reason: 'Score doesn’t know this agent’s profile.' },
-      }
-    const botDir = join(home, 'bot-desktop')
-    if (await sandboxed(botDir)) {
+  ): Promise<{ status: BotScreenStatus; lease?: LeaseView; entry?: Entry }> {
+    const place = await this.options.source.place(agentId)
+    if ('state' in place) {
       this.drop(agentId)
-      return { status: { state: 'sandboxed' } }
+      return { status: place }
     }
-    const socketPath = join(botDir, 'rfb.sock')
-    const dirInfo = await lstat(botDir).catch(() => null)
-    const info = dirInfo ? await lstat(socketPath).catch(() => null) : null
+    const dirInfo = await lstat(place.folder).catch(() => null)
+    const info = dirInfo ? await lstat(place.socket).catch(() => null) : null
     if (!dirInfo || !info) {
       this.drop(agentId)
       return { status: { state: 'off' } }
@@ -165,6 +166,8 @@ export class BotScreens {
     const uid = this.options.uid ?? process.getuid?.()
     const owned = (stats: { uid: number }) => uid === undefined || stats.uid === uid
     if (
+      // The folder's checks say something about the socket only when it lies in that folder.
+      resolve(dirname(place.socket)) !== resolve(place.folder) ||
       !dirInfo.isDirectory() ||
       !owned(dirInfo) ||
       !info.isSocket() ||
@@ -176,17 +179,17 @@ export class BotScreens {
         status: { state: 'unavailable', reason: 'The screen’s socket isn’t one Score can trust.' },
       }
     }
-    const lease = await readLease(botDir)
+    const lease = await this.lease(agentId)
     const control = this.settle(agentId, lease)
     if (lease.holder === 'human' && (!control || control.owner !== viewer))
       return { status: { state: 'human' } }
-    const entry = await this.open(agentId, socketPath)
+    const entry = await this.open(agentId, place)
     if (!entry) return { status: { state: 'off' } }
     entry.lastUsed = this.now()
     entry.session.demand()
     return {
       lease,
-      botDir,
+      entry,
       status: {
         state: 'running',
         width: entry.session.width,
@@ -222,6 +225,14 @@ export class BotScreens {
     return control
   }
 
+  /** A lease that can't be read counts as held by a person, whatever source it comes from. */
+  private async lease(agentId: string): Promise<LeaseView> {
+    try {
+      return await this.options.source.lease(agentId)
+    } catch {
+      return UNREADABLE_LEASE
+    }
+  }
   private now() {
     return (this.options.clock ?? Date.now)()
   }
@@ -231,16 +242,17 @@ export class BotScreens {
     entry.session.close()
     this.sessions.delete(agentId)
   }
-  private async open(agentId: string, socketPath: string) {
+  private async open(agentId: string, { socket: path }: ScreenPlace): Promise<Entry | null> {
     let entry = this.sessions.get(agentId)
-    if (entry?.session.closed) {
-      this.sessions.delete(agentId)
+    if (entry && (entry.session.closed || entry.socket !== path)) {
+      this.drop(agentId)
       entry = undefined
     }
     if (!entry) {
-      const socket = (this.options.connect ?? ((path) => connect(path)))(socketPath)
+      const socket = (this.options.connect ?? ((to) => connect(to)))(path)
       entry = {
         session: new RfbSession(socket, this.options.clock),
+        socket: path,
         lastUsed: this.now(),
         png: null,
       }

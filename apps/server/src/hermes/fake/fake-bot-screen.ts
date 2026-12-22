@@ -1,5 +1,5 @@
 import type { BotScreenStatus } from '@score/contract'
-import { encodePng } from '../live/bot-screen.ts'
+import { encodePng } from '../../desks/view/png.ts'
 
 // The demo team's Bot Desktop (3.3.0): builder has a screen running, drawn here — a desktop with a browser window
 // whose progress bar moves once a second, so the live view visibly updates. Everyone else's screen is off.

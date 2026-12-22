@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { type LeaseView, UNREADABLE_LEASE } from '../../desks/view/types.ts'
 
 const LeaseSchema = z
   .object({
@@ -10,14 +11,6 @@ const LeaseSchema = z
   })
   .loose()
 
-export interface LeaseView {
-  holder: 'agent' | 'human'
-  viewerId: string | null
-  epoch: number
-}
-// Hermes' reading of a file it can't parse: a human holds it, and it is nobody's viewer (never Score's).
-const UNREADABLE: LeaseView = { holder: 'human', viewerId: 'unreadable-lease', epoch: -1 }
-
 /** Hermes' rule (lease.py `_read`): no file = the agent holds; unreadable or corrupt = a human holds. */
 export async function readLease(botDir: string): Promise<LeaseView> {
   let raw: string
@@ -26,18 +19,18 @@ export async function readLease(botDir: string): Promise<LeaseView> {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ENOENT'
       ? { holder: 'agent', viewerId: null, epoch: 0 }
-      : UNREADABLE
+      : UNREADABLE_LEASE
   }
   try {
     const parsed = LeaseSchema.safeParse(JSON.parse(raw.replace(/^\uFEFF/u, '')))
-    if (!parsed.success) return UNREADABLE
+    if (!parsed.success) return UNREADABLE_LEASE
     return {
       holder: parsed.data.holder,
       viewerId: parsed.data.viewer_id ?? null,
       epoch: parsed.data.epoch ?? 0,
     }
   } catch {
-    return UNREADABLE
+    return UNREADABLE_LEASE
   }
 }
 

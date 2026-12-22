@@ -1,12 +1,12 @@
-// Code every engine uses must not depend on Hermes (RT.R1a, docs/invariants/v2-runtime.md). runtimes/ may import
-// from hermes/ only what is listed below, as a type; domain/engine/ may not reach hermes/ at all, not even through
+// Code every engine uses must not depend on Hermes (RT.R1a, docs/invariants/v2-runtime.md). runtimes/ and desks/ may
+// import from hermes/ only what is listed below, as a type; domain/engine/ may not reach hermes/ at all, not even through
 // other files; nothing outside hermes/ may `export … from` it.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 
 /**
- * What runtimes/ may still take from hermes/: nothing since RT.R1b. The list only shrinks. An entry is
+ * What runtimes/ and desks/ may still take from hermes/: nothing since RT.R1b. The list only shrinks. An entry is
  * `{ file, name, reason }`, and allows a type-only import of that name.
  */
 export const ALLOWED = []
@@ -93,8 +93,9 @@ export function checkEngineBoundary(root = process.cwd(), allowed = ALLOWED, max
       errors.push(`${rel} uses ${what}: the boundary check cannot follow it.`)
   }
 
-  for (const path of sources(join(src, 'runtimes'))) {
+  for (const path of ['runtimes', 'desks'].flatMap((folder) => sources(join(src, folder)))) {
     const rel = posix(relative(root, path))
+    const area = posix(relative(src, path)).split('/')[0]
     const { found, unreadable } = references(path)
     refuse(rel, unreadable)
     for (const { spec, names, kind, typeOnly } of found) {
@@ -105,7 +106,7 @@ export function checkEngineBoundary(root = process.cwd(), allowed = ALLOWED, max
         // Marked used even when the kind is wrong: the entry is not stale.
         if (entry) used.add(entry)
         if (!entry)
-          errors.push(`${rel} imports ${name} from ${spec}: runtimes/ must not use hermes/.`)
+          errors.push(`${rel} imports ${name} from ${spec}: ${area}/ must not use hermes/.`)
         else if (!typeOnly || kind === 'export')
           errors.push(`${rel} takes ${name} from ${spec}: only a type-only import is allowed.`)
       }

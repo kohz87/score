@@ -1,14 +1,17 @@
+// A minimal RFB 3.8 client: it sends SetPixelFormat, SetEncodings and FramebufferUpdateRequest, and reads the pixels.
+// Nothing behind the socket filters input, so this side is the filter: KeyEvent and PointerEvent go out only through
+// `BotScreens.input`, never anything else (no cut text, no desktop size, no QEMU or other extensions).
 import type { Socket } from 'node:net'
-import { MAX_SIDE } from './bot-screen-types.ts'
+import { MAX_SIDE } from './types.ts'
 
 const REQUEST_GAP_MS = 500
 
 // ---- The only bytes the client writes ----
-export const CLIENT_VERSION = Buffer.from('RFB 003.008\n', 'latin1')
-export const SECURITY_NONE = Buffer.from([1])
-export const CLIENT_INIT_SHARED = Buffer.from([1])
+const CLIENT_VERSION = Buffer.from('RFB 003.008\n', 'latin1')
+const SECURITY_NONE = Buffer.from([1])
+const CLIENT_INIT_SHARED = Buffer.from([1])
 /** 32 bpp, little-endian, true colour, shifts 0/8/16: pixels land in memory as R, G, B, X. */
-export function setPixelFormat(): Buffer {
+function setPixelFormat(): Buffer {
   const b = Buffer.alloc(20)
   b[0] = 0
   b[4] = 32 // bits per pixel
@@ -24,7 +27,7 @@ export function setPixelFormat(): Buffer {
   return b
 }
 /** Raw (0) and the DesktopSize pseudo-encoding (−223) only: everything else stays unadvertised. */
-export function setEncodings(): Buffer {
+function setEncodings(): Buffer {
   const encodings = [0, -223]
   const b = Buffer.alloc(4 + 4 * encodings.length)
   b[0] = 2
@@ -32,11 +35,7 @@ export function setEncodings(): Buffer {
   encodings.forEach((encoding, i) => b.writeInt32BE(encoding, 4 + 4 * i))
   return b
 }
-export function framebufferUpdateRequest(
-  incremental: boolean,
-  width: number,
-  height: number,
-): Buffer {
+function framebufferUpdateRequest(incremental: boolean, width: number, height: number): Buffer {
   const b = Buffer.alloc(10)
   b[0] = 3
   b[1] = incremental ? 1 : 0

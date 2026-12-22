@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { ScoreDb } from '../../db/index.ts'
 import type { CommandRequest, RewindOutcome } from '../bridge/rewind-broker.ts'
-import { type BotControl, type BotScreens, CONTROL_IDLE_MS, readLease } from './bot-screen.ts'
+import type { BotScreens } from '../../desks/view/screens.ts'
+import { type BotControl, CONTROL_IDLE_MS } from '../../desks/view/types.ts'
+import { readLease } from './bot-screen-lease.ts'
 
 // 3.17.0 (docs/briefs/3.17.0-take-over.md): a person takes over an agent's Bot Desktop from Score. Control is taken and
 // returned only through Hermes' own lease functions, run by Score's plugin in the profile's gateway; Score never writes
