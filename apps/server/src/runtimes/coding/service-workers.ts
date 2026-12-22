@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { WorkerReadiness } from '@score/contract'
 import type { CodingWorkerFacts } from '../../domain/orchestration/supported-agents.ts'
 import { checkRoot } from '../../workspace/policy.ts'
+import { turnedOff } from './cli.ts'
 import { driverFor } from './drivers.ts'
 import {
   buildPolicy,
@@ -61,8 +62,10 @@ export class CodingRuntimeWorkers extends CodingRuntimeViews {
     command?: { file: string; args: readonly string[] },
   ):
     | { ok: true; id: string }
-    | { ok: false; cause: 'agent_changed' | 'reach_unverifiable'; detail: string } {
+    | { ok: false; cause: 'agent_changed' | 'reach_unverifiable' | 'engine_off'; detail: string } {
     const driver = driverFor(policy.runtime)
+    if (!this.deps.locator.offers(driver))
+      return { ok: false, cause: 'engine_off', detail: turnedOff(driver) }
     let resolved = command
     if (!resolved) {
       const native = this.deps.locator.nativeCommand(driver)
@@ -121,7 +124,7 @@ export class CodingRuntimeWorkers extends CodingRuntimeViews {
     const refusal = await this.cliRefusal(agent, driver, false)
     if (refusal) {
       const readiness: WorkerReadiness =
-        refusal.cause === 'cli_missing'
+        refusal.cause === 'cli_missing' || refusal.cause === 'engine_off'
           ? 'not_installed'
           : refusal.cause === 'reach_unverifiable'
             ? 'level_unverified'

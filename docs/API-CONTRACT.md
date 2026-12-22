@@ -1329,6 +1329,18 @@ unsupported`. Hermes-profile endpoints for an agent id that is a coding agent (`
 `/routines`, …) answer `409 unsupported`. Rewind is not available for them: a room rewind hides the messages in Score and drops that
 room's CLI session (`skipped: no_session`).
 
+**Turned-off runtimes (RT.E1, decision 190).** This version starts Codex only. Claude Code and Antigravity are turned off:
+their program is never run, not even for its version. `…/runtimes` leaves them out; creating one is
+`422 cli_not_installed` with the sentence "<label> is turned off in this version of Score."; an existing agent's
+`cli.state` is `not_supported` and `cli.problem` is that sentence; its new turns, job steps and recipe steps are refused
+with it; its model list is empty (`source: 'none'`) and it has no terminal command (opening its live session answers the
+terminal's general `409`, "This agent’s CLI or its workspace isn’t available on this computer."). Its history, spend, Stop, start-up
+recovery of an open run and Remove keep working. A job or recipe step already under way is refused once, not retried: a
+lead-planned step fails with the sentence; a recipe step waits (`waitingFor: 'agent_unavailable'`, needs-you `coding_held_back`,
+the node's `reason` is the sentence) and `try-again` answers `409` with it. `PUT /api/rooms/:roomId/efforts/:agentId` and
+`…/models/:agentId` refuse a new value with `422 unsupported` and the sentence; clearing one still works. The rest of this
+section describes every runtime the schemas name.
+
 - `GET /api/coding-agents/runtimes` → `{ items: CodingRuntimeInfo[] }`: `{ runtime: 'claude-code'|'codex'|'antigravity'; label; state:
 'ready'|'not_installed'|'not_supported'|'untested_version'; version: string|null; testedVersions: string[]; quota: string; message:
 string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; warning: string|null }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on (Claude Code, Codex; Antigravity has no help check and simply runs).

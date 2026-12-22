@@ -30,10 +30,12 @@ export function CodingFacts({ coding }: { coding: CodingAgent }) {
           <code>{coding.workspace}</code>
         </dd>
       </div>
-      <div>
-        <dt>Quota source</dt>
-        <dd className="team-facts-plain">{coding.quota}</dd>
-      </div>
+      {coding.cli.state !== 'not_supported' && (
+        <div>
+          <dt>Quota source</dt>
+          <dd className="team-facts-plain">{coding.quota}</dd>
+        </div>
+      )}
     </dl>
   )
 }

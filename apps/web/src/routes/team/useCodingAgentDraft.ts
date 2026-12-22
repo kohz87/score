@@ -18,7 +18,7 @@ export function useCodingAgentDraft(
 ) {
   const queryClient = useQueryClient()
   const runtimes = useQuery(codingRuntimesQuery)
-  const [runtime, setRuntime] = useState<CodingRuntime>('claude-code')
+  const [runtime, setRuntime] = useState<CodingRuntime>('codex')
   const [id, setId] = useState('')
   const [name, setName] = useState('')
   const [role, setRole] = useState('')

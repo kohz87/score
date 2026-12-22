@@ -19,6 +19,7 @@ import { HttpError } from '../errors.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
+import { turnedOffFor } from '../runtimes/coding/port.ts'
 
 const RoomParams = z.object({ roomId: z.string().min(1).max(256) })
 const MemberParams = RoomParams.extend({ agentId: z.string().min(1).max(256) })
@@ -50,6 +51,8 @@ export function registerChatEffortRoutes(
     // Going back to its own is always allowed, so a member taken out can still be cleared.
     if (effort !== null && !db.read((sqlite) => isMember(sqlite, roomId, agentId)))
       throw new HttpError(400, 'bad_request', `${agentId} isn’t in this chat.`)
+    const off = effort === null ? null : turnedOffFor(port, agentId)
+    if (off) throw new HttpError(422, 'unsupported', off)
     const levels = db.read((sqlite) => effortLevelsOf(sqlite, agentId))
     if (effort !== null && !levels.includes(effort))
       throw new HttpError(

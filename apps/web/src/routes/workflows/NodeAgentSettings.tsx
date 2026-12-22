@@ -3,6 +3,7 @@ import { runtimeLabel } from '../../components/runtime-label.ts'
 import { StepModelFields } from '../../bold/recipe-step/StepModelFields.tsx'
 import { AgentChip } from '../orchestrations/RunDecisions.tsx'
 import { TemplateField } from './TemplateField.tsx'
+import { useTurnedOffAgents } from '../team/turned-off.ts'
 import { EstimateField } from './NodeInspectorFields.tsx'
 import { refusalFor } from './node-inspector-helpers.ts'
 import type { AgentNode, Commit, Patch } from './node-inspector-types.ts'
@@ -24,8 +25,10 @@ export function NodeAgentSettings({
   issueFor: (field: string) => boolean
 }) {
   const picked = agents.find((agent) => agent.id === node.agentId)
+  const turnedOff = useTurnedOffAgents(agents)
   const codingNote =
-    picked?.runtime === 'claude-code' || picked?.runtime === 'codex'
+    !turnedOff.has(node.agentId) &&
+    (picked?.runtime === 'claude-code' || picked?.runtime === 'codex')
       ? `${runtimeLabel(picked.runtime)} works on this computer, in its own workspace. Starting the run asks you to accept what it can read.`
       : null
 
@@ -44,7 +47,7 @@ export function NodeAgentSettings({
           )}
           {agents.map((agent) => {
             const cli = runtimeLabel(agent.runtime)
-            const refused = refusalFor(agent.runtime)
+            const refused = turnedOff.has(agent.id) ? 'turned off' : refusalFor(agent.runtime)
             return (
               <option key={agent.id} value={agent.id} disabled={refused !== null}>
                 {agent.name}

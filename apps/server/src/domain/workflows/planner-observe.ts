@@ -1,4 +1,5 @@
 import { WORKFLOW_LIMITS } from '@score/contract'
+import { engineOffReason } from '../orchestration/engine-off.ts'
 import { addCodingStored, refuseAttempt, setStepStatus, utf8Bytes } from '../orchestration/ops.ts'
 import type { AttemptRow, StepRow } from '../orchestration/store.ts'
 import { defOf, emit, failRun, setState, type Pass } from './planner-context.ts'
@@ -92,11 +93,14 @@ const CODING_HOLD_REASON: Record<string, string> = {
   held_back: 'its start was held back 20 times: waiting for you to try again',
 }
 
+const holdReason = (disposition: string | null): string | undefined =>
+  engineOffReason(disposition) ?? CODING_HOLD_REASON[disposition ?? '']
+
 /** A blocked coding step that still has its one suspended attempt: it waits for a decision and is never replaced. */
 function heldCodingStep(p: Pass, step: StepRow): boolean {
   return (
     step.status === 'blocked' &&
-    CODING_HOLD_REASON[step.disposition ?? ''] !== undefined &&
+    holdReason(step.disposition) !== undefined &&
     p.attempts.some((a) => a.step_id === step.id && a.suspended)
   )
 }
@@ -180,7 +184,7 @@ export function observe(p: Pass): boolean {
             changed = true
             break
           }
-          const reason = CODING_HOLD_REASON[why]!
+          const reason = holdReason(why)!
           if (node.state !== 'running' || node.reason !== reason) {
             setState(p, node.node_id, 'running', { reason })
             changed = true

@@ -1,3 +1,4 @@
+import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import type { AgentSummary, Exchange, ExchangeOption, Job } from '@score/contract'
 import { useMemo, useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
@@ -42,8 +43,9 @@ function ExchangeRequestCard({
   const sentMatchesPause = sent !== null && sent.pause === pauseIdentity
   if (sent !== null && !sentMatchesPause) setSent(null)
   const sentText = sentMatchesPause ? sent.text : null
+  const turnedOff = useTurnedOffAgents(agents)
   const reassignChoices = agents.filter(
-    (agent) => agent.id !== exchange.from && agent.id !== exchange.to,
+    (agent) => agent.id !== exchange.from && agent.id !== exchange.to && !turnedOff.has(agent.id),
   )
   // Reassign never starts on the agent who has the turn (`exchange.to`): the first legal choice is the pick.
   const [form, setForm] = useState({
@@ -54,10 +56,13 @@ function ExchangeRequestCard({
     turns: '4',
   })
 
+  // Derived, never stored: a choice that stops being offered (its engine reads as turned off) can't be sent.
+  const reassignTo = reassignChoices.some((agent) => agent.id === form.agent)
+    ? form.agent
+    : (reassignChoices[0]?.id ?? '')
+
   async function choose(option: ExchangeOption) {
     if (needsForm(option)) {
-      if (option === 'reassign')
-        setForm((current) => ({ ...current, agent: reassignChoices[0]?.id ?? '' }))
       setPending(option)
       setError(null)
       return
@@ -66,7 +71,7 @@ function ExchangeRequestCard({
   }
 
   async function send(option: ExchangeOption) {
-    const body = decisionBody(option, form)
+    const body = decisionBody(option, { ...form, agent: reassignTo })
     if (option === 'send_back' && !('note' in body && body.note))
       return setError('Write a short note for the author.')
     if (option === 'step_in' && !('text' in body && body.text))
@@ -164,7 +169,7 @@ function ExchangeRequestCard({
             <label>
               Give the turn to
               <select
-                value={form.agent}
+                value={reassignTo}
                 onChange={(event) => setForm({ ...form, agent: event.target.value })}
               >
                 {reassignChoices.map((agent) => (

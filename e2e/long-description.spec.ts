@@ -46,9 +46,10 @@ test('a long agent description stays on one line in the @mention menu', async ({
       id,
       name: id,
       role,
-      runtime: 'claude-code',
+      runtime: 'codex',
       style: { color: '#19C39A', shape: 'triangle' },
       permission: 'read-only',
+      acknowledgeReads: true,
     }),
   ).toMatchObject({ id })
   try {

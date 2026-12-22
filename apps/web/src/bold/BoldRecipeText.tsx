@@ -2,6 +2,7 @@ import type { AgentSummary, WorkflowNode } from '@score/contract'
 import { runtimeLabel } from '../components/runtime-label.ts'
 import { StepModelFields } from './recipe-step/StepModelFields.tsx'
 import { TemplateField } from '../routes/workflows/TemplateField.tsx'
+import { useTurnedOffAgents } from '../routes/team/turned-off.ts'
 import { addRule, removeRule, updateRule, type Draft } from '../routes/workflows/workflow-model.ts'
 import {
   conditionFrom,
@@ -45,8 +46,11 @@ export function RecipeInspector({
   const agentNodes = draft.nodes.filter((item) => item.kind === 'agent')
   const picked =
     node.kind === 'agent' ? agents.find((agent) => agent.id === node.agentId) : undefined
+  const turnedOff = useTurnedOffAgents(agents)
   const codingNote =
-    picked?.runtime === 'claude-code' || picked?.runtime === 'codex'
+    picked &&
+    !turnedOff.has(picked.id) &&
+    (picked.runtime === 'claude-code' || picked.runtime === 'codex')
       ? `${runtimeLabel(picked.runtime)} works on this computer, in its own workspace. Starting the run asks you to accept what it can read.`
       : null
   const doneRoute = row.routes.find((route) => route.port === 'ok')
@@ -80,12 +84,13 @@ export function RecipeInspector({
               )}
               {agents.map((agent) => {
                 const cli = runtimeLabel(agent.runtime)
-                const refused = refusalsFor(agent.runtime)
+                const off = turnedOff.has(agent.id)
+                const refused = off || refusalsFor(agent.runtime)
                 return (
                   <option key={agent.id} value={agent.id} disabled={refused}>
                     {agent.name}
                     {cli ? ` · ${cli}` : ''}
-                    {refused ? ' (can’t take workflow steps)' : ''}
+                    {off ? ' (turned off)' : refused ? ' (can’t take workflow steps)' : ''}
                   </option>
                 )
               })}

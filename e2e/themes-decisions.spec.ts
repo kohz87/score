@@ -20,13 +20,23 @@ async function wear(page: Page, css = '.main { box-shadow: 0 1px 2px rgb(0 0 0 /
   await pair(page)
 }
 
-/** Add an agent › A coding tool, with a name; the first tool on the list is chosen, which needs no acknowledgement. */
+/** Add an agent › A coding tool, with a name; Codex is chosen, so its read acknowledgement is ticked too. */
 async function openAddCodingAgent(page: Page, id: string) {
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
   await dialog.getByRole('radio', { name: /A coding tool/ }).check()
   await dialog.getByLabel('Name', { exact: true }).fill(id)
   await dialog.getByLabel('What does it do?').fill('Reviews build scripts.')
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+  // The tick is itself part of the decision, so a damaging theme would refuse it and be dropped before the commit under
+  // test. It is made with the look off for that one synchronous step; the theme is back on before anything else runs.
+  const acknowledge = dialog.getByRole('checkbox', { name: /can read any file/ })
+  await acknowledge.evaluate((box: HTMLInputElement) => {
+    document.documentElement.removeAttribute('data-look')
+    box.click()
+    document.documentElement.setAttribute('data-look', 'custom')
+  })
+  await expect(acknowledge).toBeChecked()
   const add = dialog.getByRole('button', { name: 'Add coding agent' })
   await expect(add).toBeEnabled()
   await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
@@ -100,8 +110,8 @@ test.describe('the add-coding-agent form is one decision (re-gate #6)', () => {
 })
 
 // Third gate, finding 1: the theme CSS below is accepted by the sanitiser (it is ordinary opacity and colour on the
-// form's own labels), so nothing slips in afterwards and the periodic check has no protected surface to notice. Only
-// the decision's vetting at the commit can stop the submit.
+// form's own labels), so nothing slips in afterwards. The decision's vetting at the commit stops the submit. The
+// read acknowledgement is one of those labels, which is why openAddCodingAgent ticks it with the look off.
 test.describe('every field of the add-coding-agent form is part of the decision (third gate #1)', () => {
   for (const [name, css] of [
     ['faded labels and their fields', '.bold-add-fields > label { opacity: 0; }'],

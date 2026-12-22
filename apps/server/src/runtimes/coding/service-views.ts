@@ -32,8 +32,17 @@ import {
   saveCodingQuota,
   type StoredCodingAgent,
 } from './store.ts'
+import { turnedOff } from './cli.ts'
 
 export class CodingRuntimeViews extends CodingRuntimeProcesses {
+  /** The sentence for an agent whose engine is turned off (RT.E1): its chat settings are refused with it. */
+  turnedOffReason(agentId: string): string | null {
+    const agent = getCodingAgent(this.deps.db.sqlite, agentId)
+    if (!agent) return null
+    const driver = driverFor(agent.runtime)
+    return this.deps.locator.offers(driver) ? null : turnedOff(driver)
+  }
+
   isCodingAgent(id: string): boolean {
     return getCodingAgent(this.deps.db.sqlite, id) !== null
   }
@@ -63,10 +72,13 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
   async view(agent: StoredCodingAgent): Promise<CodingAgent> {
     const driver = driverFor(agent.runtime)
     const cli = await this.deps.locator.detect(driver)
+    // A turned-off engine (RT.E1) says so here: the agent's page shows the server's own sentence.
     const problem =
-      cli.state === 'untested_version' && cli.version !== null
-        ? await this.versionProblemShown(driver, cli.version)
-        : null
+      cli.state === 'not_supported'
+        ? cli.message
+        : cli.state === 'untested_version' && cli.version !== null
+          ? await this.versionProblemShown(driver, cli.version)
+          : null
     return {
       id: agent.id,
       name: agent.name,

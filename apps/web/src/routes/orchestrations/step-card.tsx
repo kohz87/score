@@ -43,13 +43,16 @@ export function StateMark({ visual }: { visual: NodeVisual }) {
 }
 
 /** Why a step is blocked or was handled the way it was, in everyday words. */
-function dispositionText(disposition: string): string {
+export function dispositionText(disposition: string): string {
   if (disposition === 'agent_changed')
     return 'Blocked: the agent changed after you approved this run.'
   if (disposition === 'permission_forbidden')
     return 'Blocked: the agent has full access, which orchestration and workflow steps can’t use.'
   if (disposition === 'coding_limit') return 'Blocked: the run reached its limit of coding steps.'
   if (disposition === 'quota_low') return 'Held: the agent’s limit is low.'
+  // RT.E1: a coding step that was refused for good carries the server's sentence.
+  const refused = /^engine_(off|refused): (.+)$/.exec(disposition)
+  if (refused) return refused[2]!
   return `Handled as: ${disposition}.`
 }
 

@@ -15,6 +15,7 @@ import { activeJobs, isEveryoneRoom } from './room/room-model.ts'
 import { roomJobsQuery, teamRoomQuery, teamRoomsQuery } from './room/room-queries.ts'
 import { checkOf } from './start-job-checks.ts'
 import { useAgentSubagents } from './subagents/subagent-queries.ts'
+import { useTurnedOffAgents } from '../routes/team/turned-off.ts'
 import type { StartJobOptions } from './start-job-types.ts'
 import type { StartJobState } from './use-start-job-state.ts'
 
@@ -37,10 +38,16 @@ export function useStartJobData(
     voterPick,
   } = state
   const allAgents = useStreamQuery(agentsQuery).data ?? NO_AGENTS
-  // Only agents that can take work: one still being set up, being deleted or removed is never offered (as in Add agent).
+  // Only agents that can take work: one still being set up, being deleted or removed is never offered (as in Add agent),
+  // nor is one whose coding tool is turned off.
+  const turnedOff = useTurnedOffAgents(allAgents)
   const agents = useMemo(
-    () => allAgents.filter((agent) => !agent.lifecycle || agent.lifecycle.state === 'ready'),
-    [allAgents],
+    () =>
+      allAgents.filter(
+        (agent) =>
+          (!agent.lifecycle || agent.lifecycle.state === 'ready') && !turnedOff.has(agent.id),
+      ),
+    [allAgents, turnedOff],
   )
   const workflows = useWorkflows()
   // The same stream-kept read of the team room as the room and Results (one cache entry, one reducer).
@@ -134,7 +141,7 @@ export function useStartJobData(
     if (voterPick.includes(leadId)) setVoterPick(voterPick.filter((id) => id !== leadId))
   }
   const roomLeadName = teamLead
-    ? (agents.find((agent) => agent.id === teamLead)?.name ?? teamLead)
+    ? (allAgents.find((agent) => agent.id === teamLead)?.name ?? teamLead)
     : null
   const defaultAllowed = agents.filter((agent) => agent.id !== leadId).map((agent) => agent.id)
   // The planner is never also a step's agent, even after the person changed who plans (3.7.5 review).

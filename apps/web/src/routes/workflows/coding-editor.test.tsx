@@ -81,7 +81,7 @@ beforeEach(() => {
                     edgeId: null,
                     field: 'agentId',
                     message:
-                      'coder-c is an Antigravity agent, which can’t take workflow steps. Choose a Hermes, Claude Code or Codex agent.',
+                      'coder-c is an Antigravity agent, which can’t take workflow steps. Choose a Hermes or Codex agent.',
                   })),
                 },
           ),

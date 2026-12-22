@@ -9,6 +9,7 @@ import { chatTagLabel } from '../models/model-model.ts'
 import { chatModelOf, useRoomModels } from '../models/model-queries.ts'
 import { useRunModel } from '../models/use-run-model.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { useTurnedOff } from '../../routes/team/turned-off.ts'
 
 /**
  * Chat info › Members: one agent's "model · effort" tag in a group chat. An agent on its own has none, except on a phone,
@@ -20,6 +21,8 @@ export function MemberEffortTag({ roomId, agent }: { roomId: string; agent: Agen
   const runEffort = useRunEffort(roomId, 'group')
   const model = chatModelOf(useRoomModels(roomId).items, agent.id)
   const runModel = useRunModel(roomId, 'group')
+  // A turned-off engine takes no settings (RT.E1).
+  if (useTurnedOff(agent)) return null
   if (current !== null || model !== null)
     return (
       <EffortTag

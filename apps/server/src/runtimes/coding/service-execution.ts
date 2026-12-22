@@ -164,7 +164,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       const parser = driver.createParser({ cwd: checked.real })
       const command = locator.nativeCommand(driver)
       if (!command.ok)
-        return void (await endUnlaunched('cli_missing', {
+        return void (await endUnlaunched(command.cause, {
           status: 'failed',
           error: command.message,
           costKind,

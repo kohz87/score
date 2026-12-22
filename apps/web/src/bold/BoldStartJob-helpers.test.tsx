@@ -1,5 +1,5 @@
 import { fireEvent, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   beginStartJobTest,
   endStartJobTest,
@@ -10,6 +10,28 @@ import {
 } from './BoldStartJob-helpers.tsx'
 
 const state = startJobState
+const turnedOffAgent = {
+  id: 'old',
+  name: 'old',
+  role: '',
+  instructions: '',
+  instructionsEtag: 'e',
+  runtime: 'claude-code',
+  workspace: '/w',
+  permission: 'workspace-write',
+  model: null,
+  style: { color: '#19C39A', shape: 'triangle' },
+  quota: 'Uses your Claude plan quota.',
+  quotaFloorPercent: 10,
+  cli: {
+    state: 'not_supported',
+    version: null,
+    testedVersions: [],
+    problem: 'Claude Code is turned off in this version of Score.',
+  },
+  heldGroups: [],
+  createdAt: '2026-10-09T00:00:00.000Z',
+}
 
 beforeEach(beginStartJobTest)
 afterEach(endStartJobTest)
@@ -140,6 +162,25 @@ test('the lead is never offered; a chip removes its voter, and Add hides once ev
   fireEvent.click(await fillLeadJob(dialog))
   await waitFor(() => expect(state.orchestrationBodies.length).toBe(1))
   expect(state.orchestrationBodies[0]!.helpers).toMatchObject({ voterIds: ['builder', 'designer'] })
+})
+
+test('an agent whose coding tool is turned off is not offered for a step or a vote (RT.E1)', async () => {
+  state.codingLead = 'old'
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    new URL(String(input), 'http://x').pathname === '/api/coding-agents'
+      ? Promise.resolve(Response.json({ items: [turnedOffAgent] }))
+      : answer(input, init),
+  )
+  open('/b?start=job')
+  const dialog = await startDialog()
+  // The room's lead is turned off, so the person picks who plans, as with any lead that can't.
+  await within(dialog).findByLabelText('Who plans it')
+  await waitFor(() => expect(within(dialog).queryByRole('checkbox', { name: 'old' })).toBeNull())
+  expect(within(dialog).getByRole('checkbox', { name: 'builder' })).toBeDefined()
+  fireEvent.click(within(voters(dialog)).getByRole('button', { name: 'Add' }))
+  expect(within(voters(dialog)).queryByRole('button', { name: 'old' })).toBeNull()
+  expect(state.preflightUrls.at(-1)).not.toContain('old')
 })
 
 test('no voters picked means no voterIds in the body (3.13.1)', async () => {

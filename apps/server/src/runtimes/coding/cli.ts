@@ -1,10 +1,5 @@
 import { execFile } from 'node:child_process'
-import type {
-  CliState,
-  CodingPermission,
-  CodingRuntime,
-  CodingRuntimeInfo,
-} from '@score/contract'
+import type { CliState, CodingPermission, CodingRuntime, CodingRuntimeInfo } from '@score/contract'
 import { DRIVERS, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
@@ -74,8 +69,10 @@ export class CliLocator {
    */
   nativeCommand(
     driver: CodingDriver,
-  ): { ok: true; file: string; args: string[] } | { ok: false; message: string } {
-    if (!this.offers(driver)) return { ok: false, message: turnedOff(driver) }
+  ):
+    | { ok: true; file: string; args: string[] }
+    | { ok: false; cause: 'engine_off' | 'cli_missing'; message: string } {
+    if (!this.offers(driver)) return { ok: false, cause: 'engine_off', message: turnedOff(driver) }
     const command = this.command(driver)
     if (this.fake) return { ok: true, ...command }
     const resolved = resolveNativeExecutable(
@@ -84,7 +81,9 @@ export class CliLocator {
       command.file,
       (this.options.env ?? process.env).PATH,
     )
-    return resolved.ok ? { ok: true, file: resolved.file, args: command.args } : resolved
+    return resolved.ok
+      ? { ok: true, file: resolved.file, args: command.args }
+      : { ...resolved, cause: 'cli_missing' }
   }
 
   childEnv(): Record<string, string> {
@@ -93,8 +92,7 @@ export class CliLocator {
 
   /**
    * The levels offered for a driver. The driver lists what has been live-verified; the owner's environment can widen it
-   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only,workspace-write`) while a level is being verified, and in fake mode
-   * with a fake CLI nothing real can run, so tests and e2e use the override too.
+   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only,workspace-write`) while a level is being verified.
    */
   verifiedPermissions(driver: CodingDriver): CodingPermission[] {
     const raw = (this.options.env ?? process.env)[
@@ -234,7 +232,7 @@ export class CliLocator {
   }
 }
 
-const turnedOff = (driver: CodingDriver): string =>
+export const turnedOff = (driver: CodingDriver): string =>
   `${driver.label} is turned off in this version of Score.`
 
 /**
@@ -245,7 +243,8 @@ const turnedOff = (driver: CodingDriver): string =>
 export function locatorForMode(mode: 'live' | 'fake', env: NodeJS.ProcessEnv): CliLocator {
   const offered = OFFERED_CODING_RUNTIMES
   const fakeCli = env.SCORE_CODING_FAKE_CLI
-  if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test')) return new CliLocator({ fakeCli, offered })
+  if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test'))
+    return new CliLocator({ fakeCli, offered })
   if (mode === 'fake')
     return new CliLocator({
       offered,

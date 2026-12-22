@@ -73,8 +73,6 @@ export default defineConfig({
             SCORE_CODING_FAKE_CLI: fakeCodingCli,
             // The fake Codex writes its session log (with a rate_limits line) here, never the real ~/.codex.
             CODEX_HOME: join(runDir, 'codex-home'),
-            // Antigravity levels the specs may use; 'full' stays unverified so the disabled state is covered.
-            SCORE_CODING_VERIFIED_ANTIGRAVITY: 'read-only,workspace-write',
             SCORE_FAKE_REWIND_SKIP: 'reviewer:compressed',
             SCORE_WEB_ORIGIN: baseURL,
             // The specs read the pairing link from dev.log: a non-terminal stdout only gets it on request.
@@ -95,8 +93,6 @@ export default defineConfig({
             SCORE_CODING_FAKE_CLI: fakeCodingCli,
             // The fake Codex writes its session log (with a rate_limits line) here, never the real ~/.codex.
             CODEX_HOME: join(runDir, 'codex-home'),
-            // Antigravity levels the specs may use; 'full' stays unverified so the disabled state is covered.
-            SCORE_CODING_VERIFIED_ANTIGRAVITY: 'read-only,workspace-write',
             // The fake adapter cannot rewind this agent (PLAN 5.33: "Hide in Score only").
             SCORE_FAKE_REWIND_SKIP: 'reviewer:compressed',
             SCORE_SERVE_WEB: '1',

@@ -26,7 +26,7 @@ export function setStepStatus(
 /** The attempt never reached Hermes (no `send_started`): its reply row is closed and its reservation released. */
 export function refuseAttempt(
   sqlite: DatabaseSync,
-  attempt: AttemptRow,
+  attempt: Pick<AttemptRow, 'id' | 'turn_id'>,
   reason: string,
   now: string,
 ): void {

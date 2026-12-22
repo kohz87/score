@@ -1,10 +1,11 @@
 import type { AgentSummary, NodeView, WorkflowRunDetail } from '@score/contract'
+import { runtimeLabel } from '../../components/runtime-label.ts'
 import { Link } from '../../shell/framed-paths.tsx'
 import { stepVisual } from '../orchestrations/orch-model.ts'
 import { AgentChip } from '../orchestrations/RunDecisions.tsx'
 import { AttemptLine, StateMark } from '../orchestrations/RunPanel.tsx'
 import { KIND_LABEL } from './workflow-model.ts'
-import { nodeVisual, showsWaiting, waitingText } from './workflow-run-model.ts'
+import { nodeVisual, showsWaiting, waitingLabel } from './workflow-run-model.ts'
 
 // The inspector of a run's node: its attempts, what it read (with the result revision), its verdict and its output.
 // All of it comes from the server's snapshot of the run.
@@ -24,6 +25,10 @@ export function WorkflowNodePanel({
   const view: NodeView | undefined = run.nodeStates.find((node) => node.nodeId === nodeId)
   if (!def || !view) return null
   const visual = nodeVisual(view.state)
+  const engine =
+    def.kind === 'agent'
+      ? runtimeLabel(agents.find((agent) => agent.id === def.agentId)?.runtime)
+      : null
   const lineage = new Set(view.lineage)
   const attempts = run.attempts.filter((attempt) => attempt.stepId && lineage.has(attempt.stepId))
   const reads = run.consumed.filter((item) => item.consumer === nodeId)
@@ -48,7 +53,7 @@ export function WorkflowNodePanel({
         <dt>State</dt>
         <dd>
           <StateMark visual={visual} />
-          {showsWaiting(view) ? ` ${waitingText[view.waitingFor]}` : ''}
+          {showsWaiting(view) ? ` ${waitingLabel(view.waitingFor, engine)}` : ''}
           {effective === 'unknown' ? ' (a try isn’t confirmed as ended)' : ''}
         </dd>
         {def.kind === 'agent' && (
@@ -141,7 +146,7 @@ export function WorkflowNodePanel({
 
       {view.refusals && view.refusals.lifetime > 0 && (
         <p className="orch-muted">
-          Hermes turned this step away {view.refusals.lifetime}{' '}
+          {engine ?? 'Hermes'} turned this step away {view.refusals.lifetime}{' '}
           {view.refusals.lifetime === 1 ? 'time' : 'times'} (nothing ran)
           {view.refusals.nextTryAt ? `; the next try is at ${clock(view.refusals.nextTryAt)}` : ''}.
         </p>

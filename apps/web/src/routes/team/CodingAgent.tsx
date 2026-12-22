@@ -10,6 +10,7 @@ import { CodingModelCard } from './CodingModelCard.tsx'
 import { CodingAccessCard } from './CodingAccessCard.tsx'
 import { CodingDanger } from './CodingDanger.tsx'
 import { codingAgentsQuery } from './coding-agent-queries.ts'
+import { turnedOffReason } from './turned-off.ts'
 
 export { readsOutsideWorkspace } from './coding-agent-permissions.ts'
 export { ReadAccessWarning, PermissionPicker } from './CodingPermission.tsx'
@@ -52,27 +53,30 @@ export function CodingOverview({
         facts={<CodingFacts coding={coding} />}
       />
       <CodingAlerts coding={coding} />
-      <div className="team-overview-grid">
-        <section className="team-card" aria-labelledby="coding-limits" data-protected="block">
-          <h2 id="coding-limits">Limits left</h2>
-          <AgentQuota
-            agentId={coding.id}
-            runtime={coding.runtime}
-            floor={coding.quotaFloorPercent}
+      {/* A turned-off engine (RT.E1) takes no turn, so there is nothing to set or to meter. */}
+      {turnedOffReason(coding) === null && (
+        <div className="team-overview-grid">
+          <section className="team-card" aria-labelledby="coding-limits" data-protected="block">
+            <h2 id="coding-limits">Limits left</h2>
+            <AgentQuota
+              agentId={coding.id}
+              runtime={coding.runtime}
+              floor={coding.quotaFloorPercent}
+            />
+          </section>
+          <CodingModelCard
+            key={`model:${coding.model ?? ''}:${coding.effort ?? ''}:${coding.advisorModel ?? ''}`}
+            coding={coding}
+            onChanged={changed}
           />
-        </section>
-        <CodingModelCard
-          key={`model:${coding.model ?? ''}:${coding.effort ?? ''}:${coding.advisorModel ?? ''}`}
-          coding={coding}
-          onChanged={changed}
-        />
-        {modelFooter}
-        <CodingAccessCard
-          key={`access:${coding.permission}:${coding.quotaFloorPercent}`}
-          coding={coding}
-          onChanged={changed}
-        />
-      </div>
+          {modelFooter}
+          <CodingAccessCard
+            key={`access:${coding.permission}:${coding.quotaFloorPercent}`}
+            coding={coding}
+            onChanged={changed}
+          />
+        </div>
+      )}
       <CodingDanger
         coding={coding}
         onRemoved={() => {

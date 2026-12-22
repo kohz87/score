@@ -19,6 +19,7 @@ import { InfoSection } from '../chats/InfoSection.tsx'
 import { FilesAndResults } from '../chats/FilesResults.tsx'
 import { DirectQuotaInfo } from '../quota/DirectQuotaInfo.tsx'
 import { isCodingRuntime } from '../../routes/team/quota-view.ts'
+import { useTurnedOff } from '../../routes/team/turned-off.ts'
 import './bold-direct.css'
 
 /**
@@ -59,6 +60,7 @@ export function DirectInfo({
   const chats = listedChats(allChats).filter((chat) => matchesChat(chat, query))
   const { current } = currentChat(allChats, chatId)
   const name = agentDisplayName(agent)
+  const turnedOff = useTurnedOff(agent)
 
   async function newChat() {
     setBusy(true)
@@ -78,8 +80,9 @@ export function DirectInfo({
 
   return (
     <div className="sidebody bold-chat-info bold-dm-info" aria-label={`${name}, chat info`}>
-      {roomId && <DirectEffortBlock agent={agent} roomId={roomId} />}
-      {isCodingRuntime(agent.runtime) && (
+      {/* A turned-off engine (RT.E1) takes no turn: no model, effort or quota to show or change. */}
+      {roomId && !turnedOff && <DirectEffortBlock agent={agent} roomId={roomId} />}
+      {!turnedOff && isCodingRuntime(agent.runtime) && (
         <DirectQuotaInfo agent={agent} runtime={agent.runtime} onNavigate={onNavigate} />
       )}
       <InfoSection kind="agent" headingId="dm-info-agent" title="Agent" summary={name}>

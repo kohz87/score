@@ -1,6 +1,7 @@
 import type { AgentSummary, Room } from '@score/contract'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName, agentMood } from '../bold-agents.ts'
+import { useTurnedOffAgents } from '../../routes/team/turned-off.ts'
 import { MemberEffortTag } from '../efforts/MemberEffortTag.tsx'
 import { chatEffortOf, useRoomEfforts } from '../efforts/effort-queries.ts'
 import { chatModelOf, useRoomModels } from '../models/model-queries.ts'
@@ -13,9 +14,11 @@ import { InfoSection } from './InfoSection.tsx'
 export function MembersInfo({ room, agents }: { room: Room; agents: AgentSummary[] }) {
   const items = useRoomEfforts(room.id).items
   const models = useRoomModels(room.id).items
+  const turnedOff = useTurnedOffAgents(agents)
   const differing = room.members.filter(
     (id) =>
       agents.some((agent) => agent.id === id) &&
+      !turnedOff.has(id) &&
       (chatEffortOf(items, id) !== null || chatModelOf(models, id) !== null),
   ).length
   return (

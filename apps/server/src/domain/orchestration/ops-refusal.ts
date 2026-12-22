@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { WORKFLOW_LIMITS } from '@score/contract'
+import { engineLabel } from './engine-off.ts'
 import { bumpAdmission } from './ops-admission.ts'
 import { setStepStatus } from './ops-steps.ts'
 import { addCause, type AttemptRow } from './store.ts'
@@ -23,7 +24,7 @@ export function recordRefusal(
   const streak = attempt.refused_streak + 1
   const lifetime = total >= WORKFLOW_LIMITS.refusedLifetime
   if (lifetime && o.planner === 'lead') {
-    // The lead decides what to do with a step Hermes keeps refusing.
+    // The lead decides what to do with a step that keeps being refused.
     sqlite
       .prepare(
         "UPDATE orc_attempts SET state = 'refused', unknown_reason = 'hermes_refused', refused_total = ?, refused_streak = ?, refused_generation = ?, terminated_at = ?, updated_at = ? WHERE id = ?",
@@ -35,15 +36,11 @@ export function recordRefusal(
       )
       .run(attempt.turn_id, attempt.id)
     if (attempt.step_id) {
-      setStepStatus(sqlite, o.id, attempt.step_id, 'failed', 'hermes_refused', now)
-      addCause(
-        sqlite,
-        o.id,
-        'step_failed',
-        attempt.step_id,
-        now,
-        'Hermes refused this step 20 times',
-      )
+      const reason = `${engineLabel(attempt.runtime)} refused this step 20 times`
+      const disposition =
+        attempt.runtime === 'hermes' ? 'hermes_refused' : `engine_refused: ${reason}`
+      setStepStatus(sqlite, o.id, attempt.step_id, 'failed', disposition, now)
+      addCause(sqlite, o.id, 'step_failed', attempt.step_id, now, reason)
     }
     bumpAdmission(sqlite)
     return 'failed'

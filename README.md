@@ -6,8 +6,8 @@ that needs your decision (an approval, a question, a review) waits for you in on
 to any agent privately, and watch what an agent is doing on its screen.
 
 It runs on your machine, keeps its own data in `~/.score`, and talks to Hermes through the `hermes` CLI and the gateway
-API. It never reads your Hermes credential files and never writes Hermes databases. Claude Code, Codex and Antigravity
-can join the team as coding agents.
+API. It never reads your Hermes credential files and never writes Hermes databases. Codex can join the team as a coding
+agent.
 
 ![Score's team room: job tabs, a card that needs you, the conversation and the Results panel](docs/screenshots/team-room.png)
 
@@ -191,8 +191,7 @@ certificate on each device, are in [docs/SETUP.md](docs/SETUP.md) §6b.
 ### Optional extras
 
 - **Coding agents** (Team › Add an agent › A coding tool): install and sign in to
-  [Claude Code](https://docs.claude.com/claude-code), [Codex CLI](https://github.com/openai/codex) or
-  [Antigravity `agy`](https://antigravity.google/docs/cli/install/) yourself; Score uses your own login and quota.
+  [Codex CLI](https://github.com/openai/codex) yourself; Score uses your own login and quota.
 - **Web terminal**: start Score with `SCORE_TERMINAL=1` in remote mode and set a password with `scripts/score password`. It
   needs a C++ toolchain once (**sudo** `apt install build-essential python3`, then `pnpm rebuild node-pty`). There is no
   screenshot because it needs a real shell, which the demo does not run.

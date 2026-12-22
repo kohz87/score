@@ -48,6 +48,10 @@ export function withCodingAgents(port: HermesPort, coding: CodingRuntime): Herme
   return composite
 }
 
+/** The turned-off sentence (RT.E1) for this agent behind a composite port; null when it can run or isn't a coding agent. */
+export const turnedOffFor = (port: object, agentId: string): string | null =>
+  composites.get(port)?.turnedOffReason(agentId) ?? null
+
 /** The Hermes part of a composite port (the port itself when it isn't one): live-mode layers that only know Hermes
  * profiles, such as the agent directory, wrap this part, and the coding agents are added on top again. */
 export function hermesPortOf(port: HermesPort): HermesPort {

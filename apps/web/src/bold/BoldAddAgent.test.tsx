@@ -18,6 +18,7 @@ const runtime = (name: string, label: string, extra: object = {}) => ({
 })
 const runtimes = [
   runtime('claude-code', 'Claude Code'),
+  runtime('codex', 'Codex'),
   runtime('antigravity', 'Antigravity (agy)', {
     unverifiedPermissions: ['full'],
     warning:
@@ -99,6 +100,9 @@ test('coding tool Antigravity: warning, quota, unverified level disabled, no rea
 
 test('coding tool: the optional role is sent only when filled in', async () => {
   await openCodingForm()
+  // The form starts on Codex (RT.E1), which reads outside its workspace: that is confirmed first.
+  expect((screen.getByRole('radio', { name: 'Codex' }) as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox', { name: /can read any file/ }))
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'rev' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add coding agent' }))
   await waitFor(() => expect(posted.length).toBe(1))

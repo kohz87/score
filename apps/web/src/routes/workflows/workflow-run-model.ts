@@ -45,6 +45,10 @@ export const showsWaiting = <T extends { state: string; waitingFor: WaitingFor |
 ): node is T & { waitingFor: WaitingFor } =>
   node.waitingFor !== null && (node.state === 'ready' || node.state === 'running')
 
+/** `waitingText`, naming the coding engine where the plain line names Hermes (`engine`: its label, or null). */
+export const waitingLabel = (waitingFor: WaitingFor, engine: string | null): string =>
+  engine ? waitingText[waitingFor].replace('Hermes', engine) : waitingText[waitingFor]
+
 export const waitingText: Record<WaitingFor, string> = {
   budget: 'waiting for budget',
   unknown_spend: 'waiting: spend unknown',

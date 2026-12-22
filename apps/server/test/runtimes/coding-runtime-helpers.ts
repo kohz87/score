@@ -95,6 +95,8 @@ export async function boot(
     ownsProcessRow?: (runId: string) => boolean
     frozen?: () => string | null
     ingestWrap?: (ingest: Ingest) => Pick<Ingest, 'submit'>
+    /** Another locator (RT.E1: the one a real server builds). Absent: every runtime, through the fake CLI. */
+    locator?: CliLocator
   } = {},
 ) {
   setEnv('SCORE_CODING_FAKE_LOG', log)
@@ -102,7 +104,7 @@ export async function boot(
   coding = new CodingRuntime({
     db,
     ingest: options.ingestWrap ? options.ingestWrap(ingest) : ingest,
-    locator: new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
+    locator: options.locator ?? new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
     home,
     policy: defaultRootPolicy([home]),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
