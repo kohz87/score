@@ -91,7 +91,7 @@ const LOOKUPS = {
   'domain/orchestration/quota-guard.ts': [1, "the agent's quota floor"],
   'http/agents.ts': [1, "the coding agent's own style"],
   'http/chat-efforts.ts': [1, "the coding agent's own effort and model"],
-  'http/coding-agents.ts': [9, "the coding agents' own routes"],
+  'http/coding-agents.ts': [8, "the coding agents' own routes"],
   'http/reports.ts': [1, 'the coding agents behind stored spend, removed ones too'],
   'mcp/access.ts': [1, 'a removed coding agent loses its access'],
 }
@@ -143,7 +143,7 @@ const WEB_PLACES = {
   'routes/workflows/node-inspector-helpers.ts': 4,
 }
 /** Lower a number with the places it counted; never raise one. */
-const MOST = { names: 68, lookups: 20, ports: 10, web: 64 }
+const MOST = { names: 68, lookups: 19, ports: 10, web: 64 }
 
 test('server code names an engine only where listed', () => {
   expect(count(SERVER, NAME)).toEqual(listed(NAMES))
