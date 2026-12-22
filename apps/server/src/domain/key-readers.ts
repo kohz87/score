@@ -4,7 +4,10 @@ import { engineOfRuntime } from '../engines/engine-of.ts'
 export interface KeyReaderFacts {
   /** Codex runs inside the sandbox (RT.R2-11 part B). */
   codexConfined: boolean
-  /** Score's own local shell does. It counts from R3 on: in R2 a Score agent runs no command. */
+  /**
+   * Score's own local shell does: the probe for its network setting passed (`confinementState`). It names nobody: without
+   * a passing probe a local command doesn't start (invariant R3-14a), and Docker shows only the workspace.
+   */
   confinedScoreLocal: boolean
 }
 

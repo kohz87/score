@@ -12,8 +12,10 @@ import {
   realResolvConf,
   type ConfinedCommand,
   type Confinement,
+  type Handles,
 } from './args.ts'
 import { findBwrap, type FoundBwrap } from './find-bwrap.ts'
+import { closeBound, openBound } from './open-bound.ts'
 import {
   IN_FILE,
   OUT_FILE,
@@ -43,6 +45,7 @@ export interface ProbeDeps {
   command?: (
     bwrap: string,
     confinement: Confinement,
+    handles: Handles,
   ) => Omit<ConfinedCommand, 'env'> & {
     env: Record<string, string>
   }
@@ -55,9 +58,10 @@ const word = () => randomBytes(16).toString('hex')
 function outputOf(
   { file, args, env }: { file: string; args: string[]; env: Record<string, string> },
   timeoutMs: number,
+  open: readonly number[],
 ): Promise<string | null> {
   return new Promise((resolve) => {
-    const child = spawn(file, args, { cwd: '/', env, stdio: ['ignore', 'pipe', 'ignore'] })
+    const child = spawn(file, args, { cwd: '/', env, stdio: ['ignore', 'pipe', 'ignore', ...open] })
     let output = ''
     const settle = (value: string | null) => {
       clearTimeout(timer)
@@ -66,12 +70,14 @@ function outputOf(
     // --die-with-parent ends everything inside with bwrap. Nothing here waits for the pipe to close.
     const giveUp = () => {
       child.kill('SIGKILL')
-      child.stdout.destroy()
+      child.stdout?.destroy()
       settle(null)
     }
     const timer = setTimeout(giveUp, timeoutMs)
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
+    if (child.stdout === null) throw new Error('no output')
+    const { stdout } = child
+    stdout.setEncoding('utf8')
+    stdout.on('data', (chunk: string) => {
       output += chunk
       if (output.length > MAX_OUTPUT) giveUp()
     })
@@ -163,10 +169,12 @@ export async function probeConfinement(deps: ProbeDeps): Promise<ProbeResult> {
       }
       const problem = confinementProblem(confinement, deps.forbidden)
       if (problem) return failed(problem)
+      const open = openBound(confinement)
       const output = await outputOf(
-        (deps.command ?? confinedCommand)(found.path, confinement),
+        (deps.command ?? confinedCommand)(found.path, confinement, { folders: 3 }),
         deps.timeoutMs ?? 10_000,
-      )
+        open,
+      ).finally(() => closeBound(open))
       const answers =
         output === null
           ? null
