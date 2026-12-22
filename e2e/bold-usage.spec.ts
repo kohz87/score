@@ -58,6 +58,13 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
     .evaluate((node) => {
       node.textContent = '$0.49 estimated'
     })
+  // RT.R2-7: with what is missing beside it the text is longer than a phone's card; it wraps and stays inside.
+  await spend
+    .locator('.usage-spend-value')
+    .nth(1)
+    .evaluate((node) => {
+      node.textContent = '$0.02 estimated · 9 runs not known · 1 still running'
+    })
   const card = (await spend.boundingBox())!
   for (const value of await spend.locator('.usage-spend-value').all()) {
     const box = (await value.boundingBox())!
@@ -124,7 +131,7 @@ test('Download CSV delivers the rows of the chosen range', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^score-report-30d-\d{4}-\d{2}-\d{2}\.csv$/)
   const csv = (await readFile((await download.path())!, 'utf8')).trimEnd().split('\r\n')
   expect(csv[0]).toBe(
-    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost',
+    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost,Runs still open without a cost',
   )
   expect(csv.length).toBeGreaterThan(1)
   const names = csv.slice(1).map((line) => line.split(',')[0])

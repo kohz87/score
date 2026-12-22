@@ -15,11 +15,11 @@ import { computeTrend, trendWindow } from '../domain/reports-trend.ts'
 import { computeJourney, readAgentNotes, readTaskTitles } from '../domain/journey.ts'
 import { reportsToCsv } from '../domain/reports-csv.ts'
 import { speedByAgent } from '../domain/run-speed.ts'
-import { mergeSpend, runSpendInWindow } from '../domain/run-spend.ts'
+import { mergeSpend, runSpendInWindow, type CountsRun } from '../domain/run-spend.ts'
 import { profileSpendInWindow, recordSessionCosts } from '../domain/spend.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
-import { isHermesRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
+import { isCodingRuntime, isHermesRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { listCodingAgents } from '../runtimes/coding/store.ts'
 
@@ -98,20 +98,40 @@ export function registerReportRoutes(
         .map((agent) => agent.id),
     )
     // Hermes's own agents: they alone have a spend trend, and one Hermes says nothing about is unknown, not $0.
-    const hermesIds = db
-      ? db.read((sqlite) => agentIds.filter((id) => isHermesRuntime(runtimeOfAgent(sqlite, id))))
-      : agentIds
-    const spendUsd = mergeSpend(
-      { ...Object.fromEntries(hermesIds.map((id) => [id, null])), ...facts.spendUsd },
-      db ? db.read((sqlite) => runSpendInWindow(sqlite, window.from, window.to)) : [],
-      [...agentIds, ...removed],
+    const runtimes = new Map(
+      db ? db.read((sqlite) => agentIds.map((id) => [id, runtimeOfAgent(sqlite, id)])) : [],
     )
+    const hermesIds = agentIds.filter((id) => isHermesRuntime(runtimes.get(id)))
+    // One set of runs for the rows, the spend, the speed and the trend. Where a live agent took a removed coding agent's
+    // id, only what the coding agent ran leaves.
+    const counts: CountsRun = (id, runtime) => {
+      if (!removed.has(id)) return true
+      if (!runtimes.has(id)) return false
+      return !isHermesRuntime(runtimes.get(id)) || !isCodingRuntime(runtime)
+    }
+    const countsRow = (run: ReportRun) => counts(run.agentId, run.runtime ?? '')
     const own: ReturnType<typeof readReportRows> = db
       ? db.read((sqlite) => readReportRows(sqlite, window.from, window.to))
       : { runs: [], approvals: [] }
+    const ownRuns = own.runs.filter(countsRow)
+    const hermesRuns = new Map<string, number>()
+    for (const run of [
+      ...ownRuns.filter((row) => isHermesRuntime(row.runtime)),
+      ...(own.attempts ?? []),
+    ]) {
+      const at = Date.parse(run.startedAt)
+      if (run.agentId === null || at < window.from || at > window.to) continue
+      hermesRuns.set(run.agentId, (hermesRuns.get(run.agentId) ?? 0) + 1)
+    }
+    const spendUsd = mergeSpend(
+      { ...Object.fromEntries(hermesIds.map((id) => [id, null])), ...facts.spendUsd },
+      db ? db.read((sqlite) => runSpendInWindow(sqlite, window.from, window.to, counts)) : [],
+      [...agentIds, ...removed],
+      { hermesRuns, runtimes },
+    )
     const seeded = (await port.reportHistoryRows?.(now, agentIds)) ?? { runs: [], approvals: [] }
     const rows = {
-      runs: [...own.runs, ...seeded.runs].filter((run) => !removed.has(run.agentId)),
+      runs: [...ownRuns, ...seeded.runs.filter(countsRow)],
       approvals: [...own.approvals, ...seeded.approvals],
     }
     // The 30-day trend is independent of the range: its own window of runs and its own cost readings.
@@ -138,9 +158,7 @@ export function registerReportRoutes(
           return computeTrend({
             now,
             tz: trendTz,
-            runs: [...trendOwn.runs, ...trendAttempts, ...trendSeeded.runs].filter(
-              (run) => !removed.has(run.agentId),
-            ),
+            runs: [...trendOwn.runs, ...trendAttempts, ...trendSeeded.runs].filter(countsRow),
             ...(trendSeeded.trendSpendUsd ? { demoSpendUsd: trendSeeded.trendSpendUsd } : {}),
             ...(trendCosts ? { costs: trendCosts, agentIds: hermesIds, sqlite } : {}),
           })
@@ -165,9 +183,7 @@ export function registerReportRoutes(
       ...computed,
       trend: trendRows,
       speedByAgent: db
-        ? db
-            .read((sqlite) => speedByAgent(sqlite, window.from, window.to))
-            .filter((row) => !removed.has(row.agentId))
+        ? db.read((sqlite) => speedByAgent(sqlite, window.from, window.to, counts))
         : [],
     })
     return { report, agents, today: window.days.at(-1) ?? new Date(now).toISOString().slice(0, 10) }

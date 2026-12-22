@@ -460,7 +460,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-system.css` — System cards, logs, pause and about facts.
 - `apps/web/src/bold/bold-settings-usage.css` — Usage summary, charts, tables and spending bars.
 - `apps/web/src/bold/BoldUsage.tsx` — Reports screen body: view switch, range controls and report layout.
-- `apps/web/src/bold/bold-usage-model.ts` — Usage ranges, chart tones, agent fallbacks and date labels.
+- `apps/web/src/bold/bold-usage-model.ts` — Usage ranges, chart tones, agent fallbacks, date labels and the words beside a partial spend.
 - `apps/web/src/bold/use-bold-usage-money.ts` — Reports display-currency hook.
 - `apps/web/src/bold/BoldUsageCustomRangeForm.tsx` — custom report range form.
 - `apps/web/src/bold/BoldUsageAgentTable.tsx` — Usage by-agent table.
@@ -1012,7 +1012,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
 - `apps/server/src/domain/reports-metrics.ts` — cache rates, medians, interval math, waits, percentages and scalar aggregates.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
-- `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the number of runs without an amount; merges Hermes's session spend.
+- `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.
 - `apps/server/src/domain/rooms-rows.ts` — room and message row schemas, name tags, import metadata and row lookup.

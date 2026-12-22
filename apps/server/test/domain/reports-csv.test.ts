@@ -63,6 +63,16 @@ test('reportsToCsv matches the By agent table columns', () => {
           cacheHitRate: null,
         },
         {
+          agentId: 'lead',
+          finished: 0,
+          runs: 1,
+          medianSec: null,
+          firstPassRate: null,
+          spendUsd: null,
+          spendOpenRuns: 1,
+          cacheHitRate: null,
+        },
+        {
           agentId: 'x',
           finished: 1,
           runs: 1,
@@ -77,18 +87,23 @@ test('reportsToCsv matches the By agent table columns', () => {
   )
   expect(csv.split('\r\n')).toEqual([
     reportCsvColumns.join(','),
-    '"Builder, Inc",3,7,31,65,2.40,9',
-    'Reviewer,0,1,,n/a,,',
-    '"\'=HYPERLINK(""x"")",1,1,1,100,0.00,0',
+    '"Builder, Inc",3,7,31,65,2.40,9,0',
+    'Reviewer,0,1,,n/a,,,0',
+    'lead,0,1,,n/a,,0,1',
+    '"\'=HYPERLINK(""x"")",1,1,1,100,0.00,0,0',
     '',
   ])
-  // RT.R2-7: the columns people already read keep their places and bytes; the number of runs is added last.
-  expect(csv.split('\r\n').map((line) => line.slice(0, line.lastIndexOf(',')))).toEqual([
+  // RT.R2-7: the columns people already read keep their places and bytes; the two numbers of runs are added last.
+  expect(csv.split('\r\n').map((line) => line.replace(/,[^,]*,[^,]*$/, ''))).toEqual([
     oldColumns,
     '"Builder, Inc",3,7,31,65,2.40',
     'Reviewer,0,1,,n/a,',
+    'lead,0,1,,n/a,',
     '"\'=HYPERLINK(""x"")",1,1,1,100,0.00',
     '',
   ])
-  expect(reportCsvColumns.at(-1)).toBe('Runs without a known cost')
+  expect(reportCsvColumns.slice(-2)).toEqual([
+    'Runs without a known cost',
+    'Runs still open without a cost',
+  ])
 })

@@ -97,7 +97,7 @@ test('GET /api/reports/export.csv returns the By agent table as a download', asy
   const report = ReportsSchema.parse((await app.inject('/api/reports?range=7d')).json())
   const lines = response.body.trimEnd().split('\r\n')
   expect(lines[0]).toBe(
-    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost',
+    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost,Runs still open without a cost',
   )
   expect(lines).toHaveLength(report.byAgent.length + 1)
   expect((await app.inject('/api/reports/export.csv?range=bad')).statusCode).toBe(400)

@@ -1500,8 +1500,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       medianTaskSec: number | null
       spendUsd: number | null
       spendEstimated?: boolean /* 7.2: includes a coding agent's API-price equivalent */
-      spendExcluded?: AgentId[] /* 7.2: coding agents whose CLI gave no cost; left out, never counted as 0 */
+      spendExcluded?: AgentId[] /* 7.2: agents of another engine than Hermes without any amount; left out, never counted as 0 */
       spendUnknownRuns?: number /* RT.R2: runs that may have cost something nobody could say; not in spendUsd */
+      spendOpenRuns?: number /* RT.R2: runs still open without an amount so far; not in spendUsd */
       cacheHitRate: number | null /* 5.29: over the agents that report cache tokens */
     }
     byDay: {
@@ -1523,9 +1524,10 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       medianSec: number | null
       firstPassRate: number | null /* null = n/a, reviews */
       spendUsd: number | null
-      spendBasis?: CostKind /* 7.2: coding agents only (absent = Hermes, reported) */
+      spendBasis?: CostKind /* 7.2: agents of every engine but Hermes (absent = Hermes, or no run in the range) */
       spendUnknownRuns?: number /* RT.R2 */
-      runtime?: Runtime /* 7.2 */
+      spendOpenRuns?: number /* RT.R2 */
+      runtime?: Runtime /* 7.2: the agent's own engine; absent as spendBasis is */
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
@@ -1552,7 +1554,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   observed ends at its observation boundary. Attempts without a known agent are counted only in `unattributed` (`runs` started in the range,
   `workingSec` = merged proven intervals), never in `totals`, `byAgent`, `trend` or spend. Copies from an earlier history of the same source
   are counted once. Session spend is unchanged and stays per session. The CSV has the same per-agent `Runs` and, when `unattributed`
-  exists, a last row `Unattributed` with its run count.
+  exists, a last row `Unknown agent` with its run count. Its columns: Agent, Finished, Runs, Median time (min), First-time pass (%),
+  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and, last, `Runs still open without a cost`
+  (`spendOpenRuns`).
   Definitions (from Hermes Kanban history, read-only): a task is finished when `completed_at` falls in the range (day
   buckets in the server's time zone); task time = created → completed; reviewed = had `review_requested`, first pass =
   reviewed and never `changes_requested` (null when nothing was reviewed). Time split per agent (integer %, sum 100):
@@ -1561,12 +1565,24 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   minus time already working; waiting on another agent = waiting for dependencies (created → `promoted`) and in review
   (`review_requested` → the next `completed`/`changes_requested` by event id), attributed to the implementer named on the
   request, not the task's current assignee, minus time already working or waiting on you. An hour of active run with a human
-  approval open the whole hour counts as working only. Spend = Hermes session costs (actual, else estimated);
-  null when unknown. `totals.spendUsd` is the known sum; `totals.spendUnknownRuns` beside it says how many runs have no amount.
-  **Coding agents (7.2).** Their spend is the sum of their own runs' `costUsd` in the range: Claude Code reports a cost that is an
-  API-price equivalent, so the row says `spendBasis: 'estimated'` (and `totals.spendEstimated`); Codex reports tokens only, so its row
-  is `spendUsd: null`, `spendBasis: 'unknown'`, and it is listed in `totals.spendExcluded` and left out of the total (not counted as 0).
-  An agent with no run in the range has no `spendBasis`. The 30-day `trend` spend covers Hermes sessions only.
+  approval open the whole hour counts as working only. Spend of a Hermes agent = its
+  session costs (actual, else estimated); null when unknown. Spend of every other agent = below. `totals.spendUsd` is the sum of
+  the known amounts, null when no agent has one (also without agents). It may be partial, and then the numbers beside it say so,
+  per agent and in the totals:
+  - `spendUnknownRuns`: runs that ended without an amount. Hermes gives no number, so a Hermes agent's unknown spend counts as one,
+    which stands for any number of runs. An id with Hermes runs in the range that Hermes gives no figure for (its profile is gone)
+    counts those runs. A stored run of a runtime this version doesn't know counts as one, whatever amount is on it.
+  - `spendOpenRuns`: runs still open (queued, running or waiting) without an amount so far. They are not unknown.
+  - Both are left out when 0. With no known amount and either of them, the agent's `spendUsd` is null, never 0.
+
+  **Coding and Score agents (7.2, RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
+  `estimated` when any amount is an API-price equivalent (Claude Code; also `totals.spendEstimated`), `reported` when all amounts
+  are what was charged, and `unknown` when no run has an amount: `spendUsd` is then null and the agent is listed in
+  `totals.spendExcluded` and left out of the total (not counted as 0). Codex often reports tokens only, but a Codex row carries an
+  amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
+  A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
+  When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+  The 30-day `trend` spend covers Hermes sessions only.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes

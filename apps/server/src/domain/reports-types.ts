@@ -34,6 +34,8 @@ export interface CacheTokens {
 
 export interface ReportRun {
   agentId: string
+  /** The runtime stored on Score's own run; absent for a Kanban attempt, which Hermes made. */
+  runtime?: string
   startedAt: string
   endedAt: string | null
   /** False for a Kanban attempt whose claim could not be proven: counted as a run, never as working time. */

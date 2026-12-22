@@ -167,8 +167,10 @@ export function computeReports(input: ReportInput): Reports {
       firstPassRate: rate(mineReviewed.filter(passedFirst).length, mineReviewed.length),
       spendUsd: spend.basis === 'unknown' ? null : money(spend.knownUsd),
       ...(spend.unknownRuns > 0 ? { spendUnknownRuns: spend.unknownRuns } : {}),
-      // Hermes's own spend has no basis on the wire (absent = reported).
-      ...(spend.runtime ? { spendBasis: spend.basis, runtime: spend.runtime } : {}),
+      ...(spend.openRuns > 0 ? { spendOpenRuns: spend.openRuns } : {}),
+      // A Hermes agent has no engine on the wire, and a basis only when runs of another engine under its id were estimated.
+      ...(spend.runtime || spend.basis === 'estimated' ? { spendBasis: spend.basis } : {}),
+      ...(spend.runtime ? { runtime: spend.runtime } : {}),
       cacheHitRate: cacheHitRate(input.facts.cache?.[agentId]),
     }
   })
@@ -193,6 +195,7 @@ export function computeReports(input: ReportInput): Reports {
         : null
 
   const spendUnknownRuns = byAgent.reduce((total, row) => total + (row.spendUnknownRuns ?? 0), 0)
+  const spendOpenRuns = byAgent.reduce((total, row) => total + (row.spendOpenRuns ?? 0), 0)
   const spendExcluded = byAgent.filter((row) => row.spendBasis === 'unknown')
   const doneReviewed = finished.filter(reviewed)
   const totals = {
@@ -200,9 +203,10 @@ export function computeReports(input: ReportInput): Reports {
     runs: runs.length,
     firstPassRate: rate(doneReviewed.filter(passedFirst).length, doneReviewed.length),
     medianTaskSec: median(finished.map(seconds)),
-    // The sum of the rows; `spendUnknownRuns` beside it says how much is missing, so it never passes as complete.
+    // The sum of the rows; the two numbers beside it say how much is missing, so it never passes as complete.
     spendUsd: money(sum(byAgent.map((row) => row.spendUsd))),
     ...(spendUnknownRuns > 0 ? { spendUnknownRuns } : {}),
+    ...(spendOpenRuns > 0 ? { spendOpenRuns } : {}),
     ...(byAgent.some((row) => row.spendBasis === 'estimated') ? { spendEstimated: true } : {}),
     ...(spendExcluded.length ? { spendExcluded: spendExcluded.map((row) => row.agentId) } : {}),
     cacheHitRate: cacheHitRate({
