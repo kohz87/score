@@ -1,12 +1,11 @@
 import { Fragment, type RefObject } from 'react'
 import type { View } from '../bold-shell-model.ts'
+import { NeedsBell, type BellProps } from './NeedsBell.tsx'
 import { RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
 import { RailIcon } from './RailIcon.tsx'
 
-export type NavProps = {
+export type NavProps = BellProps & {
   view: View
-  badge: string | null
-  needsLabel: string
   inert: boolean
   /** The phone bar's More: Search lives in it there, so focus comes back to it when Search closes. */
   moreRef: RefObject<HTMLButtonElement | null>
@@ -26,13 +25,11 @@ function itemProtection(item: RailItem): 'raised' | undefined {
 
 function RailButton({ item, props }: { item: RailItem; props: NavProps }) {
   const on = props.view === item.view
-  const needs = item.view === 'needs'
   return (
     <button
       type="button"
       className={`bold-rail-item${on ? ' on' : ''}${item.view === 'settings' ? ' gear' : ''}`}
       aria-current={on ? 'page' : undefined}
-      aria-label={needs ? props.needsLabel : undefined}
       data-protected={itemProtection(item)}
       onClick={() => props.onGo(item.to)}
     >
@@ -40,35 +37,23 @@ function RailButton({ item, props }: { item: RailItem; props: NavProps }) {
         <RailIcon view={item.view} />
       </span>
       {item.label}
-      {needs && props.badge !== null && (
-        <span className="bold-nav-count" data-protected="inline-flex">
-          {props.badge}
-        </span>
-      )}
     </button>
   )
 }
 
 function TabButton({ item, props }: { item: RailItem; props: NavProps }) {
   const on = props.view === item.view
-  const needs = item.view === 'needs'
   return (
     <button
       type="button"
       className={`bold-tab-item${on ? ' on' : ''}`}
       aria-current={on ? 'page' : undefined}
-      aria-label={needs ? props.needsLabel : undefined}
       onClick={() => props.onGo(item.to)}
     >
       <span className="bold-rail-ico">
         <RailIcon view={item.view} />
       </span>
       {item.label}
-      {needs && props.badge !== null && (
-        <span className="bold-tab-count" data-protected="inline-flex">
-          {props.badge}
-        </span>
-      )}
     </button>
   )
 }
@@ -76,15 +61,17 @@ function TabButton({ item, props }: { item: RailItem; props: NavProps }) {
 export function ShellRail(props: NavProps) {
   return (
     <nav className="bold-rail" aria-label="Main" inert={props.inert}>
+      <button
+        type="button"
+        className="word"
+        aria-label="Score, go to the team room"
+        onClick={() => props.onGo('/b')}
+      >
+        score
+      </button>
+      {/* Above the part that scrolls: always in reach, however short the window. */}
+      <NeedsBell place="rail" props={props} />
       <div className="bold-rail-scroll">
-        <button
-          type="button"
-          className="word"
-          aria-label="Score, go to the team room"
-          onClick={() => props.onGo('/b')}
-        >
-          score
-        </button>
         {TOP_GROUPS.map((group, index) => (
           <Fragment key={group[0]!.group}>
             {index > 0 && <div className="bold-rail-div" aria-hidden />}
@@ -108,7 +95,10 @@ export function ShellTabBar(props: NavProps) {
   return (
     <nav className="bold-tabbar" aria-label="Main" inert={props.inert}>
       {PHONE_ITEMS.map((item) => (
-        <TabButton key={item.to} item={item} props={props} />
+        <Fragment key={item.to}>
+          {item.view === 'screens' && <NeedsBell place="tab" props={props} />}
+          <TabButton item={item} props={props} />
+        </Fragment>
       ))}
       <button
         type="button"

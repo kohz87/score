@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
-import { checkCards, checkEdges, checkFrame, checkGaps, checkLists, checkRows } from './alignment-checks.ts' // prettier-ignore
+import { checkCards, checkEdges, checkGaps, checkLists, checkRows } from './alignment-checks.ts'
+import { checkFrame } from './alignment-frame.ts'
 import { exceptions } from './alignment-exceptions.ts'
 import { installGeometry } from './alignment-geometry.ts'
 import { PRICES, propose, seed, serveApps, TIMER } from './apps-app.ts'

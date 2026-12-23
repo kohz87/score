@@ -127,7 +127,7 @@ const WEB_PLACES = {
   'routes/orchestrations/NewOrchestrationDialog.tsx': 1,
   'routes/orchestrations/decision-parts.tsx': 2,
   'routes/team/CodingModelCard.tsx': 4,
-  'routes/team/CodingPermission.tsx': 4,
+  'routes/team/CodingPermission.tsx': 3,
   'routes/team/QuotaMeters.tsx': 1,
   'routes/team/coding-agent-permissions.ts': 2,
   'routes/team/quota-view.ts': 7,

@@ -15,7 +15,7 @@ const runtime = (name: string, label: string, extra: object = {}) => ({
 })
 export const runtimes = [
   runtime('claude-code', 'Claude Code'),
-  runtime('antigravity', 'Antigravity (agy)', {
+  runtime('antigravity', 'Antigravity', {
     unverifiedPermissions: ['full'],
     warning:
       'Antigravity can also browse the web, generate images, schedule work and run sub-agents.',

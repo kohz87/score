@@ -41,6 +41,8 @@ export interface Fired {
 export interface FireOptions {
   /** "Run now": leaves the schedule alone and works for a job that is turned off. */
   byHand?: boolean
+  /** A person pressed it, so the work is theirs (`work/origin.ts`). An app's refresh is by hand too, and isn't. */
+  pressed?: boolean
   /** The sentence of `executionHold()` while Score holds all agent work. */
   hold?: string | null
 }
@@ -58,7 +60,7 @@ export function fireJob(
   id: string,
   dueAt: string,
   now: string,
-  { byHand = false, hold = null }: FireOptions = {},
+  { byHand = false, pressed = false, hold = null }: FireOptions = {},
 ): Fired | null {
   if (!sqlite.isTransaction) throw new Error('Starting a repeating job requires a transaction')
   const row = readRow(sqlite, id)
@@ -66,7 +68,7 @@ export function fireJob(
   const due = byHand || !row.enabled ? undefined : dueJobs([row], now)[0]
   if (!byHand && due?.dueAt !== dueAt) return null
   const fire = { id, dueAt: byHand ? afterLast(sqlite, id, dueAt, now) : dueAt }
-  const claimed = claimFire(sqlite, id, fire.dueAt, byHand, now)
+  const claimed = claimFire(sqlite, id, fire.dueAt, byHand, now, pressed)
   if (!byHand) moveOn(sqlite, row, dueAt, now)
   if (!claimed) return null
 

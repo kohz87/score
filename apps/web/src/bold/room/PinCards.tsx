@@ -147,7 +147,7 @@ export function PinCard({
     target.appendChild(host)
     hadFocus?.focus({ preventScroll: true })
   }, [drawn, host, inSlots, target])
-  // The card's job is named on the host, not the card: the card is the same element on the Needs you page.
+  // The card's job is named on the host, not the card: the card is the same element in the bell's panel.
   const job = anchor?.job
   useEffect(() => {
     if (job) host.setAttribute('data-pin-job', job)

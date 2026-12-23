@@ -76,7 +76,9 @@ test('one with a token asks for the password, and neither stays anywhere after t
   renderInRoom(
     <ConnectorList agents={agents} own={agents} onOpen={opened} onOpenHermes={() => {}} />,
   )
-  await screen.findByText(/None yet/)
+  const none = await screen.findByText(/None yet/)
+  expect(none.closest('.page-empty')).not.toBeNull()
+  expect(screen.getAllByRole('button', { name: /Add your own/ })).toHaveLength(1)
   fireEvent.click(button('Add your own'))
   const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })
   set('Name', 'Tickets')

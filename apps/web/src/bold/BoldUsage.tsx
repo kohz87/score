@@ -246,14 +246,12 @@ export function BoldUsage() {
             />
           </section>
 
-          {report.byModel && <DaySpendFigure report={report} money={money} />}
           <div className="grid2 usage-charts">
-            {!report.byModel && <DaySpendFigure report={report} money={money} />}
+            <DaySpendFigure report={report} money={money} />
             <SpendFigure report={report} agents={agents} money={money} />
             {report.byModel && <ModelSpendFigure models={report.byModel} money={money} />}
+            <TaskFigure report={report} agents={agents} />
           </div>
-
-          <TaskFigure report={report} agents={agents} />
 
           <ByAgentTable report={report} agents={agents} money={money} />
 

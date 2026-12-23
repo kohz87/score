@@ -22,6 +22,7 @@ export const KNOWN_OVERLAYS = [
   '.bold-tabbar',
   '.bold-more',
   '.bold-needs-chip-slot',
+  '.bold-needs-panel',
   '.bold-sidecol',
   '.bold-job-toasts',
   '.bold-start-scrim',

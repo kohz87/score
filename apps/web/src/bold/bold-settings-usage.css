@@ -95,6 +95,36 @@
   margin: 0;
 }
 
+/* Two charts and the jobs under them; on a wide screen all three beside each other. */
+.bold-settings-page .usage-charts > :nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1600px) {
+  .bold-settings-page .usage-charts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bold-settings-page .usage-charts > :nth-child(3) {
+    grid-column: auto;
+  }
+}
+
+/* With spend by model there are four: two and two. */
+.bold-settings-page .usage-charts:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bold-settings-page .usage-charts > :nth-child(3):has(+ *) {
+  grid-column: auto;
+}
+
+@media (max-width: 899px) {
+  .bold-settings-page .usage-charts:has(> :nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .bold-settings-page .usage-figure-head {
   gap: var(--s3);
   align-items: baseline;

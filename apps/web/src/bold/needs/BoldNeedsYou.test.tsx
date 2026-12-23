@@ -11,7 +11,7 @@ import { runSummary } from '../BoldShell-run-fixtures.ts'
 import { approval } from '../room/RoomRequests-helpers.tsx'
 import { makeJob } from '../room/room-test-utils.tsx'
 
-// RT.U1-6: one waiting item of every kind. The badge says exactly what the page shows: cards, those of a run that
+// RT.U1-6: one waiting item of every kind. The badge says exactly what the bell's panel shows: cards, those of a run that
 // belongs to no chat included.
 
 const room = (id: string, name: string, over: object = {}) => ({
@@ -216,7 +216,7 @@ function fixtures() {
   })
 }
 
-const cards = () => document.querySelectorAll('[data-pin-key]').length
+const cards = () => document.querySelectorAll('.bold-needs-panel [data-pin-key]').length
 const badge = () => document.querySelector('.bold-nav-count')?.textContent
 
 test('the badge equals the cards on the page, and answering one lowers both', async () => {
@@ -227,21 +227,25 @@ test('the badge equals the cards on the page, and answering one lowers both', as
   const sections = [...document.querySelectorAll('.bold-needs-section')].map((section) =>
     section.getAttribute('aria-label'),
   )
-  // The default room first, then the chats in the list's order (groups by activity and name, then directs).
-  expect(sections).toEqual(['Team room', 'Release', 'Review crew', 'builder', 'Nightly check'])
+  // Newest first (RT.U1-30): by the last thing each began to ask.
+  expect(sections).toEqual(['Nightly check', 'Release', 'Review crew', 'Team room', 'builder'])
   // A run on no chat is answered here, with its own card.
   expect(
     document.querySelector('[aria-label="Nightly check"] [data-pin-key^="run:orch-1:"]'),
   ).not.toBeNull()
-  // The fence has its own card here, so the shell's own notice stays away.
-  expect(document.querySelectorAll('[data-pin-key="global-fence"]')).toHaveLength(1)
+  // The fence has its own card here, as in the chat behind the panel, so the shell's own notice stays away.
+  expect(document.querySelectorAll('.bold-needs-panel [data-pin-key="global-fence"]')).toHaveLength(
+    1,
+  )
   expect(document.querySelector('.bold-fence-notice')).toBeNull()
   expect(screen.getByRole('button', { name: 'Needs you, 9 waiting' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'Open the run' }).getAttribute('href')).toBe(
     '/b?run=brief-orphan',
   )
 
-  const card = document.querySelector<HTMLElement>('[data-pin-key="question:q-1"]')!
+  const card = document.querySelector<HTMLElement>(
+    '.bold-needs-panel [data-pin-key="question:q-1"]',
+  )!
   const answer = within(card).getByRole('button', { name: 'main' })
   answer.focus()
   fireEvent.click(answer)

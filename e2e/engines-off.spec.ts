@@ -15,7 +15,7 @@ for (const [runtime, label, sentence] of [
   ],
   [
     ...(['antigravity', 'Antigravity'] as const),
-    'Antigravity (agy) is turned off in this version of Score.',
+    'Antigravity is turned off. You can turn it on in Settings › Connections.',
   ],
 ] as const) {
   test(`a ${label} agent from before shows as turned off`, async ({ page }) => {

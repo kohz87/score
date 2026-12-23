@@ -157,6 +157,8 @@ test('with no tasks the four columns stand, one line says how to begin, and no f
   mount()
   expect(await screen.findByText(/^No tasks yet\. Add one here/)).toBeTruthy()
   expect(screen.getAllByRole('region')).toHaveLength(4)
+  expect(within(column('To do')).getByText(/^No tasks yet/)).toBeTruthy()
+  expect(within(column('Done')).getByText('No tasks')).toBeTruthy()
   expect(screen.queryByRole('combobox')).toBeNull()
   expect(screen.queryByText(/needs? you$/)?.closest('[data-protected]') ?? null).toBeNull()
 })

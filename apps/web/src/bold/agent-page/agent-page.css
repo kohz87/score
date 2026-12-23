@@ -149,7 +149,7 @@
 /* A section an engine lacks, and a Score agent's facts: plain words in the section's place. */
 [data-ui='bold'] .bold-agent-gap {
   margin: 0;
-  max-width: 70ch;
+  max-width: var(--measure);
   font-size: 14px;
   line-height: 1.55;
   color: var(--ink2);

@@ -212,7 +212,7 @@ export function BoldScreensPage() {
         </p>
       )}
       {failed ? (
-        <p className="bold-sc-note" role="alert">
+        <p className="page-empty" role="alert">
           Score can’t load the agents. Try again in a moment.
         </p>
       ) : loading ? (

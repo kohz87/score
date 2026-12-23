@@ -23,8 +23,13 @@ export type StreamSource = {
 type EventSourceLike = {
   addEventListener: (type: string, listener: EventListener) => void
   close: () => void
+  readonly readyState?: number
 }
+/** What an EventSource says after the server answered with something other than a stream (a lost line stays 0). */
+const REFUSED = 2
 type StreamClientOptions = {
+  /** The server refused the stream, which it does to a browser that isn't paired (RT.U1-30). It is tried again as ever. */
+  onRefused?: () => void
   url?: string
   EventSourceImpl?: new (url: string) => EventSourceLike
   random?: () => number
@@ -45,6 +50,7 @@ function unreadApproval(frame: MessageEvent<string>): number | null {
 
 export function createStreamClient({
   url = '/api/stream',
+  onRefused,
   EventSourceImpl = globalThis.EventSource,
   random = Math.random,
   setTimeout: schedule = globalThis.setTimeout,
@@ -141,9 +147,11 @@ export function createStreamClient({
     types.forEach((type) => connection.addEventListener(type, receive))
     connection.addEventListener('error', () => {
       if (closed || source !== connection) return
+      const refused = connection.readyState === REFUSED
       connection.close()
       source = undefined
       setStatus('reconnecting')
+      if (refused) onRefused?.()
       const delay = backoff * (0.8 + random() * 0.4)
       backoff = Math.min(backoff * 2, 10000)
       timer = schedule(open, delay)

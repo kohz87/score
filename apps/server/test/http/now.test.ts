@@ -93,9 +93,11 @@ test('finished fake scenario lists the task under made today with its review run
   await port.start(ingest)
   await scheduler.advance(scenarioDuration)
   const now = NowSnapshotSchema.parse((await get()).json())
-  // The brief's review step (3.4) is its own task and finishes too.
+  // The brief's review step (3.4) is its own task and finishes too. So does the release notes' task (RT.U1-30): before,
+  // every round left one more behind that waited for the person.
   expect(now.madeToday.map((item) => item.title).sort()).toEqual([
     'Add pagination to the activity feed',
+    'Publish the pagination notes',
     'Review pagination',
   ])
   expect(now.madeToday.map((item) => item.ref)).toContainEqual({

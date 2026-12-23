@@ -215,7 +215,7 @@ export function BoldRepeatingPage() {
         {schedules.isError && <p role="alert">Couldn’t read the workflow schedules.</p>}
         {notice && <p role="status">{notice}</p>}
         {!loading && !failed && rows.length === 0 && (
-          <p className="bold-tb-none">
+          <p className="page-empty">
             No schedules yet.{' '}
             {agentsState.data && workers.length === 0 ? (
               <>
@@ -230,14 +230,16 @@ export function BoldRepeatingPage() {
             )}
           </p>
         )}
-        <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>
-          <div className="bold-rj-main">{rows.length > 0 && <RepeatingList {...list} />}</div>
-          {opened && wide && (
-            <aside className="bold-rj-aside" aria-label={label}>
-              {panel}
-            </aside>
-          )}
-        </div>
+        {(rows.length > 0 || (opened && wide)) && (
+          <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>
+            <div className="bold-rj-main">{rows.length > 0 && <RepeatingList {...list} />}</div>
+            {opened && wide && (
+              <aside className="bold-rj-aside" aria-label={label}>
+                {panel}
+              </aside>
+            )}
+          </div>
+        )}
         {rows.length > 0 && (
           <p className="bold-rj-footnote">
             A Hermes agent’s job runs even when Score is closed, if it is marked Hermes here. Score

@@ -5,7 +5,7 @@ const RUN_ID = '3f0c1f4e-7a55-4c0b-9d52-0d7f6f1f8a11'
 export const codingCases = [
   // PLAN 7.2: coding agents
   ['RuntimeSchema', 'opencode', 'gemini'],
-  ['EngineSchema', 'claude-code', 'antigravity'],
+  ['EngineSchema', 'antigravity', 'opencode'],
   ['ChangeableEngineSchema', 'codex', 'claude-code'],
   ['CostKindSchema', 'estimated', 'free'],
   ['CodingRuntimeSchema', 'opencode', 'score'],
@@ -72,6 +72,29 @@ export const codingCases = [
     },
     { runtime: 'claude-code', label: 'Claude Code', state: 'ready' },
   ],
+  // RT.CX-1: signing Codex in from the browser
+  ['CodingSignedInSchema', 'unknown', 'maybe'],
+  [
+    'SignInAddressSchema',
+    'https://auth.openai.com/codex/device',
+    'https://auth.openai.com.example.com/codex/device',
+  ],
+  ['SignInCodeSchema', 'ABCD-12345', 'abcd-12345'],
+  ['CodingSignInOutcomeSchema', 'unconfirmed', 'waiting'],
+  [
+    'CodingSignInRunSchema',
+    {
+      id: '5f0c9a52-6d3e-4c1a-9f0b-2a7d1c3e4b5f',
+      state: 'waiting',
+      address: 'https://auth.openai.com/codex/device',
+      code: 'ABCD-12345',
+      secondsLeft: 900,
+    },
+    // How it ended is missing.
+    { id: '5f0c9a52-6d3e-4c1a-9f0b-2a7d1c3e4b5f', state: 'ended' },
+  ],
+  ['CodingSignInSchema', { status: 'signed_out', run: null }, { status: 'signed_out' }],
+  ['StartCodingSignInRequestSchema', { password: 'made up' }, { password: 'x'.repeat(1025) }],
   [
     'CodingUsageGroupSchema',
     {

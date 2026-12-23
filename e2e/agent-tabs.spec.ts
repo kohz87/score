@@ -148,21 +148,24 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
   ])
 })
 
-test('the fake server serves the tab reads and rejects unpaired writes', async ({
-  page,
-  request,
-}) => {
-  const skills = await request.get('/api/agents/lead/skills')
-  expect((await skills.json()).items.length).toBeGreaterThan(0)
-  expect((await request.get('/api/agents/lead/memory')).status()).toBe(401)
-  await pair(page)
-  const memory = await page.request.get('/api/agents/lead/memory?q=friday')
-  expect((await memory.json()).items).toHaveLength(1)
-  const hub = await request.get('/api/skills/hub?q=changelog')
-  expect((await hub.json()).items[0].name).toBe('changelog-writer')
-  const denied = await request.patch('/api/agents/lead/tools/web', {
-    headers: { 'x-score-client': 'web' },
-    data: { enabled: false },
+test.describe('a browser that is not paired', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+  test('the fake server serves the tab reads and rejects unpaired writes', async ({
+    page,
+    request,
+  }) => {
+    const skills = await request.get('/api/agents/lead/skills')
+    expect((await skills.json()).items.length).toBeGreaterThan(0)
+    expect((await request.get('/api/agents/lead/memory')).status()).toBe(401)
+    await pair(page)
+    const memory = await page.request.get('/api/agents/lead/memory?q=friday')
+    expect((await memory.json()).items).toHaveLength(1)
+    const hub = await request.get('/api/skills/hub?q=changelog')
+    expect((await hub.json()).items[0].name).toBe('changelog-writer')
+    const denied = await request.patch('/api/agents/lead/tools/web', {
+      headers: { 'x-score-client': 'web' },
+      data: { enabled: false },
+    })
+    expect([401, 403]).toContain(denied.status())
   })
-  expect([401, 403]).toContain(denied.status())
 })

@@ -7,8 +7,8 @@
 
 [data-ui='bold'] .bold-team-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), 1fr));
+  gap: var(--gap-card);
 }
 
 [data-ui='bold'] .agentcard {

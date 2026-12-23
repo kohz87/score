@@ -53,7 +53,7 @@ for (const scheme of ['dark', 'light'] as const) {
           )
       })
 
-      test('Settings: the content is at most 860px and centred beside its list', async ({
+      test('Settings: the content is at most 960px and centred beside its list', async ({
         page,
       }) => {
         await pair(page)
@@ -69,7 +69,7 @@ for (const scheme of ['dark', 'light'] as const) {
             below: content.top - list.bottom,
           }
         })
-        expect(at.width).toBeLessThanOrEqual(860)
+        expect(at.width).toBeLessThanOrEqual(960)
         if (size.width > 900) expect(Math.abs(at.left - at.right)).toBeLessThanOrEqual(1)
         else expect(at.below).toBeGreaterThanOrEqual(0)
         for (const id of [

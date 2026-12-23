@@ -14,6 +14,7 @@ import { createQueryClient } from './query-client.ts'
 export class MockEventSource extends EventTarget {
   static instances: MockEventSource[] = []
   closed = false
+  readyState = 0
   constructor(readonly url: string) {
     super()
     MockEventSource.instances.push(this)

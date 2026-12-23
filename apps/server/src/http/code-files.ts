@@ -1,12 +1,12 @@
 import { CodeFolderListSchema, FolderRefSchema } from '@score/contract'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { requirePaired } from '../auth/human.ts'
 import type { CodeChanged } from '../code/changed.ts'
 import { isClosed, type CodeFolders } from '../code/folders.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
 import type { Workspace } from '../workspace/workspace.ts'
+import { codeRoutes } from './code-guard.ts'
 import { assertRoot, registerFolderFiles } from './folder-files.ts'
 import { requestIdempotency } from './idempotency.ts'
 
@@ -23,14 +23,8 @@ export function registerCodeFileRoutes(
   },
 ): void {
   const { db, folders, changed, clock } = deps
-  void app.register(async (scope) => {
-    // onRequest: before a body is read.
-    scope.addHook('onRequest', async (request) =>
-      requirePaired(app.pairing, request.headers.cookie),
-    )
-
-    scope.get('/api/code/folders', async (_, reply) => {
-      void reply.header('Cache-Control', 'no-store')
+  codeRoutes(app, (scope) => {
+    scope.get('/api/code/folders', async () => {
       return CodeFolderListSchema.parse({ folders: await folders.list() })
     })
 

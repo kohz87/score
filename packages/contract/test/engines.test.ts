@@ -3,6 +3,7 @@ import {
   AgentSummarySchema,
   CodingRuntimeSchema,
   ENGINE_CAPABILITIES,
+  ChangeableEngineSchema,
   EngineSchema,
   OfferedCodingRuntimeSchema,
   SwitchedCodingRuntimeSchema,
@@ -27,7 +28,12 @@ test('a switched program is a known engine that works like Codex, never one that
     expect(OfferedCodingRuntimeSchema.options).not.toContain(runtime)
     expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
     expect(EngineSchema.options).toContain(runtime)
-    expect(ENGINE_CAPABILITIES[runtime]).toEqual(ENGINE_CAPABILITIES.codex)
+    expect(ChangeableEngineSchema.options).not.toContain(runtime)
+    // Antigravity takes no steps of jobs: it can leave work behind that it scheduled itself.
+    expect(ENGINE_CAPABILITIES[runtime]).toEqual({
+      ...ENGINE_CAPABILITIES.codex,
+      ...(runtime === 'antigravity' && { worker: false }),
+    })
     expect(defaultQuotaFloor(runtime)).toBe(20)
   }
   expect(defaultQuotaFloor('codex')).toBe(10)

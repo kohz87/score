@@ -214,3 +214,40 @@ test('a live session opens only when the program says it is signed in, so Score 
   flip({ on: false })
   expect(await coding.interactiveCommand('one')).toBeNull()
 })
+
+// RT.CC-2
+test('Antigravity has a switch and places of its own, and works for the person or an allowed schedule only', async () => {
+  addClaude('gem', false, 'antigravity')
+  addClaude('gemplanner', true, 'antigravity')
+  await reconcileAgents(ingest, await coding.details())
+  flip({ on: true })
+  await say('@gem please do it')
+  await settled()
+  expect(said()).toContain(SENTENCE.antigravity)
+  expect(record.runtimes()).not.toContain('antigravity')
+
+  flip({ on: true }, 'antigravity')
+  await say('@one [fixture:slow] first')
+  await started(1)
+  // Claude Code's one place is taken, and that is nothing to Antigravity.
+  const rows: [string, Began, boolean][] = [
+    ['gem', 'person', true],
+    ['gem', 'schedule', false],
+    ['gemplanner', 'schedule', true],
+    ['gemplanner', 'trigger', false],
+    ['gemplanner', 'app', false],
+  ]
+  for (const [id, began, goes] of rows) {
+    const start = coding.startRun({ agentId: id, input: 'go on', turnId: handedTurn(id, began) })
+    if (!goes) await expect(start, `${id} ${began}`).rejects.toMatchObject({ code: 'not_its_work' })
+    else {
+      const { runId } = await start
+      await vi.waitFor(() => expect(runRow(runId).status).toBe('completed'), 15_000)
+    }
+  }
+  expect(turnsOf(record, 'antigravity')).toHaveLength(2)
+  // Nobody can tell whether it is signed in, so Score opens no session of it.
+  expect(await coding.interactiveCommand('gem')).toBeNull()
+  await coding.stopRun({ agentId: 'one', runId: runOf('one').id })
+  await settled()
+})

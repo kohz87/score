@@ -91,6 +91,7 @@ export function BoldTeam() {
   const now = useNow()
   const pause = useTeamPause()
   const visible = agents.data?.filter((agent) => agent.lifecycle?.state !== 'removed') ?? []
+  const none = agents.data !== undefined && agents.status !== 'error' && visible.length === 0
   const paused = now.data?.paused ?? false
 
   let body: ReactNode
@@ -114,16 +115,14 @@ export function BoldTeam() {
         </button>
       </section>
     )
-  else if (visible.length === 0)
+  else if (none)
     body = (
-      <section className="card bold-team-status">
+      <section className="page-empty">
         <h2>No agents yet</h2>
-        <p className="muted">
-          Agents you add appear here.{' '}
-          <Link className="link" to="/b/agents?add=agent">
-            Add your first agent
-          </Link>
-        </p>
+        <p>Agents you add appear here.</p>
+        <Link className="btn primary" to="/b/agents?add=agent">
+          Add your first agent
+        </Link>
       </section>
     )
   else
@@ -171,7 +170,7 @@ export function BoldTeam() {
               )}
             </AgentMoreMenu>
           )}
-          <BoldAddAgent agents={visible} phone={phone} />
+          <BoldAddAgent agents={visible} phone={phone} first={none} />
         </div>
         <p className="bold-lede">Who is on the team, what each is doing and what it runs on.</p>
       </header>

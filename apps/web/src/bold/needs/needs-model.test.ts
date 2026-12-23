@@ -48,6 +48,7 @@ const asking = (id: string, cards = 1): AskingRun => ({
   kind: 'workflow',
   briefId: `brief-${id}`,
   name: id,
+  at: '2026-10-24T09:00:00.000Z',
   keys: Array.from({ length: cards }, (_, i) => `workflow:${id}:${i}`),
 })
 

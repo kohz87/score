@@ -1,5 +1,10 @@
 import type { CodingPermission, CodingRuntime } from '@score/contract'
-import { fullTurnsOff, permissionLabels, shortNames } from './coding-agent-permissions.ts'
+import {
+  fullTurnsOff,
+  levelLimit,
+  permissionLabels,
+  shortNames,
+} from './coding-agent-permissions.ts'
 
 /** What the chosen CLI can read, in two short lines, stated where the person chooses (7.2 review #1a; owner 2026-10-11). */
 export function ReadAccessWarning({
@@ -20,7 +25,7 @@ export function ReadAccessWarning({
         : runtime === 'antigravity'
           ? permission === 'full'
             ? 'With full access, Antigravity can read and change every file your user can.'
-            : 'Antigravity’s sandbox keeps it inside its workspace: it can’t read or change files elsewhere.'
+            : 'Only Antigravity’s own sandbox keeps it inside its workspace, and Score can’t check that. What you allowed in Antigravity before stays allowed.'
           : 'This agent runs as your user.'
   return (
     <div className="team-muted-strong coding-reach" role="note" data-protected="any">
@@ -49,6 +54,7 @@ export function PermissionPicker({
   /** Levels Score has not live-verified for this CLI: shown, but not selectable. */
   unverified: readonly CodingPermission[]
 }) {
+  const limit = levelLimit(runtime, value)
   return (
     <fieldset className="team-coding-permission" data-protected="any">
       <legend>Permission</legend>
@@ -70,12 +76,7 @@ export function PermissionPicker({
           )}
         </label>
       ))}
-      {runtime === 'antigravity' && value === 'workspace-write' && (
-        <p className="team-muted-strong">
-          Antigravity can’t run shell commands at this level (no tests or builds); use Full access
-          for that.
-        </p>
-      )}
+      {limit && <p className="team-muted-strong">{limit}</p>}
       {value === 'full' && (
         <p role="alert" className="team-muted-strong">
           Full access turns the CLI’s own {fullTurnsOff(runtime)} off. Anything it is told to do

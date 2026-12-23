@@ -52,7 +52,7 @@ setupCodingRuntime()
 const STORED = storedRuntimes()
 const LABEL: Record<string, string> = {
   'claude-code': 'Claude Code',
-  antigravity: 'Antigravity (agy)',
+  antigravity: 'Antigravity',
   opencode: 'OpenCode',
 }
 /** One that a person can turn on (RT.CC-1) says where. */

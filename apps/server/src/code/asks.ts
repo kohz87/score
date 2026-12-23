@@ -56,6 +56,7 @@ export interface CodeAsks {
   list(): CodeAsk[]
   /** Those of an earlier server are closed, and what it was pushing or pulling has an unknown end. When it fails, no ask is opened or answered. */
   ready: Promise<void>
+  /** From here on none is opened, and none runs out: the next start closes the open ones. */
   close(): void
 }
 
@@ -104,6 +105,7 @@ export function createAsks(deps: {
   const { db, ingest, folders, clock, onError } = deps
   const starts = new Map<AskKind, (ask: StoredAsk) => Promise<AskStart>>()
   const waiting = new Map<string, AbortController>()
+  let closed = false
   const iso = (ms = clock.now()) => new Date(ms).toISOString()
 
   /** Closes what nobody answered, and what waited for it. */
@@ -200,6 +202,7 @@ export function createAsks(deps: {
       const refs = await refsOf(folders, folder)
       let ask: StoredAsk | null = null
       await storeCode(ingest, (sqlite) => {
+        if (closed) throw conflict('Score is being stopped, so nothing new starts.')
         const now = clock.now()
         sqlite
           .prepare(
@@ -257,6 +260,7 @@ export function createAsks(deps: {
           .map((row) => shown(stored(row))),
       ),
     close() {
+      closed = true
       for (const timer of waiting.values()) timer.abort()
       waiting.clear()
     },

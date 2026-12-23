@@ -16,7 +16,16 @@ import './bold-add-agent.css'
  * The bold Team page's Add agent action (PLAN 11.8c, RT.CX-2). The button and `?add=agent` open one dialog over the same
  * Team route, so closing it keeps the person on the team and an address can be shared before the dialog opens.
  */
-export function BoldAddAgent({ agents, phone }: { agents: AgentSummary[]; phone: boolean }) {
+export function BoldAddAgent({
+  agents,
+  phone,
+  first = false,
+}: {
+  agents: AgentSummary[]
+  phone: boolean
+  /** The empty page has the one button, in its middle: none here. */
+  first?: boolean
+}) {
   const [params, setParams] = useSearchParams()
   const trigger = useRef<HTMLButtonElement>(null)
   const open = params.get('add') === 'agent'
@@ -29,13 +38,17 @@ export function BoldAddAgent({ agents, phone }: { agents: AgentSummary[]; phone:
     const next = new URLSearchParams(params)
     next.delete('add')
     setParams(next, { replace: true })
-    requestAnimationFrame(() => trigger.current?.focus())
+    requestAnimationFrame(() =>
+      (trigger.current ?? document.querySelector<HTMLElement>('.page-empty .btn'))?.focus(),
+    )
   }
   return (
     <>
-      <button ref={trigger} type="button" className="btn primary" onClick={openDialog}>
-        <span aria-hidden="true">+</span> {phone ? 'Add' : 'Add an agent'}
-      </button>
+      {!first && (
+        <button ref={trigger} type="button" className="btn primary" onClick={openDialog}>
+          <span aria-hidden="true">+</span> {phone ? 'Add' : 'Add an agent'}
+        </button>
+      )}
       {open && <BoldAddAgentDialog agents={agents} close={close} />}
     </>
   )

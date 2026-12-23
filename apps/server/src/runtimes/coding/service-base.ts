@@ -15,6 +15,8 @@ export class CodingRuntimeBase {
   protected readonly deliveries = new Map<string, Promise<void>>()
   protected closed = false
   protected readonly usageCache = new Map<string, { at: number; value: CodingUsage }>()
+  /** When a program last answered its limits command with something that is no reading. */
+  protected readonly usageRefused = new Map<string, number>()
   protected readonly modelsCache = new Map<string, { at: number; value: CodingModelsResponse }>()
   protected readonly shownProblems = new Map<string, { at: number; problem: string | null }>()
   protected readonly admissions = new Map<string, Promise<void>>()

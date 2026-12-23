@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useModelProviders } from '../providers/provider-queries.ts'
+import { NEEDS_NEW_AGENT } from '../providers/switch-model.ts'
 import { focusSoon } from '../RemoveConfirm.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 import {
@@ -58,6 +59,7 @@ export function EngineChange({ agent, from }: { agent: AgentDetail; from: Change
           </option>
         ))}
       </select>
+      <span className="small muted bold-row-note">{NEEDS_NEW_AGENT}</span>
       {(to || changed) && (
         <EngineDialog
           agent={agent}

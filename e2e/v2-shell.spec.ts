@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { frameAt } from './alignment-frame.ts'
 import { openBoldRoom } from './bold-room-fixtures.ts'
 import { pair } from './pair.ts'
 import { openSearch, shellNav } from './shell.ts'
@@ -20,7 +21,6 @@ const titled = [
   { path: '/b/workflows', title: 'Workflows' },
   { path: '/b/agents', title: 'Agents' },
   { path: '/b/screens', title: 'Screens' },
-  { path: '/b/needs-you', title: 'Needs you' },
   { path: '/b/reports', title: 'Reports' },
   { path: '/b/connectors', title: 'Connectors' },
 ] as const
@@ -61,14 +61,19 @@ async function open(page: Page, path: string, title: string) {
 
 async function geometry(page: Page, width: number) {
   const tops: number[] = []
+  let tool = 0
   for (const where of titled) {
     await open(page, where.path, where.title)
     await expect(page.getByRole('banner')).toHaveCount(0)
     await noSideScroll(page, `${where.title} at ${width}`)
     const box = await page.getByRole('heading', { name: where.title, level: 1 }).boundingBox()
-    tops.push(Math.round(box!.y))
+    // Workflows is a tool: its title stands in a low bar (owner, 2026-12-23).
+    if (where.title === 'Workflows') tool = box!.y + box!.height / 2
+    else tops.push(Math.round(box!.y))
   }
   expect(new Set(tops).size, `title tops at ${width}: ${tops.join(', ')}`).toBe(1)
+  expect(tops[0]).toBe(frameAt(width).top)
+  expect(Math.abs(tool - frameAt(width).tool.middle)).toBeLessThanOrEqual(1)
   if (phoneAt(width)) {
     await expect(page.locator('.bold-rail')).toHaveCount(0)
     const bar = await page.locator('.bold-tabbar').boundingBox()
@@ -85,25 +90,29 @@ async function geometry(page: Page, width: number) {
   expect((await page.locator('.bold-rail').boundingBox())!.width).toBe(rail)
   for (const item of await page.locator('.bold-rail-item').all())
     expect((await item.boundingBox())!.width).toBe(rail - 8)
-  // The frame: at most 1200px of content, centred in the space beside the rail.
+  // The frame grows with the window (alignment-frame.ts), centred in the space beside the rail.
   const frame = await page.locator('main.main').evaluate((main) => {
     const style = getComputedStyle(main)
     const left = parseFloat(style.paddingLeft)
     const right = parseFloat(style.paddingRight)
     return { content: main.clientWidth - left - right, left, right }
   })
-  expect(Math.round(frame.content)).toBe(Math.min(1200, width - rail - 48))
+  expect(Math.round(frame.content)).toBe(
+    Math.round(frameAt(width).page.right - frameAt(width).page.left),
+  )
   expect(frame.left).toBe(frame.right)
 }
 
 async function keyboard(page: Page, width: number) {
   await open(page, '/b/agents', 'Agents')
   if (!phoneAt(width)) {
+    // The bell says its number and no word (RT.U1-30).
     await tabsThrough(page, '.bold-rail .word', [
+      '',
       'Chats',
       'Tasks',
       'Workflows',
-      'Needs you',
+      'Code',
       'Knowledge',
       'Boards',
       'Apps',
@@ -122,7 +131,7 @@ async function keyboard(page: Page, width: number) {
     )
     return
   }
-  await tabsThrough(page, '.bold-tabbar button >> nth=0', ['Tasks', 'Needs you', 'Screens', 'More'])
+  await tabsThrough(page, '.bold-tabbar button >> nth=0', ['Tasks', '', 'Screens', 'More'])
   const more = shellNav(page).getByRole('button', { name: 'More' })
   const sheet = page.getByRole('dialog', { name: 'Go to' })
   await page.keyboard.press('Enter')
@@ -133,7 +142,7 @@ async function keyboard(page: Page, width: number) {
     'Chats',
     'Tasks',
     'Workflows',
-    'Needs you',
+    'Code',
     'Knowledge',
     'Boards',
     'Apps',

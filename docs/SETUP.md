@@ -399,6 +399,34 @@ Each agent has one of two sandboxes. Score installs nothing and pulls nothing it
 
 Neither replaces the other. An agent also needs a folder: a new one has its own; one without takes "Make a folder", or one of yours.
 
+### Code (RT.U4)
+
+The page Code opens the folder of an agent, or a project. Reading and saving files needs nothing. The terminal, Git and reviews run in
+the **Docker** sandbox above, without network, also when the folder's agent works in the other one: without Docker or its image each of
+them says so, and files still work.
+
+**Push and pull** are the exception: they need `git` on this computer, for only there is your sign-in. Score starts it on a copy of its
+own, never in the folder, after you allowed the card. It uses what your own Git and SSH use. A key with a passphrase needs the agent of
+your SSH session: the installed service only has it when `SSH_AUTH_SOCK` is set for it. Git asks nothing here: a sign-in that would
+ask fails, with a sentence.
+
+What Code keeps in `$SCORE_HOME/code/`, all of it part of a backup of that folder:
+- `undo/`: what you discarded, for 7 days. Without it “Undo” can't bring it back.
+- `<key>.git`: Score's copy for push and pull, one for each folder. It can be deleted while Score is stopped, and is made again; the next
+  question may then list more commits. Score never deletes one by itself.
+- `transfer/` and `bin/`: only while something runs.
+
+Commands, their output and answered questions are kept for 30 days, at most 500 of a folder. After a restore, what was running is called lost.
+
+To look at the page without Docker: fake mode with `SCORE_DEMO_SAMPLES=1` has a sample project with a made-up terminal, Git and remote.
+
+The check with the real Docker, for the lead (temporary folders, a folder as the remote, no network, no model; it prints how long each
+large step took, and needs about 3 GB in `/tmp` for a while, which is memory where `/tmp` is a tmpfs):
+
+```bash
+SCORE_REAL_DOCKER=1 pnpm --filter @score/server exec vitest run --reporter=verbose test/code/real-docker.test.ts test/score/sandbox-real.test.ts
+```
+
 ### Installation identity and the journal folders (PLAN 7.7a)
 
 Each Score home has an **installation id** kept outside the home, in `<journal dir>/installations.json` (with a
@@ -496,6 +524,7 @@ Folders: `<workspaces>/desks/<agent>/`, with what the browser keeps; no agent ma
 Tests with the real programs, for the lead: `SCORE_TEST_DESK=1`, see `docs/briefs/RT.R6-8-live-checks.md`.
 
 ## Changelog of this file
+- 2026-12-23: Code: what it needs, what it keeps in `$SCORE_HOME/code/`, and its check with the real Docker (RT.U4-9).
 - 2026-12-23: Google Chrome and Xvnc for the screens of Score's own agents (RT.R6-8).
 - 2026-12-23: Docker's image and bubblewrap for the commands of Score's own agents (RT.R3-15).
 - 2026-12-23: `SCORE_KEY_<ID>` with `_ORIGIN`, what the service leaves out, and what a copy of the folder opens (RT.R2-12).
@@ -525,7 +554,8 @@ from the browser (Settings › Connections › Engines, or Add an agent with the
 login allowed in ChatGPT's security settings), or with `codex login` in a terminal as the user Score runs as. Its turns use your ChatGPT plan quota.
 Claude Code (`claude`, the program as you installed it, found on the same `PATH`) is off until you turn it on in Settings › Connections ›
 Engines, which needs a security password too; sign it in by running `claude` in a terminal as the user Score runs as. Its turns use your
-Claude plan. No environment variable turns it on. Antigravity is turned off in this version and is never started. Tests and the fake mode never start a
+Claude plan. No environment variable turns it on. Antigravity (`agy`) has a switch of its own beside it and works the same way: sign it in
+by running `agy` in a terminal; its turns use your Google plan, and Score can't tell whether it is signed in. Tests and the fake mode never start a
 real CLI: `SCORE_CODING_FAKE_CLI` (honoured only in fake mode and under test) points at a script that prints hand-made fixtures.
 With it, fake mode also shows a made-up Codex sign-in: the code `TEST-00000`, and signed in 12 seconds later without anything
 being typed (`SCORE_CODING_FAKE_LOGIN_MS` changes the time, `SCORE_CODING_FAKE_LOGIN=refused` shows a refusal). Claude Code is shown as signed in

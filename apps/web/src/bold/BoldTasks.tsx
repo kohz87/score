@@ -124,9 +124,10 @@ export function BoldTasksPage() {
       {createdNote && <p role="status">{createdNote}</p>}
 
       {loading && <p role="status">Reading tasks…</p>}
-      {failed && <p role="alert">Couldn’t read the tasks. Try again in a moment.</p>}
-      {tasksState.data && all.length === 0 && (
-        <p>No tasks yet. Add one here, or ask an agent for it in a chat.</p>
+      {failed && (
+        <p className="page-empty" role="alert">
+          Couldn’t read the tasks. Try again in a moment.
+        </p>
       )}
       {all.length > 0 && visible.length === 0 && <p role="status">No tasks match this filter.</p>}
       {scrolls && waiting > 0 && (
@@ -152,6 +153,11 @@ export function BoldTasksPage() {
               id={id}
               title={title}
               tasks={grouped[id]}
+              none={
+                all.length === 0 && id === 'todo'
+                  ? 'No tasks yet. Add one here, or ask an agent for it in a chat.'
+                  : 'No tasks'
+              }
               lookup={lookup}
               mover={mover}
               drag={drag}

@@ -194,7 +194,7 @@ export interface CodingDriver {
   readonly warning: string | null
   /** Creating an agent needs the "it can read every file you can" acknowledgement. */
   /** True when the agent can read files outside its workspace at this level, so adding it needs the person's
-   *  acknowledgement (Codex always; Antigravity only at full access, where its sandbox is off). */
+   *  acknowledgement (every runtime today). */
   readonly requiresReadAck: (permission: CodingPermission) => boolean
   /** Whether the CLI can print its own quota, and how (never a model turn). */
   readonly usage?: { args: readonly string[]; parse(output: string): UsageReading }
@@ -218,6 +218,8 @@ export interface CodingDriver {
   readonly resumeRefusal?: RegExp
   /** Present for the runtimes that can take orchestration steps (7.7b): Claude Code and Codex. */
   readonly worker?: WorkerDeclaration
+  /** The same check of a new version for a runtime that takes no steps (Antigravity, RT.CC-2); `worker` has its own. */
+  readonly helpCheck?: Pick<WorkerDeclaration, 'versions' | 'help'>
   /**
    * How the owner's role and instructions reach the CLI (PLAN 8.8). `file`: the driver has a flag that takes a file.
    * Absent: no such flag, so Score puts the block in front of the first message of a session.
