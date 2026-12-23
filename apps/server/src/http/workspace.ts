@@ -1,38 +1,24 @@
 import { rootPolicyFor, type RootPolicyConfig } from '../workspace/root-policy.ts'
 import {
-  WorkspaceBinarySchema,
-  WorkspaceCreateRequestSchema,
   WorkspaceGitSchema,
   WorkspaceInfoSchema,
-  WorkspaceMoveRequestSchema,
   WorkspaceNamesRequestSchema,
   WorkspaceNamesSchema,
   WorkspaceRootRequestSchema,
-  WorkspaceTreeSchema,
-  WorkspaceWriteRequestSchema,
 } from '@score/contract'
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
-import { runsScripts, sendPage } from './page-view.ts'
 import type { EnginePort } from '../engines/registry.ts'
-import { checkRoot, type RootPolicy, WorkspaceError } from '../workspace/policy.ts'
+import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
 import { createAgentWorkspaces, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import { ownPath } from '../domain/exchanges/chat-files.ts'
+import { answering, assertRoot, PathQuery, registerFolderFiles } from './folder-files.ts'
 import { gitStatus } from '../workspace/git.ts'
-import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, Workspace } from '../workspace/workspace.ts'
+import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, type Workspace } from '../workspace/workspace.ts'
 
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
-// The root the browser is showing (WorkspaceInfo.root). Optional so older callers keep working; when present and not
-// the agent's current root the request is refused instead of landing in another workspace.
-const RootQuery = z.object({ root: z.string().max(4096).optional() })
-const PathQuery = RootQuery.extend({ path: z.string().max(4096).default('') })
-const FileQuery = PathQuery.extend({
-  download: z.enum(['1']).optional(),
-  view: z.enum(['page']).optional(),
-  scripts: z.enum(['1']).optional(),
-})
-const DeleteQuery = PathQuery.extend({ recursive: z.enum(['1']).optional() })
+const WHOSE = 'This agent’s workspace'
 
 // Team › agent › Workspace (contract §8). The agent's working folder comes from the adapter; everything about
 // paths and files lives in ../workspace/ and knows nothing about Hermes. Every route is human-guarded, reads
@@ -50,38 +36,14 @@ export function registerWorkspaceRoutes(
     alias,
   } = workspaces ?? createAgentWorkspaces(port, config, policy)
 
-  function assertRoot(request: FastifyRequest, current: string): void {
-    const { root } = RootQuery.parse(request.query ?? {})
-    if (root !== undefined && root !== current)
-      throw new HttpError(
-        409,
-        'workspace_changed',
-        'This agent’s workspace changed after it was shown. Reload it.',
-        { root: current },
-      )
-  }
-
   const open = (request: FastifyRequest, agentId: string): Promise<Workspace> =>
     openWorkspace(
       agentId,
       (event) =>
         // Path, size and operation only; never content.
         request.log.info({ agentId, workspace: event }, 'workspace write'),
-      (root) => assertRoot(request, root),
+      (root) => assertRoot(request, root, WHOSE),
     )
-
-  // Domain errors keep their status and code; anything else is the usual 500.
-  function wrap(work: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>) {
-    return async (request: FastifyRequest, reply: FastifyReply) => {
-      try {
-        return await work(request, reply)
-      } catch (error) {
-        if (error instanceof WorkspaceError)
-          throw new HttpError(error.status, error.code, error.message, error.details)
-        throw error
-      }
-    }
-  }
 
   // The raw-body parser lives in its own scope so no other route accepts that content type.
   void app.register(async (scope) => {
@@ -103,7 +65,7 @@ export function registerWorkspaceRoutes(
 
     scope.get(
       base,
-      wrap(async (request) => {
+      answering(async (request) => {
         const { agentId } = AgentParams.parse(request.params)
         const { root, available, reason } = await info(agentId)
         return WorkspaceInfoSchema.parse({ root, available, reason })
@@ -112,7 +74,7 @@ export function registerWorkspaceRoutes(
 
     scope.put(
       `${base}/root`,
-      wrap(async (request) => {
+      answering(async (request) => {
         const { agentId } = AgentParams.parse(request.params)
         const { path } = WorkspaceRootRequestSchema.parse(request.body)
         const current = await port.engines.workspaceOf(agentId)
@@ -136,10 +98,10 @@ export function registerWorkspaceRoutes(
     // Branch and change count for the header badge: read-only `git status`; null when no repository.
     scope.get(
       `${base}/git`,
-      wrap(async (request, reply) => {
+      answering(async (request, reply) => {
         const { agentId } = AgentParams.parse(request.params)
         const { root, available } = await info(agentId)
-        if (available && root !== null) assertRoot(request, root)
+        if (available && root !== null) assertRoot(request, root, WHOSE)
         void reply.header('Cache-Control', 'no-store')
         const status = available && root !== null ? await gitStatus(root) : null
         if (status === null) return reply.type('application/json; charset=utf-8').send('null')
@@ -147,75 +109,11 @@ export function registerWorkspaceRoutes(
       }),
     )
 
-    scope.get(
-      `${base}/tree`,
-      wrap(async (request) => {
-        const { agentId } = AgentParams.parse(request.params)
-        const { path } = PathQuery.parse(request.query)
-        const workspace = await open(request, agentId)
-        return WorkspaceTreeSchema.parse({ entries: await workspace.list(path) })
-      }),
-    )
-
-    scope.get(
-      `${base}/file`,
-      wrap(async (request, reply) => {
-        const { agentId } = AgentParams.parse(request.params)
-        const { path, download, view, scripts } = FileQuery.parse(request.query)
-        const workspace = await open(request, agentId)
-        const result = await workspace.read(path, download ? { download: true } : {})
-        void reply
-          .header('X-Content-Type-Options', 'nosniff')
-          .header('Content-Security-Policy', "default-src 'none'; sandbox")
-          .header('Cache-Control', 'no-store')
-        switch (result.kind) {
-          case 'text':
-            if (view === 'page' && /\.html?$/i.test(path))
-              return sendPage(reply, result.content, runsScripts(request, scripts))
-            return reply
-              .header('Content-Type', 'text/plain; charset=utf-8')
-              .header('ETag', `"${result.etag}"`)
-              .send(result.content)
-          case 'raw':
-            if (result.contentType === 'application/pdf')
-              return reply
-                .header('Content-Type', 'application/octet-stream')
-                .header(
-                  'Content-Disposition',
-                  `attachment; filename*=UTF-8''${encodeURIComponent(path.split('/').pop() ?? 'file.pdf')}`,
-                )
-                .header('ETag', `"${result.etag}"`)
-                .send(result.bytes)
-            return reply
-              .header('Content-Type', result.contentType)
-              .header('Content-Disposition', 'inline')
-              .header('ETag', `"${result.etag}"`)
-              .send(result.bytes)
-          case 'download':
-            return reply
-              .header('Content-Type', 'application/octet-stream')
-              .header(
-                'Content-Disposition',
-                `attachment; filename*=UTF-8''${encodeURIComponent(result.name)}`,
-              )
-              .send(result.bytes)
-          case 'binary':
-            return reply.send(
-              WorkspaceBinarySchema.parse({
-                binary: true,
-                size: result.size,
-                reason: result.reason,
-              }),
-            )
-        }
-      }),
-    )
-
     // Which names in an agent's text are files of its folder. POST only because of the length of the question.
     scope.post(
       `${base}/names`,
       { bodyLimit: MAX_TEXT_BYTES },
-      wrap(async (request) => {
+      answering(async (request) => {
         const { agentId } = AgentParams.parse(request.params)
         const { names } = WorkspaceNamesRequestSchema.parse(request.body)
         const { root, cwd, available } = await info(agentId)
@@ -232,56 +130,13 @@ export function registerWorkspaceRoutes(
       }),
     )
 
-    scope.put(
-      `${base}/file`,
-      // The JSON-escaped form of 1 MiB of text can be several times larger than the text.
-      { bodyLimit: 6 * MAX_TEXT_BYTES },
-      wrap(async (request) => {
-        const { agentId } = AgentParams.parse(request.params)
-        const { path } = PathQuery.parse(request.query)
-        const body = WorkspaceWriteRequestSchema.parse(request.body)
-        const workspace = await open(request, agentId)
-        const { etag } = await workspace.write(path, body.content, body.etag, {
-          folders: true,
-        })
-        return { etag }
-      }),
-    )
-
-    scope.post(
-      `${base}/entries`,
-      wrap(async (request, reply) => {
-        const { agentId } = AgentParams.parse(request.params)
-        const body = WorkspaceCreateRequestSchema.parse(request.body)
-        const workspace = await open(request, agentId)
-        await workspace.create(body.path, body.kind)
-        return reply.code(201).send({})
-      }),
-    )
-    scope.post(
-      `${base}/move`,
-      wrap(async (request) => {
-        const { agentId } = AgentParams.parse(request.params)
-        const body = WorkspaceMoveRequestSchema.parse(request.body)
-        const workspace = await open(request, agentId)
-        await workspace.move(body.from, body.to)
-        return {}
-      }),
-    )
-    scope.delete(
-      `${base}/entries`,
-      wrap(async (request) => {
-        const { agentId } = AgentParams.parse(request.params)
-        const { path, recursive } = DeleteQuery.parse(request.query)
-        const workspace = await open(request, agentId)
-        await workspace.remove(path, recursive === '1')
-        return {}
-      }),
+    registerFolderFiles(scope, base, (request) =>
+      open(request, AgentParams.parse(request.params).agentId),
     )
     scope.post(
       `${base}/upload`,
       { bodyLimit: MAX_UPLOAD_BYTES },
-      wrap(async (request, reply) => {
+      answering(async (request, reply) => {
         const { agentId } = AgentParams.parse(request.params)
         const { path } = PathQuery.parse(request.query)
         if (!Buffer.isBuffer(request.body))
