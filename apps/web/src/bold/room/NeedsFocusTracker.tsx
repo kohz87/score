@@ -4,10 +4,10 @@ import { useEffect } from 'react'
 export function NeedsFocusTracker({ onFocusKey }: { onFocusKey: (key: string) => void }) {
   useEffect(() => {
     const onFocus = (event: FocusEvent) => {
-      const key =
-        event.target instanceof Element
-          ? event.target.closest('[data-pin-key]')?.getAttribute('data-pin-key')
-          : null
+      const target = event.target instanceof Element ? event.target : null
+      // The bell's panel shows the same cards and looks after its own focus (RT.U1-30): the chat behind it lets go.
+      if (target?.closest('.bold-needs-panel')) return onFocusKey('')
+      const key = target?.closest('[data-pin-key]')?.getAttribute('data-pin-key')
       if (key) onFocusKey(key)
     }
     document.addEventListener('focusin', onFocus)

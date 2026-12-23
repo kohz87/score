@@ -3,6 +3,7 @@ import { roomWorkspacePathFor } from '../../domain/workspaces.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
 import { spawnCli, SpawnRecordError, type CliRun, type StopReason } from './process.ts'
 import { oneLine, type ActiveRun, type Attempt } from './service-types.ts'
+import type { LateRefusal } from './service-cli.ts'
 import { CodingRuntimeDelivery } from './service-delivery.ts'
 import type { StoredCodingAgent } from './store.ts'
 import type { CodingEvent, LineParser } from './types.ts'
@@ -104,6 +105,7 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
     } = input
     let outcome: Attempt
     if (unit) {
+      const late: { found: LateRefusal | null } = { found: null }
       const unitRun = unit.launch({
         agentId: agent.id,
         runtime: agent.runtime,
@@ -118,7 +120,12 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
         graceMs: this.deps.graceMs ?? 5_000,
         authorised: owner
           ? () => true
-          : () => !entry.stopBeforeStart && !this.closed && !this.hasUnresolvedGroup(agent.id),
+          : () =>
+              !entry.stopBeforeStart &&
+              !this.closed &&
+              !this.hasUnresolvedGroup(agent.id) &&
+              // A unit takes a while to start, and the program only starts after this answer.
+              (late.found = this.lateRefusal(agent.id, entry)) === null,
         ...(owner
           ? {
               launchId: owner.launchId,
@@ -138,6 +145,8 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
                 if (this.closed) return { allowed: false as const, cause: 'restart' }
                 if (this.hasUnresolvedGroup(agent.id))
                   return { allowed: false as const, cause: 'hold' }
+                late.found = this.lateRefusal(agent.id, entry)
+                if (late.found) return { allowed: false as const, cause: late.found.cause }
                 return owner.authorise(prepared, journal)
               },
             }
@@ -165,7 +174,7 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
         leftovers: done.leftovers,
         groupGone: done.proven,
         complete: done.complete,
-        refusal: done.refusal,
+        refusal: done.refusal === null ? null : (late.found?.message ?? done.refusal),
         reasons: done.reasons,
         launchId: done.launchId,
         refusalCause: done.refusalCause,

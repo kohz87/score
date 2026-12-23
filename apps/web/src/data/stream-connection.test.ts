@@ -146,3 +146,23 @@ test.each([7, 500])(
     expect(MockEventSource.instances.at(-1)!.url).toBe('/api/stream?since=2&epoch=epoch-two')
   },
 )
+
+test('a refused stream is told apart from a lost line, and both are tried again', () => {
+  vi.useFakeTimers()
+  const onRefused = vi.fn()
+  const client = createStreamClient({
+    EventSourceImpl: MockEventSource,
+    random: () => 0.5,
+    onRefused,
+  })
+  clients.push(client)
+  MockEventSource.instances.at(-1)!.error()
+  expect(onRefused).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(500)
+  const second = MockEventSource.instances.at(-1)!
+  second.readyState = 2
+  second.error()
+  expect(onRefused).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(1000)
+  expect(MockEventSource.instances).toHaveLength(3)
+})

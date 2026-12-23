@@ -11,7 +11,8 @@ import type {
 
 // Antigravity CLI (`agy`, PLAN 7.6), headless: `agy -p <prompt> --output-format stream-json`. Event shapes are the ones
 // recorded from agy 1.3.3 (apps/server/test/fixtures/coding/antigravity-*.jsonl): `init`, `step_update`, `result`.
-// Anything else is counted and dropped.
+// They are read strictly (RT.CC-2): an event, step or state that isn't known here is named in the turn's note, and a turn
+// that had one is never a success.
 
 const Envelope = z.object({ event: z.string() }).loose()
 const Init = z.object({
@@ -28,6 +29,7 @@ const Step = z.object({
   event: z.literal('step_update'),
   step_update: z
     .object({
+      conversation_id: z.string().optional(),
       step_index: z.int().nonnegative(),
       state: z.string(),
       step_type: z.string(),
@@ -47,6 +49,7 @@ const Result = z.object({
   event: z.literal('result'),
   result: z
     .object({
+      conversation_id: z.string().optional(),
       status: z.string(),
       response: z.string().optional(),
       usage: Usage.optional(),
@@ -113,17 +116,33 @@ export function createAntigravityParser(cwd?: string): LineParser {
   return withBounds(createInnerAntigravityParser(cwd))
 }
 
-// Events Score knows it can ignore, named explicitly (FW #5). Every other record it can't use is loss for the attempt.
-const IGNORABLE_EVENTS = new Set(['telemetry'])
+const ENDED = new Set(['DONE', 'ERROR', 'FAILED', 'CANCELLED', 'CANCELED'])
+
+/** A name the program sent, safe to show: a short plain word, or nothing of it. */
+const shown = (name: string): string =>
+  /^[A-Za-z][\w.-]{0,39}$/.test(name) ? `“${redactNote(name, 60)}”` : 'with a name Score can’t show'
 
 function createInnerAntigravityParser(cwd?: string): LineParser {
   const stats = { unknown: 0, malformed: 0 }
   const started = new Set<number>()
   let spoke = false
+  let conversation: string | null = null
+  let ended = false
   let lossNote: string | null = null
-  const lose = () => {
-    lossNote ??= 'Antigravity sent a record Score could not validate'
+  const lose = (why = 'Antigravity sent a record Score could not validate'): CodingEvent[] => {
+    stats.unknown++
+    lossNote ??= why
+    return []
   }
+  const unknown = (what: 'event' | 'step' | 'state', name: string) =>
+    lose(`Antigravity sent something Score doesn’t know (${what} ${shown(name)})`)
+  /** Work and a success belong to the conversation the turn began with. */
+  const stray = (id: string | undefined): string | null =>
+    conversation === null
+      ? 'Antigravity began without naming its conversation'
+      : id !== undefined && id !== conversation
+        ? 'Antigravity sent a record of another conversation'
+        : null
   return {
     stats,
     lossReason: () =>
@@ -142,23 +161,22 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
         return []
       }
       const kind = envelope.data.event
+      if (!['init', 'step_update', 'result'].includes(kind)) return unknown('event', kind)
+      if (ended) return lose('Antigravity went on after its result')
       if (kind === 'init') {
         const init = Init.safeParse(value)
-        if (!init.success) {
-          stats.unknown++
-          lose()
-          return []
-        }
+        if (!init.success) return lose()
+        if (conversation !== null) return lose('Antigravity began twice in one turn')
+        conversation = init.data.conversation_id
         return [{ kind: 'session', sessionId: init.data.conversation_id }]
       }
       if (kind === 'step_update') {
         const parsed = Step.safeParse(value)
-        if (!parsed.success) {
-          stats.unknown++
-          lose()
-          return []
-        }
+        if (!parsed.success) return lose()
         const step = parsed.data.step_update
+        const strayed = stray(step.conversation_id)
+        if (strayed) return lose(strayed)
+        if (step.state !== 'ACTIVE' && !ENDED.has(step.state)) return unknown('state', step.state)
         if (step.step_type === 'user_input') return []
         if (step.step_type === 'agent_response') {
           // Both the ACTIVE and the closing DONE step carry deltas; the closing one is the trailing newline.
@@ -166,17 +184,9 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
           spoke = true
           return [{ kind: 'text', text: step.text_delta }]
         }
-        if (step.step_type !== 'tool') {
-          stats.unknown++
-          lose()
-          return []
-        }
+        if (step.step_type !== 'tool') return unknown('step', step.step_type)
         const tool = step.tool_name ?? step.tool_info?.name
-        if (!tool) {
-          stats.unknown++
-          lose()
-          return []
-        }
+        if (!tool) return lose()
         const callId = `step-${step.step_index}`
         const events: CodingEvent[] = []
         if (!started.has(step.step_index)) {
@@ -188,94 +198,97 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
             ...toolDetail(tool, step.tool_info?.parameters, cwd),
           })
         }
-        if (['DONE', 'ERROR', 'FAILED', 'CANCELLED', 'CANCELED'].includes(step.state))
+        if (ENDED.has(step.state))
           events.push({ kind: 'tool_end', callId, ok: step.state === 'DONE', preview: '' })
         return events
       }
-      if (kind === 'result') {
-        const parsed = Result.safeParse(value)
-        if (!parsed.success) {
-          stats.unknown++
-          lose()
-          return []
-        }
-        const { status, response, usage, denied_actions: denied = [] } = parsed.data.result
-        const events: CodingEvent[] = []
-        if (usage)
-          // `output_tokens` already counts the thinking tokens (total = input + output in the captures).
-          events.push({
-            kind: 'usage',
-            inputTokens: usage.input_tokens ?? 0,
-            outputTokens: usage.output_tokens ?? 0,
-          })
-        // What the level refused, as cards: "Antigravity refused: RunCommand".
-        denied.forEach((action, index) => {
-          const name = redactNote(action.display_name ?? action.action ?? 'an action', 120)
-          events.push(
-            {
-              kind: 'tool_start',
-              callId: `denied-${index}`,
-              tool: 'Antigravity refused',
-              preview: name,
-            },
-            { kind: 'tool_end', callId: `denied-${index}`, ok: false, preview: `Refused: ${name}` },
-          )
+      const parsed = Result.safeParse(value)
+      if (!parsed.success) return lose()
+      ended = true
+      // A failure needs no conversation: one it couldn't find has none.
+      const strayed =
+        parsed.data.result.status === 'SUCCESS' && stray(parsed.data.result.conversation_id)
+      if (strayed) lose(strayed)
+      const { status, response, usage, denied_actions: denied = [] } = parsed.data.result
+      const events: CodingEvent[] = []
+      if (usage)
+        // `output_tokens` already counts the thinking tokens (total = input + output in the captures).
+        events.push({
+          kind: 'usage',
+          inputTokens: usage.input_tokens ?? 0,
+          outputTokens: usage.output_tokens ?? 0,
         })
-        const ok = status === 'SUCCESS'
-        // The names come from the CLI: redacted before they reach a card, a verdict reason or a stored note.
-        const refused = denied.map((action) =>
-          redactNote(action.display_name ?? action.action ?? 'an action', 120),
-        )
-        const note = refused.length
-          ? `Antigravity refused: ${refused.join(', ')}. This agent's permission level does not allow it.`
-          : undefined
-        // Streamed text is the reply; only a turn that said nothing falls back to the final response or the refusal note.
-        const text = spoke ? undefined : response?.trim() ? response : note
-        // 7.7a §6: SUCCESS and a non-empty response; the response wins over streamed commentary.
-        const eligible = ok && Boolean(response?.trim())
-        const verdict = eligible
-          ? { eligible: true, reply: response!, reason: null }
-          : {
-              eligible: false,
-              reply: null,
-              reason: ok
-                ? (note ?? 'Antigravity reported success without a response')
-                : `Antigravity ended with status ${status}`,
-            }
+      // What the level refused, as cards: "Antigravity refused: RunCommand".
+      denied.forEach((action, index) => {
+        const name = redactNote(action.display_name ?? action.action ?? 'an action', 120)
         events.push(
-          ok
-            ? { kind: 'result', ok: true, ...(text ? { text } : {}), verdict }
-            : {
-                kind: 'result',
-                ok: false,
-                error: response?.trim() || `Antigravity ended with status ${status}`,
-                verdict,
-              },
+          {
+            kind: 'tool_start',
+            callId: `denied-${index}`,
+            tool: 'Antigravity refused',
+            preview: name,
+          },
+          { kind: 'tool_end', callId: `denied-${index}`, ok: false, preview: `Refused: ${name}` },
         )
-        return events
-      }
-      stats.unknown++
-      if (!IGNORABLE_EVENTS.has(kind)) lose()
-      return []
+      })
+      const ok = status === 'SUCCESS'
+      // The names come from the CLI: redacted before they reach a card, a verdict reason or a stored note.
+      const refused = denied.map((action) =>
+        redactNote(action.display_name ?? action.action ?? 'an action', 120),
+      )
+      const note = refused.length
+        ? `Antigravity refused: ${refused.join(', ')}. This agent's permission level does not allow it.`
+        : undefined
+      // Streamed text is the reply; only a turn that said nothing falls back to the final response or the refusal note.
+      const text = spoke ? undefined : response?.trim() ? response : note
+      // 7.7a §6: SUCCESS and a non-empty response; the response wins over streamed commentary.
+      const eligible = ok && Boolean(response?.trim())
+      const verdict = eligible
+        ? { eligible: true, reply: response!, reason: null }
+        : {
+            eligible: false,
+            reply: null,
+            reason: ok
+              ? (note ?? 'Antigravity reported success without a response')
+              : `Antigravity ended with status ${status}`,
+          }
+      events.push(
+        ok
+          ? { kind: 'result', ok: true, ...(text ? { text } : {}), verdict }
+          : {
+              kind: 'result',
+              ok: false,
+              error: response?.trim() || `Antigravity ended with status ${status}`,
+              verdict,
+            },
+      )
+      return events
     },
   }
 }
 
+const UsageAnswer = z.object({
+  status: z.literal('SUCCESS'),
+  response: z.string(),
+  command: z.object({ name: z.literal('usage') }),
+})
+
 /**
- * `agy -p /usage --output-format json` (1.3.3): `{ status, response, command: {...}, usage: zeros }` where `response` is
- * lines `<group>\t<limit name>\t<NN%>\t<ISO reset time>` (one per group and limit: "Five Hour Limit Remaining",
- * "Weekly Limit Remaining"). `text` is the response as printed (the raw fallback).
+ * `agy -p /usage --output-format json` (1.3.3): `{ status, response, command: { name: 'usage' }, usage: zeros }` where
+ * `response` is lines `<group>\t<limit name>\t<NN%>\t<ISO reset time>` (one per group and limit: "Five Hour Limit
+ * Remaining", "Weekly Limit Remaining"). `text` is the response as printed. Anything else reads as nothing: a version that
+ * took "/usage" for a question would answer it, and that answer is no reading.
  */
 export function parseAntigravityUsage(output: string): UsageReading {
-  let text = output
+  let json: unknown
   try {
-    const json: unknown = JSON.parse(output)
-    if (json && typeof json === 'object' && 'response' in json && typeof json.response === 'string')
-      text = json.response
+    json = JSON.parse(output)
   } catch {
-    // not JSON: read the output as the table itself
+    return { groups: [], text: '' }
   }
-  text = text.trim().slice(0, 8000)
+  const answer = UsageAnswer.safeParse(json)
+  if (!answer.success) return { groups: [], text: '' }
+  const text = answer.data.response.trim().slice(0, 8000)
   const byGroup = new Map<string, UsageReading['groups'][number]>()
   for (const line of text.split('\n')) {
     const [name, limit, percent, reset] = line.split('\t').map((cell) => cell.trim())
@@ -301,14 +314,16 @@ export function parseAntigravityUsage(output: string): UsageReading {
   return { groups: [...byGroup.values()], text }
 }
 
+// 1.3.6 and 1.4.0: real read-only turns on gemini-4-argon-medium on 2026-10-16 (owner-approved), record shapes
+// unchanged (1.4.0 also with two file-tool calls); 1.4.0's /usage adds a weekly-only "Gemini 4 Argon" group.
+const TESTED = ['1.3.3', '1.3.6', '1.4.0']
+
 export const antigravityDriver: CodingDriver = {
   runtime: 'antigravity',
   resumeRefusal: /^conversation \S+ not found\b/i,
-  label: 'Antigravity (agy)',
+  label: 'Antigravity',
   executable: 'agy',
-  // 1.3.6 and 1.4.0: real read-only turns on gemini-4-argon-medium on 2026-10-16 (owner-approved), record shapes
-  // unchanged (1.4.0 also with two file-tool calls); 1.4.0's /usage adds a weekly-only "Gemini 4 Argon" group.
-  testedVersions: ['1.3.3', '1.3.6', '1.4.0'],
+  testedVersions: TESTED,
   supported: true,
   quota: 'Uses your Google Antigravity plan quota (5-hour and weekly limits).',
   promptVia: 'argv',
@@ -316,7 +331,24 @@ export const antigravityDriver: CodingDriver = {
   verifiedPermissions: ['read-only', 'workspace-write', 'full'],
   warning:
     'Antigravity can also browse the web, generate images, schedule work and run sub-agents, beyond editing files.',
-  requiresReadAck: (permission) => permission === 'full',
+  // At every level: only its own sandbox keeps it in its folder, and what the person allowed there earlier stays allowed.
+  requiresReadAck: () => true,
+  // A version newer than the tested ones is checked from `agy --help`, never with a prompt: every flag `buildArgs` uses.
+  helpCheck: {
+    versions: TESTED,
+    help: {
+      args: ['--help'],
+      flags: [
+        { flag: '-p', phrases: [] },
+        { flag: '--output-format', phrases: ['stream-json'] },
+        { flag: '--mode', phrases: ['plan', 'accept-edits'] },
+        { flag: '--sandbox', phrases: [] },
+        { flag: '--conversation', phrases: [] },
+        { flag: '--model', phrases: [] },
+        { flag: '--dangerously-skip-permissions', phrases: [] },
+      ],
+    },
+  },
   usage: { args: ['-p', '/usage', '--output-format', 'json'], parse: parseAntigravityUsage },
   parseVersion(output) {
     return output.length > 400 ? null : (/\b(\d+\.\d+\.\d+)\b/.exec(output)?.[1] ?? null)

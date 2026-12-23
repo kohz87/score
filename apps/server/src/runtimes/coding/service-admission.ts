@@ -98,6 +98,9 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
         'turn_witnessed',
         'This message may already have run before Score restarted, so it won’t run again. Send it again if you want a new run.',
       )
+    const notItsWork = this.originRefusal(agent, req.turnId)
+    if (notItsWork !== null)
+      throw new HttpError(422, 'not_its_work', notItsWork, { notice: notItsWork, cause: 'origin' })
     // Refuse before anything is stored: a missing or untested CLI is the person's to fix, not a retry loop.
     const refusal = await this.cliRefusal(agent, driver, false)
     if (refusal)
@@ -231,7 +234,9 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     // One turn per coding agent at a time: later turns wait their turn (the run shows as queued).
     const previous = this.queues.get(agent.id) ?? Promise.resolve()
     const mine = previous.then(() =>
-      this.execute(entry, agent, payload.input, job, payload.model).catch((error: unknown) =>
+      this.inPlace(agent, entry, () =>
+        this.execute(entry, agent, payload.input, job, payload.model),
+      ).catch((error: unknown) =>
         // Preparing the turn failed (settings folder, spawn setup…): end the run and the reply, never leave it queued.
         this.finish(newTranslation(runId, agent.id, job), {
           status: 'failed',

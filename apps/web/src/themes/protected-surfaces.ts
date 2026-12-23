@@ -50,6 +50,9 @@ export const protectedClasses = [
   // PLAN 11.12c: the phone tab bar's count of everything waiting in the room
   'bold-tab-count',
   'bold-nav-count',
+  // RT.U1-30: the bell that opens what needs you, and the panel that holds it
+  'bold-bell',
+  'bold-needs-panel',
   // 3.21.0: the chat list's "needs you" pill and a folded-rail tile of a chat that needs you (the rail is gone)
   'bold-chat-needs',
   'bold-info-needs',
@@ -89,6 +92,8 @@ export const protectedClasses = [
   'bold-connect-panel',
   // RT.R2-13: a key for Score's own endpoint, with everyone who could read it
   'bold-key-panel',
+  // RT.CC-1: the switch that lets Score use the person's own Claude plan, with the security password
+  'bold-coding-switch',
   // RT.CX-1: signing Codex in: the address, the one-time code and the security password
   'bold-sign-in',
   'bold-tool-add',
@@ -120,7 +125,7 @@ export const protectedClasses = [
   'bold-run-wait',
   // RT.U1-3: the Runs table's "Needs you" chip
   'bold-wfp-chip-wait',
-  // RT.U1-6: a run of no chat that waits for an answer, one line on the Needs you page
+  // RT.U1-6: a run of no chat that waits for an answer, one line in the bell's panel
   'bold-needs-run',
   'orch-pill',
   'orch-node__flag',

@@ -1,3 +1,4 @@
+import { signedInFrom } from './codex-login-output.ts'
 import { CODING_EFFORTS } from '@score/contract'
 import { join } from 'node:path'
 import { inRoots } from './worker-sources.ts'
@@ -25,6 +26,10 @@ export const codexDriver: CodingDriver = {
   verifiedPermissions: ['read-only', 'workspace-write', 'full'],
   warning: null,
   requiresReadAck: () => true,
+  signInStatus: {
+    args: ['login', 'status'],
+    read: (exitCode, stdout, stderr) => signedInFrom(exitCode, `${stdout}\n${stderr}`),
+  },
   parseVersion(output) {
     return /codex-cli\s+(\d+\.\d+\.\d+)/.exec(output)?.[1] ?? null
   },

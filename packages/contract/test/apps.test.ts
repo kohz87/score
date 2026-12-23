@@ -143,3 +143,23 @@ test('a name is one line of 1 to 80 characters, and reading it again changes not
     { numRuns: 200 },
   )
 })
+
+test('U3-9b: a name shows all it has: nothing hidden, nothing that turns letters around, and an emoji stays whole', () => {
+  const read = (name: string) => contract.AppNameSchema.safeParse(name).data
+  expect(read('invoice\u202Egnp.exe')).toBe('invoicegnp.exe')
+  expect(read('time\u200Br\u2066')).toBe('timer')
+  expect(read(' two\u2028 lines\n')).toBe('two lines')
+  for (const empty of ['', ' ', '\u200B', '\u3164\uFEFF', '\u2800\u00AD', '\u202E'])
+    expect(read(empty), JSON.stringify(empty)).toBeUndefined()
+  for (const whole of ['👩‍💻 costs', '❤️ week', '👍🏽', 'Ä 数 שלום']) expect(read(whole)).toBe(whole)
+  const piece = fc.constantFrom('a', ' ', '\u202E', '\u200D', '\uFE0F', '👩', '💻', '🏽', '\u200B', '\u3164', '\uD83D', '\0') // prettier-ignore
+  fc.assert(
+    fc.property(fc.array(piece, { maxLength: 30 }), (pieces) => {
+      const seen = contract.seenLine(pieces.join(''))
+      expect(contract.seenLine(seen)).toBe(seen)
+      expect(seen).not.toMatch(/[\u202E\u200B\u3164\n]|^\u200D|^\uFE0F|\u200D$/u)
+      expect(seen.isWellFormed()).toBe(true)
+    }),
+    { numRuns: 500 },
+  )
+})

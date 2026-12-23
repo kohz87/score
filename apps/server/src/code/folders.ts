@@ -27,6 +27,7 @@ export interface OpenFiles {
   key: string
 }
 export interface OpenFolder extends OpenFiles {
+  ref: FolderRef
   name: string
   git: CodeFolder['git']
   box: CodeFolder['box']
@@ -158,7 +159,7 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
       const files = await openFiles(ref)
       if (isClosed(files)) return files
       const [name, git, box] = await Promise.all([nameOf(ref), gitOf(files.root), boxNow()])
-      return { ...files, name, git, box }
+      return { ...files, ref, name, git, box }
     },
     async list() {
       const [refs, box] = await Promise.all([all(), boxNow()])

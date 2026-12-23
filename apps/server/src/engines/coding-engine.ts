@@ -1,7 +1,8 @@
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
 import type { AgentEngine } from './registry.ts'
 
-/** The coding runtime as an engine. It starts Codex only (RT.E1), and stops and settles the runs of every coding program. */
+/** The coding runtime as an engine. It starts Codex, and a program a person switched on
+ * (RT.CC-1); it stops and settles the runs of every coding program. */
 export function codingEngine(coding: CodingRuntime): AgentEngine {
   return {
     engine: 'codex',

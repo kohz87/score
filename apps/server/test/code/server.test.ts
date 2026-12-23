@@ -1,0 +1,224 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import {
+  CodeAskSchema,
+  CodeCommandRestSchema,
+  CodeCommandSchema,
+  CodeFolderListSchema,
+  CodePresenceSchema,
+  GitCommittedSchema,
+  GitDiscardedSchema,
+  GitStateSchema,
+  type CodeComment,
+  type CodeReview,
+} from '@score/contract'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { loadConfig } from '../../src/config.ts'
+import { startServer } from '../../src/start-server.ts'
+import { AUTHOR, seen, staged } from './git/helpers.ts'
+import { AGENT, code } from './helpers.ts'
+
+// RT.U4-9: Code in the server as it really starts, in fake mode with and without the samples.
+const FEED = 'apps/server/src/rooms/feed.ts'
+const PROJECT = 'project:sample-score'
+
+let home: string
+const servers: Awaited<ReturnType<typeof startServer>>[] = []
+beforeEach(() => {
+  home = mkdtempSync(path.join(tmpdir(), 'score-code-server-'))
+})
+afterEach(async () => {
+  for (const server of servers.splice(0)) await server.close()
+  rmSync(home, { recursive: true, force: true })
+})
+
+async function start(samples = true) {
+  const env = { SCORE_HOME: home, SCORE_MODE: 'fake' }
+  const config = loadConfig({ ...env, ...(samples ? { SCORE_DEMO_SAMPLES: '1' } : {}) })
+  const server = await startServer(config, {
+    logger: false,
+    listen: async (app) => void (await app.ready()),
+  })
+  servers.push(server)
+  const paired = await server.app.inject({
+    ...{ method: 'POST', url: '/api/session/pair', headers: { 'x-score-client': 'web' } },
+    payload: { token: server.pairingToken },
+  })
+  const cookie = paired.headers['set-cookie']!.toString().split(';')[0]!
+  const headers = { 'x-score-client': 'web', cookie }
+  const send = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
+    server.app.inject({ method, url, headers, ...(payload && { payload }) })
+  async function ok(method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) {
+    const answer = await send(method, url, payload)
+    if (answer.statusCode >= 300) throw new Error(`${url}: ${answer.statusCode} ${answer.body}`)
+    return answer.json<unknown>()
+  }
+  return {
+    ...{ send, ok, server },
+    folders: async () => CodeFolderListSchema.parse(await ok('GET', '/api/code/folders')).folders,
+    git: async (ref = AGENT) => GitStateSchema.parse(await ok('GET', `${code(ref)}/git`)),
+    async line(line: string, ref = AGENT) {
+      const made = CodeCommandSchema.parse(await ok('POST', `${code(ref)}/commands`, { line }))
+      return { made, now: () => rest(ref, made.id) }
+    },
+    async stop() {
+      await servers.splice(0)[0]?.close()
+    },
+  }
+  async function rest(ref: string, id: string) {
+    return CodeCommandRestSchema.parse(await ok('GET', `${code(ref)}/commands/${id}`))
+  }
+}
+
+test('plain fake mode: files work, and everything that needs a box says so in one sentence', async () => {
+  const { folders, send } = await start(false)
+  const list = await folders()
+  const builder = list.find(({ ref }) => ref === AGENT)!
+  const reason = 'Score has no sandbox in its fake mode.'
+  expect(builder.box).toEqual({ state: 'off', reason })
+  expect((await send('GET', `${code(AGENT)}/tree`)).statusCode).toBe(200)
+  const body = { head: null, branch: 'main' }
+  const answers = await Promise.all([
+    send('GET', `${code(AGENT)}/git`),
+    send('POST', `${code(AGENT)}/commands`, { line: 'ls' }),
+    send('POST', `${code(AGENT)}/git/push`, body),
+    send('POST', `${code(AGENT)}/git/pull`, body),
+  ])
+  for (const answer of answers) {
+    expect(answer.statusCode).toBe(409)
+    expect(answer.json()).toMatchObject({ error: { message: reason } })
+  }
+  // A folder that can't be opened keeps none of the others out.
+  expect(list.some(({ root }) => root === null)).toBe(true)
+})
+
+test('a ref of 220 characters reaches its route, and a longer one doesn’t', async () => {
+  const { send } = await start(false)
+  for (const letter of ['a', 'é', '漢']) {
+    const long = `agent:${letter.repeat(214)}`
+    expect(long).toHaveLength(220)
+    const answer = await send('GET', `${code(long)}/tree`)
+    expect(answer.json()).toMatchObject({ error: { message: expect.not.stringMatching(/Route/) } })
+    expect([answer.statusCode, answer.headers['cache-control']]).toEqual([404, 'no-store'])
+    expect((await send('GET', `${code(`${long}a`)}/tree`)).headers['cache-control']).toBeUndefined()
+  }
+})
+
+test('the sample: files, terminal, Git, commit, discard and undo, over the real routes', async () => {
+  const { ok, folders, git, line, send } = await start()
+  const shown = (await folders()).filter(({ git: g, box }) => g.state === 'ok' && box.state === 'ready') // prettier-ignore
+  const [agent, project] = [AGENT, PROJECT].map((ref) => shown.find((one) => one.ref === ref)!)
+  expect([project!.name, project!.root]).toEqual(['score', agent!.root])
+
+  let state = await git()
+  expect(state).toMatchObject({ branch: 'release/2.4', ahead: 1, behind: 0 })
+  expect(state.branches).toEqual(['fix/feed-order', 'main', 'release/2.4'])
+  expect(state.log.map(({ subject }) => subject)[0]).toBe('Release notes 2.4')
+  expect(state.changes.map(({ path: name }) => name)).toEqual([FEED])
+  const diff = await ok('GET', `${code(AGENT)}/git/diff?path=${encodeURIComponent(FEED)}`)
+  expect(diff).toMatchObject({ kind: 'text', diff: expect.stringContaining('+  return rows.sort') })
+
+  const test = await line('pnpm test')
+  await expect.poll(async () => (await test.now()).state, { timeout: 10_000 }).toBe('ended')
+  expect(await test.now()).toMatchObject({ code: 0, piece: expect.stringContaining('412 tests') })
+  const status = await line('git status', PROJECT)
+  await expect.poll(async () => (await status.now()).piece).toContain(`changed: ${FEED}`)
+  const long = await line('sleep 600')
+  expect((await send('POST', `${code(AGENT)}/commands`, { line: 'ls' })).statusCode).toBe(409)
+  expect(await ok('POST', `${code(AGENT)}/commands/${long.made.id}/stop`, {})).toMatchObject({ state: 'ended' }) // prettier-ignore
+
+  const file = path.join(agent!.root!, FEED)
+  const mine = readFileSync(file, 'utf8')
+  const gone = GitDiscardedSchema.parse(await ok('POST', `${code(AGENT)}/git/discard`, seen(state, FEED))) // prettier-ignore
+  expect([gone.git.changes, readFileSync(file, 'utf8') === mine]).toEqual([[], false])
+  await ok('POST', `${code(AGENT)}/git/undo`, { id: gone.undo.id })
+  expect(readFileSync(file, 'utf8')).toBe(mine)
+
+  state = GitStateSchema.parse(await ok('POST', `${code(AGENT)}/git/stage`, seen(await git(), FEED))) // prettier-ignore
+  await ok('PUT', '/api/code/author', AUTHOR)
+  const { git: after } = GitCommittedSchema.parse(await ok('POST', `${code(AGENT)}/git/commit`, { ...staged(state), message: 'Sort by number' })) // prettier-ignore
+  expect(after).toMatchObject({ changes: [], ahead: 2 })
+  // What was seen before is refused now.
+  const old = { head: state.head, branch: 'main', create: false }
+  expect((await send('POST', `${code(AGENT)}/git/switch`, old)).statusCode).toBe(409)
+  await ok('POST', `${code(AGENT)}/git/switch`, { ...old, head: after.head })
+  expect((await git(PROJECT)).branch).toBe('main')
+})
+
+test('the sample: a push asks, and "Allow" pushes', async () => {
+  const { ok, git } = await start()
+  const { head, branch } = await git()
+  const ask = CodeAskSchema.parse(await ok('POST', `${code(AGENT)}/git/push`, { head, branch }))
+  expect(ask.card).toMatchObject({ branch, addressIsNew: true, commits: [{ id: head }] })
+  await ok('POST', `/api/code/asks/${ask.id}/answer`, { choice: 'allow', digest: ask.digest })
+  const result = async () =>
+    ((await ok('GET', '/api/code/asks')) as { asks: { result: unknown }[] }).asks[0]!.result
+  await expect.poll(result, { timeout: 5000 }).toMatchObject({ state: 'ok' })
+  expect((await git()).ahead).toBe(0)
+})
+
+test('the sample: builder edits the file one comments on, and reviewer answers with lines', async () => {
+  const { ok, git, folders } = await start()
+  const root = (await folders()).find(({ ref }) => ref === AGENT)!.root!
+  const before = readFileSync(path.join(root, FEED), 'utf8')
+  const lineText = before.split('\n')[5]!
+  await ok('POST', `${code(AGENT)}/comments`, {
+    ...{ path: FEED, line: 6, lineText, text: 'Why this order?', sendTo: 'builder' },
+  })
+  const present = async () =>
+    CodePresenceSchema.parse(await ok('GET', `${code(PROJECT)}/presence`)).agents
+  await expect
+    .poll(present, { timeout: 10_000, interval: 50 })
+    .toMatchObject([{ agentId: 'builder', path: FEED }])
+  expect(readFileSync(path.join(root, FEED), 'utf8')).not.toBe(before)
+  const comments = async () =>
+    ((await ok('GET', `${code(AGENT)}/comments`)) as { comments: CodeComment[] }).comments
+  await expect.poll(async () => (await comments()).length, { timeout: 20_000 }).toBe(2)
+
+  const { branches } = await git()
+  expect(branches).toContain('fix/feed-order')
+  // The page learns the branch's newest commit by looking at it.
+  await ok('POST', `${code(AGENT)}/git/discard`, seen(await git(), FEED))
+  const there = GitStateSchema.parse(await ok('POST', `${code(AGENT)}/git/switch`, { head: (await git()).head, branch: 'fix/feed-order', create: false })) // prettier-ignore
+  await ok('POST', `${code(AGENT)}/reviews`, {
+    ...{ branch: 'fix/feed-order', base: 'main', commitId: there.head, reviewer: 'reviewer' },
+  })
+  const reviews = async () =>
+    ((await ok('GET', `${code(AGENT)}/reviews`)) as { reviews: CodeReview[] }).reviews
+  await expect.poll(async () => (await reviews())[0]!.state, { timeout: 20_000 }).toBe('answered')
+  const lines = (await comments()).filter(({ by }) => by.id === 'reviewer')
+  expect(lines.map(({ line }) => line).sort((a, b) => a - b)).toEqual([6, 12])
+}, 60_000)
+
+test('U4-9d: what ran and what was asked when Score stopped has an end after the next start', async () => {
+  const first = await start()
+  const { head, branch } = await first.git()
+  await first.ok('POST', `${code(AGENT)}/git/push`, { head, branch })
+  const risky = await first.line('rm -rf notes')
+  expect(risky.made.state).toBe('asking')
+  const long = await first.line('sleep 600')
+  // As after a power cut: these rows were never closed.
+  const { sqlite } = first.server.db
+  sqlite.exec(`INSERT INTO code_commands (id, folder, ref, kind, command, state, created_at, started_at)
+    SELECT 'cut', folder, ref, 'git', 'git commit', 'running', created_at, started_at FROM code_commands WHERE id = '${long.made.id}'`)
+  await first.stop()
+
+  const second = await start()
+  const rows = second.server.db.sqlite.prepare('SELECT id, state FROM code_commands').all()
+  expect(Object.fromEntries(rows.map(({ id, state }) => [id, state]))).toEqual({
+    ...{ [risky.made.id]: 'refused', [long.made.id]: 'lost', cut: 'lost' },
+  })
+  const { asks } = (await second.ok('GET', '/api/code/asks')) as { asks: { state: string }[] }
+  expect(asks.map(({ state }) => state)).toEqual(['expired', 'expired'])
+})
+
+test('U4-9d: the server listens only after Code has closed what was left', () => {
+  const file = path.join(import.meta.dirname, '../../src/start-server.ts')
+  const text = readFileSync(file, 'utf8')
+  const listens = [...text.matchAll(/\.listen\(/g)].map(({ index }) => index)
+  expect(listens.length).toBeGreaterThan(0)
+  const ready = text.indexOf('\n    await app.code?.ready\n')
+  expect(ready).toBeGreaterThan(0)
+  expect(ready).toBeLessThan(Math.min(...listens))
+})

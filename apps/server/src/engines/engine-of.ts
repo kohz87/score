@@ -1,19 +1,18 @@
 import {
   CodingRuntimeSchema,
   ENGINE_CAPABILITIES,
-  OfferedCodingRuntimeSchema,
   type CodingRuntime,
   type Engine,
   type EngineCapabilities,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { SHARED_DESK } from '../desks/types.ts'
+import { startsRuntime } from './switches.ts'
 
 // Who runs an agent (RT-runtime.md 2.2). `engineOf` is the only place that decides it, and the helpers below are the only
 // places that read a runtime name as "Hermes" or "a coding program" (scripts/engine-comparisons.test.mjs lists the rest).
 
 const CODING: ReadonlySet<unknown> = new Set(CodingRuntimeSchema.options)
-const OFFERED: ReadonlySet<unknown> = new Set(OfferedCodingRuntimeSchema.options)
 
 /** A runtime name of a coding program, one this version no longer runs included. */
 export const isCodingRuntime = (value: unknown): value is CodingRuntime => CODING.has(value)
@@ -28,11 +27,17 @@ export const isHermesRuntime = (value: string | null | undefined): boolean =>
 /** The known coding runtimes as an SQL list, for `runtime IN …`: every value is a constant of the contract. */
 export const CODING_RUNTIMES_SQL = `(${CodingRuntimeSchema.options.map((name) => `'${name}'`).join(', ')})`
 
-/** The engine behind a runtime name; null when this version doesn't run it. */
-export function engineOfRuntime(runtime: string | null | undefined): Engine | null {
+/**
+ * The engine behind a runtime name; null when Score doesn't run it, now: a switched program (RT.CC-1) has one only while its
+ * switch is on, so without a database it has none.
+ */
+export function engineOfRuntime(
+  runtime: string | null | undefined,
+  sqlite?: DatabaseSync,
+): Engine | null {
   if (isHermesRuntime(runtime)) return 'hermes'
   if (runtime === 'score') return 'score'
-  return OFFERED.has(runtime) ? (runtime as Engine) : null
+  return startsRuntime(runtime, sqlite) ? (runtime as Engine) : null
 }
 
 /** What an agent of this engine calls its own folder, where that isn't the folder's real path. */
@@ -85,7 +90,7 @@ export function runtimeOfAgent(sqlite: DatabaseSync, agentId: string): string {
 
 /** The agent's engine; null for an agent of an engine this version doesn't run. */
 export const engineOf = (sqlite: DatabaseSync, agentId: string): Engine | null =>
-  engineOfRuntime(runtimeOfAgent(sqlite, agentId))
+  engineOfRuntime(runtimeOfAgent(sqlite, agentId), sqlite)
 
 /** What the agent's engine can do; null for an engine this version doesn't run. */
 export function capabilitiesOf(sqlite: DatabaseSync, agentId: string): EngineCapabilities | null {

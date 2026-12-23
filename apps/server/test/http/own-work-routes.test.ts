@@ -143,6 +143,10 @@ test('repeating jobs: made, changed, run by hand and removed as Score’s, in on
     ...{ title: 'Noon', spendCapUsd: 2 },
   })
   expect((await w.post(`${url}/run`)).statusCode).toBe(200)
+  // RT.CC-2: a person pressed it, so what it starts is their work.
+  expect(w.db.sqlite.prepare('SELECT by_hand, pressed FROM score_fires').all()).toEqual([
+    { by_hand: 1, pressed: 1 },
+  ])
   await w.post('/api/agents/builder/pause')
   expect((await w.post(`${url}/run`)).json().error.code).toBe('paused')
   expect((await w.send('DELETE', url)).statusCode).toBe(200)

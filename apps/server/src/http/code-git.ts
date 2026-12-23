@@ -15,12 +15,12 @@ import {
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { humanGuard, requirePaired } from '../auth/human.ts'
 import { isClosed, type CodeFolders } from '../code/folders.ts'
 import type { CodeGit } from '../code/git/code-git.ts'
 import type { GitFolder } from '../code/git/git-run.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
+import { codeRoutes } from './code-guard.ts'
 import { assertRoot } from './folder-files.ts'
 import { requestIdempotency } from './idempotency.ts'
 
@@ -88,15 +88,7 @@ export function registerCodeGitRoutes(
     return JSON.stringify(done === null ? state : { ...done, git: state })
   }
 
-  void app.register(async (scope) => {
-    // onRequest: before a body is read.
-    scope.addHook('onRequest', async (request, reply) => {
-      requirePaired(app.pairing, request.headers.cookie)
-      void reply.header('Cache-Control', 'no-store')
-    })
-    // And once the body is there: a browser that was removed meanwhile could have held it back.
-    scope.addHook('preHandler', humanGuard(app.pairing))
-
+  codeRoutes(app, (scope) => {
     scope.get('/api/code/author', async () => CodeAuthorAnswerSchema.parse({ author: authorNow() }))
     scope.put('/api/code/author', async (request) => {
       const author = CodeAuthorSchema.parse(request.body)

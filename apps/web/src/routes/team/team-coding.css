@@ -11,18 +11,23 @@
   padding: 0;
   margin-bottom: 4px;
 }
-.team-routine-form .team-coding-permission label {
+.team-routine-form :is(.team-coding-permission, .team-coding-schedules) label {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
   font-weight: 400;
 }
-.team-routine-form .team-coding-permission input {
+.team-routine-form :is(.team-coding-permission, .team-coding-schedules) input {
   width: auto;
 }
 
 /* Antigravity's limits left: one plain line per model group, no bullets (the facts column is right-aligned). */
+
+/* "May work on schedules" (RT.CC-1). */
+.team-coding-schedules p {
+  margin: 4px 0 0;
+}
 
 /* The quota floor field (PLAN 8.6). */
 .team-quota-floor {

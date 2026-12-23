@@ -1,9 +1,19 @@
 import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { driverFor } from './drivers.ts'
+import { isSwitched } from '../../engines/switches.ts'
+import { originOfTurn } from '../../domain/work/origin.ts'
+import { turnedOff } from './cli.ts'
 import { helpMismatch } from './help-check.ts'
 import { CodingRuntimeBase } from './service-base.ts'
-import type { StoredCodingAgent } from './store.ts'
+import type { ActiveRun } from './service-types.ts'
+import { getCodingAgent, type StoredCodingAgent } from './store.ts'
+
+/** Why a turn's program isn't started after all: the cause for an executor, the sentence for the person. */
+export interface LateRefusal {
+  cause: string
+  message: string
+}
 
 export class CodingRuntimeCli extends CodingRuntimeBase {
   /** Why this CLI may not run for this agent right now, or null. Read fresh when `fresh` (before a spawn). */
@@ -44,6 +54,44 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
   }
 
   /**
+   * Whose work a switched program may do (RT.CC-1): the person's own, and of schedules only where its agent may. Never an
+   * app's or an outside request's. Null when it may.
+   */
+  protected originRefusal(agent: StoredCodingAgent, turnId: string): string | null {
+    if (!isSwitched(agent.runtime)) return null
+    const origin = originOfTurn(this.deps.db.sqlite, turnId)
+    if (origin === 'person' || (origin === 'schedule' && agent.maySchedule)) return null
+    const { label } = driverFor(agent.runtime)
+    return origin === 'schedule'
+      ? `This work was started by a schedule, and ${agent.name} may not work on schedules. You can allow it on the agent’s page, under Access.`
+      : `This work was started by an app or from outside Score. ${label} works only for you, so ${agent.name} didn’t start.`
+  }
+
+  /**
+   * What may have changed since the turn was admitted, read in one step as the last thing before its program is started
+   * (RT.CC-1). Null: go.
+   */
+  protected lateRefusal(
+    agentId: string,
+    entry: Pick<ActiveRun, 'runId' | 'turnId'>,
+  ): LateRefusal | null {
+    const agent = getCodingAgent(this.deps.db.sqlite, agentId)
+    if (!agent) return { cause: 'agent_changed', message: 'This coding agent was removed' }
+    const driver = driverFor(agent.runtime)
+    if (!this.deps.locator.offers(driver))
+      return { cause: 'engine_off', message: turnedOff(driver) }
+    const origin = this.originRefusal(agent, entry.turnId)
+    if (origin !== null) return { cause: 'origin', message: origin }
+    // It gave up waiting because the program was turned off, and that was undone before this line.
+    return this.places.has(agent.runtime, entry.runId)
+      ? null
+      : {
+          cause: 'hold',
+          message: `${driver.label} was turned off while this waited, so it didn’t start. Send it again.`,
+        }
+  }
+
+  /**
    * The help check's verdict for the agent page. Lists ask often, so a failed check is remembered for a minute instead of
    * reading the help again every time; a run always checks afresh (`cliRefusal`).
    */
@@ -77,19 +125,19 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     driver: ReturnType<typeof driverFor>,
     version: string,
   ): Promise<string | null> {
-    const worker = driver.worker
-    if (!worker || worker.versions.includes(version)) return null
+    const check = driver.worker ?? driver.helpCheck
+    if (!check || check.versions.includes(version)) return null
     if (this.checkedVersions().has(`${driver.runtime}@${version}`)) return null
     // The version read fresh, so the help that decides belongs to the version recorded (the cached reading may be stale).
     const now = await this.deps.locator.detect(driver, { fresh: true })
     if (now.version !== version)
       return `${driver.label} changed while Score was checking it (now ${now.version ?? 'unknown'}). Try again.`
-    const help = await this.deps.locator.help(driver, worker.help.args)
+    const help = await this.deps.locator.help(driver, check.help.args)
     if (help === null)
-      return `Score couldn’t read ${driver.label} ${version}’s help to check what it reads on its own, so it can’t say what a step could reach.`
-    const changed = helpMismatch(help, worker.help)
+      return `Score couldn’t read ${driver.label} ${version}’s help to check ${driver.worker ? 'what it reads on its own, so it can’t say what a step could reach' : 'that it still works the way Score starts it'}.`
+    const changed = helpMismatch(help, check.help)
     if (changed)
-      return `${driver.label} ${version} no longer describes ${changed} the way Score relies on, so Score can’t say what a step could reach. Score needs an update for this version.`
+      return `${driver.label} ${version} no longer describes ${changed} the way Score relies on, so Score ${driver.worker ? 'can’t say what a step could reach' : 'doesn’t start it'}. Score needs an update for this version.`
     this.deps.db.sqlite
       .prepare(
         'INSERT OR IGNORE INTO checked_cli_versions (runtime, version, checked_at) VALUES (?, ?, ?)',

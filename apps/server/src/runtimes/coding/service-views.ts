@@ -2,14 +2,15 @@ import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type {
-  AgentDetail,
-  CodingAgent,
-  CodingModelsResponse,
-  CodingQuota,
-  CodingQuotaWindow,
-  CodingUsage,
-  CodingRuntime as RuntimeId,
+import {
+  WAITS_FOR_PLACE,
+  type AgentDetail,
+  type CodingAgent,
+  type CodingModelsResponse,
+  type CodingQuota,
+  type CodingQuotaWindow,
+  type CodingUsage,
+  type CodingRuntime as RuntimeId,
 } from '@score/contract'
 import { z } from 'zod'
 import { sessionOwner } from '../../domain/job-sessions.ts'
@@ -17,13 +18,16 @@ import type { QuotaSource } from '../../domain/orchestration/quota-guard.ts'
 import { HttpError } from '../../errors.ts'
 import { redactBounded } from '../../redact.ts'
 import { checkRoot } from '../../workspace/policy.ts'
+import { isSwitched, readSwitch } from '../../engines/switches.ts'
 import { driverFor } from './drivers.ts'
 import { instructionsEtag } from './instructions.ts'
 import { aliasModels, parseAntigravityModels, readCodexModels } from './models.ts'
 import { resolveOnPath } from './native-exec.ts'
 import { quotaFromUsage, readCodexQuota } from './quota.ts'
 import { CodingRuntimeProcesses } from './service-processes.ts'
-import type { CliLocator } from './cli.ts'
+import type { ActiveRun } from './service-types.ts'
+import type { CliLocator, DetectedCli } from './cli.ts'
+import type { CodingDriver } from './types.ts'
 import {
   forgetCliSession,
   getCodingAgent,
@@ -34,6 +38,8 @@ import {
   type StoredCodingAgent,
 } from './store.ts'
 import { turnedOff } from './cli.ts'
+
+const USAGE_REFUSED_MS = 10 * 60_000
 
 export class CodingRuntimeViews extends CodingRuntimeProcesses {
   /** The sentence for an agent whose engine is turned off (RT.E1): its chat settings are refused with it. */
@@ -62,7 +68,10 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     if (!file) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)
     if (!checked.ok) return null
-    return { file, args: [], cwd: checked.real }
+    // Started signed out, a switched program opens its own sign-in, and Score starts none (RT.CC-1).
+    if (isSwitched(agent.runtime) && (await this.deps.locator.signedIn(driver)) !== 'signed_in')
+      return null
+    return this.deps.locator.offers(driver) ? { file, args: [], cwd: checked.real } : null
   }
 
   agents(): StoredCodingAgent[] {
@@ -95,6 +104,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       style: agent.style,
       quota: driver.quota,
       quotaFloorPercent: agent.quotaFloorPercent,
+      maySchedule: agent.maySchedule,
       cli: {
         state: cli.state,
         version: cli.version,
@@ -104,6 +114,62 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       heldGroups: this.heldGroups(agent.id),
       createdAt: agent.createdAt,
     }
+  }
+
+  /** Said of an agent whose turn waits only for others of the same program (RT.CC-1). */
+  protected waitingNote(agent: StoredCodingAgent): string | null {
+    const waits = [...this.active.values()].some(
+      (entry) => entry.agentId === agent.id && this.places.isWaiting(agent.runtime, entry.runId),
+    )
+    if (!waits || !isSwitched(agent.runtime)) return null
+    const { atOnce } = readSwitch(this.deps.db.sqlite, agent.runtime)
+    const { label } = driverFor(agent.runtime)
+    return `${WAITS_FOR_PLACE}: ${atOnce === 1 ? `one ${label} turn runs` : `${atOnce} ${label} turns run`} at a time`
+  }
+
+  /** Runs the turn in its place, and says in its chat that it waits for one, for as long as it does. */
+  protected async inPlace(
+    agent: StoredCodingAgent,
+    entry: Pick<ActiveRun, 'runId' | 'stopBeforeStart'>,
+    turn: () => Promise<void>,
+  ): Promise<void> {
+    const { db, ingest, locator } = this.deps
+    const { runId } = entry
+    const say = async (text: string | null): Promise<void> => {
+      const room = db.sqlite
+        .prepare(
+          'SELECT j.room_id AS id FROM message_runs m JOIN jobs j ON j.id = m.job_id WHERE m.run_id = ?',
+        )
+        .get(runId) as { id: string } | undefined
+      if (!room) return
+      const data = { roomId: room.id, agentId: agent.id, text }
+      await ingest
+        .submit({
+          source: `coding:${agent.id}`,
+          identity: `waits:${runId}:${text === null ? 'no' : 'yes'}`,
+          apply: () => [{ type: 'typing', data }],
+        })
+        .catch((error: unknown) => this.deps.onError?.(error))
+    }
+    const gaveUp = () =>
+      entry.stopBeforeStart !== undefined || !locator.offers(driverFor(agent.runtime))
+    let told: Promise<void> | null = null
+    const held = this.places.hold(agent.runtime, runId, gaveUp, async () => {
+      if (told) await told.then(() => say(null))
+      await turn()
+    })
+    const note = this.places.isWaiting(agent.runtime, runId) ? this.waitingNote(agent) : null
+    if (note !== null) told = say(note)
+    await held
+  }
+
+  /** A person changed the switch of a program: nothing read before it counts, and who waits is looked at again. */
+  switched(runtime: RuntimeId): void {
+    this.deps.locator.invalidate()
+    this.modelsCache.delete(runtime)
+    this.usageCache.delete(runtime)
+    this.usageRefused.delete(runtime)
+    this.places.look()
   }
 
   /** Coding agents as `AgentDetail`, so Team, Now, Flow and rooms treat them like any agent. */
@@ -133,7 +199,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
           role: agent.role || `${driver.label} coding agent`,
           style: agent.style,
           status: !usable ? 'offline' : working ? 'working' : 'idle',
-          activity: working ? 'Running a turn' : null,
+          activity: working ? (this.waitingNote(agent) ?? 'Running a turn') : null,
           model: {
             id: agent.model ?? 'default',
             label: agent.model ?? `${driver.label} default`,
@@ -230,9 +296,17 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     }
   }
 
+  /** A version Score wasn't tested with is asked for its limits or models only once its help reads as declared. */
+  private async asDocumented(driver: CodingDriver, cli: DetectedCli): Promise<void> {
+    if (cli.state !== 'untested_version' || cli.version === null) return
+    const problem = await this.versionProblemShown(driver, cli.version)
+    if (problem) throw new HttpError(422, 'untested_cli_version', problem)
+  }
+
   /**
-   * The CLI's own quota (Antigravity `/usage`): one short process, no model turn, cached for a minute. The tested
-   * version is required, like for a turn.
+   * The CLI's own quota (Antigravity `/usage`): one short process, no model turn, cached for a minute. A new
+   * version passes the help check first, like for a turn. After an answer that is no reading it isn't asked again for ten
+   * minutes: a version that took "/usage" for a question would spend the person's plan each time.
    */
   async usage(runtime: RuntimeId): Promise<CodingUsage> {
     const driver = driverFor(runtime)
@@ -240,9 +314,13 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       throw new HttpError(409, 'unsupported', `${driver.label} has no quota reading.`)
     const cached = this.usageCache.get(runtime)
     if (cached && Date.now() - cached.at < 60_000) return cached.value
+    const refused = this.usageRefused.get(runtime)
+    if (refused !== undefined && Date.now() - refused < USAGE_REFUSED_MS)
+      throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
     const cli = await this.deps.locator.detect(driver, { fresh: true })
     if (cli.state === 'not_installed' || cli.state === 'not_supported')
       throw new HttpError(422, 'cli_not_installed', cli.message ?? 'The CLI isn’t available.')
+    await this.asDocumented(driver, cli)
     const { file, args } = this.deps.locator.command(driver)
     const cwd = join(this.deps.home, 'coding')
     mkdirSync(cwd, { recursive: true, mode: 0o700 })
@@ -257,8 +335,10 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
     })
     const reading = driver.usage.parse(output)
-    if (!reading.text)
+    if (!reading.text) {
+      this.usageRefused.set(runtime, Date.now())
       throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
+    }
     const value: CodingUsage = {
       runtime,
       fetchedAt: new Date().toISOString(),
@@ -275,6 +355,8 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
    * `agy models` is a listing command, Codex's list is a file, Claude Code's is a constant.
    */
   async models(runtime: RuntimeId, fresh = false): Promise<CodingModelsResponse> {
+    // Before the cache, which may be from when it was on.
+    if (!this.deps.locator.offers(driverFor(runtime))) return { models: [], source: 'none' }
     const cached = this.modelsCache.get(runtime)
     if (!fresh && cached && Date.now() - cached.at < 300_000) return cached.value
     let value: CodingModelsResponse = { models: [], source: 'none' }
@@ -287,6 +369,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
         else if (runtime === 'codex')
           value = readCodexModels(this.deps.locator.childEnv().CODEX_HOME)
         else if (runtime === 'antigravity') {
+          await this.asDocumented(driver, cli)
           const { file, args } = this.deps.locator.command(driver)
           const cwd = join(this.deps.home, 'coding')
           mkdirSync(cwd, { recursive: true, mode: 0o700 })

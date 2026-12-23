@@ -362,7 +362,7 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       const hold = guarded.executionHold?.() ?? null
       if (hold !== null) throw new HttpError(423, 'execution_frozen', hold, { notice: hold })
       const { outcome, reason } = await write((sqlite, now) => {
-        const fired = fireJob(sqlite, id, now, now, { byHand: true })
+        const fired = fireJob(sqlite, id, now, now, { byHand: true, pressed: true })
         if (!fired) throw noJob()
         return { value: fired, drafts: fired.drafts }
       })

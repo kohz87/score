@@ -1,11 +1,14 @@
 import { z } from 'zod'
-import { CodingPermissionSchema } from './coding.ts'
+import { CodingPermissionSchema, SwitchedCodingRuntimeSchema } from './coding.ts'
 import { ModelChoiceSchema } from './model-providers.ts'
 import { EngineSchema } from './run-kinds.ts'
 import { AgentIdSchema } from './types.ts'
 
 // Changing the engine of an agent (RT-runtime.md 2.3; contract section 24). From Hermes only by a copy (`hermes-copy.ts`), and
 // to `hermes` only for an agent that was moved from there and can still go back.
+
+/** The engines an agent can change between. An agent of a switched coding program (RT.CC-1) keeps its own. */
+export const ChangeableEngineSchema = EngineSchema.exclude(SwitchedCodingRuntimeSchema.options)
 
 const DigestSchema = z.string().regex(/^[0-9a-f]{64}$/)
 
@@ -48,8 +51,8 @@ export const BackToHermesSchema = z.object({
 export type BackToHermes = z.infer<typeof BackToHermesSchema>
 
 export const EngineChangePreviewSchema = z.object({
-  from: EngineSchema,
-  to: EngineSchema,
+  from: ChangeableEngineSchema,
+  to: ChangeableEngineSchema,
   /** The change is refused while there is one. */
   blockers: z.array(EngineBlockerSchema),
   /** The one text Codex would get, and its size; null when the change isn't to Codex. */
@@ -70,7 +73,7 @@ export const EngineChangePreviewSchema = z.object({
 export type EngineChangePreview = z.infer<typeof EngineChangePreviewSchema>
 
 export const PutEngineRequestSchema = z.strictObject({
-  engine: EngineSchema,
+  engine: ChangeableEngineSchema,
   /** Needed for `score`. */
   model: ModelChoiceSchema.optional(),
   confirm: z.literal(true),
@@ -83,7 +86,7 @@ export type PutEngineRequest = z.infer<typeof PutEngineRequestSchema>
 
 /** What `PUT` answers once the agent has changed, and the answer to a move from Hermes. */
 export const EngineChangedSchema = z.object({
-  engine: EngineSchema,
+  engine: ChangeableEngineSchema,
   /** What went back to its strict start, so that a change never gives an agent more rights. Empty: nothing had to. */
   reset: z.array(z.enum(['network', 'sandbox', 'grants', 'mcp_servers', 'access'])),
   /** Its screen and browser were turned off too. Beside `reset`, whose words an older page checks. */
@@ -92,7 +95,7 @@ export const EngineChangedSchema = z.object({
   taken: z.array(
     z.object({
       field: z.enum(['name', 'role', 'workspace', 'instructions']),
-      from: EngineSchema,
+      from: ChangeableEngineSchema,
     }),
   ),
   /** Only after a move from Hermes whose folder Score doesn't work in: the new private one it made instead. */

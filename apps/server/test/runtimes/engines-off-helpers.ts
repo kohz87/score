@@ -15,8 +15,8 @@ import { coding, db, ingest, workspace } from './coding-runtime-helpers.ts'
 
 export const TURNED_OFF = ['claude-code', 'antigravity'] as const
 export const SENTENCE = {
-  'claude-code': 'Claude Code is turned off in this version of Score.',
-  antigravity: 'Antigravity (agy) is turned off in this version of Score.',
+  'claude-code': 'Claude Code is turned off. You can turn it on in Settings › Connections.',
+  antigravity: 'Antigravity is turned off. You can turn it on in Settings › Connections.',
 } as const
 
 export interface Recorder {

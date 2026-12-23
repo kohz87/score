@@ -11,10 +11,11 @@ import { projectTask, readProjectedTask, summaryDetail } from '../../domain/task
 import { updateProjectedAgent } from '../../domain/agents.ts'
 import { recordFrame } from '../../domain/watch-frames.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
+import { closeOtherRounds } from './fake-earlier-samples.ts'
 import { exampleAgents } from './scenario.ts'
 import type { ScenarioStep } from './scenario.ts'
 
-export function stepToObservation(
+function storyObservation(
   step: ScenarioStep,
   identity: string,
   suppressed = false,
@@ -306,11 +307,35 @@ export function stepToObservation(
           closeRun()
           return drafts
         }
-        patchApproval(sqlite, row.id, { blocking: step.data.blocking }, now)
+        // A withdrawn ask is closed for good: the end of its run alone left it pending in the list (RT.U1-30).
+        const closed =
+          step.data.status === 'withdrawn' ? { closed_reason: 'task_moved', closed_at: now } : {}
+        patchApproval(sqlite, row.id, { blocking: step.data.blocking, ...closed }, now)
         closeRun()
         return approvalDraft(sqlite, row.id, { now: Date.parse(now) })
       }
       return [structuredClone(draft)] as ReturnType<Observation['apply']>
     },
+  }
+}
+
+/** The step as the ingest applies it. When it asks a person for something, the same ask of other rounds closes first. */
+export function stepToObservation(
+  step: ScenarioStep,
+  identity: string,
+  suppressed = false,
+  detail?: TaskDetail,
+): Observation {
+  const observation = storyObservation(step, identity, suppressed, detail)
+  const asks =
+    step.kind === 'approval.requested' ||
+    (step.kind === 'task.upserted' && step.data.column === 'needs_you')
+  if (suppressed || !asks) return observation
+  return {
+    ...observation,
+    apply: (context) => [
+      ...closeOtherRounds(context.sqlite, step.data.id, context.now),
+      ...observation.apply(context),
+    ],
   }
 }

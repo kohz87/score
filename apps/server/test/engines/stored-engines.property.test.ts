@@ -3,6 +3,7 @@ import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { engineOfRuntime } from '../../src/engines/engine-of.ts'
 import { enginePort } from '../../src/engines/registry.ts'
+import { isSwitched } from '../../src/engines/switches.ts'
 import { readAgent, reconcileAgents } from '../../src/domain/agents.ts'
 import { returnToHermes } from '../../src/domain/hermes-copy/back.ts'
 import { copiedWork } from '../../src/domain/hermes-copy/copied-work.ts'
@@ -51,9 +52,14 @@ setupCodingRuntime()
 const STORED = storedRuntimes()
 const LABEL: Record<string, string> = {
   'claude-code': 'Claude Code',
-  antigravity: 'Antigravity (agy)',
+  antigravity: 'Antigravity',
   opencode: 'OpenCode',
 }
+/** One that a person can turn on (RT.CC-1) says where. */
+const sentenceOf = (runtime: string) =>
+  isSwitched(runtime)
+    ? `${LABEL[runtime]} is turned off. You can turn it on in Settings › Connections.`
+    : `${LABEL[runtime]} is turned off in this version of Score.`
 const NOT_RUN = STORED.filter((runtime) => engineOfRuntime(runtime) === null)
 
 let record: Recorder
@@ -162,8 +168,7 @@ test.each(NOT_RUN)(
       db.sqlite.prepare("SELECT turn_id, state FROM message_runs WHERE agent_id = 'coder'").all()
     const before = attempts()
     expect(before).toMatchObject([{ state: 'failed' }])
-    const sentence = `${LABEL[runtime]} is turned off in this version of Score.`
-    expect(JSON.stringify(replies()[0]!.parts)).toContain(sentence)
+    expect(JSON.stringify(replies()[0]!.parts)).toContain(sentenceOf(runtime))
     // A restart sends it nowhere again.
     await rebootWith({ locator: serverLocator(record) })
     await coding.recover()
@@ -236,7 +241,9 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
           expect(() => changeNow(db, id, 'score')).toThrow(
             row.runtime === 'codex'
               ? 'Couldn’t find that agent.'
-              : `${LABEL[row.runtime]} is turned off`,
+              : isSwitched(row.runtime)
+                ? `An agent on ${LABEL[row.runtime]} keeps its engine.`
+                : `${LABEL[row.runtime]} is turned off`,
           )
       })
       const listed = async () =>
@@ -309,8 +316,7 @@ test('on a real server engineFor refuses exactly the agents engineOf has no engi
   for (const runtime of STORED) {
     storeAgent(db, `of-${runtime}`, runtime)
     const refused = () => engines.engineFor(`of-${runtime}`)
-    if (engines.engineOf(`of-${runtime}`) === null)
-      expect(refused).toThrow(`${LABEL[runtime]} is turned off in this version of Score.`)
+    if (engines.engineOf(`of-${runtime}`) === null) expect(refused).toThrow(sentenceOf(runtime))
     else expect(refused).not.toThrow()
   }
   expect(engines.engineFor('lead').engine).toBe('hermes')

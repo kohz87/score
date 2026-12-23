@@ -114,7 +114,10 @@ test('U4-2: each file route gives the same answers for an agent’s folder, a pr
     const same = (answer: (typeof answers)[number]) =>
       name === 'another root' ? { ...answer, text: '', headers: {} } : answer
     expect(same(answers[1]!), name).toEqual(same(answers[0]!))
-    expect(same(answers[2]!), name).toEqual(same(answers[0]!))
+    // Code says besides of every answer that no browser keeps it (U4-9b).
+    const kept = { 'cache-control': 'no-store' }
+    const alike = { ...answers[2]!, headers: { ...answers[2]!.headers, ...kept } }
+    expect(same(alike), name).toEqual(same(answers[0]!))
   }
   expect(fs.readdirSync(at.outside)).toEqual(['secret.txt'])
   expect(at.errors).toEqual([])

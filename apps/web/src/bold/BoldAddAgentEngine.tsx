@@ -4,16 +4,17 @@ import { ModelPicker } from './agent-page/ModelPicker.tsx'
 import { SCORE_ENGINE } from './bold-add-agent-types.ts'
 import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 import { CodexSignIn } from './providers/CodexSignIn.tsx'
-import type { AddAgent } from './use-add-agent.ts'
+import { CHECKING } from './providers/sign-in-model.ts'
+import { isSwitchedRuntime, SWITCH_WORDS } from './providers/switch-model.ts'
+import type { AddAgent, ProgramDraft } from './use-add-agent.ts'
 
 /** Under the engine: only what it can't do without. */
 export function EngineNeeds({ form }: { form: AddAgent }) {
+  if (form.program) return <ProgramNeeds draft={form.program} />
   switch (form.engine) {
     case 'score':
       return <ScoreNeeds score={form.score} />
-    case 'codex':
-      return <CodexNeeds program={form.codex.program} />
-    case 'hermes': {
+    default: {
       const { chosen, setChosen } = form.hermes
       return (
         <HermesModelPicker
@@ -59,21 +60,26 @@ function ScoreNeeds({ score }: { score: AddAgent['score'] }) {
   )
 }
 
-/** One line with the state of Codex; signing in stands in its place while it is needed. */
-function CodexNeeds({ program }: { program: AddAgent['codex']['program'] }) {
-  const { info, installed, problem, signIn, state, programs } = program
-  const signedIn = signIn?.status === 'signed_in' && (!signIn.run || signIn.run.state === 'ended')
+/**
+ * One line with the state of the program. Signing in to Codex stands in its place while it is needed; to a switched program
+ * the person signs in with the program itself.
+ */
+function ProgramNeeds({ draft: { runtime, program } }: { draft: ProgramDraft }) {
+  const { info, installed, problem, signedIn, state, programs } = program
+  const words = isSwitchedRuntime(runtime) ? SWITCH_WORDS[runtime] : null
   const ready = installed && signedIn && problem === null
   const missing = !programs.isPending && !installed
+  const signsInItself = words !== null && installed && !signedIn && state !== CHECKING
   return (
     <>
       <div className="small coding-add-context" data-protected="block">
         <p role="status" data-key-tone={state.tone === 'warn' ? 'warn' : undefined}>
-          {ready ? 'Ready · uses your ChatGPT plan' : (problem ?? state.text)}
+          {ready ? (words?.plan ?? 'Ready · uses your ChatGPT plan') : (problem ?? state.text)}
         </p>
         {missing && info?.message && <p>{info.message}</p>}
+        {signsInItself && <p>{words.signIn}</p>}
         {info?.warning && <p role="note">{info.warning}</p>}
-        {(missing || problem !== null) && (
+        {(missing || problem !== null || signsInItself) && (
           <button
             type="button"
             className="link"
@@ -84,7 +90,7 @@ function CodexNeeds({ program }: { program: AddAgent['codex']['program'] }) {
           </button>
         )}
       </div>
-      {installed && !signedIn && <CodexSignIn />}
+      {words === null && installed && !signedIn && <CodexSignIn />}
     </>
   )
 }

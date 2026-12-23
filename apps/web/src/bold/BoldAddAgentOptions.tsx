@@ -1,12 +1,17 @@
 import type { AgentSummary, CodingPermission } from '@score/contract'
 import { useId, useState } from 'react'
-import { permissionMeaning, permissionNames } from '../routes/team/coding-agent-permissions.ts'
-import { ModelPicker as CodexModelPicker } from '../routes/team/ModelPicker.tsx'
+import {
+  fullTurnsOff,
+  levelLimit,
+  permissionMeaning,
+  permissionNames,
+} from '../routes/team/coding-agent-permissions.ts'
+import { ModelPicker as ProgramModelPicker } from '../routes/team/ModelPicker.tsx'
 import { Appearance } from './BoldAddAgentAppearance.tsx'
 import { WorksOnFields } from './BoldAddAgentRuns.tsx'
 import { FolderChoice } from './FolderChoice.tsx'
 import { PasswordField } from './PasswordField.tsx'
-import type { AddAgent } from './use-add-agent.ts'
+import type { AddAgent, ProgramDraft } from './use-add-agent.ts'
 
 /** What has a good answer already. Closed, unless something in it needs the person. */
 export function MoreOptions({ form }: { form: AddAgent }) {
@@ -36,6 +41,7 @@ export function MoreOptions({ form }: { form: AddAgent }) {
 }
 
 function EngineOptions({ form }: { form: AddAgent }) {
+  if (form.program) return <ProgramOptions draft={form.program} />
   switch (form.engine) {
     case 'score':
       return (
@@ -44,26 +50,24 @@ function EngineOptions({ form }: { form: AddAgent }) {
           <FolderProblem draft={form.score} />
         </>
       )
-    case 'codex':
-      return <CodexOptions codex={form.codex} />
-    case 'hermes':
+    default:
       return <HermesOptions hermes={form.hermes} agents={form.agents} />
   }
 }
 
-function FolderProblem({ draft }: { draft: AddAgent['draft'] }) {
+function FolderProblem({ draft }: { draft: Pick<AddAgent['draft'], 'problem'> }) {
   return draft.problem?.field === 'folder' ? <p role="alert">{draft.problem.text}</p> : null
 }
 
-function CodexOptions({ codex }: { codex: AddAgent['codex'] }) {
-  const { permission, unverified } = codex
+function ProgramOptions({ draft }: { draft: ProgramDraft }) {
+  const { runtime, label, permission, unverified } = draft
   return (
     <>
-      <CodexModelPicker
-        runtime="codex"
-        ownChoice="Codex’s own choice"
-        value={codex.model}
-        onChange={codex.setModel}
+      <ProgramModelPicker
+        runtime={runtime}
+        ownChoice={`${label}’s own choice`}
+        value={draft.model}
+        onChange={draft.setModel}
       />
       <div className="team-coding-permission" data-protected="flex">
         <label>
@@ -71,28 +75,31 @@ function CodexOptions({ codex }: { codex: AddAgent['codex'] }) {
           <select
             className="field"
             value={permission}
-            onChange={(event) => codex.setPermission(event.target.value as CodingPermission)}
+            onChange={(event) => draft.setPermission(event.target.value as CodingPermission)}
           >
             {(Object.keys(permissionNames) as CodingPermission[]).map((level) => (
               <option key={level} value={level} disabled={unverified.includes(level)}>
                 {permissionNames[level]}
-                {unverified.includes(level) && ' (not verified for Codex yet)'}
+                {unverified.includes(level) && ` (not verified for ${label} yet)`}
               </option>
             ))}
           </select>
         </label>
         {unverified.includes(permission) ? (
-          <p role="alert">Score hasn’t verified this level for Codex yet. Choose another.</p>
-        ) : codex.full ? (
+          <p role="alert">Score hasn’t verified this level for {label} yet. Choose another.</p>
+        ) : draft.full ? (
           <p role="alert">
-            Full access turns Codex’s own sandbox off: anything it is told to do runs as your user.
+            Full access turns {label}’s own {fullTurnsOff(runtime)} off: anything it is told to do
+            runs as your user.
           </p>
         ) : (
-          <p className="small muted">{permissionMeaning[permission]}</p>
+          <p className="small muted">
+            {levelLimit(runtime, permission) ?? permissionMeaning[permission]}
+          </p>
         )}
-        {codex.full && (
+        {draft.full && (
           <div className="security-password" data-protected="any">
-            <PasswordField {...codex.password} />
+            <PasswordField {...draft.password} />
           </div>
         )}
       </div>
@@ -104,13 +111,13 @@ function CodexOptions({ codex }: { codex: AddAgent['codex'] }) {
           maxLength={4096}
           autoComplete="off"
           spellCheck={false}
-          value={codex.folder}
-          onChange={(event) => codex.setFolder(event.target.value)}
+          value={draft.folder}
+          onChange={(event) => draft.setFolder(event.target.value)}
         />
       </label>
-      <FolderProblem draft={codex} />
+      <FolderProblem draft={draft} />
       <p className="small muted">
-        Codex runs on this machine as you and follows instructions it finds in files and messages,
+        {label} runs on this machine as you and follows instructions it finds in files and messages,
         so connect only folders and rooms you trust.
       </p>
     </>

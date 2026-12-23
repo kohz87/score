@@ -203,10 +203,10 @@ export const samplePlaces: Place[] = [
         const columns = { ...snapshot.columns, needs_you: [blocked] }
         await route.fulfill({ json: { ...snapshot, columns } })
       })
-      await go('/b/needs-you', heading('Needs you'))(page)
+      await page.goto('/b/needs-you')
+      await expect(page.getByRole('dialog', { name: 'Needs you' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible()
     },
-    frame: 'page',
   },
   { name: 'knowledge', open: go('/b/knowledge', heading('Knowledge')) },
   {

@@ -27,6 +27,7 @@ import { setRoomCompatibility } from './domain/rooms.ts'
 import { teamPausedAt } from './domain/team-pause.ts'
 import type { HoldOwner } from './domain/holds.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
+import { buildServerCode } from './start-server-code.ts'
 import type { ScoreWork } from './start-server-work.ts'
 
 export interface CollaborationRouteDeps {
@@ -41,6 +42,7 @@ export interface CollaborationRouteDeps {
   knowledge: KnowledgeVault | undefined
   boards: Boards | undefined
   apps: BuildAppOptions['apps']
+  code: BuildAppOptions['code']
   ownsHome: boolean
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
@@ -68,6 +70,7 @@ export function registerCollaborationRoutes({
   knowledge,
   boards,
   apps,
+  code,
   ownsHome,
   orchestrator,
   bridge,
@@ -126,6 +129,11 @@ export function registerCollaborationRoutes({
   if (apps) {
     registerAppRoutes(app, { db, apps: apps.store, ...(clock ? { clock } : {}) })
     registerAppAskRoutes(app, { asker: apps.asker })
+  }
+  // Its start and its clean-up touch files in Score's home and rows of a running server, so only one that owns its home has it.
+  if (code && mediaStore && ownsHome) {
+    const parts = { app, config, db, ingest, port, workspaces, media: mediaStore }
+    app.decorate('code', buildServerCode({ ...parts, kick: dispatch, code }))
   }
   registerConversationRoutes(app, { db, ingest, port, ...(clock ? { clock } : {}) })
   registerOutsideSessionRoutes(app, { db, ingest, port })

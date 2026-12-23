@@ -1,7 +1,10 @@
+import type { SwitchedCodingRuntime } from '@score/contract'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { existsSync, fstatSync, fsyncSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
+import { readSwitch, writeSwitch } from '../../src/engines/switches.ts'
+import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import {
   UNIT_CAPABLE_FILE,
   fallbackForced,
@@ -9,6 +12,7 @@ import {
 } from '../../src/runtimes/coding/unit-backend.ts'
 import { writeReceipt } from '../../src/runtimes/coding/supervisor.mjs'
 import type { Ingest } from '../../src/hub/ingest.ts'
+import { FAKE_CLI } from './coding-fixtures.ts'
 import {
   addAgent,
   afterEachHarness,
@@ -268,6 +272,28 @@ for (const engine of ['unit', 'process-group'] as const) {
     expect(runs()[0]!.status).toBe('failed')
   })
 }
+
+test('RT.CC-1: Claude Code switched off while the unit starts: no releasing record, no CLI, and the reason is said', async () => {
+  await coding.close()
+  await app.close()
+  const switchedOn = (runtime: SwitchedCodingRuntime) => readSwitch(db.sqlite, runtime).on
+  await boot({
+    locator: new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0, offered: [], switchedOn }),
+  })
+  writeSwitch(db.sqlite, 'claude-code', { on: true })
+  fake.hooks.afterStart = () => void writeSwitch(db.sqlite, 'claude-code', { on: false })
+  await addAgent()
+  await makeRoom()
+  await say('@coder [fixture:basic] go')
+  await finished()
+  expect(cliCalls()).toHaveLength(0)
+  const kinds = (journal.readOwn() as { entries: { kind: string }[] }).entries.map((e) => e.kind)
+  expect(kinds).not.toContain('releasing')
+  expect(runs()[0]).toMatchObject({
+    status: 'failed',
+    error: 'Claude Code is turned off. You can turn it on in Settings › Connections.',
+  })
+})
 
 const routingFile = (launchId: string, runId: string) =>
   writeReceipt(join(namespace, 'launches', launchId), 'routing.json', {

@@ -10,13 +10,24 @@ export interface SseFrame {
   raw: string
 }
 
+/** The cookie of a browser that has paired with this server. */
+export const pairedCookie = (app: FastifyInstance): string =>
+  `score_session=${app.pairing.createSession()}`
+
+/** Reads as a paired browser does (RT.U1-30: nobody else gets the stream), unless the test brings its own cookie. */
 export async function readStream(
   app: FastifyInstance,
   url: string,
   signal: AbortSignal,
   headers?: OutgoingHttpHeaders,
 ) {
-  const response = await app.inject({ url, signal, headers, payloadAsStream: true })
+  const cookie = headers?.cookie ?? pairedCookie(app)
+  const response = await app.inject({
+    url,
+    signal,
+    headers: { ...headers, cookie },
+    payloadAsStream: true,
+  })
   if (response.statusCode !== 200) throw new Error(`Stream returned ${response.statusCode}`)
   const body = response.stream()
   const frames: SseFrame[] = []

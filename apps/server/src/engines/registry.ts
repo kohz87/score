@@ -166,7 +166,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
     if (!isCodingRuntime(runtime)) return null
     // The runtime's own answer: tests of the launcher run every program, a server only the offered ones.
     if (coding) return coding.turnedOffReason(agentId)
-    return engineOfRuntime(runtime) === null ? engineOffSentence(runtime) : null
+    return engineOfRuntime(runtime, db?.sqlite) === null ? engineOffSentence(runtime) : null
   }
   /** The engine behind a stored runtime name, also when it starts nothing any more. */
   const keeper = (runtime: string): AgentEngine => {
@@ -184,7 +184,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
 
   // Hermes' list can be one that was read before an agent moved or was left there, so it is looked through again here.
   return {
-    engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId)),
+    engineOf: (agentId) => engineOfRuntime(runtimeOf(agentId), db?.sqlite),
     engineFor(agentId) {
       if (
         db &&
@@ -221,8 +221,8 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
         .map((agent) => ({ ...agent, engine: 'hermes' as const }))
       return [
         ...own,
-        ...(await codingAgents()).map(summaryOf),
-        ...((await score?.agents()) ?? []).map(summaryOf),
+        ...(await codingAgents()).map((agent) => summaryOf(agent, db)),
+        ...((await score?.agents()) ?? []).map((agent) => summaryOf(agent, db)),
       ]
     },
     async listAgentDetails() {
@@ -233,7 +233,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
         ...own,
         ...(await codingAgents()).map((agent) => ({
           ...agent,
-          engine: engineOfRuntime(agent.runtime),
+          engine: engineOfRuntime(agent.runtime, db?.sqlite),
         })),
         ...((await score?.agents()) ?? []).map((agent) => ({ ...agent, engine: 'score' as const })),
       ]
@@ -247,7 +247,7 @@ function registry({ raw, db, coding, score }: Parts, hermes: HermesPort): Engine
   }
 }
 
-function summaryOf(agent: AgentDetail): AgentSummary {
+function summaryOf(agent: AgentDetail, db: ScoreDb | undefined): AgentSummary {
   const { id, name, role, style, status, activity, model, served, runtime, runtimeNote } = agent
   return {
     id,
@@ -258,7 +258,7 @@ function summaryOf(agent: AgentDetail): AgentSummary {
     activity,
     model: model ? { id: model.id, label: model.label } : null,
     served,
-    engine: engineOfRuntime(runtime),
+    engine: engineOfRuntime(runtime, db?.sqlite),
     ...(runtime === undefined ? {} : { runtime }),
     ...(runtimeNote === undefined ? {} : { runtimeNote }),
   }

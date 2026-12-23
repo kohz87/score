@@ -1,0 +1,156 @@
+import { homedir } from 'node:os'
+import type { FastifyInstance } from 'fastify'
+import { createAsks, type CodeAsks } from './code/asks.ts'
+import { createCodeChanged, type CodeChanged } from './code/changed.ts'
+import { createCodeCommands } from './code/command.ts'
+import { createCodeComments } from './code/comments.ts'
+import { createCodeFolders } from './code/folders.ts'
+import { createCodeGit, type CodeGit } from './code/git/code-git.ts'
+import { createGitRows, stoppableRows } from './code/git/git-rows.ts'
+import { createReviewGit } from './code/git/review-git.ts'
+import { createGitTransfer } from './code/git/transfer.ts'
+import { createUndoStore } from './code/git/undo-store.ts'
+import { createCodePresence } from './code/presence.ts'
+import { createCodeRemote, type CodeRemote } from './code/remote/push-pull.ts'
+import { createRemoteGit } from './code/remote/remote-git.ts'
+import { createCodeReviews, type ReviewGit } from './code/reviews.ts'
+import { tidyCode } from './code/tidy.ts'
+import type { Config } from './config.ts'
+import type { ScoreDb } from './db/index.ts'
+import type { EnginePort } from './engines/registry.ts'
+import { fakeCode } from './hermes/index.ts'
+import { registerCodeCommandRoutes } from './http/code-commands.ts'
+import { registerCodeCommentRoutes } from './http/code-comments.ts'
+import { registerCodeFileRoutes } from './http/code-files.ts'
+import { registerCodeGitRoutes } from './http/code-git.ts'
+import { registerCodeRemoteRoutes } from './http/code-remote.ts'
+import type { Ingest } from './hub/ingest.ts'
+import type { MediaStore } from './media/store.ts'
+import type { Clock } from './runtimes/score/types.ts'
+import type { ScoreParts } from './start-server-score.ts'
+import type { PersonBox } from './start-server-score-tools.ts'
+import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
+
+// Code in the running server (RT.U4-9): its parts are made once, with the routes, and end in one place. Folders, comments and
+// reviews are there without a box too; what needs one says so.
+
+/** What the parts of fake mode's sample get, and what they stand in for: nothing there starts Git. */
+export interface SampleParts {
+  asks: CodeAsks
+  changed: Pick<CodeChanged, 'tell'>
+  clock: Clock
+  onError(this: void, error: unknown): void
+}
+export type CodeSample = (parts: SampleParts) => {
+  git: CodeGit
+  review: ReviewGit
+  remote: CodeRemote
+}
+
+export interface CodeOptions {
+  box: PersonBox
+  clock: Clock
+  sample?: CodeSample | undefined
+}
+
+/** Where Code runs commands and Git: in the agents' Docker sandbox, or, in fake mode, nowhere. */
+export const codeOf = (
+  { mode }: Pick<Config, 'mode'>,
+  { asks, tools }: Pick<ScoreParts, 'asks' | 'tools'>,
+): CodeOptions =>
+  mode === 'fake' ? fakeCode(asks.clock) : { clock: asks.clock, box: tools.person }
+
+export interface ServerCode {
+  /** What an earlier server left is closed. A part where that fails says so in the log and starts nothing. */
+  ready: Promise<void>
+  /** At the start and every hour. */
+  tidy(): Promise<void>
+  /** While the sandboxes and the ingest are still open. Afterwards Code stores nothing. */
+  close(): Promise<void>
+}
+
+export interface ServerCodeDeps {
+  app: FastifyInstance
+  config: Config
+  db: ScoreDb
+  ingest: Ingest
+  port: EnginePort
+  /** The app's own: only this one hears of what is written through the other pages. */
+  workspaces: AgentWorkspaces
+  media: MediaStore
+  /** Starts the turns that wait. */
+  kick(this: void): void
+  code: CodeOptions
+}
+
+/** Git on this computer signs in as the person does in a terminal, and is told nothing else of it. */
+function personOf(env: NodeJS.ProcessEnv) {
+  const { PATH, SSH_AUTH_SOCK } = env
+  return {
+    HOME: homedir(),
+    PATH: PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    ...(SSH_AUTH_SOCK ? { SSH_AUTH_SOCK } : {}),
+  }
+}
+
+export function buildServerCode(deps: ServerCodeDeps): ServerCode {
+  const { app, config, db, ingest, port, workspaces: agents, media, kick } = deps
+  const { box, clock, sample } = deps.code
+  const { home } = config
+  const now = () => clock.now()
+  const onError = (error: unknown) => app.log.error({ err: error }, 'Code failed')
+  const sleep = (ms: number) => clock.sleep(ms, new AbortController().signal)
+
+  const policy = rootPolicyFor(config, db)
+  const folders = createCodeFolders({ db, port, agents, policy, docker: () => box.docker() })
+  const changed = createCodeChanged({ db, ingest, folders, agents, onError, clock: now })
+  const common = { db, ingest, folders, clock, onError }
+  const asks = createAsks(common)
+  const commands = createCodeCommands({ ...common, asks, box, changed })
+  const undo = createUndoStore(home, now)
+  const rows = stoppableRows(createGitRows(db, now), {
+    ...{ stopCommand: (id) => box.stopCommand(id), clock, onError },
+  })
+  const inBox = { sandbox: box.sandbox, rows, sleep }
+  const { git, review, remote } = sample?.({ asks, changed, clock, onError }) ?? {
+    git: createCodeGit({ ...inBox, undo, changed }),
+    review: createReviewGit(inBox),
+    remote: createCodeRemote({
+      ...{ db, home, folders, clock, onError, asks, changed },
+      transfer: createGitTransfer(inBox),
+      git: createRemoteGit({ home, clock, person: personOf(process.env) }),
+    }),
+  }
+  const { engines } = port
+  const comments = createCodeComments({ db, ingest, folders, engines, kick, onError })
+  const reviews = createCodeReviews({
+    ...{ db, ingest, folders, engines, agents, media, git: review, kick, onError },
+  })
+  const presence = createCodePresence({ db, folders, agents })
+
+  registerCodeFileRoutes(app, { db, folders, changed, clock: now })
+  registerCodeCommandRoutes(app, { db, commands, asks, clock: now })
+  registerCodeGitRoutes(app, { db, folders, git, clock: now })
+  registerCodeRemoteRoutes(app, { db, folders, remote, clock: now })
+  registerCodeCommentRoutes(app, { db, folders, comments, presence, reviews, clock: now })
+
+  let closing: Promise<void> | undefined
+  const end = async () => {
+    // All of them say no from here on. One that fails keeps none of the others from ending.
+    const parts = [commands, remote, rows, comments, reviews].map((part) => part.close())
+    for (const one of await Promise.allSettled(parts))
+      if (one.status === 'rejected') onError(one.reason)
+    asks.close()
+    await changed.close()
+  }
+  return {
+    ready: Promise.allSettled([asks.ready, commands.ready, remote.ready]).then(() => undefined),
+    async tidy() {
+      if (closing) return
+      tidyCode(db, { now: now() })
+      await undo.tidy()
+    },
+    close: () => (closing ??= end()),
+  }
+}

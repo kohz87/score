@@ -28,6 +28,8 @@ export interface Repo {
   files: Map<string, string>
   /** Git doesn't answer. */
   broken: boolean
+  /** Git answers only after this, with what is true then. */
+  hold: Promise<void> | null
 }
 export interface Told {
   type: string
@@ -55,9 +57,13 @@ export function commentPlace() {
     changes: [{ path: 'a.ts', diff: 'diff --git a/a.ts b/a.ts\n@@ -1 +1 @@\n-one\n+two\n' }],
     files: new Map([['a.ts', 'one\ntwo\nthree\n']]),
     broken: false,
+    hold: null,
   }
-  const answer = <T>(value: T): Promise<T> =>
-    repo.broken ? Promise.reject(new Error('Git is gone.')) : Promise.resolve(value)
+  const answer = async <T>(value: T): Promise<T> => {
+    await repo.hold
+    if (repo.broken) throw new Error('Git is gone.')
+    return value
+  }
   const git: ReviewGit = {
     tip: (_, branch) => answer(repo.tips.get(branch) ?? null),
     changes: () => answer(repo.changes),
