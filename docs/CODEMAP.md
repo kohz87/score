@@ -1107,7 +1107,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
-- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`) and `tidy.ts` aren't started by the server yet (RT.U3-8).
+- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`, `http/app-ask.ts`), `createAsker` and `tidy.ts` aren't started by the server yet (RT.U3-8).
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1349,6 +1349,12 @@ likely to be the entry point for a change.
 - `apps/server/src/apps/source.ts` — reads the page an app is made from: a workspace file, an upload or a page typed into the chat; `names.ts` names it.
 - `apps/server/src/apps/problems.ts` — what of a page won't work as an app, in sentences.
 - `apps/server/src/apps/renewal.ts` — what RT.U3-5 gives: the job behind an app's schedule.
+- `apps/server/src/apps/ask.ts` — `createAsker`: an app's one question to a model, with its checks, time limit, places and what the app hears; making it ends what an earlier run of the server left open.
+- `apps/server/src/apps/ask-limit.ts` — the limit of a day, kept before each call, and the only SQL that writes `app_calls`.
+- `apps/server/src/apps/ask-report.ts` — what the questions of each app cost in a window, for Usage (joined by RT.U3-8).
+- `apps/server/src/http/app-ask.ts` — `POST /api/apps/:id/ask`; closing the app ends the question.
+- `apps/server/test/apps/ask*.test.ts`, `ask-helpers.ts` — those questions: the money under random work and crashes, what is sent, sentences and report. `versions-room.test.ts` — which version goes when there are 50.
+- `apps/server/test/hub/own-changes-retention.test.ts` — the keys of changes of boards and apps go after a day.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
