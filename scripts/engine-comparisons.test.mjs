@@ -112,8 +112,9 @@ const PORTS = {
 const WEB_COMPARISON =
   /[!=]==?\s*['"`](?:hermes|claude-code|codex|antigravity|opencode)['"`]|!\s*(?:[\w.?]+\.)?runtime\b(?!\w)|\bruntime\s*(?:&&|[!=]==?\s*(?:undefined|null)\b)/g
 const WEB_PLACES = {
+  'bold/connections/HermesCard.tsx': 1,
+  'routes/workflows/workflow-example.ts': 2,
   'bold/BoldAgent.tsx': 2,
-  'bold/BoldRecipeRoute.tsx': 2,
   'bold/BoldRecipeText.tsx': 2,
   'bold/BoldWorkspaces.tsx': 2,
   'bold/direct/DirectHeader.tsx': 2,
@@ -121,7 +122,6 @@ const WEB_PLACES = {
   'bold/models/model-model.ts': 2,
   'bold/quota/DirectQuotaInfo.tsx': 1,
   'bold/quota/QuotaPill.tsx': 1,
-  'bold/use-bold-recipe-editor-actions.ts': 2,
   'components/runtime-label.ts': 2,
   'routes/orchestrations/NewOrchestrationDialog.tsx': 1,
   'routes/orchestrations/decision-parts.tsx': 2,

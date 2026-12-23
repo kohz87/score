@@ -60,6 +60,7 @@ export function buildApp({
   coding,
   score,
   work,
+  hermesCopy,
   orchestrator,
   terminal,
 }: BuildAppOptions): FastifyInstance {
@@ -180,6 +181,8 @@ export function buildApp({
     workspaces,
     ownsHome,
     score,
+    coding,
+    hermesCopy,
     getSecurityPassword: () => securityPassword,
   })
   const collaboration = registerCollaborationRoutes({

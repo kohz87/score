@@ -3405,16 +3405,17 @@ absent while the approval waits, once it was answered, and for every other origi
 - A change of one of the three ends the agent's grants and counts from its next call. A card that waits is closed (`closedReason`
   `settings_changed`); a command that runs keeps its place.
 
-**Changing the engine** (Codex and Score. From Hermes: §26; until RT.R7 is joined a Hermes agent answers `422` here)
+**Changing the engine** (Codex and Score. From Hermes: §26; an agent on Hermes answers `422` here)
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/agents/:id/engine?to=score\|codex\|hermes` | | | `EngineChangePreview` |
 | `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password?, instructionsDigest? }` | `EngineChanged`; `409 engine_change_blocked`, or `409 agent_busy` when only runs are in the way, both with `details.blockers`; `409 instructions_changed`; `400` without `instructionsDigest` for `codex`; `422` without a `model` for `score`; `422 unsupported_agent` for `hermes` when the agent can't go back there |
 
-- `hermes` is the way back for an agent that was moved from there (§26) and hasn't gone back since. Until RT.R7-4 it is always
-  `422 unsupported_agent`.
-- `EngineChangePreview` `{ from, to, blockers, instructions, access }`. A blocker `{ kind, id, label, target }` is what the new engine can't do or what
+- `hermes` is the way back for an agent that was moved from there (§26) and hasn't gone back since; for any other it is
+  `422 unsupported_agent`. It asks for no password: the agent gets the rights back that the person gave it in Hermes, and none new.
+- `EngineChangePreview` `{ from, to, blockers, instructions, access, back? }`. `back` comes with `to=hermes` alone and is what the change
+  would answer (§26). A blocker `{ kind, id, label, target }` is what the new engine can't do or what
   isn't finished: `room`, `lead`, `schedule` (a repeating job of the agent, also one that is turned off), `workflow`, `task` (an open
   task) or `run`. While there is one, the change is refused. `target` says what `id` names, so where a person can end it: `room`,
   `direct` (the agent's own chat), `run`, `workflow`, `schedule` or `task`; null when no page shows it.
@@ -3482,12 +3483,12 @@ reason `session_busy`, `no_session` or `compact_failed`.
 
 ## 26. Agents copied from Hermes (RT.R7; schemas in `packages/contract/src/hermes-copy.ts` and `engine-change.ts`; design docs/design/RT-runtime.md 2.3 and 9)
 
-The routes below are added by RT.R7-7; until then they answer `404`. **Score writes nothing to Hermes for any of them.** What has to
+**Score writes nothing to Hermes for any of them.** What has to
 change there the person does with a command that is shown.
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:id/hermes-copy?to=score\|codex` | | | `HermesCopyPreview` |
+| `GET /api/agents/:id/hermes-copy?to=score\|codex&part=` | | | `HermesCopyPreview` |
 | `POST /api/agents/:id/hermes-copy` | paired browser, Idempotency-Key; the security password for `codex` | `HermesCopyRequest` `{ digest, to, model, notes, skills, jobs, tasks, keep, password? }` | `EngineChanged` (§24); `409 copy_changed`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
 | `PUT /api/agents/:id/engine` (§24) with `engine: 'hermes'` | paired browser, Idempotency-Key | `PutEngineRequest` | `EngineChanged` with `back` |
 | `PUT /api/agents/:id/left-in-hermes` | paired browser, Idempotency-Key | | `LeftInHermes` `{ agentId, name, leftAt }`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422 unsupported_agent` for an agent that isn't on Hermes |
@@ -3498,12 +3499,13 @@ change there the person does with a command that is shown.
   read. The move reads again, and with another digest it changes nothing: `409 copy_changed`, "Something changed in Hermes since you
   looked. Look again."
 - `parts` `{ part, items, failed }`: `role`, `persona`, `instructions`, `model`, `notes`, `skills`, `jobs`, `tasks`, `approvals`, `tools`,
-  `channels`, `sessions`. `failed` says why a part couldn't be read; no items and no `failed` means there is nothing.
+  `channels`, `sessions`. About 1 MB of texts is sent at once; an item that didn't fit has `text: null` with its `bytes`, and `part` in the
+  request asks for all texts of that one part ("Show all"), with the same `digest`. `failed` says why a part couldn't be read; no items and no `failed` means there is nothing.
 - An item `{ id, label, text, bytes, result, why }` is `copied`, `changed` or `left`; `why` is a sentence, and null only for `copied`. Keys are
   taken out of every string that comes from Hermes: each `text`, `label`, `why` and `failed`, the blockers, the commands, and the `title` in
   `onTwice`.
 - `blockers` are those of §24, and `hermes_job` (still on in Hermes), `hermes_task` (running there), `hermes_ready`
-  (a task of this agent that Hermes can start at any time) and `hermes_part` (a part that couldn't be read or doesn't fit; `id` is its name). `first` `{ why, command }[]` is what the person does in Hermes.
+  (a task of this agent that Hermes can start at any time) and `hermes_part` (a part that couldn't be read or doesn't fit; `id` is its name); `target` as in §24. `first` `{ why, command }[]` is what the person does in Hermes.
 - `model` `{ suggested, signIn }`; `signIn` is `key`, `chatgpt` or `other`.
 - `notes`, `skills`, `jobs` and `tasks` in the request are the ids of the ticked items; nothing else of the browser is used. `keep` names
   the texts of `changedInScore` that stay as they are in Score; Hermes' text is taken for the others.
@@ -3511,5 +3513,9 @@ change there the person does with a command that is shown.
 - `EngineChanged.newFolder`: Score doesn't work in the folder the agent had, so it made this one. `EngineChanged.back` `{ turns, texts, jobsOff,
   commands }`: what Hermes doesn't know (turns since the move, texts changed in Score), the copied jobs that were turned off, and the
   commands that turn things on again in Hermes.
+- Hermes' jobs and tasks whose copy stands in Score are in no list and no event while the agent is away from Hermes. After the move an open
+  board gets `task.upserted` for each copy, and for each original with `hermesStatus: 'archived'`, which takes it off the board.
+- `hermes-left`: `lastMove` `{ agentId, at, waitUntil }` is the latest move that wasn't taken back, and 14 days later. `unreadable` names the
+  agents whose jobs couldn't be read, so `onTwice` says nothing about them.
 - **Left in Hermes** is not "removed": the profile, its jobs and its gateway go on there. The agent is in no list and takes no work; its
   chats, runs and costs stay. `onTwice` names jobs that are on in both places, which Score can only say.

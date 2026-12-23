@@ -1261,6 +1261,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/agent-tab-support.ts` — the guard, receipts and announcement the agent tab routes share.
 - `apps/server/src/http/agent-engine.ts` — preview and change routes.
 - `apps/server/src/http/skills.ts` — the team's skill routes.
+- `apps/server/src/http/hermes-copy.ts` — routes of section 26.
 - `apps/server/test/score-agents/` — routes, texts, removal, removed agents staying out against old lists, and one owner per id across three engines.
 - `apps/server/test/score-agents/engine-change-http.test.ts` — the two routes.
 - `apps/server/test/score-agents/score-agents-place.property.test.ts` — changes of the place against grants, waiting cards and late answers, through the routes; `score-agents-place.test.ts` — its examples and the password.
@@ -1458,6 +1459,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `provider-match.ts` finds the same provider in Score; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original; `copy-by-hand.ts` is one job given to another agent.
 - `apps/server/src/domain/hermes-copy/apply.ts` — the move; `around.ts` jobs and tasks for preview and move; `folder.ts` its folder; `moved-rows.ts` its rows.
 - `apps/server/src/domain/hermes-copy/back.ts` — the way back; `leave.ts` leaving, taking back, noting a removal.
+- `apps/server/src/domain/hermes-copy/board.ts` — what open boards hear after a move or return; `left-state.ts` — what still ties Score to Hermes.
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.
 - `apps/server/src/hermes/live/live-port-runs.ts` — runs: follow, start, stop, rewind, compact, session context.
 - `apps/server/src/hermes/live/live-port-tasks.ts` — tasks, questions, outside sessions, report-back facts and costs.

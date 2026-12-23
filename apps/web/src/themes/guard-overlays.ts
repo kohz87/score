@@ -6,7 +6,6 @@
 // `position: absolute; inset: 0`) is the cover it looks like. themes/guard.test.ts keeps this list in step with the
 // position: fixed / sticky rules in the stylesheets.
 export const KNOWN_OVERLAYS = [
-  '.responsive-drawer',
   '.nav-drawer',
   '.look-banner',
   '.top-bar',

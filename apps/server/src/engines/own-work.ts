@@ -11,7 +11,7 @@ import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { assertAgentAdmits } from '../domain/agent-lifecycle.ts'
 import { copyJobByHand } from '../domain/hermes-copy/copy-by-hand.ts'
-import { listedJobId } from '../domain/hermes-copy/copy-notes.ts'
+import { hiddenHermesWork, listedJobId } from '../domain/hermes-copy/copy-notes.ts'
 import type { HermesSource } from '../domain/hermes-copy/types.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { fireJob } from '../domain/repeating/fire.ts'
@@ -238,14 +238,19 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       .parse(await inTime(read))
       .filter(({ id }) => !isOwn(id))
   }
-  async function joined<T>(own: () => T[], theirs: Promise<T[]>): Promise<T[]> {
+  async function joined<T extends { id: string }>(
+    own: () => T[],
+    theirs: Promise<T[]>,
+  ): Promise<T[]> {
     const read = await theirs.then(
       (items) => ({ items }),
       (error: unknown) => ({ error }),
     )
     // Read after Hermes answered, so Score's part is never older than the answer.
     if ('error' in read) throw new HermesPartMissing(own(), read.error)
-    return [...own(), ...read.items]
+    // An original whose copy stands in Score by now (RT.R7).
+    const { jobs, tasks } = db.read(hiddenHermesWork)
+    return [...own(), ...read.items.filter(({ id }) => !jobs.has(id) && !tasks.has(id))]
   }
   const hermesJobs = (agentId: string) =>
     ofHermes(() => guarded.listRoutines(agentId), RoutineSummarySchema, isScoreJob)

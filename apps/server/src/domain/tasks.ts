@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { ApprovalRowSchema, approvalView } from './approval-store.ts'
 import type { DeriveEvents, DomainEventDraft } from '../hub/ingest.ts'
+import { hiddenHermesWork } from './hermes-copy/copy-notes.ts'
 import { isScoreTask, stampHistoryId } from './ownership.ts'
 
 const RowSchema = z.object({
@@ -91,7 +92,7 @@ export function taskWithApproval(
   return withApproval(task, pendingApprovalViews(sqlite, now))
 }
 
-/** All tasks, or only those named. */
+/** All tasks but Hermes' originals whose copy stands in Score (RT.R7), or only those named. */
 export function projectedTasks(
   sqlite: DatabaseSync,
   now = Date.now(),
@@ -99,20 +100,36 @@ export function projectedTasks(
 ): TaskDetail[] {
   // Pending approvals are the same for every task; build their views once, not once per task.
   const views = pendingApprovalViews(sqlite, now)
+  const hidden = ids ? null : hiddenHermesWork(sqlite).tasks
   return sqlite
     .prepare(
       `SELECT detail, revision, incarnation FROM task_projections
        ${ids ? 'WHERE id IN (SELECT value FROM json_each(?))' : ''} ORDER BY id`,
     )
     .all(...(ids ? [JSON.stringify(ids)] : []))
-    .map((row) =>
-      withApproval(TaskDetailSchema.parse(JSON.parse(RowSchema.parse(row).detail)), views),
-    )
+    .map((row) => TaskDetailSchema.parse(JSON.parse(RowSchema.parse(row).detail)))
+    .filter(({ id }) => !hidden?.has(id))
+    .map((task) => withApproval(task, views))
 }
 
 export function taskSummary(task: TaskDetail): TaskSummary {
   return TaskSummarySchema.parse(task)
 }
+
+/** What open boards hear of a change in Hermes: nothing for a task that isn't listed, because its copy stands there. */
+export const hermesTaskUpdate = (sqlite: DatabaseSync, task: TaskDetail): DomainEventDraft[] =>
+  hiddenHermesWork(sqlite).tasks.has(task.id)
+    ? []
+    : [{ type: 'task.upserted', data: taskSummary(taskWithApproval(sqlite, task)) }]
+
+/** For an open board: this task is off it. */
+export const offTheBoard = (task: TaskDetail): DomainEventDraft => ({
+  type: 'task.upserted',
+  data: taskSummary({
+    ...task,
+    ...{ hermesStatus: 'archived', column: 'done', badge: null, progress: null },
+  }),
+})
 
 export function approvalTaskUpdates(
   sqlite: DatabaseSync,
@@ -126,9 +143,11 @@ export function approvalTaskUpdates(
         : [],
     ),
   )
+  if (ids.size === 0) return []
+  const hidden = hiddenHermesWork(sqlite).tasks
   return [...ids].flatMap((id) => {
     const task = readProjectedTask(sqlite, id)
-    return task
+    return task && !hidden.has(id)
       ? [{ type: 'task.upserted' as const, data: taskSummary(taskWithApproval(sqlite, task, now)) }]
       : []
   })

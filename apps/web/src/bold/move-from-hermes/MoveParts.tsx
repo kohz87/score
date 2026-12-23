@@ -1,4 +1,6 @@
 import type { CopyItem, CopyPart, HermesCopyPreview } from '@score/contract'
+import { useQuery } from '@tanstack/react-query'
+import { settingProblem } from '../setting-problem.ts'
 import {
   anyChange,
   hasTicks,
@@ -9,6 +11,7 @@ import {
   type Changes,
   type Choices,
 } from './move-model.ts'
+import { wholePartQuery } from './move-queries.ts'
 
 const MARK = { new: 'New', changed: 'Changed since you looked' } as const
 
@@ -65,7 +68,8 @@ export function MoveParts({
                 <ul>
                   {same.map((item) => (
                     <li key={item.id}>
-                      <Name item={item} /> <Mark mark={mark(part, item.id)} />
+                      <Name item={item} of={{ preview, part }} />{' '}
+                      <Mark mark={mark(part, item.id)} />
                     </li>
                   ))}
                 </ul>
@@ -104,6 +108,7 @@ export function MoveParts({
         {comes.map(({ part, items }) => (
           <ComingPart
             key={part}
+            preview={preview}
             part={part}
             items={items.filter(({ result }) => result !== 'left')}
             choices={choices}
@@ -122,13 +127,13 @@ export function MoveParts({
 }
 
 function ComingPart({
+  preview,
   part,
   items,
   choices,
   changes,
   onTick,
-}: {
-  part: CopyPart
+}: Of & {
   items: readonly CopyItem[]
   choices: Choices
   changes: Changes
@@ -172,7 +177,7 @@ function ComingPart({
                     {item.label} <Mark mark={mark} />
                   </span>
                 )}
-                <Words item={item} />
+                <Words item={item} of={{ preview, part }} />
               </li>
             )
           })}
@@ -200,24 +205,49 @@ function byReason(items: readonly CopyItem[]): [string, CopyItem[]][] {
   return [...groups]
 }
 
+/** Which part of which preview an item is of. */
+interface Of {
+  preview: HermesCopyPreview
+  part: CopyPart
+}
+
 /** Something that stays: its name, and its text behind it when it has one. */
-function Name({ item }: { item: CopyItem }) {
+function Name({ item, of }: { item: CopyItem; of: Of }) {
   if (item.text === null && item.bytes === 0) return <span>{item.label}</span>
   if (item.text === '') return <span>{item.label}</span>
   return (
     <details>
       <summary>{item.label}</summary>
-      <Words item={item} />
+      <Words item={item} of={of} />
     </details>
   )
 }
 
-function Words({ item: { text, bytes, label } }: { item: CopyItem }) {
-  if (text === null)
-    return bytes === 0 ? null : (
-      <p className="small muted">This text is too long to show here ({sizeOf(bytes)}).</p>
-    )
-  return text === '' ? null : <Text text={text} label={label} />
+function Words({ item: { id, text, bytes, label }, of }: { item: CopyItem; of: Of }) {
+  const whole = useQuery(wholePartQuery(of.preview, of.part))
+  const shown = text ?? whole.data?.find((one) => one.id === id)?.text ?? null
+  if (shown !== null) return shown === '' ? null : <Text text={shown} label={label} />
+  if (bytes === 0) return null
+  return (
+    <div className="small muted">
+      This text is long ({sizeOf(bytes)}).{' '}
+      <button
+        type="button"
+        className="link"
+        aria-label={`Show all of ${label}`}
+        disabled={whole.isFetching}
+        onClick={() => void whole.refetch()}
+      >
+        {whole.isFetching ? 'Reading it…' : 'Show all'}
+      </button>
+      {!whole.isFetching && whole.isError && (
+        <p role="alert">{settingProblem(whole.error, 'This can’t be shown.').text}</p>
+      )}
+      {!whole.isFetching && whole.data === null && (
+        <p role="alert">Something changed in Hermes since you looked. Close this and look again.</p>
+      )}
+    </div>
+  )
 }
 
 /** The agent's words as they are: never as markdown. */

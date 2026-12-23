@@ -1,9 +1,13 @@
+import { HermesCopyTargetSchema } from '@score/contract'
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { EnginePort } from './engines/registry.ts'
+import { isCodingRuntime } from './engines/engine-of.ts'
+import type { HermesSource } from './domain/hermes-copy/types.ts'
+import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
@@ -26,6 +30,7 @@ import { registerRulesRoutes } from './http/rules.ts'
 import { registerRunsOnRoutes } from './http/agent-runs-on.ts'
 import { registerScoreAgentRoutes } from './http/score-agents.ts'
 import { registerAgentEngineRoutes } from './http/agent-engine.ts'
+import { registerHermesCopyRoutes } from './http/hermes-copy.ts'
 import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
 import { registerSettingsRoutes } from './http/settings.ts'
 import { registerTaskRoutes } from './http/tasks.ts'
@@ -46,6 +51,8 @@ export interface DataRouteDeps {
   workspaces: AgentWorkspaces
   ownsHome: boolean
   score: ScoreParts | undefined
+  coding: CodingRuntime | undefined
+  hermesCopy: HermesSource | undefined
   getSecurityPassword: () => SecurityPassword | undefined
 }
 
@@ -61,6 +68,8 @@ export function registerDataRoutes({
   workspaces,
   ownsHome,
   score,
+  coding,
+  hermesCopy,
   getSecurityPassword,
 }: DataRouteDeps): void {
   registerTaskRoutes(app, port, ingest, db, clock)
@@ -83,15 +92,25 @@ export function registerDataRoutes({
       workspaceBase: () => workspaceBase(config, db).base,
       localOffer: sandboxes.localOffer,
     })
-    registerAgentEngineRoutes(app, {
-      db,
-      ingest,
-      port,
-      clock,
-      security: getSecurityPassword,
+    const engineDeps = {
+      ...{ db, ingest, port, clock, security: getSecurityPassword },
       policy: rootPolicyFor(config),
       workspaceBase: () => workspaceBase(config, db).base,
-    })
+    }
+    registerAgentEngineRoutes(app, engineDeps)
+    if (hermesCopy)
+      registerHermesCopyRoutes(app, {
+        ...engineDeps,
+        source: hermesCopy,
+        hasKey: (row) => row.local || score.keys.describe(row).key !== null,
+        async codexModels() {
+          // The one coding program an agent can move to.
+          const targets: readonly string[] = HermesCopyTargetSchema.options
+          const program = targets.find(isCodingRuntime)
+          const known = program && (await coding?.models(program))
+          return known && known.source !== 'none' ? known.models.map(({ id }) => id) : null
+        },
+      })
     registerSandboxStatusRoute(app, sandboxes.status)
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
   }

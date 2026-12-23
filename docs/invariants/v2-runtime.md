@@ -490,4 +490,7 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | U1-10f | Every folder is reached chip by chip, and every note and file is in the list of its folder | `apps/web/src/bold/bold-library-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-library-model.test.ts` |
 | U1-10g | The list is only narrowed by a chip that is there | `apps/web/src/bold/bold-library-model.ts` | COUNTEREXAMPLE (FIXED) | `apps/web/src/bold/bold-library-model.test.ts`, `apps/web/src/bold/BoldLibrary-folders.test.tsx` |
 | U1-10h | Used in counts a written link to the note, never the mere words | `apps/web/src/bold/knowledge-used-in.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-library-model.test.ts` |
-| U1-10a | On Reports, a day whose spend is not known has no bar and says so; it is never $0 | `apps/web/src/bold/bold-usage-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-usage-days.test.tsx` |
+| U1-10D-a | On Reports, a day whose spend is not known has no bar and says so; it is never $0 | `apps/web/src/bold/bold-usage-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-usage-days.test.tsx` |
+| R7-7a | The copied folder is the same before and after (rehearsal: pending) | `apps/server/src/hermes/live/copy-tasks.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/source-parts.test.ts` |
+| R7-7b | Work whose copy stands in Score is never listed twice | `apps/server/src/domain/tasks.ts`, `apps/server/src/engines/own-work.ts` | PROPERTY-TESTED | `apps/server/test/hermes-copy/listed-once.property.test.ts` |
+| R7-7c | The server has one copy source, and the copy imports only types from Hermes | `apps/server/src/hermes/index.ts` | PROVEN (static check) | `apps/server/test/hermes-copy/routes.test.ts` |

@@ -45,7 +45,7 @@ export function ownBlockers(
 ): CopyBlocker[] {
   const has = (sql: string) => sqlite.prepare(sql).get(agentId) !== undefined
   const only: CopyBlocker[] = []
-  const add = (id: string, label: string) => only.push({ kind: 'run', id, label })
+  const add = (id: string, label: string) => only.push({ kind: 'run', id, label, target: null })
   if (has("SELECT 1 FROM bot_takeovers WHERE agent_id = ? AND state != 'ended' LIMIT 1"))
     add('takeover', 'Somebody has taken over its desktop')
   if (
@@ -55,12 +55,7 @@ export function ownBlockers(
   // Resume would let them go on in Hermes, for an agent that works in Score by then.
   if (has('SELECT 1 FROM agent_paused_tasks WHERE agent_id = ? LIMIT 1'))
     add('paused', 'Its pause holds tasks in Hermes. Resume the agent first')
-  return [
-    ...shownBlockers(blockersOf(sqlite, agentId, to)).map(({ kind, id, label }) => ({
-      ...{ kind, id, label },
-    })),
-    ...only,
-  ]
+  return [...shownBlockers(blockersOf(sqlite, agentId, to)), ...only]
 }
 
 /** What Hermes itself takes as the name of a profile or a board, and of a job or a task. Neither can be read as an option or by a shell. */

@@ -1,3 +1,4 @@
+import { jobsOfPort } from '../../src/hermes/fake/copy-source.ts'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach } from 'vitest'
 import { buildApp } from '../../src/app.ts'
@@ -86,8 +87,10 @@ export async function serve(
     { db, ingest },
     { scripts: script, onError, clock: engineClock, frozen: () => clock.hold },
   )
-  const guarded = enginePort({ port: hermes(clock, asked), db, score: engine })
+  const raw = hermes(clock, asked)
+  const guarded = enginePort({ port: raw, db, score: engine })
   const work = buildScoreWork({
+    source: jobsOfPort(raw),
     ...{ db, ingest, guarded, provider: () => provider, onError, clock: now, every },
   })
   await engine.recover()

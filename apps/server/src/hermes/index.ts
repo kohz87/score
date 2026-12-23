@@ -5,6 +5,11 @@ import { ProfileNameSchema } from '@score/contract'
 import type { Config } from '../config.ts'
 import { FakePort } from './fake/fake-port.ts'
 import { LivePort } from './live/live-port.ts'
+import type { HermesSource } from '../domain/hermes-copy/types.ts'
+import { createFakeCopySource } from './fake/copy-source.ts'
+import { createCopySource } from './live/copy-source.ts'
+import { GATEWAY_URL } from './live/gateway-client.ts'
+import { resolveHermesHome } from './live/paths.ts'
 import type { HermesPort, HermesPortDeps } from './port.ts'
 
 export type { HermesPort, ObservationSink, Scheduler } from './port.ts'
@@ -76,8 +81,25 @@ export function createHermesPort(
       })
 }
 
+/**
+ * All that the copy of an agent may know of Hermes (RT.R7). It gets the port of `createHermesPort`: the guard would keep the
+ * state of the shared gateway from it once `default` has moved, and it only has members that read.
+ */
+export const createHermesCopySource = (
+  config: Pick<Config, 'mode' | 'hermesHome'>,
+  port: HermesPort,
+): HermesSource =>
+  config.mode === 'fake'
+    ? createFakeCopySource()
+    : createCopySource({ hermesHome: resolveHermesHome(config.hermesHome), port })
+
+/** Which Hermes this server reads and calls. Said at each start, so that a rehearsal on a copy can be told from the real one. */
+export const hermesPlaces = (config: Pick<Config, 'hermesHome' | 'hermesUrl'>): string =>
+  `Hermes: folder ${resolveHermesHome(config.hermesHome)}, gateway ${config.hermesUrl ?? GATEWAY_URL}`
+
 // The fake adapter and its scripted orchestration lead (PLAN 7.5a): fake mode and tests only.
 export { FakePort } from './fake/fake-port.ts'
+export { jobsOfPort } from './fake/copy-source.ts'
 export { attachFakeLead } from './fake/fake-lead.ts'
 export {
   CreateRoutineSchema,

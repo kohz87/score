@@ -12,12 +12,10 @@ import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { reconcileAgents } from '../domain/agents.ts'
 import { changeEngine, folderAfter } from '../domain/engine-change/apply.ts'
-import {
-  changeableFrom,
-  changeableTo,
-  previewEngineChange,
-} from '../domain/engine-change/preview.ts'
-import { isCodingRuntime } from '../engines/engine-of.ts'
+import { changeableFrom, previewEngineChange } from '../domain/engine-change/preview.ts'
+import { previewReturn, returnToHermes } from '../domain/hermes-copy/back.ts'
+import { copiedWork } from '../domain/hermes-copy/copied-work.ts'
+import { isCodingRuntime, isOwnEngine } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -26,24 +24,35 @@ import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { sessionKey } from './session.ts'
 
-const Params = z.object({ agentId: z.string().min(1).max(64) })
+export const AgentParams = z.object({ agentId: z.string().min(1).max(64) })
 const Query = z.object({ to: EngineChangePreviewSchema.shape.to })
 
-/** Changing an agent between Codex and Score (contract section 24). */
-export function registerAgentEngineRoutes(
-  app: FastifyInstance,
-  deps: {
-    db: ScoreDb
-    ingest: Ingest
-    port: EnginePort
-    clock?: (() => number) | undefined
-    /** Asked when a request comes: the server makes it after these routes. */
-    security: () => Pick<SecurityPassword, 'verify'> | undefined
-    policy: RootPolicy
-    workspaceBase: () => string
-  },
-): void {
-  const { db, ingest, port, policy } = deps
+export interface AgentEngineDeps {
+  db: ScoreDb
+  ingest: Ingest
+  port: EnginePort
+  clock?: (() => number) | undefined
+  /** Asked when a request comes: the server makes it after these routes. */
+  security: () => Pick<SecurityPassword, 'verify'> | undefined
+  policy: RootPolicy
+  workspaceBase: () => string
+}
+
+/** After a change that is made: a list that can't be read now is read again by the next page. */
+export async function readAgentAgain(
+  { port, ingest }: Pick<AgentEngineDeps, 'port' | 'ingest'>,
+  agentId: string,
+): Promise<void> {
+  const details = await port.engines.listAgentDetails().catch(() => [])
+  await reconcileAgents(
+    ingest,
+    details.filter((detail) => detail.id === agentId),
+  )
+}
+
+/** Changing an agent between Codex and Score, and the way back to Hermes (contract section 24). */
+export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngineDeps): void {
+  const { db, ingest, policy } = deps
   // Its body can hold the password, a mistyped one too: no receipt may confirm a guess at it.
   const receipts = requestIdempotency(db, deps.clock ?? Date.now, undefined, { secretBody: true })
   const mutation = {
@@ -51,17 +60,36 @@ export function registerAgentEngineRoutes(
     onSend: receipts.onSend,
   }
 
+  /** Its rights there are the ones the person gave it in Hermes, so no password is asked. */
+  async function goBack(agentId: string): Promise<EngineChanged> {
+    let changed: EngineChanged | undefined
+    await ingest.submit({
+      source: 'agent-engine',
+      identity: `back:${agentId}:${randomUUID()}`,
+      apply({ sqlite, now }) {
+        const done = returnToHermes(sqlite, copiedWork, agentId, now)
+        changed = done.changed
+        return done.drafts
+      },
+    })
+    await readAgentAgain(deps, agentId)
+    return EngineChangedSchema.parse(changed)
+  }
+
   app.get('/api/agents/:agentId/engine', async (request) => {
-    const { agentId } = Params.parse(request.params)
-    const to = changeableTo(Query.parse(request.query).to)
-    return db.read((sqlite) => previewEngineChange(sqlite, agentId, to))
+    const { agentId } = AgentParams.parse(request.params)
+    const { to } = Query.parse(request.query)
+    return db.read((sqlite) =>
+      isOwnEngine(to) ? previewEngineChange(sqlite, agentId, to) : previewReturn(sqlite, agentId),
+    )
   })
 
   app.put('/api/agents/:agentId/engine', mutation, async (request) => {
-    const { agentId } = Params.parse(request.params)
+    const { agentId } = AgentParams.parse(request.params)
     const body = PutEngineRequestSchema.parse(request.body)
     const { model, password, instructionsDigest } = body
-    const to = changeableTo(body.engine)
+    const to = body.engine
+    if (!isOwnEngine(to)) return goBack(agentId)
     db.read((sqlite) => changeableFrom(sqlite, agentId, to))
     // A coding program runs commands as the person's own account.
     if (isCodingRuntime(to)) {
@@ -92,12 +120,7 @@ export function registerAgentEngineRoutes(
         return done.drafts
       },
     })
-    // The change is made: a list that can't be read now is read again by the next page.
-    const details = await port.engines.listAgentDetails().catch(() => [])
-    await reconcileAgents(
-      ingest,
-      details.filter((detail) => detail.id === agentId),
-    )
+    await readAgentAgain(deps, agentId)
     return EngineChangedSchema.parse(changed)
   })
 }

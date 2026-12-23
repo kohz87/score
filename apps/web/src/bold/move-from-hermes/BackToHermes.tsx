@@ -1,4 +1,4 @@
-import type { EngineChanged } from '@score/contract'
+import type { BackToHermes as BackToHermesFacts, EngineChanged } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../../data/api.ts'
@@ -121,6 +121,7 @@ function BackDialog({
         <BackDone back={done.back} />
       </MoveFrame>
     )
+  const facts = preview.data?.back
   const free = preview.isSuccess && !preview.isFetching && blockers.length === 0
   return (
     <MoveFrame
@@ -154,12 +155,20 @@ function BackDialog({
       <div className="bold-move-reset" data-protected="block">
         <h4>What Hermes doesn’t know</h4>
         <ul>
-          <li>What was said and done here since the move.</li>
+          <li>What was said and done here since the move{facts && `: ${turnsOf(facts.turns)}`}.</li>
+          {facts && facts.texts.length > 0 && <li>{oldTexts(facts.texts)}</li>}
           <li>Texts, notes and skills you changed in Score. They stay stored here.</li>
         </ul>
         <h4>What is turned off in Score</h4>
         <ul>
-          <li>The repeating jobs that came along.</li>
+          <li>
+            The repeating jobs that came along
+            {facts &&
+              (facts.jobsOff.length > 0
+                ? `. On now: ${facts.jobsOff.join(', ')}`
+                : '. None of them is on')}
+            .
+          </li>
           <li>The network, and everything you allowed.</li>
         </ul>
       </div>
@@ -191,6 +200,10 @@ function BackDialog({
   )
 }
 
+const turnsOf = (turns: number) => (turns === 1 ? '1 turn' : `${turns} turns`)
+const oldTexts = (texts: BackToHermesFacts['texts']) =>
+  `Hermes still has the old ${listed(texts.map((part) => PART_NAME[part].toLowerCase()))}.`
+
 function BackDone({ back }: { back: EngineChanged['back'] }) {
   if (!back) return <p>Turn on its jobs and gateway in Hermes if they were on before.</p>
   const { turns, texts, jobsOff, commands } = back
@@ -203,11 +216,7 @@ function BackDone({ back }: { back: EngineChanged['back'] }) {
               ? 'It did nothing in Score since the move, so Hermes has missed nothing.'
               : `Hermes doesn’t know the last ${turns === 1 ? 'turn' : `${turns} turns`} it made in Score.`}
           </li>
-          {texts.length > 0 && (
-            <li>
-              Hermes still has the old {listed(texts.map((part) => PART_NAME[part].toLowerCase()))}.
-            </li>
-          )}
+          {texts.length > 0 && <li>{oldTexts(texts)}</li>}
           {jobsOff.length > 0 && <li>Turned off in Score: {jobsOff.join(', ')}.</li>}
         </ul>
       </div>

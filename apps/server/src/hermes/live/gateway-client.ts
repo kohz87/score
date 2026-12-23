@@ -20,6 +20,9 @@ import {
 import { ProfileNameSchema } from './paths.ts'
 import { connectSse, type SseConnection } from './sse-client.ts'
 
+/** Where the gateway answers when nobody names another address. */
+export const GATEWAY_URL = 'http://127.0.0.1:8642'
+
 export interface GatewayOptions {
   scoreHome: string
   db: ScoreDb
@@ -31,7 +34,7 @@ export class GatewayClient {
   private readonly baseUrl: string
   private readonly fetch: typeof globalThis.fetch
   constructor(private readonly options: GatewayOptions) {
-    const url = new URL(options.baseUrl ?? 'http://127.0.0.1:8642')
+    const url = new URL(options.baseUrl ?? GATEWAY_URL)
     if (
       !['http:', 'https:'].includes(url.protocol) ||
       url.username ||

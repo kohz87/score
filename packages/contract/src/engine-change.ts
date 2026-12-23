@@ -18,6 +18,23 @@ export const EngineBlockerSchema = z.object({
 })
 export type EngineBlocker = z.infer<typeof EngineBlockerSchema>
 
+/** A command the person runs in Hermes, as text to copy: Score never runs it. */
+export const HermesCommandSchema = z.object({ why: z.string().min(1), command: z.string().min(1) })
+export type HermesCommand = z.infer<typeof HermesCommandSchema>
+
+/** What the way back to Hermes means: before it as a preview, and after it as what was done. */
+export const BackToHermesSchema = z.object({
+  /** Turns since the move, which Hermes knows nothing of. */
+  turns: z.int().nonnegative(),
+  /** Texts changed in Score since the move: Hermes still has the old ones. */
+  texts: z.array(z.enum(['role', 'persona', 'instructions'])),
+  /** Names of the copied jobs that are on in Score, which going back turns off. */
+  jobsOff: z.array(z.string()),
+  /** They turn its jobs and its gateway in Hermes on again. */
+  commands: z.array(HermesCommandSchema),
+})
+export type BackToHermes = z.infer<typeof BackToHermesSchema>
+
 export const EngineChangePreviewSchema = z.object({
   from: EngineSchema,
   to: EngineSchema,
@@ -35,6 +52,8 @@ export const EngineChangePreviewSchema = z.object({
     .nullable(),
   /** The access level the agent will have on Codex: the one it had there before, or the strictest. Null when not to Codex. */
   access: CodingPermissionSchema.nullable(),
+  /** Only for the way back to Hermes. */
+  back: BackToHermesSchema.optional(),
 })
 export type EngineChangePreview = z.infer<typeof EngineChangePreviewSchema>
 
@@ -49,10 +68,6 @@ export const PutEngineRequestSchema = z.strictObject({
   instructionsDigest: DigestSchema.optional(),
 })
 export type PutEngineRequest = z.infer<typeof PutEngineRequestSchema>
-
-/** A command the person runs in Hermes, as text to copy: Score never runs it. */
-export const HermesCommandSchema = z.object({ why: z.string().min(1), command: z.string().min(1) })
-export type HermesCommand = z.infer<typeof HermesCommandSchema>
 
 /** What `PUT` answers once the agent has changed, and the answer to a move from Hermes. */
 export const EngineChangedSchema = z.object({
@@ -69,16 +84,6 @@ export const EngineChangedSchema = z.object({
   /** Only after a move from Hermes whose folder Score doesn't work in: the new private one it made instead. */
   newFolder: z.string().min(1).optional(),
   /** Only after the way back to Hermes. */
-  back: z
-    .object({
-      /** Turns since the move, which Hermes knows nothing of. */
-      turns: z.int().nonnegative(),
-      /** Texts changed in Score since the move: Hermes still has the old ones. */
-      texts: z.array(z.enum(['role', 'persona', 'instructions'])),
-      /** Names of the copied jobs that were turned off. */
-      jobsOff: z.array(z.string()),
-      commands: z.array(HermesCommandSchema),
-    })
-    .optional(),
+  back: BackToHermesSchema.optional(),
 })
 export type EngineChanged = z.infer<typeof EngineChangedSchema>
