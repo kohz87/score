@@ -198,7 +198,7 @@ test('the store, which loads only a part of the board, gives what the whole boar
   )
 }, 120_000)
 
-test('a new card lies on top, front and back put a card before or behind all others', async () => {
+test('a new card lies on top and a new frame behind, front and back put a card before or behind all others', async () => {
   const server = desk()
   await fc.assert(
     fc.asyncProperty(fc.array(wishes, { minLength: 3, maxLength: 40 }), async (wanted) => {
@@ -213,7 +213,8 @@ test('a new card lies on top, front and back put a card before or behind all oth
           .read(board)
           .items.sort((a, b) => a.layer - b.layer)
           .map(({ id }) => id)
-        if (change.type === 'add') expect(order.at(-1)).toBe(change.item.id)
+        if (change.type === 'add')
+          expect(change.item.kind === 'frame' ? order[0] : order.at(-1)).toBe(change.item.id)
         if (change.type === 'layer')
           expect(change.to === 'front' ? order.at(-1) : order[0]).toBe(change.id)
       }

@@ -1,10 +1,20 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { viewOf } from '../bold-shell-model.ts'
 import { RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
 
 // RT.U1-1: grouping keeps every item once, in group order, for any subset of the items.
 const itemArb: fc.Arbitrary<RailItem> = fc.record({
-  view: fc.constantFrom('room', 'agents', 'knowledge', 'tasks', 'workflows', 'screens', 'settings'),
+  view: fc.constantFrom(
+    'room',
+    'agents',
+    'knowledge',
+    'boards',
+    'tasks',
+    'workflows',
+    'screens',
+    'settings',
+  ),
   label: fc.string({ maxLength: 12 }),
   to: fc.string({ maxLength: 12 }),
   group: fc.constantFrom(1, 2, 3, 4),
@@ -43,11 +53,18 @@ test('railGroups keeps the input order inside a group, for arbitrary items', () 
   )
 })
 
-test('the shipped rail has the ten destinations in four groups, and only the phone items are flagged', () => {
+test('the page of each destination, and what lies under it, marks that destination', () => {
+  for (const { view, to } of RAIL_ITEMS) {
+    expect(viewOf(to), to).toBe(view)
+    if (to !== '/b') expect(viewOf(`${to}/one`), to).toBe(view)
+  }
+})
+
+test('the shipped rail has the eleven destinations in four groups, and only the phone items are flagged', () => {
   const groups = railGroups(RAIL_ITEMS)
   expect(groups.map((group) => group.map((item) => item.label))).toEqual([
     ['Chats', 'Tasks', 'Workflows', 'Needs you'],
-    ['Knowledge'],
+    ['Knowledge', 'Boards'],
     ['Screens', 'Agents', 'Reports'],
     ['Connectors', 'Settings'],
   ])

@@ -22,6 +22,11 @@ const go = (path: string, ready?: (page: Page) => Promise<unknown>) => async (pa
 }
 const heading = (name: string | RegExp) => (page: Page) =>
   expect(page.getByRole('heading', { name, level: 1 }).first()).toBeVisible()
+/** The page of boards with cards on it. */
+const drawn = async (page: Page) => {
+  await heading('Boards')(page)
+  await expect(page.locator('[data-board-item]').first()).toBeVisible()
+}
 const web = { 'x-score-client': 'web' }
 
 const at = '2026-10-24T10:20:00.000Z'
@@ -170,6 +175,16 @@ export const samplePlaces: Place[] = [
       await page.locator('.bold-knowledge-row').first().click()
       await expect(page).toHaveURL(/note=/)
     },
+  },
+  { name: 'boards', open: go('/b/boards', drawn), frame: 'tool' },
+  {
+    name: 'board',
+    open: async (page) => {
+      const { boards } = await (await page.request.get('/api/boards')).json()
+      const { id } = boards.find((one: { items: number }) => one.items > 0)
+      await go(`/b/boards/${id}`, drawn)(page)
+    },
+    frame: 'tool',
   },
   { name: 'screens', open: go('/b/screens', heading('Screens')), frame: 'page' },
   { name: 'screen', open: go('/b/screen/builder') },

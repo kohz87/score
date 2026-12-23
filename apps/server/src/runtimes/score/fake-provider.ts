@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
 import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
 import { taskReply } from './fake-task-tools.ts'
@@ -142,6 +143,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   const reply =
     taskReply(input, request) ??
     browserReply(input, request) ??
+    boardReply(input, request) ??
     (word === null ? null : toolReply(word, input, request))
   if (reply === null) return scriptFor(input, n)
   if ('say' in reply)

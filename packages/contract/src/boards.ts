@@ -63,8 +63,9 @@ export const BoardNewItemSchema = z.strictObject({
 export type BoardNewItem = z.infer<typeof BoardNewItemSchema>
 
 /**
- * Which card lies on top: the one with the higher number, and no two cards of a board share one. A new card, and one that is
- * brought to the front, gets the number of that change; one that is sent to the back gets it with a minus.
+ * Which card lies on top: the one with the higher number, and no two cards of a board share one. A new sticky or box, and a
+ * card that is brought to the front, gets the number of that change; a new frame, and a card that is sent to the back, gets it
+ * with a minus.
  */
 export const BoardLayerSchema = z.int()
 
@@ -119,6 +120,14 @@ export const BoardChangeSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('disconnect'), id: BoardPartIdSchema }),
 ])
 export type BoardChange = z.infer<typeof BoardChangeSchema>
+
+/** The layer that a change with this number gives its card; null when it leaves the layer alone. An undo gives back the old one. */
+export function boardLayerOf(change: BoardChange, seq: number): number | null {
+  // A frame goes round cards that are there already: in front of them it would take their clicks.
+  if (change.type === 'add') return change.item.kind === 'frame' ? -seq : seq
+  if (change.type === 'layer') return change.to === 'front' ? seq : -seq
+  return null
+}
 
 export const BoardChangeRequestSchema = z.strictObject({
   /** The same id again gets the first answer: that is how a lost answer is asked for once more. */

@@ -7,7 +7,7 @@ const ADD: [BoardItemKind, string][] = [
   ['frame', '+ Frame'],
 ]
 
-/** The tool row. Undo and Export come with RT.U2-5. */
+/** The tool row. Undo and Export come with RT.U2-5 and aren't shown until then. */
 export function BoardTools({
   connecting,
   canDelete,
@@ -48,9 +48,6 @@ export function BoardTools({
       <button type="button" className="board-tool" disabled={!canDelete} onClick={onDelete}>
         Delete
       </button>
-      <button type="button" className="board-tool" disabled>
-        Undo
-      </button>
       <span className="board-gap" />
       <span className="board-zooms">
         <button
@@ -73,9 +70,6 @@ export function BoardTools({
           +
         </button>
       </span>
-      <button type="button" className="board-tool" disabled>
-        Export
-      </button>
     </div>
   )
 }

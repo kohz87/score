@@ -294,7 +294,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the line over a run of no chat.
 - `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
-- `apps/web/src/bold/boards/` — the page of boards (RT.U2-4). Its address comes with RT.U2-6.
+- `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
 - `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx` — the page with its title; the select of boards, with New, Rename and Delete.
 - `apps/web/src/bold/boards/OpenBoard.tsx` — one open board: joins tools, canvas, menu, status and panel.
 - `apps/web/src/bold/boards/BoardTools.tsx`, `apps/web/src/bold/boards/BoardStatus.tsx`, `apps/web/src/bold/boards/CardMenu.tsx` — the tool row; "Not connected" under the canvas; the ⋯ menu of a card with its layers.
@@ -307,7 +307,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/boards/boards-queries.ts` — the list of boards, its writes, and which agents may draw.
 - `apps/web/src/bold/boards/boards.css`, `apps/web/src/bold/boards/board-canvas.css` — the page and its panel; canvas, cards and questions.
 - `apps/web/src/bold/boards/board-test-server.ts`, `apps/web/src/bold/boards/boards-test-helpers.tsx` — a scripted server of boards for unit and browser tests; the page on it.
-- `e2e/v2-boards-page.spec.ts`, `e2e/boards-app.ts`, `e2e/boards-app.vite.ts` — the page measured at five widths, dragging, fingers and a cut connection; the app built with the page’s address put in, until RT.U2-6 adds it.
+- `e2e/v2-boards-page.spec.ts`, `e2e/boards-app.ts` — the page measured at six widths, dragging, fingers and a cut connection, on scripted boards.
+- `e2e/v2-boards.spec.ts`, `e2e/cut-line.ts` — two windows and an agent on one board of the real server, one window cut off in between; the proxy that cuts it. On the server of Score’s own agents.
 - `apps/web/src/bold/connectors/` — the Connectors page.
 - `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: the grid, or one connector (`?connector=`) or one Hermes tool server (`?hermes=`).
 - `apps/web/src/bold/connectors/BoldConnectors.test.tsx` — tool servers, and what Settings › Tools and triggers keeps.
@@ -1177,6 +1178,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/turn-tools.ts` — a turn's tools; `EngineTools`, what RT.R3-15 supplies.
 - `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
+- `apps/server/src/runtimes/score/fake-board-words.ts` — `[fake:draw]`: three connected cards on the board the message names.
 - `apps/server/src/runtimes/score/fake-browser-words.ts` — what `[fake:browser …]` makes the made-up model do.
 - `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
 - `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
@@ -1613,7 +1615,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `tidy.ts` (boards deleted 30 days ago).
-- `apps/server/src/http/boards.ts` — the routes of boards. Not registered yet: RT.U2-6.
+- `apps/server/src/http/boards.ts` — the routes of boards.
 - `apps/server/src/domain/hermes-copy/` — the copy from Hermes; `types.ts`: what its parts hand each other.
 - `apps/server/src/domain/hermes-copy/plan.ts` — what a move would do, pure; `plan-{texts,notes,skills,items}.ts` are its parts.
 - `apps/server/src/domain/hermes-copy/preview.ts` — reads, plans, digest, what the browser gets.
@@ -1691,6 +1693,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/scenario-brief-steps.ts` — brief, plan and build-to-review handoff events.
 - `apps/server/src/hermes/fake/scenario-docs-steps.ts` — secondary docs task and its approval events.
 - `apps/server/src/hermes/fake/team-seed.ts` — public team-room seed facade and idempotent startup orchestration.
+- `apps/server/src/hermes/fake/boards-seed.ts` — the two sample boards, once per data folder.
 - `apps/server/src/hermes/fake/team-seed-helpers.ts` — seed timestamps, message/read helpers and turn/action plumbing.
 - `apps/server/src/hermes/fake/team-seed-chats.ts` — direct rooms and seeded one-to-one chat histories.
 - `apps/server/src/hermes/fake/team-seed-activity-feed.ts` — activity-feed job turns, workbench frames and package approval.
@@ -1929,7 +1932,8 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/score-schedule.property.test.ts` — the contract's schedule of Score's jobs against the server's parser.
 - `apps/server/test/domain/work/` — tests of starting, queueing and closing work; `old-queue.ts` is the queue before RT.R5-2.
 - `apps/server/test/domain/repeating/` — their tests; `clock.property.test.ts` has the jumping clocks, crashes and two runners; `waiting.test.ts` what changes while a run waits.
-- `apps/server/test/domain/boards/` — boards: `converge.property.test.ts` (three writers, lost answers, cut connections), `undo.property.test.ts`, `changes.test.ts` (who wins, limits), `undo.test.ts` (each reason to stay), `place.property.test.ts`, `tidy.test.ts`; `helpers.ts` holds a browser's copy, `random.ts` the random changes.
+- `apps/server/test/domain/boards/` — boards: `converge.property.test.ts` (three writers, lost answers, cut connections), `undo.property.test.ts`, `changes.test.ts` (who wins, limits), `undo.test.ts` (each reason to stay), `place.property.test.ts`, `tidy.test.ts`, `reset-history.test.ts`; `helpers.ts` holds a browser's copy, `random.ts` the random changes.
+- `apps/server/test/score/boards-join.test.ts` — boards on a whole server in fake mode: the sample, the agent that draws, the clean-up, one boards object.
 - `apps/server/test/http/boards.test.ts` — the routes of boards: pairing, no author in a body, events, a full list.
 - `apps/server/test/hub/ingest-helpers.ts` — shared ingest test harness: temp database, migrations, ingest setup and teardown, event and observation factories, row readers and second connections.
 - `apps/server/test/triggers/webhooks-helpers.ts` — shared webhook test app, clock, pairing, trigger factory and request/job helpers.

@@ -10,6 +10,8 @@ import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 import { homeSealer } from './auth/sealing.ts'
 import { humanGuard } from './auth/human.ts'
 import { serverOrigin } from './config.ts'
+import type { Boards } from './domain/boards/boards.ts'
+import { registerBoardRoutes } from './http/boards.ts'
 import { createBriefControl, type BriefControl } from './http/brief-control.ts'
 import { createTaskHolds, type TaskHolds } from './http/task-holds.ts'
 import { registerConversationRoutes } from './http/conversations.ts'
@@ -34,6 +36,7 @@ export interface CollaborationRouteDeps {
   mediaStore: MediaStore | undefined
   workspaces: AgentWorkspaces
   knowledge: KnowledgeVault | undefined
+  boards: Boards | undefined
   ownsHome: boolean
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
@@ -59,6 +62,7 @@ export function registerCollaborationRoutes({
   mediaStore,
   workspaces,
   knowledge,
+  boards,
   ownsHome,
   orchestrator,
   bridge,
@@ -113,6 +117,7 @@ export function registerCollaborationRoutes({
       ...(clock ? { clock } : {}),
     })
   }
+  if (boards) registerBoardRoutes(app, { db, boards, ...(clock ? { clock } : {}) })
   registerConversationRoutes(app, { db, ingest, port, ...(clock ? { clock } : {}) })
   registerOutsideSessionRoutes(app, { db, ingest, port })
   const holds = createTaskHolds({

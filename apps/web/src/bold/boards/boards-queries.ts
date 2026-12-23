@@ -19,9 +19,6 @@ import { currentChat } from '../direct/direct-model.ts'
 
 // The list of boards, its three writes, and the agents that may draw (RT.U2-4).
 
-export const boardLink = (boardId?: string) =>
-  boardId ? `/b/boards/${encodeURIComponent(boardId)}` : '/b/boards'
-
 const LIST = ['boards'] as const
 
 export function useBoardList() {

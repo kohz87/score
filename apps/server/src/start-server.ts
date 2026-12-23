@@ -9,6 +9,7 @@ import { SqliteSessionStore } from './auth/sqlite-session-store.ts'
 import { resolveJournalDir, type Config } from './config.ts'
 import { getEpoch } from './db/index.ts'
 import { ApprovalOutbox } from './domain/approval-outbox.ts'
+import { createBoards } from './domain/boards/boards.ts'
 import { CodingJournal } from './domain/orchestration/coding-journal.ts'
 import { Orchestrator } from './domain/orchestration/executor.ts'
 import { GlobalFenceStore } from './domain/orchestration/fence.ts'
@@ -25,7 +26,7 @@ import {
   loadBridgeBootstrap,
   RewindBroker,
   seedDemo,
-  seedFakeTeam,
+  seedFake,
 } from './hermes/index.ts'
 import { buildGuideApp } from './http/https-guide.ts'
 import { loadWebAssets, type WebAssets } from './http/web-assets.ts'
@@ -333,13 +334,15 @@ export async function startServer(
     }
     const notes = knowledge ? { knowledge: new KnowledgeAgentApi(knowledge, database) } : {}
     const bridge = liveBridge && { ...liveBridge, ...notes }
+    // One object for everybody: what an agent has read on a board is remembered beside it.
+    const boards = createBoards({ db: database, ingest })
     // Nothing is admitted yet, so no turn can miss them.
-    score.tools.connect({ port: composite, orchestrator: executor, ...notes })
+    score.tools.connect({ port: composite, orchestrator: executor, boards, ...notes })
     app = buildApp({
       config,
       port: composite,
       coding,
-      ...{ score, desks, work },
+      ...{ score, desks, work, boards },
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),
       outbox,
@@ -366,9 +369,7 @@ export async function startServer(
           db: database,
           access: new McpAccessStore(database),
           ingest,
-          port: composite,
-          orchestrator: executor,
-          ...notes,
+          ...{ port: composite, orchestrator: executor, boards, ...notes },
         },
       )
       lifecycle.bridgeApp = bridgeApp
@@ -405,8 +406,8 @@ export async function startServer(
       list: () => composite.engines.listAgents(),
       withoutHermes: hermes.neverSeen === true,
     })
-      // The fake adapter's seeded team room (PLAN 11.2c), once the room exists.
-      .then(() => (config.mode === 'fake' ? seedFakeTeam(database.sqlite) : undefined))
+      // The fake adapter's seeded team room (PLAN 11.2c), once the room exists, and its boards.
+      .then(() => (config.mode === 'fake' ? seedFake(database) : undefined))
       .catch(() => undefined)
     // Fake mode's boards load straight after start, so wait for the seed; live warming stays off the startup path.
     if (config.mode === 'fake') await warmTeam

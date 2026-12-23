@@ -53,6 +53,11 @@ export function boldNoteLink(path: string): string {
   return boldQuery({ note: path })
 }
 
+/** RT.U2 Boards: the page with the board that was open last, or one of them. */
+export function boldBoardLink(boardId?: string): string {
+  return boardId ? `/b/boards/${encodeURIComponent(boardId)}` : '/b/boards'
+}
+
 /**
  * Open a run (by its brief id). 3.29.0: the run's chat opens with its Graph tab (BoldRoom resolves `?run=`); a run that
  * belongs to no chat opens as a read-only sheet over Workflows. There is no run page any more.

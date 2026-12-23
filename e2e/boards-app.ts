@@ -1,33 +1,13 @@
-import type { Page, Route } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import type {
   BoardChange,
   BoardChangeRequest,
   BoardNewItem,
   StoredBoardChange,
 } from '../packages/contract/src/index.ts'
-import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 import { agentOf, TestBoard, testCard } from '../apps/web/src/bold/boards/board-test-server.ts'
 
-// The page of boards in the real app before it has an address there (RT.U2-6 adds it, and the server's routes): the app is
-// built with the route put in, served over the fake server's own page, and its boards are scripted here.
-
-/** Builds the app with the configuration beside this file, once per run. */
-export async function buildBoardsApp(): Promise<string> {
-  const outDir = join(process.env.SCORE_E2E_HOME!, 'boards-app')
-  const web = resolve('apps/web')
-  await promisify(execFile)(
-    join(web, 'node_modules/.bin/vite'),
-    [
-      ...['build', '--config', resolve('e2e/boards-app.vite.ts'), '--logLevel', 'error'],
-      ...['--outDir', outDir, '--emptyOutDir'],
-    ],
-    { cwd: web },
-  )
-  return outDir
-}
+// Scripted boards for the page of boards: what a test wants to happen on them happens at the moment it says.
 
 export const card = (
   id: number,
@@ -76,11 +56,6 @@ export function releasePlan(): TestBoard {
   return board
 }
 
-const TYPES: Record<string, string> = {
-  ...{ html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' },
-  ...{ woff2: 'font/woff2', woff: 'font/woff', png: 'image/png', webmanifest: 'application/json' },
-}
-
 export interface Scripted {
   /** Requests of changes, as they came. */
   sent: BoardChangeRequest[][]
@@ -89,10 +64,9 @@ export interface Scripted {
   asked: { path: string; body: unknown }[]
 }
 
-/** The built app, these boards behind `/api/boards`, and `board.changed` in the page's own stream. */
+/** These boards behind `/api/boards`, and `board.changed` in the page's own stream. */
 export async function serveBoards(
   page: Page,
-  outDir: string,
   boards: TestBoard[],
   drawers: readonly string[] = ['designer'],
 ): Promise<Scripted> {
@@ -133,18 +107,6 @@ export async function serveBoards(
     board.onChange = (change: StoredBoardChange) => {
       if (!state.cut) void tell('board.changed', { boardId: board.id, changes: [change] })
     }
-  const file = (path: string) => async (route: Route) => {
-    const found = existsSync(path)
-    await route.fulfill(
-      found
-        ? { path, contentType: TYPES[path.split('.').at(-1)!] ?? 'application/octet-stream' }
-        : { status: 404 },
-    )
-  }
-  await page.route('**/assets/**', (route) =>
-    file(join(outDir, new URL(route.request().url()).pathname))(route),
-  )
-  await page.route(/\/b\/boards(?:\/[^/]*)?$/, file(join(outDir, 'index.html')))
   await page.route(/\/api\/boards(?:[/?]|$)/, async (route) => {
     if (state.cut) return route.abort()
     const request = route.request()

@@ -6,8 +6,9 @@ import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { agentsQuery } from '../../routes/chat/queries.ts'
 import { onTeam } from '../bold-agents.ts'
+import { boldBoardLink } from '../bold-links.ts'
 import { BoardMenu, NameDialog } from './BoardMenu.tsx'
-import { boardLink, useBoardList } from './boards-queries.ts'
+import { useBoardList } from './boards-queries.ts'
 import { OpenBoard } from './OpenBoard.tsx'
 import { remember, remembered } from './remembered.ts'
 import './boards.css'
@@ -28,7 +29,7 @@ export function BoardsPage() {
   useEffect(() => {
     if (board) remember('board', board.id)
   }, [board])
-  const show = (id: string) => void navigate(boardLink(id))
+  const show = (id: string) => void navigate(boldBoardLink(id))
   const face = agents.find(onTeam)
   return (
     <div className="page board-page" data-ui-page="boards">
@@ -38,7 +39,7 @@ export function BoardsPage() {
           boards={list.data}
           board={board}
           onOpen={show}
-          onDeleted={() => void navigate(boardLink(), { replace: true })}
+          onDeleted={() => void navigate(boldBoardLink(), { replace: true })}
         />
         <span className="board-gap" />
         <span className="board-hint">

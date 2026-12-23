@@ -1,4 +1,4 @@
-import type { BoardItem, BoardLink } from '@score/contract'
+import { boardLayerOf, type BoardItem, type BoardLink } from '@score/contract'
 import { connected, draw, YOU } from './board-copy.ts'
 import type { BoardModel } from './board-model.ts'
 
@@ -16,7 +16,7 @@ export interface BoardView {
   byId: ReadonlyMap<string, BoardItem>
 }
 
-/** Above every number of a server: one's own new card lies on top until it has its real layer. */
+/** Above every number of a server: one's own new card lies in front of all, or behind them, until it has its real layer. */
 const OWN = 1_000_000_000
 
 export function viewOf({ server, waiting, draft, drag }: BoardModel): BoardView {
@@ -32,7 +32,7 @@ export function viewOf({ server, waiting, draft, drag }: BoardModel): BoardView 
     // A text whose card is gone stays in sight until the server has answered.
     if (change.type === 'text' && card && !items.has(change.id)) items.set(change.id, seen(card))
     const own = OWN + at
-    const layer = change.type === 'layer' && change.to === 'back' ? -own : own
+    const layer = boardLayerOf(change, own)
     draw(items, links, change, { seq: seq ?? own, by: YOU, owner: null, layer })
   })
   // Whoever is typing goes on typing when somebody deletes the card.

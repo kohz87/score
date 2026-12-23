@@ -7,6 +7,7 @@ export type View =
   | 'room'
   | 'agents'
   | 'knowledge'
+  | 'boards'
   | 'tasks'
   | 'workflows'
   | 'needs'
@@ -18,6 +19,7 @@ export type View =
 export function viewOf(path: string): View {
   if (path.startsWith('/b/agents')) return 'agents'
   if (path.startsWith('/b/knowledge')) return 'knowledge'
+  if (path.startsWith('/b/boards')) return 'boards'
   if (path.startsWith('/b/settings')) return 'settings'
   if (path.startsWith('/b/tasks')) return 'tasks'
   if (path.startsWith('/b/workflows')) return 'workflows'

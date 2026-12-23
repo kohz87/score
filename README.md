@@ -45,6 +45,14 @@ in versions.
 
 ![The Workflow editor](docs/screenshots/recipes.png)
 
+### Boards
+
+A **board** is a canvas of cards, frames and arrows that you and your agents draw on at the same moment. Each card says who
+drew it. When two write on the same card, you see both texts and choose; without a connection you go on, and your changes
+are sent when it is back.
+
+![A board: a frame with two cards, two more beside it, and arrows between them, each with the agent that drew it](docs/screenshots/boards.png)
+
 ### Needs you and questions
 
 When an agent wants to run a risky command, an exchange between agents uses up its turns, or an agent asks you something,

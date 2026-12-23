@@ -2252,7 +2252,7 @@ first report-back) | 'sending' | 'confirmed' | 'not_confirmed' | 'off'; tool; at
 
 ## 13. MCP access for agents (PLAN 7.4d; schemas in `packages/contract/src/mcp.ts`)
 
-Score is an MCP server for its own agents (rooms, tasks, knowledge). Design: `docs/briefs/7.4-backlog.md` § 7.4d; review
+Score is an MCP server for its own agents (rooms, tasks, knowledge, boards). Design: `docs/briefs/7.4-backlog.md` § 7.4d; review
 changes: `docs/reviews/2026-10-09-phase7-lead.md`.
 
 **Server.** Streamable HTTP, stateless (`POST` only, JSON responses; `GET`/`DELETE` → `405`), at `/bridge/mcp` on the
@@ -2277,6 +2277,8 @@ tool results with `isError` and text `<code>: <message>`.
 | `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
+| `boards.list`, `boards.read` `{ board }` | access | The boards (id, name, number of items); one board: its cards from top to bottom with id, place, size, author and text, then its connections (§28). An answer stays under 60 KB and says how much was left out |
+| `boards.change` `{ board; changes }` | access + writes | 1 to 50 changes in turn (`add`, `text`, `move`, `connect`, `disconnect`, `front`, `back`, `delete`), one result each in words. Author and run are the caller’s; boards can’t be made, renamed or deleted here. A text is replaced or deleted only once the agent has read it. At most 300 changes per run (per hour without a run): `429` |
 
 `access` = `enabled`, `writes` = `writesEnabled`; both are **off by default** and checked on every call. Posting
 (`rooms.post` and `tasks.comment` share one budget) is limited to 30 per hour per agent: `429 rate_limited` with
@@ -3635,7 +3637,8 @@ without gaps), stores it with its author and tells everybody. All of these need 
 
 - `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, by }`: whole numbers, `x` and `y` 0 to
   20,000, `w` and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
-  text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one.
+  text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one. A new frame lies
+  behind all others, any other new card in front of them.
   `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
@@ -3651,7 +3654,7 @@ without gaps), stores it with its author and tells everybody. All of these need 
   change's `seq`; `add` and `layer` set `layer` to the `layer` of the stored change; `add` and `connect` set `by` to
   the change's `owner`, or to its `by` when `owner` is null.
 - `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, runId, at, undoes }`. `layer` is the change's `seq` for an
-  `add` and for `to: 'front'`, the same with a minus for `to: 'back'`, the old layer when an undo gives it back, and
+  `add` and for `to: 'front'`, the same with a minus for the `add` of a frame and for `to: 'back'`, the old layer when an undo gives it back, and
   null for the other changes. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
 - **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
   agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its

@@ -59,6 +59,17 @@ test('a new card is on the screen at once, by "you", and is sent once', async ()
   await waitFor(() => expect(board.copy.items.size).toBe(2))
 })
 
+test('a new frame opens behind the cards; what isn’t there yet has no button', async () => {
+  await openBoards([board])
+  press('+ Frame')
+  await waitFor(() => expect(board.copy.items.size).toBe(3))
+  const frame = [...board.copy.items.values()].find(({ kind }) => kind === 'frame')!
+  const z = (id: string) =>
+    Number(document.querySelector<HTMLElement>(`[data-board-item="${id}"]`)!.style.zIndex)
+  for (const { id } of [DRAFT, PUSH]) expect(z(frame.id)).toBeLessThan(z(id))
+  expect(screen.queryByRole('button', { name: /undo|export/i })).toBeNull()
+})
+
 test('a text is saved when the field is left; Escape gives it up', async () => {
   const stage = await openBoards([board])
   type('Draft notes', 'Something else')
