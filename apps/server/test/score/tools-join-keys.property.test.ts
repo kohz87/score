@@ -12,7 +12,7 @@ import { addWorker, cards, decide, waitingCard } from './tools-join-helpers.ts'
 const routesOf = ({ server }: Joined) =>
   parseRouteTree(server.app.printRoutes({ commonPrefix: false }))
 const OURS =
-  /^\/api\/(?:mcp-servers|score-agents|model-providers|agents\/:[A-Za-z]+\/profile)(?:\/|$)/
+  /^\/api\/(?:mcp-servers|score-agents|model-providers|(?:settings\/)?shared-browser|agents\/:[A-Za-z]+\/(?:profile|bot-screen))(?:\/|$)/
 
 test('no route that changes an agent, its place or an outside server works without pairing', async () => {
   const joined = await start()
@@ -20,8 +20,8 @@ test('no route that changes an agent, its place or an outside server works witho
   const writes = routesOf(joined).filter(
     ({ method, path }) => /^(?:POST|PUT|PATCH|DELETE)$/.test(method) && OURS.test(path),
   )
-  // Six of outside servers, two of agents, three of a profile and the providers' own.
-  expect(writes.length).toBeGreaterThanOrEqual(16)
+  // Six of outside servers, two of agents, three of a profile, four of a screen, six of the shared browser, the providers'.
+  expect(writes.length).toBeGreaterThanOrEqual(26)
   const wrong: string[] = []
   for (const { method, path } of writes) {
     const response = await joined.server.app.inject({

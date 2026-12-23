@@ -68,6 +68,16 @@ const OldChanged = z.object({
   ),
 })
 
+test('an older tab reads that a screen went off as an answer it knows, and leaves the screen out (R6-8)', () => {
+  const answer = { engine: 'codex', reset: ['network'], taken: [], screenOff: true }
+  expect(contract.EngineChangedSchema.parse(answer)).toEqual(answer)
+  expect(OldChanged.parse(answer)).toEqual({ engine: 'codex', reset: ['network'], taken: [] })
+  // No new word for `reset`: such a tab couldn't read the whole answer.
+  expect(contract.EngineChangedSchema.shape.reset.element.options).toEqual(
+    OldChanged.shape.reset.element.options,
+  )
+})
+
 test('an older tab reads every answer to what it can ask: a change between Score and Codex', () => {
   const change = contract.EngineChangePreviewSchema.shape
   const changed = contract.EngineChangedSchema.shape

@@ -26,7 +26,13 @@ export function acceptPrices(
     ok: true,
     rows: next.map((row) => {
       const old = before.get(keyOf(row))
-      return hold && old && isOdd(old, row) ? { ...old, held: true } : { ...row, held: false }
+      if (!hold || !old || !isOdd(old, row)) return { ...row, held: false }
+      // Only its price is odd. What the model takes is the new list's word.
+      return {
+        ...old,
+        ...(row.pictures === undefined ? {} : { pictures: row.pictures }),
+        held: true,
+      }
     }),
   }
 }

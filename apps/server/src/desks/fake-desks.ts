@@ -1,0 +1,101 @@
+import { chmodSync, mkdtempSync, rmSync } from 'node:fs'
+import { createServer, type Server, type Socket } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Duplex } from 'node:stream'
+import { createFakeBrowser, type FakeBrowser } from './browser/fake-browser.ts'
+import { SHARED_OFF, type DeskKeeper, type DesksDeps } from './desks.ts'
+import { connectFakeScreen } from './fake-screen.ts'
+import { DeskError, SHARED_DESK, type DeskId, type DeskPaths } from './types.ts'
+
+// The desks of fake mode: a made-up browser and its screen, in this process. Nothing is started, and nobody is asked. The
+// gate, the lease, the take-over and the viewer are the real ones. The viewer looks at who owns a screen's socket, so there
+// is a real one in a folder of this process's own; nobody ever connects to it.
+
+export interface FakeDesks {
+  keeper(this: void, parts: Pick<DesksDeps, 'inUse' | 'proxy'>): DeskKeeper
+  connect(this: void, controlSocket: string): Duplex
+  screen(this: void, socket: string): Socket
+  browserOf(id: DeskId): FakeBrowser | null
+}
+
+export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): FakeDesks {
+  const on = new Map<DeskId, { paths: DeskPaths; browser: FakeBrowser; server: Server }>()
+  let folder: string | null = null
+  let closed = false
+
+  const refusal = (id: DeskId): string | null =>
+    closed ? 'Score is closing.' : id === SHARED_DESK && !sharedOn() ? SHARED_OFF : null
+  const having = (path: string, socket: 'rfb' | 'control') => {
+    const found = [...on.values()].find(({ paths }) => paths[socket] === path)
+    if (!found) throw new DeskError('This screen is off.')
+    return found.browser
+  }
+
+  return {
+    browserOf: (id) => on.get(id)?.browser ?? null,
+    connect: (path) => having(path, 'control').connect(),
+    screen: (path) => connectFakeScreen(having(path, 'rfb')),
+    keeper({ proxy }) {
+      const starting = new Map<DeskId, Promise<DeskPaths>>()
+      let made = 0
+      async function start(id: DeskId): Promise<DeskPaths> {
+        if (folder === null)
+          chmodSync((folder = mkdtempSync(join(tmpdir(), 'score-desks-'))), 0o700)
+        const n = ++made
+        const at = (name: string) => join(folder!, `${n}.${name}`)
+        const paths = {
+          ...{ folder, rfb: at('rfb'), control: at('control'), proxy: at('proxy') },
+        }
+        const server = createServer((line) => line.destroy())
+        await new Promise<void>((resolve, reject) => {
+          server.once('error', reject)
+          server.listen(paths.rfb, resolve)
+        })
+        on.set(id, { paths, server, browser: createFakeBrowser() })
+        return paths
+      }
+      async function stop(id: DeskId) {
+        await starting.get(id)?.catch(() => undefined)
+        const desk = on.get(id)
+        on.delete(id)
+        if (desk) {
+          desk.browser.end()
+          desk.server.close()
+          await proxy.close(id)
+        }
+        return 'gone' as const
+      }
+      return {
+        state(id) {
+          const reason = refusal(id)
+          if (on.has(id)) return { state: 'running', reason: null }
+          return { state: reason === null ? 'off' : 'unavailable', reason }
+        },
+        async open(id, signal) {
+          signal.throwIfAborted()
+          const known = on.get(id)
+          if (known) return known.paths
+          const reason = refusal(id)
+          if (reason !== null) throw new DeskError(reason)
+          let one = starting.get(id)
+          if (!one) starting.set(id, (one = start(id).finally(() => starting.delete(id))))
+          return one
+        },
+        pathsOf: (id) => on.get(id)?.paths ?? null,
+        used: () => undefined,
+        stop,
+        cleanUp: () => Promise.resolve(),
+        tryAgain: () => undefined,
+        async forget(id) {
+          if (on.has(id)) throw new DeskError('Turn the browser off first.')
+        },
+        async close() {
+          closed = true
+          await Promise.all([...on.keys(), ...starting.keys()].map(stop))
+          if (folder !== null) rmSync(folder, { recursive: true, force: true })
+        },
+      }
+    },
+  }
+}

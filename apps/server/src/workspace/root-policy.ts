@@ -21,6 +21,9 @@ export function rootPolicyFor(config: RootPolicyConfig, db?: ScoreDb): RootPolic
   const always = policy.alsoForbidden ?? []
   return {
     ...policy,
+    get desks() {
+      return deskFolders({ mode, workspaces }, db)
+    },
     // Read at every use: a person can choose another base while Score runs.
     get alsoForbidden() {
       return [...always, ...deskFolders({ mode, workspaces }, db)]

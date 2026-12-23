@@ -10,14 +10,14 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { humanGuard } from '../auth/human.ts'
+import { humanGuard, requirePaired } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { ScreenPort } from '../desks/screen-port.ts'
 import { SHARED_DESK } from '../desks/types.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { isLive, readWatch } from '../domain/watch-frames.ts'
 import { HttpError } from '../errors.ts'
-import { WATCHED, whyNoScreen } from '../engines/own-screens.ts'
+import { onlyPaired, WATCHED, whyNoScreen } from '../engines/own-screens.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -121,7 +121,9 @@ export function registerWatchRoutes(
   const ofAgent = (request: FastifyRequest): Asked => {
     const id = botScreenAgent(request.params)
     const none = withoutScreen(id)
-    return none ? { none } : { id, screens: port }
+    if (none) return { none }
+    if (onlyPaired(port.engines.engineOf(id))) requirePaired(app.pairing, request.headers.cookie)
+    return { id, screens: port }
   }
   const ofShared = (): Asked =>
     port.desks

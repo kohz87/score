@@ -78,9 +78,8 @@ const STILL_LOOKING = 'Score is still looking at what an earlier start left.'
 /** systemd didn't list its units in the time the start waits for that. The questions go on, and an answer makes it ready. */
 const NO_LIST =
   'This computer’s systemd doesn’t tell Score what an earlier start left, so no command runs here. Look at “systemctl --user status”, or restart the computer. Score goes on asking.'
-const NO_DESK = 'Score can’t give its agents a screen with a browser yet.'
-/** Until RT.R6-8 joins the desks. */
-const DESK = { ready: false, reason: NO_DESK }
+/** Without desks. With them `buildScoreTools` says how they are. */
+const DESK = { ready: false, reason: 'Score can’t give its agents a screen with a browser here.' }
 const UNRESOLVED = 'Score doesn’t know yet which installation this is, so no command runs.'
 /** A turn and a page don't wait longer for Docker. The answer still counts when it comes later. */
 const LOOK_MS = 10_000

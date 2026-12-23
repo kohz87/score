@@ -1,7 +1,9 @@
 import { mkdir, realpath, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 import type { WorkspaceBase } from '@score/contract'
+import { z } from 'zod'
 import type { Config } from '../config.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
@@ -26,14 +28,34 @@ export function workspaceBase(config: BaseConfig, db: ScoreDb | undefined): Work
 }
 
 const DESKS = 'desks'
+const DESK_BASES = 'desks.bases'
+const DeskBases = z.array(z.string())
+/** Every folder that was the base while a desk could start in it: a sign-in may lie in each. */
+function deskBases(sqlite: DatabaseSync): string[] {
+  const row = sqlite.prepare('SELECT value FROM meta WHERE key = ?').get(DESK_BASES)
+  return row === undefined ? [] : DeskBases.parse(JSON.parse(String(row['value'])))
+}
+/** Remembers it for good: what lies there stays forbidden, and is found when an agent is removed. */
+export function noteDeskBase(db: ScoreDb, base: string): void {
+  if (deskBases(db.sqlite).includes(base)) return
+  db.tx((sqlite) => save(sqlite, DESK_BASES, JSON.stringify([...deskBases(sqlite), base])))
+}
+const save = (sqlite: DatabaseSync, key: string, value: string) =>
+  sqlite
+    .prepare(
+      'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+    )
+    .run(key, value)
+
 /**
- * Where the desks keep their browsers' profiles, sign-ins included (`desks/desk-folder.ts`). Those beside the usual base stay
- * when another one is chosen.
+ * Where the desks keep their browsers' profiles, sign-ins included (`desks/desk-folder.ts`). Those beside the usual base and
+ * beside every earlier one stay when another one is chosen.
  */
 export const deskFolders = (config: BaseConfig, db: ScoreDb | undefined): string[] => [
   ...new Set([
     join(workspaceBase(config, db).base, DESKS),
     join(workspaceBase({ mode: config.mode, workspaces: undefined }, undefined).base, DESKS),
+    ...(db ? deskBases(db.sqlite) : []).map((base) => join(base, DESKS)),
   ]),
 ]
 
@@ -44,7 +66,8 @@ async function baseRules(base: string, policy: RootPolicy): Promise<RootPolicy> 
   const kept: string[] = []
   for (const folder of policy.alsoForbidden ?? [])
     if (basename(folder) !== DESKS || (await real(dirname(folder))) !== own) kept.push(folder)
-  return { home: policy.home, forbidden: policy.forbidden, alsoForbidden: kept }
+  const desks = (policy.desks ?? []).filter((folder) => kept.includes(folder))
+  return { home: policy.home, forbidden: policy.forbidden, alsoForbidden: kept, desks }
 }
 
 export async function setWorkspaceBase(
@@ -63,13 +86,8 @@ export async function setWorkspaceBase(
     )
   const checked = await checkRoot(wanted, await baseRules(wanted, policy))
   if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
-  db.tx((sqlite) =>
-    sqlite
-      .prepare(
-        'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      )
-      .run(KEY, checked.real),
-  )
+  noteDeskBase(db, workspaceBase(config, db).base)
+  db.tx((sqlite) => save(sqlite, KEY, checked.real))
   return workspaceBase(config, db)
 }
 

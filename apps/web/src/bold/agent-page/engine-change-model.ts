@@ -64,11 +64,11 @@ export const ACCESS: Readonly<Record<CodingPermission, string>> = {
 export const RESET_TEXT: Readonly<Record<EngineChanged['reset'][number], string>> = {
   network: 'The network is off again.',
   sandbox: 'Its commands run in Docker again.',
-  screen: 'Its screen and browser are off again.',
   grants: 'What you allowed for its jobs will be asked again.',
   mcp_servers: 'No connector is ticked any more.',
   access: 'Its access level is the strictest again.',
 }
+export const SCREEN_OFF_TEXT = 'Its screen and browser are off again.'
 export const FIELD_TEXT: Readonly<Record<EngineChanged['taken'][number]['field'], string>> = {
   name: 'Name',
   role: 'Role',

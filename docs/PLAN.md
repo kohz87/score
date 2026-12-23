@@ -882,7 +882,9 @@ mode and once live, with the Hermes gateway stopped, a job repeats twice in its 
 three tasks is done in order by two agents, one waits for a card, Pause and Resume hold, and a restart in the middle starts nothing
 twice.
 
-**RT.R6 Screens run by Score.**
+**RT.R6 Screens run by Score.** Done when, in fake mode and once live, a Score agent opens a page after a card, reads it, fills a form after
+a second card, the person takes over, signs in and gives back, and from inside the desk nothing on this computer or its network can be
+reached. Fake mode: done with RT.R6-8. Live: `docs/briefs/RT.R6-8-live-checks.md`, still to do.
 
 **RT.M The move from 3.x**, after R6: one rehearsed copy with a way back (design section 11). Not part of any other task.
 

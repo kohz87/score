@@ -7,7 +7,7 @@ import {
   ProviderModelsResponseSchema,
   type CreateModelProviderRequest,
   type ModelProvider,
-  type PersonPriceRequest,
+  type PutPersonPriceRequest,
   type PutModelKeyRequest,
 } from '@score/contract'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -98,12 +98,13 @@ export function usePriceActions() {
 export const personPricesQuery = (id: string) => ({
   queryKey: ['model-providers', id, 'prices'],
   queryFn: async ({ signal }: { signal: AbortSignal }) =>
-    PersonPricesResponseSchema.parse(await apiFetch(`${pathOf(id)}/prices`, { signal })).items,
+    PersonPricesResponseSchema.parse(await apiFetch(`${pathOf(id)}/prices`, { signal })),
 })
 export function useSavePersonPrice(id: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (body: PersonPriceRequest) => apiFetch(`${pathOf(id)}/prices`, send('PUT', body)),
+    mutationFn: (body: PutPersonPriceRequest) =>
+      apiFetch(`${pathOf(id)}/prices`, send('PUT', body)),
     onSuccess: () => client.invalidateQueries({ queryKey: personPricesQuery(id).queryKey }),
   })
 }

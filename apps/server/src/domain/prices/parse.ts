@@ -12,6 +12,8 @@ export interface PriceRow {
   /** Input above this many tokens has another price, which Score doesn't keep: the cost of such a call is unknown. */
   tierAboveTokens: number | null
   contextTokens: number | null
+  /** Whether it takes pictures. Left out: not known, and nobody counts that as a yes. */
+  pictures?: boolean
 }
 export type ParsedPriceList =
   { ok: true; rows: PriceRow[]; skipped: number } | { ok: false; reason: string }
@@ -35,6 +37,7 @@ const CostSchema = z.looseObject({
   tiers: z.array(z.object({ tier: z.object({ size: Tokens }) })).nullish(),
 })
 const LimitSchema = z.object({ limit: z.object({ context: Tokens }) })
+const KindsSchema = z.object({ modalities: z.object({ input: z.array(z.string()) }) })
 const TIER_FIELD = /^context_over_/
 const TIER_NAME = /^context_over_(\d{1,9})(k?)$/
 
@@ -88,6 +91,7 @@ function rowOf(provider: string, model: string, value: unknown, entry: unknown):
     limits.push(limit)
   }
   const window = LimitSchema.safeParse(entry)
+  const kinds = KindsSchema.safeParse(entry)
   return {
     provider,
     model,
@@ -97,6 +101,7 @@ function rowOf(provider: string, model: string, value: unknown, entry: unknown):
     cacheWriteUsd: cost.data.cache_write ?? null,
     tierAboveTokens: limits.length > 0 ? Math.min(...limits) : null,
     contextTokens: window.success ? window.data.limit.context : null,
+    ...(kinds.success ? { pictures: kinds.data.modalities.input.includes('image') } : {}),
   }
 }
 

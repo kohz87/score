@@ -113,7 +113,7 @@ export function returnToHermes(
   const style = readAgentStyle(sqlite, agentId) ?? agent.style ?? defaultAgentStyle(0)
   const back = whatItMeans(sqlite, agentId, { from, move })
   if (isCodingRuntime(from)) saveCodingSide(sqlite, agentId, move.movedAt, now)
-  const reset = dropRights(sqlite, agentId, now)
+  const { reset, ...off } = dropRights(sqlite, agentId, now)
   restProfile(sqlite, agentId, HERMES, now)
   writeAgentStyle(sqlite, agentId, style, now)
 
@@ -122,6 +122,6 @@ export function returnToHermes(
   const drafts = settleChange(sqlite, { agentId, from, to: HERMES }, now)
   return {
     drafts: [...drafts, ...boardChanges(sqlite, hidden, [])],
-    changed: { engine: HERMES, reset, taken: [], back },
+    changed: { engine: HERMES, reset, ...off, taken: [], back },
   }
 }

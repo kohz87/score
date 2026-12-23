@@ -1,0 +1,263 @@
+import { rmSync } from 'node:fs'
+import { hostname } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { isIP } from 'node:net'
+import type { Config } from './config.ts'
+import type { ScoreDb } from './db/index.ts'
+import { createDeskUnits } from './desks/box/desk-units.ts'
+import { DESK_PROGRAMS } from './desks/box/start.ts'
+import { joinDesks, type DeskJoinDeps, type JoinedDesks } from './desks/desk-join.ts'
+import { DESK_UNTESTED, probeDesk, type DeskReady } from './desks/desk-probe.ts'
+import { createDeskStore } from './desks/desk-store.ts'
+import { askToEnd, createDesks, SHARED_OFF, type DeskKeeper } from './desks/desks.ts'
+import { createFakeDesks } from './desks/fake-desks.ts'
+import { createDeskProxy } from './desks/proxy/desk-proxy.ts'
+import { createSeenHosts } from './desks/proxy/seen-hosts.ts'
+import type { DeskScreens } from './desks/screen-port.ts'
+import { DeskError, SHARED_DESK, type DeskId } from './desks/types.ts'
+import { removedAgents, sharedBrowserIsOn } from './domain/shared-browser.ts'
+import { isInstallationId } from './installation-identity.ts'
+import { canonicalHost } from './net/checked-connect.ts'
+import { NODE_DEPS } from './net/pinned-deps.ts'
+import { pdeathsigSupport } from './runtimes/coding/pdeathsig-exec.ts'
+import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
+import { findBwrap } from './runtimes/confine/find-bwrap.ts'
+import { localPrograms } from './runtimes/confine/open-bound.ts'
+import { inTime } from './runtimes/score/sandbox/docker-client.ts'
+import { realProcesses } from './runtimes/score/sandbox/local-ending.ts'
+import { startHeld } from './runtimes/score/sandbox/start-process.ts'
+import type { Clock } from './runtimes/score/types.ts'
+import type { MakeDeskPart } from './start-server-score-tools.ts'
+import { certificateNames } from './tls-names.ts'
+import { deskFolders, noteDeskBase, workspaceBase } from './workspace/base.ts'
+import { forbiddenForms } from './workspace/policy.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
+
+// The only place that makes the screens of Score's own agents: their boxes, the way out of them, Score's lines to their
+// browsers and who drives them (RT.R6-8, invariant R6-8b). Making them starts nothing: a desk starts when its agent, or for
+// the shared browser a person, opens it.
+
+export interface ServerDesks {
+  /** For the tools alone. */
+  make: MakeDeskPart
+  /** For the port alone. */
+  screens: DeskScreens
+  /** The shared browser goes off now. */
+  stopShared(): Promise<void>
+  /** "Forget this browser". False: nobody could see that all of it ended, so nothing was deleted. */
+  forgetShared(): Promise<boolean>
+  /** An agent was removed: its screen goes off, and what its browser kept is deleted. */
+  removed(this: void, agentId: string): void
+  close(): Promise<void>
+}
+
+export interface ServerDeskDeps {
+  config: Config
+  db: ScoreDb
+  /** Null: nobody knows whose desks these would be, so none starts. */
+  installationId: string | null
+  /** Tests: this computer's programs are made up, so no real desk is looked for or started. */
+  madeUp: boolean
+  clock?: Clock | undefined
+  /** Tests: desks of their own under the same rules. */
+  kind?: DeskKind
+  onError(this: void, error: unknown): void
+  /** For the server's log: hosts and Score's own words. */
+  onNote(this: void, text: string): void
+}
+
+/** A probe that said no is asked again when somebody looks, but not more often. */
+const AGAIN_MS = 30_000
+const LOOK_MS = 10_000
+const NOBODYS = 'Score doesn’t know yet which installation this is, so no screen starts.'
+const NOT_HERE = 'Score can’t give its agents a screen with a browser here.'
+const realClock: Clock = {
+  now: Date.now,
+  sleep: (ms, signal) => wait(ms, undefined, { signal }),
+}
+
+export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'viewer'> & {
+  unready(): string | null
+  /** Before the first desk. */
+  begin(cleanUp: () => Promise<void>): Promise<void>
+  look(): Promise<void>
+}
+
+export function buildDesks(deps: ServerDeskDeps): ServerDesks {
+  const { config, db, installationId, onError, clock = realClock } = deps
+  const sharedOn = () => sharedBrowserIsOn(db.sqlite)
+  const kind =
+    deps.kind ??
+    (config.mode === 'fake'
+      ? fakeKind(sharedOn)
+      : deps.madeUp || !isInstallationId(installationId)
+        ? noKind(deps.madeUp ? NOT_HERE : NOBODYS)
+        : liveKind({ ...deps, clock, sharedOn, installationId }))
+  const nameOf = (id: string): string =>
+    String(
+      db.sqlite.prepare('SELECT name FROM agent_profiles WHERE id = ?').get(id)?.['name'] ?? id,
+    )
+  const joined: JoinedDesks = joinDesks({ db, clock, nameOf, onError, ...kind })
+  const { keeper, screens } = joined
+
+  /** Everything a desk ever kept, beside each folder that was ever the base. */
+  const forgetFolders = (id: DeskId): void => {
+    if (config.mode === 'fake') return
+    for (const folder of deskFolders(config, db))
+      rmSync(join(folder, id), { recursive: true, force: true })
+  }
+  const stopped = async (id: DeskId): Promise<boolean> => {
+    if ((await keeper.stop(id)) !== 'gone') return false
+    keeper.tryAgain(id)
+    return keeper.state(id).state !== 'running'
+  }
+
+  return {
+    screens,
+    make: (questions) => {
+      const part = joined.part(
+        questions,
+        (desk) => kind.unready() ?? (desk === 'shared' && !sharedOn() ? SHARED_OFF : null),
+      )
+      return {
+        ...part,
+        look: () => kind.look(),
+        cleanUp: () =>
+          kind.begin(async () => {
+            await keeper.cleanUp()
+            // A removal that a crash cut off, or that couldn't see its desk end.
+            for (const id of removedAgents(db.sqlite)) if (await stopped(id)) forgetFolders(id)
+          }),
+      }
+    },
+    async stopShared() {
+      await stopped(SHARED_DESK)
+    },
+    async forgetShared() {
+      if (!(await stopped(SHARED_DESK))) return false
+      try {
+        await keeper.forget(SHARED_DESK)
+      } catch (error) {
+        if (error instanceof DeskError) return false
+        throw error
+      }
+      forgetFolders(SHARED_DESK)
+      return true
+    },
+    removed(agentId) {
+      joined.agentGone(agentId)
+      if (agentId === SHARED_DESK) return
+      stopped(agentId)
+        .then((gone) => gone && forgetFolders(agentId))
+        .catch(onError)
+    },
+    close: () => joined.close(),
+  }
+}
+
+const NO_PROXY = { listen: () => Promise.resolve(), close: () => Promise.resolve() }
+const nothing = () => Promise.resolve()
+
+/** Fake mode: no process, no connection and no lookup. */
+function fakeKind(sharedOn: () => boolean): DeskKind {
+  const { keeper, connect, screen } = createFakeDesks({ sharedOn })
+  return {
+    ...{ keeper, connect, proxy: () => NO_PROXY, viewer: { connect: screen } },
+    ...{ unready: () => null, begin: (cleanUp) => cleanUp(), look: nothing },
+  }
+}
+
+function noKind(reason: string): DeskKind {
+  const keeper = (): DeskKeeper => ({
+    state: () => ({ state: 'unavailable', reason }),
+    open: () => Promise.reject(new DeskError(reason)),
+    ...{ pathsOf: () => null, used: () => undefined, tryAgain: () => undefined },
+    // Nothing is known of what an earlier start left, so nothing may be deleted.
+    stop: () => Promise.resolve('unconfirmed'),
+    ...{ close: nothing, cleanUp: nothing, forget: nothing },
+  })
+  return { keeper, proxy: () => NO_PROXY, unready: () => reason, begin: nothing, look: nothing }
+}
+
+/** Names and addresses under which a person reaches this Score. */
+function ownHostsOf({ remote, host }: Config): string[] {
+  const named = [
+    ...(remote?.origins ?? []).map((origin) => new URL(origin).hostname),
+    ...(remote?.tlsNamesDir ? certificateNames(remote.tlsNamesDir) : []),
+    ...(isIP(host) > 0 && !/^(0\.0\.0\.0|::(ffff:0:0)?)$/.test(host) ? [host] : []),
+    hostname(),
+  ]
+  return [...new Set(named.filter((name) => canonicalHost(name) !== null))]
+}
+
+function liveKind(
+  deps: ServerDeskDeps & { clock: Clock; installationId: string; sharedOn: () => boolean },
+): DeskKind {
+  const { config, db, clock, onError, onNote } = deps
+  const runtimeDir = process.env.XDG_RUNTIME_DIR
+  const units = createDeskUnits(realRunTool, deps.installationId, runtimeDir)
+  const programs = { node: localPrograms().node, ...DESK_PROGRAMS }
+  const bwrap = () => findBwrap()
+  const python = () => pdeathsigSupport().python
+  /** Filled before the first desk; until then `probed` says no. */
+  const forbidden: string[] = []
+  let probed: DeskReady = DESK_UNTESTED
+  let probedAt = -Infinity
+  let probing: Promise<void> | null = null
+
+  const probe = (): Promise<void> => {
+    probing ??= units
+      .test()
+      .then(() =>
+        probeDesk({
+          ...{ home: config.home, runtimeDir, forbidden, programs, bwrap, python },
+          limited: units.ready,
+        }),
+      )
+      .then((result) => void (probed = result), onError)
+      .finally(() => {
+        probedAt = clock.now()
+        probing = null
+      })
+    return probing
+  }
+  const seenHosts = createSeenHosts({ now: clock.now, log: onNote })
+
+  return {
+    keeper: (parts) =>
+      createDesks({
+        ...{ ...parts, units, programs, bwrap, python, forbidden, clock, askToEnd },
+        ...{ start: startHeld, processes: realProcesses, log: onNote },
+        store: createDeskStore(db, clock.now, realProcesses.bootId),
+        base() {
+          const { base } = workspaceBase(config, db)
+          noteDeskBase(db, base)
+          return base
+        },
+        probed: () => probed,
+        // The owner's word of 2026-12-23: also without Chrome's own sandbox. The person still turns it on.
+        ...{ sharedAllowed: () => true, sharedOn: deps.sharedOn },
+      }),
+    proxy(parts) {
+      const proxy = createDeskProxy({ ...parts, net: NODE_DEPS, ownHosts: ownHostsOf(config) })
+      proxy.onHost((event) => seenHosts.note(event))
+      return proxy
+    },
+    unready: () => (probed.ready ? null : probed.reason),
+    async begin(cleanUp) {
+      forbidden.push(...(await forbiddenForms(rootPolicyFor(config))))
+      const waits =
+        db.sqlite.prepare('SELECT 1 FROM score_desks WHERE gone_at IS NULL LIMIT 1').get() !==
+        undefined
+      // Without a row nothing of an earlier server runs on, so the start waits for nothing.
+      const cleaned = cleanUp()
+      void cleaned.then(probe).catch(onError)
+      if (waits) await cleaned
+    },
+    async look() {
+      if (probed.ready || forbidden.length === 0) return
+      if (probing || clock.now() - probedAt > AGAIN_MS) await inTime(clock, probe(), LOOK_MS)
+    },
+  }
+}

@@ -27,6 +27,15 @@ export const PersonPriceRequestSchema = z.strictObject({
   cacheWriteUsd: Usd.nullable(),
 })
 export type PersonPriceRequest = z.infer<typeof PersonPriceRequestSchema>
+/** `pictures`: whether the model takes them, in the person's word. Left out: what they said before stays. */
+export const PutPersonPriceRequestSchema = PersonPriceRequestSchema.extend({
+  pictures: z.boolean().optional(),
+})
+export type PutPersonPriceRequest = z.infer<typeof PutPersonPriceRequestSchema>
 /** The prices in use that a person entered for one provider: the newest of each model, as it was sent. */
-export const PersonPricesResponseSchema = z.object({ items: z.array(PersonPriceRequestSchema) })
+export const PersonPricesResponseSchema = z.object({
+  items: z.array(PersonPriceRequestSchema),
+  /** The models of `items` that take pictures, by the person's word. */
+  pictures: z.array(ModelNameSchema).optional(),
+})
 export type PersonPricesResponse = z.infer<typeof PersonPricesResponseSchema>

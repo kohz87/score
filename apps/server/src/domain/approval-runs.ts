@@ -91,12 +91,18 @@ export function respondRunApproval(
 /** Where the agent works was changed: what waits was asked for the old place. Told apart from the person's "no". */
 export const SETTINGS_CHANGED = 'settings_changed'
 const OF_SCORE_AGENT = "profile = ? AND origin = 'score-agent'"
+const OF_SHARED_BROWSER = "origin = 'score-agent' AND json_extract(place, '$.kind') = ?"
 const OF_ITS_BROWSER = `${OF_SCORE_AGENT} AND json_extract(place, '$.kind') IN ('desk', 'shared-desk')`
 /** Ends the approvals that still wait and fit `which`, a condition with one value. One that was answered stays as it is. */
 function closeWaiting(
   sqlite: DatabaseSync,
   which:
-    'id = ?' | 'run_id = ?' | 'expires_at <= ?' | typeof OF_SCORE_AGENT | typeof OF_ITS_BROWSER,
+    | 'id = ?'
+    | 'run_id = ?'
+    | 'expires_at <= ?'
+    | typeof OF_SCORE_AGENT
+    | typeof OF_ITS_BROWSER
+    | typeof OF_SHARED_BROWSER,
   value: string,
   reason: 'run_ended' | 'expired' | 'cancelled' | typeof SETTINGS_CHANGED,
   at: string,
@@ -120,6 +126,9 @@ export const closeAgentApprovals = (sqlite: DatabaseSync, agentId: string, at: s
 /** Its screen was turned off: only the cards of a browser, its own or the shared one. */
 export const closeBrowserApprovals = (sqlite: DatabaseSync, agentId: string, at: string) =>
   closeWaiting(sqlite, OF_ITS_BROWSER, agentId, SETTINGS_CHANGED, at)
+/** The shared browser was turned off: every agent's cards for it. */
+export const closeSharedBrowserApprovals = (sqlite: DatabaseSync, at: string) =>
+  closeWaiting(sqlite, OF_SHARED_BROWSER, 'shared-desk', SETTINGS_CHANGED, at)
 /** Only this one: its time is over, or nobody waits for its answer any more. */
 export const closeApproval = (
   sqlite: DatabaseSync,

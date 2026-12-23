@@ -36,6 +36,9 @@ const CLOSED = 'Score is closing.'
 const SHARED_WAITS =
   'The shared browser is off until you have agreed that Chrome runs there without its own sandbox.'
 
+/** Why the shared browser is off when the person hasn't turned it on. */
+export const SHARED_OFF = 'The shared browser is off. A person has to turn it on in Score first.'
+
 export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
   store: DeskStore
   units: Omit<DeskUnits, 'test'>
@@ -45,6 +48,8 @@ export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
   probed(): DeskReady
   /** Question 5 of RT.R6-0: Chrome beside the person's sign-ins, without its own sandbox. */
   sharedAllowed(): boolean
+  /** The person has turned it on, with the password. Left out: yes. */
+  sharedOn?(): boolean
   /** A person has control, or a tool call runs. */
   inUse(id: DeskId): boolean
   /** Score's web proxy: it listens before the browser is there, and ends after it. */
@@ -59,7 +64,7 @@ export interface DeskKeeper extends Desks {
   cleanUp(): Promise<void>
   /** Where the sockets of a running one are; null for any other. It starts nothing, and isn't a use. */
   pathsOf(id: DeskId): DeskPaths | null
-  /** The person pressed "Try again" after three crashes. */
+  /** The person wants it once more, after three crashes. */
   tryAgain(id: DeskId): void
   /** "Forget this browser". Throws `DeskError` while it isn't off. */
   forget(id: DeskId): Promise<void>
@@ -139,6 +144,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     const { ready, reason } = deps.probed()
     if (!ready) return reason
     if (id === SHARED_DESK && !deps.sharedAllowed()) return SHARED_WAITS
+    if (id === SHARED_DESK && deps.sharedOn?.() === false) return SHARED_OFF
     if (!listed) return LOOKING
     return rowsOf(id).length > 0 ? LEFT : null
   }

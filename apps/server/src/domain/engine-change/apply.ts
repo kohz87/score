@@ -103,7 +103,7 @@ export function changeEngine(
 
   const style =
     readAgentStyle(sqlite, agentId) ?? readAgent(sqlite, agentId)?.style ?? defaultAgentStyle(0)
-  const reset = dropRights(sqlite, agentId, now)
+  const { reset, ...off } = dropRights(sqlite, agentId, now)
   if (isCodingRuntime(to)) {
     const bytes = Buffer.byteLength(next.text)
     if (bytes > CODING_INSTRUCTIONS_MAX)
@@ -132,5 +132,5 @@ export function changeEngine(
   writeAgentStyle(sqlite, agentId, style, now)
 
   const drafts = settleChange(sqlite, { agentId, from, to }, now)
-  return { drafts, changed: { engine: to, reset, taken } }
+  return { drafts, changed: { engine: to, reset, ...off, taken } }
 }

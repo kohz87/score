@@ -8,6 +8,7 @@ import {
   comesAlong,
   picksModel,
   RESET_WORDS,
+  SCREEN_OFF_WORDS,
   STRICT_START,
   TARGET_NAME,
   type Choices,
@@ -68,11 +69,12 @@ export function MoveDone({ name, moved }: { name: string; moved: Moved }) {
     <>
       <div className="bold-move-reset" data-protected="block">
         <h4>It starts strict</h4>
-        {changed.reset.length === 0 && <p>Nothing had to be turned off.</p>}
+        {changed.reset.length === 0 && !changed.screenOff && <p>Nothing had to be turned off.</p>}
         <ul>
           {changed.reset.map((what) => (
             <li key={what}>{RESET_WORDS[what]}</li>
           ))}
+          {changed.screenOff && <li>{SCREEN_OFF_WORDS}</li>}
         </ul>
       </div>
       {changed.newFolder && (

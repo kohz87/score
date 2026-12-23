@@ -39,6 +39,7 @@ import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/uni
 import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
 import { enginePort } from './engines/registry.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
+import { buildDesks } from './start-server-desks.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { buildScoreParts } from './start-server-score.ts'
@@ -234,15 +235,17 @@ export async function startServer(
     // A CLI child dies with Score: turns still marked running are interrupted before anything else runs.
     await coding.recover()
     // Score's own runtime. Its open turns end here too, so nothing is admitted before every recovery is done (R2-12a).
-    const score = buildScoreParts({
-      ...{ config, media },
-      db: database,
-      ingest,
-      environment,
-      frozen: () => fenceStore.frozenNotice(),
-      onError: (error) => app?.log.error({ err: error }, 'Score agent run failed'),
-      onNote: (text) => app?.log.warn(text),
+    const common = {
+      ...{ config, db: database, clock: madeUp?.clock },
+      onError: (error: unknown) => app?.log.error({ err: error }, 'Score agent run failed'),
+      onNote: (text: string) => app?.log.warn(text),
       installationId: installationBlock === null ? (resolved?.id ?? null) : null,
+    }
+    const desks = buildDesks({ ...common, madeUp: madeUp?.programs !== undefined })
+    lifecycle.desks = desks
+    const score = buildScoreParts({
+      ...{ ...common, media, ingest, environment, desks: desks.make },
+      frozen: () => fenceStore.frozenNotice(),
       ...madeUp,
     })
     lifecycle.score = score.engine
@@ -250,7 +253,8 @@ export async function startServer(
     await score.engine.recover()
     // The guarded port and the engine registry (RT.R1b) are built once: from here on only they hold the raw port, and every
     // consumer below gets `composite`. A step for a coding agent must reach the coding runtime, never Hermes.
-    const guarded = enginePort({ port, db: database, coding, score: score.engine })
+    const engines = { db: database, coding, score: score.engine, desks: desks.screens }
+    const guarded = enginePort({ port, ...engines })
     // Score's own tasks and repeating jobs (RT.R5-7). What a restart cut off ends here; they start as the last step below.
     const copySource =
       (config.mode === 'fake' ? hermesCopy : undefined) ?? createHermesCopySource(config, port)
@@ -335,8 +339,7 @@ export async function startServer(
       config,
       port: composite,
       coding,
-      score,
-      work,
+      ...{ score, desks, work },
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),
       outbox,

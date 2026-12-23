@@ -154,12 +154,15 @@ test('what let it do more goes back to its strict start, and does not come back'
   await made('writer')
   const wide = { sandbox: 'local', network: true, screen: true, password: PASSWORD }
   expect((await world.request('PATCH', '/api/agents/writer/profile', wide)).statusCode).toBe(200)
-  expect(changed(await toCodex('writer')).reset).toEqual([
-    ...['network', 'sandbox', 'screen', 'access'],
-  ])
+  const strict = changed(await toCodex('writer'))
+  expect(strict.reset).toEqual(['network', 'sandbox', 'access'])
+  // In a field of its own: a page from before the screens reads `reset` word by word (R6-8).
+  expect(strict.screenOff).toBe(true)
   // Its desk was stopped with it (RT.R6-6).
   expect(world.ended).toEqual(['writer'])
-  expect(changed(await toScore('writer')).reset).toEqual([])
+  const again = changed(await toScore('writer'))
+  expect(again.reset).toEqual([])
+  expect(again).not.toHaveProperty('screenOff')
   expect(await profile()).toMatchObject({ sandbox: 'docker', network: false, screen: false })
 })
 

@@ -218,11 +218,11 @@ export const STRICT_START: Readonly<Record<HermesCopyTarget, readonly string[]>>
 export const RESET_WORDS: Readonly<Record<EngineChanged['reset'][number], string>> = {
   network: 'The network is off.',
   sandbox: 'Its commands run in Docker.',
-  screen: 'Its screen and browser are off.',
   grants: 'It asks again, also for what you allowed.',
   mcp_servers: 'No connector is ticked.',
   access: 'It may only read, until you change that on its page.',
 }
+export const SCREEN_OFF_WORDS = 'Its screen and browser are off.'
 
 export const sizeOf = (bytes: number): string =>
   bytes < 1024 ? `${bytes} bytes` : `${Math.ceil(bytes / 1024)} KB`

@@ -66,7 +66,8 @@ test('a command runs, a dangerous one waits for the person and runs once, and no
   expect(await joined.api('GET', '/api/settings/sandbox')).toEqual({
     docker: { ready: true, reason: null },
     local: { ready: true, reason: null, note: null },
-    desk: { ready: false, reason: expect.stringContaining('screen with a browser') },
+    // With the made-up desks of RT.R6-8.
+    desk: { ready: true, reason: null },
   })
   await stop(joined)
   expect(started.list.filter((name) => /docker|bwrap|systemd|prlimit/.test(name))).toEqual([])

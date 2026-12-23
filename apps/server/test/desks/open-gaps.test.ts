@@ -8,6 +8,7 @@ import { assertMovable } from '../../src/domain/hermes-copy/blockers.ts'
 import { insertScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { isIdTaken, isReservedId } from '../../src/engines/engine-of.ts'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
+import { deskFolders, noteDeskBase, setWorkspaceBase } from '../../src/workspace/base.ts'
 import { checkRoot } from '../../src/workspace/policy.ts'
 import { rootPolicyFor } from '../../src/workspace/root-policy.ts'
 import { AT, copyOf, engineSuite } from '../score/engine-helpers.ts'
@@ -61,4 +62,35 @@ test('R6-3g: the folder of a desk, sign-ins included, is no agent’s workspace,
     ok: true,
   })
   expect(await checkRoot(place.profile, rootPolicyFor(config))).toMatchObject({ ok: true })
+  // It says what to do.
+  expect(await checkRoot(base, rootPolicyFor(config, db))).toMatchObject({
+    reason: expect.stringContaining('Choose or make a folder inside it.') as string,
+  })
+  expect(await checkRoot(place.profile, rootPolicyFor(config, db))).toMatchObject({
+    reason: expect.stringContaining('belongs to the agents’ screens') as string,
+  })
+})
+
+test('R6-8d: the desks beside a base that was replaced stay forbidden, however often it is replaced', async () => {
+  const { db } = copyOf()
+  const bases = [shortFolder(), shortFolder(), shortFolder()]
+  const config = { mode: 'live' as const, home: '/made/up', hermesHome: '/made/hermes' }
+  const policy = rootPolicyFor(config, db)
+  for (const base of bases) await setWorkspaceBase({ mode: 'live', workspaces: undefined }, db, policy, base) // prettier-ignore
+  // One that came from the environment, where a desk was started.
+  const fromEnvironment = shortFolder()
+  noteDeskBase(db, fromEnvironment)
+  for (const base of [...bases, fromEnvironment]) {
+    const place = deskPlace(base, 'builder', [])
+    prepareDesk(base, place)
+    mkdirSync(join(base, 'writer'))
+    for (const folder of [base, join(base, 'desks'), place.profile])
+      expect(await checkRoot(folder, policy), folder).toMatchObject({ ok: false })
+    expect(await checkRoot(join(base, 'writer'), policy)).toMatchObject({ ok: true })
+  }
+  // An earlier base can be chosen again, and named once.
+  const again = await setWorkspaceBase({ mode: 'live', workspaces: undefined }, db, policy, bases[0]!) // prettier-ignore
+  expect(again.base).toBe(bases[0])
+  const folders = deskFolders({ mode: 'live', workspaces: undefined }, db)
+  expect(new Set(folders).size).toBe(folders.length)
 })

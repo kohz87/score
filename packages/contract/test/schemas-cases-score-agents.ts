@@ -93,5 +93,10 @@ export const scoreAgentCases = [
   ],
   ['PutPriceSettingsSchema', { updateDaily: false }, { updateDaily: false, source: 'person' }],
   ['PersonPriceRequestSchema', price, { ...price, outputUsd: 100_001 }],
-  ['PersonPricesResponseSchema', { items: [price] }, { items: [{ ...price, model: undefined }] }],
+  ['PutPersonPriceRequestSchema', { ...price, pictures: true }, { ...price, pictures: 'yes' }],
+  [
+    'PersonPricesResponseSchema',
+    { items: [price], pictures: [price.model] },
+    { items: [{ ...price, model: undefined }] },
+  ],
 ] as const

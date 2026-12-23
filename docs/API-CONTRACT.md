@@ -3346,8 +3346,8 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 | `PUT /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` `{ key, password, acceptReaders }` | `ModelProvider` |
 | `DELETE /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `{ password }` | `ModelProvider` |
 | `GET /api/model-providers/:id/models` | | | `{ items: ProviderModel[] }` (at most 2000), asked of the provider; `502 provider_error` with a sentence |
-| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[] }`; `404` for no such provider |
-| `PUT /api/model-providers/:id/prices` | paired browser, Idempotency-Key | `PersonPriceRequest` | `204`; `404` for no such provider |
+| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[], pictures? }`; `404` for no such provider |
+| `PUT /api/model-providers/:id/prices` | paired browser, Idempotency-Key | `PutPersonPriceRequest` | `204`; `404` for no such provider |
 
 - `ModelProvider` `{ id, kind, label, baseUrl, local, pricing, key, keyProblem, inUseBy }`. `id`: lower-case words joined by `-`, at
   most 32 characters, never ending in `-origin`. `kind`: `openai-compatible`, `anthropic`, `openai` or `google`. `pricing`: `list`
@@ -3397,6 +3397,9 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 - `PersonPriceRequest` `{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }`, each 0 to 100,000. A cache price may be null:
   not known, so a call that uses it has no known cost. The `GET` gives the newest price a person entered for each model, by model
   name, also while the provider's `pricing` isn't `person`; empty when there is none.
+- `PutPersonPriceRequest` is the same with `pictures?`: whether the model takes pictures, in the person's word. Left out, what they said
+  before stays. `PersonPricesResponse.pictures` names the models of `items` that take them; left out when none does. Without the person's
+  word the price list's counts, and what isn't known counts as no (§27, `browser_look`).
 - Unknown cost is never a number: a run's `costUsd` is null with `costKind: 'unknown'`, and Reports counts it in
   `spendUnknownRuns`. A cost source may be `score` wherever unknown cost is accepted (§14, §15).
 - `ENGINE_CAPABILITIES[engine].ownProviders` is true for `score` only: its models are listed here, not by `/api/models`.
@@ -3445,9 +3448,10 @@ absent while the approval waits, once it was answered, and for every other origi
   `digest` back: when the text is another one by then, nothing changes (`409 instructions_changed`).
 - `access`: the access level the agent will have on Codex, which is the one it had there before or `read-only`; null when the change
   isn't to Codex.
-- `EngineChanged` `{ engine, reset, taken, newFolder?, back? }`. `reset` lists what went back to its strict start: `network`, `sandbox`, `screen`,
+- `EngineChanged` `{ engine, reset, taken, newFolder?, back? }`. `reset` lists what went back to its strict start: `network`, `sandbox`,
   `grants`, `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
   `role`, `workspace` and `instructions` that the two sides had differently. The value that lost isn't kept. The last two are of §26.
+  `screenOff: true`: its screen was on and is off now (§27); a field of its own, because an older tab can't read a new word in `reset`.
 
 **Outside MCP servers** (over http only; Hermes' own are at `/api/tool-servers`)
 
@@ -3553,9 +3557,17 @@ Score, which asks the same questions as `web_fetch` (section 24).
   it opens nothing without a card.
 - The six `bot-screen` routes (section 4) serve a Score agent's desk as they serve a Hermes desktop, with the same paths,
   answers and rules; the lease is Score's own. `sandboxed` isn't used for a desk. An agent without `screen` answers `200`
-  `unavailable` with a `reason`.
+  `unavailable` with a `reason`. All six need a paired browser for a Score agent, the two that read as well: `401` without one.
+- Turning `screen` off, a change of engine and the removal end the agent's browser grants, its waiting browser cards and its desk; the
+  removal also deletes what the browser kept.
 - The **shared browser**, with the person's own sign-ins, has the same six under `/api/shared-browser` instead of
-  `/api/agents/:agentId/bot-screen`. One agent at a time uses it.
+  `/api/agents/:agentId/bot-screen`. One agent at a time uses it. It is off until the person turns it on; taking it over starts it.
+- **H** `GET /api/settings/shared-browser` → `SharedBrowserSettings` `{ on, note, readers }`: `note` says what is weaker about it and what to do,
+  `readers` are the agents whose programs could read what it keeps (`KeyReader[]`, section 23).
+- **H** `PUT /api/settings/shared-browser` `{ on, password? }` → `SharedBrowserSettings`: `on: true` needs the security password each time. Off ends
+  its grants and waiting cards and stops it; its sign-ins stay.
+- **H** `POST /api/shared-browser/forget` `{ password }` → `204`: it goes off and everything it kept is deleted. `409 conflict` when Score couldn't see
+  that it ended; then nothing was deleted.
 - **Approvals:** `sandbox.kind` of a `score-agent` approval may be `desk` (the browser on the agent's own screen) or
   `shared-desk` ("in the shared browser, with your sign-ins"). No agent's own `sandbox` setting can be either. An allowed
   `web_fetch` or approvals set to `off` never open the shared browser.
