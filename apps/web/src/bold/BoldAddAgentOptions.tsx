@@ -2,6 +2,7 @@ import type { AgentSummary, CodingPermission } from '@score/contract'
 import { useId, useState } from 'react'
 import {
   fullTurnsOff,
+  levelLimit,
   permissionMeaning,
   permissionNames,
 } from '../routes/team/coding-agent-permissions.ts'
@@ -92,7 +93,9 @@ function ProgramOptions({ draft }: { draft: ProgramDraft }) {
             runs as your user.
           </p>
         ) : (
-          <p className="small muted">{permissionMeaning[permission]}</p>
+          <p className="small muted">
+            {levelLimit(runtime, permission) ?? permissionMeaning[permission]}
+          </p>
         )}
         {draft.full && (
           <div className="security-password" data-protected="any">

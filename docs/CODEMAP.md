@@ -494,6 +494,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/engine-change-queries.ts` — preview and change of an engine.
 - `apps/web/src/bold/agent-page/engine-change.css` — that dialog.
 - `apps/web/src/bold/agent-page/engine-change.test.tsx` — blockers, both directions, a blocker that appears meanwhile.
+- `apps/web/src/bold/agent-page/engine-stays.test.tsx` — the sentence where an engine is chosen: none is changed to or from Claude Code or Antigravity.
 - `apps/web/src/bold/direct/Welcome.tsx` — the one-to-one welcome with privacy note and starter questions.
 - `apps/web/src/bold/direct/RemovedDirect.tsx` — the one-to-one of an agent that left the team, to read only; `RemovedDirect.test.tsx` opens it by link and from Search.
 - `apps/web/src/bold/direct/NoRoomYet.tsx` — first-chat creation for an agent with no direct room yet.
@@ -661,7 +662,7 @@ likely to be the entry point for a change.
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
   - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
-  - `CodingSwitchPanel.tsx`, `switch-model.ts`, `coding-switch.css` — the switch of a program that uses the person's own plan (Claude Code; protected), its words and look (RT.CC-1).
+  - `CodingSwitchPanel.tsx`, `switch-model.ts`, `coding-switch.css` — the switch of a program that uses the person's own plan (Claude Code, Antigravity; protected), its words and look (RT.CC-1, RT.CC-2).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
@@ -1345,6 +1346,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0135_code.sql` — Code: asks, commands, addresses, comments and reviews; `score_sandboxes` rebuilt so that a box can be a person's command's (RT.U4-1).
 - `apps/server/migrations/0134_apps.sql` — apps, their versions and their questions to a model (RT.U3-2).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
+- `apps/server/migrations/0138_pressed_runs.sql` — which runs of repeating jobs a person pressed (RT.CC-2).
 - `apps/server/migrations/0136_board_images.sql` — images on boards: the items’ table built anew, with the file each image names (RT.U2-8).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
 - `apps/server/scripts/` — server maintenance scripts.
@@ -1419,7 +1421,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
-- `apps/server/test/runtimes/coding-switch*.test.ts`, `coding-places.property.test.ts`, `coding-switch-helpers.ts` — Claude Code's switch: turns, places, random orders of switching, restarts and starts.
+- `apps/server/test/runtimes/coding-switch*.test.ts`, `coding-places.property.test.ts`, `coding-switch-helpers.ts` — the switches of Claude Code and Antigravity: turns, places, random orders of switching, restarts and starts.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
@@ -2082,6 +2084,7 @@ likely to be the entry point for a change.
 
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
+- `apps/server/test/runtimes/coding-antigravity-strict.property.test.ts` — a turn of Antigravity with any record Score doesn’t know is never a success (RT.CC-2).
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, split by agent-tabs, Kanban projection and profile-management features.
 - `apps/server/test/hermes/live/sqlite-helpers.ts` — shared fixture lifecycle, reader tracking and source setup for the SQLite suites.
 - `apps/server/test/hermes/live/sse-client-helpers.ts` — shared SSE frames, fake response/connection factories and timer cleanup.
@@ -2278,7 +2281,7 @@ likely to be the entry point for a change.
 - `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and only to call it; every tool runner calls `take` before anything else.
 - `scripts/tool-makers-static.test.mjs` — who may make a sandbox, a runner or an MCP client, and who under `runtimes/score/` may start a process or open a connection.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
-- `e2e/score-claude-code.spec.ts` — Claude Code's switch, the form, a turn that waits and turning it off, on the server of Score's own agents (RT.CC-1).
+- `e2e/score-claude-code.spec.ts` — the switches of Claude Code and Antigravity, the form, a turn that waits and turning it off, on the server of Score's own agents (RT.CC-1).
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.

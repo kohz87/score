@@ -423,17 +423,28 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
   a worker in jobs, but it can't lead a team.
 - *Careful with your plan:* one turn runs at a time for all Claude Code agents together (you can choose up to 3 under the
   switch); the others say that they wait for their turn. A new agent stops taking steps of runs when less than 20 percent of a limit is left.
-- *Schedules:* a repeating job starts it only when you tick **May work on schedules** on the agent's page, under **Access**. Triggers and apps
-  never start it.
+- *Schedules:* a repeating job starts it at its time only when you tick **May work on schedules** on the agent's page, under **Access**.
+  **Run now** is you asking, so it needs no tick. Triggers and apps never start it.
+- *Another engine:* an agent can't be changed to or from Claude Code or Antigravity. Add a new agent for that.
 - *Turning it off* counts at once: nothing new starts, and a turn that runs may end or be stopped. Its agents say **Turned off** until
   you turn it on again.
 
-Antigravity is turned off in this version. An agent you already made with it, or with Claude Code while that is off, keeps its
+**Using Antigravity.** The same, with a switch of its own: **Use Antigravity on this computer**. It uses your own Google sign-in and plan.
+
+- *Privacy:* on a personal account Google may use what you send, and people may read it. Turn that off in Antigravity's own settings,
+  and keep client data out.
+- *Signing in:* run `agy` in a terminal on the computer Score runs on. Score can't see whether you are signed in, so it says
+  **Couldn't check**; a turn says so when you aren't.
+- *What it may change:* only Antigravity's own sandbox keeps it in its folder, and what you allowed in Antigravity before stays
+  allowed. With **Workspace write** it can't run commands (no tests or builds); that needs **Full access**.
+- It works in chats and rooms, not as a step of a job or a workflow.
+
+An agent of a program that is turned off keeps its
 page, its history and its spend, says **Turned off**, takes no new work, and can be removed.
 
 **What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
 your user can, including secrets outside its workspace; Score can't block that. Claude Code can read outside its workspace too, only
-not your Hermes, Score and SSH folders and `.env` files. You tick an acknowledgement before the
+not your Hermes, Score and SSH folders and `.env` files. Antigravity's sandbox is meant to keep it in its folder; Score can't check that. You tick an acknowledgement before the
 agent is created. Start a job asks you to accept what the coding agents in it can read.
 
 **Sessions per job.** A coding agent keeps one session for each job and agent, resumed on every turn, so it
@@ -442,6 +453,6 @@ minutes, and **Stop** works as for other agents.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:
-**Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code, 0 turns it off). Runs
+**Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code and Antigravity, 0 turns it off). Runs
 don't hand it new steps below the floor, and steps already running are never interrupted. A card then asks you to **Use it
 anyway**, **Wait until it resets** or **Stop the run**.

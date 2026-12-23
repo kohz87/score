@@ -20,6 +20,8 @@ const CAN_READ: Record<Engine, (facts: KeyReaderFacts) => boolean> = {
   codex: (facts) => !facts.codexConfined,
   // Its own rules keep it from some folders; no wall does.
   'claude-code': () => true,
+  // Its own sandbox does, which Score can't check.
+  antigravity: () => true,
   score: () => false,
 }
 

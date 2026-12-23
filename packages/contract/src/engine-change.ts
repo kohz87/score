@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CodingPermissionSchema } from './coding.ts'
+import { CodingPermissionSchema, SwitchedCodingRuntimeSchema } from './coding.ts'
 import { ModelChoiceSchema } from './model-providers.ts'
 import { EngineSchema } from './run-kinds.ts'
 import { AgentIdSchema } from './types.ts'
@@ -8,7 +8,7 @@ import { AgentIdSchema } from './types.ts'
 // to `hermes` only for an agent that was moved from there and can still go back.
 
 /** The engines an agent can change between. An agent of a switched coding program (RT.CC-1) keeps its own. */
-export const ChangeableEngineSchema = EngineSchema.exclude(['claude-code'])
+export const ChangeableEngineSchema = EngineSchema.exclude(SwitchedCodingRuntimeSchema.options)
 
 const DigestSchema = z.string().regex(/^[0-9a-f]{64}$/)
 

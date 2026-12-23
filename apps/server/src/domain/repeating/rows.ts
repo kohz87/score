@@ -89,13 +89,14 @@ export function claimFire(
   dueAt: string,
   byHand: boolean,
   now: string,
+  pressed = false,
 ): boolean {
   const { changes } = sqlite
     .prepare(
-      `INSERT INTO score_fires (repeating_id, due_at, outcome, by_hand, noted_at) VALUES (?, ?, 'waiting', ?, ?)
+      `INSERT INTO score_fires (repeating_id, due_at, outcome, by_hand, noted_at, pressed) VALUES (?, ?, 'waiting', ?, ?, ?)
        ON CONFLICT DO NOTHING`,
     )
-    .run(id, dueAt, Number(byHand), now)
+    .run(id, dueAt, Number(byHand), now, Number(pressed))
   return changes === 1
 }
 

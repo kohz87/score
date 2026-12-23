@@ -138,7 +138,7 @@ test('the live session asks the locator whether the engine is offered before it 
   expect(views.match(/driver\.executable/g)).toHaveLength(1)
 })
 
-// RT.CC-1: what could start Claude Code besides the person's switch.
+// RT.CC-1, RT.CC-2: what could start Claude Code or Antigravity besides the person's switch.
 const mentions = (pattern) => sources.filter((file) => pattern.test(file.text)).map((f) => f.rel)
 
 test('one switch decides about a switched program, written by one route and read where the real locator is made', () => {
@@ -167,4 +167,52 @@ test('Score has no words that sign a person in to Claude Code, or that hold its 
   const words = /['"`]setup-token['"`]|['"`]auth['"`],\s*['"`]log(?:in|out)['"`]/
   expect(mentions(words).filter((file) => !file.startsWith('hermes/'))).toEqual([])
   expect(mentions(/CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_AUTH_TOKEN/)).toEqual([])
+})
+
+// RT.CC-2: a coding program is a worker with its own tools, never the model behind something of Score's.
+test('a turn of a coding program is started for a chat or a job’s step, and by nothing else', () => {
+  expect(
+    mentions(/engineFor\(|\.startRun\(/).filter((file) => !file.startsWith('hermes/')),
+  ).toEqual(
+    [
+      'domain/orchestration/executor-dispatch.ts', // a step of a job
+      'domain/orchestration/executor-preflight.ts', // asks whether the lead can lead; starts nothing
+      'domain/routing-dispatch.ts', // a turn in a chat
+      'engines/coding-engine.ts', // hands it to the coding runtime
+      'engines/hermes-engine.ts', // hands it to Hermes
+      'engines/registry.ts', // looks up the engine of an agent
+    ].sort(),
+  )
+})
+
+test('Score’s own runtime, its model providers, checks and knowledge know nothing of the coding programs', () => {
+  const own =
+    /^(?:runtimes\/(?:score|check|confine)|model-providers|knowledge|memory|apps|mcp|code|boards)\//
+  const reach =
+    /from ['"][^'"]*runtimes\/coding\/(?!store\.ts)|['"`](?:claude-code|antigravity)['"`]/
+  expect(mentions(reach).filter((file) => own.test(file))).toEqual([])
+  // The pattern sees what it is for.
+  expect(mentions(reach)).toContain('engines/coding-engine.ts')
+  for (const folder of [
+    'runtimes/score/',
+    'runtimes/check/',
+    'knowledge/',
+    'apps/',
+    'mcp/',
+    'code/',
+  ])
+    expect(
+      sources.some(({ rel }) => rel.startsWith(folder)),
+      folder,
+    ).toBe(true)
+})
+
+test('Antigravity’s own folder is named only as one that agents may not read, and its keys nowhere', () => {
+  expect(mentions(/\.gemini\b/)).toEqual([
+    'runtimes/coding/service-cli.ts', // in `denyFiles`
+    'workspace/policy.ts', // no workspace may be there
+  ])
+  expect(
+    mentions(/GOOGLE_APPLICATION_CREDENTIALS|oauth_creds|ANTIGRAVITY_(?:TOKEN|API_KEY)/),
+  ).toEqual([])
 })

@@ -5,7 +5,7 @@ const RUN_ID = '3f0c1f4e-7a55-4c0b-9d52-0d7f6f1f8a11'
 export const codingCases = [
   // PLAN 7.2: coding agents
   ['RuntimeSchema', 'opencode', 'gemini'],
-  ['EngineSchema', 'claude-code', 'antigravity'],
+  ['EngineSchema', 'antigravity', 'opencode'],
   ['ChangeableEngineSchema', 'codex', 'claude-code'],
   ['CostKindSchema', 'estimated', 'free'],
   ['CodingRuntimeSchema', 'opencode', 'score'],
