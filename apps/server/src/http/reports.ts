@@ -12,6 +12,7 @@ import {
   type ReportRun,
   type CustomDays,
 } from '../domain/reports.ts'
+import { byModelOf, modelSpendInWindow } from '../domain/model-spend.ts'
 import { computeTrend, trendWindow } from '../domain/reports-trend.ts'
 import { computeJourney, readAgentNotes, readTaskTitles } from '../domain/journey.ts'
 import { reportsToCsv } from '../domain/reports-csv.ts'
@@ -183,8 +184,15 @@ export function registerReportRoutes(
       ...rows,
       ...(own.attempts ? { attempts: own.attempts } : {}),
     })
+    const byModel = db
+      ? byModelOf(
+          db.read((sqlite) => modelSpendInWindow(sqlite, window, counts)),
+          computed.totals.spendUsd,
+        )
+      : undefined
     const report = ReportsSchema.parse({
       ...computed,
+      ...(byModel ? { byModel } : {}),
       trend: trendRows,
       speedByAgent: db
         ? db.read((sqlite) => speedByAgent(sqlite, window.from, window.to, counts))

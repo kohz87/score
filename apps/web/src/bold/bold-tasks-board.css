@@ -5,6 +5,15 @@
   gap: var(--s2);
 }
 
+[data-ui='bold'] .main:has(> .bold-tb) {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .bold-tb {
+  flex: 1 0 auto;
+}
+
 [data-ui='bold'] .bold-tb-new {
   margin-left: auto;
 }
@@ -61,7 +70,9 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(220px, 1fr));
   align-items: stretch;
-  gap: var(--s3);
+  gap: var(--s4);
+  /* The columns reach down the page, however few tasks they hold. */
+  flex: 1 0 auto;
   overflow-x: auto;
   padding-bottom: var(--s2);
   scroll-snap-type: x proximity;
@@ -79,6 +90,15 @@
   border-radius: var(--r-card);
   background: var(--deep);
   scroll-snap-align: start;
+}
+
+/* A column without a task says so in its middle. */
+[data-ui='bold'] .bold-tb-col > .bold-tb-nothing {
+  margin: auto;
+  max-width: 32ch;
+  font-size: var(--text-quiet);
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* A dragged card may land here; elsewhere nothing answers. */

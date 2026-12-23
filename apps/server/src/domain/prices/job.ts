@@ -151,7 +151,14 @@ export function createPriceJob(options: {
           JSON.parse(readFileSync(bundledFile, 'utf8')),
         )
         const inUse = store.checkedAt()
-        if (inUse !== null && Date.parse(fetchedAt) <= inUse) return
+        if (inUse !== null && Date.parse(fetchedAt) <= inUse) {
+          // The daily list is newer, but a price it holds may have moved before this release was made.
+          if (store.priceStatus(clock()).held === 0) return
+          const parsed = parsePriceList(JSON.stringify(list) ?? '')
+          if (parsed.ok) store.endHeld(parsed.rows, fetchedAt)
+          else onError(new Error(`The bundled price list was not used: ${parsed.reason}`))
+          return
+        }
         const result = judge('bundled', JSON.stringify(list) ?? '', fetchedAt)
         if (!result.ok) onError(new Error(`The bundled price list was not used: ${result.reason}`))
       } catch (error) {

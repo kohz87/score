@@ -44,7 +44,9 @@ export const asksTooMuch = ({ for: owner, program, onPiece }: SandboxRequest): b
  */
 export type SandboxEnd =
   | { kind: 'exited'; code: number; out: Buffer; err: Buffer; cut: boolean }
-  | { kind: 'timeout' | 'stopped'; out: Buffer; err: Buffer; cut: true }
+  | { kind: 'timeout'; out: Buffer; err: Buffer; cut: true }
+  /** `why`: a sentence, when Score ended it because of the disk. */
+  | { kind: 'stopped'; out: Buffer; err: Buffer; cut: true; why?: string }
   | { kind: 'unavailable' }
 
 export interface Sandbox {

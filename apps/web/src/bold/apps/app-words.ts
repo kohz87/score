@@ -16,6 +16,8 @@ export const SILENT = 'This app has stopped answering.'
 export const NOT_LOADED = 'This app couldn’t be loaded.'
 export const NOT_SAVED = 'Score couldn’t save what you did last in this app.'
 export const NOT_GIVEN = 'Score couldn’t give this app its data.'
+/** Beside the word “Paused”, in Score's own row: the app itself is not told why it gets nothing. */
+export const APP_PAUSED = 'It asks no model and gets no new data until you resume everyone.'
 export const COVERED = 'This app waits here until you have finished with Score.'
 export const AWAY = 'This app is closed while Score asks you, and starts again afterwards.'
 

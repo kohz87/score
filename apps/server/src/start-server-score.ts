@@ -87,6 +87,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     helpers,
     ...{ fake, db, ingest, clock, onError, home: config.home, policy: rootPolicyFor(config, db) },
     ...{ secrets: mcpSecrets(() => sealer), programs: deps.programs },
+    workspaceMaxGb: config.workspaceMaxGb,
     ...{ installationId: deps.installationId ?? null, media, desks: deps.desks },
     onNote: deps.onNote ?? (() => undefined),
   })

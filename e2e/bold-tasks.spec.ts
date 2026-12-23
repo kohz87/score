@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { frameAt } from './alignment-frame.ts'
 import { pair } from './pair.ts'
 import { goTo } from './shell.ts'
 
@@ -122,7 +123,9 @@ for (const size of sizes) {
         await expect(card('T-40')).not.toBeInViewport()
         await jump.click()
       } else {
-        expect(boxes[3]!.x + boxes[3]!.width - boxes[0]!.x).toBe(1200)
+        expect(boxes[3]!.x + boxes[3]!.width - boxes[0]!.x).toBe(
+          frameAt(size.width).page.right - frameAt(size.width).page.left,
+        )
         await expect(column('Needs you').locator('.bold-tb-pill')).toHaveAttribute(
           'data-protected',
           'inline-flex',

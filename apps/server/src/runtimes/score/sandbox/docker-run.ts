@@ -12,6 +12,7 @@ import {
   type DockerTarget,
 } from './docker-args.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
+import type { DiskGuard } from './disk-guard.ts'
 import { askDocker, keepOutput, startDocker, waited, type DockerClient } from './docker-client.ts'
 import { abortOf, createLiveRuns, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
 import { createRemover } from './removal.ts'
@@ -45,6 +46,7 @@ export interface DockerDeps extends DockerClient {
   /** `cleanUp`: until Docker has listed what an earlier server left, a new container could be taken for one of those. */
   leftoversListed(): boolean
   watch?: FolderWatch
+  guard?: DiskGuard
 }
 
 export const OUTPUT_MAX_BYTES = 1024 * 1024
@@ -176,5 +178,5 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
     }
   }
 
-  return createLiveRuns(deps.clock, remover, execute, deps.watch)
+  return createLiveRuns(deps.clock, remover, execute, deps.watch, deps.guard)
 }

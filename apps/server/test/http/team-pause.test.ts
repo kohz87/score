@@ -141,3 +141,37 @@ test('resume everyone leaves a brief the person paused on its own alone', async 
   await post('/api/team/resume')
   expect(rows('SELECT paused_at FROM briefs WHERE id = ?', mine)).toEqual([{ paused_at: 'x' }])
 })
+
+test('pausing and resuming everyone tells the open pages about the apps that do something by themselves', async () => {
+  const at = '2026-12-23T08:00:00.000Z'
+  for (const [id, asks, refresh] of [
+    ['quiet', 0, '"never"'],
+    ['asks', 1, '"never"'],
+    ['renews', 0, '"on_open"'],
+  ] as const) {
+    db.tx((sqlite) => {
+      sqlite
+        .prepare(
+          `INSERT INTO app_versions (app_id, n, sha256, by_kind, by_id, made_at, state, html)
+           VALUES (?, 1, ?, 'person', 'you', ?, 'accepted', '<p>Costs</p>')`,
+        )
+        .run(id, 'a'.repeat(64), at)
+      sqlite
+        .prepare(
+          `INSERT INTO apps (id, name, current_version, refresh, created_at, updated_at)
+           VALUES (?, ?, 1, ?, ?, ?)`,
+        )
+        .run(id, id, refresh, at, at)
+      sqlite.prepare('UPDATE apps SET asks_model = ? WHERE id = ?').run(asks, id)
+    })
+  }
+  const told: string[] = []
+  ingest.onCommitted((events) => {
+    for (const event of events) if (event.type === 'app.upserted') told.push(event.data.id)
+  })
+  for (const verb of ['pause', 'resume']) {
+    expect((await post(`/api/team/${verb}`)).statusCode).toBe(200)
+    await ingest.flushListeners()
+    expect(told.splice(0).sort()).toEqual(['asks', 'renews'])
+  }
+})

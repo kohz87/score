@@ -11,6 +11,7 @@ import {
 } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import { waited } from './docker-client.ts'
+import type { DiskGuard } from './disk-guard.ts'
 import type { OwnerField, UntilGone } from './until-gone.ts'
 
 // The commands that run now, whatever their sandbox is made of, and Stop. Two helpers of a turn may ask for a command at the
@@ -54,6 +55,8 @@ export function createLiveRuns<T>(
    * A person's command has no step to write that down for.
    */
   watch?: FolderWatch,
+  /** Ends a command, a person's too, that fills its folder or the disk. */
+  guard?: DiskGuard,
 ): DockerSandbox {
   const id = randomUUID()
   const live = new Set<{ owner: string; stop: AbortController; over: Promise<void> }>()
@@ -89,7 +92,10 @@ export function createLiveRuns<T>(
           // The last command may have outlived its time limit: until it is known to be gone, it may still change the
           // workspace. One that is just being removed belongs to a helper beside this one, which waits for that itself.
           if (ending.leftOf(ownerId, of).length > 0) return UNAVAILABLE
-          const start = () => execute(request, signal)
+          const start = () =>
+            program.kind === 'files' || !guard
+              ? execute(request, signal)
+              : guard.around(place.folder, signal, (until) => execute(request, until))
           return program.kind === 'shell' && watch && of === 'runId'
             ? watch.around(request, start, () => ending.openOf(ownerId, of).length > 0)
             : start()

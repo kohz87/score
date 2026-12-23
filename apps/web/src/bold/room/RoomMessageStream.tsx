@@ -28,6 +28,7 @@ import {
   seekMarker,
 } from './room-message-pages.tsx'
 import { useMessagePages } from './use-message-pages.ts'
+import { useBoundedStream } from './use-bounded-stream.ts'
 import { useMessageEdits } from '../message-edit/use-message-edits.tsx'
 import { useReportOlder } from '../chats/loaded-pages.ts'
 import { RoomFilesProvider } from '../chats/RoomFilesProvider.tsx'
@@ -191,6 +192,11 @@ export function RoomMessageStream({
   const historyLast = pageStates[pageKey(older.at(-1) ?? null)]
   const historyCursor =
     historyLast?.status === 'success' ? (historyLast.data?.nextCursor ?? null) : null
+  const bounded = useBoundedStream({
+    ...{ roomId, defaultJobId: defaultJob, older, setOlder, items: allItems, historyCursor },
+    newest: pageStates[pageKey(null)],
+    seeking: seek !== null,
+  })
 
   useEffect(() => {
     if (seek) return
@@ -380,7 +386,7 @@ export function RoomMessageStream({
   )
 
   return (
-    <div className="bold-stream" aria-label="Team room messages">
+    <div className="bold-stream" aria-label="Team room messages" ref={bounded.root}>
       <span className="bold-sr-only" role="status" aria-live="polite">
         {messageNotice}
       </span>
@@ -429,6 +435,11 @@ export function RoomMessageStream({
           </p>
         )}
       <RoomFilesProvider>{nodes}</RoomFilesProvider>
+      {bounded.later && (
+        <button type="button" className="bold-history" onClick={bounded.showNewest}>
+          Show newer messages
+        </button>
+      )}
       <NeedsSlot id={slotIds.end} />
       <RoomTyping agents={agents} typing={typing} />
     </div>

@@ -63,7 +63,7 @@ test('U3-9f: an app that loops takes only its own picture down, and Score answer
 
 for (const [what, code] of [
   ['takes the keyboard', `const i=document.createElement('input');document.body.append(i);setInterval(()=>i.focus(),50)`], // prettier-ignore
-  ['fills the history', `let n=0;setInterval(()=>history.pushState(n++,''),50)`],
+  ['fills the history', `let n=0;setInterval(()=>{location.hash='h'+n++},50)`],
 ] as const)
   test(`U3-9f: a picture that ${what} stands still`, async ({ page }) => {
     const { stage, timer } = await start(page)
@@ -75,3 +75,15 @@ for (const [what, code] of [
     expect(await page.evaluate(() => history.length)).toBe(before)
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME')
   })
+
+test('U3-9g: a picture that calls pushState all the time adds nothing to the tab’s history, and runs on', async ({
+  page,
+}) => {
+  const { stage, timer } = await start(page)
+  // prettier-ignore
+  await make(stage, timer, `<!doctype html><p id="n">Hi</p><script>let n=0;setInterval(()=>{history.pushState(n++,'');document.getElementById('n').textContent=n>20?'Many':'Few'},50)</script>`)
+  await page.goto('/b/apps')
+  const before = await page.evaluate(() => history.length)
+  await expect(text(page, timer)).toHaveText('Many', { timeout: 15_000 })
+  expect(await page.evaluate(() => history.length)).toBe(before)
+})

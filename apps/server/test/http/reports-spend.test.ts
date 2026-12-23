@@ -239,3 +239,41 @@ test('GATE-1a: the spend by day holds what Score’s own agents and coding agent
   expect(day).toMatchObject({ runs: before.runs + 3, spendUnknownRuns: 2, spendEstimated: true })
   expect(day.spendUsd).toBe(1.25)
 })
+
+const callOf = (runId: string, k: number, model: string, cost: number | null) =>
+  env.db.sqlite
+    .prepare(
+      `INSERT INTO model_calls (run_id, n, purpose, provider_id, model, outcome, input_tokens, output_tokens, cost_usd,
+         cost_kind, started_at) VALUES (?, ?, 'turn', 'example', ?, 'ok', 10, 10, ?, ?, '2026-03-10T08:00:00.000Z')`,
+    )
+    .run(runId, k, model, cost, cost === null ? 'unknown' : 'reported')
+
+test('spend by model: the calls of Score agents and the questions of apps, and the rest is said (U1-32)', async () => {
+  const before = await report()
+  // Only Hermes sessions: Score knows no model.
+  expect(before.byModel).toBeUndefined()
+  addRun('scout', 'score', 0.75, '08:00')
+  const run = `run-${n - 1}`
+  callOf(run, 1, 'example-large', 0.5)
+  callOf(run, 2, 'example-small', 0.25)
+  callOf(run, 3, 'example-small', null)
+  // A run whose cost isn't in the spend: its calls aren't either.
+  addRun('scout', 'score', null, '08:10')
+  callOf(`run-${n - 1}`, 1, 'example-large', 9)
+  // Of a coding agent, which names no model.
+  addCodexAgent('coder')
+  addRun('coder', 'codex', 0.1)
+  env.db.sqlite
+    .prepare(
+      `INSERT INTO app_calls (id, app_id, day, status, reserved_tokens, tokens, cost_usd, provider, model, at, ended_at)
+       VALUES ('q', 'app', '2026-03-10', 'done', 10, 10, 1, 'example', 'example-small', ?, ?)`,
+    )
+    .run('2026-03-10T08:00:00.000Z', '2026-03-10T08:00:00.000Z')
+  const { byModel, totals } = await report()
+  expect(byModel!.slice(0, 2)).toEqual([
+    { model: 'example-small', spendUsd: 1.25 },
+    { model: 'example-large', spendUsd: 0.5 },
+  ])
+  expect(byModel!.at(-1)).toMatchObject({ model: null })
+  expect(byModel!.reduce((sum, row) => sum + row.spendUsd, 0)).toBeCloseTo(totals.spendUsd!, 5)
+})

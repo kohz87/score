@@ -14,6 +14,7 @@ import {
   recordFire,
   scheduledRun,
 } from './recipe-schedules.ts'
+import { correctSchedule, schedulesAhead } from './recipe-schedule-clock.ts'
 import { dueJobs } from './repeating/due.ts'
 import { endedFires, failFire, fireJob, settleFire } from './repeating/fire.ts'
 import { correctJob, dueRows, jobsAhead } from './repeating/rows.ts'
@@ -140,6 +141,10 @@ export function repeatingRunner(deps: {
     await ownJobs(stopped).catch((error: unknown) =>
       onError(redactBounded(`Repeating jobs went wrong: ${String(error)}`, 500)),
     )
+    if (db.read((sqlite) => schedulesAhead(sqlite, now())).length)
+      db.tx((sqlite) => {
+        for (const one of schedulesAhead(sqlite, now())) correctSchedule(sqlite, one, now())
+      })
     for (const due of db.read((sqlite) => dueFires(sqlite, now()))) {
       if (stopped()) return
       if (due.late)

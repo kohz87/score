@@ -167,8 +167,18 @@ export function commandsFor(
       })
   }
   for (const task of tasks) {
-    if (task.status !== 'ready' || task.assignee !== agentId) continue
+    if (!['ready', 'todo'].includes(task.status) || task.assignee !== agentId) continue
     const pair = taskPair(task)
+    if (pair !== null && task.status === 'todo') {
+      // R7-5g: nothing is in the way now, but Hermes makes it ready when what it waits for is done.
+      const when =
+        task.waitsFor.length > 0 ? 'once what it waits for is done' : 'when it is let go of there'
+      commands.push({
+        why: `Hold “${task.title}”. It waits now, but Hermes can still start it after the move, ${when}, and then it is done twice. If the agent goes back: ${pair.back}`,
+        command: pair.first,
+      })
+      continue
+    }
     if (pair !== null)
       commands.push({
         why: `Hold “${task.title}”, or Hermes can start it too. If the agent goes back: ${pair.back}`,

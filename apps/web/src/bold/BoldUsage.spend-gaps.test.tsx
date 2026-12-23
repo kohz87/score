@@ -9,6 +9,7 @@ import { createStreamQueryRegistry, immediateFrameScheduler } from '../data/resy
 import { createStreamClient } from '../data/stream.ts'
 import { jsonResponse, reportAgents, reportFixture } from '../test/reports-fixtures.ts'
 import { BoldUsage } from './BoldUsage.tsx'
+import { ModelSpendFigure } from './BoldUsageModelSpend.tsx'
 
 class SilentEventSource extends EventTarget {
   close() {}
@@ -150,4 +151,24 @@ test('what apps asked has a table of its own, and what isn’t known of it stand
   cleanup()
   await shown({}, {}, {})
   expect(screen.queryByRole('table', { name: 'By app' })).toBeNull()
+})
+
+test('spend by model stands beside spend by agent, and says what belongs to no known model (U1-32)', () => {
+  render(
+    <ModelSpendFigure
+      models={[
+        { model: 'example-large', spendUsd: 2 },
+        { model: 'example-small', spendUsd: 1, estimated: true },
+        { model: null, spendUsd: 0.5 },
+      ]}
+      money={(usd) => `$${usd}`}
+    />,
+  )
+  const rows = within(screen.getByRole('list', { name: 'Spend by model' })).getAllByRole('listitem')
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'example-large$2',
+    'example-small$1 estimated',
+    'Model not known$0.5',
+  ])
+  expect(screen.getByText(/don’t say which model/)).toBeDefined()
 })

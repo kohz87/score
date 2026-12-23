@@ -36,7 +36,7 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s4);
-  padding: var(--page-top) var(--head-x);
+  padding: var(--bar-y) var(--head-x);
   border-bottom: 1px solid var(--line2);
 }
 
@@ -193,11 +193,14 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
 [data-ui='bold'] .board-note {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  flex: 1;
+  align-items: center;
+  justify-content: safe center;
   gap: var(--s4);
   overflow: auto;
   padding: var(--s5) var(--head-x);
   color: var(--muted);
+  text-align: center;
 }
 
 [data-ui='bold'] .board-unsaved {

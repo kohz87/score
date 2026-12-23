@@ -22,12 +22,11 @@
   color: var(--ink2);
 }
 
-/* Pages sit in one centred frame. The percentage resolves against .bold-frame, which holds the rail too, so
+/* Pages sit in one centred frame (--frame, space.css). The percentage resolves against .bold-frame, which holds the rail too, so
    the rail is taken off first. */
 [data-ui='bold'] .main {
   flex: 1;
   min-width: 0;
-  --frame: 1200px;
   --side: max(var(--col-x), calc((100% - var(--rail-w) - var(--frame)) / 2));
   padding: var(--page-top) max(env(safe-area-inset-right, 0px), var(--side)) var(--s7) var(--side);
 }
