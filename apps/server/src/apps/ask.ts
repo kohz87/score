@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { AppAskResponse, ModelChoice } from '@score/contract'
+import type { AppAskRequest, AppAskResponse, ModelChoice } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
 import { providerRef } from '../domain/model-provider-ref.ts'
 import { todayKey } from '../domain/reports-time.ts'
@@ -58,7 +58,7 @@ export interface AskerDeps {
 }
 export interface Asker {
   /** `signal`: nobody waits for the answer any more. What the question used counts all the same. */
-  ask(appId: string, prompt: string, signal: AbortSignal): Promise<AppAskResponse>
+  ask(appId: string, question: AppAskRequest, signal: AbortSignal): Promise<AppAskResponse>
   /** Ends what is being asked, and waits until that is stored. */
   close(): Promise<void>
 }
@@ -66,6 +66,8 @@ export interface Asker {
 const refused = (reason: string): AppAskResponse => ({ status: 'refused', reason })
 const NO_ANSWER = 'The model didn’t answer.'
 const TURNED_OFF = 'This app may not ask a model. Turn it on in the app’s settings.'
+/** Of a version that waits, and of an older one in a tab that is still open. */
+const NOT_IN_USE = 'This version of the app isn’t the one in use, so it can’t ask a model.'
 
 /** A question that may be sent: its row is stored. */
 interface Admitted {
@@ -86,8 +88,13 @@ export function createAsker(deps: AskerDeps): Asker {
   db.tx((sqlite) => settleOpen(sqlite, now()))
 
   /** Every check and the row, in one transaction. A sentence: it may not be asked, and nothing is stored. */
-  function admit(sqlite: DatabaseSync, appId: string, prompt: string): Admitted | string {
-    const { asksModel, model, limits } = askingOf(sqlite, appId)
+  function admit(
+    sqlite: DatabaseSync,
+    appId: string,
+    { version, prompt }: AppAskRequest,
+  ): Admitted | string {
+    const { version: running, asksModel, model, limits } = askingOf(sqlite, appId)
+    if (version !== running) return NOT_IN_USE
     if (!asksModel) return TURNED_OFF
     if (model === null) return 'Choose a model for this app.'
     const origin = providerRef(sqlite, model.providerId)?.origin
@@ -135,7 +142,7 @@ export function createAsker(deps: AskerDeps): Asker {
   }
 
   return {
-    async ask(appId, prompt, signal) {
+    async ask(appId, question, signal) {
       const mine = [...running.values()].filter((one) => one === appId).length
       if (closing.signal.aborted || deps.frozen() !== null)
         return refused('Score starts no new work right now.')
@@ -143,7 +150,7 @@ export function createAsker(deps: AskerDeps): Asker {
       if (mine >= AT_ONCE_PER_APP || running.size >= AT_ONCE)
         return refused('Other questions are still being answered. Ask again in a moment.')
       // On disk before a call that costs money: after a power cut the row must be there.
-      const admitted = db.durableTx((sqlite) => admit(sqlite, appId, prompt))
+      const admitted = db.durableTx((sqlite) => admit(sqlite, appId, question))
       if (typeof admitted === 'string') return refused(admitted)
       const work = play(admitted, appId, signal).catch((error: unknown) => {
         // The row stays as it is and counts whole; the next start ends it.

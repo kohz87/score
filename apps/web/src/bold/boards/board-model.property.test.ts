@@ -1,4 +1,5 @@
 import {
+  boardImageSize,
   compareBoardLayers,
   type BoardChangeRequest,
   type StoredBoardChange,
@@ -12,6 +13,7 @@ import {
   begun,
   connectedBy,
   deleted,
+  dropped,
   ended,
   givenUp,
   loaded,
@@ -22,7 +24,7 @@ import {
   typing,
   type BoardModel,
 } from './board-model.ts'
-import { agentOf, testCard, TestBoard, testId } from './board-test-server.ts'
+import { agentOf, testCard, TestBoard, testId, testImage } from './board-test-server.ts'
 import { viewOf } from './board-view.ts'
 
 // U2-4a and U2-4b: answers and events that come in any order, twice, late or never.
@@ -37,7 +39,7 @@ const step = fc.record({
     {
       weight: 3,
       arbitrary: fc.constantFrom(
-        ...(['drop', 'layer', 'connect', 'delete', 'keep typing'] as const),
+        ...(['drop', 'layer', 'connect', 'delete', 'keep typing', 'pull'] as const),
       ),
     },
     {
@@ -47,7 +49,9 @@ const step = fc.record({
     { weight: 2, arbitrary: fc.constantFrom(...(['ask', 'load', 'lose the answer'] as const)) },
     {
       weight: 4,
-      arbitrary: fc.constantFrom(...(['other text', 'other move', 'other delete'] as const)),
+      arbitrary: fc.constantFrom(
+        ...(['other text', 'other move', 'other delete', 'other size'] as const),
+      ),
     },
   ),
   a: nat,
@@ -123,7 +127,8 @@ test('any order of answers and events ends at the server’s board, and no typed
           // Some are frames, large and small, so that they lie in one another.
           const side = 200 + ((a + b) % 4) * 900
           const size = b % 2 === 0 && { kind: 'frame' as const, w: side, h: side }
-          model = acted(model, { type: 'add', item: testCard({ x: a, y: b, ...size }) })
+          const item = a % 3 ? testCard({ x: a, y: b, ...size }) : testImage({ x: a, y: b })
+          model = acted(model, { type: 'add', item })
         } else if (does === 'type' && card) model = typing(begun(model, card), `mine ${++count}`)
         else if (does === 'keep typing' && model.draft) model = typing(model, `mine ${++count}`)
         else if (does === 'save') save()
@@ -134,6 +139,8 @@ test('any order of answers and events ends at the server’s board, and no typed
           if (seen.byId.has(id)) model = acted(model, { type: 'move', id, x, y })
         } else if (does === 'layer' && card)
           model = acted(model, { type: 'layer', id: card.id, to: b % 2 ? 'front' : 'back' })
+        else if (does === 'pull' && card)
+          model = dropped({ ...model, drag: { ...card, w: 40 + b } }, card)
         else if (does === 'connect' && card) model = connectedBy(model, card.id, pick(b)!.id)
         else if (does === 'delete' && card && b % 3 === 0) {
           model = deleted(model, card.id)
@@ -157,6 +164,8 @@ test('any order of answers and events ends at the server’s board, and no typed
           server.act({ type: 'move', id: theirs.id, x: b, y: a }, by)
         else if (does === 'other delete' && theirs && b % 3 === 0)
           server.act({ type: 'delete', id: theirs.id }, by)
+        else if (does === 'other size' && theirs)
+          server.act({ type: 'size', id: theirs.id, w: 40 + a }, by)
 
         // U2-4b
         if (model.drag) {
@@ -184,6 +193,8 @@ test('any order of answers and events ends at the server’s board, and no typed
       hear(server.since(model.server.seq).changes)
       expect(model.waiting).toEqual([])
       expect(plain(model.server)).toEqual(plain(server.copy))
+      for (const { image, w, h } of server.copy.items.values())
+        if (image) expect(boardImageSize(image, w)).toEqual({ w, h })
       const view = viewOf(model)
       expect(view.items.map(({ item }) => item)).toEqual(plain(server.copy).items)
       const byLayer = [...view.items].sort((a, b) => a.rank - b.rank).map(({ item }) => item)
@@ -193,7 +204,7 @@ test('any order of answers and events ends at the server’s board, and no typed
     { numRuns: 300 },
   )
   // The random acts reach what they are meant to reach.
-  expect([...outcomes].sort()).toEqual(['applied', 'conflict', 'gone'])
+  expect([...outcomes].sort()).toEqual(['applied', 'conflict', 'gone', 'refused'])
   expect(nested).toBeGreaterThan(0)
 }, 120_000)
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { rmSync } from 'node:fs'
 import { frameServer, type TrialApp } from '../apps/server/test/apps/frame-server.ts'
-import { APP_EXAMPLE } from '../apps/web/src/bold/apps/app-guide.ts'
+import { APP_EXAMPLE } from '../packages/contract/src/app-guide.ts'
 import { buildAppFrame } from './app-frame-build.ts'
 
 // RT.U3-4: an app in `AppFrame`, in a real browser: what it gets and keeps, what it can't do to Score or to another app, and

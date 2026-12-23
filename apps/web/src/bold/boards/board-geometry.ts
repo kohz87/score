@@ -1,4 +1,11 @@
-import type { BoardColour, BoardItemKind, BoardLink, BoardNewItem } from '@score/contract'
+import {
+  boardImageSize,
+  type BoardColour,
+  type BoardImage,
+  type BoardItemKind,
+  type BoardLink,
+  type BoardNewItem,
+} from '@score/contract'
 
 // Places and sizes on a board, from the prototype (make.js, "Boards"). Pure.
 
@@ -15,7 +22,7 @@ export interface Point {
 
 export const BOARD_SIZE = { w: 1400, h: 900 }
 /** The contract's furthest place. */
-const PLACE_MAX = 20_000
+export const PLACE_MAX = 20_000
 /** Room beyond the outermost card, for its own menu and for a card to be dragged further. */
 const MARGIN = 200
 export const DRAG_FROM = 3
@@ -49,19 +56,20 @@ export const placed = ({ x, y }: Point): Point => ({ x: place(x), y: place(y) })
 export const zoomed = (zoom: number, by: number): number =>
   Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round((zoom + by) * 10) / 10))
 
-const NEW: Record<BoardItemKind, Pick<BoardNewItem, 'w' | 'h' | 'text'> & { colour: BoardColour }> =
-  {
-    sticky: { w: 170, h: 80, colour: '#ffd666', text: 'New card' },
-    box: { w: 170, h: 80, colour: '#2f6fe0', text: 'New card' },
-    frame: { w: 260, h: 200, colour: '#2a2f39', text: 'Frame' },
-  }
+/** An image needs its picture first (board-uploads.ts). */
+export type DrawnKind = Exclude<BoardItemKind, 'image'>
+const NEW: Record<DrawnKind, Pick<BoardNewItem, 'w' | 'h' | 'text'> & { colour: BoardColour }> = {
+  sticky: { w: 170, h: 80, colour: '#ffd666', text: 'New card' },
+  box: { w: 170, h: 80, colour: '#2f6fe0', text: 'New card' },
+  frame: { w: 260, h: 200, colour: '#2a2f39', text: 'Frame' },
+}
 
 /**
  * A new card where the prototype puts it, or in the middle of what is in sight when that place isn't. A little further each
  * time, so that two don't cover each other.
  */
 export function newCard(
-  kind: BoardItemKind,
+  kind: DrawnKind,
   id: string,
   sight: Box,
   random: () => number = Math.random,
@@ -80,6 +88,12 @@ export function newCard(
       y: sight.y + (sight.h - h) / 2 + by.y - 30,
     }
   return { id, kind, ...placed(at), w, h, colour, text }
+}
+
+/** How wide an image is when its lower right corner was pulled this far: along its diagonal, so always in proportion. */
+export function pulled(image: BoardImage, { w, h }: Pick<Box, 'w' | 'h'>, by: Point): number {
+  const along = (by.x * w + by.y * h) / (w * w + h * h)
+  return boardImageSize(image, w + along * w).w
 }
 
 /** Dark letters on the light colours and white ones on the others, whatever kind of card an agent gives a colour. */

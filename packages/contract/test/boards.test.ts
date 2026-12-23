@@ -6,6 +6,7 @@ import {
   boardChanged,
   boardChanges,
   boardIds,
+  newImage,
   newItem,
   storedChange,
 } from './schemas-cases-boards.ts'
@@ -149,6 +150,46 @@ test('the limits of a card hold at both ends', () => {
   expect(takes({ text: 'x'.repeat(2_001) })).toBe(false)
   const self = { type: 'connect', id: boardIds.link, from: boardIds.first, to: boardIds.first }
   expect(request(self)).toBe(false)
+})
+
+test('an image names a file of Score and has the proportion of its picture; no other card names one (U2-8a)', () => {
+  const takes = (item: object) => contract.BoardNewItemSchema.safeParse(item).success
+  expect(takes(newImage)).toBe(true)
+  expect(takes({ ...newImage, image: undefined })).toBe(false)
+  for (const kind of ['sticky', 'box', 'frame'])
+    expect(takes({ ...newImage, kind }), kind).toBe(false)
+  for (const change of [{ h: 271 }, { w: 481 }, { w: 270, h: 480 }])
+    expect(takes({ ...newImage, ...change }), JSON.stringify(change)).toBe(false)
+  for (const mediaId of [
+    'https://x.example/a.png',
+    '../secret',
+    'data:image/png;base64,AA',
+    '',
+    null,
+  ])
+    expect(takes({ ...newImage, image: { ...newImage.image, mediaId } }), String(mediaId)).toBe(
+      false,
+    )
+  for (const side of [0, -1, 0.5, 100_001, null])
+    expect(takes({ ...newImage, image: { ...newImage.image, w: side } }), String(side)).toBe(false)
+})
+
+test('whatever width is asked for, an image fits the limits and is in proportion, and asking again changes nothing (U2-8a)', () => {
+  const side = fc.oneof(fc.integer({ min: 1, max: 100_000 }), fc.integer({ min: 1, max: 500 }))
+  fc.assert(
+    fc.property(side, side, fc.double({ min: -100, max: 9_000, noNaN: true }), (w, h, wide) => {
+      const image = { ...newImage.image, w, h }
+      const size = contract.boardImageSize(image, wide)
+      expect(contract.BoardNewItemSchema.safeParse({ ...newImage, image, ...size }).success).toBe(
+        true,
+      )
+      expect(contract.boardImageSize(image, size.w)).toEqual(size)
+      // To the pixel, but for a picture that no size on a board can be in proportion to.
+      if (w <= 199 * h && h <= 199 * w)
+        expect(Math.abs(size.h - (size.w * h) / w)).toBeLessThanOrEqual(0.5 + 1e-6)
+    }),
+    { numRuns: 1_000 },
+  )
 })
 
 test('50 changes are taken at once and 51 are not, in a request and in an event', () => {

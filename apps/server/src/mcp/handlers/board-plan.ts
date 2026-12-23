@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import {
-  BoardItemKindSchema,
   BoardPartIdSchema,
   BoardTextSchema,
   type Board,
@@ -34,6 +33,8 @@ const Length = z.int().min(20).max(4_000)
 /** An id is longer, so no name hides a card of the board. */
 const Name = z.string().regex(/^[A-Za-z0-9_-]{1,30}$/, 'Use at most 30 letters, digits, "_" or "-"')
 const Ref = z.string().min(1).max(100)
+/** Not an image: an agent can't see one, and only a person adds one. */
+const Kind = z.enum(['sticky', 'box', 'frame'])
 const Colour = z.enum(['yellow', 'green', 'pink', 'violet', 'blue', 'dark'])
 
 /** As the model is told of it: flat, because not every vendor takes a choice of objects. */
@@ -41,7 +42,7 @@ export const WishSchema = z.strictObject({
   type: z.enum(['add', 'text', 'move', 'connect', 'disconnect', 'front', 'back', 'delete']),
   name: Name.optional(),
   card: Ref.optional(),
-  kind: BoardItemKindSchema.optional(),
+  kind: Kind.optional(),
   colour: Colour.optional(),
   text: BoardTextSchema.optional(),
   x: Place.optional(),

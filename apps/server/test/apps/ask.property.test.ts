@@ -169,7 +169,7 @@ test('U3-6a, U3-6b: the questions of a day never take more than the limit, but f
         if (one.do === 'ask') {
           next = one
           const left = new AbortController()
-          const answer = asker!.ask(id, 'x'.repeat(one.length), left.signal)
+          const answer = asker!.ask(id, { version: 1, prompt: 'x'.repeat(one.length) }, left.signal)
           answer.then(
             ({ status }) => void (status === 'refused' && seen.refused++),
             () => {},

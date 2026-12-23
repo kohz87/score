@@ -1,6 +1,13 @@
-import type { BoardItemKind } from '@score/contract'
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
-import { edgePoint, reached, scrolledTo, tabOrder, type Box, type Point } from './board-geometry.ts'
+import {
+  edgePoint,
+  reached,
+  scrolledTo,
+  tabOrder,
+  type Box,
+  type DrawnKind,
+  type Point,
+} from './board-geometry.ts'
 import { keyAct, type KeyState } from './board-keys.ts'
 import type { BoardView } from './board-view.ts'
 import { cardWords, linkWords } from './board-words.ts'
@@ -10,9 +17,20 @@ export interface BoardKeys {
   zoom: number
   scroller: RefObject<HTMLElement | null>
   state: Omit<KeyState, 'leaving' | 'empty' | 'chosen'>
-  /** The card or the connection that is chosen. */
+  /** The card or the connection that is chosen; the last one when there are several. */
   chosen: string | null
+  /** More than one card is chosen, or this one is kept while Tab goes on. */
+  several: boolean
+  keeps: boolean
   choose(id: string | null): void
+  /** Tab came to this one. */
+  reach(id: string): void
+  /** Keeps the chosen card while Tab goes on, or lets it go again. */
+  keep(): void
+  chooseAll(): void
+  duplicate(): void
+  addImages(): void
+  resize(id: string, by: number): void
   say(words: string): void
   move(id: string, by: Point): void
   edit(id: string): void
@@ -23,7 +41,7 @@ export interface BoardKeys {
   remove(): void
   menu(id: string): void
   undo(): void
-  add(kind: BoardItemKind): void
+  add(kind: DrawnKind): void
   zoomTo(to: 'in' | 'out' | 'whole'): void
   /** The list of the keys. */
   help(): void
@@ -56,27 +74,30 @@ export function useBoardKeys(board: BoardKeys) {
     if (!view || event.target !== event.currentTarget || event.nativeEvent.isComposing) return
     const { key, shiftKey: shift, altKey: alt, repeat: again } = event
     if (key === 'Shift') return
-    const item = chosen !== null && view.byId.has(chosen)
+    const card = chosen !== null ? view.byId.get(chosen) : undefined
+    const one = card ? (card.image ? 'image' : 'item') : 'link'
     const act = keyAct(
       { key, shift, alt, again, control: event.ctrlKey || event.metaKey },
       {
         ...board.state,
-        chosen: chosen === null ? null : item ? 'item' : 'link',
+        chosen: board.several ? 'several' : chosen === null ? null : one,
         ...{ empty: view.items.length === 0, leaving: leaving.current },
       },
     )
     if (!act) return
-    event.preventDefault()
     leaving.current = false
+    // Its event follows (use-board-clipboard.ts), and only when the key is left to the browser.
+    if (act.does === 'copy' || act.does === 'cut' || act.does === 'paste') return
+    event.preventDefault()
     switch (act.does) {
       case 'reach': {
-        // A new connection begins and ends at cards.
-        const links = board.state.connecting ? [] : view.links
+        // A new connection begins and ends at cards, and only cards are chosen together.
+        const links = board.state.connecting || board.keeps ? [] : view.links
         const items = view.items.map((seen) => seen.item)
         const next = reached(tabOrder(items, links), chosen, act.by)
         if (next === null) return
         follow.current = true
-        board.choose(next)
+        board.reach(next)
         const card = view.byId.get(next)
         const link = view.links.find(({ id }) => id === next)
         board.say(card ? cardWords(view)(card) : link ? linkWords(link, view) : '')
@@ -85,6 +106,18 @@ export function useBoardKeys(board: BoardKeys) {
       case 'move':
         follow.current = true
         return board.move(chosen!, act)
+      case 'size':
+        follow.current = true
+        return board.resize(chosen!, act.by)
+      case 'keep':
+        return board.keep()
+      case 'choose all':
+        return board.chooseAll()
+      case 'duplicate':
+        follow.current = true
+        return board.duplicate()
+      case 'add images':
+        return board.addImages()
       case 'edit':
         return board.edit(chosen!)
       case 'pick':

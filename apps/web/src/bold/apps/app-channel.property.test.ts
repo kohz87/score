@@ -1,8 +1,8 @@
-import type { AppAskResponse, AppJson, AppMessageOut } from '@score/contract'
+import { APP_SAVE_EVERY_MS, type AppAskResponse, type AppJson, type AppMessageOut } from '@score/contract' // prettier-ignore
 import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
 import { openChannel, type Channel, type Clock, type News } from './app-channel.ts'
-import { QUESTIONS_WAITING_MAX, SAVE_EVERY_MS } from './app-messages.ts'
+import { QUESTIONS_WAITING_MAX } from './app-messages.ts'
 import { ASK_FAILED, TOO_MANY } from './app-words.ts'
 
 /** Time that only the test moves. */
@@ -130,7 +130,7 @@ test('a state is written at most every two seconds, the last one wins, and leavi
         await stage.say({ type: 'save', state: index })
         await stage.clock.pass(gap)
       }
-      stage.saves.slice(1).forEach(({ at }, before) => expect(at - stage.saves[before]!.at).toBeGreaterThanOrEqual(SAVE_EVERY_MS)) // prettier-ignore
+      stage.saves.slice(1).forEach(({ at }, before) => expect(at - stage.saves[before]!.at).toBeGreaterThanOrEqual(APP_SAVE_EVERY_MS)) // prettier-ignore
       stage.channel.close()
       expect(stage.saves.at(-1)!.state).toBe(gaps.length - 1)
       const states = stage.saves.map(({ state }) => state as number)
@@ -148,7 +148,7 @@ test('a state that couldn’t be saved is told, and one that could takes it back
   expect(stage.news).toContainEqual({ is: 'not saved' })
   stage.saveWorks = true
   await stage.say({ type: 'save', state: 2 })
-  await stage.clock.pass(SAVE_EVERY_MS)
+  await stage.clock.pass(APP_SAVE_EVERY_MS)
   expect(stage.news.filter(({ is }) => /saved/.test(is)).at(-1)).toEqual({ is: 'saved' })
 })
 

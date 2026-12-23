@@ -4,6 +4,7 @@ import {
   AppDetailSchema,
   AppIdSchema,
   AppPatchSchema,
+  AppRefreshRequestSchema,
   AppStateRequestSchema,
   AppVersionRequestSchema,
 } from '@score/contract'
@@ -30,7 +31,7 @@ const appId = (request: FastifyRequest) => Params.parse(request.params).id
 const ANSWER_MAX_BYTES = 1024 * 1024
 
 /**
- * Apps (contract section 29), but for asking a model and renewing the data. Only a paired browser gets here, and it is always
+ * Apps (contract section 29), but for asking a model. Only a paired browser gets here, and it is always
  * the person who asks.
  */
 export function registerAppRoutes(
@@ -86,6 +87,11 @@ export function registerAppRoutes(
     return still === '1' ? sendPage(reply, html) : sendApp(request, reply, html)
   })
 
+  // The only way in to a refresh that no schedule starts. Sent again after a lost answer it starts no second one.
+  app.post('/api/apps/:id/refresh', guard, async (request) => {
+    const { why } = AppRefreshRequestSchema.parse(request.body)
+    return apps.refresh(appId(request), why)
+  })
   app.get('/api/apps/:id/data', guard, async (request) => apps.data(appId(request)))
   app.put('/api/apps/:id/state', guard, async (request, reply) => {
     const { state } = AppStateRequestSchema.parse(request.body)

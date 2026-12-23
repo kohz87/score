@@ -1,5 +1,6 @@
 import {
   APP_PONG_WITHIN_MS,
+  APP_SAVE_EVERY_MS,
   type AppAskResponse,
   type AppData,
   type AppJson,
@@ -9,7 +10,6 @@ import {
   checkMessage,
   freshBudget,
   QUESTIONS_WAITING_MAX,
-  SAVE_EVERY_MS,
   type Act,
   type StoppedFor,
 } from './app-messages.ts'
@@ -126,7 +126,7 @@ export function openChannel(
   }
   function writeSoon() {
     if (!open || writing || !waiting) return
-    const after = wroteAt + SAVE_EVERY_MS - clock.now()
+    const after = wroteAt + APP_SAVE_EVERY_MS - clock.now()
     if (after > 0) later('save', writeSoon, after)
     else void write()
   }

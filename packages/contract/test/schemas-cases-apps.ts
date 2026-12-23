@@ -88,7 +88,7 @@ export const appCases = [
   ['AppStateRequestSchema', { state: [] }, {}],
   ['AppRefreshRequestSchema', { why: 'opened' }, { why: 'scheduled' }],
   ['AppRefreshResponseSchema', { started: false, reason: 'Paused.' }, { started: false }],
-  ['AppAskRequestSchema', { prompt: 'x' }, { prompt: ' \n' }],
+  ['AppAskRequestSchema', { version: 2, prompt: 'x' }, { prompt: 'x' }],
   ['AppAskResponseSchema', { status: 'answered', text: 'Mint' }, { status: 'refused' }],
   ['AppMessageInSchema', messagesIn[1], { type: 'open', address: 'https://x.invalid' }],
   ['AppMessageOutSchema', messagesOut[0], { type: 'data' }],

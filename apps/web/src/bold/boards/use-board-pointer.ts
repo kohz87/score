@@ -1,16 +1,19 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
-import { DRAG_FROM, placed, type Point } from './board-geometry.ts'
+import { DRAG_FROM, placed, type Box, type Point } from './board-geometry.ts'
+import { pointOn } from './board-sight.ts'
 
 export interface BoardPointer {
   zoom: number
   /** The board's scroller: two fingers move it. */
   scroller: RefObject<HTMLElement | null>
-  /** Where the card is drawn now; undefined when it isn't there. */
-  placeOf(id: string): Point | undefined
+  /** Where the card is drawn now, and how large; undefined when it isn't there. */
+  placeOf(id: string): Box | undefined
   /** The button went down at this place of the board, on a card or on none. True: that was all, no drag begins. */
-  onDown(id: string | null, at: Point): boolean
+  onDown(id: string | null, at: Point, shift: boolean): boolean
   onDrag(id: string, to: Point): void
-  onDrop(id: string, from: Point): void
+  /** The corner of an image is pulled this far. */
+  onPull(id: string, from: Box, by: Point): void
+  onDrop(id: string, from: Box): void
   /** The drag ends and nothing moved: a second finger came, or the browser took the pointer. */
   onCancel(): void
 }
@@ -27,16 +30,13 @@ export function useBoardPointer(board: BoardPointer) {
     // Further fingers belong to the gesture that the first one began.
     if (!event.isPrimary || event.button !== 0) return
     const target = event.target as Element
-    if (target.closest('textarea, button, .board-question')) return
+    if (target.closest('textarea, button, .board-question, .board-upload')) return
     const id = target.closest<HTMLElement>('[data-board-item]')?.dataset.boardItem ?? null
     const area = board.scroller.current
     if (!area) return
-    const corner = area.getBoundingClientRect()
-    const at = {
-      x: (event.clientX - corner.left + area.scrollLeft) / board.zoom,
-      y: (event.clientY - corner.top + area.scrollTop) / board.zoom,
-    }
-    if (board.onDown(id, at) || id === null) return
+    const at = pointOn(area, board.zoom, { x: event.clientX, y: event.clientY })
+    const pulls = target.closest('[data-board-grip]') !== null
+    if (board.onDown(id, at, event.shiftKey) || id === null) return
     const start = board.placeOf(id)
     if (!start) return
     end.current?.()
@@ -61,7 +61,9 @@ export function useBoardPointer(board: BoardPointer) {
       const dy = now.clientY - clientY + area.scrollTop - seen.y
       if (!moved && Math.abs(dx) + Math.abs(dy) <= DRAG_FROM) return
       moved = true
-      board.onDrag(id, placed({ x: start.x + dx / board.zoom, y: start.y + dy / board.zoom }))
+      const by = { x: dx / board.zoom, y: dy / board.zoom }
+      if (pulls) board.onPull(id, start, by)
+      else board.onDrag(id, placed({ x: start.x + by.x, y: start.y + by.y }))
     }
     const down = (now: globalThis.PointerEvent) => {
       if (now.pointerType !== 'touch' || now.pointerId === first || fingers) return

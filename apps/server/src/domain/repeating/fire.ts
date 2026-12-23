@@ -45,6 +45,8 @@ export interface FireOptions {
   hold?: string | null
 }
 
+/** `reason` of a time that came while the run before was still under way. */
+export const STILL_RUNNING = 'The last run hasn’t finished.'
 export const NO_SCHEDULES = 'This agent can’t have repeating jobs.'
 
 /**
@@ -126,7 +128,7 @@ function afterLast(sqlite: DatabaseSync, id: string, at: string, now: string): s
 /** What passes by itself. It is shown, and is no failure of the job. */
 function whySkip(sqlite: DatabaseSync, { id, agent_id }: RepeatingRow): string | null {
   const unfinished = () => openFires(sqlite, id).some((fire) => isUnfinished(sqlite, fire))
-  return whyNotNow(sqlite, agent_id) ?? (unfinished() ? 'The last run hasn’t finished.' : null)
+  return whyNotNow(sqlite, agent_id) ?? (unfinished() ? STILL_RUNNING : null)
 }
 
 /** What doesn't pass by itself: the job is turned off at once. */
@@ -147,8 +149,11 @@ const isQueued = (sqlite: DatabaseSync, fire: FireRow): boolean =>
     .prepare('SELECT 1 FROM room_queue WHERE trigger_id = ? AND webhook_id = ?')
     .get(fire.repeating_id, fire.due_at) !== undefined
 
+/** What started, by its two names. An app's refresh has no fire (`apps/refresh.ts`). */
+export type Run = Pick<FireRow, 'job_id' | 'message_id'>
+
 /** Whether the run has a job of its own in a group chat; null when its chat is gone. */
-function hasOwnJob(sqlite: DatabaseSync, { job_id }: FireRow): boolean | null {
+function hasOwnJob(sqlite: DatabaseSync, { job_id }: Run): boolean | null {
   const job = sqlite.prepare('SELECT is_default FROM jobs WHERE id = ?').get(job_id)
   return job === undefined ? null : job['is_default'] === 0
 }
@@ -157,7 +162,7 @@ function hasOwnJob(sqlite: DatabaseSync, { job_id }: FireRow): boolean | null {
  * Whether anything that follows from the run still runs or waits. A Direct chat's one job holds all the talk there too, so
  * a run there is known by its opening message only.
  */
-function isRunning(sqlite: DatabaseSync, fire: FireRow): boolean {
+export function isRunning(sqlite: DatabaseSync, fire: Run): boolean {
   if (fire.job_id === null || fire.message_id === null) return false
   const own = hasOwnJob(sqlite, fire)
   if (own !== false) return own !== null && somethingOpen(sqlite, fire.job_id, '')
@@ -171,7 +176,8 @@ function isRunning(sqlite: DatabaseSync, fire: FireRow): boolean {
   )
 }
 
-const isUnfinished = (sqlite: DatabaseSync, fire: FireRow): boolean =>
+/** Whether a run of a job still runs or waits for its chat. */
+export const isUnfinished = (sqlite: DatabaseSync, fire: FireRow): boolean =>
   fire.outcome === 'waiting' ? isQueued(sqlite, fire) : isRunning(sqlite, fire)
 
 /** The runs whose end can be stored now, for `settleFire`. */
@@ -190,7 +196,7 @@ const TurnSchema = z.object({
 })
 
 /** Why the run didn't end well, from the turn that ended last; null for a clean end. */
-function whyFailed(sqlite: DatabaseSync, fire: FireRow): string | null {
+export function whyFailed(sqlite: DatabaseSync, fire: Run): string | null {
   const own = hasOwnJob(sqlite, fire)
   const found = sqlite
     .prepare(

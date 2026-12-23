@@ -11,9 +11,43 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s4);
-  padding: var(--s2) var(--s4);
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--head-x, var(--s4));
   border-bottom: 1px solid var(--line2);
+  background: var(--bg);
+}
+
+/* What Score says of the app keeps to the left, however little that is; the buttons stay at the end. */
+[data-ui='bold'] .app-run-row > p {
+  flex: 1 1 0;
+}
+
+[data-ui='bold'] .app-run-row > p:empty {
+  flex-grow: 1000;
+}
+
+[data-ui='bold'] .app-run-about {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  color: var(--ink2);
+  font-size: var(--text-quiet);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .app-run-about b {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .app-run-bad {
+  color: var(--bad);
 }
 
 [data-ui='bold'] .app-run-row p {
@@ -32,6 +66,8 @@
 }
 
 [data-ui='bold'] .app-run-box iframe {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;

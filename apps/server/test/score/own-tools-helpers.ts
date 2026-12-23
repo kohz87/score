@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
+import { createApps } from '../../src/apps/apps.ts'
 import { createBoards } from '../../src/domain/boards/boards.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { KnowledgeAgentApi } from '../../src/knowledge/agent-api.ts'
@@ -22,6 +23,7 @@ import { AT, copyOf, rows } from './engine-helpers.ts'
 // Score's own tools on one database with a knowledge base of its own, called by an open run of `builder` and over MCP.
 
 export const RUN = 'sr_1'
+export const GUIDE = 'An app is one HTML file.'
 const PLACE = { sandbox: 'docker', network: false, folder: '/work/example' } as const
 
 /** An open run of the agent in its Direct chat. */
@@ -77,6 +79,7 @@ export async function ownWorld(options: { askPerson?: Pick<AskPerson, 'ask'> } =
   })
   access.patch('builder', { enabled: true, writesEnabled: true })
   const boards = createBoards({ db, ingest })
+  const apps = createApps({ db, ingest, media: null as never, workspaces: null as never, clock })
   const handlers: HandlerDeps = {
     db,
     access,
@@ -84,6 +87,7 @@ export async function ownWorld(options: { askPerson?: Pick<AskPerson, 'ask'> } =
     port: { taskAction: vi.fn(() => Promise.reject(new Error('no task is touched here'))) },
     knowledge: new KnowledgeAgentApi(vault, db, clock),
     boards,
+    apps: { store: apps, guide: GUIDE },
     clock,
   }
   const errors: unknown[] = []
@@ -95,7 +99,7 @@ export async function ownWorld(options: { askPerson?: Pick<AskPerson, 'ask'> } =
   })
   const turn = openTurn(db)
   return {
-    ...{ db, ingest, vault, access, handlers, boards, errors, turn, runner },
+    ...{ db, ingest, vault, access, handlers, boards, apps, errors, turn, runner },
     /** The engine's way in. */
     own: (name: string, args: Record<string, unknown> = {}, signal?: AbortSignal) =>
       runner.run(permission(name, args), signal ?? new AbortController().signal),

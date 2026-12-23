@@ -2,10 +2,12 @@ import type { BoardAuthor, BoardUndoRequest, StoredBoardChange, StreamEvent } fr
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../../data/api.ts'
-import { acted, begun, connectedBy, ended, typing } from './board-model.ts'
+import { clipOf, freshClip } from './board-clip.ts'
+import { addedTogether } from './board-group.ts'
+import { acted, begun, connectedBy, dropped, ended, typing } from './board-model.ts'
 import { createBoardSession, type BoardApi, type BoardSession } from './board-session.ts'
 import type { BoardStorage } from './board-store.ts'
-import { agentOf, testCard, TestBoard } from './board-test-server.ts'
+import { agentOf, testCard, testImage, TestBoard } from './board-test-server.ts'
 import type { Act } from './undo-list.ts'
 
 // Two browsers on one scripted server: requests that wait, fail or lose their answer, events late or twice, pages that are
@@ -125,10 +127,11 @@ const steps = fc.array(
         weight: 5,
         arbitrary: fc.constantFrom(...(['add', 'text', 'move', 'connect', 'delete'] as const)),
       },
+      { weight: 3, arbitrary: fc.constantFrom(...(['image', 'size', 'paste', 'paste'] as const)) },
       { weight: 6, arbitrary: fc.constantFrom(...(['answer', 'hear', 'hear twice'] as const)) },
       { weight: 1, arbitrary: fc.constantFrom(...(['lose', 'cut', 'back'] as const)) },
       { weight: 1, arbitrary: fc.constantFrom(...(['tick', 'leave'] as const)) },
-      { weight: 3, arbitrary: fc.constantFrom(...(['undo', 'nudge'] as const)) },
+      { weight: 3, arbitrary: fc.constantFrom(...(['undo', 'nudge', 'grow'] as const)) },
     ),
     a: nat,
     b: nat,
@@ -146,12 +149,13 @@ function ofOthers({ copy, history }: TestBoard, me: BoardAuthor) {
     ...[...copy.items.values()].filter(({ by }) => by.id !== me.id).map(({ id, by }) => [id, by]),
     ...[...copy.links.values()].filter(({ by }) => by.id !== me.id),
     ...others.flatMap(({ change, seq }) => {
-      if (change.type !== 'move' && change.type !== 'text') return []
+      if (change.type !== 'move' && change.type !== 'text' && change.type !== 'size') return []
       const later = history.some(
         (one) => one.seq > seq && one.change.type === change.type && one.change.id === change.id,
       )
       const item = copy.items.get(change.id)
       if (later || !item) return []
+      if (change.type === 'size') return [[item.id, item.w, item.h]]
       return [change.type === 'move' ? [item.id, item.x, item.y] : [item.id, item.text]]
     }),
   ]
@@ -159,6 +163,7 @@ function ofOthers({ copy, history }: TestBoard, me: BoardAuthor) {
 
 test('two browsers end up with the same board, whatever is lost, late, doubled, left or taken back', async () => {
   let took = 0
+  let whole = 0
   await fc.assert(
     fc.asyncProperty(steps, async (list) => {
       const server = new TestBoard()
@@ -176,7 +181,10 @@ test('two browsers end up with the same board, whatever is lost, late, doubled, 
       server.undo = (request, by = agentOf('nobody')) => {
         const before = ofOthers(server, by)
         const answer = undo.call(server, request, by)
-        expect('seq' in request && server.history[request.seq - 1]?.by).toEqual(by)
+        const seqs = 'seqs' in request ? request.seqs : 'seq' in request ? [request.seq] : []
+        expect(seqs.length).toBeGreaterThan(0)
+        for (const seq of seqs) expect(server.history[seq - 1]?.by).toEqual(by)
+        whole += seqs.length > 1 ? 1 : 0
         const after = ofOthers(server, by)
         for (const thing of before) expect(after).toContainEqual(thing)
         took += answer.undone.length
@@ -207,6 +215,8 @@ test('two browsers end up with the same board, whatever is lost, late, doubled, 
           browser.enter()
         } else if (does === 'add')
           session.act((model) => acted(model, { type: 'add', item: testCard({ x: a, y: b }) }))
+        else if (does === 'image')
+          session.act((model) => acted(model, { type: 'add', item: testImage({ x: a, y: b }) }))
         else if (does === 'undo') {
           const now = session.getSnapshot().model
           const last = now?.acts.findLast(({ undoId }) => undoId === undefined)?.changeId
@@ -217,6 +227,12 @@ test('two browsers end up with the same board, whatever is lost, late, doubled, 
           if (change?.type === 'text' && typed.get(saved(who, change.id)) === change.text)
             typed.delete(saved(who, change.id))
         } else if (!card || !other) continue
+        else if (does === 'paste') {
+          const clip = clipOf(view!, new Set([card.id, other.id]))
+          session.act((model) => addedTogether(model, freshClip(clip, { x: a, y: b }, [])))
+        } else if (does === 'size')
+          session.act((model) => dropped({ ...model, drag: { ...card, w: 100 + b } }, card))
+        else if (does === 'grow') session.nudge(card.id, { w: b % 2 ? 20 : -20 }, () => {})
         else if (does === 'nudge') session.nudge(card.id, { x: b % 2 ? 10 : -10, y: 0 }, () => {})
         else if (does === 'text') {
           const text = `typed ${++count}`
@@ -264,9 +280,10 @@ test('two browsers end up with the same board, whatever is lost, late, doubled, 
           if (key.startsWith(`${who} `)) expect(texts.has(text) || mine.has(text), text).toBe(true)
       })
     }),
-    { numRuns: 200 },
+    { numRuns: 1_500 },
   )
   expect(took).toBeGreaterThan(50)
+  expect(whole).toBeGreaterThan(5)
 }, 120_000)
 
 test('held arrow keys send nothing until they rest for 400 ms, and then one move', async () => {
@@ -298,6 +315,24 @@ test('held arrow keys send nothing until they rest for 400 ms, and then one move
   session.act((model) => acted(model, { type: 'delete', id: card.id }))
   while (browser.open.length) await browser.answer()
   expect(server.history.slice(2).map(({ change }) => change.type)).toEqual(['move', 'delete'])
+})
+
+test('held keys make an image larger in one change, and a move in between is its own', async () => {
+  const server = new TestBoard()
+  const image = testImage({ x: 100, y: 100 })
+  server.act({ type: 'add', item: image })
+  const browser = new Browser(server)
+  await browser.answer()
+  const { session } = browser
+  for (let count = 0; count < 3; count++) session.nudge(image.id, { w: 20 }, () => {})
+  expect(session.getSnapshot().view!.byId.get(image.id)).toMatchObject({ w: 540, h: 304 })
+  session.nudge(image.id, { x: 10, y: 0 }, () => {})
+  await browser.tick()
+  while (browser.open.length) await browser.answer()
+  expect(server.history.slice(1).map(({ change }) => change)).toEqual([
+    { type: 'size', id: image.id, w: 540 },
+    { type: 'move', id: image.id, x: 110, y: 100 },
+  ])
 })
 
 test('a refused batch goes one by one: only the wrong change is refused', async () => {

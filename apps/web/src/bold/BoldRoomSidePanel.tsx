@@ -2,6 +2,7 @@ import type { AgentSummary, Job, OutsideSession, Room } from '@score/contract'
 import { useMemo, useState, type ReactNode, type RefObject } from 'react'
 import { useStreamQuery } from '../data/query-client.ts'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { ChatOfFile } from './apps/save-source.ts'
 import { agentMood } from './bold-agents.ts'
 import type { SideMode } from './bold-room-types.ts'
 import { ChatActivity, StepCount, type ChatSource } from './chats/ChatSteps.tsx'
@@ -169,18 +170,21 @@ function PanelFrame({
     ...(graphJob ? [{ id: 'graph' as const, label: 'Graph' }] : []),
     ...(file ? [{ id: 'file' as const, label: file.work === 'screen' ? 'Screen' : 'File' }] : []),
   ]
+  const chatOfFile = useMemo(() => (chat.roomId ? { roomId: chat.roomId } : null), [chat.roomId])
   const opened = file && (
-    <PanelFile
-      jobId={file.jobId ?? chat.jobId}
-      work={file.work}
-      file={file.name}
-      agents={agents}
-      agentIds={chat.agentIds}
-      visible={visible}
-      onBack={file.onBack}
-      list={listTab}
-      cue={file.over ? <WaitingCue onBack={file.onCards} /> : null}
-    />
+    <ChatOfFile value={chatOfFile}>
+      <PanelFile
+        jobId={file.jobId ?? chat.jobId}
+        work={file.work}
+        file={file.name}
+        agents={agents}
+        agentIds={chat.agentIds}
+        visible={visible}
+        onBack={file.onBack}
+        list={listTab}
+        cue={file.over ? <WaitingCue onBack={file.onCards} /> : null}
+      />
+    </ChatOfFile>
   )
   // Full screen has room for the tree and the file side by side.
   const beside = mode === 'full' && !sheet
