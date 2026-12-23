@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
+import type { Boards } from '../../domain/boards/boards.ts'
 import type { Orchestrator } from '../../domain/orchestration/executor.ts'
 import type { EnginePort } from '../../engines/registry.ts'
 import type { Ingest } from '../../hub/ingest.ts'
@@ -15,6 +16,8 @@ export interface HandlerDeps {
   knowledge?: KnowledgeAgentApi
   /** The orchestration executor (PLAN 7.5a); without it the `orch.*` tools are not offered. */
   orchestrator?: Pick<Orchestrator, 'handleTool'>
+  /** Without it the `boards.*` tools are not offered. */
+  boards?: Pick<Boards, 'list' | 'read' | 'draw'>
   clock?: () => number
 }
 
@@ -22,7 +25,14 @@ export interface HandlerDeps {
 export type Caller =
   | { agentId: string; via: 'mcp' }
   /** The run that calls. `assertOpen` throws once its turn is stopped or over. */
-  | { agentId: string; via: 'engine'; runId: string; assertOpen(sqlite: DatabaseSync): void }
+  | {
+      agentId: string
+      via: 'engine'
+      runId: string
+      /** The model's reply that the call stands in: it was written before any answer to it. */
+      reply: string
+      assertOpen(sqlite: DatabaseSync): void
+    }
 
 /** One of Score's own tools. The way in checks the switches and the limits on requests before it calls `run`. */
 export interface OwnTool<A = unknown> {

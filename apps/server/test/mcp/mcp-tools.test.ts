@@ -37,6 +37,9 @@ test('end to end with the SDK client: tools list, rooms and tasks are scoped to 
   const tools = (await client.listTools()).tools.map((tool) => tool.name).sort()
   expect(tools).toEqual(
     [
+      'boards.change',
+      'boards.list',
+      'boards.read',
       'knowledge.read',
       'knowledge.search',
       'knowledge.write',

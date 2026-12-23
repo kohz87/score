@@ -36,6 +36,15 @@ export interface Boards {
     by: Who,
     runId: string | null,
   ): Promise<BoardChangesResponse>
+  /** For an agent: whether it may, and what it changes, is worked out in the transaction of the write itself. */
+  draw(
+    boardId: string,
+    by: Who,
+    prepare: (sqlite: DatabaseSync) => {
+      changes: readonly BoardChangeRequest[]
+      runId: string | null
+    },
+  ): Promise<BoardChangesResponse>
   undo(boardId: string, changeId: string, seq: number, by: Who): Promise<BoardUndoResponse>
   /** Everything an agent did in one run: for the person only. */
   undoRun(boardId: string, changeId: string, runId: string): Promise<BoardUndoResponse>
@@ -62,6 +71,12 @@ export function createBoards({ db, ingest }: { db: ScoreDb; ingest: Ingest }): B
   const upserted = (id: string, name: string, deleted = false): DomainEventDraft[] => [
     { type: 'board.upserted', data: { id, name, deleted } },
   ]
+  const draw: Boards['draw'] = (boardId, by, prepare) =>
+    write((sqlite, now) => {
+      const { changes, runId } = prepare(sqlite)
+      const { drafts, ...value } = changeBoard(sqlite, boardId, changes, by, runId, now)
+      return { value, drafts }
+    })
   return {
     list: () => db.read(listBoards),
     read: (boardId) => db.read((sqlite) => readBoard(sqlite, boardId)),
@@ -81,11 +96,8 @@ export function createBoards({ db, ingest }: { db: ScoreDb; ingest: Ingest }): B
         value: undefined,
         drafts: upserted(boardId, deleteBoard(sqlite, boardId, now), true),
       })),
-    change: (boardId, changes, by, runId) =>
-      write((sqlite, now) => {
-        const { drafts, ...value } = changeBoard(sqlite, boardId, changes, by, runId, now)
-        return { value, drafts }
-      }),
+    change: (boardId, changes, by, runId) => draw(boardId, by, () => ({ changes, runId })),
+    draw,
     undo: (boardId, changeId, seq, by) =>
       write((sqlite, now) => {
         const { drafts, ...value } = undoChange(sqlite, boardId, seq, by, changeId, now)

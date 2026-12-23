@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
+import { createBoards } from '../../src/domain/boards/boards.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { KnowledgeAgentApi } from '../../src/knowledge/agent-api.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
@@ -47,7 +48,8 @@ export function permission(name: string, args: Record<string, unknown>, over: ob
     call: { tool: 'own' as const, name, args },
     place: PLACE,
     digest: 'a'.repeat(64),
-    requestId: `${RUN}:1:${++calls}`,
+    // Each call in a reply of its own.
+    requestId: `${RUN}:${++calls}:1`,
     runId: RUN,
     agentId: 'builder',
   }
@@ -74,12 +76,14 @@ export async function ownWorld(options: { askPerson?: Pick<AskPerson, 'ask'> } =
     room('secret', ['lead', 'reviewer'])
   })
   access.patch('builder', { enabled: true, writesEnabled: true })
+  const boards = createBoards({ db, ingest })
   const handlers: HandlerDeps = {
     db,
     access,
     ingest: { submit: (observation) => ingest.submit(observation) },
     port: { taskAction: vi.fn(() => Promise.reject(new Error('no task is touched here'))) },
     knowledge: new KnowledgeAgentApi(vault, db, clock),
+    boards,
     clock,
   }
   const errors: unknown[] = []
@@ -91,7 +95,7 @@ export async function ownWorld(options: { askPerson?: Pick<AskPerson, 'ask'> } =
   })
   const turn = openTurn(db)
   return {
-    ...{ db, ingest, vault, access, handlers, errors, turn, runner },
+    ...{ db, ingest, vault, access, handlers, boards, errors, turn, runner },
     /** The engine's way in. */
     own: (name: string, args: Record<string, unknown> = {}, signal?: AbortSignal) =>
       runner.run(permission(name, args), signal ?? new AbortController().signal),

@@ -5,6 +5,7 @@ import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
 import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
 import { HttpError } from '../../../errors.ts'
 import { mcpAccessState } from '../../../mcp/access.ts'
+import { BOARD_TOOLS } from '../../../mcp/handlers/boards.ts'
 import { ownTools } from '../../../mcp/handlers/index.ts'
 import { KNOWLEDGE_TOOLS } from '../../../mcp/handlers/knowledge.ts'
 import { assertSwitches, refusalText } from '../../../mcp/handlers/rights.ts'
@@ -33,9 +34,10 @@ export interface OwnCaller {
 
 /** `orch.*` is for a lead's turn (RT.R3-11). */
 const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
-  [...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS, ...KNOWLEDGE_TOOLS].map(
-    (tool) => [tool.name, tool],
-  ),
+  [
+    ...[...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS],
+    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS],
+  ].map((tool) => [tool.name, tool]),
 )
 /** Only for a turn that works on a task of its agent. */
 const ENDS_A_TASK: ReadonlySet<string> = new Set(TASK_END_TOOLS.map(({ name }) => name))
@@ -61,6 +63,10 @@ const AUTHORS: Partial<Record<string, string>> = {
   'tasks.list': 'Whoever made these tasks, and the agents that worked on them.',
   'knowledge.search': 'Whoever wrote these notes and documents.',
   'knowledge.read': 'Whoever wrote this note or document.',
+  'boards.list': 'Whoever named these boards.',
+  'boards.read': 'The people and agents that drew on this board; `by` names who added a card.',
+  // The text that somebody else set meanwhile is in it.
+  'boards.change': 'Score, and whoever wrote the texts that it repeats.',
 }
 
 const NOT_AVAILABLE = "This tool isn't available to you."
@@ -184,7 +190,9 @@ export function createOwnTools({
       if (!checked.ok) return answer('error', checked.text)
       if (tool.name === 'rooms.post' && checked.args['roomId'] === from.roomId)
         return answer('error', SAME_CHAT)
-      const caller: Caller = { agentId, via: 'engine', runId, assertOpen }
+      // `<run>:<reply>:<call>`, as `turn-tools.ts` makes it.
+      const reply = requestId.slice(0, requestId.lastIndexOf(':'))
+      const caller: Caller = { agentId, via: 'engine', runId, reply, assertOpen }
       try {
         // The person may have turned a switch since the gate looked; a write looks once more in its own transaction.
         assertSwitches(handlers.access.get(agentId), tool.writes)
