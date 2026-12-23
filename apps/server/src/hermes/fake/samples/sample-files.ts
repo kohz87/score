@@ -22,27 +22,22 @@ const HTML_PAGE = `<!doctype html>
   .bars { display: flex; align-items: flex-end; gap: 10px; height: 180px; margin: 20px 0; }
   .bars div { flex: 1; border-radius: 6px 6px 0 0; background: #a9c2f2; }
   .bars div.top { background: #2f6fe0; }
-  button { font: inherit; padding: 8px 16px; border: 0; border-radius: 99px; color: #fff; background: #1d1f24; }
+  summary { cursor: pointer; font-weight: 600; }
 </style>
 </head>
 <body>
 <h1>Jobs this week</h1>
 <p id="line">21 jobs, made-up figures.</p>
-<div class="bars" id="bars"></div>
-<button type="button" id="more">Count one more</button>
-<script>
-  let jobs = 21
-  for (const height of [62, 48, 100, 55, 71, 18, 26]) {
-    const bar = document.createElement('div')
-    bar.style.height = height + '%'
-    if (height === 100) bar.className = 'top'
-    document.getElementById('bars').append(bar)
-  }
-  document.getElementById('more').addEventListener('click', () => {
-    jobs += 1
-    document.getElementById('line').textContent = jobs + ' jobs, made-up figures.'
-  })
-</script>
+<div class="bars">
+${[62, 48, 100, 55, 71, 18, 26]
+  .map(
+    (height) => `  <div${height === 100 ? ' class="top"' : ''} style="height: ${height}%"></div>`,
+  )
+  .join('\n')}
+</div>
+<details><summary>By agent</summary><p>lead 4, builder 9, reviewer 5, designer 3</p></details>
+<!-- Previews run no scripts; the page is whole without this one. -->
+<script>document.getElementById('line').append(' Counted by a script.')</script>
 </body>
 </html>
 `

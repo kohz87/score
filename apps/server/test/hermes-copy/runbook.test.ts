@@ -24,9 +24,8 @@ test('the runbook has every command Score shows, and no other that names an agen
   const jobs = [jobOf({ id: 'a1b2', enabled: true })]
   const shown = [
     ...commandsFor('builder', { jobs, tasks: [] }, [{ id: 'builder', state: 'on' }]),
-    ...commandsBack('builder', [{ id: 'a1b2', title: 'Digest' }]),
     hold!,
-    { command: hold!.command.replace(' schedule ', ' unblock ') },
+    ...commandsBack('builder', [{ id: 'a1b2', title: 'Digest' }], [task]),
   ].map(({ command }) => command)
   expect(shown).toHaveLength(6)
   expect([...new Set(written)].sort()).toEqual([...shown].sort())

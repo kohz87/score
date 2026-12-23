@@ -35,7 +35,8 @@ declare module 'fastify' {
     // Present when the app has a database: sends the turns that wait. Nobody waits for it.
     dispatchTurns?: () => void
     // Present with an orchestrator: one look at what repeats, and at how its runs ended (RT.R5-7).
-    repeating?: { tick(): Promise<void>; settle(): Promise<void> }
+    /** `stopped`: asked before each thing it starts. */
+    repeating?: Record<'tick' | 'settle', (stopped?: () => boolean) => Promise<void>>
     // Present only when the web terminal is on (SCORE_TERMINAL=1) and its native module loaded.
     terminals?: TerminalManager
   }

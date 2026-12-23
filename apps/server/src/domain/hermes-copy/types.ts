@@ -118,6 +118,14 @@ export const ImportedFromSchema = z.strictObject({ copy: z.string().min(1) })
 /** Jobs and tasks of a move, in the transaction of the move. */
 export interface CopiedWork {
   copy(tx: DatabaseSync, move: CopyMove): Pick<Taken, 'jobs' | 'tasks'>
-  /** The way back: turns the copied jobs off and leaves the tasks. The names of the jobs that were on. */
-  undo(tx: DatabaseSync, taken: Pick<Taken, 'jobs' | 'tasks'>, now: string): string[]
+  /**
+   * The way back of the agent: turns off its copied jobs, and leaves the tasks and the jobs that are another agent's now. The
+   * names of the jobs that were on.
+   */
+  undo(
+    tx: DatabaseSync,
+    agentId: string,
+    taken: Pick<Taken, 'jobs' | 'tasks'>,
+    now: string,
+  ): string[]
 }

@@ -10,7 +10,14 @@ import { boldAgentWorkspaceLink } from './bold-links.ts'
 import { AgentName } from './BoldWorkbenchAgentName.tsx'
 import { agentFileLink } from './chats/files-model.ts'
 import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
-import { fileKind, fileLanguage, hasPreview, readableText, type FileKind } from './file-kind.ts'
+import {
+  fileKind,
+  fileLanguage,
+  hasPreview,
+  hasScripts,
+  readableText,
+  type FileKind,
+} from './file-kind.ts'
 import './bold-workbench-file.css'
 
 type Draft = Workbench['drafts'][number]
@@ -40,12 +47,12 @@ async function loadText(draft: Draft, signal: AbortSignal): Promise<string | nul
 function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: string }) {
   if (kind === 'page')
     return (
-      // An origin of its own: the page's script runs, and reaches neither Score nor the network (http/page-view.ts).
+      // An origin of its own, without scripts: it reaches neither Score nor the network (http/page-view.ts).
       <iframe
         className="bold-file-page"
         title={draft.title}
         src={address(draft, 'page')}
-        sandbox="allow-scripts"
+        sandbox=""
         referrerPolicy="no-referrer"
       />
     )
@@ -179,6 +186,9 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
       }
     >
       <div className="bold-file" data-kind={kind} data-draft={draft.id}>
+        {kind === 'page' && preview && text && hasScripts(text) && (
+          <p className="bold-file-note">Scripts are off in previews.</p>
+        )}
         {body}
         {text && text.length > MAX_SHOWN && (
           <p className="bold-file-note">Only the first 512 KB are shown.</p>

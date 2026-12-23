@@ -60,7 +60,6 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
     onSend: receipts.onSend,
   }
 
-  /** Its rights there are the ones the person gave it in Hermes, so no password is asked. */
   async function goBack(agentId: string): Promise<EngineChanged> {
     let changed: EngineChanged | undefined
     await ingest.submit({
@@ -89,15 +88,23 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
     const body = PutEngineRequestSchema.parse(request.body)
     const { model, password, instructionsDigest } = body
     const to = body.engine
-    if (!isOwnEngine(to)) return goBack(agentId)
+    async function confirm(): Promise<void> {
+      const security = deps.security()
+      if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
+      await security.verify(password, sessionKey(request.headers.cookie))
+    }
+    // In Hermes, too, it can run commands as the person's own account, whatever it could do there before.
+    if (!isOwnEngine(to)) {
+      db.read((sqlite) => previewReturn(sqlite, agentId))
+      await confirm()
+      return goBack(agentId)
+    }
     db.read((sqlite) => changeableFrom(sqlite, agentId, to))
     // A coding program runs commands as the person's own account.
     if (isCodingRuntime(to)) {
       if (instructionsDigest === undefined)
         throw new HttpError(400, 'bad_request', 'Read what Codex would get first, then change it.')
-      const security = deps.security()
-      if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
-      await security.verify(password, sessionKey(request.headers.cookie))
+      await confirm()
     } else if (!model) throw new HttpError(422, 'model_missing', 'Choose a model for this agent.')
 
     const stored = db.read((sqlite) => folderAfter(sqlite, agentId, to))

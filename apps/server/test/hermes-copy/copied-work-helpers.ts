@@ -48,6 +48,6 @@ export function goBack(db: ScoreDb, at: string, agentId = 'builder'): string[] {
       .prepare('SELECT id, taken FROM hermes_copies WHERE agent_id = ? AND returned_at IS NULL')
       .get(agentId) as { id: string; taken: string }
     sqlite.prepare('UPDATE hermes_copies SET returned_at = ? WHERE id = ?').run(at, open.id)
-    return copiedWork.undo(sqlite, TakenSchema.parse(JSON.parse(open.taken)), at)
+    return copiedWork.undo(sqlite, agentId, TakenSchema.parse(JSON.parse(open.taken)), at)
   })
 }

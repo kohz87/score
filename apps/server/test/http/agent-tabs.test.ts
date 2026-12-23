@@ -92,6 +92,18 @@ test('mutations need a paired human and valid bodies', async () => {
     400,
   )
 })
+test('what an agent remembers and its files are read by a paired browser only', async () => {
+  const anonymous = { 'x-score-client': 'web' }
+  for (const [method, url, body] of [
+    ['GET', '/api/agents/builder/memory', undefined],
+    ['GET', '/api/agents/builder/files/SOUL.md', undefined],
+    ['POST', '/api/agents/builder/files/SOUL.md/preview', { content: '' }],
+  ] as const) {
+    const denied = await call(method, url, body, anonymous)
+    expect([denied.statusCode, denied.json().error.code], url).toEqual([401, 'not_paired'])
+    expect((await call(method, url, body)).statusCode, url).toBe(200)
+  }
+})
 test('skills: list, toggle, install, hub search', async () => {
   const list = (await call('GET', '/api/agents/builder/skills')).json()
   expect(list.items).toContainEqual({ name: 'collaboration', enabled: true })

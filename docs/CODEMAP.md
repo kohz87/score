@@ -314,6 +314,7 @@ likely to be the entry point for a change.
 - `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 560px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
 - `e2e/v2-file-names.spec.ts` — a file's name in a message or step opens in the panel and the chat stays; a missing file says so; a step's whole result.
 - `e2e/v2-panel-decisions.spec.ts` — a waiting card is never under the panel, the chat list is out of reach behind it, and 44px for a finger on every decision button.
+- `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
 - `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
@@ -552,6 +553,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and caption.
 - `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a sandboxed frame), with Preview, Source, Copy, Download and the workspace link; says when it isn’t there.
 - `apps/web/src/bold/PanelFile.tsx` — the panel's File tab: the way back, and the changed file, handed-over file, agent's file or screen the address names.
+- `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a frame that runs no scripts, and says so), with Preview, Source, Copy, Download and the workspace link.
+- `apps/web/src/bold/PanelFile.tsx` — the panel's File tab: the way back, and the changed file, handed-over file or screen the address names.
 - `apps/web/src/bold/PanelFileFrame.tsx` — the bar, scroll area and footer of an open file, and its Copy button.
 - `apps/web/src/bold/PanelFile.test.tsx` — changed files, screens, drafts, a missing file, and that an address never opens another item (property).
 - `apps/web/src/bold/file-kind.ts` — a file's kind and language by its name; JSON laid out.
@@ -1197,7 +1200,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
 - `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
-- `apps/server/src/http/page-view.ts` — the sandbox policy an HTML file is served under as a page.
+- `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, and the policy that lets it reach nothing.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1464,7 +1467,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/chat-efforts.ts` — an agent's effort in one chat: levels, set, list, and the effort a turn runs at.
 - `apps/server/src/domain/chat-models.ts` — an agent's model in one chat: set, list, and the model a turn runs on.
 - `apps/server/src/domain/recipe-schedules.ts` — a recipe's schedule: set, list, due fires, missed and failed runs.
-- `apps/server/src/domain/repeating-runner.ts` — each tick: start due recipe runs, post repeating jobs' new results.
+- `apps/server/src/domain/repeating-runner.ts` — each tick: start due recipe runs, post repeating jobs' new results; a close, hold or pause stops it at the next job.
 - `apps/server/src/domain/routine-targets.ts` — where a repeating job's results go, and posting each result once.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
@@ -1479,9 +1482,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/hermes-copy/` — the copy from Hermes; `types.ts`: what its parts hand each other.
 - `apps/server/src/domain/hermes-copy/plan.ts` — what a move would do, pure; `plan-{texts,notes,skills,items}.ts` are its parts.
 - `apps/server/src/domain/hermes-copy/preview.ts` — reads, plans, digest, what the browser gets.
-- `apps/server/src/domain/hermes-copy/blockers.ts` — Score's own blockers and the commands for Hermes.
+- `apps/server/src/domain/hermes-copy/blockers.ts` — Score's own blockers, and the one list of command pairs for Hermes (what stops, what lets go).
 - `apps/server/src/domain/hermes-copy/standard-texts.ts` — hashes of Hermes' own `SOUL.md` texts.
-- `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `provider-match.ts` finds the same provider in Score; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original; `copy-by-hand.ts` is one job given to another agent.
+- `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `provider-match.ts` finds the same provider in Score; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original, which are open and which were on hold; `copy-by-hand.ts` is one job given to another agent.
 - `apps/server/src/domain/hermes-copy/apply.ts` — the move; `around.ts` jobs and tasks for preview and move; `folder.ts` its folder; `moved-rows.ts` its rows.
 - `apps/server/src/domain/hermes-copy/back.ts` — the way back; `leave.ts` leaving, taking back, noting a removal.
 - `apps/server/src/domain/hermes-copy/board.ts` — what open boards hear after a move or return; `left-state.ts` — what still ties Score to Hermes.
@@ -1721,7 +1724,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/memory-tools-helpers.ts` — the engine with memory joined. `blank-note.property.test.ts`: a deleted note's text in the transcript.
 - `apps/server/test/score/compaction*.ts` — their tests; `compaction-helpers.ts` plays long chats.
 - `apps/server/test/score/sub-agent-limits.test.ts`, `sub-agent-limits.property.test.ts` — the limits, cards and counts of helpers.
-- `apps/server/test/score/r4-join.test.ts` — RT.R4 through the routes of a whole server in fake mode; `join-chats.property.test.ts` — chats with summaries and rewinds against a chat that never had them, and a crash; `join-offered.property.test.ts` — offered tools against the gate; `join-fixes.test.ts` — what was wrong at the join.
+- `apps/server/test/score/r4-join.test.ts` — RT.R4 through the routes of a whole server in fake mode; `join-chats.property.test.ts` — chats with summaries and rewinds against a chat that never had them, and a crash; `join-offered.property.test.ts` — offered tools against the gate; `memory-chains.property.test.ts` — who may write memory, over chains of tasks; `join-fixes.test.ts` — what was wrong at the join.
 - `apps/server/test/score/r5-join*.ts` — tasks and jobs on the whole server; `r5-join-helpers.ts` starts it.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.

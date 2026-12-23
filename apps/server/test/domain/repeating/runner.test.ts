@@ -21,13 +21,16 @@ afterEach(async () => {
   await ingest.close()
   r.close()
 })
-const runner = (hold: string | null = null) =>
+const runner = (
+  hold: string | null | (() => string | null) = null,
+  submit: Ingest['submit'] = (observation) => ingest.submit(observation),
+) =>
   repeatingRunner({
-    ...{ db: r.db, ingest, clock: () => r.now },
+    ...{ db: r.db, ingest: { ...ingest, submit }, clock: () => r.now },
     orchestrator: { createWorkflowRun: () => Promise.reject(new Error('no recipes here')) },
     port: {
       ...{ engines: {} as never, readRoutineOutputs: async () => [] },
-      executionHold: () => hold,
+      executionHold: () => (typeof hold === 'function' ? hold() : hold),
     },
     dispatch: () => (dispatched += 1),
     onError: (message) => errors.push(message),
@@ -79,6 +82,39 @@ test('a held installation starts nothing and says so', async () => {
   })
   expect([r.count('message_runs'), dispatched]).toEqual([0, 0])
 })
+
+test.each(['close', 'hold', 'pause'] as const)(
+  'R5-7d: a %s in the middle of a tick: the job under way is whole, and no other starts',
+  async (what) => {
+    const ids = ['team', 'other', 'dm'].map((deliverTo) => r.make({ ...hourly, deliverTo }).id)
+    r.now += 60 * MIN
+    let [closing, hold]: [boolean, string | null] = [false, null]
+    const stopped = () => closing
+    // As soon as the first job is stored, and before the tick goes on.
+    let after = 0
+    const submit: Ingest['submit'] = async (observation) => {
+      const stored = await ingest.submit(observation)
+      if (after || r.count("score_fires WHERE outcome = 'started'") === 0) return stored
+      after += 1
+      if (what === 'close') closing = true
+      if (what === 'hold') hold = 'This is a copy of another home.'
+      if (what === 'pause')
+        r.db.sqlite.prepare("INSERT INTO agent_pauses VALUES ('builder', ?)").run(r.at())
+      return stored
+    }
+    await runner(() => hold, submit).tick(stopped)
+    const outcomes = ids.map((id) => r.fires(id).map((line) => line.outcome))
+    const rest = what === 'close' ? [[], []] : [['skipped'], ['skipped']]
+    expect(
+      outcomes.sort((a, b) => Number(b[0] === 'started') - Number(a[0] === 'started')),
+    ).toEqual([['started'], ...rest])
+    expect([r.count('message_runs'), dispatched, errors]).toEqual([1, what === 'close' ? 0 : 1, []])
+    if (what !== 'close') return
+    // The next start does the others, on time.
+    await runner().tick()
+    for (const id of ids) expect(r.fires(id).map((line) => line.outcome)).toEqual(['started'])
+  },
+)
 
 test('a clock that was years ahead: once it is right again, each job goes on with its schedule', async () => {
   const cron = { schedule: '0 * * * *', timezone: 'UTC' }

@@ -3,6 +3,7 @@ import { ORCH_ACKNOWLEDGEMENT_TEXT, type RecipeScheduleRequest } from '@score/co
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { recipeSchedule, setRecipeSchedule } from '../../src/domain/recipe-schedules.ts'
 import { repeatingRunner } from '../../src/domain/repeating-runner.ts'
+import { setTeamPaused } from '../../src/domain/team-pause.ts'
 import { stepTuning } from '../../src/domain/workflows/step-tuning.ts'
 import {
   agent,
@@ -219,3 +220,42 @@ test('a recipe with optional inputs can’t repeat either', () => {
     /asks for inputs/,
   )
 })
+
+test.each(['close', 'hold', 'pause'] as const)(
+  'R5-7d: a %s in the middle of a tick starts no further recipe',
+  async (what) => {
+    const ids = [recipe(), recipe(), recipe()]
+    for (const id of ids) h.db.tx((sqlite) => setRecipeSchedule(sqlite, id, request(), now()))
+    await h.scheduler.advance(3_600_000)
+    let [closing, hold, made]: [boolean, string | null, number] = [false, null, 0]
+    const port = enginePort({ port: h.port, db: h.db })
+    const { tick } = repeatingRunner({
+      ...{ db: h.db, ingest: h.ingest, clock: () => h.scheduler.now() },
+      port: {
+        engines: port.engines,
+        readRoutineOutputs: async () => [],
+        executionHold: () => hold,
+      },
+      orchestrator: {
+        async createWorkflowRun(...args) {
+          made += 1
+          // While the first run is being made.
+          if (what === 'close') closing = true
+          if (what === 'hold') hold = 'This is a copy of another home.'
+          if (what === 'pause') setTeamPaused(h.db.sqlite, now())
+          return h.orch.createWorkflowRun(...args)
+        },
+      },
+    })
+    await tick(() => closing)
+    expect(made).toBe(1)
+    const last = ids.map((id) => h.db.read((sqlite) => recipeSchedule(sqlite, id))!.lastRun)
+    expect(last.filter((run) => run?.outcome === 'started' && run.briefId)).toHaveLength(1)
+    const others = last.filter((run) => run?.outcome !== 'started')
+    // Not touched by a shutdown: the next start finds them. Otherwise they say why.
+    const reason = what === 'hold' ? hold : 'Work was paused.'
+    expect(others).toMatchObject(
+      what === 'close' ? [null, null] : Array(2).fill({ outcome: 'failed', reason }),
+    )
+  },
+)

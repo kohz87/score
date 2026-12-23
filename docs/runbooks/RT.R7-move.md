@@ -38,7 +38,7 @@ Ctrl-C. Then `ls "$R/home/hermes-keys"` must show nothing or say that there is n
 **4. Each agent**, with a clock beside it: time per preview, and for texts, notes, skills, jobs and tasks how many were found, copied and left.
 1. The agent's page, "Move to Score": the owner reads the preview.
 2. Move it. One turn with a cheap model.
-3. Back to Hermes. **Write nothing to an agent that is on Hermes.**
+3. Back to Hermes, with the security password. **Write nothing to an agent that is on Hermes.**
 4. Move it a second time: no job and no task may be there twice.
 
 One agent: "Leave in Hermes", then take it back in Settings › Connections.
@@ -102,7 +102,7 @@ Those that matter are imported with the button in Score while the agent is still
 | 1 | Pause its jobs, one by one | `hermes -p <id> cron pause <job>` | the page no longer names the job | `hermes -p <id> cron resume <job>` |
 | 1b | Hold its tasks that are ready to start | `hermes -p default kanban --board <board> schedule <task>` | the page no longer names the task | `hermes -p default kanban --board <board> unblock <task>` |
 | 2 | Look | the agent's page, "Move to Score" | nothing is in the way, and the owner has read what stays behind | - |
-| 3 | Move | "Move" | the page says Score, or Codex | "Back to Hermes" on the same page |
+| 3 | Move | "Move" | the page says Score, or Codex | "Back to Hermes" on the same page, with the security password; then the commands it shows |
 | 4 | A turn in an old chat | ask what was said last | it knows, from the recap | - |
 | 5 | A turn in a room | mention it | it answers there | - |
 | 6 | Turn on its jobs in Score, one at a time | the switch in Repeating jobs | the next time is right; Settings › Connections names no job that is on twice | the switch |
@@ -127,6 +127,6 @@ move; the page shows its end. That date goes into `docs/TASKLOG.md`. Until then 
 | A task is done twice | one that waited for another became ready in Hermes after the move, while a gateway is on | hold it in Hermes, or step 7 right after the move |
 | It answers differently | another model, or another way of being told its texts | compare the texts on its page; choose the model again |
 | It doesn't know what was said | the recap is short | ask it to read the chat; or "Back to Hermes" |
-| "Back to Hermes" names turns, texts and jobs | Hermes doesn't know what happened since the move | read them first; the chats stay in Score, and a second move offers the texts again |
+| "Back to Hermes" names turns, texts, jobs and open tasks | Hermes doesn't know what happened since the move | read them first; the chats stay in Score, and a second move offers the texts again. An open task stays in Score with the agent named beside it: finish or cancel it there **before** its `unblock` is typed, or it is done twice |
 | The line at the start names another folder or gateway | `SCORE_HERMES_HOME` or `SCORE_HERMES_URL` is set wrong | stop Score before anything is clicked |
 | Two servers on one home or one Hermes | the rehearsal's was still on | stop the rehearsal's; it has port 8760 |

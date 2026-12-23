@@ -431,7 +431,7 @@ test('an HTML file is text, and a page in its sandbox only when that is asked fo
   const page = await call('GET', `${W}/file?path=page.html&view=page`)
   expect(page.headers['content-type']).toBe('text/html; charset=utf-8')
   expect(page.headers['content-security-policy']).toMatch(
-    /^sandbox allow-scripts; default-src 'none'; .*frame-ancestors 'self'$/,
+    /^sandbox; default-src 'none'; .*frame-ancestors 'self'$/,
   )
   const other = await call('GET', `${W}/file?path=README.md&view=page`)
   expect(other.headers['content-type']).toBe('text/plain; charset=utf-8')

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
 import { expect, test } from 'vitest'
 import { createRepeating, getJob } from '../../src/domain/repeating/store.ts'
 import { deleteRoom } from '../../src/domain/room-delete.ts'
@@ -183,6 +184,27 @@ test('after a shutdown began, no wake, no event and no tick starts anything', as
   await at.ingest.drain()
   expect(openings(w.db)).toEqual([])
   expect(readTaskRow(w.db.sqlite, id)).toMatchObject({ status: 'ready' })
+})
+
+test('R5-7d: a shutdown while a tick is half done: the tick is told, and the shutdown waits for it', async () => {
+  const w = world()
+  const at = await serve(w.disk, w.clock, { every: 10 })
+  let stopped: (() => boolean) | undefined
+  let goOn = () => {}
+  at.app.repeating!.tick = (asked) => {
+    stopped ??= asked
+    return new Promise((resolve) => (goOn = resolve))
+  }
+  // The server's own timer.
+  for (let i = 0; i < 400 && !stopped; i += 1) await wait(5)
+  expect(stopped!()).toBe(false)
+  let over = false
+  const closing = at.work.close().then(() => (over = true))
+  expect(stopped!()).toBe(true)
+  await wait(20)
+  expect(over).toBe(false)
+  goOn()
+  await closing
 })
 const LATE = {
   ...{ title: 'Late', assignee: 'builder', wanted: true, createdBy: 'you' },

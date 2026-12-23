@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { HermesLeftResponse } from '@score/contract'
 import { z } from 'zod'
 import { readRow } from '../repeating/rows.ts'
-import { readTaskRow } from '../score-tasks/rows.ts'
+import { readTaskRow, type TaskRow } from '../score-tasks/rows.ts'
+import { originalOfKey } from './map-task.ts'
 import type { HermesJob } from './types.ts'
 
 // Which job or task in Score is the copy of which one in Hermes (RT.R7-5). Kept in `command_intents` under the key of the
@@ -18,6 +19,8 @@ const PayloadSchema = z.object({
   given: z.string(),
   /** How many comments of the original were seen. */
   comments: z.int().nonnegative(),
+  /** For a task: whether it was on hold there (`scheduled`) when it was copied. Absent in older notes: not known. */
+  held: z.boolean().optional(),
 })
 export type CopyNote = z.infer<typeof PayloadSchema> & { scoreId: string }
 
@@ -89,6 +92,29 @@ export function originalJobs(
       id: hermesId.slice(own.length),
       title: readRow(sqlite, scoreId)?.title ?? hermesId.slice(own.length),
     }))
+}
+
+export interface OpenCopy {
+  row: TaskRow
+  /** Null: its key isn't one of a task in Hermes. */
+  original: { board: string; id: string } | null
+  held: boolean | undefined
+}
+
+/** The copies of tasks this agent's moves brought along that aren't done, whoever has them now; the oldest first. */
+export function openCopies(sqlite: DatabaseSync, agentId: string): OpenCopy[] {
+  const start = noteId('task', '')
+  return sqlite
+    .prepare(NOTES)
+    .all()
+    .filter((note) => String(note['id']).startsWith(start))
+    .flatMap((note) => {
+      const { agentId: owner, scoreId, held } = asNote(note)
+      const row = owner === agentId ? readTaskRow(sqlite, scoreId) : undefined
+      if (!row || row.status === 'done' || row.status === 'archived') return []
+      return [{ row, original: originalOfKey(String(note['id']).slice(start.length)), held }]
+    })
+    .sort((a, b) => a.row.n - b.row.n)
 }
 
 /** The id of a job as the list of Hermes' jobs has it: unique only together with its agent. */

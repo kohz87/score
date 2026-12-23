@@ -99,8 +99,11 @@ test('leaving an agent in Hermes and taking it back asks Hermes for nothing', as
   })
 })
 
-test('every write needs the paired browser, and refuses before it reads', async () => {
-  await withRoutes(['lead'], async ({ send, calls }) => {
+test('every write and the preview need the paired browser, and refuse before they read', async () => {
+  await withRoutes(['lead'], async ({ send, calls, asked }) => {
+    const before = asked.length
+    const preview = await send('GET', '/api/agents/lead/hermes-copy?to=score', undefined, false)
+    expect(preview.statusCode).toBe(401)
     for (const [method, path] of [
       ['POST', 'hermes-copy'],
       ['PUT', 'left-in-hermes'],
@@ -109,6 +112,7 @@ test('every write needs the paired browser, and refuses before it reads', async 
       const response = await send(method, `/api/agents/lead/${path}`, undefined, false)
       expect(response.statusCode).toBe(401)
     }
+    expect(asked).toHaveLength(before)
     expect((await send('GET', LEFT)).json<HermesLeftResponse>().left).toEqual([])
     expect(calls).toEqual([])
   })

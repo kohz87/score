@@ -134,11 +134,13 @@ export function registerAgentRoutes(
     if (!ids.includes(agentId)) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
     return { agentId, file: file.data }
   }
-  app.get('/api/agents/:agentId/files/:file', async (request) => {
+  // Its answers hold the file's text, those of the preview too.
+  const reading = { preHandler: humanGuard(app.pairing) }
+  app.get('/api/agents/:agentId/files/:file', reading, async (request) => {
     const { agentId, file } = await fileTarget(request.params)
     return port.readAgentFile(agentId, file)
   })
-  app.post('/api/agents/:agentId/files/:file/preview', async (request) => {
+  app.post('/api/agents/:agentId/files/:file/preview', reading, async (request) => {
     const { agentId, file } = await fileTarget(request.params)
     const { content } = PreviewBodySchema.parse(request.body)
     assertFileContent(content)

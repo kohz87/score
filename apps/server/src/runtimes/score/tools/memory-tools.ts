@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
 import { addNote, MEMORY_LIMITS, removeNote } from '../../../domain/score-agents/memory.ts'
+import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
+import { isAgentMade } from '../../../domain/score-tasks/rows.ts'
 import { capabilitiesOf } from '../../../engines/engine-of.ts'
 import { HttpError } from '../../../errors.ts'
 import type { OwnTool } from '../tool-specs.ts'
@@ -44,23 +46,35 @@ const SPECS: readonly OwnTool[] = [
 ]
 export const MEMORY_TOOL_NAMES: readonly string[] = SPECS.map(({ name }) => name)
 
+const JobSourceRow = z.object({
+  sourced: z.int().transform((value) => value === 1),
+  kind: z.string().nullable(),
+  startedBy: z.string().nullable(),
+})
+
 const OUTSIDE = 'Memory can’t be written in this chat.'
 const TOO_MANY = `Only ${MEMORY_WRITES_A_TURN} notes can be written or forgotten in one turn.`
 
 /**
  * Null: this open turn may write. In a job that a trigger started, the text of strangers could write itself into every later
- * chat. A kind of source that isn't known here counts as one.
+ * chat. A kind of source that isn't known here counts as one. So does a task that an agent made, or that builds on one: a
+ * trigger's text may have made the agent do that.
  */
 function refusalFor(sqlite: DatabaseSync, run: { agentId: string; runId: string }): string | null {
   const caller = ownCaller(sqlite, run)
   if (!caller) return TURN_STOPPED
-  const safe = sqlite
-    .prepare(
-      `SELECT 1 FROM jobs WHERE id = ?
-         AND (source IS NULL OR json_extract(source, '$.kind') IN ('schedule', 'task'))`,
-    )
-    .get(caller.jobId)
-  return safe === undefined ? OUTSIDE : null
+  const job = JobSourceRow.parse(
+    sqlite
+      .prepare(
+        `SELECT source IS NOT NULL AS sourced, json_extract(source, '$.kind') AS kind,
+           json_extract(source, '$.triggerId') AS startedBy FROM jobs WHERE id = ?`,
+      )
+      .get(caller.jobId),
+  )
+  if (job.sourced && job.kind !== 'schedule' && job.kind !== 'task') return OUTSIDE
+  // A task in a Direct chat has no job of its own. The job of an earlier try still names its task.
+  const task = taskOfRun(sqlite, run.runId) ?? (job.kind === 'task' ? (job.startedBy ?? '') : null)
+  return task !== null && isAgentMade(sqlite, task) ? OUTSIDE : null
 }
 
 /** For the gate, which knows the agent only; the runner looks at the turn itself. Null: not one of these tools. */

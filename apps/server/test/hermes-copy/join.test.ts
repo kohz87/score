@@ -20,6 +20,7 @@ import {
   MODEL,
   newChat,
   newHome,
+  PASSWORD,
   REPLY,
   rowsOf,
   say,
@@ -46,6 +47,9 @@ const COPY = '/api/agents/lead/hermes-copy'
 const ENGINE = '/api/agents/lead/engine'
 const LEFT = '/api/settings/hermes-left'
 const JOB = 'a1b2c3d4e5f6'
+const WAY_BACK = { engine: 'hermes', confirm: true, password: PASSWORD }
+const setPassword = ({ api }: Joined) =>
+  api('PUT', '/api/session/security/password', { password: PASSWORD })
 const model = { providerId: 'helper-models', model: MODEL }
 
 const send = (joined: Joined, body: object, key = randomUUID(), url = COPY) =>
@@ -89,6 +93,7 @@ test('there and back: blocked by a job, moved, a turn in the old chat with the r
   const { off, source } = hermes()
   const joined = await start(newHome(), { hermesCopy: source })
   const { api } = joined
+  await setPassword(joined)
   await addAgent(joined)
   const chat = await newChat(joined, 'lead')
   await settled(joined, await say(joined, chat, 'Remember the blue door.'))
@@ -155,7 +160,16 @@ test('there and back: blocked by a job, moved, a turn in the old chat with the r
   const way = await api<EngineChangePreview>('GET', `${ENGINE}?to=hermes`)
   expect(way).toMatchObject({ from: 'score', to: 'hermes', blockers: [] })
   expect(way.back).toMatchObject({ turns: 1, texts: [], jobsOff: ['Morning overview'] })
-  const back = await api<EngineChanged>('PUT', ENGINE, { engine: 'hermes', confirm: true })
+  // Asked for every time, as for a move to Codex: there it can run commands as the person's own account.
+  const goBack = (over: object) =>
+    joined.request('PUT', ENGINE, { engine: 'hermes', confirm: true, ...over })
+  for (const over of [{}, { password: 'not it' }]) {
+    const denied = await goBack(over)
+    expect([denied.statusCode, errorOf(denied).code]).toEqual([403, 'wrong_password'])
+    expect(await engineOf(joined)).toBe('score')
+  }
+  expect((await api<EngineChangePreview>('GET', `${ENGINE}?to=hermes`)).back).toEqual(way.back)
+  const back = await api<EngineChanged>('PUT', ENGINE, WAY_BACK)
   expect(back.back).toEqual(way.back satisfies BackToHermes | undefined)
   expect(await engineOf(joined)).toBe('hermes')
   expect((await joined.request('GET', `${ENGINE}?to=hermes`)).statusCode).toBe(422)
@@ -178,6 +192,7 @@ test('an original is never beside its copy: not in the list, and not for a board
   off.add(JOB)
   const joined = await start(newHome(), { hermesCopy: source })
   const { api } = joined
+  await setPassword(joined)
   await addAgent(joined)
   await free(joined)
   // The board of the made-up Hermes has the task that is copied.
@@ -218,7 +233,7 @@ test('an original is never beside its copy: not in the list, and not for a board
   expect(hermesTaskUpdate(db.sqlite, summaryDetail(original))).toEqual([])
 
   const later = seq()
-  await api('PUT', ENGINE, { engine: 'hermes', confirm: true })
+  await api('PUT', ENGINE, WAY_BACK)
   expect(told(later).map(({ id, hermesStatus }) => [id, hermesStatus])).toEqual([
     ['t_build', 'blocked'],
   ])

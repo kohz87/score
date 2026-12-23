@@ -9,6 +9,14 @@ type Ref = Pick<HermesTask, 'board' | 'id'>
 export const taskKey = ({ board, id }: Ref): string =>
   `hermes:${board.replace(/[%:]/g, encodeURIComponent)}:${id}`
 
+/** The way back from `taskKey`. */
+export function originalOfKey(key: string): Ref | null {
+  const [, board, id] = /^hermes:([^:]*):(.*)$/s.exec(key) ?? []
+  return board === undefined || id === undefined
+    ? null
+    : { board: board.replace(/%(?:25|3A)/g, decodeURIComponent), id }
+}
+
 export interface TaskHave {
   now: string
   agentId: string

@@ -12,7 +12,6 @@ import { randomUUID } from 'node:crypto'
 import { humanGuard } from '../auth/human.ts'
 import { moveFromHermes } from '../domain/hermes-copy/apply.ts'
 import { workAround } from '../domain/hermes-copy/around.ts'
-import { assertOnHermes } from '../domain/hermes-copy/blockers.ts'
 import { copiedWork } from '../domain/hermes-copy/copied-work.ts'
 import { leaveInHermes, takeBackIn } from '../domain/hermes-copy/leave.ts'
 import { hermesLeft } from '../domain/hermes-copy/left-state.ts'
@@ -49,21 +48,25 @@ export function registerHermesCopyRoutes(app: FastifyInstance, deps: HermesCopyD
     onSend: receipts.onSend,
   }
 
-  app.get('/api/agents/:agentId/hermes-copy', async (request) => {
-    const { agentId } = AgentParams.parse(request.params)
-    const { to, part } = HermesCopyQuerySchema.parse(request.query)
-    // The move takes them from the same place; otherwise its digest would be another one.
-    const work = workAround(db.sqlite, agentId, new Date(clock()).toISOString())
-    const around = { hasKey, codexModels, ...work }
-    return HermesCopyPreviewSchema.parse(
-      await previewCopy(source, db.sqlite, agentId, to, around, part),
-    )
-  })
+  // The agent's texts, notes, skills and jobs: not for any program of this computer.
+  app.get(
+    '/api/agents/:agentId/hermes-copy',
+    { preHandler: humanGuard(app.pairing) },
+    async (request) => {
+      const { agentId } = AgentParams.parse(request.params)
+      const { to, part } = HermesCopyQuerySchema.parse(request.query)
+      // The move takes them from the same place; otherwise its digest would be another one.
+      const work = workAround(db.sqlite, agentId, new Date(clock()).toISOString())
+      const around = { hasKey, codexModels, ...work }
+      return HermesCopyPreviewSchema.parse(
+        await previewCopy(source, db.sqlite, agentId, to, around, part),
+      )
+    },
+  )
 
   app.post('/api/agents/:agentId/hermes-copy', mutation, async (request) => {
     const { agentId } = AgentParams.parse(request.params)
     const body = HermesCopyRequestSchema.parse(request.body)
-    db.read((sqlite) => assertOnHermes(sqlite, agentId))
     if (!isCodingRuntime(body.to) && body.model === null)
       throw new HttpError(422, 'model_missing', 'Choose a model for this agent.')
     const { changed } = await moveFromHermes(

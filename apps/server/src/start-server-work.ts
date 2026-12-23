@@ -100,7 +100,7 @@ export function buildScoreWork(deps: ScoreWorkDeps): ScoreWork {
   /** One look at the repeating jobs at a time; whoever comes meanwhile is answered by the next tick. */
   const look = (how: 'tick' | 'settle') => {
     if (!awake() || looking || !app?.repeating) return
-    looking = app.repeating[how]()
+    looking = app.repeating[how](() => closed)
       .catch(onError)
       .finally(() => (looking = undefined))
   }
