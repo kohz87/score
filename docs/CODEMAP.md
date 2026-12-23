@@ -1160,6 +1160,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0126_hermes_copies.sql` — engine `hermes` in profiles; moves from Hermes; agents left there.
 - `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
+- `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
 - `apps/server/scripts/` — server maintenance scripts.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
@@ -1661,6 +1662,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
 - `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
+- `apps/server/src/desks/` — the screens with a browser of Score's own agents (RT.R6).
+- `apps/server/src/desks/types.ts` — a desk (the confined box with a screen and one browser): its sockets, states and `Desks`.
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.
 - `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
@@ -1789,6 +1792,7 @@ likely to be the entry point for a change.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
+- `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
 
 ## packages/contract/src
 

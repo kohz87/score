@@ -74,6 +74,10 @@ const CALLS: Record<CheckedCall['tool'], CheckedCall> = {
     args: {},
   },
   own: { tool: 'own', name: 'orch.start', args: {} },
+  browser: {
+    ...{ tool: 'browser', desk: 'own', site: 'https://example.com:443' },
+    action: { do: 'open', url: 'https://example.com/a' },
+  },
 }
 const SHOWN: Shown[] = [
   { ok: true, text: 'run it' },
@@ -97,6 +101,8 @@ function expected(tool: CheckedCall['tool'], place: Place, facts: GateFacts, she
   }
   if (tool === 'mcp') return MCP[String(facts.mcp)]!
   if (tool === 'own') return OWN[String(facts.own)]!
+  // Until RT.R6-6 nobody can use it, at any place.
+  if (tool === 'browser') return 'error'
   if (tool === 'web_fetch') return off ? 'off' : 'ask'
   return 'table'
 }
@@ -185,6 +191,16 @@ const facts = (more: Partial<GateFacts>): GateFacts => ({
 })
 const docker = PLACES[0]!
 const shell = (command: string): CheckedCall => ({ tool: 'shell', command, timeoutMs: 1000 })
+
+test('at a desk nothing runs that isn’t a browser call, and a browser call runs nowhere yet (R6-1b)', () => {
+  const open = { mode: 'off', mcp: 'run', own: 'allowed' } as const
+  for (const sandbox of ['docker', 'local', 'desk', 'shared-desk'] as const)
+    for (const tool of names(CALLS)) {
+      const desk = sandbox === 'desk' || sandbox === 'shared-desk'
+      const { do: what } = decide(CALLS[tool], { ...docker, sandbox }, facts(open))
+      expect(what, `${tool} ${sandbox}`).toBe(desk || tool === 'browser' ? 'error' : 'run')
+    }
+})
 
 test('a Never rule is a glob over the command and each of its parts', () => {
   const blocked = (rule: string, command: string, parts: string[] = []) =>

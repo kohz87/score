@@ -28,6 +28,7 @@ const step = fc.oneof(
       do: fc.constant('place' as const),
       sandbox: fc.constantFrom('docker' as const, 'local' as const),
       network: fc.boolean(),
+      screen: fc.boolean(),
     }),
   },
   {
@@ -57,7 +58,7 @@ test('any chain with Hermes in it: never more than was last allowed on the engin
         })
         world.room('chat', [ID], 'direct')
         let at = 'hermes'
-        let place = { sandbox: 'docker', network: false }
+        let place = { sandbox: 'docker', network: false, screen: false }
         let level: (typeof LEVELS)[number] = 'read-only'
         const allowed = new Set<string>()
         let never = false
@@ -89,13 +90,13 @@ test('any chain with Hermes in it: never more than was last allowed on the engin
             }
             reached.add(`${at} ${to}`)
             at = to
-            place = { sandbox: 'docker', network: false }
+            place = { sandbox: 'docker', network: false, screen: false }
             allowed.clear()
           } else if (each.do === 'place' && at === 'score') {
-            const { sandbox, network } = each
+            const { sandbox, network, screen } = each
             if (sandbox !== place.sandbox || network !== place.network) allowed.delete('grant')
-            patchScoreAgent(sqlite, ID, { sandbox, network }, NOW)
-            place = { sandbox, network }
+            patchScoreAgent(sqlite, ID, { sandbox, network, screen }, NOW)
+            place = { sandbox, network, screen }
           } else if (each.do === 'level' && at === 'codex') {
             level = each.level
             updateCodingAgent(sqlite, ID, { permission: level })
@@ -139,10 +140,14 @@ test('any chain with Hermes in it: never more than was last allowed on the engin
           expect(engineOf(sqlite, ID)).toBe(at === 'left' ? 'hermes' : at)
           // Also at rest: whoever wakes the profile finds it strict.
           const profile = sqlite
-            .prepare('SELECT sandbox, network FROM agent_profiles WHERE id = ?')
-            .get(ID) as { sandbox: string; network: number } | undefined
+            .prepare('SELECT sandbox, network, screen FROM agent_profiles WHERE id = ?')
+            .get(ID) as { sandbox: string; network: number; screen: number } | undefined
           if (profile)
-            expect({ sandbox: profile.sandbox, network: profile.network === 1 }).toEqual(place)
+            expect({
+              sandbox: profile.sandbox,
+              network: profile.network === 1,
+              screen: profile.screen === 1,
+            }).toEqual(place)
           if (at === 'score') expect(getScoreAgent(sqlite, ID)).toMatchObject(place)
           if (at === 'codex') expect(getCodingAgent(sqlite, ID)!.permission).toBe(level)
           const count = (sql: string) => sqlite.prepare(sql).all(ID).length

@@ -22,7 +22,7 @@ const args = fc.dictionary(word, value, { maxKeys: 4, noNullPrototype: true })
 // `fc.record` also makes objects without a prototype, which no parsed JSON has.
 const place = fc
   .record({
-    sandbox: fc.constantFrom('docker', 'local'),
+    sandbox: fc.constantFrom('docker', 'local', 'desk', 'shared-desk'),
     network: fc.boolean(),
     folder: fc.constantFrom('/work/a', '/work/b'),
   })
@@ -48,6 +48,14 @@ const call = fc
       args,
     }),
     fc.record({ tool: fc.constant('own' as const), name: word, args }),
+    fc.record({
+      tool: fc.constant('browser' as const),
+      desk: fc.constantFrom('own', 'shared'),
+      site: fc.constantFrom('https://a.example:443', 'https://b.example:443'),
+      action: fc
+        .record({ do: fc.constant('click' as const), ref: word, target: word })
+        .map((made) => ({ ...made })),
+    }),
   )
   .map((made): CheckedCall => ({ ...made }))
 

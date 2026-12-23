@@ -106,6 +106,7 @@ test('a switch over the kind of tool needs no default', () => {
       case 'web_fetch':
       case 'mcp':
       case 'own':
+      case 'browser':
         return call.tool
     }
   }

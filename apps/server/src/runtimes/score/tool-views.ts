@@ -55,6 +55,9 @@ function previewOf(call: CheckedCall): string {
     case 'mcp':
     case 'own':
       return jsonWithoutKeys(call.args)
+    // What is typed isn't repeated: it may be meant for that page only.
+    case 'browser':
+      return call.action.do === 'open' ? call.action.url : `${call.action.do} on ${call.site}`
   }
 }
 
@@ -113,6 +116,7 @@ function askedFor(call: CheckedCall): { tool: string; args: Record<string, unkno
     case 'search_files':
     case 'mcp':
     case 'own':
+    case 'browser': // Its pictures come with RT.R6-6.
       return null
   }
 }

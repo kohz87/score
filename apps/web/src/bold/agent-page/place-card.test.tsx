@@ -28,10 +28,12 @@ const profile: AgentProfile = {
   sandbox: 'docker',
   network: false,
   workspace: null,
+  screen: false,
 }
 const ready: SandboxStatus = {
   docker: { ready: true, reason: null },
   local: { ready: true, reason: null, note: 'This kernel can’t limit memory here.' },
+  desk: { ready: false, reason: 'Not yet.' },
 }
 function open(answers: Parameters<typeof serve>[0] = {}, start = profile, status = ready) {
   let now = start
@@ -84,6 +86,7 @@ test('what isn’t ready can’t be chosen and says why; the note of a weaker sa
   open({}, profile, {
     docker: { ready: true, reason: null },
     local: { ready: false, reason: 'Bubblewrap is missing.', note: null },
+    desk: { ready: false, reason: 'Not yet.' },
   })
   expect(await screen.findByText('Not ready: Bubblewrap is missing.')).toBeDefined()
   expect(field(/^This computer/).disabled).toBe(true)

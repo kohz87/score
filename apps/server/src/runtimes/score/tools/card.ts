@@ -54,8 +54,17 @@ export function callText(call: CheckedCall): string {
     case 'write_file':
     case 'edit_file':
     case 'own':
+    case 'browser':
       return JSON.stringify(call, null, 2)
   }
+}
+
+/** Where a call runs, in the words of its card. */
+const WHERE: Record<Place['sandbox'], string> = {
+  docker: 'in the sandbox',
+  local: 'on this computer',
+  desk: 'in the browser on its own screen',
+  'shared-desk': 'in the shared browser, with your sign-ins',
 }
 
 function titleOf(call: CheckedCall, place: Place): string {
@@ -78,6 +87,8 @@ function titleOf(call: CheckedCall, place: Place): string {
       return 'Change a file'
     case 'own':
       return "Use one of Score's tools"
+    case 'browser':
+      return call.desk === 'own' ? 'Use its browser' : 'Use the shared browser'
   }
 }
 
@@ -96,6 +107,7 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
     case 'write_file':
     case 'edit_file':
     case 'own':
+    case 'browser':
       return 'Exactly this call'
   }
 }
@@ -110,7 +122,7 @@ export function cardText(
   reason: string,
   keys: readonly string[],
 ): CardText {
-  const where = `${place.sandbox === 'docker' ? 'in the sandbox' : 'on this computer'}, network ${place.network ? 'on' : 'off'}, ${place.folder === '' ? 'no folder' : `folder ${place.folder}`}`
+  const where = `${WHERE[place.sandbox]}, network ${place.network ? 'on' : 'off'}, ${place.folder === '' ? 'no folder' : `folder ${place.folder}`}`
   const limit =
     call.tool === 'shell' ? ` It is stopped after ${call.timeoutMs / 1000} seconds.` : ''
   return {

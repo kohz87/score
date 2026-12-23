@@ -78,9 +78,15 @@ const STILL_LOOKING = 'Score is still looking at what an earlier start left.'
 /** systemd didn't list its units in the time the start waits for that. The questions go on, and an answer makes it ready. */
 const NO_LIST =
   'This computer’s systemd doesn’t tell Score what an earlier start left, so no command runs here. Look at “systemctl --user status”, or restart the computer. Score goes on asking.'
+const NO_DESK = 'Score can’t give its agents a screen with a browser yet.'
+/** Until RT.R6-8 joins the desks. */
+const DESK = { ready: false, reason: NO_DESK }
 const UNRESOLVED = 'Score doesn’t know yet which installation this is, so no command runs.'
 /** A turn and a page don't wait longer for Docker. The answer still counts when it comes later. */
 const LOOK_MS = 10_000
+
+const isDesk = (kind: Place['sandbox']): kind is 'desk' | 'shared-desk' =>
+  kind === 'desk' || kind === 'shared-desk'
 
 export function fakeSandboxes(clock: Clock): ScoreSandboxes {
   const sandbox = createFakeSandbox(clock)
@@ -89,9 +95,9 @@ export function fakeSandboxes(clock: Clock): ScoreSandboxes {
     sandbox,
     stop: (runId) => sandbox.stop(runId),
     cleanUp: () => Promise.resolve(),
-    ready: () => true,
+    ready: ({ sandbox }) => !isDesk(sandbox),
     look: () => Promise.resolve(),
-    status: () => Promise.resolve({ docker: ready, local: { ...ready, note: null } }),
+    status: () => Promise.resolve({ docker: ready, local: { ...ready, note: null }, desk: DESK }),
     localOffer: () => ({ ready: true, note: null }),
     close: () => undefined,
   }
@@ -215,7 +221,9 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
   return {
     sandbox: {
       async run(request) {
-        const chosen = { docker, local }[request.place.sandbox]
+        const { sandbox } = request.place
+        // Commands and files never run at a desk.
+        const chosen = isDesk(sandbox) ? null : { docker, local }[sandbox]
         return chosen ? chosen.run(request) : { kind: 'unavailable' }
       },
     },
@@ -233,8 +241,9 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       for (const end of ends) if (end.status === 'rejected') onError(end.reason)
     },
     ready: ({ sandbox, network }) =>
-      sandbox === 'docker' ? dockerState.ready : offer(network).ready,
+      !isDesk(sandbox) && (sandbox === 'docker' ? dockerState.ready : offer(network).ready),
     look: async ({ sandbox }, signal) => {
+      if (isDesk(sandbox)) return
       if (sandbox === 'docker') await lookAtDocker(signal)
       else if (known) await soon(localTested.promise, signal)
     },
@@ -246,6 +255,7 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
         local: here.ready
           ? { ready: true, reason: null, note: here.note }
           : { ready: false, reason: here.reason, note: null },
+        desk: DESK,
       }
     },
     localOffer: offer,

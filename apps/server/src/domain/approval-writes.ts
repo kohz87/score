@@ -1,4 +1,4 @@
-import type { ApprovalChoice } from '@score/contract'
+import type { ApprovalChoice, ApprovalPlaceKind } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../hub/ingest.ts'
@@ -89,7 +89,7 @@ export interface ScoreApproval {
   description: string
   grant: string
   /** `folder` is `''` for an agent without one. */
-  place: { sandbox: 'docker' | 'local'; network: boolean; folder: string }
+  place: { sandbox: ApprovalPlaceKind; network: boolean; folder: string }
   patternKeys: readonly string[]
   createdAt: string
   expiresAt: string

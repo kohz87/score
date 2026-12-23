@@ -40,15 +40,15 @@ export function restProfile(
 ): void {
   sqlite
     .prepare(
-      `UPDATE agent_profiles SET engine = ?, sandbox = 'docker', network = 0, updated_at = ?
+      `UPDATE agent_profiles SET engine = ?, sandbox = 'docker', network = 0, screen = 0, updated_at = ?
        WHERE id = ? AND removed_at IS NULL`,
     )
     .run(engine, now, agentId)
 }
 
 /**
- * The agent came to this engine: name, role, folder and model as they count now, with sandbox and network at their strict
- * start. `text`: the one text, when it was changed as such.
+ * The agent came to this engine: name, role, folder and model as they count now, with sandbox, network and screen at their
+ * strict start. `text`: the one text, when it was changed as such.
  */
 export function writeProfile(
   sqlite: DatabaseSync,
@@ -72,7 +72,7 @@ export function writeProfile(
   sqlite
     .prepare(
       `UPDATE agent_profiles SET name = ?1, role = ?2, workspace = ?3, provider_id = ?4, model = ?5, updated_at = ?6,
-         engine = ?8, sandbox = 'docker', network = 0,
+         engine = ?8, sandbox = 'docker', network = 0, screen = 0,
          fallbacks = (SELECT json_group_array(json(value)) FROM json_each(fallbacks)
                       WHERE json_extract(value, '$.providerId') != ?4 OR json_extract(value, '$.model') != ?5)
        WHERE id = ?7 AND removed_at IS NULL`,
@@ -107,7 +107,7 @@ export function writeProfile(
 export function removeProfile(sqlite: DatabaseSync, agentId: string, now: string): void {
   sqlite
     .prepare(
-      'UPDATE agent_profiles SET removed_at = ?1, updated_at = ?1 WHERE id = ?2 AND removed_at IS NULL',
+      'UPDATE agent_profiles SET removed_at = ?1, updated_at = ?1, screen = 0 WHERE id = ?2 AND removed_at IS NULL',
     )
     .run(now, agentId)
 }
