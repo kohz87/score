@@ -8,9 +8,7 @@ import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
 import { BoldLibrary } from './BoldLibrary.tsx'
 import './bold-knowledge.css'
 
-// 3.19.0: Knowledge on its own page (`/b/knowledge`, `?note=<path>`). It is the Library's code in its page layout, so
-// the side panel and the page share notes, files, search, editing and the live refresh. Mock-up:
-// docs/design/bold/mockups/16-knowledge.dc.html.
+// Knowledge on its own page (`/b/knowledge`, `?note=<path>`), laid out as docs/design/v2/prototype `V.knowledge`.
 export function BoldKnowledgePage() {
   const agents = useStreamQuery(agentsQuery).data ?? []
   const navigate = useNavigate()
@@ -48,7 +46,7 @@ export function BoldKnowledgePage() {
     : undefined
   return (
     <section className="bold-knowledge" aria-label="Knowledge">
-      <BoldLibrary agents={agents} openPath={note} page onOpened={onOpened} onShare={share} />
+      <BoldLibrary agents={agents} openPath={note} onOpened={onOpened} onShare={share} />
     </section>
   )
 }

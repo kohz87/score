@@ -24,6 +24,8 @@ export async function openLibrary(
   size: { name: string; width: number; height: number } = sizes[0],
 ) {
   await page.setViewportSize({ width: size.width, height: size.height })
+  // These specs are about the live editor over the whole width; the split a wide page starts with has its own test.
+  await page.addInitScript(() => localStorage.setItem('score.knowledge.mode', 'edit'))
   // 3.22.0: the Library side-panel mode is gone; the same editor is the Knowledge page.
   await page.goto('/b/knowledge')
   await expect(page.locator('[data-ui="bold"]')).toBeVisible()
@@ -53,8 +55,18 @@ export const noteBody = async (page: Page, path: string) =>
     }
   ).body
 
+/** An entry of one of the page's ⋯ menus: "More for Knowledge", "Note actions" or "File actions". */
+export async function pickFrom(page: Page, menu: string, item: string) {
+  await page.getByRole('button', { name: menu, exact: true }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
+
+/** The tools past the first six stand in a second row. */
+export const moreTools = (page: Page) =>
+  page.getByRole('button', { name: 'More formatting' }).click()
+
 export async function showFiles(page: Page) {
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await pickFrom(page, 'More for Knowledge', 'Files and folders')
   await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible()
 }
 

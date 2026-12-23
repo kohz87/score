@@ -1,46 +1,76 @@
 import type { KnowledgeNote } from '@score/contract'
 import { noteDownloadHref } from './knowledge-export.ts'
+import { KnowledgeMenu } from './KnowledgeMenu.tsx'
+import type { NoteMode } from './note-mode.ts'
+import type { Status } from './note-workspace-types.ts'
+
+const MODES: readonly (readonly [NoteMode, string])[] = [
+  ['edit', 'Edit'],
+  ['split', 'Split'],
+  ['read', 'Read'],
+]
+
+const STATUS: Record<Status, string> = {
+  saved: 'Saved',
+  saving: 'Saving…',
+  dirty: 'Unsaved changes',
+  error: 'Not saved',
+}
 
 export function NoteHeader({
   note,
   path,
-  source,
-  onToggleSource,
+  status,
+  mode,
+  roomForSplit,
+  onMode,
+  onShare,
   onMove,
   onDelete,
 }: {
   note: KnowledgeNote
   path: string
-  source: boolean
-  onToggleSource: () => void
+  status: Status
+  mode: NoteMode
+  roomForSplit: boolean
+  onMode: (mode: NoteMode) => void
+  /** Given only while the row of tools, where Share stands, isn't there for it. */
+  onShare?: () => void
   onMove: () => void
   onDelete: () => void
 }) {
   return (
     <header className="kn-note-head">
-      <div>
-        <h2 tabIndex={-1}>{note.title}</h2>
-        <p className="kn-path">{path}</p>
-        {!note.versioned && (
-          <span className="kn-type-badge" data-testid="not-in-history">
-            Not kept in history
-          </span>
-        )}
+      <h2 tabIndex={-1} title={path}>
+        {note.title}
+      </h2>
+      <p className="kn-status" role="status" aria-live="polite">
+        {STATUS[status]}
+      </p>
+      <div className="seg" role="group" aria-label="How the note is shown">
+        {MODES.filter(([value]) => value !== 'split' || roomForSplit).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={mode === value ? 'on' : undefined}
+            aria-pressed={mode === value}
+            onClick={() => onMode(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      <div className="kn-actions">
-        <button type="button" aria-pressed={source} onClick={onToggleSource}>
-          Source
-        </button>
-        <a className="kn-button" href={noteDownloadHref(path)} download>
-          Download
-        </a>
-        <button type="button" onClick={onMove}>
-          Rename or move
-        </button>
-        <button type="button" onClick={onDelete}>
-          Delete
-        </button>
-      </div>
+      <KnowledgeMenu
+        label="Note actions"
+        name={`${note.title} actions`}
+        head={note.title}
+        items={[
+          ...(onShare ? [{ label: 'Share to a chat', onPick: onShare }] : []),
+          { label: 'Download', href: noteDownloadHref(path) },
+          { label: 'Rename or move…', onPick: onMove },
+          { label: 'Delete…', bad: true, onPick: onDelete },
+        ]}
+      />
     </header>
   )
 }

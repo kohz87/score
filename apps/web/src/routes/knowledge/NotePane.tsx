@@ -18,8 +18,16 @@ import {
 } from './knowledge-queries.ts'
 import { noteUrl } from './knowledge-paths.ts'
 import { MarkdownEditor } from './MarkdownEditor.tsx'
-import { readSource, writeSource } from './note-mode.ts'
+import {
+  readMode,
+  readSource,
+  shownMode,
+  writeMode,
+  writeSource,
+  type NoteMode,
+} from './note-mode.ts'
 import type { NoteWorkspaceProps, Session, Status } from './note-workspace-types.ts'
+import { NoteBody } from './NoteBody.tsx'
 import { NoteHeader } from './NoteHeader.tsx'
 import { NoteNotices } from './NoteNotices.tsx'
 import { NotePanels } from './NotePanels.tsx'
@@ -37,6 +45,10 @@ export function Pane({
   onCreateLink,
   onMove,
   onDelete,
+  onShare,
+  roomForSplit,
+  agentAccess,
+  usedIn,
   registerFlush,
   note,
   session,
@@ -58,6 +70,10 @@ export function Pane({
     setSource(!source)
     writeSource(!source)
   }
+  const [chosenMode, setChosenMode] = useState<NoteMode>(readMode)
+  const mode = shownMode(chosenMode, roomForSplit)
+  // Split shows Markdown beside the formatted text; two formatted halves would say the same thing twice.
+  const plain = source || mode === 'split'
   const navigate = useNavigate()
   const [editor, setEditor] = useState<EditorView | null>(null)
   const [editorState, setEditorState] = useState<EditorState | null>(null)
@@ -272,81 +288,118 @@ export function Pane({
   const previous = history.data?.[1]
   const restoreActions = useKnowledgeActions()
 
+  const isMissing = (target: string) => resolveTarget(target, note.links, notes) === null
+  const refreshKey = `${notes.length}:${note.etag}`
+  // Share stands in the row of tools; in Read and on a narrow page there is no room for it there.
+  const shareInRow = mode !== 'read' && roomForSplit
+  const undoAgent =
+    previous === undefined
+      ? undefined
+      : () =>
+          restoreActions.restore.mutate(
+            { path, commit: previous.commit },
+            { onSuccess: () => void doReload().then(refreshPanels) },
+          )
+
   return (
     <div className="kn-note">
       <section className="kn-note-main" aria-label="Editor">
         <NoteHeader
           note={note}
           path={path}
-          source={source}
-          onToggleSource={toggleSource}
+          status={status}
+          mode={mode}
+          roomForSplit={roomForSplit}
+          onMode={(next) => {
+            setChosenMode(next)
+            writeMode(next)
+          }}
+          onShare={shareInRow ? undefined : onShare}
           onMove={onMove}
           onDelete={onDelete}
         />
-        <NoteNotices
-          note={note}
-          status={status}
-          historyStatus={historyStatus}
-          saveError={saveError}
-          save={save}
-          onSaveToHistory={() => void save(etagRef.current)}
-          agents={agents}
-          agentAuthor={agentAuthor}
-          previousCommit={previous?.commit}
-          restoring={restoreActions.restore.isPending}
-          restoreError={restoreActions.restore.error}
-          restoreFailed={restoreActions.restore.isError}
-          onUndoAgent={() => {
-            if (!previous) return
-            restoreActions.restore.mutate(
-              { path, commit: previous.commit },
-              { onSuccess: () => void doReload().then(refreshPanels) },
-            )
-          }}
-          external={external}
-          onDismissExternal={onDismissExternal}
-          changedElsewhere={changedElsewhere}
-          reloadError={reloadError}
-          conflict={conflict}
-          compare={compare}
-          draft={draft}
-          onReload={() => void doReload()}
-          onCompare={() => void openCompare()}
-          onOpenPath={onOpenPath}
-        />
-
-        <EditorToolbar
-          view={editor}
-          state={editorState}
-          notes={notes}
-          notice={imageNotice}
-          onNotice={setImageNotice}
-          linkRequest={linkRequest}
-        />
-        <div className="kn-edit-area" data-source={source ? 'true' : undefined}>
-          <MarkdownEditor
-            key={`${path}:${session.version}`}
-            initial={draft}
-            label={`Contents of ${path}`}
-            tableKey={path}
-            notes={() => notesRef.current}
-            onChange={onChange}
-            onOpenWikilink={openWikilink}
-            isMissing={(target) => resolveTarget(target, note.links, notes) === null}
-            refreshKey={`${notes.length}:${note.etag}`}
-            source={source}
-            onView={setEditor}
-            onState={setEditorState}
+        {mode !== 'read' && (
+          <EditorToolbar
+            view={editor}
+            state={editorState}
+            notes={notes}
+            notice={imageNotice}
             onNotice={setImageNotice}
-            onShortcut={() => setLinkRequest((n) => n + 1)}
+            linkRequest={linkRequest}
+            source={source}
+            onToggleSource={mode === 'edit' ? toggleSource : undefined}
+            aside={
+              shareInRow &&
+              onShare && (
+                <button type="button" className="kn-tb-share" onClick={onShare}>
+                  Share to a chat
+                </button>
+              )
+            }
+          />
+        )}
+        <div className="kn-notices">
+          <NoteNotices
+            note={note}
+            status={status}
+            historyStatus={historyStatus}
+            saveError={saveError}
+            save={save}
+            onSaveToHistory={() => void save(etagRef.current)}
+            agents={agents}
+            external={external}
+            onDismissExternal={onDismissExternal}
+            changedElsewhere={changedElsewhere}
+            reloadError={reloadError}
+            conflict={conflict}
+            compare={compare}
+            draft={draft}
+            onReload={() => void doReload()}
+            onCompare={() => void openCompare()}
+            onOpenPath={onOpenPath}
           />
         </div>
+        <NoteBody
+          mode={mode}
+          source={plain}
+          title={note.title}
+          text={draft}
+          isMissing={isMissing}
+          onOpenWikilink={openWikilink}
+          refreshKey={refreshKey}
+          editor={
+            <MarkdownEditor
+              key={`${path}:${session.version}`}
+              initial={draft}
+              label={`Contents of ${path}`}
+              tableKey={path}
+              notes={() => notesRef.current}
+              onChange={onChange}
+              onOpenWikilink={openWikilink}
+              isMissing={isMissing}
+              refreshKey={refreshKey}
+              source={plain}
+              onView={setEditor}
+              onState={setEditorState}
+              onNotice={setImageNotice}
+              onShortcut={() => setLinkRequest((n) => n + 1)}
+            />
+          }
+        />
       </section>
 
       <NotePanels
         note={note}
         currentBody={draft}
         agents={agents}
+        agentAccess={agentAccess}
+        undo={{
+          onUndo: undoAgent,
+          busy: restoreActions.restore.isPending,
+          failed: restoreActions.restore.isError,
+          error: restoreActions.restore.error,
+        }}
+        usedIn={usedIn}
         onOpenPath={onOpenPath}
         onRestored={() => void doReload()}
         onCreate={onCreateLink}

@@ -25,6 +25,8 @@ export function setupLibrary() {
 export async function openLibrary(page: Page, size: (typeof sizes)[number]) {
   await page.setViewportSize({ width: size.width, height: size.height })
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  // These specs are about the live editor over the whole width; the split a wide page starts with has its own test.
+  await page.addInitScript(() => localStorage.setItem('score.knowledge.mode', 'edit'))
   // 3.22.0: the Library side-panel mode is gone; the same editor is the Knowledge page.
   await page.goto('/b/knowledge')
   await expect(page.locator('[data-ui="bold"]')).toBeVisible()
@@ -48,19 +50,27 @@ export async function createNote(page: Page, name: string, text: string) {
   return path
 }
 
-/** 3.8.1: on a phone the notes list folds while a note is open; this opens it again (nothing to do when it's open). */
+/** On a phone the notes list gives way to the open note; this brings it back (nothing to do when it's there). */
 export async function unfold(page: Page) {
-  const fold = page.getByRole('button', { name: /^Notes and files/ })
-  if (await fold.isVisible()) await fold.click()
   // 3.22.0: on the Knowledge page a phone shows the list or the note; the back link returns to the list.
   const back = page.getByRole('button', { name: /Back to the notes/ })
   const inFiles = await page.getByRole('heading', { name: 'Files' }).isVisible()
   if (!inFiles && (await back.isVisible())) await back.click()
 }
 
+/** An entry of one of the page's ⋯ menus: "More for Knowledge", "Note actions" or "File actions". */
+export async function pickFrom(page: Page, menu: string, item: string) {
+  await page.getByRole('button', { name: menu, exact: true }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
+
+/** The tools past the first six stand in a second row. */
+export const moreTools = (page: Page) =>
+  page.getByRole('button', { name: 'More formatting' }).click()
+
 export async function showFiles(page: Page) {
   await unfold(page)
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await pickFrom(page, 'More for Knowledge', 'Files and folders')
   await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible()
 }
 

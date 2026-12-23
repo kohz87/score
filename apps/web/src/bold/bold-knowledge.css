@@ -1,7 +1,9 @@
-/* 3.19.0: the Knowledge page. Three columns as docs/design/bold/mockups/16-knowledge.dc.html: folders, the note list,
-   the open note. The Library's editor and dialogs inside keep their own rules (bold-library.css). */
-/* Split by page area for the 450-line limit; keep this import order: later rules still override earlier ones. */
+/* The Knowledge page, laid out as docs/design/v2/prototype `V.knowledge`: the list, the note, what is known about it.
+   Split by page area for the 450-line limit; keep this order: later rules override earlier ones. */
 
 @import './bold-knowledge-page.css';
 @import './bold-knowledge-list.css';
+@import './bold-knowledge-menu.css';
 @import './bold-knowledge-note.css';
+@import './bold-knowledge-side.css';
+@import './bold-knowledge-files.css';

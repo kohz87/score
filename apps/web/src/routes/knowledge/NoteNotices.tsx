@@ -1,15 +1,15 @@
 import type {
   AgentSummary,
-  KnowledgeAuthor,
   KnowledgeChanged,
   KnowledgeHistoryStatus,
   KnowledgeNote,
 } from '@score/contract'
 import { Link } from 'react-router'
 import { knowledgeFailure } from './knowledge-queries.ts'
-import { noteUrl, timeAgo } from './knowledge-paths.ts'
+import { noteUrl } from './knowledge-paths.ts'
 import type { Status } from './note-workspace-types.ts'
-import { AuthorLabel, DiffView } from './NotePanels.tsx'
+import { AuthorLabel } from './NoteAbout.tsx'
+import { DiffView } from './NoteHistory.tsx'
 
 export function NoteNotices({
   note,
@@ -19,12 +19,6 @@ export function NoteNotices({
   save,
   onSaveToHistory,
   agents,
-  agentAuthor,
-  previousCommit,
-  restoring,
-  restoreError,
-  restoreFailed,
-  onUndoAgent,
   external,
   onDismissExternal,
   changedElsewhere,
@@ -43,12 +37,6 @@ export function NoteNotices({
   save: (overrideEtag?: string | null) => Promise<void>
   onSaveToHistory: () => void
   agents: AgentSummary[]
-  agentAuthor: KnowledgeAuthor | null
-  previousCommit: string | undefined
-  restoring: boolean
-  restoreError: unknown
-  restoreFailed: boolean
-  onUndoAgent: () => void
   external: KnowledgeChanged | null
   onDismissExternal: () => void
   changedElsewhere: boolean
@@ -62,15 +50,6 @@ export function NoteNotices({
 }) {
   return (
     <>
-      <p className="kn-status" role="status" aria-live="polite">
-        {status === 'saving'
-          ? 'Saving…'
-          : status === 'dirty'
-            ? 'Unsaved changes'
-            : status === 'error'
-              ? 'Not saved'
-              : 'Saved'}
-      </p>
       {!note.versioned && (
         <p className="kn-banner" role="note">
           <span>
@@ -99,21 +78,6 @@ export function NoteNotices({
           <button type="button" onClick={() => save()}>
             Try again
           </button>
-        </p>
-      )}
-
-      {agentAuthor && (
-        <p className="kn-banner" data-testid="agent-edit">
-          Edited by <AuthorLabel author={agentAuthor} agents={agents} /> · {timeAgo(note.mtime)}
-          {previousCommit && (
-            <>
-              {' '}
-              <button type="button" disabled={restoring} onClick={onUndoAgent}>
-                Undo this change
-              </button>
-            </>
-          )}
-          {restoreFailed && <span role="alert"> {knowledgeFailure(restoreError, 'undo it')}</span>}
         </p>
       )}
 

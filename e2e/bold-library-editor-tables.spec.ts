@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test'
 import {
   createNote,
   editor,
+  moreTools,
   noPageOverflow,
   noteBody,
   openLibrary,
@@ -48,6 +49,7 @@ for (const size of sizes) {
       expect(saved).toContain('| **Pears** \\| ripe | 3 |')
       expect(saved).toContain('| --- | ---: |')
       // Source mode is where the raw Markdown shows.
+      await moreTools(page)
       await page.getByRole('button', { name: 'Source' }).click()
       await expect(editor(page, path)).toContainText('| **Pears** \\| ripe | 3 |')
       await expect(editor(page, path).locator('.cm-lp-table')).toHaveCount(0)
@@ -168,6 +170,7 @@ for (const size of sizes) {
       await page.keyboard.press('Control+End')
       await page.keyboard.press('Enter')
       await page.keyboard.press('Enter')
+      await moreTools(page)
       await page.getByRole('button', { name: 'Table', exact: true }).click()
       await page.getByRole('button', { name: '4 columns by 3 rows' }).hover()
       await expect(page.getByText('4 × 3')).toBeVisible()

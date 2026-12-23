@@ -14,6 +14,7 @@ export const KNOWN_OVERLAYS = [
   '.kn-left',
   '.kn-upload-progress',
   '.kn-drop-hint',
+  '.kn-note-head',
   '.kn-toolbar',
   '.chat-version-bar',
   '.chat-doc-table',

@@ -113,16 +113,14 @@ for (const viewport of noteSizes) {
           return { x: Math.round(box.x), y: Math.round(box.y) }
         }),
       )
-      expect(cards).toHaveLength(4)
-      // 3.21.0: the chat list (even folded) takes width from the side panel. Where the note's side column still has
-      // room for two 380px cards the four sit two per row as before; narrower, they stack. None leaves the panel.
-      for (const card of cards) expect(card.x).toBeGreaterThanOrEqual(Math.floor(panel!.x))
-      if (side && (await side.boundingBox())!.width >= 800) {
-        expect(cards[1]!.y).toBe(cards[0]!.y)
-        expect(cards[1]!.x).toBeGreaterThan(cards[0]!.x)
-        expect(cards[2]!.y).toBeGreaterThan(cards[0]!.y)
-        expect(cards[3]!.y).toBe(cards[2]!.y)
-      } else expect(cards[1]!.y).toBeGreaterThan(cards[0]!.y)
+      // About, Linked from, Used in, Links in this note, History.
+      expect(cards).toHaveLength(5)
+      // RT.U1-10: the right column, one card under the other, all inside the page.
+      expect(rail!.x).toBeGreaterThanOrEqual(editor!.x + editor!.width - 1)
+      for (const [index, card] of cards.entries()) {
+        expect(card.x).toBe(cards[0]!.x)
+        if (index > 0) expect(card.y).toBeGreaterThan(cards[index - 1]!.y)
+      }
     }
     if (viewport.width === 1440 || viewport.width === 1280) {
       const inside = await page.locator('.kn-toolbar').evaluate((toolbar) => {

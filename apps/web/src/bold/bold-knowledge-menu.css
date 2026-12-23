@@ -1,0 +1,99 @@
+/* The page's one ⋯ and its menu; on a phone the menu is a sheet from the bottom. */
+[data-ui='bold'] .bold-knowledge-fmenu {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+
+[data-ui='bold'] .bold-library .bold-knowledge-dots {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .kn-note .kn-note-head .bold-knowledge-dots {
+  width: var(--btn-h);
+  height: var(--btn-h);
+}
+
+[data-ui='bold'] .bold-library .bold-knowledge-dots:is(:hover, [aria-expanded='true']) {
+  background: var(--field);
+  color: var(--ink);
+}
+
+[data-ui='bold'] :is(.bold-knowledge-scrim, .bold-knowledge-menu-head) {
+  display: none;
+}
+
+[data-ui='bold'] .menu.bold-knowledge-menu {
+  top: calc(100% + var(--s1));
+  left: 0;
+  min-width: 200px;
+  border: 1px solid var(--line);
+}
+
+[data-ui='bold'] :is(.kn-note-head, .bold-library-tools) .menu.bold-knowledge-menu {
+  right: 0;
+  left: auto;
+}
+
+[data-ui='bold'] .bold-knowledge-menu .mi {
+  height: auto;
+  border: 0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  [data-ui='bold'] .bold-library .bold-knowledge-dots {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* A real scrim takes the dismissing tap (3.27.1 review). */
+  [data-ui='bold'] .bold-knowledge-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 89;
+    background: rgb(var(--shadow-rgb) / 0.55);
+  }
+
+  [data-ui='bold'] .bold-knowledge-menu-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    padding: 0 var(--s4) var(--s2);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink2);
+  }
+
+  [data-ui='bold'] .bold-knowledge-menu-grip {
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  [data-ui='bold'] .bold-library .menu.bold-knowledge-menu {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 90;
+    min-width: 0;
+    border-width: 1px 0 0;
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+}

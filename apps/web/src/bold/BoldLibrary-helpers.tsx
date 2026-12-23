@@ -4,6 +4,7 @@ import { cleanup, render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../data/query-client.ts'
+import { createStreamQueryRegistry } from '../data/resync.ts'
 import type { StreamClient } from '../data/stream.ts'
 import { BoldLibrary } from './BoldLibrary.tsx'
 
@@ -68,7 +69,7 @@ function note(path: string): KnowledgeNote {
         ? [{ target: 'Event cursors', path: notes[0]!.path }]
         : [{ target: 'Missing', path: null }],
     backlinks: path === notes[0]!.path ? [{ path: notes[1]!.path, title: 'Source' }] : [],
-    lastAuthor: path === notes[0]!.path ? { agentId: 'reviewer' } : 'you',
+    lastAuthor: libraryState.entries.find((item) => item.path === path)?.lastAuthor ?? null,
     versioned: true,
     history: 'unchanged',
   }
@@ -85,6 +86,8 @@ type LibraryState = {
   entries: KnowledgeNoteSummary[]
   folders: string[]
   searchItems: Array<Record<string, unknown>>
+  /** Answers of the chat search, by the words asked for. */
+  messageHits: Record<string, unknown[]>
   client: ReturnType<typeof createQueryClient> | null
 }
 
@@ -93,6 +96,7 @@ export const libraryState: LibraryState = {
   entries: notes,
   folders: ['Decisions'],
   searchItems: [],
+  messageHits: {},
   client: null,
 }
 
@@ -120,6 +124,8 @@ function respond(input: string, init: RequestInit = {}): Response {
     })
   }
   if (path === '/api/knowledge/search') return json({ items: libraryState.searchItems })
+  if (path === '/api/search/messages')
+    return json({ items: libraryState.messageHits[url.searchParams.get('q') ?? ''] ?? [] })
   if (path.startsWith('/api/knowledge/notes/')) {
     if (method === 'DELETE') return new Response(null, { status: 204 })
     const rest = decodeURIComponent(path.slice('/api/knowledge/notes/'.length))
@@ -141,33 +147,59 @@ function respond(input: string, init: RequestInit = {}): Response {
 }
 
 let router: ReturnType<typeof createMemoryRouter>
+let queries: ReturnType<typeof createStreamQueryRegistry> | undefined
 
-export function mount(openPath: string | null = null, page = false) {
+export function mount(openPath: string | null = null) {
   const queryClient = createQueryClient()
   libraryState.client = queryClient
   queryClient.setDefaultOptions({ queries: { retry: false } })
   const stream = {
     subscribe: () => () => undefined,
     onControl: () => () => undefined,
-  }
+  } as unknown as StreamClient
+  queries = createStreamQueryRegistry(queryClient, stream)
   router = createMemoryRouter([
-    { path: '/', element: <BoldLibrary agents={[reviewer]} openPath={openPath} page={page} /> },
+    { path: '/', element: <BoldLibrary agents={[reviewer]} openPath={openPath} /> },
   ])
   render(
     <QueryClientProvider client={queryClient}>
-      <StreamContext value={{ client: stream as unknown as StreamClient, queries: {} as never }}>
+      <StreamContext value={{ client: stream, queries }}>
         <RouterProvider router={router} />
       </StreamContext>
     </QueryClientProvider>,
   )
 }
 
+export const phone = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+
+/** Gives the page a width (jsdom has no layout); without it the page is as narrow as a phone. */
+export const pageWidth = (width: number) =>
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly changed: (entries: unknown[]) => void) {}
+      observe(element: Element) {
+        if (element.classList.contains('bold-library')) this.changed([{ contentRect: { width } }])
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+
 beforeEach(() => {
   libraryState.treeError = false
   libraryState.entries = notes
   libraryState.searchItems = []
+  libraryState.messageHits = {}
   libraryState.folders = ['Decisions']
   sessionStorage.clear()
+  localStorage.clear()
   vi.stubGlobal(
     'fetch',
     vi.fn((input: string | URL | Request, init?: RequestInit) =>
@@ -179,5 +211,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   router?.dispose()
+  queries?.dispose()
   vi.unstubAllGlobals()
 })

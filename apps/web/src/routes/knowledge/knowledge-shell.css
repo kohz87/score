@@ -1,5 +1,4 @@
-/* Knowledge: left tree, centre editor, right panels. Tokens only; white cards, ~28px radius, ink actions. */
-.kn-left,
+/* Shared pieces of the note, its dialogs and Settings › Knowledge. Tokens only. */
 .kn-main {
   background: var(--card);
   border: 1px solid var(--hairline);
@@ -7,32 +6,12 @@
   padding: var(--space-5);
   min-width: 0;
 }
-.kn-left {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  position: sticky;
-  top: 8px;
-  max-height: calc(100vh - 24px);
-  overflow-y: auto;
-}
-.kn-left h1,
 .kn-note h2,
 .kn-empty h2 {
   margin: 0;
   font-family: var(--font-heading);
   font-weight: 600;
   letter-spacing: -0.025em;
-}
-.kn-left h1 {
-  font-size: 26px;
-}
-.kn-left h2 {
-  margin: 0 0 6px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
 }
 .kn-note h2,
 .kn-empty h2 {
@@ -78,7 +57,6 @@
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.kn-left button,
 .kn-main button,
 .kn-dialog button {
   height: 32px;
@@ -92,7 +70,6 @@
   font-weight: 600;
   cursor: pointer;
 }
-.kn-left button.kn-primary,
 .kn-main button.kn-primary,
 .kn-dialog button.kn-primary {
   background: var(--ink);
@@ -105,9 +82,7 @@
   cursor: default;
 }
 .kn-main button:focus-visible,
-.kn-left button:focus-visible,
 .kn-dialog button:focus-visible,
-.kn-left a:focus-visible,
 .kn-main a:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

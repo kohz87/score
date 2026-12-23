@@ -1,180 +1,335 @@
-/* The right column (backlinks, links, properties, history) is 280-320px and every card spans it. The panel's `wide`
-   rule left `align-items: start` from its two-column grid, which shrank each card to its text. */
-[data-ui='bold'] .is-page[data-width='wide'] .kn-note {
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-}
-
-[data-ui='bold'] .is-page[data-width='wide'] .kn-side {
-  align-items: stretch;
-}
-
-[data-ui='bold'] .is-page .kn-side > .kn-panel {
+/* The open note: one bar with its title and Edit, Split, Read; one row of tools; the text on the page's own ground. */
+[data-ui='bold'] .bold-library .kn-note {
+  flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
 }
 
-/* 3.19.1: a mid-width window keeps two columns: the folders sit above the note list, the note takes the rest. */
-@media (min-width: 861px) and (max-width: 1180px) {
-  [data-ui='bold'] .sidebody.bold-library.is-page {
-    display: grid;
-    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
+[data-ui='bold'] .bold-library .kn-note-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
 
-  [data-ui='bold'] .is-page > .bold-knowledge-rail {
-    grid-column: 1;
-    grid-row: 1;
-    border-bottom: 1px solid var(--line);
-  }
+[data-ui='bold'] .kn-note .kn-note-head {
+  flex: none;
+  min-height: var(--kn-bar);
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4) var(--s3) var(--s5);
+  border-bottom: 1px solid var(--line2);
+}
 
-  [data-ui='bold'] .bold-knowledge-folders {
+[data-ui='bold'] .kn-note .kn-note-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-d);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .kn-note .kn-note-head h2:focus {
+  outline: none;
+}
+
+[data-ui='bold'] .bold-library .kn-status {
+  flex: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .kn-note .kn-note-head .seg {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+[data-ui='bold'] .kn-note .kn-note-head .seg button {
+  height: auto;
+}
+
+[data-ui='bold'] .kn-note .kn-note-head .seg button.on {
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+/* The tools: a row of the page, not a floating box. */
+[data-ui='bold'] .bold-library .kn-toolbar {
+  position: static;
+  flex: none;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line2);
+  border-radius: 0;
+  background: var(--bg);
+}
+
+[data-ui='bold'] .bold-library .kn-tb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s1) var(--s4);
+}
+
+[data-ui='bold'] .bold-library .kn-tb-strip {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* Quiet, as the prototype's: the state is the ground and the ink, not a white block. */
+[data-ui='bold'] .bold-library .kn-tb-btn {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-library .kn-tb-btn:is([aria-pressed='true'], [aria-expanded='true']) {
+  background: var(--field);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+[data-ui='bold'] .bold-library .kn-tb-btn:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .bold-library :is(.kn-tb-more, .kn-tb-table) {
+  padding: var(--s1) var(--s4);
+  border-top: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-library .kn-tb-panel {
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-library .kn-tb-label {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-library .kn-tb-notice {
+  border-radius: 0;
+}
+
+[data-ui='bold'] .bold-library .kn-tb-share,
+[data-ui='bold'] .kn-note .kn-note-head .kn-button {
+  flex: none;
+  height: auto;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-library :is(.kn-tb-share, .kn-note > * > .kn-note-head .kn-button):hover {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-library .kn-notices {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: var(--s3) var(--s4) 0;
+}
+
+[data-ui='bold'] .bold-library .kn-notices:empty {
+  display: none;
+}
+
+[data-ui='bold'] .bold-library .kn-notices .kn-banner {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-library .kn-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-ui='bold'] .bold-library .kn-body[data-mode='split'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+[data-ui='bold'] .bold-library :is(.kn-edit-area, .kn-read) {
+  min-width: 0;
+  min-height: 320px;
+  padding: var(--s5);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+[data-ui='bold'] .bold-library .kn-edit-area[hidden] {
+  display: none;
+}
+
+[data-ui='bold'] .bold-library .kn-body[data-mode='split'] .kn-edit-area {
+  border-right: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-library .kn-read:focus-visible {
+  outline-offset: -3px;
+}
+
+[data-ui='bold'] .bold-library .kn-read .kn-editor-host {
+  max-width: 760px;
+}
+
+[data-ui='bold'] .bold-library .kn-edit-area > .kn-editor-host,
+[data-ui='bold'] .bold-library .kn-edit-area > .kn-editor-host .cm-editor {
+  min-height: 100%;
+}
+
+[data-ui='bold'] .bold-library .kn-editor-host .cm-editor:not(.cm-source) .cm-content {
+  font-size: 16px;
+  line-height: var(--text-lh);
+}
+
+[data-ui='bold'] .bold-library .kn-editor-host .cm-lp-h1 {
+  font-size: 24px;
+}
+
+[data-ui='bold'] .bold-library .kn-editor-host .cm-lp-h2 {
+  font-size: 20px;
+}
+
+[data-ui='bold'] .bold-library .cm-lp-wikilink:not(.is-missing),
+[data-ui='bold'] .bold-library .cm-lp-link {
+  color: var(--agent-violet-name);
+}
+
+[data-ui='bold'] .bold-library .kn-read .cm-lp-link {
+  cursor: pointer;
+}
+
+/* A list line that wraps goes on under its words, not under its mark. */
+[data-ui='bold'] .bold-library .kn-read .cm-lp-item {
+  padding-left: calc(1.5em + 2px);
+  text-indent: -1.5em;
+}
+
+/* The mark is a box of its own: with the line's indent it would be drawn outside the column. */
+[data-ui='bold'] .bold-library .kn-read .cm-lp-item > * {
+  text-indent: 0;
+}
+
+/* The list and the note scroll apart; so do the two halves of Split. */
+@media (min-width: 861px) {
+  [data-ui='bold'] .bold-library[data-width='wide'] .kn-note {
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--s2);
   }
 
-  [data-ui='bold'] .bold-knowledge-frow {
-    flex: none;
-  }
-
-  [data-ui='bold'] .bold-knowledge-folder {
-    flex: none !important;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    gap: var(--s3);
-  }
-
-  /* Chips: the ⋯ belongs to the selected chip only. */
-  [data-ui='bold'] .bold-knowledge-frow:not(.is-on) .bold-knowledge-fmenu {
-    display: none;
-  }
-
-  [data-ui='bold'] .bold-knowledge-dots {
-    opacity: 1;
-  }
-
-  [data-ui='bold'] .bold-knowledge-menu {
-    right: auto;
-    left: 0;
-  }
-
-  [data-ui='bold'] .sidebody.bold-library.is-page > .bold-library-nav {
-    grid-column: 1;
-    grid-row: 2;
-    max-width: none;
-    min-width: 0;
-  }
-
-  [data-ui='bold'] .is-page > .bold-library-main {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-}
-
-/* Phone and narrow windows (the shell's tab-bar width): folders become a chip row above the list; a chosen note fills
-   the screen with Back. */
-@media (max-width: 860px) {
-  [data-ui='bold'] .sidebody.bold-library.is-page {
-    flex-direction: column;
+  [data-ui='bold'] .bold-library[data-width='wide'] .kn-note-main {
+    flex: 1;
     min-height: 0;
-    border-top: 0;
   }
 
-  [data-ui='bold'] .is-page > .bold-knowledge-rail {
+  [data-ui='bold'] .bold-library[data-width='wide'] :is(.kn-edit-area, .kn-read, .kn-doc-body) {
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* Narrower, what is known about the note stands under it and the middle scrolls as one: the bars stay in sight. */
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-note {
     flex: none;
-    border-right: 0;
-    padding: 0;
   }
 
-  /* Chips wrap rather than scroll sideways: a scrolling row would clip the ⋯ menu. */
-  [data-ui='bold'] .bold-knowledge-folders {
-    flex-direction: row;
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-note-main {
+    min-height: calc(100dvh - var(--s7));
+  }
+
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-note .kn-note-head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--bg);
+  }
+
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-toolbar {
+    position: sticky;
+    top: var(--kn-bar);
+  }
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  [data-ui='bold'] .bold-library :is(.kn-tb-share, .kn-note > * > .kn-note-head .kn-button) {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .kn-note .kn-note-head {
     flex-wrap: wrap;
-    gap: var(--s2);
-    padding-bottom: var(--s1);
+    padding: 0 0 var(--s3);
   }
 
-  [data-ui='bold'] .bold-knowledge-folder {
-    flex: none;
+  [data-ui='bold'] .kn-note .kn-note-head h2 {
+    flex-basis: 100%;
+    font-size: 22px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  [data-ui='bold'] .bold-library .kn-status {
+    flex: 1;
+    order: 1;
+  }
+
+  [data-ui='bold'] .kn-note .kn-note-head > .bold-knowledge-fmenu {
+    order: 2;
+  }
+
+  [data-ui='bold'] .bold-library .kn-toolbar {
+    position: sticky;
+    top: 0;
+  }
+
+  [data-ui='bold'] .bold-library :is(.kn-tb-row, .kn-tb-more, .kn-tb-table, .kn-tb-panel) {
+    padding-inline: 0;
+  }
+
+  [data-ui='bold'] .bold-library :is(.kn-edit-area, .kn-read) {
+    padding: var(--s4) 0;
+  }
+
+  [data-ui='bold'] .bold-library .kn-notices {
+    margin-inline: 0;
+  }
+
+  [data-ui='bold'] .bold-knowledge-back {
+    align-self: flex-start;
     min-height: 44px;
-    padding: 0 var(--s4) !important;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    gap: var(--s3);
-    white-space: nowrap;
-  }
-
-  [data-ui='bold'] .bold-knowledge-frow {
-    flex: none;
-  }
-
-  [data-ui='bold'] .bold-knowledge-frow .bold-knowledge-fmenu {
-    display: block;
-  }
-
-  [data-ui='bold'] .bold-knowledge-dots {
-    width: 44px;
-    height: 44px;
-    opacity: 1;
-  }
-
-  /* Phone: the ⋯ opens a bottom sheet over a real scrim that takes the dismissing tap (3.27.1 review). */
-  [data-ui='bold'] .bold-knowledge-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 89;
-    background: rgb(var(--shadow-rgb) / 0.55);
-  }
-
-  [data-ui='bold'] .bold-knowledge-menu-head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s3);
-    padding: 0 var(--s4) var(--s2);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink2);
-  }
-
-  [data-ui='bold'] .bold-knowledge-menu-grip {
-    align-self: center;
-    width: 40px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--line);
-  }
-
-  [data-ui='bold'] .menu.bold-knowledge-menu {
-    position: fixed;
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 90;
-    min-width: 0;
-    border-radius: var(--r-card) var(--r-card) 0 0;
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  }
-
-  [data-ui='bold'] .bold-knowledge-newfolder {
-    min-height: 44px;
-    border-radius: 999px;
-  }
-
-  [data-ui='bold'] .sidebody.bold-library.is-page > .bold-library-nav {
-    flex: none;
-    max-width: none;
-    border-right: 0;
-    padding: var(--s3) 0;
-  }
-
-  [data-ui='bold'] .bold-knowledge-row,
-  [data-ui='bold'] .bold-knowledge-plus {
-    min-height: 44px;
-  }
-
-  [data-ui='bold'] .is-page > .bold-library-main {
     padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink2);
+    font-size: 14px;
+    font-weight: 500;
   }
 }

@@ -95,7 +95,8 @@ const { mount, openEditor } = createKnowledgeHarness({
 
 test('a move says which notes still link to the old name', async () => {
   await openEditor()
-  fireEvent.click(screen.getByRole('button', { name: 'Rename or move' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Note actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Rename or move…' }))
   const dialog = screen.getByRole('dialog', { name: /Rename or move/ })
   fireEvent.change(within(dialog).getByLabelText('New path'), {
     target: { value: 'archive/Skipped' },

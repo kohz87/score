@@ -180,20 +180,22 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('three columns: folders with counts, the note list and the first note open', async () => {
+test('one list beside the note: search, the folders, New note, Add file, and the first note open', async () => {
   mount()
-  const rail = await screen.findByRole('complementary', { name: 'Folders' })
-  expect(within(rail).getByRole('heading', { name: 'Knowledge' })).toBeDefined()
-  expect(within(rail).getByRole('button', { name: /All notes\s*2/ })).toBeDefined()
-  expect(within(rail).getByRole('button', { name: /Decisions\s*2/ })).toBeDefined()
-  expect(within(rail).getByRole('button', { name: /Documents\s*0/ })).toBeDefined()
-  // 3.27.1: no "Who can read it" list; the folder actions live in the rail.
-  expect(within(rail).queryByText('Who can read it')).toBeNull()
-  expect(within(rail).getByRole('button', { name: /New folder/ })).toBeDefined()
+  const list = await screen.findByRole('navigation', { name: 'Library notes' })
+  expect(within(list).getByRole('heading', { level: 1, name: 'Knowledge' })).toBeDefined()
+  const folderChips = within(list).getByRole('group', { name: 'Folders' })
+  expect(await within(folderChips).findByRole('button', { name: 'Decisions' })).toBeDefined()
+  expect(within(folderChips).getByRole('button', { name: 'All' })).toBeDefined()
+  // Nothing dead is drawn: no Files chip without files, no "Who can read it" (3.27.1), no second list column.
+  expect(within(folderChips).queryByRole('button', { name: 'Files' })).toBeNull()
+  expect(screen.queryByText('Who can read it')).toBeNull()
+  expect(screen.queryByRole('complementary', { name: 'Folders' })).toBeNull()
+  for (const name of ['New note', 'Add file', 'More for Knowledge'])
+    expect(within(list).getByRole('button', { name })).toBeDefined()
   expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Share to a chat' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Edit' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'New note' })).toBeDefined()
+  const modes = screen.getByRole('group', { name: 'How the note is shown' })
+  expect(within(modes).getByRole('button', { name: 'Edit' })).toBeDefined()
 })
 
 test('?note= opens that note, and picking another keeps the address in step', async () => {
@@ -222,21 +224,26 @@ test('search lists hits and opens one', async () => {
   ]
   mount()
   await screen.findByLabelText('Contents of Decisions/Event cursors.md')
-  fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'cursor' } })
+  fireEvent.change(screen.getByPlaceholderText('Search knowledge'), { target: { value: 'cursor' } })
   const results = await screen.findByRole('region', { name: 'Search results' })
   fireEvent.click(await within(results).findByRole('button', { name: /Source/ }))
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
 })
 
+/** On a narrow page Share stands in the note's ⋯; it is offered once the team room is known. */
+async function share() {
+  await waitFor(() => {
+    if (!screen.queryByRole('menu'))
+      fireEvent.click(screen.getByRole('button', { name: 'Note actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Share to a chat' })).toBeDefined()
+  })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Share to a chat' }))
+}
+
 test('Share to a chat leaves a note reference in the team room draft', async () => {
   mount()
   await screen.findByLabelText('Contents of Decisions/Event cursors.md')
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Share to a chat' }).hasAttribute('disabled')).toBe(
-      false,
-    ),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Share to a chat' }))
+  await share()
   expect(await screen.findByText('The team room')).toBeDefined()
   expect(localStorage.getItem('score.chat.draft.team-1')).toContain('[[Decisions/Event cursors]]')
 })
@@ -245,12 +252,7 @@ test('Share to a chat keeps a draft already in the team room and adds the senten
   localStorage.setItem('score.chat.draft.team-1', 'half a thought')
   mount()
   await screen.findByLabelText('Contents of Decisions/Event cursors.md')
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Share to a chat' }).hasAttribute('disabled')).toBe(
-      false,
-    ),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Share to a chat' }))
+  await share()
   await screen.findByText('The team room')
   expect(localStorage.getItem('score.chat.draft.team-1')).toBe(
     'half a thought\nPlease read the Knowledge note [[Decisions/Event cursors]]. ',
@@ -265,16 +267,15 @@ test('on a phone the folders are a chip row, a note opens full width and Back re
     removeEventListener() {},
   }))
   mount()
-  const rail = await screen.findByRole('complementary', { name: 'Folders' })
-  expect(rail).toBeDefined()
+  expect(await screen.findByRole('group', { name: 'Folders' })).toBeDefined()
   // The list shows first; no note is open until one is tapped.
   expect(screen.queryByLabelText('Contents of Decisions/Event cursors.md')).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: /Source/ }))
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
-  expect(screen.queryByRole('complementary', { name: 'Folders' })).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Folders' })).toBeNull()
   expect(screen.getByRole('heading', { level: 1, name: 'Knowledge' })).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: /Back to the notes/ }))
-  expect(await screen.findByRole('complementary', { name: 'Folders' })).toBeDefined()
+  expect(await screen.findByRole('group', { name: 'Folders' })).toBeDefined()
   expect(screen.queryByLabelText('Contents of Decisions/Source.md')).toBeNull()
   await waitFor(() =>
     expect(document.activeElement?.getAttribute('data-path')).toBe('Decisions/Source.md'),

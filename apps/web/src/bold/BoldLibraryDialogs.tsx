@@ -32,7 +32,6 @@ export function BoldLibraryDialogs({
   onDialogError,
   onOpen,
   onSelect,
-  onSetCollapsed,
   onSetExportRequest,
   onSetFilesFolder,
   onSetNotice,
@@ -53,11 +52,10 @@ export function BoldLibraryDialogs({
   onDialogError: (error: unknown) => void
   onOpen: (path: string) => void
   onSelect: (path: string | null | undefined) => void
-  onSetCollapsed: Dispatch<SetStateAction<Set<string>>>
   onSetExportRequest: (request: ExportRequest | null) => void
   onSetFilesFolder: Dispatch<SetStateAction<string>>
   onSetNotice: (notice: string) => void
-  onSetPickedFolder: (folder: string) => void
+  onSetPickedFolder: Dispatch<SetStateAction<string>>
   onSetSection: (section: 'notes' | 'files') => void
   tree: ReturnType<typeof useKnowledgeTree>
   uploadDialogs: ReactNode
@@ -177,6 +175,7 @@ export function BoldLibraryDialogs({
                         : path
                     if (active) onSelect(moveInto(active))
                     onSetFilesFolder(moveInto)
+                    onSetPickedFolder(moveInto)
                     onSetNotice(
                       result.leftBehind.length > 0
                         ? `Moved ${result.moved} into ${to}; ${result.leftBehind.length} stayed in ${from} (${result.leftBehind.map((item) => `${item.path}: ${item.reason}`).join('; ')}).`
@@ -244,11 +243,6 @@ export function BoldLibraryDialogs({
                 onClose()
                 if (dialog.fromNav) {
                   onSetPickedFolder(folder)
-                  onSetCollapsed((current) => {
-                    const next = new Set(current)
-                    next.delete(folder)
-                    return next
-                  })
                   return
                 }
                 onSetFilesFolder(folder)

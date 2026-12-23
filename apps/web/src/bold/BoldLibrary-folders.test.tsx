@@ -1,80 +1,102 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { libraryState, mount } from './BoldLibrary-helpers.tsx'
+import { libraryState, mount, phone } from './BoldLibrary-helpers.tsx'
+
+const chips = () => screen.findByRole('group', { name: 'Folders' })
+const chip = async (name: string) => within(await chips()).findByRole('button', { name })
+const rows = () => [...document.querySelectorAll<HTMLElement>('.bold-knowledge-row')]
+/** The path a new note would start with now. */
+async function newNotePath() {
+  fireEvent.click(screen.getByRole('button', { name: 'New note' }))
+  const input = (await screen.findByLabelText('Path in Knowledge')) as HTMLInputElement
+  const { value } = input
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  return value
+}
+async function listMenu(item: string | RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name: 'More for Knowledge' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: item }))
+}
 
 test('3.22.0: on the phone Knowledge page the Files view is shown full width, with Back to the notes', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('max-width'),
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  }))
-  mount(null, true)
-  fireEvent.click(await screen.findByRole('button', { name: 'Files' }))
+  phone()
+  mount()
+  await listMenu('Files and folders')
   expect(await screen.findByRole('heading', { name: 'Files' })).toBeDefined()
+  expect(screen.queryByRole('navigation', { name: 'Library notes' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /Back to the notes/ }))
   expect(await screen.findByRole('navigation', { name: 'Library notes' })).toBeDefined()
   expect(screen.queryByRole('heading', { name: 'Files' })).toBeNull()
 })
 
-test('folders collapse, empty and nested folders show, and New note starts in the picked folder', async () => {
+test('the chips show empty and nested folders, narrow the list, and New note starts in the picked folder', async () => {
   libraryState.folders = ['Decisions', 'Decisions/Archive', 'Empty']
   mount()
-  const nav = await screen.findByRole('navigation', { name: 'Library notes' })
-  expect(await within(nav).findByRole('button', { name: /^Empty/ })).toBeDefined()
-  expect(within(nav).getByRole('button', { name: /^Archive/ })).toBeDefined()
-  expect(within(nav).getAllByRole('button', { name: /Last edited by/ })).toHaveLength(2)
-  // Collapsing hides the folder's notes and its nested folders, and does not pick it.
-  fireEvent.click(within(nav).getByRole('button', { name: 'Collapse Decisions' }))
-  expect(within(nav).queryAllByRole('button', { name: /Last edited by/ })).toHaveLength(0)
-  expect(within(nav).queryByRole('button', { name: /^Archive/ })).toBeNull()
-  expect(within(nav).getByRole('button', { name: 'Decisions' }).getAttribute('aria-pressed')).toBe(
-    'false',
-  )
-  fireEvent.click(within(nav).getByRole('button', { name: /^Empty/ }))
-  fireEvent.click(within(nav).getByRole('button', { name: /New note/ }))
-  expect(((await screen.findByLabelText('Path in Knowledge')) as HTMLInputElement).value).toBe(
-    'Empty/',
-  )
+  await waitFor(() => expect(rows()).toHaveLength(2))
+  // The folders inside one show once it is chosen, so the first look is one short row.
+  expect(within(await chips()).queryByRole('button', { name: 'Archive' })).toBeNull()
+  fireEvent.click(await chip('Decisions'))
+  expect((await chip('Decisions')).getAttribute('aria-pressed')).toBe('true')
+  expect(rows()).toHaveLength(2)
+  fireEvent.click(await chip('Archive'))
+  expect(rows()).toHaveLength(0)
+  expect(screen.getByText('Nothing in here yet.')).toBeDefined()
+  expect(await newNotePath()).toBe('Decisions/Archive/')
+  fireEvent.click(await chip('Empty'))
+  expect(await newNotePath()).toBe('Empty/')
 })
 
-test('the Notes heading goes back to the top level, and a folder that disappears is unpicked', async () => {
+test('All goes back to the top level, and a folder that disappears is unpicked', async () => {
   libraryState.folders = ['Decisions', 'Empty']
   mount()
-  const nav = await screen.findByRole('navigation', { name: 'Library notes' })
-  fireEvent.click(await within(nav).findByRole('button', { name: /^Empty/ }))
-  fireEvent.click(within(nav).getByRole('button', { name: 'Notes' }))
-  fireEvent.click(within(nav).getByRole('button', { name: /New note/ }))
-  expect(((await screen.findByLabelText('Path in Knowledge')) as HTMLInputElement).value).toBe('')
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  fireEvent.click(within(nav).getByRole('button', { name: /^Empty/ }))
+  fireEvent.click(await chip('Empty'))
+  expect(rows()).toHaveLength(0)
+  fireEvent.click(await chip('All'))
+  expect(await newNotePath()).toBe('')
+  fireEvent.click(await chip('Empty'))
   libraryState.folders = ['Decisions']
   await act(async () => {
     await libraryState.client!.invalidateQueries()
   })
-  await waitFor(() => expect(within(nav).queryByRole('button', { name: /^Empty/ })).toBeNull())
-  fireEvent.click(within(nav).getByRole('button', { name: /New note/ }))
-  expect(((await screen.findByLabelText('Path in Knowledge')) as HTMLInputElement).value).toBe('')
-})
-
-test('a note opened from Search expands its folded folder chain', async () => {
-  libraryState.folders = ['Decisions']
-  sessionStorage.setItem('score.library.collapsed', JSON.stringify(['Decisions']))
-  mount('Decisions/Source.md')
-  const nav = await screen.findByRole('navigation', { name: 'Library notes' })
-  await waitFor(() =>
-    expect(within(nav).getAllByRole('button', { name: /Last edited by/ })).toHaveLength(2),
+  await waitFor(async () =>
+    expect(within(await chips()).queryByRole('button', { name: 'Empty' })).toBeNull(),
   )
-  expect(
-    within(nav).getByRole('button', { name: 'Collapse Decisions' }).getAttribute('aria-expanded'),
-  ).toBe('true')
+  // Everything shows again: the list is never narrowed to a folder that no chip names.
+  expect((await chip('All')).getAttribute('aria-pressed')).toBe('true')
+  expect(rows()).toHaveLength(2)
+  expect(await newNotePath()).toBe('')
 })
 
-test('New folder in the notes list creates the folder and stays on the notes', async () => {
+test('a note opened from Search shows in the list even when another folder was chosen', async () => {
+  libraryState.folders = ['Decisions', 'Empty']
+  libraryState.searchItems = [
+    {
+      path: 'Decisions/Source.md',
+      title: 'Source',
+      snippet: '[[Source]]',
+      kind: 'note',
+      type: null,
+    },
+  ]
   mount()
-  const nav = await screen.findByRole('navigation', { name: 'Library notes' })
-  fireEvent.click(await within(nav).findByRole('button', { name: /New folder/ }))
+  fireEvent.click(await chip('Empty'))
+  expect(rows()).toHaveLength(0)
+  fireEvent.change(screen.getByPlaceholderText('Search knowledge'), { target: { value: 'source' } })
+  const results = await screen.findByRole('region', { name: 'Search results' })
+  fireEvent.click(await within(results).findByRole('button', { name: /Source/ }))
+  await waitFor(() =>
+    expect(document.querySelector('.bold-knowledge-row.is-on')?.getAttribute('data-path')).toBe(
+      'Decisions/Source.md',
+    ),
+  )
+  expect((await chip('All')).getAttribute('aria-pressed')).toBe('true')
+})
+
+test('New folder from the list creates the folder, picks it and stays on the notes', async () => {
+  mount()
+  await listMenu('New folder…')
   const input = (await screen.findByLabelText('Folder path')) as HTMLInputElement
+  expect(input.value).toBe('')
   fireEvent.change(input, { target: { value: 'Plans' } })
   fireEvent.submit(input.closest('form')!)
   await waitFor(() =>
@@ -82,12 +104,12 @@ test('New folder in the notes list creates the folder and stays on the notes', a
       vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/api/knowledge/folders')),
     ).toBe(true),
   )
-  expect(screen.queryByRole('button', { name: 'Files', pressed: true })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Files' })).toBeNull()
 })
 
 test('3.14.5: a folder with notes in it can be renamed and deleted from Files', async () => {
   mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'Files' }))
+  await listMenu('Files and folders')
   const files = await screen.findByRole('region', { name: 'Files in this folder' })
   // Rename: the whole folder moves, with links updated.
   fireEvent.click(within(files).getByRole('button', { name: 'Rename Decisions' }))
@@ -125,21 +147,19 @@ test('3.14.5: a folder with notes in it can be renamed and deleted from Files', 
 })
 
 test('3.27.1: the Knowledge page no longer lists who can read it', async () => {
-  mount(null, true)
-  await screen.findByRole('complementary', { name: 'Folders' })
+  mount()
+  await chips()
   expect(screen.queryByText('Who can read it')).toBeNull()
   expect(screen.queryByRole('region', { name: 'Who can read it' })).toBeNull()
 })
 
-test('3.27.1: the rail’s New folder creates inside the selected folder; the list no longer has the folder buttons', async () => {
-  mount(null, true)
-  const rail = await screen.findByRole('complementary', { name: 'Folders' })
+test('3.27.1: New folder creates inside the chosen folder; the notes themselves carry no folder buttons', async () => {
+  mount()
+  fireEvent.click(await chip('Decisions'))
   const nav = screen.getByRole('navigation', { name: 'Library notes' })
-  expect(within(nav).queryByRole('button', { name: /New folder/ })).toBeNull()
-  expect(within(nav).queryByRole('button', { name: /Rename folder/ })).toBeNull()
-  expect(within(nav).queryByRole('button', { name: /Delete folder/ })).toBeNull()
-  fireEvent.click(await within(rail).findByRole('button', { name: /^Decisions/ }))
-  fireEvent.click(within(rail).getByRole('button', { name: /New folder/ }))
+  for (const name of [/New folder/, /Rename folder/, /Delete folder/])
+    expect(within(nav).queryByRole('button', { name })).toBeNull()
+  await listMenu('New folder in Decisions…')
   const input = (await screen.findByLabelText('Folder path')) as HTMLInputElement
   expect(input.value).toBe('Decisions/')
   fireEvent.change(input, { target: { value: 'Decisions/Plans' } })
@@ -152,9 +172,11 @@ test('3.27.1: the rail’s New folder creates inside the selected folder; the li
 })
 
 test('3.27.1: a folder’s ⋯ menu reaches Rename, Move and Delete, and is a real menu', async () => {
-  mount(null, true)
-  const rail = await screen.findByRole('complementary', { name: 'Folders' })
-  // Only real folders have one.
+  mount()
+  const rail = await chips()
+  // Only a real folder has one, once it is the chosen one.
+  expect(within(rail).queryByRole('button', { name: /^Folder actions for/ })).toBeNull()
+  fireEvent.click(await chip('Decisions'))
   expect(await within(rail).findAllByRole('button', { name: /^Folder actions for/ })).toHaveLength(
     1,
   )
@@ -193,8 +215,9 @@ test('3.27.1: a folder’s ⋯ menu reaches Rename, Move and Delete, and is a re
 })
 
 test('3.27.1 review: a tap on the menu’s scrim closes it without reaching what lies beneath', async () => {
-  mount(null, true)
-  const rail = await screen.findByRole('complementary', { name: 'Folders' })
+  mount()
+  const rail = await chips()
+  fireEvent.click(await chip('Decisions'))
   const trigger = await within(rail).findByRole('button', { name: 'Folder actions for Decisions' })
   fireEvent.click(trigger)
   const menu = await screen.findByRole('menu', { name: 'Decisions actions' })

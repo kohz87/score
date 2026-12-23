@@ -1,25 +1,31 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { HeldUpload, libraryState, mount, notes } from './BoldLibrary-helpers.tsx'
+import { HeldUpload, libraryState, mount, notes, phone } from './BoldLibrary-helpers.tsx'
 
-test('lists folders, titles and who last edited each note, and opens the first note', async () => {
+const rows = () => [...document.querySelectorAll<HTMLElement>('.bold-knowledge-row')]
+
+test('lists folders and titles, opens the first note, and says who last edited it', async () => {
   mount()
-  expect(await screen.findByText('Decisions')).toBeDefined()
-  expect(screen.getAllByText('Event cursors').length).toBeGreaterThan(0)
-  const nav = screen.getByRole('navigation', { name: 'Library notes' })
-  expect(within(nav).getAllByRole('button', { name: /Last edited by/ })).toHaveLength(2)
-  expect(screen.getByText('reviewer')).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'Decisions' })).toBeDefined()
+  expect(rows().map((row) => row.textContent)).toEqual(['Event cursors', 'Source'])
   expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
+  expect(rows()[0]!.getAttribute('aria-current')).toBe('page')
+  expect((await screen.findByTestId('agent-edit')).textContent).toMatch(/Edited by reviewer/)
   expect(screen.queryByText(/Activity feed job/)).toBeNull()
 })
 
-test('on a phone the list folds once a note is chosen, unfolds on a tap and folds again on the next pick (3.8.1)', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('max-width'),
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  }))
+test('two notes with one title say their folders', async () => {
+  libraryState.entries = [notes[0]!, { ...notes[1]!, title: 'Event cursors', path: 'Other.md' }]
+  mount()
+  await waitFor(() => expect(rows()).toHaveLength(2))
+  expect(rows().map((row) => row.textContent)).toEqual([
+    'Event cursorsDecisions',
+    'Event cursorstop level',
+  ])
+})
+
+test('on a phone the list gives way to the chosen note, comes back, and gives way again (3.8.1)', async () => {
+  phone()
   // A phone pick scrolls the note into view in a later frame; jsdom has no scrollIntoView.
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
     value: () => undefined,
@@ -30,37 +36,32 @@ test('on a phone the list folds once a note is chosen, unfolds on a tap and fold
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   })
   mount()
-  const nav = await screen.findByRole('navigation', { name: 'Library notes' })
-  // Nothing chosen yet: the list is open, as before.
-  const notes = await within(nav).findAllByRole('button', { name: /Last edited by/ })
-  expect(within(nav).queryByRole('button', { name: /Notes and files/ })).toBeNull()
-  fireEvent.click(notes[0]!)
-  const fold = await within(nav).findByRole('button', { name: /Notes and files/ })
-  expect(fold.getAttribute('aria-expanded')).toBe('false')
-  expect(within(nav).queryAllByRole('button', { name: /Last edited by/ })).toHaveLength(0)
-  fireEvent.click(fold)
-  expect(
-    within(nav)
-      .getByRole('button', { name: /Hide the list/ })
-      .getAttribute('aria-expanded'),
-  ).toBe('true')
-  fireEvent.click(within(nav).getAllByRole('button', { name: /Last edited by/ })[1]!)
-  expect(await within(nav).findByRole('button', { name: /Notes and files/ })).toBeDefined()
+  // Nothing chosen yet: the list is there.
+  await waitFor(() => expect(rows()).toHaveLength(2))
+  const list = () => screen.queryByRole('navigation', { name: 'Library notes' })
+  expect(list()).not.toBeNull()
+  fireEvent.click(rows()[0]!)
+  expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
+  expect(list()).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Back to the notes/ }))
+  expect(list()).not.toBeNull()
+  fireEvent.click(rows()[1]!)
+  expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
+  expect(list()).toBeNull()
 })
 
-test('an outside edit gets its own wording in the byline', async () => {
+test('an outside edit gets its own wording', async () => {
   libraryState.entries = [{ ...notes[0]!, lastAuthor: 'outside' }]
   mount()
-  const nav = await screen.findByRole('navigation', { name: 'Library notes' })
-  expect(await within(nav).findByText('Last edited outside Score')).toBeDefined()
+  expect(await screen.findByText(/Edited outside Score/)).toBeDefined()
 })
 
-test('a note shows links, backlinks, properties and history; a backlink opens in the panel', async () => {
+test('a note shows links, what links to it, properties and history; a link opens here', async () => {
   mount()
   const details = await screen.findByRole('complementary', { name: 'Note details' })
-  expect(within(details).getByRole('heading', { name: 'Backlinks' })).toBeDefined()
-  expect(within(details).getByRole('heading', { name: 'Properties' })).toBeDefined()
-  expect(within(details).getByRole('heading', { name: 'History' })).toBeDefined()
+  for (const name of ['About', 'Linked from', 'Used in', 'Links in this note', 'History'])
+    expect(within(details).getByRole('heading', { name: new RegExp(`^${name}`) })).toBeDefined()
+  fireEvent.click(within(details).getByRole('button', { name: /^Properties/ }))
   expect(within(details).getByText('draft')).toBeDefined()
   fireEvent.click(within(details).getByRole('button', { name: 'Source' }))
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
@@ -77,12 +78,12 @@ test('search opens a hit without leaving the panel', async () => {
     },
   ]
   mount()
-  fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'budget' } })
+  fireEvent.change(screen.getByPlaceholderText('Search knowledge'), { target: { value: 'budget' } })
   const results = await screen.findByRole('region', { name: 'Search results' })
   const hit = await within(results).findByRole('button', { name: /Source/ })
   fireEvent.click(hit)
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
-  expect(screen.getByPlaceholderText('Search')).toHaveProperty('value', '')
+  expect(screen.getByPlaceholderText('Search knowledge')).toHaveProperty('value', '')
 })
 
 test('a note named by Search opens instead of the first note', async () => {
@@ -94,8 +95,8 @@ test('a note named by Search opens instead of the first note', async () => {
 test('an empty Library says so instead of inventing a note', async () => {
   libraryState.entries = []
   mount()
-  expect(await screen.findByText('The Library is empty')).toBeDefined()
-  expect(screen.getByText('No notes yet. Start one below or upload a file.')).toBeDefined()
+  expect(await screen.findByText('Knowledge is empty')).toBeDefined()
+  expect(screen.getByText('No notes yet. Start one, or add a file.')).toBeDefined()
   expect(screen.queryByRole('textbox', { name: /Contents of/ })).toBeNull()
 })
 
@@ -107,10 +108,9 @@ test('a tree error is shown in words', async () => {
 
 test('deleting the open note keeps the blank state instead of opening another', async () => {
   mount()
-  const editor = await screen.findByLabelText('Contents of Decisions/Event cursors.md')
-  fireEvent.click(
-    within(editor.closest('.kn-note') as HTMLElement).getByRole('button', { name: 'Delete' }),
-  )
+  await screen.findByLabelText('Contents of Decisions/Event cursors.md')
+  fireEvent.click(screen.getByRole('button', { name: 'Note actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
   const dialog = await screen.findByRole('dialog', { name: 'Delete Event cursors?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete note' }))
   expect(await screen.findByText('Pick a note')).toBeDefined()
@@ -137,7 +137,7 @@ test('upload uses the open note folder, and a folder accepts dropped files with 
   })
   await waitFor(() => expect(screen.queryByRole('button', { name: /Uploading…/ })).toBeNull())
 
-  const group = screen.getByRole('region', { name: 'Decisions' })
+  const group = screen.getByRole('button', { name: 'Decisions' }).parentElement!
   const dataTransfer = {
     types: ['Files'],
     files: [new File(['two'], 'dropped.pdf', { type: 'application/pdf' })],

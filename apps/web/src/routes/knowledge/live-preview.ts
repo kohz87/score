@@ -10,6 +10,7 @@ import {
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { tags } from '@lezer/highlight'
+import { CheckboxWidget } from './live-checkbox.ts'
 import { imageExtension } from './live-images.ts'
 import { TableWidget } from './table-widget.ts'
 
@@ -20,7 +21,7 @@ import { TableWidget } from './table-widget.ts'
  */
 
 export type LivePreviewOptions = {
-  /** Ctrl/Cmd-click on a `[[wikilink]]`, or a click on one inside a rendered table. */
+  /** Ctrl/Cmd-click on a `[[wikilink]]`, or a click on one inside a rendered table or a read-only note. */
   onOpenWikilink: (target: string) => void
   /** True when no note matches, so the link is drawn as missing. */
   isMissing: (target: string) => boolean
@@ -71,45 +72,6 @@ class RuleWidget extends WidgetType {
     span.className = 'cm-lp-hr'
     return span
   }
-}
-
-class CheckboxWidget extends WidgetType {
-  constructor(
-    private readonly checked: boolean,
-    private readonly label: string,
-  ) {
-    super()
-  }
-  override eq(other: CheckboxWidget) {
-    return other.checked === this.checked && other.label === this.label
-  }
-  override toDOM(view: EditorView) {
-    const box = document.createElement('button')
-    box.type = 'button'
-    box.className = 'cm-lp-check'
-    box.setAttribute('role', 'checkbox')
-    box.setAttribute('aria-checked', String(this.checked))
-    box.setAttribute('aria-label', this.label)
-    if (this.checked) box.textContent = '✓'
-    // Keep the caret where it is: the click is a command, not a cursor move.
-    box.addEventListener('mousedown', (event) => event.preventDefault())
-    box.addEventListener('click', (event) => {
-      event.preventDefault()
-      toggleTask(view, view.posAtDOM(box))
-    })
-    return box
-  }
-  override ignoreEvent() {
-    return true
-  }
-}
-
-/** Flips `[ ]` / `[x]` at `pos`; the only change is the one character between the brackets. */
-export function toggleTask(view: EditorView, pos: number): boolean {
-  const marker = view.state.doc.sliceString(pos, pos + 3)
-  if (!/^\[[ xX]\]$/.test(marker)) return false
-  view.dispatch({ changes: { from: pos + 1, to: pos + 2, insert: marker[1] === ' ' ? 'x' : ' ' } })
-  return true
 }
 
 const CALLOUT_KIND: Record<string, string> = {
@@ -267,6 +229,7 @@ function build(state: EditorState, focused: boolean): DecorationSet {
           if (!mark) break
           const bullet = node.parent?.name === 'BulletList'
           const line = doc.lineAt(mark.from)
+          lineDeco(line.from, 'cm-lp-item')
           if (line.number !== doc.lineAt(node.from).number || active.has(line.number)) break
           if (taskMarker) {
             if (bullet) hideRange(mark.from, mark.to)
@@ -428,8 +391,16 @@ export function livePreview(opts: LivePreviewOptions): Extension {
     EditorView.editorAttributes.of({ class: 'cm-live' }),
     EditorView.focusChangeEffect.of((_state, focusing) => setLiveFocus.of(focusing)),
     EditorView.domEventHandlers({
+      // Where nothing can be edited a plain click follows the link, as on any page. On `click`, so text that starts in a
+      // link can still be selected.
+      click(event, view) {
+        if (!view.state.readOnly || !view.state.selection.main.empty) return false
+        if (!(event.target as Element).closest?.('.cm-lp-wikilink, .cm-lp-link')) return false
+        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+        return pos !== null && openLinkAt(view, pos)
+      },
       mousedown(event, view) {
-        if (!(event.ctrlKey || event.metaKey)) return false
+        if (view.state.readOnly || !(event.ctrlKey || event.metaKey)) return false
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
         if (pos === null || !openLinkAt(view, pos)) return false
         event.preventDefault()
