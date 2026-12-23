@@ -6,7 +6,8 @@ body.fit {
 
 body.fit [data-ui='bold'].bold-shell {
   height: 100dvh;
-  overflow: hidden;
+  /* Not even the browser may scroll it: it did for a focus, and nothing brings it back (U1-35). */
+  overflow: clip;
 }
 
 body.fit [data-ui='bold'] .main {
@@ -62,7 +63,8 @@ body.fit [data-ui='bold'] .stream {
 body:has(.look-banner) [data-ui='bold'].bold-shell {
   height: calc(100dvh - var(--look-banner-height, 60px) - var(--look-banner-bottom, 16px) - 8px);
   min-height: 0;
-  overflow: hidden;
+  /* Not even the browser may scroll it: it did for a focus, and nothing brings it back (U1-35). */
+  overflow: clip;
 }
 
 body:has(.look-banner) [data-ui='bold'] .bold-rail {

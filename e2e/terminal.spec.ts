@@ -153,6 +153,8 @@ test('open a terminal over HTTPS, run echo, see the output, close it from Settin
 
     await page.keyboard.type('sleep 30')
     await page.keyboard.press('Enter')
+    // The shell needs a moment to hand the terminal to `sleep`: an interrupt before that reaches neither.
+    await page.waitForTimeout(500)
     await page.keyboard.press('Control+C')
     await page.keyboard.type('echo after-$((2+3))')
     await page.keyboard.press('Enter')

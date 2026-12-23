@@ -122,7 +122,8 @@
 
 body:not(:has(.look-banner)):has(.app-run) [data-ui='bold'].bold-shell {
   height: 100dvh;
-  overflow: hidden;
+  /* Not even the browser may scroll it: it did for a focus, and nothing brings it back (U1-35). */
+  overflow: clip;
 }
 
 [data-ui='bold'] .app-page {
