@@ -6,6 +6,7 @@ import { redactKeys } from '../../redact-keys.ts'
 import { sha256 } from '../../runtimes/score/tools/digest.ts'
 import { wordsOf } from '../git/git-parse.ts'
 import { isId } from '../git/refs.ts'
+import { isBundle } from './bundle-file.ts'
 import { readNewCommits, type CommitFacts, type ReadGit } from './new-commits.ts'
 import type { GitEnd, RemoteGit } from './remote-git.ts'
 
@@ -58,6 +59,9 @@ const NEVER = [
   ...['hooks', 'info', 'config.worktree', 'commondir', 'worktrees', 'modules', 'shallow'],
   ...['objects/info/alternates', 'objects/info/http-alternates'],
 ]
+
+/** Locks, and what was only half written: a pack that came can have 500 MB, and Git leaves it lying there when it is ended. */
+const LEFT = /\.lock$|^\.?tmp[-_]|^config-|^gc\.pid$/
 
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 export const sayGit = ({ err }: Pick<GitEnd, 'err'>): string => {
@@ -132,14 +136,26 @@ export async function openCleanCopy({
     ])
     if (end.code !== 0) throw failed('Score couldn’t make its own copy for Git.', end)
   }
-  /** What an earlier use that was cut off left locked. Nobody else uses this copy, so nobody holds it. */
-  async function unlock(): Promise<void> {
-    const within = path.join(copy, 'refs')
-    const names = [
-      ...(await readdir(copy)).map((name) => path.join(copy, name)),
-      ...(await readdir(within, { recursive: true })).map((name) => path.join(within, name)),
-    ]
-    for (const name of names) if (name.endsWith('.lock')) await rm(name, { force: true })
+  /** What an earlier use that was cut off left behind. Nobody else uses this copy, so nobody holds it. */
+  async function clear(): Promise<void> {
+    for (const name of await readdir(copy, { recursive: true }))
+      if (LEFT.test(path.basename(name)))
+        await rm(path.join(copy, name), { recursive: true, force: true })
+  }
+  const packs = path.join(copy, 'objects', 'pack')
+  const packsNow = () => readdir(packs).catch((): string[] => [])
+  /** Takes commits in, or leaves nothing of them on the disk. */
+  async function orNothing<T>(work: () => Promise<T>, isIn: (done: T) => boolean): Promise<T> {
+    const before = new Set(await packsNow())
+    let done: { it: T } | undefined
+    try {
+      done = { it: await work() }
+      return done.it
+    } finally {
+      if (!done || !isIn(done.it))
+        for (const name of await packsNow())
+          if (!before.has(name)) await rm(path.join(packs, name), { force: true })
+    }
   }
   async function write(text: string): Promise<void> {
     for (const name of NEVER) await rm(path.join(copy, name), { recursive: true, force: true })
@@ -158,6 +174,7 @@ export async function openCleanCopy({
   }
   const lines = (text: string) => text.split('\n').filter(Boolean)
   const BROKEN = 'Score’s own copy for Git doesn’t work.'
+  const NOT_TAKEN = 'Score didn’t take these commits over, so nothing was pushed.'
 
   /** So that Git keeps it. Older ones that it covers go. */
   async function hold(place: string, id: string): Promise<void> {
@@ -178,13 +195,14 @@ export async function openCleanCopy({
   const coming = () => `${IN}/${randomUUID()}`
   const FETCH = [
     ...['fetch', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '--no-prune'],
-    ...['--no-prune-tags', '--no-progress'],
+    // Not in between: it would put old packs and new ones together.
+    ...['--no-prune-tags', '--no-progress', '--no-auto-maintenance'],
   ]
 
   if (there !== format) await make()
   await chmod(copy, 0o700)
   await write(settingsText(format))
-  await unlock()
+  await clear()
   try {
     const left = lines(await local(['for-each-ref', '--format=delete %(refname)', IN], BROKEN))
     if (left.length > 0) await local(['update-ref', '--stdin'], BROKEN, `${left.join('\n')}\n`)
@@ -247,22 +265,25 @@ export async function openCleanCopy({
       return commits.filter((id) => !loose.has(id))
     },
     async takeIn(file, branch, id) {
+      if (!(await isBundle(file))) throw conflict(NOT_TAKEN)
       const ref = coming()
-      const end = await git.local(copy, [
-        ...FETCH,
-        '--quiet',
-        '--',
-        file,
-        `refs/heads/${branch}:${ref}`,
-      ])
-      if (end.code !== 0)
-        throw failed('Score didn’t take these commits over, so nothing was pushed.', end)
-      if ((await arrived(ref)) !== id)
-        throw conflict(
-          'Something here was changed since you looked, so nothing was done. Look again.',
-        )
-      await hold(KEPT, id)
-      await local(['update-ref', '-d', ref], BROKEN)
+      await orNothing(
+        async () => {
+          const wanted = `refs/heads/${branch}:${ref}`
+          const end = await git.local(copy, [...FETCH, '--quiet', '--', file, wanted])
+          if (end.code !== 0) throw failed(NOT_TAKEN, end)
+          const came = await arrived(ref)
+          if (came === id) await hold(KEPT, id)
+          await local(['update-ref', '-d', ref], BROKEN)
+          if (came !== id)
+            throw conflict(
+              'Something here was changed since you looked, so nothing was done. Look again.',
+            )
+        },
+        () => true,
+      )
+      // Whether it could tidy up or not: the commits are in.
+      await git.local(copy, ['gc', '--auto', '--quiet'])
     },
 
     async resolve(address, way) {
@@ -286,7 +307,7 @@ export async function openCleanCopy({
           'There are more than 1,000 commits that Score hasn’t seen at this address yet. Pull first, then push again. If the remote is still empty, push the first time from your own terminal.',
         )
       if (facts === null)
-        throw end?.code === 0
+        throw end?.code === 0 || end?.why === 'full' || /over limit \d+$/m.test(String(end?.err))
           ? conflict('These commits are too large to show here. Push them from your own terminal.')
           : failed(
               'Score couldn’t read these commits.',
@@ -308,16 +329,18 @@ export async function openCleanCopy({
       ),
     async fetch(address, branch, signal) {
       const ref = coming()
-      const end = await git.network(
-        copy,
-        [...FETCH, '--no-auto-maintenance', '--', address, `refs/heads/${branch}:${ref}`],
-        signal,
+      return orNothing(
+        async () => {
+          const wanted = `refs/heads/${branch}:${ref}`
+          const end = await git.network(copy, [...FETCH, '--', address, wanted], signal)
+          if (end.code !== 0) return { end, id: null }
+          const id = await arrived(ref)
+          await hold(KEPT, id)
+          await local(['update-ref', '-d', ref], BROKEN)
+          return { end, id }
+        },
+        ({ id }) => id !== null,
       )
-      if (end.code !== 0) return { end, id: null }
-      const id = await arrived(ref)
-      await hold(KEPT, id)
-      await local(['update-ref', '-d', ref], BROKEN)
-      return { end, id }
     },
     async bundle(id, without, file) {
       const rest = without.map((one) => `^${one}`)

@@ -1,9 +1,12 @@
+import { Readable } from 'node:stream'
 import { CodeAskSchema } from '@score/contract'
 import { expect, test } from 'vitest'
 import { registerCodeCommandRoutes } from '../../../src/http/code-commands.ts'
 import { registerCodeRemoteRoutes } from '../../../src/http/code-remote.ts'
 import { AGENT, code, PROJECT, q } from '../helpers.ts'
-import { ended, serve, world } from './helpers.ts'
+import { SESSION_COOKIE } from '../../../src/auth/cookies.ts'
+import { registerCodeGitRoutes } from '../../../src/http/code-git.ts'
+import { ended, press, serve, world } from './helpers.ts'
 
 test('over HTTP: a paired browser, a repository and the box; once for a key; and the answer pushes', async () => {
   const at = world()
@@ -44,4 +47,40 @@ test('over HTTP: a paired browser, a repository and the box; once for a key; and
   expect(answer.json()).toMatchObject({ id, state: 'used' })
   expect((await ended(server, id)).state).toBe('ok')
   expect(at.arrived()).toBe(body.head)
+})
+
+test('a browser that is removed while it holds its request back answers and presses nothing', async () => {
+  const at = world()
+  const server = serve(at)
+  const { app, db, folders } = at.at
+  registerCodeRemoteRoutes(app, { db, folders, remote: server.remote })
+  registerCodeCommandRoutes(app, { db, asks: server.asks, commands: {} as never })
+  registerCodeGitRoutes(app, { db, folders, git: {} as never })
+  const ask = await press(server, 'push', at)
+  const seen = { head: at.head(), branch: 'main' }
+  const held: [string, object][] = [
+    [`/api/code/asks/${ask.id}/answer`, { choice: 'allow', digest: ask.digest }],
+    [`${code(AGENT)}/git/push`, seen],
+    [`${code(AGENT)}/git/pull`, seen],
+    [`${code(AGENT)}/git/switch`, { ...seen, create: false }],
+  ]
+  for (const [url, body] of held) {
+    const cookie = `${SESSION_COOKIE}=${app.pairing.createSession()}`
+    const slow = Readable.from(
+      (async function* () {
+        yield Buffer.from(' ')
+        app.pairing.revoke(cookie)
+        yield Buffer.from(JSON.stringify(body))
+      })(),
+    )
+    const headers = { cookie, 'content-type': 'application/json' }
+    const answer = await app.inject({ method: 'POST', url, headers, payload: slow })
+    expect(answer.statusCode, url).toBe(401)
+    // And one that was never paired is sent away before its body is read.
+    const broken = { ...headers, cookie: '' }
+    const early = await app.inject({ method: 'POST', url, headers: broken, payload: '{' })
+    expect(early.statusCode, url).toBe(401)
+  }
+  expect(server.asks.list()).toEqual([ask])
+  expect(at.arrived()).toBeNull()
 })

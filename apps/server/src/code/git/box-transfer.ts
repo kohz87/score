@@ -43,7 +43,7 @@ function pack() {
 
 function onItsBranch() {
   const now = git('branch')
-  if (now.code !== 0 || now.out.trim() !== 'refs/heads/' + ask.branch) end('changed')
+  if (now.code !== 0 || now.out.trim() !== nameOf('refs/heads/' + ask.branch)) end('changed')
   nothingUnfinished()
   wholeHistory()
 }
@@ -77,9 +77,16 @@ function pull() {
     noTransfer()
   }
 }
-/** After a push: what the remote has now, so that these commits no longer count as "to push". */
+/**
+ * After a push: what the remote has now, so that these commits no longer count as "to push". Git counts only for a branch that
+ * follows another one: a new one follows its own at the remote from here on, and one that has a choice keeps it.
+ */
 function pushed() {
   must('track', { fill: { '{ref}': ask.tracking, '{id}': ask.id } })
+  const own = { remote: ask.remote, merge: 'refs/heads/' + ask.branch }
+  const names = Object.keys(own).map((name) => ['branch.' + ask.branch + '.' + name, own[name]])
+  if (names.every(([name]) => git('follows', { fill: { '{name}': name } }).code === 0)) return {}
+  for (const [name, value] of names) must('follow', { fill: { '{name}': name, '{value}': value } })
   return {}
 }
 const TRANSFERS = { pack, aim, pull, pushed }

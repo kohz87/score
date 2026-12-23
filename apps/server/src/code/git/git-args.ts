@@ -110,6 +110,8 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['--no-auto-maintenance', '--', '{file}', '{source}'],
   ),
   track: write(...signed(author), 'update-ref', '-m', 'in Score', '{ref}', '{id}'),
+  follows: read('config', '--local', '--includes', '--get', '{name}'),
+  follow: write('config', '--local', '--replace-all', '{name}', '{value}'),
   within: read('merge-base', '--is-ancestor', '{old}', '{id}'),
   // `branch.*.mergeOptions` of the folder comes first, so all that it could ask for is taken back.
   forward: write(
