@@ -42,6 +42,8 @@ const mocks = vi.hoisted(() => {
       start: vi.fn(async (): Promise<void> => undefined),
       stop: vi.fn(async (): Promise<void> => undefined),
       status: vi.fn(() => ({
+        // The start asks whether a Hermes was ever here (RT.U1-15).
+        hermes: {},
         compatibility: { fingerprint: 'fixture', tested: true, disabled: [] },
       })),
     },
