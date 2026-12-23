@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import type { BuildAppOptions } from './app-options.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
@@ -11,6 +12,8 @@ import { homeSealer } from './auth/sealing.ts'
 import { humanGuard } from './auth/human.ts'
 import { serverOrigin } from './config.ts'
 import type { Boards } from './domain/boards/boards.ts'
+import { registerAppAskRoutes } from './http/app-ask.ts'
+import { registerAppRoutes } from './http/apps.ts'
 import { registerBoardRoutes } from './http/boards.ts'
 import { createBriefControl, type BriefControl } from './http/brief-control.ts'
 import { createTaskHolds, type TaskHolds } from './http/task-holds.ts'
@@ -37,6 +40,7 @@ export interface CollaborationRouteDeps {
   workspaces: AgentWorkspaces
   knowledge: KnowledgeVault | undefined
   boards: Boards | undefined
+  apps: BuildAppOptions['apps']
   ownsHome: boolean
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
@@ -63,6 +67,7 @@ export function registerCollaborationRoutes({
   workspaces,
   knowledge,
   boards,
+  apps,
   ownsHome,
   orchestrator,
   bridge,
@@ -118,6 +123,10 @@ export function registerCollaborationRoutes({
     })
   }
   if (boards) registerBoardRoutes(app, { db, boards, ...(clock ? { clock } : {}) })
+  if (apps) {
+    registerAppRoutes(app, { db, apps: apps.store, ...(clock ? { clock } : {}) })
+    registerAppAskRoutes(app, { asker: apps.asker })
+  }
   registerConversationRoutes(app, { db, ingest, port, ...(clock ? { clock } : {}) })
   registerOutsideSessionRoutes(app, { db, ingest, port })
   const holds = createTaskHolds({

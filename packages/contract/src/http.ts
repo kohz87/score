@@ -239,6 +239,24 @@ export const ReportsSchema = z.object({
       cacheHitRate: z.number().min(0).max(1).nullable().default(null),
     }),
   ),
+  /** RT.U3-8: what apps asked of models in the range, and only then. In the totals and the trend too, as runs are. */
+  byApp: z
+    .array(
+      z.object({
+        appId: z.string().min(1),
+        /** "App: cost dashboard" */
+        name: z.string().min(1),
+        questions: z.int().positive(),
+        /** Of the questions whose use is known. */
+        tokens: z.int().nonnegative(),
+        /** Null when no question has an amount. */
+        spendUsd: z.number().nonnegative().nullable(),
+        spendUnknownQuestions: z.int().positive().optional(),
+        spendOpenQuestions: z.int().positive().optional(),
+      }),
+    )
+    .min(1)
+    .optional(),
   /** 3.10.0: median time to first token and tokens/s per agent over the range; null = no measured run. */
   speedByAgent: z
     .array(

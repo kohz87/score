@@ -165,3 +165,31 @@ test('what the app can’t do is said in sentences', async () => {
   expect(screen.getByText('None. The app cannot reach the network.')).toBeTruthy()
   expect(screen.getByText(LINKS)).toBeTruthy()
 })
+
+test('another name: sent without its outer spaces, refused in words, and shown everywhere at once', async () => {
+  const stage = await settings()
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' })
+  const rename = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Rename' })
+  const type = (value: string) => doing(() => fireEvent.change(field(), { target: { value } }))
+  expect(field().value).toBe('standup timer')
+  expect(rename().disabled).toBe(true)
+  for (const same of ['', '   ', ' standup timer ']) {
+    await type(same)
+    expect(rename().disabled).toBe(true)
+  }
+  stage.next.push(refusal(409, 'Not now.'))
+  await type(' Our timer ')
+  await press('Rename')
+  expect(screen.getByRole('alert').textContent).toBe('Not now.')
+  expect(field().value).toBe(' Our timer ')
+  await press('Rename')
+  expect(bodies(stage)).toEqual([{ name: 'Our timer' }, { name: 'Our timer' }])
+  expect(field().value).toBe('Our timer')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Our timer')
+  expect(screen.getByText('Saved.')).toBeTruthy()
+})
+
+test('what went wrong with the last refresh is said in the server’s own sentence', async () => {
+  await settings({ refresh: 'on_open', refreshProblem: 'Work is paused.' })
+  expect(screen.getByText('Work is paused.')).toBeTruthy()
+})

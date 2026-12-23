@@ -6,7 +6,7 @@ import { tabFailure } from '../../routes/team/tab-errors.ts'
 import { Fail, MoreCard, problem } from './MoreCard.tsx'
 import { ReloadMcp } from '../ReloadMcp.tsx'
 
-/** Lets the agent use Score's rooms, tasks, notes and boards as MCP tools. A consent, so the card is protected. */
+/** Lets the agent use Score's rooms, tasks, notes, boards and apps as MCP tools. A consent, so the card is protected. */
 export function ScoreAccessCard({ agent }: { agent: AgentDetail }) {
   const access = useMcpAccess(agent.id)
   const change = useChangeMcpAccess(agent.id)
@@ -39,7 +39,7 @@ export function ScoreAccessCard({ agent }: { agent: AgentDetail }) {
   return (
     <MoreCard id="agent-score-access" title="Score access" protectedKind="flex">
       <span className="small muted">
-        Lets {agent.name} use Score’s rooms, tasks, notes and boards as tools. Off by default.
+        Lets {agent.name} use Score’s rooms, tasks, notes, boards and apps as tools. Off by default.
       </span>
       {failed && <Fail>{problem(failed, tabFailure(failed, 'change Score access'))}</Fail>}
       {!data.available && (
@@ -55,7 +55,7 @@ export function ScoreAccessCard({ agent }: { agent: AgentDetail }) {
           disabled={busy}
           onChange={() => change.patch.mutate({ enabled: !data.enabled })}
         />
-        Read rooms, tasks, notes and boards
+        Read rooms, tasks, notes, boards and apps
       </label>
       <label className="check">
         <input

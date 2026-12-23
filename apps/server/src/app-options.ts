@@ -6,6 +6,7 @@ import type { SecurityPassword } from './auth/security-password.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { ScoreParts } from './start-server-score.ts'
+import type { ServerApps } from './start-server-apps.ts'
 import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
@@ -64,6 +65,8 @@ export interface BuildAppOptions {
   knowledge?: KnowledgeVault
   /** The same object that the tools of agents have (RT.U2); without it the routes of boards are not served. */
   boards?: Boards
+  /** Apps and what they may ask (RT.U3); without it their routes are not served. */
+  apps?: Pick<ServerApps, 'store' | 'asker'>
   /** TLS options for the browser listener; `SNICallback` serves named certificates (tls-names.ts). */
   https?: SecureContextOptions & Pick<TlsOptions, 'SNICallback'>
   webAssets?: WebAssets

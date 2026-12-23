@@ -32,6 +32,13 @@ export function reportsToCsv(report: Reports, names: Record<string, string>): st
     row.spendUnknownRuns ?? (row.spendUsd === null && !row.spendOpenRuns ? null : 0),
     row.spendOpenRuns ?? 0,
   ])
+  for (const app of report.byApp ?? [])
+    rows.push([
+      ...[app.name, null, app.questions, null, null],
+      app.spendUsd === null ? null : app.spendUsd.toFixed(2),
+      app.spendUnknownQuestions ?? 0,
+      app.spendOpenQuestions ?? 0,
+    ])
   // Kanban attempts without a known agent (5.17a-1): counted, never assigned to anybody.
   if (report.unattributed)
     rows.push(['Unknown agent', null, report.unattributed.runs, null, null, null, null, null])

@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { appReply } from './fake-app-words.ts'
 import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
 import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
@@ -141,6 +142,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   if (/\[fake:full\][^[]*$/.test(input) && n === 1) return [{ fail: 'context_full' }]
   const word = toolWord(input, request)
   const reply =
+    appReply(input, request) ??
     taskReply(input, request) ??
     browserReply(input, request) ??
     boardReply(input, request) ??

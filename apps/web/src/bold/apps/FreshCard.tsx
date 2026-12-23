@@ -78,7 +78,7 @@ export function FreshCard({ app }: { app: AppDetail }) {
       {(app.dataAt || app.refreshProblem) && (
         <p className="app-quiet">
           {app.dataAt && `Data from ${agoWords(new Date(app.dataAt), new Date())}. `}
-          {app.refreshProblem && `The last refresh failed: ${app.refreshProblem}`}
+          {app.refreshProblem}
         </p>
       )}
     </section>

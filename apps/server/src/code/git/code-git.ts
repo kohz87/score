@@ -9,14 +9,13 @@ import type {
   GitSwitchRequest,
 } from '@score/contract'
 import { HttpError } from '../../errors.ts'
-import { withKeyedLock } from '../../keyed-lock.ts'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
 import { assertAllowedSegments, WorkspaceError } from '../../workspace/policy.ts'
 import type { CodeChanged } from '../changed.ts'
 import { gitHooks } from '../folders.ts'
 import { diffText, nameOf, stateOf } from './git-parse.ts'
 import type { GitRows } from './git-rows.ts'
-import { createGitRun, type GitAsk, type GitDone, type GitFolder } from './git-run.ts'
+import { createGitAsk, inTurn, type GitDone, type GitFolder } from './git-run.ts'
 import { refusalOf } from './refusals.ts'
 import { isBranch } from './refs.ts'
 import type { UndoStore } from './undo-store.ts'
@@ -44,9 +43,6 @@ export interface CodeGitDeps {
   sleep(ms: number): Promise<unknown>
 }
 
-/** Another Git holds the lock: usually for less than this. */
-export const BUSY_MS = 1000
-
 /** The names Score never opens for anybody (`workspace/policy.ts`). */
 function checkNames(names: readonly string[]): void {
   try {
@@ -63,23 +59,11 @@ function checkNames(names: readonly string[]): void {
 }
 
 export function createCodeGit(deps: CodeGitDeps): CodeGit {
-  const { undo, changed, sleep } = deps
-  const run = createGitRun(deps)
+  const { undo, changed } = deps
+  const ask = createGitAsk(deps)
   /** Reads that wait for their turn: whoever asks meanwhile gets the same answer. */
   const waiting = new Map<string, Promise<GitState>>()
 
-  const inTurn = <T>(folder: GitFolder, work: () => Promise<T>) =>
-    withKeyedLock(`code-git:${folder.key}`, work)
-
-  async function ask(folder: GitFolder, asked: GitAsk): Promise<GitDone> {
-    let answer = await run(folder, asked)
-    if (answer.outcome === 'busy') {
-      await sleep(BUSY_MS)
-      answer = await run(folder, asked)
-    }
-    if (answer.outcome !== 'done') throw refusalOf(answer.outcome, answer.said, asked.act)
-    return answer
-  }
   async function stateIn(folder: GitFolder, { state }: GitDone): Promise<GitState> {
     // It was done, and only the look afterwards failed.
     const raw = state ?? (await ask(folder, { act: 'state' })).state

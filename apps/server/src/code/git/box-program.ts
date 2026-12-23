@@ -1,4 +1,5 @@
 import { IMAGE_NODE } from '../../runtimes/score/tools/file-script.ts'
+import { TRANSFER_SCRIPT } from './box-transfer.ts'
 import { GIT_ENV } from './git-args.ts'
 
 // The program that works with Git inside the box (RT.U4-4). It is fixed text: what is asked reaches it on standard input only,
@@ -380,7 +381,9 @@ function undo() {
   git('refresh')
 }
 
-const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy }
+${TRANSFER_SCRIPT}
+/** Answered without the state. */
+const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, ...TRANSFERS }
 const ACTS = { stage, unstage, commit, switch: change, discard, undo }
 function answer() {
   try {

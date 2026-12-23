@@ -112,8 +112,9 @@ export function handOver(
   topic: Topic,
   agentId: string,
   parts: MessagePart[],
-): void {
+): string {
   const at = tick(topic)
+  const id = `sample_${topic.key}_files_${topic.clock}`
   // As a sent message does it: an upload a message holds is never swept.
   media.retain(
     sqlite,
@@ -123,7 +124,7 @@ export function handOver(
   storeMessage(
     sqlite,
     {
-      id: `sample_${topic.key}_files_${topic.clock}`,
+      id,
       roomId: topic.roomId,
       author: { kind: 'agent', agentId },
       to: [],
@@ -135,6 +136,7 @@ export function handOver(
     },
     at,
   )
+  return id
 }
 
 export function closeTopic(sqlite: DatabaseSync, topic: Topic): void {

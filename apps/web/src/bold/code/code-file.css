@@ -1,0 +1,384 @@
+/* The middle of Code: tabs, who is in the file, its text and the comments on it (`.etabs`, `.presence`, `.editor`,
+   `.ccomment` of the prototype). */
+[data-ui='bold'] .code-tabs {
+  flex: none;
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--line2);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-tab[data-on] {
+  background: var(--deep);
+  box-shadow: inset 0 -2px 0 var(--code-mark);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-tab > button {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+[data-ui='bold'] .code-tab > [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 0 0 var(--s4);
+  font-family: var(--font-m);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .code-tab-close {
+  width: 36px;
+  padding: 0;
+  font-size: 16px;
+}
+
+[data-ui='bold'] .code-tab > button:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-tab > button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .code-file {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+[data-ui='bold'] .code-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line2);
+  background: var(--deep);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-here {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] :is(.code-here, .code-comment) svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+[data-ui='bold'] .code-state {
+  color: var(--muted);
+}
+
+/* It has to be there for screen readers before it says something, and takes no gap. */
+[data-ui='bold'] .code-state:empty {
+  margin-right: calc(-1 * var(--s3));
+}
+
+[data-ui='bold'] .code-conflict {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--need-line);
+  background: var(--need-bg);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .code-conflict > p:first-child {
+  flex: 1 1 260px;
+  color: var(--need-title);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-compare {
+  flex: 1 0 100%;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--r-in);
+  background: var(--bg);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-compare > p {
+  padding: var(--s2) var(--s3) 0;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-compare pre {
+  padding: var(--s2) 0;
+  font-family: var(--font-m);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-compare pre > div {
+  padding: 0 var(--s3);
+}
+
+[data-ui='bold'] .code-compare [data-kind='added'] {
+  background: var(--agent-jade-tint);
+  color: var(--agent-jade-text);
+}
+
+[data-ui='bold'] .code-compare [data-kind='removed'] {
+  background: var(--agent-coral-tint);
+  color: var(--agent-coral-text);
+}
+
+[data-ui='bold'] .code-editor {
+  flex: 1 1 auto;
+  min-height: 160px;
+  position: relative;
+  background: var(--bg);
+}
+
+[data-ui='bold'] .code-editor .code-editor-host {
+  position: absolute;
+  inset: 0;
+}
+
+/* The text scrolls in its own box, so that numbers and bars stay. */
+[data-ui='bold'] .code-editor .cm-editor {
+  height: 100%;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+/* Over the numbers, which have a ground of their own. */
+[data-ui='bold'] .code-editor:has(.cm-focused)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--code-mark);
+  pointer-events: none;
+}
+
+[data-ui='bold'] .code-editor .cm-scroller {
+  overflow: auto;
+}
+
+[data-ui='bold'] .code-editor .cm-content {
+  padding: 10px 0;
+  tab-size: 2;
+}
+
+[data-ui='bold'] .code-editor .cm-line {
+  padding: 0 var(--s3);
+}
+
+[data-ui='bold'] .code-editor .cm-gutters {
+  align-self: stretch;
+  border-right: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--font-m);
+  line-height: 1.65;
+}
+
+[data-ui='bold'] .code-editor .cm-gutterElement {
+  cursor: pointer;
+}
+
+[data-ui='bold'] .code-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 32px;
+  padding: 0 var(--s1) 0 var(--s2);
+}
+
+[data-ui='bold'] .code-editor .cm-code-marks {
+  width: 22px;
+  font-size: 11px;
+}
+
+[data-ui='bold'] .code-other {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  padding: var(--s4);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-other img {
+  max-width: 100%;
+  border-radius: var(--r-in);
+}
+
+/* Comments */
+[data-ui='bold'] .code-under {
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  padding: var(--s3) var(--s3) var(--s1);
+  border-top: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-comments ul {
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .code-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--you);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* In the middle of the first line. */
+[data-ui='bold'] .code-comment > svg {
+  margin-top: 2px;
+}
+
+[data-ui='bold'] .code-comment[data-answer] {
+  margin-left: var(--s5);
+  border-left-color: var(--line);
+}
+
+[data-ui='bold'] .code-comment > div {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-ui='bold'] .code-comment-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-comment-line {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+[data-ui='bold'] .code-comment-line:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .code-comment-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s3);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-comment-foot :is(a, .link) {
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-comment-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-comment-form textarea.field {
+  min-height: 64px;
+}
+
+[data-ui='bold'] .code-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-select {
+  height: var(--btn-h);
+  max-width: 100%;
+  margin-right: auto;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-tab > button {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .code-tab-close {
+    width: 44px;
+  }
+
+  /* A field under 16px makes a phone zoom in. */
+  [data-ui='bold'] :is(.code-comment-form textarea, .code-editor .cm-editor) {
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .code-comment-foot :is(a, .link) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Where not all of them fit in one line, "Save" stays beside who is here. */
+@media (max-width: 1180px) {
+  [data-ui='bold'] .code-bar:has([data-first]) .code-pill:not([data-first]) {
+    order: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Who is here has a line of its own, the buttons the next. */
+  [data-ui='bold'] .code-bar:not(:has([data-first])) .code-gap {
+    flex: 1 0 100%;
+    margin-top: calc(-1 * var(--s2));
+  }
+
+  [data-ui='bold'] .code-bar:not(:has([data-first], .code-here)) .code-gap {
+    display: none;
+  }
+
+  [data-ui='bold'] .code-conflict > p:first-child {
+    flex-basis: 100%;
+  }
+}

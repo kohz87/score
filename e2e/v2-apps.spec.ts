@@ -4,7 +4,6 @@ import { checkCards, checkEdges, checkFrame, checkGaps, checkLists, checkRows } 
 import { exceptions } from './alignment-exceptions.ts'
 import { installGeometry } from './alignment-geometry.ts'
 import { PRICES, propose, seed, serveApps, TIMER } from './apps-app.ts'
-import { buildWithApps, dropBuild, serveBuild } from './apps-build.ts'
 import { composerOf } from './bold-chat-helpers.ts'
 import { pair } from './pair.ts'
 
@@ -12,11 +11,6 @@ import { pair } from './pair.ts'
 // can do to Score's own row, and what a theme can, is in v2-apps-row.spec.ts. SCORE_APPS_OUT=<folder> keeps the pictures.
 
 test.use({ channel: 'chromium', serviceWorkers: 'block', reducedMotion: 'reduce' })
-let built: string
-test.beforeAll(async () => {
-  built = await buildWithApps()
-})
-test.afterAll(() => dropBuild(built))
 
 const open: (() => Promise<unknown>)[] = []
 test.afterEach(async () => {
@@ -25,7 +19,6 @@ test.afterEach(async () => {
 async function start(page: Page, roomId?: string) {
   const stage = await serveApps(page, roomId)
   open.push(stage.close)
-  await serveBuild(page, built)
   return stage
 }
 const out = process.env.SCORE_APPS_OUT
@@ -182,6 +175,30 @@ test('a long name and note on a low screen leave the app its room (NEW U3-7a)', 
   await inside(page).getByRole('button', { name: 'Next speaker' }).click()
   await expect(inside(page).locator('#n')).toHaveText('00:80')
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(390)
+})
+
+test('the bar of a phone never covers the end of an app or of its settings (NEW U3-8d)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await pair(page)
+  const stage = await start(page)
+  const { timer } = await seed(stage)
+  const bar = async () => (await page.locator('.bold-tabbar').boundingBox())!.y
+  const end = async (part: string) => {
+    const box = (await page.locator(part).boundingBox())!
+    return box.y + box.height
+  }
+  await page.goto(`/b/apps/${timer}`)
+  await expect(page.locator('.app-run-box iframe')).toBeAttached()
+  expect(await end('.app-run-box')).toBe(await bar())
+  await page.goto(`/b/apps/${timer}?view=settings`)
+  await expect(page.getByRole('button', { name: 'Delete app' })).toBeVisible()
+  // It grows while its models load.
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    expect(await end('.app-settings')).toBeLessThan(await bar())
+  }).toPass({ timeout: 10_000 })
 })
 
 test('opening another app ends the first one', async ({ page }) => {

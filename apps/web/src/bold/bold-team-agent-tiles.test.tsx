@@ -60,7 +60,7 @@ test('Tools: Can use on the left; Reachable on and Score access are one line eac
   expect(document.getElementById('agent-channels')).not.toBeNull()
   fireEvent.click(within(tools).getByRole('button', { name: 'Turn on Score access' }))
   expect(
-    await screen.findByRole('checkbox', { name: /Read rooms, tasks, notes and boards/ }),
+    await screen.findByRole('checkbox', { name: /Read rooms, tasks, notes, boards and apps/ }),
   ).toBeDefined()
   expect(document.getElementById('agent-score-access')?.getAttribute('data-protected')).toBe('flex')
 })

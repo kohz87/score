@@ -231,9 +231,13 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
     texts.flatMap(({ name, text }) => (pattern.test(text) ? [name] : [])).sort()
   // Whoever is added here must not be reached by a tool of an agent.
   const routes = 'http/code-commands.ts'
-  expect(naming(/['"`][^'"`\n]*\/asks(?:\.ts)?['"`]/)).toEqual(['code/command.ts', routes])
+  expect(naming(/['"`][^'"`\n]*\/asks(?:\.ts)?['"`]/)).toEqual([
+    ...['code/command.ts', 'code/remote/push-pull.ts', routes],
+  ])
   expect(naming(/['"`][^'"`\n]*(?:code|\.)\/command(?:\.ts)?['"`]/)).toEqual([routes])
-  expect(naming(/code-commands/)).toEqual([])
+  // It takes the size of an ask from there.
+  expect(naming(/code-commands/)).toEqual(['http/code-remote.ts'])
+  expect(naming(/remote\/push-pull\.ts/)).toEqual(['http/code-remote.ts'])
   expect(naming(/(?:UPDATE|INTO)\s+code_asks/)).toEqual(['code/asks.ts'])
   expect(naming(/FROM code_asks/)).toEqual(['code/asks.ts', 'code/tidy.ts'])
   expect(naming(/api\/code\/asks/)).toEqual([routes])
