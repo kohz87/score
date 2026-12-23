@@ -14,7 +14,7 @@ export function useMenu(
   open: boolean,
   setOpen: (open: boolean) => void,
   root: RefObject<HTMLElement | null>,
-  trigger: RefObject<HTMLButtonElement | null>,
+  trigger: RefObject<HTMLElement | null>,
 ) {
   function close(restoreFocus = true) {
     setOpen(false)

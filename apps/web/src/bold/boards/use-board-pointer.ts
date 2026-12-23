@@ -7,8 +7,8 @@ export interface BoardPointer {
   scroller: RefObject<HTMLElement | null>
   /** Where the card is drawn now; undefined when it isn't there. */
   placeOf(id: string): Point | undefined
-  /** The button went down on a card, or on none. True: that was all, no drag begins. */
-  onDown(id: string | null): boolean
+  /** The button went down at this place of the board, on a card or on none. True: that was all, no drag begins. */
+  onDown(id: string | null, at: Point): boolean
   onDrag(id: string, to: Point): void
   onDrop(id: string, from: Point): void
   /** The drag ends and nothing moved: a second finger came, or the browser took the pointer. */
@@ -29,10 +29,16 @@ export function useBoardPointer(board: BoardPointer) {
     const target = event.target as Element
     if (target.closest('textarea, button, .board-question')) return
     const id = target.closest<HTMLElement>('[data-board-item]')?.dataset.boardItem ?? null
-    if (board.onDown(id) || id === null) return
-    const start = board.placeOf(id)
     const area = board.scroller.current
-    if (!start || !area) return
+    if (!area) return
+    const corner = area.getBoundingClientRect()
+    const at = {
+      x: (event.clientX - corner.left + area.scrollLeft) / board.zoom,
+      y: (event.clientY - corner.top + area.scrollTop) / board.zoom,
+    }
+    if (board.onDown(id, at) || id === null) return
+    const start = board.placeOf(id)
+    if (!start) return
     end.current?.()
 
     const { pointerId: first, clientX, clientY } = event

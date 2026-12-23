@@ -1,6 +1,19 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { canvasSize, edgePoint, newCard, placed, zoomed, type Box } from './board-geometry.ts'
+import type { BoardLink } from '@score/contract'
+import { YOU } from './board-copy.ts'
+import {
+  canvasSize,
+  edgePoint,
+  linkNear,
+  newCard,
+  placed,
+  reached,
+  scrolledTo,
+  tabOrder,
+  zoomed,
+  type Box,
+} from './board-geometry.ts'
 
 const box = fc.record({
   ...{ x: fc.nat(20_000), y: fc.nat(20_000) },
@@ -52,4 +65,58 @@ test('a new card is where the prototype puts it, or in the middle of what is in 
   expect(place({ x: 0, y: 0, w: 1114, h: 789 })).toEqual({ x: 630, y: 110 })
   expect(place({ x: 0, y: 0, w: 390, h: 500 })).toEqual({ x: 110, y: 210 })
   expect(place({ x: 2_000, y: 1_000, w: 1000, h: 600 })).toEqual({ x: 2415, y: 1260 })
+})
+
+const link = (id: string, from: string, to: string): BoardLink => ({ id, from, to, by: YOU })
+
+test('Tab goes through every card in reading order, then through the connections, and round', () => {
+  const at = (id: string, x: number, y: number) => ({ id, x, y })
+  const items = [at('c', 300, 90), at('a', 40, 40), at('b', 60, 90)]
+  const order = tabOrder(items, [link('l2', 'c', 'a'), link('l1', 'a', 'c')])
+  expect(order).toEqual(['a', 'b', 'c', 'l1', 'l2'])
+  let now = reached(order, null, 1)
+  const seen = order.map(() => {
+    const here = now
+    now = reached(order, now, 1)
+    return here
+  })
+  expect(seen).toEqual(order)
+  expect(now).toBe('a')
+  expect(reached(order, null, -1)).toBe('l2')
+  expect(reached(order, 'a', -1)).toBe('l2')
+  expect(reached([], null, 1)).toBeNull()
+})
+
+test('a click within 8 pixels chooses the nearest connection', () => {
+  const cards = new Map<string, Box>([
+    ['a', { x: 0, y: 0, w: 100, h: 40 }],
+    ['b', { x: 300, y: 0, w: 100, h: 40 }],
+    ['c', { x: 300, y: 40, w: 100, h: 40 }],
+  ])
+  const links = [link('ab', 'a', 'b'), link('ac', 'a', 'c')]
+  const near = (x: number, y: number) => linkNear(links, cards, { x, y })
+  expect([near(200, 13), near(200, 11), near(120, 21), near(280, 50)]).toEqual([
+    ...['ab', null, 'ab', 'ac'],
+  ])
+  // Not behind its ends.
+  expect(near(50, 20)).toBeNull()
+})
+
+test('what a key reaches comes into sight, and nothing scrolls when it is', () => {
+  fc.assert(
+    fc.property(box, box, (sight, card) => {
+      const { x, y } = scrolledTo(sight, card)
+      const fits = (size: number, long: number) => long + 48 <= size
+      if (fits(sight.w, card.w)) {
+        expect(card.x).toBeGreaterThanOrEqual(x)
+        expect(card.x + card.w).toBeLessThanOrEqual(x + sight.w)
+      }
+      if (fits(sight.h, card.h)) {
+        expect(card.y).toBeGreaterThanOrEqual(y)
+        expect(card.y + card.h).toBeLessThanOrEqual(y + sight.h)
+      }
+      expect(Math.min(x, y)).toBeGreaterThanOrEqual(0)
+      expect(scrolledTo({ ...sight, x, y }, card)).toEqual({ x, y })
+    }),
+  )
 })

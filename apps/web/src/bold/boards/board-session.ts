@@ -4,12 +4,17 @@ import {
   type BoardChangeRequest,
   type BoardChanges,
   type BoardChangesResponse,
+  type BoardUndoRequest,
+  type BoardUndoResponse,
   type StoredBoardChange,
   type StreamEvent,
 } from '@score/contract'
 import { ApiError } from '../../data/api.ts'
+import { newId } from '../../data/ids.ts'
+import { placed, type Point } from './board-geometry.ts'
 import {
   answered,
+  dropped,
   ended,
   loaded,
   marked,
@@ -20,6 +25,7 @@ import {
 } from './board-model.ts'
 import { keep, readKept, type BoardStorage } from './board-store.ts'
 import { viewOf, type BoardView } from './board-view.ts'
+import { nextUndo, runTakenBack, takenBack, undoAnswered, type Act } from './undo-list.ts'
 
 // One open board (RT.U2-4): loads it, listens for its changes, and sends one's own, one batch at a time. Everything it
 // touches is handed in, so that its tests decide what arrives when.
@@ -28,6 +34,7 @@ export interface BoardApi {
   load(boardId: string): Promise<Board>
   since(boardId: string, seq: number): Promise<BoardChanges>
   send(boardId: string, changes: BoardChangeRequest[]): Promise<BoardChangesResponse>
+  undo(boardId: string, request: BoardUndoRequest): Promise<BoardUndoResponse>
 }
 export interface BoardDeps {
   api: BoardApi
@@ -37,6 +44,8 @@ export interface BoardDeps {
     onControl(listener: () => void): () => void
   }
   storage: BoardStorage | null
+  /** One's own last acts of each board, for as long as the tab stands. */
+  acts?: Map<string, readonly Act[]>
   /** Runs it later; the answer stops it. */
   later(run: () => void, ms: number): () => void
 }
@@ -56,6 +65,10 @@ const RETRY_FIRST = 1_000
 const RETRY_MOST = 30_000
 /** After an answer the event follows at once. When it doesn't, the browser asks. */
 const EVENT_LATE = 2_000
+/** Arrow keys held down are one move, sent this long after the last one. */
+export const NUDGE_ENDS = 400
+/** The button that takes back what an agent drew. */
+export const RUN_SHOWN = 60_000
 
 /** The request itself is refused: the same again would be too. */
 const isRefusal = (error: unknown): error is ApiError =>
@@ -64,7 +77,10 @@ const isGone = (error: unknown) => error instanceof ApiError && error.status ===
 
 export type BoardSession = ReturnType<typeof createBoardSession>
 
-export function createBoardSession(boardId: string, { api, stream, storage, later }: BoardDeps) {
+export function createBoardSession(
+  boardId: string,
+  { api, stream, storage, acts, later }: BoardDeps,
+) {
   let state: BoardState = {
     ...{ phase: 'loading', error: null, trouble: false, model: null, view: null },
   }
@@ -84,6 +100,11 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
   let retry: (() => void) | undefined
   let late: (() => void) | undefined
   let release: (() => void)[] = []
+  /** The card that arrow keys are moving, and where it was. */
+  let nudged: { id: string; from: Point; end: () => void; done: () => void } | undefined
+  /** Told when an undo went through. */
+  const undone = new Map<string, () => void>()
+  const runs = new Map<string, { seq: number; end: () => void }>()
 
   function put(next: Partial<BoardState>) {
     const { model } = next
@@ -98,6 +119,7 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
         model.draft !== old.draft)
     )
       keep(storage, boardId, model)
+    if (model && model.acts !== old?.acts) acts?.set(boardId, model.acts)
     listeners.forEach((listener) => listener())
   }
   const change = (act: (model: BoardModel) => BoardModel) => {
@@ -140,7 +162,7 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
           ? known
           : loaded(known, board)
         : // A text that was being typed when the page went is saved now.
-          ended(modelOf(board, readKept(storage, boardId)))
+          ended(modelOf(board, { ...readKept(storage, boardId), acts: acts?.get(boardId) ?? [] }))
       put({ phase: 'ready', error: null, trouble: false, model })
       failures = 0
       const waited = early
@@ -162,9 +184,48 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
     if (!state.model) return
     const { model, gap } = received(state.model, changes)
     if (model !== state.model) put({ model })
+    watchRuns(model)
     if (gap) void ask()
     // A number may have come that a typed text waited for.
     void flush()
+  }
+
+  /** Each button goes a minute after the agent's last change. */
+  function watchRuns(model: BoardModel) {
+    for (const { runId, seq } of model.runs) {
+      const known = runs.get(runId)
+      if (!live || known?.seq === seq) continue
+      known?.end()
+      const end = later(() => {
+        runs.delete(runId)
+        change((now) => ({
+          ...now,
+          runs: now.runs.filter((run) => run.runId !== runId || run.undoId !== undefined),
+        }))
+      }, RUN_SHOWN)
+      runs.set(runId, { seq, end })
+    }
+  }
+
+  /** The event of what was just answered follows at once. When it doesn't, the browser asks. */
+  function expect(seq: number) {
+    failures = 0
+    if (state.trouble) put({ trouble: false, error: null })
+    if (live && !late && state.model!.server.seq < seq)
+      late = later(() => {
+        late = undefined
+        if (live && state.model!.server.seq < seq) void ask()
+      }, EVENT_LATE)
+  }
+
+  /** The arrow keys rest: where the card is now is one move. */
+  function letGo() {
+    if (!nudged) return
+    const { from, end, done } = nudged
+    nudged = undefined
+    end()
+    change((model) => dropped(model, from))
+    done()
   }
 
   /** Asks for the changes after the last one it knows. */
@@ -204,7 +265,7 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
     const batch = sendable(state.model, one ? 1 : BOARD_CHANGES_PER_REQUEST)
     if (batch.length === 0) {
       one = false
-      return
+      return flushUndo()
     }
     sending = true
     change((model) => marked(model, batch))
@@ -214,13 +275,7 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
       change((model) =>
         batch.reduce((next, { changeId }, at) => answered(next, changeId, results[at]!), model),
       )
-      failures = 0
-      if (state.trouble) put({ trouble: false, error: null })
-      if (live && !late && state.model.server.seq < seq)
-        late = later(() => {
-          late = undefined
-          if (live && state.model!.server.seq < seq) void ask()
-        }, EVENT_LATE)
+      expect(seq)
     } catch (error) {
       if (!isRefusal(error)) {
         sending = false
@@ -232,6 +287,29 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
         change((model) => answered(model, batch[0]!.changeId, { status: 'refused', reason }))
       }
     }
+    sending = false
+    return flush()
+  }
+
+  /** Once all changes are there: what is to be taken back, one after the other. */
+  async function flushUndo(): Promise<void> {
+    const request = nextUndo(state.model!)
+    if (!request) return
+    sending = true
+    const { changeId } = request
+    try {
+      const answer = await api.undo(boardId, request)
+      change((model) => undoAnswered(model, request, answer))
+      if (answer.undone.length) undone.get(changeId)?.()
+      expect(answer.seq)
+    } catch (error) {
+      if (!isRefusal(error)) {
+        sending = false
+        return failed(error)
+      }
+      change((model) => undoAnswered(model, request, error.message))
+    }
+    undone.delete(changeId)
     sending = false
     return flush()
   }
@@ -268,6 +346,7 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
     },
     /** The page goes: what was typed is saved, and what waits is still sent, but nothing is listened to any more. */
     stop() {
+      letGo()
       change((model) => ({ ...ended(model), drag: null }))
       live = false
       run++
@@ -275,6 +354,8 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
       retry?.()
       late?.()
       retry = late = undefined
+      runs.forEach(({ end }) => end())
+      runs.clear()
       void flush()
     },
     retry() {
@@ -284,7 +365,43 @@ export function createBoardSession(boardId: string, { api, stream, storage, late
     },
     /** One's own act: on the screen at once, then on its way. */
     act(act: (model: BoardModel) => BoardModel) {
+      letGo()
       change(act)
+      void flush()
+    },
+    /** An arrow key: the card goes there at once, and is let go when no other key follows. */
+    nudge(id: string, { x, y }: Point, done: () => void) {
+      if (nudged && nudged.id !== id) letGo()
+      const card = state.view?.byId.get(id)
+      if (!card) return
+      nudged?.end()
+      const end = later(() => {
+        letGo()
+        void flush()
+      }, NUDGE_ENDS)
+      nudged = { id, from: nudged?.from ?? { x: card.x, y: card.y }, end, done }
+      change((model) => ({ ...model, drag: { id, ...placed({ x: card.x + x, y: card.y + y }) } }))
+    },
+    /** Takes back one's own last act; what is still being typed or moved is that act. `done` when it is taken back. */
+    undo(done: () => void) {
+      letGo()
+      const undoId = newId()
+      let took = false
+      change((model) => {
+        const now = ended(model)
+        const next = takenBack(now, undoId)
+        took = next !== now
+        return next
+      })
+      // One that never left is taken back already.
+      if (state.model?.acts.some((act) => act.undoId === undoId)) undone.set(undoId, done)
+      else if (took) done()
+      void flush()
+    },
+    undoRun(runId: string, done: () => void) {
+      const undoId = newId()
+      undone.set(undoId, done)
+      change((model) => runTakenBack(model, runId, undoId))
       void flush()
     },
   }

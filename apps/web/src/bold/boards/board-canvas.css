@@ -24,6 +24,11 @@
   background-size: 20px 20px;
 }
 
+/* The canvas goes from edge to edge, so its ring is inside. */
+[data-ui='bold'] .board-canvas:focus-visible {
+  outline-offset: -2px;
+}
+
 [data-ui='bold'] .board-sized {
   position: relative;
   overflow: hidden;
@@ -49,6 +54,15 @@
 
 [data-ui='bold'] .board-lines path {
   fill: var(--muted);
+}
+
+[data-ui='bold'] .board-lines line[data-selected] {
+  stroke: var(--board-mark);
+  stroke-width: 3;
+}
+
+[data-ui='bold'] .board-lines #board-arrow-chosen path {
+  fill: var(--board-mark);
 }
 
 [data-ui='bold'] .board-item {

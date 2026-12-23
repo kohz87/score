@@ -1,4 +1,9 @@
-import type { AgentSummary, BoardChangeRequest, StoredBoardChange } from '@score/contract'
+import type {
+  AgentSummary,
+  BoardChangeRequest,
+  BoardUndoRequest,
+  StoredBoardChange,
+} from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -24,6 +29,7 @@ export const agent = (id: string, color = '#19C39A'): AgentSummary => ({
 export interface Stage {
   /** Every batch of changes that was sent. */
   sent: BoardChangeRequest[][]
+  undos: BoardUndoRequest[]
   posts: { path: string; body: unknown }[]
   /** No request gets through while it is true. */
   cut: boolean
@@ -54,7 +60,16 @@ export async function openBoards(
 ): Promise<Stage> {
   const source = new Source()
   const stage: Stage = {
-    ...{ sent: [], posts: [], cut: false, silent: false, held: [], broken, unmount: () => {} },
+    ...{
+      sent: [],
+      undos: [],
+      posts: [],
+      cut: false,
+      silent: false,
+      held: [],
+      broken,
+      unmount: () => {},
+    },
     tell(type, data) {
       const frame = { seq: 1, ts: '2026-12-23T08:00:00.000Z', type, data }
       act(() => {
@@ -100,6 +115,10 @@ export async function openBoards(
         const changes = body!.changes as BoardChangeRequest[]
         stage.sent.push(changes)
         return Response.json(board.send(changes))
+      }
+      if (rest === 'undo') {
+        stage.undos.push(body as BoardUndoRequest)
+        return Response.json(board.undo(body as BoardUndoRequest))
       }
       if (rest === 'changes')
         return Response.json(board.since(Number(url.searchParams.get('since'))))

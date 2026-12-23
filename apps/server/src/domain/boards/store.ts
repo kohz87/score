@@ -74,8 +74,11 @@ export function readBoard(sqlite: DatabaseSync, boardId: string): Board {
       .prepare(`SELECT ${CARD_COLUMNS} FROM board_items ${standing}`)
       .all(boardId)
       .map((stored) => {
-        const { id, kind, x, y, w, h, colour, text, textSeq, layer, by } = cardOf(stored)
-        return { id, kind, x, y, w, h, colour, text, textRev: textSeq, layer, by: named(by) }
+        const { id, kind, x, y, w, h, colour, text, textSeq, layer, within, by } = cardOf(stored)
+        return {
+          ...{ id, kind, x, y, w, h, colour, text, textRev: textSeq, layer },
+          ...{ ...(within && { within }), by: named(by) },
+        }
       }),
     links: sqlite
       .prepare(`SELECT ${LINE_COLUMNS} FROM board_links ${standing}`)
@@ -124,7 +127,8 @@ export function forgetBoards(sqlite: DatabaseSync, until: string): number {
 
 // The history
 
-const CHANGE_COLUMNS = `seq, change_id AS changeId, change, undoes, by_kind AS byKind, by_id AS byId, run_id AS runId, at`
+const CHANGE_COLUMNS = `seq, change_id AS changeId, change, undoes, by_kind AS byKind, by_id AS byId, run_id AS runId, at,
+  CASE WHEN json_extract(change, '$.type') IN ('add', 'layer') THEN json_extract(before, '$.within') END AS within`
 
 export function changeRow(
   sqlite: DatabaseSync,
@@ -207,7 +211,7 @@ function storedSince(sqlite: DatabaseSync, boardId: string, since: number): Stor
         )
         .all(boardId, since),
     )
-    .map(({ seq, changeId, change, undoes, byKind, byId, runId, at }) => {
+    .map(({ seq, changeId, change, undoes, byKind, byId, runId, at, within }) => {
       const old = undoes === null ? undefined : taken(undoes)
       const owner =
         change.type === 'add'
@@ -220,6 +224,7 @@ function storedSince(sqlite: DatabaseSync, boardId: string, since: number): Stor
       return {
         ...{ boardId, seq, changeId, change, by: named({ kind: byKind, id: byId }) },
         ...{ owner: owner ? named(owner) : null, layer, runId, at, undoes },
+        ...(within && { within }),
       }
     })
 }
@@ -275,16 +280,16 @@ export function withPart(
   board: BoardState,
   change: BoardChange,
 ): BoardState {
-  const cards = (...ids: string[]) =>
+  const cards = (where: string, ...values: (string | number)[]) =>
     new Map(
       sqlite
         .prepare(
           `SELECT ${CARD_COLUMNS},
-             (SELECT c.by_kind FROM board_changes c WHERE c.board_id = i.board_id AND c.seq = i.text_seq) AS textByKind,
-             (SELECT c.by_id FROM board_changes c WHERE c.board_id = i.board_id AND c.seq = i.text_seq) AS textById
-           FROM board_items i WHERE board_id = ? AND id IN (${ids.map(() => '?').join(', ')})`,
+             (SELECT c.by_kind FROM board_changes c WHERE c.board_id = board_items.board_id AND c.seq = board_items.text_seq) AS textByKind,
+             (SELECT c.by_id FROM board_changes c WHERE c.board_id = board_items.board_id AND c.seq = board_items.text_seq) AS textById
+           FROM board_items WHERE board_id = ? AND ${where}`,
         )
-        .all(boardId, ...ids)
+        .all(boardId, ...values)
         .map((row) => [String(row['id']), cardOf(row)]),
     )
   const lines = (where: string, ...values: string[]) =>
@@ -296,16 +301,21 @@ export function withPart(
     )
   const part = { ...board, cards: new Map(), lines: new Map() }
   switch (change.type) {
-    case 'add':
-      return { ...part, cards: cards(change.item.id) }
+    case 'add': {
+      const { id, kind, x, y, w, h } = change.item
+      if (kind !== 'frame') return { ...part, cards: cards('id = ?', id) }
+      // The frames around it too: the innermost says where it lies.
+      const around = `(id = ? OR (deleted_seq IS NULL AND kind = 'frame' AND x <= ? AND y <= ? AND x + w >= ? AND y + h >= ?))`
+      return { ...part, cards: cards(around, id, x, y, x + w, y + h) }
+    }
     case 'move':
     case 'text':
     case 'layer':
-      return { ...part, cards: cards(change.id) }
+      return { ...part, cards: cards('id = ?', change.id) }
     case 'delete':
       return {
         ...part,
-        cards: cards(change.id),
+        cards: cards('id = ?', change.id),
         lines: lines('deleted_seq IS NULL AND (from_id = ? OR to_id = ?)', change.id, change.id),
       }
     case 'connect': {
@@ -317,7 +327,7 @@ export function withPart(
       for (const [id, line] of same)
         if (line.deletedSeq === null)
           same.set(id, { ...line, seq: connectedAt(sqlite, boardId, id) })
-      return { ...part, cards: cards(change.from, change.to), lines: same }
+      return { ...part, cards: cards('id IN (?, ?)', change.from, change.to), lines: same }
     }
     case 'disconnect':
       return { ...part, lines: lines('id = ?', change.id) }

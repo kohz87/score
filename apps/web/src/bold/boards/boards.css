@@ -177,6 +177,20 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   gap: var(--s2);
 }
 
+[data-ui='bold'] .board-export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .board-export textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-m);
+  font-size: 13px;
+  white-space: pre;
+}
+
 /* The panel */
 [data-ui='bold'] .board-ask {
   flex: none;

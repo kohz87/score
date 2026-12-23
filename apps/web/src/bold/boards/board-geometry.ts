@@ -1,4 +1,4 @@
-import type { BoardColour, BoardItemKind, BoardNewItem } from '@score/contract'
+import type { BoardColour, BoardItemKind, BoardLink, BoardNewItem } from '@score/contract'
 
 // Places and sizes on a board, from the prototype (make.js, "Boards"). Pure.
 
@@ -85,3 +85,62 @@ export function newCard(
 /** Dark letters on the light colours and white ones on the others, whatever kind of card an agent gives a colour. */
 export const isDark = (colour: BoardColour): boolean =>
   colour === '#7c6cf2' || colour === '#2f6fe0' || colour === '#2a2f39'
+
+/** From top to bottom, then from left to right. */
+export const readingOrder = <T extends Point & { id: string }>(items: readonly T[]): T[] =>
+  [...items].sort((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : 1))
+
+/** What Tab goes through: the cards in reading order, then the connections in the order of their cards. */
+export function tabOrder(
+  items: readonly (Point & { id: string })[],
+  links: readonly BoardLink[],
+): string[] {
+  const cards = readingOrder(items).map(({ id }) => id)
+  const nth = new Map(cards.map((id, at) => [id, at]))
+  const place = ({ from, to }: BoardLink) => nth.get(from)! * cards.length + nth.get(to)!
+  return [...cards, ...[...links].sort((a, b) => place(a) - place(b)).map(({ id }) => id)]
+}
+
+/** The next one, around the end; the first or the last when none is chosen. */
+export function reached(order: readonly string[], now: string | null, by: 1 | -1): string | null {
+  const at = now === null ? -1 : order.indexOf(now)
+  const next = at < 0 ? (by === 1 ? 0 : order.length - 1) : at + by + order.length
+  return order[next % (order.length || 1)] ?? null
+}
+
+/** A click this far from a connection still means it. */
+export const LINK_NEAR = 8
+/** The connection nearest to that point; null when none is near enough. */
+export function linkNear(
+  links: readonly BoardLink[],
+  byId: ReadonlyMap<string, Box>,
+  { x, y }: Point,
+  near = LINK_NEAR,
+): string | null {
+  let best: { id: string; far: number } | null = null
+  for (const { id, from, to } of links) {
+    const [a, b] = [byId.get(from), byId.get(to)]
+    if (!a || !b) continue
+    const [start, end] = [edgePoint(a, b), edgePoint(b, a)]
+    const [dx, dy] = [end.x - start.x, end.y - start.y]
+    const long = dx * dx + dy * dy
+    const along = long ? ((x - start.x) * dx + (y - start.y) * dy) / long : 0
+    const on = Math.min(1, Math.max(0, along))
+    const far = Math.hypot(x - start.x - on * dx, y - start.y - on * dy)
+    if (far <= near && (!best || far < best.far)) best = { id, far }
+  }
+  return best?.id ?? null
+}
+
+/** Where to scroll to, so that the box is in sight with some room around it. */
+export function scrolledTo(sight: Box, box: Box, room = 24): Point {
+  const along = (at: number, size: number, from: number, long: number) => {
+    const [first, last] = [from - room, from + long + room]
+    if (first < at || last - first > size) return Math.max(0, first)
+    return last > at + size ? last - size : at
+  }
+  return {
+    x: along(sight.x, sight.w, box.x, box.w),
+    y: along(sight.y, sight.h, box.y, box.h),
+  }
+}

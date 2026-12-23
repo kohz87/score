@@ -3,6 +3,7 @@ import type {
   BoardChange,
   BoardChangeRequest,
   BoardNewItem,
+  BoardUndoRequest,
   StoredBoardChange,
 } from '../packages/contract/src/index.ts'
 import { agentOf, TestBoard, testCard } from '../apps/web/src/bold/boards/board-test-server.ts'
@@ -59,6 +60,7 @@ export function releasePlan(): TestBoard {
 export interface Scripted {
   /** Requests of changes, as they came. */
   sent: BoardChangeRequest[][]
+  undos: BoardUndoRequest[]
   /** While true, no request about boards gets through. */
   cut: boolean
   asked: { path: string; body: unknown }[]
@@ -70,7 +72,7 @@ export async function serveBoards(
   boards: TestBoard[],
   drawers: readonly string[] = ['designer'],
 ): Promise<Scripted> {
-  const state: Scripted = { sent: [], cut: false, asked: [] }
+  const state: Scripted = { sent: [], undos: [], cut: false, asked: [] }
   await page.addInitScript(() => {
     const streams = new Set<EventSource>()
     const Native = window.EventSource
@@ -139,6 +141,10 @@ export async function serveBoards(
     if (rest === 'changes' && request.method() === 'POST') {
       state.sent.push(body!.changes!)
       return route.fulfill({ json: board.send(body!.changes!) })
+    }
+    if (rest === 'undo') {
+      state.undos.push(request.postDataJSON() as BoardUndoRequest)
+      return route.fulfill({ json: board.undo(state.undos.at(-1)!) })
     }
     if (rest === 'changes')
       return route.fulfill({ json: board.since(Number(searchParams.get('since'))) })

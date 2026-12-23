@@ -3637,10 +3637,14 @@ without gaps), stores it with its author and tells everybody. All of these need 
 
 `404 not_found` for a board that isn't there or was deleted.
 
-- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, by }`: whole numbers, `x` and `y` 0 to
+- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, within?, by }`: whole numbers, `x` and `y` 0 to
   20,000, `w` and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
   text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one. A new frame lies
-  behind all others, any other new card in front of them.
+  behind all others, any other new card in front of them. A frame that is drawn wholly inside an older one (edges may touch) lies just
+  above that one and below all that was above it; with several, the topmost counts. `within` then holds the `layer` of each frame it
+  was drawn in, the outermost first (at most 50; deeper, a frame lies under the one it is in). Cards are compared by
+  `[...within, layer]`, number by number, a shorter list first: `compareBoardLayers` of the contract, on both sides. "Front" and
+  "back" take `within` away.
   `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
@@ -3655,9 +3659,9 @@ without gaps), stores it with its author and tells everybody. All of these need 
 - **Applying them**, on the server and in the browser: `delete` takes the item's connections with it; `add` and `text` set `textRev` to the
   change's `seq`; `add` and `layer` set `layer` to the `layer` of the stored change; `add` and `connect` set `by` to
   the change's `owner`, or to its `by` when `owner` is null.
-- `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, runId, at, undoes }`. `layer` is the change's `seq` for an
+- `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, within?, runId, at, undoes }`. `layer` is the change's `seq` for an
   `add` and for `to: 'front'`, the same with a minus for the `add` of a frame and for `to: 'back'`, the old layer when an undo gives it back, and
-  null for the other changes. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
+  null for the other changes. `within` goes with it, and comes back with the old layer. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
 - **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
   agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its
   connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the

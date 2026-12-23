@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { agentOf, testCard, TestBoard } from './board-test-server.ts'
 import { agent, cardWith, openBoards } from './boards-test-helpers.tsx'
+import { actsOfTab } from './use-board.ts'
 
 const DRAFT = testCard({ text: 'Draft notes' })
 const PUSH = testCard({ x: 340, text: 'Push release' })
@@ -10,6 +11,7 @@ let board: TestBoard
 beforeEach(() => {
   window.sessionStorage.clear()
   window.localStorage.clear()
+  actsOfTab.clear()
   board = new TestBoard()
   board.act({ type: 'add', item: DRAFT })
   board.act({ type: 'add', item: PUSH }, agentOf('designer'))
@@ -59,7 +61,7 @@ test('a new card is on the screen at once, by "you", and is sent once', async ()
   await waitFor(() => expect(board.copy.items.size).toBe(2))
 })
 
-test('a new frame opens behind the cards; what isn’t there yet has no button', async () => {
+test('a new frame opens behind the cards, and just above the frame it is in', async () => {
   await openBoards([board])
   press('+ Frame')
   await waitFor(() => expect(board.copy.items.size).toBe(3))
@@ -67,7 +69,16 @@ test('a new frame opens behind the cards; what isn’t there yet has no button',
   const z = (id: string) =>
     Number(document.querySelector<HTMLElement>(`[data-board-item="${id}"]`)!.style.zIndex)
   for (const { id } of [DRAFT, PUSH]) expect(z(frame.id)).toBeLessThan(z(id))
-  expect(screen.queryByRole('button', { name: /undo|export/i })).toBeNull()
+  board.act({ type: 'move', id: frame.id, x: 6_000, y: 0 })
+  // An older frame around the place of new cards: the next one lies on it, still under the cards.
+  const around = testCard({ kind: 'frame', x: 0, y: 0, w: 4_000, h: 4_000, text: 'Around' })
+  board.act({ type: 'add', item: around })
+  await waitFor(() => expect(z(around.id)).toBe(1))
+  press('+ Frame')
+  await waitFor(() => expect(board.copy.items.size).toBe(5))
+  const inner = [...board.copy.items.values()].at(-1)!
+  expect(z(inner.id)).toBe(2)
+  for (const { id } of [frame, DRAFT, PUSH]) expect(z(inner.id)).toBeLessThan(z(id))
 })
 
 test('a text is saved when the field is left; Escape gives it up', async () => {

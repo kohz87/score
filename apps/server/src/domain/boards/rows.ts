@@ -12,14 +12,24 @@ const json = <T>(schema: z.ZodType<T>) =>
     .transform((text): unknown => JSON.parse(text))
     .pipe(schema)
 
+/** `within` stands in the history, with the change that chose the layer (`Before` in apply.ts). Only frames have one. */
 export const CARD_COLUMNS = `id, kind, x, y, w, h, colour, text, pos_seq AS posSeq, text_seq AS textSeq, layer,
-  layer_seq AS layerSeq, by_kind AS byKind, by_id AS byId, deleted_seq AS deletedSeq`
+  layer_seq AS layerSeq, by_kind AS byKind, by_id AS byId, deleted_seq AS deletedSeq,
+  CASE kind WHEN 'frame' THEN (SELECT json_extract(c.before, '$.within') FROM board_changes c
+    WHERE c.board_id = board_items.board_id AND c.seq = board_items.layer_seq) END AS within`
 export const LINE_COLUMNS = `id, from_id AS "from", to_id AS "to", by_kind AS byKind, by_id AS byId, deleted_seq AS deletedSeq`
+
+const Within = z.array(z.number())
+/** As SQL gives it: null for none. */
+const WithinCell = json(Within)
+  .nullable()
+  .transform((within) => within ?? undefined)
 
 const By = { byKind: WhoSchema.shape.kind, byId: z.string() }
 const Stand = { posSeq: Seq, textSeq: Seq, layer: z.number(), layerSeq: Seq }
 const CardRow = z.object({
   ...{ ...BoardNewItemSchema.shape, ...Stand, ...By, deletedSeq: Seq.nullable() },
+  within: WithinCell,
   /** Only asked where the author of a text can matter. */
   ...{ textByKind: By.byKind.optional(), textById: z.string().optional() },
 })
@@ -41,17 +51,19 @@ export const BeforeSchema = json(
   z.object({
     card: z
       .object({
-        ...{ ...BoardNewItemSchema.shape, ...Stand },
+        ...{ ...BoardNewItemSchema.shape, ...Stand, within: Within },
         ...{ by: WhoSchema, textBy: WhoSchema, deletedSeq: Seq.nullable() },
       })
       .partial()
       .optional(),
     lines: z.array(z.object({ ...Ends, by: WhoSchema })).optional(),
+    within: Within.optional(),
   }),
 )
 
 export const ChangeRowSchema = z.object({
   ...{ seq: Seq, changeId: z.string(), change: json(BoardChangeSchema) },
   ...{ undoes: Seq.nullable(), ...By, runId: z.string().nullable(), at: z.string() },
+  within: WithinCell,
 })
 export type ChangeRow = z.infer<typeof ChangeRowSchema>

@@ -109,7 +109,7 @@ export class Copy {
 
   /** False for a gap: then the browser asks for what it missed. */
   take(stored: StoredBoardChange): boolean {
-    const { seq, change, by, owner, layer } = stored
+    const { seq, change, by, owner, layer, within } = stored
     if (seq <= this.seq) return true
     if (seq > this.seq + 1) return false
     this.seq = seq
@@ -117,7 +117,7 @@ export class Copy {
       case 'add':
         this.items.set(change.item.id, {
           ...change.item,
-          ...{ textRev: seq, layer: layer!, by: owner ?? by },
+          ...{ textRev: seq, layer: layer!, ...(within && { within }), by: owner ?? by },
         })
         break
       case 'move':
@@ -127,7 +127,7 @@ export class Copy {
         this.set(change.id, { text: change.text, textRev: seq })
         break
       case 'layer':
-        this.set(change.id, { layer: layer! })
+        this.set(change.id, { layer: layer!, within })
         break
       case 'delete':
         this.items.delete(change.id)

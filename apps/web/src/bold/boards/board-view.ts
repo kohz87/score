@@ -1,6 +1,13 @@
-import { boardLayerOf, type BoardItem, type BoardLink } from '@score/contract'
+import {
+  boardLayerOf,
+  boardWithinOf,
+  compareBoardLayers,
+  type BoardItem,
+  type BoardLink,
+} from '@score/contract'
 import { connected, draw, YOU } from './board-copy.ts'
 import type { BoardModel } from './board-model.ts'
+import { hiddenOf } from './undo-list.ts'
 
 // What is drawn of a board: the server's copy, one's own changes on top, and the card being dragged on top of that.
 
@@ -19,10 +26,13 @@ export interface BoardView {
 /** Above every number of a server: one's own new card lies in front of all, or behind them, until it has its real layer. */
 const OWN = 1_000_000_000
 
-export function viewOf({ server, waiting, draft, drag }: BoardModel): BoardView {
+export function viewOf(model: BoardModel): BoardView {
+  const { server, waiting, draft, drag } = model
+  const hidden = hiddenOf(model)
   const items = new Map(server.items)
   const links = new Map(server.links)
-  waiting.forEach(({ change, card, seq }, at) => {
+  waiting.forEach(({ changeId, change, card, seq }, at) => {
+    if (hidden.has(changeId)) return
     // The server's copy has it by now under the same id, or another connection says the same.
     if (change.type === 'add' && items.has(change.item.id)) return
     if (change.type === 'connect') {
@@ -33,7 +43,8 @@ export function viewOf({ server, waiting, draft, drag }: BoardModel): BoardView 
     if (change.type === 'text' && card && !items.has(change.id)) items.set(change.id, seen(card))
     const own = OWN + at
     const layer = boardLayerOf(change, own)
-    draw(items, links, change, { seq: seq ?? own, by: YOU, owner: null, layer })
+    const within = boardWithinOf(change, items.values())
+    draw(items, links, change, { seq: seq ?? own, by: YOU, owner: null, layer, within })
   })
   // Whoever is typing goes on typing when somebody deletes the card.
   if (draft && !items.has(draft.id)) items.set(draft.id, seen(draft.card))
@@ -42,7 +53,7 @@ export function viewOf({ server, waiting, draft, drag }: BoardModel): BoardView 
 
   const ranks = new Map(
     [...items.values()]
-      .sort((a, b) => a.layer - b.layer || compare(a.id, b.id))
+      .sort((a, b) => compareBoardLayers(a, b) || compare(a.id, b.id))
       .map(({ id }, at) => [id, at + 1]),
   )
   return {

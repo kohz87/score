@@ -1,5 +1,6 @@
 import {
   boardLayerOf,
+  boardWithinOf,
   type BoardChange,
   type BoardChangeResult,
   type BoardNewItem,
@@ -22,6 +23,7 @@ export const sameWho = (a: Who, b: Who): boolean => a.kind === b.kind && a.id ==
 export interface Card extends BoardNewItem {
   by: Who
   layer: number
+  within?: number[] | undefined
   /** The changes that last set its place, its text and its layer. */
   posSeq: number
   textSeq: number
@@ -58,6 +60,8 @@ export const emptyBoard = (): BoardState => ({
 /** What an undo needs: the fields as they were, or all of a deleted card with its connections. */
 export interface Before {
   card?: Partial<Card>
+  /** Of an `add` or a `layer`: the `within` that the card has from this change on. It has no column of its own. */
+  within?: number[]
   lines?: Pick<Line, 'id' | 'from' | 'to' | 'by'>[]
 }
 const asItWas = ({ id, from, to, by }: Line) => ({ id, from, to, by })
@@ -77,6 +81,7 @@ export interface Applied {
 export interface Back {
   by?: Who
   layer?: number
+  within?: number[] | undefined
 }
 
 export const FULL_OF_CARDS =
@@ -107,13 +112,20 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
       if (known && known.deletedSeq === null) return refused('This card is on the board already.')
       if (known && !back) return gone()
       if (board.count.cards >= BOARD_ITEMS_MAX) return refused(FULL_OF_CARDS)
+      const within = back
+        ? back.within
+        : boardWithinOf(
+            change,
+            [...board.cards.values()].filter(({ deletedSeq }) => deletedSeq === null),
+          )
       const card: Card = {
         ...change.item,
         ...{ by: back?.by ?? by, layer: back?.layer ?? boardLayerOf(change, seq)!, textBy: by },
+        within,
         ...{ posSeq: seq, textSeq: seq, layerSeq: seq, deletedSeq: null },
       }
       const count = { ...board.count, cards: board.count.cards + 1 }
-      return applied({ cards: withCard(card), count }, null)
+      return applied({ cards: withCard(card), count }, within ? { within } : null)
     }
     case 'move': {
       const card = standing(change.id)
@@ -138,11 +150,11 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
     case 'layer': {
       const card = standing(change.id)
       if (!card) return gone()
-      const { layer, layerSeq } = card
+      const { layer, within, layerSeq } = card
       const next = back?.layer ?? boardLayerOf(change, seq)!
       return applied(
-        { cards: withCard({ ...card, layer: next, layerSeq: seq }) },
-        { card: { layer, layerSeq } },
+        { cards: withCard({ ...card, layer: next, within: back?.within, layerSeq: seq }) },
+        { card: { layer, within, layerSeq }, ...(back?.within && { within: back.within }) },
       )
     }
     case 'delete': {

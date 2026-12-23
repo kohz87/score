@@ -4,13 +4,13 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { UnattributedGlyph } from '../../components/UnattributedGlyph.tsx'
 import { isDark } from './board-geometry.ts'
 
-const KIND = { sticky: 'Sticky', box: 'Box', frame: 'Frame' } as const
-
 export interface ItemActs {
   onText(text: string): void
   /** The field was left: what was typed is saved. */
   onSave(): void
   onGiveUp(): void
+  /** The keyboard is done with the field: back to the canvas, which saves what stands in it. */
+  onLeave(saved: boolean): void
   onMenu(id: string): void
 }
 
@@ -32,6 +32,7 @@ export function Author({ by, agent }: { by: BoardAuthor; agent: AgentSummary | u
 /** One card. Drawn anew only when something about it changed, for there may be 2,000. */
 export const BoardItemView = memo(function BoardItemView({
   item,
+  words,
   rank,
   agent,
   selected,
@@ -41,6 +42,8 @@ export const BoardItemView = memo(function BoardItemView({
   acts,
 }: {
   item: BoardItem
+  /** What a screen reader calls it. */
+  words: string
   rank: number
   agent: AgentSummary | undefined
   selected: boolean
@@ -54,11 +57,10 @@ export const BoardItemView = memo(function BoardItemView({
   const { id, kind, x, y, w, h, colour, text, by } = item
   /** The press that closes the open menu isn't one that opens it again. */
   const closes = useRef(false)
-  const author = by.kind === 'person' ? 'you' : by.name
   return (
     <div
       role="group"
-      aria-label={`${KIND[kind]} by ${author}`}
+      aria-label={words}
       className="board-item"
       data-board-item={id}
       data-kind={kind}
@@ -107,6 +109,8 @@ export const BoardItemView = memo(function BoardItemView({
 
 function TextField({ text, acts }: { text: string; acts: ItemActs }) {
   const field = useRef<HTMLTextAreaElement>(null)
+  /** Until something is typed, the Enter that opened the field may still be held down. */
+  const typed = useRef(false)
   useEffect(() => {
     field.current?.focus({ preventScroll: true })
     field.current?.select()
@@ -116,16 +120,27 @@ function TextField({ text, acts }: { text: string; acts: ItemActs }) {
       ref={field}
       className="board-text"
       aria-label="Text of the card"
+      aria-description="Tab saves the text, Escape gives it up."
       dir="auto"
       maxLength={2_000}
       value={text}
-      onChange={(event) => acts.onText(event.target.value)}
+      onChange={(event) => {
+        typed.current = true
+        acts.onText(event.target.value)
+      }}
       onBlur={acts.onSave}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        if (event.nativeEvent.isComposing) return
+        const { key, repeat, ctrlKey, metaKey } = event
+        const done = key === 'Tab' || (key === 'Enter' && (ctrlKey || metaKey))
+        if (key !== 'Escape' && !done) {
+          if (repeat && !typed.current) event.preventDefault()
+          return
+        }
         event.preventDefault()
         event.stopPropagation()
-        acts.onGiveUp()
+        if (key === 'Escape') acts.onGiveUp()
+        acts.onLeave(key !== 'Escape')
       }}
     />
   )

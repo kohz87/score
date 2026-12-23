@@ -205,7 +205,8 @@ function opposite(
       const card = unchanged(change.id, 'layerSeq')
       if (typeof card === 'string') return card
       const to = change.to === 'front' ? 'back' : 'front'
-      return [step({ type: 'layer', id: card.id, to }, { layer: before.card!.layer! })]
+      const { layer, within } = before.card as Card
+      return [step({ type: 'layer', id: card.id, to }, { layer, within })]
     }
     case 'delete':
       return broughtBack(board, before.card as Card, before.lines ?? [], standing)
@@ -237,7 +238,7 @@ function broughtBack(
   lines: Pick<Line, 'id' | 'from' | 'to' | 'by'>[],
   standing: (id: string) => Card | undefined,
 ): Step[] | string {
-  const { id, kind, x, y, w, h, colour, text, by, layer } = card
+  const { id, kind, x, y, w, h, colour, text, by, layer, within } = card
   const ends = new Map<string, Card>([[id, card]])
   for (const { from, to } of lines) {
     const end = from === id ? to : from
@@ -252,7 +253,7 @@ function broughtBack(
   return [
     {
       change: { type: 'add', item: { id, kind, x, y, w, h, colour, text } },
-      back: { by, layer },
+      back: { by, layer, within },
       part: (now) => ({
         ...now,
         cards: new Map([[id, { ...card, deletedSeq: board.seq }]]),
