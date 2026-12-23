@@ -7,8 +7,14 @@ const mocks = vi.hoisted(() => {
     close: vi.fn(),
     // Recovery of Score's own runs reads through it at each start (RT.R2-12).
     read: <T>(work: (sqlite: unknown) => T): T => work(db.sqlite),
+    // The hourly clean-up of deleted boards writes through it (RT.U2).
+    tx: <T>(work: (sqlite: unknown) => T): T => work(db.sqlite),
     sqlite: {
-      prepare: vi.fn(() => ({ get: vi.fn(() => undefined), run: vi.fn(), all: vi.fn(() => []) })),
+      prepare: vi.fn(() => ({
+        get: vi.fn(() => undefined),
+        run: vi.fn(() => ({ changes: 0 })),
+        all: vi.fn(() => []),
+      })),
     },
   }
   const app = {

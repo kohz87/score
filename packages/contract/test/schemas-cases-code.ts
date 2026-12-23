@@ -79,13 +79,11 @@ export const requests = [
   ['CodeReviewRequestSchema', reviewed],
 ] as const satisfies ReadonlyArray<readonly [keyof typeof contract, object]>
 
-export const codeCommandUpdated = {
+const rest = {
   ...{ id: 'c1', folder, state: 'running', code: null, from: 3, piece: 'ok\n', cut: false },
-} satisfies Contract.CodeCommandUpdated
-export const codeAskUpdated = {
-  ...{ id: 'a1', kind: 'push', folder, state: 'open', expiresAt: later },
-} satisfies Contract.CodeAskUpdated
-export const codeComment = comment
+  ...{ note: null, endedAt: null },
+} satisfies Contract.CodeCommandRest
+export const codeThingChanged = { id: 'c1', folder } satisfies Contract.CodeThingChanged
 
 export const codeCases = [
   ['FolderRefSchema', 'project:p 1', 'room:1'],
@@ -140,7 +138,7 @@ export const codeCases = [
   ['CodeReviewRequestSchema', reviewed, { ...reviewed, base: '-x' }],
   ['CodeReviewSchema', review, reviewed],
   ['CodeReviewListSchema', { reviews: [review] }, {}],
-  ['CodeCommandUpdatedSchema', codeCommandUpdated, { ...codeCommandUpdated, from: -1 }],
-  ['CodeAskUpdatedSchema', codeAskUpdated, { id: 'a1' }],
+  ['CodeCommandRestSchema', rest, { ...rest, from: -1 }],
+  ['CodeThingChangedSchema', codeThingChanged, { ...codeThingChanged, state: 'open' }],
   ['CodeFolderChangedSchema', { folder }, { folder: 'builder' }],
 ] as const satisfies ReadonlyArray<readonly [keyof typeof contract, unknown, unknown]>

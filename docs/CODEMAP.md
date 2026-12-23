@@ -1237,6 +1237,7 @@ likely to be the entry point for a change.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
 - `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; commands of a run in a folder one after another; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
+- `apps/server/src/runtimes/score/sandbox/clean-pieces.ts` — output shown while a person’s command runs: whole lines without keys and control codes.
 - `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
@@ -1281,7 +1282,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
 - `apps/server/migrations/0131_typed_pages.sql` — an index of the messages that may hold a page (RT.U1-21).
 - `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
-- `apps/server/migrations/0136_code.sql` — Code: asks, commands, addresses, comments and reviews; `score_sandboxes` rebuilt so that a box can be a person's command's (RT.U4-1).
+- `apps/server/migrations/0135_code.sql` — Code: asks, commands, addresses, comments and reviews; `score_sandboxes` rebuilt so that a box can be a person's command's (RT.U4-1).
 - `apps/server/migrations/0134_apps.sql` — apps, their versions and their questions to a model (RT.U3-2).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
@@ -2008,8 +2009,10 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes-copy/` — tests of the copy.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
-- `apps/server/test/code-migration.test.ts` — migration 0136: both kinds of home, each CHECK, every step of an ask and a command.
+- `apps/server/test/code-migration.test.ts` — migration 0135: both kinds of home, each CHECK, every step of an ask and a command.
 - `apps/server/test/score/docker-owner.property.test.ts` — a box for a run and for a person's command: the same options, its own Stop, a crash with both.
+- `apps/server/test/score/clean-pieces.property.test.ts` — no part of a key in the pieces, wherever they are cut.
+- `apps/server/test/score/docker-pieces.test.ts` — a person’s command seen while it runs, and a program with arguments and input but no shell.
 - `apps/server/test/apps-migration.test.ts` — migration 0134: a used database, each CHECK, and what can’t be altered.
 - `apps/server/test/boards-migration.test.ts` — migration 0133: a used database, each CHECK, and what can’t be altered.
 

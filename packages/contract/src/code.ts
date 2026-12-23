@@ -18,6 +18,8 @@ const bytes = (text: string) => new TextEncoder().encode(text).length
 const at = z.iso.datetime()
 const count = z.int().nonnegative()
 const sentence = z.string().min(1)
+/** Made by Score. No text, path or address fits in, for the events carry it. */
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)
 const path = z.string().min(1).max(4096)
 /** Of a request: what a database gives back as it was sent. */
 const sentPath = path.refine((value) => storable(value) === value, 'This path can’t be read.')
@@ -121,10 +123,10 @@ export type GitFilesRequest = z.infer<typeof GitFilesRequestSchema>
 /** `undo`: for `POST …/git/undo`, until that time. */
 export const GitDiscardedSchema = z.object({
   git: GitStateSchema,
-  undo: z.object({ id: z.string().min(1).max(100), until: at }),
+  undo: z.object({ id, until: at }),
 })
 export type GitDiscarded = z.infer<typeof GitDiscardedSchema>
-export const GitUndoRequestSchema = z.strictObject({ id: z.string().min(1).max(100) })
+export const GitUndoRequestSchema = z.strictObject({ id })
 export type GitUndoRequest = z.infer<typeof GitUndoRequestSchema>
 /** `files`: the staged ones the person saw, all of them. */
 export const GitCommitRequestSchema = z.strictObject({
@@ -162,7 +164,6 @@ export type CodeAuthor = z.infer<typeof CodeAuthorSchema>
 export const CodeAuthorAnswerSchema = z.object({ author: CodeAuthorSchema.nullable() })
 export type CodeAuthorAnswer = z.infer<typeof CodeAuthorAnswerSchema>
 
-const id = z.string().min(1).max(100)
 export const CodeCommandRequestSchema = z.strictObject({
   line: z
     .string()
@@ -328,10 +329,10 @@ export const CodeReviewListSchema = z.object({ reviews: z.array(CodeReviewSchema
 export type CodeReviewList = z.infer<typeof CodeReviewListSchema>
 
 /**
- * `code.command.updated`: a piece of output, a new state, or both. `from`: how many characters came before `piece`. A browser
- * that has another number of them asks for the command anew.
+ * `GET …/commands/:id?after=`: a command from there on. `from`: how many characters of its output come before `piece`, which is
+ * `after`, or 0 when there aren't that many: then the browser begins anew.
  */
-export const CodeCommandUpdatedSchema = z.object({
+export const CodeCommandRestSchema = z.object({
   id,
   folder: FolderRefSchema,
   state: CodeCommandStateSchema,
@@ -339,17 +340,17 @@ export const CodeCommandUpdatedSchema = z.object({
   from: count,
   piece: z.string(),
   cut: z.boolean(),
+  note: sentence.nullable(),
+  endedAt: at.nullable(),
 })
-export type CodeCommandUpdated = z.infer<typeof CodeCommandUpdatedSchema>
-/** `code.ask.updated`: without the card, which only a paired browser gets. */
-export const CodeAskUpdatedSchema = z.object({
-  id,
-  kind: CodeAskKindSchema,
-  folder: FolderRefSchema,
-  state: CodeAskStateSchema,
-  expiresAt: at,
-})
-export type CodeAskUpdated = z.infer<typeof CodeAskUpdatedSchema>
-/** `code.folder.changed`: files, Git, comments or reviews; the browser asks again. */
-export const CodeFolderChangedSchema = z.object({ folder: FolderRefSchema })
+export type CodeCommandRest = z.infer<typeof CodeCommandRestSchema>
+
+// The stream isn't kept from a browser of this computer that isn't paired. So the events of Code say which thing changed, and
+// nothing about it: the page asks for the rest over the guarded routes.
+const changedIn = { folder: FolderRefSchema }
+/** `code.command.updated`, `code.ask.updated` and `line-comment.upserted`: whose id it is, and the folder. */
+export const CodeThingChangedSchema = z.strictObject({ id, ...changedIn })
+export type CodeThingChanged = z.infer<typeof CodeThingChangedSchema>
+/** `code.folder.changed`: files, Git or reviews. */
+export const CodeFolderChangedSchema = z.strictObject(changedIn)
 export type CodeFolderChanged = z.infer<typeof CodeFolderChangedSchema>

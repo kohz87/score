@@ -88,6 +88,8 @@ export interface Program {
   ms: number
   code: number
   output: ['out' | 'err', Buffer][]
+  /** What it prints later: after so many ms, while it is still there. */
+  later?: [ms: number, 'out' | 'err', Buffer][]
 }
 /**
  * `error`: refused, nothing done. `hang`: nothing done, no answer. `silent`: done, no answer. `lost`: done, and the
@@ -163,8 +165,12 @@ export class MadeUpDocker {
     this.started.push(id)
     container.state = 'running'
     container.stdin = stdin ?? Buffer.alloc(0)
-    const { ms, code, output } = this.program(container)
+    const { ms, code, output, later = [] } = this.program(container)
     for (const [stream, chunk] of output) say(stream, chunk)
+    for (const [after, stream, chunk] of later)
+      void this.clock.after(after).then(() => {
+        if (container.state === 'running' && this.containers.has(id)) say(stream, chunk)
+      })
     const end = Number.isFinite(ms) ? this.clock.after(ms) : new Promise<void>(() => undefined)
     await Promise.race([end, container.removed.promise])
     if (!this.containers.has(id)) return { code: 137 }

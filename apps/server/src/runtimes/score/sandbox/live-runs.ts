@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import type { StopOutcome } from '../../../domain/engine/stop-outcome.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
-import type { Sandbox, SandboxEnd, SandboxOwner, SandboxRequest } from '../tools/sandbox.ts'
+import {
+  asksTooMuch,
+  type Sandbox,
+  type SandboxEnd,
+  type SandboxOwner,
+  type SandboxRequest,
+} from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import { waited } from './docker-client.ts'
 import type { OwnerField, UntilGone } from './until-gone.ts'
@@ -69,6 +75,7 @@ export function createLiveRuns<T>(
   }
   return {
     async run(request) {
+      if (asksTooMuch(request)) return UNAVAILABLE
       const { place, program } = request
       const [ownerId, of] = ownerOf(request.for)
       const owner = `${of}:${ownerId}`

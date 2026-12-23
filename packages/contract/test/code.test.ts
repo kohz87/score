@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import * as contract from '../src/index.ts'
-import { asks, codeAskUpdated, codeCases, requests } from './schemas-cases-code.ts'
+import { asks, codeCases, requests } from './schemas-cases-code.ts'
 
 describe.each(codeCases)('%s', (name, valid, invalid) => {
   const schema = contract[name]
@@ -37,8 +37,66 @@ test('a card holds nothing that its kind doesn’t name, so nothing is shown tha
       expect(takes(contract.CodeAskSchema, { ...ask, card: other.card })).toBe(ask === other)
     expect(takes(contract.CodeAskSchema, { ...ask, card: { ...ask.card, hint: 'x' } })).toBe(false)
   }
-  // The stream isn't kept from every browser, so its event has no card.
-  expect(contract.CodeAskUpdatedSchema.parse({ ...asks[0], ...codeAskUpdated })).toEqual(codeAskUpdated) // prettier-ignore
+})
+
+type CodeEvent = Extract<
+  contract.StreamEvent,
+  { type: `code.${string}` | `line-comment.${string}` }
+>
+/** Compiles only while each event of Code holds texts called `id` and `folder`, and nothing else. */
+type OnlyNames<Data> = Data extends { folder: string }
+  ? [Exclude<keyof Data, 'id' | 'folder'>] extends [never]
+    ? Data extends { [Name in keyof Data]: string }
+      ? true
+      : false
+    : false
+  : false
+
+test('an event of Code holds an id and the folder and nothing else: the stream has unpaired readers (U4-1i)', () => {
+  const onlyNames: {
+    [Type in CodeEvent['type']]: OnlyNames<Extract<CodeEvent, { type: Type }>['data']>
+  } = {
+    'code.command.updated': true,
+    'code.ask.updated': true,
+    'code.folder.changed': true,
+    'line-comment.upserted': true,
+  }
+  // Also one that is added later and not named here.
+  const ours = contract.StreamEventSchema.options.filter((option) =>
+    /code|comment|git/i.test(option.shape.type.value.replace('coding', '')),
+  )
+  expect(ours.map((option) => option.shape.type.value).sort()).toEqual(
+    Object.keys(onlyNames).sort(),
+  )
+  const folder = 'agent:builder'
+  // Everything the guarded routes tell of an ask, a command, a comment, a review and Git.
+  const told = codeCases.flatMap(([, valid]) =>
+    typeof valid === 'object' ? Object.entries(valid) : [],
+  )
+  const others = told.filter(([name]) => name !== 'id' && name !== 'folder')
+  expect(others.map(([name]) => name)).toEqual(
+    expect.arrayContaining([
+      'card',
+      'output',
+      'piece',
+      'text',
+      'lineText',
+      'path',
+      'command',
+      'state',
+    ]),
+  )
+  for (const option of ours) {
+    const type = option.shape.type.value
+    const data = type === 'code.folder.changed' ? { folder } : { id: 'x1', folder }
+    const event = { seq: 1, ts: '2026-12-23T00:00:00.000Z', type, data }
+    expect(contract.StreamEventSchema.parse(event)).toEqual(event)
+    for (const [name, value] of others)
+      expect(takes(contract.StreamEventSchema, { ...event, data: { ...data, [name]: value } }), `${type} ${name}`).toBe(false) // prettier-ignore
+    if (type !== 'code.folder.changed')
+      for (const id of ['src/feed.ts', 'rm -rf build', 'a.b', 'ä', '', 'x'.repeat(101)])
+        expect(takes(contract.StreamEventSchema, { ...event, data: { id, folder } }), id).toBe(false) // prettier-ignore
+  }
 })
 
 test('a line is one line of at most 8 KB, and comes through as it was typed', () => {

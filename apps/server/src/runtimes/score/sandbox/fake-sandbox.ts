@@ -6,8 +6,9 @@ import { isInside } from '../../../workspace/policy.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
 import type { FileAnswer, FileRequest } from '../tools/file-request-types.ts'
 import { answerWord } from '../tools/file-request.ts'
-import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import { asksTooMuch, type SandboxEnd, type SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
+import { createPieces } from './clean-pieces.ts'
 import { ownerOf, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
 import type { OwnerField } from './until-gone.ts'
 
@@ -125,11 +126,23 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
     const cut = { out: NOTHING, err: NOTHING, cut: true } as const
     if (signal.aborted) return { kind: 'stopped', ...cut }
     const files = filesOf(place.folder)
-    const exited = (code: number, out: Buffer): SandboxEnd => ({
-      ...{ kind: 'exited', code, out, err: NOTHING, cut: false },
-    })
+    const exited = (code: number, out: Buffer): SandboxEnd => {
+      const end = { kind: 'exited', code, err: NOTHING, cut: false } as const
+      if (!request.onPiece) return { ...end, out }
+      const pieces = createPieces(request.onPiece)
+      pieces.take('out', out)
+      pieces.end(false)
+      return { ...end, out: NOTHING }
+    }
     if (program.kind === 'files')
       return exited(0, written(answerFor(files, program.request), answerWord(requestId)))
+    if (program.kind === 'program') {
+      const [file, ...args] = program.args
+      const name = file.slice(file.lastIndexOf('/') + 1)
+      if (name === 'cat' && args.length === 0) return exited(0, program.stdin)
+      const { code, text } = runCommand(files, [name, ...args].join(' '))
+      return exited(code, Buffer.from(text))
+    }
     const sleep = /^sleep (\d{1,6})$/.exec(program.command.trim())
     if (sleep) {
       const ms = Number(sleep[1]) * 1000
@@ -153,6 +166,7 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
   }
   return {
     async run(request) {
+      if (asksTooMuch(request)) return UNAVAILABLE
       const [id, of] = ownerOf(request.for)
       // As the real one: a person's command runs in Docker and without network, or not at all.
       if (of === 'codeCommandId' && (request.place.sandbox !== 'docker' || request.place.network))

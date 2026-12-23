@@ -401,10 +401,10 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
 | `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left |
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
-| `code.command.updated` | `{ id, folder, state, code, from, piece, cut }` (§30): a piece of output, a new state, or both; at most 4 a second | The terminal in Code: add `piece` when it has `from` characters, else fetch the command anew |
-| `code.ask.updated` | `{ id, kind, folder, state, expiresAt }` (§30), without the card | Code and Needs you: fetch the asks |
-| `code.folder.changed` | `{ folder }` (§30) | An open folder in Code: fetch files, Git, comments and reviews |
-| `line-comment.upserted` | `CodeComment` (§30) | The comments of an open folder |
+| `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
+| `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
+| `code.folder.changed` | `{ folder }` (§30) | An open folder in Code: fetch files, Git and reviews |
+| `line-comment.upserted` | `{ id, folder }` (§30) | An open folder in Code: fetch the comments |
 
 ## 3. System and search
 
@@ -3759,6 +3759,7 @@ Under `/api/code/folders`:
 | **H** `GET …/:ref/tree`, `GET`, `PUT …/:ref/file`, `POST`, `DELETE …/:ref/entries`, `POST …/:ref/move` | as `/api/agents/:agentId/workspace/…` in section 8: the same limits, secret names, `etag` and `412` with the current one |
 | **H** `POST …/:ref/commands` `{ line }` | → `201` `CodeCommand`: `running`, `asking` (its ask is `askId`) or `refused` with a `note` |
 | **H** `GET …/:ref/commands` | → `CodeCommandList`, the last 50, the oldest first |
+| **H** `GET …/:ref/commands/:id?after=` | → `CodeCommandRest`: the state, and the output after that many characters |
 | **H** `POST …/:ref/commands/:id/stop` `{}` | → `CodeCommand` |
 | **H** `GET …/:ref/git` | → `GitState` |
 | **H** `GET …/:ref/git/diff?path=&staged=` | → `GitDiff`; over 400 KB `too_large` |
@@ -3799,5 +3800,7 @@ And beside them:
   push or pull ended.
 - `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, resolvedAt, sent }`. `place`: `here`, `moved` (the same text on another
   line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.
-- The stream isn't kept from a browser on this computer that isn't paired (section 2). So an ask's event has no card; output of
-  commands and comments are in theirs.
+- The stream isn't kept from a browser on this computer that isn't paired (section 2). So **the four events of Code hold an id and the
+  folder's ref and nothing else**: no output, text, path, state or card. The page asks for the rest over these routes, which need a paired browser.
+- `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
+  browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.

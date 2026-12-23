@@ -79,6 +79,7 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
     { place, program: asked, requestId }: SandboxRequest,
     hooks: boolean,
   ): { confinement: Confinement; stdin?: Buffer } {
+    if (asked.kind === 'program') throw new Error('A person’s command runs in Docker only')
     const { shell, node } = deps.programs
     const files = asked.kind === 'files'
     const nodeFolder = dirname(node)
