@@ -3622,24 +3622,30 @@ without gaps), stores it with its author and tells everybody. All of these need 
 
 `404 not_found` for a board that isn't there or was deleted.
 
-- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, by }`: whole numbers, `x` and `y` 0 to 20,000, `w`
-  and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
-  text. `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
+- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, by }`: whole numbers, `x` and `y` 0 to
+  20,000, `w` and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
+  text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one.
+  `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
-- **Changes:** `add { item }` (an item without `textRev` and `by`), `move { id, x, y }`, `text { id, text, baseRev }`, `delete { id }`,
-  `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and the ids of new items and connections (UUIDs), and never
-  uses one twice. The same `changeId` again gets the first answer and changes nothing.
+- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `text { id, text, baseRev }`,
+  `layer { id, to: 'front'|'back' }`, `delete { id }`, `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and
+  the ids of new items and connections (UUIDs), and never uses one twice. The same `changeId` again gets the first answer and changes nothing (an answer other than `applied`, and the
+  `stayed` of an undo, are kept for a day).
 - **Results** (`status`): `applied { seq }`; `conflict { current, currentRev, by }`: somebody set the text since `baseRev`, and nothing was
   changed; `gone`: the item, the connection or one end of it was deleted; `refused { reason }`, a sentence. A batch isn't all or nothing.
+  A second connection between the same two items in the same direction is `applied` with the number of the first: there is no new
+  change, and the id of the second is not on the board. At most 2,000 items and 5,000 connections on a board; over it, `refused`.
 - **Applying them**, on the server and in the browser: `delete` takes the item's connections with it; `add` and `text` set `textRev` to the
-  change's `seq`; `add` and `connect` set `by` to the change's `owner`, or to its `by` when `owner` is null.
-- `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, runId, at, undoes }`. A browser applies the numbers in turn: one it knows is
-  skipped, a gap means asking for `changes?since=`.
+  change's `seq`; `add` and `layer` set `layer` to the `layer` of the stored change; `add` and `connect` set `by` to
+  the change's `owner`, or to its `by` when `owner` is null.
+- `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, runId, at, undoes }`. `layer` is the change's `seq` for an
+  `add` and for `to: 'front'`, the same with a minus for `to: 'back'`, the old layer when an undo gives it back, and
+  null for the other changes. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
 - **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
   agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its
   connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
-  request's `changeId`, the others that id with `.2`, `.3` and so on. `undone` holds the numbers that were taken back, `stayed` the others with a
-  sentence each (`{ seq, reason }`).
+  request's `changeId`, the others that id with `.2`, `.3` and so on. An undo can't be taken back itself, and a change only
+  once. `undone` holds the numbers that were taken back, `stayed` the others with a sentence each (`{ seq, reason }`).
 - U+0000 is taken out of a text or name, and half a character pair becomes U+FFFD; a name is one line.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2), and `board.changed` holds the texts of cards.

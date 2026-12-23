@@ -886,6 +886,10 @@ twice.
 a second card, the person takes over, signs in and gives back, and from inside the desk nothing on this computer or its network can be
 reached. Fake mode: done with RT.R6-8. Live: `docs/briefs/RT.R6-8-live-checks.md`, still to do.
 
+**RT.U2 Boards.** Several boards on which people and agents draw at the same moment (`docs/briefs/RT.U2-0-overview.md`). Done when, in
+fake mode, two browsers and an agent change one board at the same moment, one browser loses its connection in between, and at the end
+all three have the same board with every change in it and its author; and the whole page can be used without a mouse.
+
 **RT.M The move from 3.x**, after R6: one rehearsed copy with a way back (design section 11). Not part of any other task.
 
 **RT.R7 Agents copied from Hermes, then Hermes removed.** **RT.E2 Unused engine code deleted**, when the owner says so.

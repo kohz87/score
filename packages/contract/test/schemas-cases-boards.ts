@@ -20,7 +20,7 @@ export const newItem = {
   colour: '#ffd666',
   text: 'Draft notes',
 } satisfies Contract.BoardNewItem
-const item = { ...newItem, textRev: 1, by: builder } satisfies Contract.BoardItem
+const item = { ...newItem, textRev: 1, layer: 1, by: builder } satisfies Contract.BoardItem
 const link = {
   id: boardIds.link,
   from: boardIds.first,
@@ -32,6 +32,7 @@ export const boardChanges = [
   { type: 'add', item: newItem },
   { type: 'move', id: boardIds.first, x: 0, y: 20_000 },
   { type: 'text', id: boardIds.first, text: '', baseRev: 1 },
+  { type: 'layer', id: boardIds.first, to: 'back' },
   { type: 'delete', id: boardIds.first },
   { type: 'connect', id: boardIds.link, from: boardIds.first, to: boardIds.second },
   { type: 'disconnect', id: boardIds.link },
@@ -44,6 +45,7 @@ export const storedChange = {
   change: boardChanges[0]!,
   by: you,
   owner: builder,
+  layer: 1,
   runId: null,
   at,
   undoes: 2,
@@ -61,6 +63,7 @@ export const boardCases = [
   ['BoardChangeIdSchema', boardIds.change, 'again'],
   ['BoardItemKindSchema', 'frame', 'circle'],
   ['BoardColourSchema', '#2a2f39', 'red;background:url(//x)'],
+  ['BoardLayerSchema', -3, 0.5],
   ['BoardAuthorSchema', you, { kind: 'server', id: 'x', name: 'X' }],
   ['BoardNewItemSchema', newItem, { ...newItem, by: builder }],
   ['BoardItemSchema', item, newItem],

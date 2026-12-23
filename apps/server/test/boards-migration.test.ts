@@ -26,7 +26,7 @@ const board = (id: string, change: Row = {}): Row => ({
 })
 const item = (id: string, change: Row = {}): Row => ({
   ...{ id, board_id: 'plan', kind: 'sticky', x: 60, y: 90, w: 180, h: 80, colour: '#ffd666' },
-  ...{ text: 'Draft notes', pos_seq: 1, text_seq: 1, ...BY, ...change },
+  ...{ text: 'Draft notes', pos_seq: 1, text_seq: 1, layer: 1, layer_seq: 1, ...BY, ...change },
 })
 const link = (id: string, change: Row = {}): Row => ({
   ...{ id, board_id: 'plan', from_id: 'a', to_id: 'b', ...BY, ...change },
@@ -125,7 +125,8 @@ test('each CHECK takes its limits and refuses what lies beyond', () => {
   for (const side of ['w', 'h']) check(items, side, [20, 4_000], [19, 4_001, null])
   check(items, 'text', ['', 'x'.repeat(2_000)], ['x'.repeat(2_001), null])
   check(items, 'colour', ['#ffd666'], [null])
-  for (const seq of ['pos_seq', 'text_seq']) check(items, seq, [1, 9], [0, -1, null])
+  for (const seq of ['pos_seq', 'text_seq', 'layer_seq']) check(items, seq, [1, 9], [0, -1, null])
+  check(items, 'layer', [1, -1], [0, null])
   for (const takes of [items, links, changes]) {
     check(takes, 'by_kind', ['person', 'agent'], ['server', '', null])
     check(takes, 'by_id', ['you'], ['', null])

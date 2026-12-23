@@ -18,8 +18,10 @@ CREATE TABLE board_items (
   h INTEGER NOT NULL CHECK (h BETWEEN 20 AND 4000),
   colour TEXT NOT NULL,
   text TEXT NOT NULL CHECK (length(text) <= 2000),
-  pos_seq INTEGER NOT NULL CHECK (pos_seq > 0), -- the change that last set its place, and its text
+  pos_seq INTEGER NOT NULL CHECK (pos_seq > 0), -- the change that last set its place, its text, its layer
   text_seq INTEGER NOT NULL CHECK (text_seq > 0),
+  layer INTEGER NOT NULL CHECK (layer != 0), -- the higher one lies on top
+  layer_seq INTEGER NOT NULL CHECK (layer_seq > 0),
   by_kind TEXT NOT NULL CHECK (by_kind IN ('person', 'agent')),
   by_id TEXT NOT NULL CHECK (by_id != ''),
   deleted_seq INTEGER CHECK (deleted_seq > 0),
