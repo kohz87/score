@@ -460,3 +460,4 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R7-6b | The page sends the digest it showed | `apps/web/src/bold/move-from-hermes/MoveDialog.tsx` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/MoveDialog.test.tsx` |
 | R7-6c | Nothing that stays is asked for, and another reading ticks nothing that was turned down | `apps/web/src/bold/move-from-hermes/move-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/move-model.test.ts` |
 | R7-6d | No custom look reaches what a move asks a person to agree to | `apps/web/src/themes/protected-surfaces.ts` | PROPERTY-TESTED | `apps/web/src/themes/sanitise.move.test.ts`, `e2e/v2-move-from-hermes.spec.ts` |
+| U1-10a | On Reports, a day whose spend is not known has no bar and says so; it is never $0 | `apps/web/src/bold/bold-usage-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-usage-days.test.tsx` |

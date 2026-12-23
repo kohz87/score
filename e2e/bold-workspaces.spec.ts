@@ -31,7 +31,7 @@ for (const viewport of [
     const folder = join(parent, name)
 
     await open(page, '/b/settings/workspaces')
-    await page.getByRole('button', { name: 'New workspace' }).click()
+    await page.getByRole('button', { name: 'Add workspace' }).click()
     await page.getByLabel('Name', { exact: true }).fill(name)
     await page.getByLabel('Folder on this computer').fill(folder)
     // A folder that isn't there is refused until the box is ticked.
@@ -45,6 +45,7 @@ for (const viewport of [
     await expect(card.getByText('Not used by a room yet')).toBeVisible()
 
     // Tick an agent; a Hermes agent can then take the workspace as its folder.
+    await card.getByRole('button', { name: `Change ${name}` }).click()
     const lead = card.getByRole('button', { name: 'lead', exact: true })
     await lead.click()
     await expect(lead).toHaveAttribute('aria-pressed', 'true')
@@ -74,6 +75,7 @@ for (const viewport of [
     await expect(page.getByRole('region', { name }).getByText('Used by 1 room')).toBeVisible()
 
     // Delete keeps the folder and clears the room.
+    await page.getByRole('button', { name: `Change ${name}` }).click()
     await page.getByRole('region', { name }).getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByText(/The folder stays on disk/)).toBeVisible()
     await page.getByRole('button', { name: 'Remove', exact: true }).click()

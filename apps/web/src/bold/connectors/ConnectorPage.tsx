@@ -4,7 +4,8 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 import { focusSoon, RemoveConfirm } from '../RemoveConfirm.tsx'
 import { settingProblem } from '../setting-problem.ts'
-import { toolsLine } from './connector-model.ts'
+import { connectorState, toolsLine } from './connector-model.ts'
+import { StateChip } from './ConnectorList.tsx'
 import {
   useConnectorAgents,
   useKeepConnector,
@@ -45,7 +46,8 @@ export function ConnectorPage({
       </button>
       <div className="bold-connector-head">
         <h1>{server.label}</h1>
-        <div className="row wrap">
+        <StateChip state={connectorState(server)} />
+        <div className="row wrap bold-connector-acts">
           <button
             type="button"
             className="btn"

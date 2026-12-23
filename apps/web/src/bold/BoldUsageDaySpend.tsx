@@ -1,0 +1,68 @@
+import type { Reports } from '@score/contract'
+import { useId, useState } from 'react'
+import { DayBars } from './BoldUsageDayBars.tsx'
+import { dayTitle, spendDays } from './bold-usage-model.ts'
+
+/** Spend by day (RT.U1-10): the server keeps it for Hermes sessions of the last 30 days, and the note says so. */
+export function DaySpendFigure({
+  report,
+  money,
+}: {
+  report: Reports
+  money: (usd: number | null) => string
+}) {
+  const [showTable, setShowTable] = useState(false)
+  const uid = useId().replace(/:/g, '')
+  const { days, partial } = spendDays(report, money)
+  const known = days.some((day) => day.value !== null)
+  return (
+    <section className="card usage-figure" aria-labelledby={`usage-days-title-${uid}`}>
+      <header className="row wrap usage-figure-head">
+        <h3 id={`usage-days-title-${uid}`}>Spend by day</h3>
+        {known && (
+          <button
+            type="button"
+            className="link"
+            aria-expanded={showTable}
+            aria-controls={`usage-days-table-${uid}`}
+            onClick={() => setShowTable((shown) => !shown)}
+          >
+            {showTable ? 'Hide table' : 'Show as table'}
+          </button>
+        )}
+      </header>
+      {known ? (
+        <DayBars
+          days={days}
+          everyValue={days.length <= 7}
+          label={`Spend by day: ${days.map((day) => `${dayTitle(day.date)}: ${day.text}`).join(', ')}.`}
+        />
+      ) : (
+        <p className="usage-empty">No day in this range has a known spend.</p>
+      )}
+      {partial && <p className="usage-note">{partial}</p>}
+      {known && (
+        <table
+          id={`usage-days-table-${uid}`}
+          className={showTable ? 'usage-table' : 'usage-sr-only'}
+          aria-label="Spend by day"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Spend</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => (
+              <tr key={day.date}>
+                <th scope="row">{day.date}</th>
+                <td>{day.text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}

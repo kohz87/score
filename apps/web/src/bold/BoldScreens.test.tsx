@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../data/query-client.ts'
@@ -42,7 +42,6 @@ let overview: unknown[]
 let overviewFails = false
 let bots: Record<string, unknown>
 let agentList: unknown[]
-let phone = false
 const disposers: (() => void)[] = []
 
 beforeEach(() => {
@@ -50,17 +49,6 @@ beforeEach(() => {
   overviewFails = false
   bots = {}
   agentList = agents
-  phone = false
-  vi.stubGlobal(
-    'matchMedia',
-    (query: string) =>
-      ({
-        matches: phone && query.includes('600px'),
-        media: query,
-        addEventListener() {},
-        removeEventListener() {},
-      }) as unknown as MediaQueryList,
-  )
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
@@ -111,57 +99,30 @@ function mount() {
   )
 }
 
-const card = (name: string) => screen.findByRole('article', { name: `${name}’s screen` })
+const card = (name: string) =>
+  screen.findByRole('link', { name: new RegExp(`^${name}, .*Open screen$`) })
 
-test('a card per agent with its doing line and the Open screen link', async () => {
+test('a card per agent with its doing line; the whole card opens the screen', async () => {
   overview = agents.map((entry) => item(entry.id))
   mount()
   for (const entry of agents) {
-    const view = within(await card(entry.id))
+    const link = await card(entry.id)
+    const view = within(link)
     expect(view.getByText(`${entry.id} is doing things`)).toBeDefined()
-    expect(view.getByRole('link', { name: 'Open screen' }).getAttribute('href')).toBe(
-      `/b/screen/${entry.id}`,
-    )
+    expect(link.getAttribute('href')).toBe(`/b/screen/${entry.id}`)
     expect(view.getByText('Idle')).toBeDefined()
     expect(view.getByText('Nothing on screen')).toBeDefined()
   }
 })
 
-test('a running desktop shows its frame, the Live desktop badge and Take over…', async () => {
+test('a running desktop shows its frame and the Live badge', async () => {
   overview = [item('builder')]
   bots = { builder: { state: 'running', width: 1280, height: 800, frameSeq: 4 } }
   mount()
   const view = within(await card('builder'))
   const img = await view.findByAltText('builder’s desktop, live')
   expect(img.getAttribute('src')).toBe('/api/agents/builder/bot-screen/frame?seq=4')
-  expect(view.getByText('Live desktop')).toBeDefined()
-  expect(view.getByRole('link', { name: 'Take over…' }).getAttribute('href')).toBe(
-    '/b/screen/builder?take=1',
-  )
-})
-
-test('Take over… is not offered while someone holds the desktop or when it is not running', async () => {
-  overview = [item('builder'), item('reviewer'), item('lead')]
-  bots = {
-    builder: {
-      state: 'running',
-      frameSeq: 1,
-      control: {
-        takeoverId: 't1',
-        since: '2026-11-02T12:00:00.000Z',
-        idleExpiresAt: '2026-11-02T12:05:00.000Z',
-        expiresAt: '2026-11-02T12:30:00.000Z',
-      },
-    },
-    reviewer: { state: 'human' },
-    lead: { state: 'sandboxed' },
-  }
-  mount()
-  for (const name of ['builder', 'reviewer', 'lead']) {
-    const view = within(await card(name))
-    await waitFor(() => expect(view.queryByRole('link', { name: 'Open screen' })).not.toBeNull())
-    expect(view.queryByRole('link', { name: 'Take over…' })).toBeNull()
-  }
+  expect(view.getByText('Live')).toBeDefined()
 })
 
 test('a held desktop shows no picture, the red protected badge and the hidden line', async () => {
@@ -185,10 +146,11 @@ test('without a desktop: the screenshot, else a drawing of the surface, with a W
   ]
   mount()
   const shot = within(await card('builder'))
-  expect(shot.getByText('Working · browser')).toBeDefined()
+  expect(shot.getByText('Working')).toBeDefined()
   expect(document.querySelector('img[src="/api/media/shot"]')).not.toBeNull()
   const drawn = within(await card('reviewer'))
-  expect(drawn.getByText('Working · terminal')).toBeDefined()
+  expect(drawn.getByText('Working')).toBeDefined()
+  expect(drawn.getByText('Terminal · reviewer is doing things')).toBeDefined()
   expect(drawn.getByText('$ pnpm test')).toBeDefined()
 })
 
@@ -203,16 +165,6 @@ test('no agents shows the empty line', async () => {
   agentList = []
   mount()
   expect(await screen.findByText('No agents yet.')).toBeDefined()
-})
-
-test('on a phone each agent is one row linking to its screen', async () => {
-  phone = true
-  overview = [item('builder')]
-  bots = { builder: { state: 'running', frameSeq: 2 } }
-  mount()
-  const link = await screen.findByRole('link', { name: /^builder, Live desktop/ })
-  expect(link.getAttribute('href')).toBe('/b/screen/builder')
-  expect(screen.queryByRole('link', { name: 'Take over…' })).toBeNull()
 })
 
 // Review (3.18.0): until a desktop's state is known, a person may be using it.

@@ -151,9 +151,9 @@ test('every window from 901 to 2560px: the chat column is at least 640px, or the
         `${window}px, panel ${width}`,
       ).toBeGreaterThanOrEqual(640)
   }
-  // Beside the chat from 1070 to 1180px (no chat list there) and from 1394px; over it everywhere else.
+  // Beside the chat from 1070 to 1180px (no chat list there) and from 1382px; over it everywhere else.
   const edges = beside.filter((at) => !beside.includes(at - 1) || !beside.includes(at + 1))
-  expect(edges).toEqual([1070, 1180, 1394, 2560])
+  expect(edges).toEqual([1070, 1180, 1382, 2560])
 })
 
 test('property: panelKey results are always within the limits, and other keys do nothing', () => {

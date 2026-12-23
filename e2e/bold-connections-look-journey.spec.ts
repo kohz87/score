@@ -45,7 +45,7 @@ test.describe('bold Connections, Tools and Look', () => {
       await expect(page.getByRole('heading', { name: 'Tools and triggers' })).toBeVisible()
       await page.locator('.setgrid').getByRole('link', { name: 'Connectors' }).click()
       await expect(page).toHaveURL('/b/connectors')
-      await expect(page.getByRole('heading', { name: 'Tool servers' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Connectors', level: 1 })).toBeVisible()
       await expect(page.getByText('files', { exact: true })).toBeVisible()
       await addToolServer(page)
       await expectNoOverflow(page, 'Connectors')

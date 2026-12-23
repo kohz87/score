@@ -11,6 +11,13 @@ async function openUsage(page: Page) {
   await expect(page.getByRole('region', { name: 'Usage in numbers' })).toBeVisible()
 }
 
+const csvLink = (page: Page) => page.getByRole('menuitem', { name: 'Download CSV' })
+/** The ⋯ menu beside the ranges: Custom range, Journey and the CSV. */
+async function openMenu(page: Page) {
+  if (!(await page.getByRole('menu').isVisible()))
+    await page.getByRole('button', { name: 'More actions' }).click()
+}
+
 test('Reports fits 1440×900 and 390×844 with the phone nav above the content', async ({
   page,
 }, testInfo) => {
@@ -31,6 +38,7 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
   ])
     await expect(nav.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible()
   await openUsage(page)
+  await expect(page.getByRole('region', { name: 'Spend by day' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Jobs done per day' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Spend by agent' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Your approvals' })).toHaveCount(0)
@@ -102,7 +110,8 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
 
 test('switching the range refetches and updates the CSV link', async ({ page }) => {
   await openUsage(page)
-  await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', /range=7d/)
+  await openMenu(page)
+  await expect(csvLink(page)).toHaveAttribute('href', /range=7d/)
   const response = page.waitForResponse(
     (candidate) =>
       candidate.url().includes('/api/reports?') && candidate.url().includes('range=30d'),
@@ -114,10 +123,8 @@ test('switching the range refetches and updates the CSV link', async ({ page }) 
     'aria-pressed',
     'true',
   )
-  await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute(
-    'href',
-    /range=30d/,
-  )
+  await openMenu(page)
+  await expect(csvLink(page)).toHaveAttribute('href', /range=30d/)
 })
 
 // Ported from reports.spec.ts (the Reports page was folded into Usage, decision 132): the CSV is a real download.
@@ -126,7 +133,8 @@ test('Download CSV delivers the rows of the chosen range', async ({ page }) => {
   await page.getByRole('button', { name: '30 days' }).click()
   await expect(page).toHaveURL(/range=30d/)
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('link', { name: 'Download CSV' }).click()
+  await openMenu(page)
+  await csvLink(page).click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/^score-report-30d-\d{4}-\d{2}-\d{2}\.csv$/)
   const csv = (await readFile((await download.path())!, 'utf8')).trimEnd().split('\r\n')
@@ -157,7 +165,8 @@ test('Custom range and the By agent table, desktop and phone', async ({ page }) 
   await expect(table.locator('tbody tr')).not.toHaveCount(0)
   await expect(table.getByRole('rowheader', { name: 'builder' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Custom' }).click()
+  await openMenu(page)
+  await page.getByRole('menuitem', { name: 'Custom range…' }).click()
   const form = page.getByRole('form', { name: 'Custom range' })
   const from = new Date(Date.now() - 4 * 86_400_000).toISOString().slice(0, 10)
   await form.getByLabel('From').fill(from)
@@ -169,10 +178,8 @@ test('Custom range and the By agent table, desktop and phone', async ({ page }) 
   await form.getByRole('button', { name: 'Apply' }).click()
   await response
   await expect(page).toHaveURL(/range=custom&from=/)
-  await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute(
-    'href',
-    /range=custom&from=/,
-  )
+  await openMenu(page)
+  await expect(csvLink(page)).toHaveAttribute('href', /range=custom&from=/)
   await expect(table).toBeVisible()
 
   // Phone: the page itself never scrolls sideways; the table scrolls inside its own box.

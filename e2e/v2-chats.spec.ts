@@ -123,7 +123,7 @@ for (const scheme of ['dark', 'light'] as const) {
       await expectReadableOwnMessage(page)
       // Narrower, the side panel keeps its 300px, or opens over the chat: neither squeezes the other.
       const side = page.locator('.bold-sidecol')
-      for (const width of [1394, 1440]) {
+      for (const width of [1382, 1440]) {
         await page.setViewportSize({ width, height: 900 })
         await expect
           .poll(async () => (await side.boundingBox())?.width ?? 0)

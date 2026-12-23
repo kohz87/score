@@ -167,6 +167,8 @@ test.describe('bold Settings', () => {
       await page.goto('/b/connectors')
       await expect(page.getByRole('heading', { name: 'Connectors', level: 1 })).toBeVisible()
       await expect(page.getByText('files', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Add your own' }).click()
+      await page.getByRole('button', { name: 'Hermes agents' }).click()
       await expect(page.getByRole('form', { name: 'Add a tool server' })).toBeVisible()
       await expectNoOverflow(page, 'Connectors')
 

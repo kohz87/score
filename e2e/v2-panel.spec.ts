@@ -133,12 +133,12 @@ for (const scheme of ['dark', 'light'] as const) {
       page,
     }) => {
       await openRoom(page)
-      for (const wide of [901, 1000, 1069, 1070, 1180, 1181, 1300, 1393, 1394, 2300]) {
+      for (const wide of [901, 1000, 1069, 1070, 1180, 1181, 1300, 1381, 1382, 2300]) {
         await page.setViewportSize({ width: wide, height: 800 })
         const opener = page.getByRole('button', { name: 'Results', exact: true })
         // One or the other, never neither: the separator beside the chat, or the head's button for the sheet.
         await expect(separator(page).or(opener)).toHaveCount(1)
-        const beside = (wide >= 1070 && wide <= 1180) || wide >= 1394
+        const beside = (wide >= 1070 && wide <= 1180) || wide >= 1382
         await expect(beside ? separator(page) : opener).toBeVisible()
         expect(await column(page), `${wide}px`).toBeGreaterThanOrEqual(639.5)
         if (!(await opener.isVisible())) continue

@@ -10,125 +10,12 @@
   border: 0;
 }
 
-.bold-settings-page .bold-look-subhead {
-  margin-top: var(--s1);
-}
-
-.bold-settings-page .bold-look-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s4);
-}
-
-.bold-settings-page .bold-look-mode {
-  border: 0;
-  border-radius: var(--r-card);
-  background: var(--panel);
-  color: var(--ink);
-  padding: var(--card-y) var(--card-x);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  text-align: left;
-  font: inherit;
-}
-
-.bold-settings-page .bold-look-mode[aria-checked='true'] {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.bold-settings-page .bold-look-mode b {
-  font-weight: 600;
-}
-
-.bold-settings-page .bold-look-mode .small {
-  margin-top: calc(-1 * var(--s2));
-}
-
-.bold-settings-page .bold-look-mode-preview {
-  height: 110px;
-  border-radius: var(--r-in);
-  display: flex;
-  gap: var(--s2);
-  padding: var(--s3);
-  background: #12131a;
-}
-
-.bold-settings-page .bold-look-mode-preview[data-preview='light'] {
-  background: #eceef2;
-}
-
-.bold-settings-page .bold-look-mode-preview[data-preview='system'] {
-  background: linear-gradient(90deg, #12131a 50%, #eceef2 50%);
-}
-
-.bold-settings-page .bold-look-mode-room {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--s2);
-}
-
-.bold-settings-page .bold-look-mode-preview[data-preview='dark'] .bold-look-mode-line {
-  background: #23252e;
-}
-
-.bold-settings-page .bold-look-mode-preview[data-preview='dark'] .bold-look-mode-line--mine {
-  background: #ececf1;
-}
-
-.bold-settings-page .bold-look-mode-preview[data-preview='light'] .bold-look-mode-line {
-  background: #ffffff;
-}
-
-.bold-settings-page .bold-look-mode-preview[data-preview='light'] .bold-look-mode-line--mine {
-  background: #12131a;
-}
-
-.bold-settings-page .bold-look-mode-line {
-  width: 70%;
-  height: 14px;
-  border-radius: calc(7px * var(--bold-r, 1));
-}
-
-.bold-settings-page .bold-look-mode-line--mine {
-  width: 60%;
-  align-self: flex-end;
-}
-
-.bold-settings-page .bold-look-mode-card {
-  flex: 1.3;
-  border-radius: calc(10px * var(--bold-r, 1));
-  background: #ffffff;
-}
-
-.bold-settings-page .bold-look-fieldset {
-  border: 0;
-  margin: 0;
-  gap: var(--s1);
-  min-width: 0;
-}
-
-.bold-settings-page .bold-look-fieldset legend {
-  float: left;
-  padding: 0;
-  margin-bottom: var(--s2);
-  font-family: var(--font-d);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.bold-settings-page .bold-look-fieldset .seg {
-  clear: both;
-}
-
 .bold-settings-page .bold-look-scale {
   display: flex;
   align-items: center;
   gap: var(--s4);
-  min-height: 52px;
-  clear: both;
+  width: 280px;
+  max-width: 100%;
 }
 
 .bold-settings-page .bold-look-scale input {
@@ -148,8 +35,7 @@
 }
 
 .bold-settings-page .bold-look-themes,
-.bold-settings-page .bold-look-shared,
-.bold-settings-page .bold-look-sendkey {
+.bold-settings-page .bold-look-shared {
   gap: var(--s3);
 }
 
@@ -186,11 +72,6 @@
 
 .bold-settings-page .bold-look-shared-fields {
   gap: var(--s4);
-}
-
-.bold-settings-page .bold-look-sendkey .seg,
-.bold-settings-page .bold-look-fieldset .seg {
-  align-self: flex-start;
 }
 
 .bold-settings-page .bold-look > .plugins-card.plugins-currency {

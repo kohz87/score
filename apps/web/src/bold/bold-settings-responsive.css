@@ -10,6 +10,7 @@
     flex: none;
     flex-direction: row;
     flex-wrap: wrap;
+    gap: var(--s2);
     padding-right: 0;
     border-right: 0;
   }
@@ -34,8 +35,8 @@
 }
 
 @media (max-width: 860px) {
-  .bold-settings-page .bold-look-modes {
-    grid-template-columns: minmax(0, 1fr);
+  .bold-settings-page .usage-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .bold-settings-page .bold-look-reset {
@@ -89,6 +90,18 @@
 
 /* A phone: a row's name has a line of its own, and a choice's hint stands under it. */
 @media (max-width: 600px) {
+  .bold-settings-page .usage-head .seg {
+    order: 1;
+  }
+
+  .bold-settings-page .setrow:not(label) {
+    flex-wrap: wrap;
+  }
+
+  .bold-settings-page .setrow:not(label) > .setrow-text {
+    flex-basis: 100%;
+  }
+
   .bold-settings-page .bold-connect-row > .bold-connect-name {
     flex-basis: calc(100% - var(--s6));
   }

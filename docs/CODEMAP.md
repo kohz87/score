@@ -270,13 +270,15 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
 - `apps/web/src/bold/connectors/` — the Connectors page.
-- `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: Score's own connectors (or one of them, `?connector=`), then Hermes' tool servers: list, add, remove.
+- `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: the grid, or one connector (`?connector=`) or one Hermes tool server (`?hermes=`).
 - `apps/web/src/bold/connectors/BoldConnectors.test.tsx` — tool servers, and what Settings › Tools and triggers keeps.
-- `apps/web/src/bold/connectors/ScoreConnectors.tsx` — Score's own connectors: the cards and "Add your own".
+- `apps/web/src/bold/connectors/ConnectorList.tsx` — one grid of every connector with state and who uses it, and "Add your own" for either kind.
+- `apps/web/src/bold/connectors/HermesServerPage.tsx` — one tool server of Hermes agents: who uses it, Remove.
+- `apps/web/src/bold/connectors/HermesToolAdd.tsx` — the form that gives the command to add a tool server in Hermes.
 - `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents.
 - `apps/web/src/bold/connectors/ConnectorForm.tsx` — adding or changing one; token and password leave it after every answer.
 - `apps/web/src/bold/connectors/ConnectorTools.tsx` — what each tool may do.
-- `apps/web/src/bold/connectors/connector-model.ts` — levels, notes and requests (pure).
+- `apps/web/src/bold/connectors/connector-model.ts` — levels, notes, state chips and requests (pure).
 - `apps/web/src/bold/connectors/connector-queries.ts` — reads and writes of connectors.
 - `apps/web/src/bold/connectors/connectors.css` — these pages and the agent page's ticks.
 - `apps/web/src/bold/connectors/score-connectors.test.tsx` — adding, ticking, levels, a changed tool, no secret kept.
@@ -503,7 +505,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-recipes-editor.css` — Recipe editor page: tokens, header, problems, graph body, settings sidebar and narrow layout.
 - `apps/web/src/bold/bold-recipes-sheets.css` — Archived-recipe deletion dialog, add-to-step controls and phone settings sheet.
 - `apps/web/src/bold/bold-recipes-library.css` — Recipe library cards and responsive grid, plus the detached run sheet.
-- `apps/web/src/bold/bold-settings-shell.css` — Settings frame and shared classic card, form and control surfaces.
+- `apps/web/src/bold/SettingRow.tsx` — one line of a Settings card: name and hint left, control or switch right.
+- `apps/web/src/bold/bold-settings-shell.css` — Settings frame, setting lines and switches, and shared classic card, form and control surfaces.
 - `apps/web/src/bold/bold-settings-rules.css` — Rules mode, columns, forms and save surfaces.
 - `apps/web/src/bold/bold-settings-advanced.css` — Advanced search, staged values, tray and diff.
 - `apps/web/src/bold/bold-settings-security.css` — Remote access and security lists, password and customize link.
@@ -514,6 +517,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-bold-usage-money.ts` — Reports display-currency hook.
 - `apps/web/src/bold/BoldUsageCustomRangeForm.tsx` — custom report range form.
 - `apps/web/src/bold/BoldUsageAgentTable.tsx` — Usage by-agent table.
+- `apps/web/src/bold/BoldUsageDayBars.tsx` — one bar per day, the busiest in ink; an unknown day has none.
+- `apps/web/src/bold/BoldUsageDaySpend.tsx` — spend by day, with a note on what the days leave out.
+- `apps/web/src/bold/bold-usage-days.test.tsx` — an unknown day never becomes $0.
 - `apps/web/src/bold/BoldUsageTaskFigure.tsx` — jobs done per day chart and its accessible table.
 - `apps/web/src/bold/BoldUsageSpendFigure.tsx` — spend by agent bars, note and accessible table.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
@@ -544,14 +550,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connections/ModelProvidersCard.tsx` — "Hermes providers": the providers in Hermes, their list, connection panels, removal and local-model form.
 - `apps/web/src/bold/connections/ChannelsCard.tsx` — messaging channel list, setup and browser-owned removal.
 - `apps/web/src/bold/connections/PhoneCard.tsx` — paired-device count, security-password state and device settings link.
-- `apps/web/src/bold/connections/OtherAppsCard.tsx` — links to Connectors and to webhook triggers.
 - `apps/web/src/bold/BoldHermesUpdates.tsx` — Settings › System Hermes update card composition.
 - `apps/web/src/bold/hermes-updates/Progress.tsx` — update step progress and Hermes output.
 - `apps/web/src/bold/hermes-updates/Outcome.tsx` — compatible, differing, broken and failed update results.
 - `apps/web/src/bold/hermes-updates/UpdateDialog.tsx` — update confirmation, test-agent choice and security password form.
 - `apps/web/src/bold/hermes-updates/hermes-update-model.ts` — update constants, byte formatting and test-agent selection.
 - `apps/web/src/bold/hermes-updates/hermes-update-problem.tsx` — Hermes update error copy and security-settings link.
-- `apps/web/src/bold/bold-settings-tools.css` — Tool servers, shared buttons and chips, and textarea controls.
+- `apps/web/src/bold/bold-settings-tools.css` — the form for a tool server, shared buttons and chips, and textarea controls.
 - `apps/web/src/bold/bold-settings-triggers.css` — Webhook trigger cards and the trigger creation wizard.
 - `apps/web/src/bold/triggers/wizard-model.ts` — trigger wizard types, defaults, request shaping and error/display copy.
 - `apps/web/src/bold/triggers/SecretCard.tsx` — signing-secret card and copy action.
@@ -561,9 +566,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/triggers/WizardTestStep.tsx` — webhook address, secret and test-call step.
 - `apps/web/src/bold/triggers/WizardMapStep.tsx` — payload field mapping and job wording step.
 - `apps/web/src/bold/triggers/WizardReportStep.tsx` — report-back mode, tool and argument template step.
-- `apps/web/src/bold/bold-settings-look.css` — Visually hidden utility and Look modes, themes, scale and currency controls.
+- `apps/web/src/bold/bold-settings-look.css` — Visually hidden utility and Look themes, scale and currency controls.
 - `apps/web/src/bold/bold-settings-responsive.css` — Settings frame, grid and section-page responsive rules.
-- `apps/web/src/bold/bold-settings-workspaces.css` — Workspace cards, agent chips and shared folders.
+- `apps/web/src/bold/bold-settings-workspaces.css` — Workspace lines, agent chips and shared folders.
 - `apps/web/src/bold/chats/chats.css` — bold chats style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/chats/chats-list.css` — the 280px chat list: Find a chat, the Rooms and Direct sections, rows, status marks and the "you" tag.
 - `apps/web/src/bold/chats/chats-info.css` — the Info tab: a card per section, its fold, members, topics and Chat info controls.

@@ -160,6 +160,7 @@ test('a workflow step and a shared folder don’t take it', async () => {
   unmount()
   renderInRoom(<BoldWorkspaces agents={roster} rooms={[]} />)
   const card = await screen.findByRole('region', { name: 'feed' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Change feed' }))
   const chip = within(card).getByRole('button', { name: new RegExp(`helper.*${DIRECT_ONLY}`) })
   expect(chip.hasAttribute('disabled')).toBe(true)
 })

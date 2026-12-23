@@ -4,7 +4,6 @@
   gap: var(--s2);
 }
 
-[data-ui='bold'] .bold-sc-head p,
 [data-ui='bold'] .bold-sc-note {
   margin: 0;
   color: var(--muted);
@@ -20,18 +19,18 @@
 
 [data-ui='bold'] .bold-sc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--sc-min, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: var(--gap-card);
 }
 
 [data-ui='bold'] .bold-sc-card {
-  background: var(--panel);
-  border-radius: var(--r-card);
-  padding: var(--card-y) var(--card-x);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  min-width: 0;
+  padding: var(--s4);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-sc-card:hover {
+  background: var(--field);
 }
 
 [data-ui='bold'] .bold-sc-mini {
@@ -53,6 +52,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+[data-ui='bold'] .bold-sc-code > span {
+  display: block;
 }
 
 [data-ui='bold'] .bold-sc-code {
@@ -94,6 +97,7 @@
 }
 
 [data-ui='bold'] .bold-sc-bar {
+  display: block;
   height: 12px;
   background: #dde0e6;
 }
@@ -140,18 +144,25 @@
 }
 
 [data-ui='bold'] .bold-sc-badge {
-  position: absolute;
-  left: 10px;
-  top: 10px;
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
-  padding: var(--s1) var(--s3);
+  gap: var(--s1);
+  padding: 2px var(--s2);
   border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
+  background: var(--field);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
+}
+
+[data-ui='bold'] .bold-sc-card:hover .bold-sc-badge[data-tone='quiet'] {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-sc-badge[data-tone='live'] {
+  background: var(--hi-bg);
+  color: var(--hi-ink);
 }
 
 [data-ui='bold'] .bold-sc-badge[data-tone='control'] {
@@ -186,129 +197,22 @@
 [data-ui='bold'] .bold-sc-who {
   display: flex;
   align-items: center;
-  gap: var(--s3);
-}
-
-[data-ui='bold'] .bold-sc-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-sc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 
 [data-ui='bold'] .bold-sc-doing {
-  font-size: 13px;
-  color: var(--muted);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-[data-ui='bold'] .bold-sc-actions {
-  display: flex;
-  gap: var(--s2);
-  flex-wrap: wrap;
-}
-
-[data-ui='bold'] .bold-sc-open,
-[data-ui='bold'] .bold-sc-take {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  text-decoration: none;
-  font-size: 14px;
-}
-
-[data-ui='bold'] .bold-sc-open {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-sc-take {
-  border: 1px solid var(--line, #3a3e4a);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* Phone: one row per agent, the whole row is the link. */
-[data-ui='bold'] .bold-sc-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
-[data-ui='bold'] .bold-sc-row {
-  display: flex;
-  gap: var(--s3);
-  align-items: center;
-  padding: var(--s3);
-  border-radius: var(--r-card);
-  background: var(--panel);
-  color: var(--ink);
-  text-decoration: none;
-  min-height: 48px;
-}
-
-[data-ui='bold'] .bold-sc-row .bold-sc-mini {
-  flex: none;
-  width: 128px;
-  border-radius: var(--r-in);
-}
-
-[data-ui='bold'] .bold-sc-row .bold-sc-doing {
-  white-space: normal;
-  line-height: 1.35;
-}
-
-[data-ui='bold'] .bold-sc-row .bold-sc-text {
-  gap: 3px;
-}
-
-[data-ui='bold'] .bold-sc-row .bold-sc-hidden {
-  font-size: 12px;
-  padding: var(--s2);
-}
-
-[data-ui='bold'] .bold-sc-row .bold-sc-none {
-  font-size: 12px;
-  padding: var(--s2);
-}
-
-[data-ui='bold'] .bold-sc-row .bold-sc-code {
-  font-size: 8px;
-}
-
-[data-ui='bold'] .bold-sc-dot-red {
-  position: absolute;
-  left: 7px;
-  top: 7px;
-  width: 8px;
-  height: 8px;
-}
-
-[data-ui='bold'] .bold-sc-state {
-  font-size: 12px;
-  font-weight: 600;
+  white-space: nowrap;
   color: var(--muted);
-}
-
-[data-ui='bold'] .bold-sc-state[data-tone='live'] {
-  color: var(--ink);
-}
-
-[data-ui='bold'] .bold-sc-state[data-tone='control'] {
-  color: #f28a8a;
-}
-
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-sc-head p {
-    font-size: 14px;
-  }
+  font-size: var(--text-quiet);
 }

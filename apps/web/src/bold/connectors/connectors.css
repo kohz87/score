@@ -1,24 +1,21 @@
 /* Connectors of Score's own agents (RT.R3-16), from the prototype's V.connectors. The forms and the list of tools are
    protected surfaces: styles/protected.css keeps them whole under every custom look. */
-[data-ui='bold'] :is(.bold-score-connectors, .bold-hermes-connectors) {
+[data-ui='bold'] .bold-connector-list {
   display: flex;
   flex-direction: column;
   gap: var(--gap-card);
   min-width: 0;
 }
 
-[data-ui='bold'] .bold-hermes-connectors {
-  margin-top: var(--s6);
+[data-ui='bold'] .bold-connector-list h1:focus {
+  outline: none;
 }
 
-[data-ui='bold'] :is(.bold-score-connectors, .bold-hermes-connectors) h2 {
-  margin: 0;
-  font-family: var(--font-d);
-  font-size: 18px;
-  letter-spacing: -0.02em;
+[data-ui='bold'] .bold-connector-for {
+  align-self: flex-start;
 }
 
-[data-ui='bold'] :is(.bold-score-connectors, .bold-connector-form, .bold-connector-run) p {
+[data-ui='bold'] :is(.bold-connector-list, .bold-connector-form, .bold-connector-run) p {
   margin: 0;
 }
 
@@ -26,7 +23,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s3) var(--s4);
 }
 
@@ -34,6 +30,10 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-connector-acts {
+  margin-left: auto;
 }
 
 [data-ui='bold'] .bold-connector-back {
@@ -54,15 +54,13 @@
 
 [data-ui='bold'] .bold-connector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: var(--gap-card);
 }
 
 [data-ui='bold'] .bold-connector-card {
-  display: flex;
-  flex-direction: column;
   gap: var(--s2);
-  min-width: 0;
+  padding: var(--s4);
   border: 0;
   color: var(--ink);
   font: inherit;
@@ -74,7 +72,52 @@
   background: var(--field);
 }
 
-[data-ui='bold'] .bold-connector-card-url {
+[data-ui='bold'] .bold-connector-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-connector-card-head > b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-connector-state {
+  flex: none;
+  padding: 2px var(--s2);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-connector-card:hover .bold-connector-state {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-connector-state[data-tone='ok'] {
+  color: var(--ok);
+}
+
+[data-ui='bold'] .bold-connector-state[data-tone='warn'] {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .bold-connector-state[data-tone='bad'] {
+  color: var(--bad);
+}
+
+[data-ui='bold'] :is(.bold-connector-card-line, .bold-connector-card-agents) {
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .bold-connector-card-line {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -86,6 +129,19 @@
   gap: var(--s1);
   min-height: 24px;
   align-items: center;
+}
+
+[data-ui='bold'] .bold-connector-users {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-connector-users > li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 36px;
 }
 
 [data-ui='bold'] .bold-connector-form {

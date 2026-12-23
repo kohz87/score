@@ -21,7 +21,7 @@ export function BoldComputer() {
   ]
   return (
     <div className="bold-computer" id="computer">
-      <h2>Computer</h2>
+      <h2 id="settings-computer">Computer</h2>
       <section className="card" aria-labelledby="computer-commands">
         <h3 id="computer-commands">Commands of Score’s own agents</h3>
         <p className="muted">

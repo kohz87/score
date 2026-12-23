@@ -1,10 +1,9 @@
 import type { AgentSummary, BotScreenStatus, WatchOverviewItem } from '@score/contract'
 import { useQueries } from '@tanstack/react-query'
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
-import { useMediaQuery } from '../data/use-media.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import {
   botScreenFrameUrl,
@@ -15,10 +14,9 @@ import { agentDisplayName, onTeam } from './bold-agents.ts'
 import { boldAgentScreenLink } from './bold-links.ts'
 import './bold-screens.css'
 
-// 3.18.0: every agent's screen in one place, reached from the top bar. Mock-up:
-// docs/design/bold/mockups/15-screens*.dc.html. Web only: it reads the watch overview and each agent's Bot Desktop status.
+// 3.18.0, laid out as the v2 prototype's Screens (RT.U1-10): four cards across, each one a link. Web only: it reads the
+// watch overview and each agent's Bot Desktop status.
 
-const PHONE = '(max-width: 600px)'
 const POLL_MS = 5000
 
 type Card = {
@@ -32,44 +30,37 @@ type Card = {
 type Badge = { text: string; tone: 'live' | 'control' | 'quiet'; dot: boolean }
 
 function badgeOf(card: Card): Badge {
-  if (card.bot?.state === 'running') return { text: 'Live desktop', tone: 'live', dot: true }
+  if (card.bot?.state === 'running') return { text: 'Live', tone: 'live', dot: true }
   if (card.bot?.state === 'human')
     return { text: 'Someone has control', tone: 'control', dot: false }
-  if (card.overview?.live)
-    return {
-      text: card.overview.surface ? `Working · ${card.overview.surface}` : 'Working',
-      tone: 'quiet',
-      dot: false,
-    }
+  if (card.overview?.live) return { text: 'Working', tone: 'quiet', dot: false }
   return { text: 'Idle', tone: 'quiet', dot: false }
 }
-
-const canTakeOver = (card: Card) => card.bot?.state === 'running' && !card.bot.control
 
 function Surface({ surface }: { surface: 'terminal' | 'editor' | 'browser' }) {
   if (surface === 'terminal')
     return (
-      <div className="bold-sc-code bold-sc-term" aria-hidden="true">
-        <div>$ pnpm test</div>
-        <div className="bold-sc-dim">ok tests pass</div>
-      </div>
+      <span className="bold-sc-code bold-sc-term" aria-hidden="true">
+        <span>$ pnpm test</span>
+        <span className="bold-sc-dim">ok tests pass</span>
+      </span>
     )
   if (surface === 'editor')
     return (
-      <div className="bold-sc-code" aria-hidden="true">
-        <div className="bold-sc-dim">editing a file</div>
-        <div className="bold-sc-del">- old line</div>
-        <div className="bold-sc-add">+ new line</div>
-      </div>
+      <span className="bold-sc-code" aria-hidden="true">
+        <span className="bold-sc-dim">editing a file</span>
+        <span className="bold-sc-del">- old line</span>
+        <span className="bold-sc-add">+ new line</span>
+      </span>
     )
   return (
-    <div className="bold-sc-win" aria-hidden="true">
-      <div className="bold-sc-bar" />
-      <div className="bold-sc-page">
+    <span className="bold-sc-win" aria-hidden="true">
+      <span className="bold-sc-bar" />
+      <span className="bold-sc-page">
         <span />
         <span />
-      </div>
-    </div>
+      </span>
+    </span>
   )
 }
 
@@ -87,25 +78,36 @@ function Picture({ card }: { card: Card }) {
     )
   if (bot?.state === 'human')
     return (
-      <div className="bold-sc-hidden">
+      <span className="bold-sc-hidden">
         Someone has taken over this desktop. Score hides it while they work.
-      </div>
+      </span>
     )
   // Until the desktop's state is known, a person may be using it: no picture of any kind yet.
-  if (!bot) return <div className="bold-sc-none">Checking the screen…</div>
+  if (!bot) return <span className="bold-sc-none">Checking the screen…</span>
   if (overview?.thumbnail)
     return <img className="bold-sc-img" src={overview.thumbnail} alt="" draggable={false} />
   if (overview?.surface) return <Surface surface={overview.surface} />
-  return <div className="bold-sc-none">Nothing on screen</div>
+  return <span className="bold-sc-none">Nothing on screen</span>
 }
 
-function DesktopCard({ card }: { card: Card }) {
+const SURFACES = { terminal: 'Terminal', editor: 'Editor', browser: 'Browser' }
+
+/** One agent's screen: the whole card opens it. Taking over is asked for there, beside the live picture. */
+function ScreenCard({ card }: { card: Card }) {
   const badge = badgeOf(card)
-  const to = boldAgentScreenLink(card.agent.id)
+  const surface = card.overview?.live && card.overview.surface
   return (
-    <article className="bold-sc-card" aria-label={`${card.name}’s screen`}>
-      <div className="bold-sc-mini" data-state={card.bot?.state ?? 'unknown'}>
+    <Link
+      className="card bold-sc-card"
+      to={boldAgentScreenLink(card.agent.id)}
+      aria-label={`${card.name}, ${badge.text}. Open screen`}
+    >
+      <span className="bold-sc-mini" data-state={card.bot?.state ?? 'unknown'}>
         <Picture card={card} />
+      </span>
+      <span className="bold-sc-who">
+        <AgentGlyph agent={card.agent} size="xs" bare decorative />
+        <span className="bold-sc-name">{card.name}’s screen</span>
         <span
           className={`bold-sc-badge${badge.tone === 'control' ? ' bold-sc-control' : ''}`}
           data-tone={badge.tone}
@@ -114,57 +116,15 @@ function DesktopCard({ card }: { card: Card }) {
           {badge.dot && <span className="bold-sc-dot" aria-hidden="true" />}
           {badge.text}
         </span>
-      </div>
-      <div className="bold-sc-who">
-        <AgentGlyph agent={card.agent} size="xs" bare decorative />
-        <div className="bold-sc-text">
-          <span className="bold-sc-name">{card.name}</span>
-          <span className="bold-sc-doing">{card.doing}</span>
-        </div>
-      </div>
-      <div className="bold-sc-actions">
-        <Link className="bold-sc-open" to={to}>
-          Open screen
-        </Link>
-        {canTakeOver(card) && (
-          <Link className="bold-sc-take" to={`${to}?take=1`}>
-            Take over…
-          </Link>
-        )}
-      </div>
-    </article>
-  )
-}
-
-function PhoneRow({ card }: { card: Card }) {
-  const badge = badgeOf(card)
-  return (
-    <Link
-      className="bold-sc-row"
-      to={boldAgentScreenLink(card.agent.id)}
-      aria-label={`${card.name}, ${badge.text}. Open screen`}
-    >
-      <span className="bold-sc-mini" data-state={card.bot?.state ?? 'unknown'}>
-        <Picture card={card} />
-        {badge.dot && <span className="bold-sc-dot bold-sc-dot-red" aria-hidden="true" />}
       </span>
-      <span className="bold-sc-text">
-        <span className="bold-sc-name">{card.name}</span>
-        <span
-          className={`bold-sc-state${badge.tone === 'control' ? ' bold-sc-control' : ''}`}
-          data-tone={badge.tone}
-          data-protected={badge.tone === 'control' ? 'inline-flex' : undefined}
-        >
-          {badge.text}
-        </span>
-        {card.doing !== badge.text && <span className="bold-sc-doing">{card.doing}</span>}
+      <span className="bold-sc-doing">
+        {surface ? `${SURFACES[surface]} · ${card.doing}` : card.doing}
       </span>
     </Link>
   )
 }
 
 export function BoldScreensPage() {
-  const phone = useMediaQuery(PHONE)
   const agentsState = useStreamQuery(agentsQuery)
   const overview = useWatchOverview()
   const agents = useMemo(() => (agentsState.data ?? []).filter(onTeam), [agentsState.data])
@@ -190,16 +150,12 @@ export function BoldScreensPage() {
   const failed = agentsState.status === 'error' && !agentsState.data
 
   return (
-    <div
-      className="bold-page bold-sc"
-      data-ui-page="screens"
-      style={{ '--sc-min': '300px' } as CSSProperties}
-    >
+    <div className="bold-page bold-sc" data-ui-page="screens">
       <header className="bold-sc-head">
         <h1>Screens</h1>
-        <p>
-          What each agent is looking at right now. Open one to watch it, replay what it did, or take
-          over its desktop.
+        <p className="bold-lede">
+          Every agent works on its own screen. Watch it live, go back through what happened, or take
+          over its desktop when it needs you.
         </p>
       </header>
       {overview.isError && (
@@ -217,16 +173,10 @@ export function BoldScreensPage() {
         </p>
       ) : cards.length === 0 ? (
         <p className="bold-sc-none-yet">No agents yet.</p>
-      ) : phone ? (
-        <div className="bold-sc-rows">
-          {cards.map((card) => (
-            <PhoneRow key={card.agent.id} card={card} />
-          ))}
-        </div>
       ) : (
         <div className="bold-sc-grid">
           {cards.map((card) => (
-            <DesktopCard key={card.agent.id} card={card} />
+            <ScreenCard key={card.agent.id} card={card} />
           ))}
         </div>
       )}

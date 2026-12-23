@@ -193,9 +193,7 @@ test('three widths, dark and light: nothing wider than the page, no target under
         await page.setViewportSize({ width, height: 900 })
         await page.goto(path)
         const part = page
-          .locator(
-            '.bold-place-form, #score-connectors-title, .bold-connector-tools, .bold-computer',
-          )
+          .locator('.bold-place-form, #connectors-title, .bold-connector-tools, .bold-computer')
           .first()
         await expect(part).toBeVisible()
         const where = `${colorScheme} ${width} ${path}`
@@ -207,7 +205,7 @@ test('three widths, dark and light: nothing wider than the page, no target under
         ).toBeLessThanOrEqual(0)
         if (width !== 390) continue
         const targets = page.locator(
-          '.bold-place-form :is(button, select, label.check, .bold-place-choice), .bold-connector-ticks label, .bold-score-connectors button, .bold-connector-back, .bold-connector-head button, .bold-computer button',
+          '.bold-place-form :is(button, select, label.check, .bold-place-choice), .bold-connector-ticks label, .bold-connector-list button, .bold-connector-back, .bold-connector-head button, .bold-computer button',
         )
         for (const target of await targets.all())
           expect(

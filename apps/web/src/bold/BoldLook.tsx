@@ -13,6 +13,7 @@ import {
 import { CurrencyCard } from '../routes/settings/CurrencyCard.tsx'
 import { useLook } from '../themes/use-look.ts'
 import { pairingProblem } from './bold-errors.ts'
+import { SettingRow } from './SettingRow.tsx'
 
 const modeLabels: Record<ThemeChoice, string> = {
   dark: 'Dark',
@@ -20,28 +21,38 @@ const modeLabels: Record<ThemeChoice, string> = {
   system: 'Match this device',
 }
 const modeOrder: ThemeChoice[] = ['dark', 'light', 'system']
-const modeNotes: Record<ThemeChoice, string> = {
-  dark: 'The default',
-  light: 'Score’s original ground',
-  system: 'Switches with your system',
-}
 const motionLabels: Record<'calm' | 'still', string> = {
   calm: 'Calm',
   still: 'Still',
 }
 const sendKeyLabels: Record<SendKey, string> = { enter: 'Enter', 'ctrl-enter': 'Ctrl+Enter' }
 
-function ModePreview({ mode }: { mode: ThemeChoice }) {
-  if (mode === 'system')
-    return <span className="bold-look-mode-preview" data-preview="system" aria-hidden="true" />
+function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onChoose,
+}: {
+  label: string
+  options: Record<T, string>
+  value: T
+  onChoose: (value: T) => void
+}) {
   return (
-    <span className="bold-look-mode-preview" data-preview={mode} aria-hidden="true">
-      <span className="bold-look-mode-room">
-        <span className="bold-look-mode-line bold-look-mode-line--mine" />
-        <span className="bold-look-mode-line" />
-      </span>
-      <span className="bold-look-mode-card" />
-    </span>
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {(Object.keys(options) as T[]).map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          className={value === option ? 'on' : undefined}
+          onClick={() => onChoose(option)}
+        >
+          {options[option]}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -84,57 +95,28 @@ export function BoldLook() {
     <div className="bold-look">
       <h2 id="settings-look">Look</h2>
 
-      <div className="row wrap bold-look-subhead">
-        <b>Colours on this device</b>
-        {deviceMode !== null && (
-          <button type="button" className="link" onClick={forgetStoredTheme}>
-            Follow the shared colours
-          </button>
-        )}
-      </div>
-      <div className="bold-look-modes" role="radiogroup" aria-label="Mode on this device">
-        {modeOrder.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            role="radio"
-            aria-checked={look.mode === choice}
-            className="bold-look-mode"
-            data-mode={choice}
-            onClick={() => saveTheme(choice)}
-          >
-            <ModePreview mode={choice} />
-            <b>{modeLabels[choice]}</b>
-            <span className="small muted">{modeNotes[choice]}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="grid2">
-        <fieldset className="card bold-look-fieldset">
-          <legend>Motion</legend>
-          <div className="seg" role="radiogroup" aria-label="Motion on this device">
-            {(['calm', 'still'] as const).map((choice) => (
-              <button
-                key={choice}
-                type="button"
-                role="radio"
-                aria-checked={motion === choice}
-                className={motion === choice ? 'on' : undefined}
-                onClick={() => saveLiveliness(choice)}
-              >
-                {motionLabels[choice]}
+      <section className="card setrows" aria-labelledby="bold-look-device-title">
+        <h3 id="bold-look-device-title">On this device</h3>
+        <SettingRow
+          name="Theme"
+          hint={
+            deviceMode === null ? (
+              'Follows the look for every device until you choose.'
+            ) : (
+              <button type="button" className="link" onClick={forgetStoredTheme}>
+                Follow the shared colours
               </button>
-            ))}
-          </div>
-          <span className="small muted">
-            Calm: glows and typing dots. Still: nothing moves. Your device’s reduce-motion setting
-            always wins.
-          </span>
-        </fieldset>
-
-        <fieldset className="card bold-look-fieldset">
-          <legend>Text size</legend>
+            )
+          }
+        >
+          <Choice
+            label="Mode on this device"
+            options={modeLabels}
+            value={look.mode}
+            onChoose={saveTheme}
+          />
+        </SettingRow>
+        <SettingRow name="Text size" hint="Messages, cards and settings scale together.">
           <div className="bold-look-scale">
             <span aria-hidden="true">A</span>
             <input
@@ -152,9 +134,40 @@ export function BoldLook() {
             </span>
             <output>{Math.round(scale * 100)}%</output>
           </div>
-          <span className="small muted">Messages, cards and settings scale together.</span>
-        </fieldset>
-      </div>
+        </SettingRow>
+        <SettingRow
+          name="Motion"
+          hint="Calm: glows and typing dots. Still: nothing moves. Your device’s reduce-motion setting always wins."
+        >
+          <Choice
+            label="Motion on this device"
+            options={motionLabels}
+            value={motion}
+            onChoose={saveLiveliness}
+          />
+        </SettingRow>
+        <SettingRow
+          name="Send messages with"
+          hint={
+            <>
+              {sendKey === 'enter'
+                ? 'Enter sends; Shift+Enter adds a new line.'
+                : 'Ctrl+Enter (or Cmd+Enter) sends; Enter adds a new line.'}
+              {isTouchDevice() && ' On this touch screen Enter always adds a new line: tap Send.'}
+            </>
+          }
+        >
+          <Choice
+            label="Send messages with"
+            options={sendKeyLabels}
+            value={sendKey}
+            onChoose={(option) => {
+              setSendKey(option)
+              saveSendKey(option)
+            }}
+          />
+        </SettingRow>
+      </section>
 
       <section className="card bold-look-themes" aria-labelledby="bold-look-themes-title">
         <div className="row wrap">
@@ -247,35 +260,6 @@ export function BoldLook() {
         </div>
         {sharedProblem && <p role="alert">{sharedProblem}</p>}
       </section>
-
-      <div className="grid2">
-        <section className="card bold-look-sendkey" aria-labelledby="bold-look-sendkey-title">
-          <h3 id="bold-look-sendkey-title">Send messages with</h3>
-          <div className="seg" role="radiogroup" aria-label="Send messages with">
-            {(Object.keys(sendKeyLabels) as SendKey[]).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={sendKey === option}
-                className={sendKey === option ? 'on' : undefined}
-                onClick={() => {
-                  setSendKey(option)
-                  saveSendKey(option)
-                }}
-              >
-                {sendKeyLabels[option]}
-              </button>
-            ))}
-          </div>
-          <span className="small muted">
-            {sendKey === 'enter'
-              ? 'Enter sends; Shift+Enter adds a new line.'
-              : 'Ctrl+Enter (or Cmd+Enter) sends; Enter adds a new line.'}
-            {isTouchDevice() && ' On this touch screen Enter always adds a new line: tap Send.'}
-          </span>
-        </section>
-      </div>
 
       <section className="card bold-look-customize" aria-labelledby="bold-look-customize-title">
         <div>

@@ -17,7 +17,7 @@
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
+  gap: 2px;
 }
 
 /* The line runs from the window's top to its foot, unless a notice stands over the page. */
@@ -28,7 +28,10 @@
 }
 
 .bold-settings-page .setnav h1 {
-  margin: 0 0 var(--s4) var(--s3);
+  margin: 0 0 var(--s1) var(--s3);
+  color: var(--muted);
+  font: 600 12px/1.2 var(--font-b);
+  letter-spacing: 0;
 }
 
 /* A name alone, as in the prototype; what the section holds is still read out. */
@@ -38,9 +41,10 @@
   background: transparent;
   text-align: left;
   border-radius: var(--r-in);
-  min-height: 44px;
-  padding: var(--s2) var(--s3);
+  min-height: var(--btn-h);
+  padding: 0 var(--s3);
   color: var(--ink2);
+  font-size: 13px;
 }
 
 .bold-settings-page .setnav button.on {
@@ -119,6 +123,102 @@
 
 .bold-settings-page .bold-tools > h2 + p {
   margin: calc(-1 * var(--s4)) 0 0;
+}
+
+/* A card's own gap is the only room between its lines. */
+.bold-settings-page .card > p {
+  margin: 0;
+}
+
+/* One card, a line per setting: its name and hint on the left, its control on the right. */
+.bold-settings-page .setrows {
+  gap: 0;
+}
+
+.bold-settings-page .setrows fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bold-settings-page .setrows fieldset:disabled {
+  opacity: 0.55;
+}
+
+.bold-settings-page .setrow {
+  display: flex;
+  align-items: center;
+  gap: var(--s2) var(--s5);
+  min-height: 48px;
+  padding-block: var(--s3);
+}
+
+.bold-settings-page .setrow + .setrow {
+  border-top: 1px solid var(--line);
+}
+
+.bold-settings-page .setrow-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.bold-settings-page .setrow-text > b {
+  font-weight: 600;
+}
+
+.bold-settings-page .setrow > :not(.setrow-text) {
+  flex: none;
+}
+
+.bold-settings-page .setswitch {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--faint);
+}
+
+.bold-settings-page .setswitch::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.bold-settings-page .setswitch:checked {
+  background: var(--hi-bg);
+  box-shadow: none;
+}
+
+.bold-settings-page .setswitch:checked::before {
+  left: 22px;
+  background: var(--hi-ink);
+}
+
+/* Heads a run of cards that belong together. */
+.bold-settings-page .setmain .setgroup {
+  margin: var(--s4) 0 calc(-1 * var(--s2));
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.bold-settings-page .bold-notify {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-page);
 }
 
 /* The classic rules card, approvals and diffs wear a "panel" pair (tokens.css: dark ink on a white card, drawn for the
