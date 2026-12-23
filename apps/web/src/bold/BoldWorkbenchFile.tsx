@@ -9,6 +9,7 @@ import { Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
 import { typedDownloadUrl, typedPageUrl } from '../routes/chat/typed-code.ts'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
+import { PreviewWords, SaveAsApp } from './apps/SaveAsApp.tsx'
 import { boldAgentWorkspaceLink } from './bold-links.ts'
 import { AgentName } from './BoldWorkbenchAgentName.tsx'
 import { agentFileLink } from './chats/files-model.ts'
@@ -48,16 +49,21 @@ function address(draft: Draft, extra?: 'download' | 'page'): string {
   return `${mediaUrl(draft.target.mediaId)}${extra === 'page' ? '?view=page&scripts=1' : ''}`
 }
 
-/** The file's text, or null when it isn't text. */
-async function loadText(draft: Draft, signal: AbortSignal): Promise<string | null> {
-  if (draft.target.kind === 'typed') return draft.target.code
+/** What is shown of the file: its text, or null when it isn't text; and which text of a folder's file it is. */
+type Loaded = { text: string | null; etag: string | null }
+
+async function loadText(draft: Draft, signal: AbortSignal): Promise<Loaded> {
+  if (draft.target.kind === 'typed') return { text: draft.target.code, etag: null }
   if (draft.target.kind === 'workspace') {
     const file = await fetchFile(draft.agentId ?? '', draft.target.path, signal)
-    return file.kind === 'text' ? file.content : null
+    return file.kind === 'text'
+      ? { text: file.content, etag: file.etag }
+      : { text: null, etag: null }
   }
   const response = await fetch(address(draft), { credentials: 'same-origin', signal })
   if (!response.ok) throw refusedAnswer(response)
-  return (response.headers.get('content-type') ?? '').startsWith('text/') ? response.text() : null
+  const isText = (response.headers.get('content-type') ?? '').startsWith('text/')
+  return { text: isText ? await response.text() : null, etag: null }
 }
 
 function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: string }) {
@@ -95,12 +101,12 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
 }
 
 /** Whether a file that is not read as text can be had: a picture or a PDF. A picture that fails doesn't say why. */
-async function look(draft: Draft, signal: AbortSignal): Promise<null> {
+async function look(draft: Draft, signal: AbortSignal): Promise<Loaded> {
   const response = await fetch(address(draft), {
     ...{ method: 'HEAD', credentials: 'same-origin', signal },
   })
   if (!response.ok) throw refusedAnswer(response)
-  return null
+  return { text: null, etag: null }
 }
 
 /** A file an agent handed over, shown as what it is (RT.U1-11): page, picture, table, text or code. */
@@ -119,7 +125,7 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
     gcTime: 0,
     queryFn: ({ signal }) => (reads ? loadText(draft, signal) : look(draft, signal)),
   })
-  const text = file.data
+  const text = file.data?.text
   const shown = text && text.length > MAX_SHOWN ? text.slice(0, MAX_SHOWN) : text
   const preview = hasPreview(kind) && !source
   const runs = kind === 'page' && preview && !!text && hasScripts(text)
@@ -196,6 +202,7 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
               Stop the page
             </button>
           )}
+          {kind === 'page' && text && <SaveAsApp file={draft} etag={file.data!.etag} />}
           {text && <CopyButton text={text} />}
           <a className="btn sm" href={address(draft, 'download')} download={draft.title}>
             Download
@@ -204,6 +211,7 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
       }
       foot={
         <>
+          {runs && <PreviewWords file={draft} />}
           {draft.agentId !== null && <AgentName agent={agent} id={draft.agentId} />}
           {draft.target.kind === 'typed' && <span>From a message in the chat</span>}
           {draft.target.kind === 'workspace' && draft.agentId !== null && (

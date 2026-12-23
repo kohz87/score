@@ -1,4 +1,10 @@
-import { APP_JSON_DEPTH_MAX, APP_PROMPT_MAX, type AppMessageIn } from '@score/contract'
+import {
+  APP_JSON_DEPTH_MAX,
+  APP_MESSAGES_MAX,
+  APP_MESSAGES_WITHIN_MS,
+  APP_PROMPT_MAX,
+  type AppMessageIn,
+} from '@score/contract'
 import fc from 'fast-check'
 import { expect, expectTypeOf, test } from 'vitest'
 import {
@@ -6,8 +12,6 @@ import {
   checkMessage,
   FLOOD_MAX,
   freshBudget,
-  MESSAGES_MAX,
-  MESSAGES_WITHIN_MS,
   type Act,
   type Budget,
 } from './app-messages.ts'
@@ -137,9 +141,9 @@ test('U3-4a: in any stream of messages the limits hold, and the budget stays sma
         now += after
         const { budget: next, found } = checkMessage(raw, budget, now)
         budget = next
-        expect(budget.times.length).toBeLessThanOrEqual(MESSAGES_MAX)
+        expect(budget.times.length).toBeLessThanOrEqual(APP_MESSAGES_MAX)
         if (found.is === 'act' && found.act.type !== 'save') counted.push(now)
-        expect(counted.filter((at) => now - at < MESSAGES_WITHIN_MS).length).toBeLessThanOrEqual(MESSAGES_MAX) // prettier-ignore
+        expect(counted.filter((at) => now - at < APP_MESSAGES_WITHIN_MS).length).toBeLessThanOrEqual(APP_MESSAGES_MAX) // prettier-ignore
       }
     }),
     { numRuns: 200 },
@@ -154,20 +158,20 @@ test('over the limit a question is refused, a state is kept, and later all is we
     return checked.found
   }
   const ask = { type: 'ask', id: 'q', prompt: 'x' }
-  for (let at = 0; at < MESSAGES_MAX; at++) expect(say(ask, at).is).toBe('act')
+  for (let at = 0; at < APP_MESSAGES_MAX; at++) expect(say(ask, at).is).toBe('act')
   expect(say(ask, 100)).toEqual({ is: 'refused', id: 'q' })
   expect(say({ type: 'ready' }, 100)).toEqual({ is: 'dropped' })
   expect(say({ type: 'save', state: 1 }, 100).is).toBe('act')
   // The first of the twenty is ten seconds old.
-  expect(say(ask, MESSAGES_WITHIN_MS).is).toBe('act')
-  expect(say(ask, MESSAGES_WITHIN_MS)).toEqual({ is: 'refused', id: 'q' })
+  expect(say(ask, APP_MESSAGES_WITHIN_MS).is).toBe('act')
+  expect(say(ask, APP_MESSAGES_WITHIN_MS)).toEqual({ is: 'refused', id: 'q' })
 })
 
 test('the app is stopped at 200 messages Score doesn’t know, however slowly, and at a flood of any kind', () => {
   let budget = freshBudget(0)
   const all: string[] = []
   for (let at = 0; at < BAD_MAX; at++) {
-    const checked = checkMessage({ type: 'x' }, budget, at * MESSAGES_WITHIN_MS)
+    const checked = checkMessage({ type: 'x' }, budget, at * APP_MESSAGES_WITHIN_MS)
     budget = checked.budget
     all.push(checked.found.is)
   }
@@ -192,7 +196,11 @@ test('the app is stopped at 200 messages Score doesn’t know, however slowly, a
 })
 
 test('only the number of the ping that is out answers it, once, and it needs no room', () => {
-  const full: Budget = { ...freshBudget(0), times: Array<number>(MESSAGES_MAX).fill(0), ping: 9 }
+  const full: Budget = {
+    ...freshBudget(0),
+    times: Array<number>(APP_MESSAGES_MAX).fill(0),
+    ping: 9,
+  }
   const right = checkMessage({ type: 'pong', n: 9 }, full, 0)
   expect(right.found).toEqual({ is: 'alive' })
   expect(checkMessage({ type: 'pong', n: 9 }, right.budget, 0)).toMatchObject({ found: { is: 'dropped' }, budget: { bad: 1 } }) // prettier-ignore
