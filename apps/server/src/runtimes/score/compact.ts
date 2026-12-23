@@ -208,7 +208,7 @@ async function ask(
   }
   for (;;) {
     if (signal.aborted) return no('interrupted')
-    const spend = await store.spend()
+    const spend = await store.spend(signal)
     if (spend !== 'ok') return no(spend === 'over' ? 'spend_cap' : 'spend_unknown')
     if (signal.aborted) return no('interrupted')
     const n = await store.beginCall(target, 'compact')

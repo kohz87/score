@@ -13,7 +13,7 @@ import type { ScoreEngineDeps } from './engine.ts'
 import { finishRun, type RunEnd } from './finish.ts'
 import type { Places } from './places.ts'
 import { hasOpenRun } from './run-row.ts'
-import { spentByHand } from './spend.ts'
+import { spendStateOfSession } from './spend.ts'
 import { pairTools } from './tool-pairs.ts'
 import { addSummary, liveEntries, type SessionKey } from './transcript.ts'
 import { createTurnStore } from './turn-store.ts'
@@ -191,7 +191,7 @@ async function write(
   const store = createTurnStore(deps, { ...ask, runId, turnId: '' })
   try {
     const provider = deps.provider(target.providerId)
-    const spend = () => Promise.resolve(deps.db.read((sqlite) => spendOfJob(sqlite, ask)))
+    const spend = () => Promise.resolve(deps.db.read((sqlite) => spendStateOfSession(sqlite, ask)))
     const made = await compactSession(
       { entries, coversTo: point, target, signal },
       { provider, store: { ...store, spend }, clock: deps.clock },
@@ -204,29 +204,6 @@ async function write(
     if (!signal.aborted) deps.onError(error)
     return { ok: false, code: null }
   }
-}
-
-/**
- * `spendState` for a run without a message. The job's stored total has only the runs with one, so what summaries like this
- * one cost is added to it.
- */
-function spendOfJob(
-  sqlite: DatabaseSync,
-  { agentId, sessionId }: SessionKey,
-): 'ok' | 'over' | 'unknown' {
-  const job = sqlite
-    .prepare(
-      `SELECT j.id, j.spend_cap_usd AS cap, j.spent_nanos AS spent, COALESCE(j.cost_unknown_accepted_at, '') AS accepted,
-         EXISTS (SELECT 1 FROM message_runs m WHERE m.job_id = j.id
-                 AND m.cost_unknown_at > COALESCE(j.cost_unknown_accepted_at, '')) AS unknown
-       FROM score_sessions s JOIN jobs j ON j.id = s.job_id WHERE s.agent_id = ? AND s.session_id = ?`,
-    )
-    .get(agentId, sessionId) as
-    { id: string; cap: number | null; spent: number; accepted: string; unknown: number } | undefined
-  if (!job || job.cap === null) return 'ok'
-  const byHand = spentByHand(sqlite, job.id, job.accepted)
-  if (job.spent + byHand.nanos >= job.cap * 1e9) return 'over'
-  return job.unknown || byHand.unknown ? 'unknown' : 'ok'
 }
 
 class NotStored extends Error {}

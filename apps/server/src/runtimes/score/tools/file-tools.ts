@@ -161,13 +161,13 @@ export function createFileTools(deps: {
     const request = { op: 'read' as const, path, ...WHOLE_FILE }
     const answer = await askSandbox(sandbox, by, request, signal)
     if (!answer.ok) {
-      if (answer.code === 'not_found') seen.drop(by.runId, path)
+      if (answer.code === 'not_found') seen.drop(by, path)
       return answer.result
     }
     const read = readText(path, answer, call, redactKeys)
     const told = cutText(Buffer.from(read.text), redactKeys)
     // Whoever saw a part of it doesn't know what a new text would erase.
-    if (read.whole && told.whole) seen.set(by.runId, path, answer.hash)
+    if (read.whole && told.whole) seen.set(by, path, answer.hash)
     return { state: 'ok', text: told.text }
   }
 
@@ -185,11 +185,11 @@ export function createFileTools(deps: {
   ): Promise<ToolResult> {
     if (!text.isWellFormed()) return error(BROKEN_TEXT)
     if (signal.aborted) return error(STOPPED)
-    const expect = seen.get(by.runId, path)
+    const expect = seen.get(by, path)
     const answer = await askSandbox(sandbox, by, { op: 'write', path, text, expect }, signal)
     if (!answer.ok)
       return answer.code === 'changed' && expect === null ? error(READ_FIRST) : answer.result
-    seen.set(by.runId, path, answer.hash)
+    seen.set(by, path, answer.hash)
     return { state: 'ok', text: say(`${shown(path)}: written, ${answer.bytes} bytes`) }
   }
 
@@ -220,7 +220,7 @@ export function createFileTools(deps: {
     const answer = await askSandbox(sandbox, by, request, signal)
     if (!answer.ok) return answer.result
     // An edit is not a reading: whoever hadn't read the whole file still hasn't.
-    if (seen.get(by.runId, path) === file.hash) seen.set(by.runId, path, answer.hash)
+    if (seen.get(by, path) === file.hash) seen.set(by, path, answer.hash)
     const from = linesOf(before.toString('utf8') + '.').length
     const to = from + Math.max(1, linesOf(call.new).length) - 1
     const where = `lines ${from} to ${to} changed`

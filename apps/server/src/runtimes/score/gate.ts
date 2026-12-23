@@ -41,6 +41,8 @@ export interface GateRun {
   agentId: string
   sessionId: string
   jobId: string
+  /** The helper that asks; without it the turn itself. */
+  helperId?: string | undefined
   /** Where the turn works. When the agent's settings say another place, nothing runs. */
   place: Place
   /** The names of the request that the calls answer. */
@@ -134,10 +136,10 @@ export function createGate(deps: GateDeps): Gate {
     }
     if (!begun.ok)
       return begun.seen === 'stopped' ? STOPPED : refused(begun.text ?? REFUSED[begun.seen])
-    const { checked: call, place, requestId, runId, agentId } = wanted
+    const { checked: call, place, requestId, runId, agentId, helperId } = wanted
     return {
       do: 'run',
-      allowed: allow({ call, place, digest: begun.digest, requestId, runId, agentId }),
+      allowed: allow({ call, place, digest: begun.digest, requestId, runId, agentId, helperId }),
     }
   }
 
@@ -293,9 +295,9 @@ export function createGate(deps: GateDeps): Gate {
         // A copy: what the caller changes later isn't what the person was asked.
         const checked = checkCall(asked.name, asked.args, run.table)
         if (!checked.ok) return refused(checked.text)
-        const { agentId, sessionId, jobId } = run
+        const { agentId, sessionId, jobId, helperId } = run
         const place = placeFields(run.place)
-        const who = { agentId, sessionId, jobId }
+        const who = { agentId, sessionId, jobId, helperId }
         wanted = { requestId, runId, step, call, ...who, checked: checked.call, place }
         judged = db.read((sqlite) => judge(sqlite, wanted, deps))
       } catch (error) {

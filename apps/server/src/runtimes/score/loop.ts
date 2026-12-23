@@ -148,7 +148,7 @@ async function callUntilDone(
   for (;;) {
     const before = halted()
     if (before) return before
-    const spend = await store.spend()
+    const spend = await store.spend(halt)
     if (spend !== 'ok') return halted() ?? failed(spend === 'over' ? 'spend_cap' : 'spend_unknown')
 
     // Read once, for the largest window of the turn, and again after a summary.

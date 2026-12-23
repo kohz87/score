@@ -13,6 +13,7 @@ export interface Wanted extends Pick<AskedCall, 'requestId' | 'runId' | 'step' |
   agentId: string
   sessionId: string
   jobId: string
+  helperId?: string | undefined
   checked: CheckedCall
   place: Place
 }

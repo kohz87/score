@@ -14,6 +14,8 @@ export interface Allowed {
   readonly requestId: string
   readonly runId: string
   readonly agentId: string
+  /** The helper of the run that asked; without it the turn itself. */
+  readonly helperId?: string | undefined
 }
 export type AllowedFacts = Omit<Allowed, typeof permission>
 
@@ -32,8 +34,11 @@ function freezePlain(value: unknown, seen = new Set<object>()): void {
 
 /** Makes a permission for a copy of the call: what runs is the copy, never the caller's object. */
 export function allow(facts: AllowedFacts): Allowed {
-  const { call, place, digest, requestId, runId, agentId } = facts
-  const copy = structuredClone({ call, place, digest, requestId, runId, agentId })
+  const { call, place, digest, requestId, runId, agentId, helperId } = facts
+  const copy = structuredClone({
+    ...{ call, place, digest, requestId, runId, agentId },
+    ...(helperId === undefined ? {} : { helperId }),
+  })
   freezePlain(copy)
   unused.add(copy)
   return copy as Allowed

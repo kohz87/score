@@ -8,6 +8,7 @@ import { thinkingSeq } from '../tool-views.ts'
 import { addEntry, upsertSession } from '../transcript.ts'
 import { createTurnStore, type ClosableTurnStore, type RunRef } from '../turn-store.ts'
 import type { Clock, PriceCall } from '../types.ts'
+import type { CallTurns } from './call-turns.ts'
 
 // What a helper stores: under its parent's run and turn, in a session of its own. So deleting the room or the run deletes it
 // too, its calls count for the run's cost, and no reader of the parent's session finds it.
@@ -31,7 +32,7 @@ export interface ChildSession {
 }
 
 export async function openChildStore(
-  deps: ChildStoreDeps,
+  deps: ChildStoreDeps & { callTurns: CallTurns },
   child: ChildSession,
   input: string,
 ): Promise<{ store: ClosableTurnStore; lastText(): string; calls: readonly number[] }> {
@@ -73,6 +74,13 @@ export async function openChildStore(
     },
     own,
   )
+  const { callTurns } = deps
+  const limited = () =>
+    deps.db.sqlite
+      .prepare('SELECT 1 FROM jobs WHERE id = ? AND spend_cap_usd IS NOT NULL')
+      .get(jobId) !== undefined
+  /** Its call is over, or it makes none. */
+  const paid = () => callTurns.leave(jobId, childId)
   // Nothing of its words goes to the chat. The reply only shows that somebody is still at work.
   const alive = () => store.think('')
   return {
@@ -85,11 +93,22 @@ export async function openChildStore(
         calls.push(n)
         return n
       },
+      async spend(signal) {
+        await callTurns.enter(jobId, childId, limited, signal)
+        const state = await store.spend(signal)
+        if (state !== 'ok') paid()
+        return state
+      },
+      endCall: (n, end) => store.endCall(n, end).finally(paid),
       show: alive,
       think: alive,
       async commitStep(n, step) {
-        await store.commitStep(n, step)
+        await store.commitStep(n, step).finally(paid)
         if (step.text.trim() !== '') last = step.text
+      },
+      close() {
+        paid()
+        return store.close()
       },
       async toolStarted(call, checked) {
         starting = thinkingSeq(call.step) + call.call
