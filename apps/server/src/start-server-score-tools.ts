@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { SandboxStatus } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
+import { createRunTexts } from './code/run-texts.ts'
 import type { ScoreDb } from './db/index.ts'
 import { createTurnTools } from './domain/mcp-servers/listing.ts'
 import { mcpServerRow, type McpSecrets } from './domain/mcp-servers/store.ts'
@@ -189,7 +190,8 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       createGate({ ...common, placeOf, ownRight, browser: screen?.desks, ...own })
     const gate = makeGate(common)
     const askPerson = createAskPerson(common)
-    const files = createFileTools({ sandbox, redactKeys, seen })
+    const notes = createRunTexts({ db, home: deps.home, clock: () => clock.now(), onError })
+    const files = createFileTools({ sandbox, redactKeys, seen, notes })
     const parts: EngineTools = {
       gate,
       runners: {

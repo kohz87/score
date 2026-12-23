@@ -10,6 +10,7 @@ import {
   relativePath,
 } from './file-request.ts'
 import { take, type Allowed } from './allowed.ts'
+import type { BeforeWrites, PlannedWrite } from './before-write.ts'
 import type { Sandbox } from './sandbox.ts'
 import type { SeenFiles } from './seen-files.ts'
 import { cutText, toolText } from './tool-text.ts'
@@ -147,8 +148,9 @@ export function createFileTools(deps: {
   sandbox: Sandbox
   redactKeys: RedactKeys
   seen: SeenFiles
+  notes: BeforeWrites
 }): ToolRunner {
-  const { sandbox, redactKeys, seen } = deps
+  const { sandbox, redactKeys, seen, notes } = deps
   type Permission = Omit<Allowed, 'call'>
   const say = (text: string) => toolText(Buffer.from(text), redactKeys)
 
@@ -177,6 +179,17 @@ export function createFileTools(deps: {
     return { state: 'ok' as const, text: say(searchText(answer)) }
   }
 
+  /** Notes what is there, writes, and says how it ended. In doubt nobody says anything. */
+  async function put(by: Permission, path: string, planned: PlannedWrite, signal: AbortSignal) {
+    const { text, expect } = planned
+    const noted = await notes.note(by, path, planned).catch(() => null)
+    if (noted === null) return refused(FILE_WORDS.failed)
+    const answer = await askSandbox(sandbox, by, { op: 'write', path, text, expect }, signal)
+    if (answer.ok) await noted.done()
+    else if (answer.result.state !== 'unknown') await noted.nothing()
+    return answer
+  }
+
   async function write(
     by: Permission,
     { text }: CallOf<'write_file'>,
@@ -186,7 +199,14 @@ export function createFileTools(deps: {
     if (!text.isWellFormed()) return error(BROKEN_TEXT)
     if (signal.aborted) return error(STOPPED)
     const expect = seen.get(by, path)
-    const answer = await askSandbox(sandbox, by, { op: 'write', path, text, expect }, signal)
+    let before: PlannedWrite['before'] = null
+    if (expect !== null && notes.needsText(by, path)) {
+      const file = await askSandbox(sandbox, by, { op: 'read', path, ...WHOLE_FILE }, signal)
+      if (!file.ok) return file.code === 'not_found' ? error(FILE_WORDS.changed) : file.result
+      if (file.hash !== expect) return error(FILE_WORDS.changed)
+      before = file
+    }
+    const answer = await put(by, path, { text, expect, before }, signal)
     if (!answer.ok)
       return answer.code === 'changed' && expect === null ? error(READ_FIRST) : answer.result
     seen.set(by, path, answer.hash)
@@ -216,8 +236,7 @@ export function createFileTools(deps: {
     const after = file.content.subarray(first + old.length)
     const text = Buffer.concat([before, Buffer.from(call.new), after]).toString('utf8')
     if (signal.aborted) return error(STOPPED)
-    const request = { op: 'write' as const, path, text, expect: file.hash }
-    const answer = await askSandbox(sandbox, by, request, signal)
+    const answer = await put(by, path, { text, expect: file.hash, before: file }, signal)
     if (!answer.ok) return answer.result
     // An edit is not a reading: whoever hadn't read the whole file still hasn't.
     if (seen.get(by, path) === file.hash) seen.set(by, path, answer.hash)

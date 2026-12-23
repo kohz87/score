@@ -1161,7 +1161,8 @@ likely to be the entry point for a change.
 - `apps/server/src/code/reviews.ts` — "Ask reviewer", the state of a review and its findings as comments, with `ReviewGit`, what it needs of Git; `review-store.ts` is its table, `review-diff.ts` the attached changes (pure), `findings.ts` reads `path:line: text` (pure).
 - `apps/server/src/code/to-agent.ts` — a message that Code writes into an agent's Direct chat, and who can be asked; `agent-words.ts` its words (pure).
 - `apps/server/src/code/replies.ts` — what became of such a message, from the runs it started, and `followReplies`, which looks again when one goes on and after a start.
-- `apps/server/src/code/run-changes.ts` — the files a run changed, noted when each step is stored; undoing them and bringing them back; `undo-run.ts` is a text before and after recorded diffs (pure). Its routes: `apps/server/src/http/code-changes.ts`.
+- `apps/server/src/code/run-changes.ts` — the files a run changed, noted when each step is stored; undoing them and bringing them back; `run-files.ts` is one such file: how it stands, and what it would become; `undo-run.ts` is a text before and after recorded diffs (pure).
+- `apps/server/src/code/run-texts.ts` — what stood in a file before Score's own agent wrote it first: noted before the write, in `$SCORE_HOME/code/before` and `run_texts`; `run-texts-tidy.ts` takes it away again. `kept-copies.ts` is how such copies and those of discards lie on the disk. Its routes: `apps/server/src/http/code-changes.ts`.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1283,7 +1284,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/gate-rules.ts` — run, block, error or ask, and grant keys; no side effects.
 - `apps/server/src/runtimes/score/tools/file-request.ts` — paths, the request to the sandbox program and its answer.
 - `apps/server/src/runtimes/score/tools/file-script.ts` — the program that opens workspace files, inside the sandbox.
-- `apps/server/src/runtimes/score/tools/file-tools.ts` — read, search, write and edit.
+- `apps/server/src/runtimes/score/tools/file-tools.ts` — read, search, write and edit. `before-write.ts`: what they tell before a write, for undo.
 - `apps/server/src/runtimes/score/tools/seen-files.ts` — which files a turn, or one helper of it, has read as a whole.
 - `apps/server/src/runtimes/score/tools/tool-text.ts` — every tool result: keys out, then the cut; `cutText` also says whether something was left out.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
@@ -1311,7 +1312,7 @@ likely to be the entry point for a change.
 - `apps/server/src/mcp/handlers/rights.ts` — switches and refusal texts, shared by both ways in.
 - `apps/server/src/runtimes/score/tools/own-tools.ts` — Score's own tools in-process: rights, specs, caller, runner.
 - `apps/server/src/runtimes/score/tools/shell-tool.ts` — the runner for commands, whichever sandbox.
-- `apps/server/src/runtimes/score/sandbox/image.ts` — the one image, by digest. `fake-sandbox.ts`: fake mode's sandbox, in memory; only its command `save` writes real files, in the temporary folder.
+- `apps/server/src/runtimes/score/sandbox/image.ts` — the one image, by digest. `fake-sandbox.ts`: fake mode's sandbox, in memory; what a file tool or its command `save` writes is a real file, in the temporary folder only.
 - `apps/server/src/runtimes/score/made-files/` — which files a command made, changed or removed: `watch.ts` (a look before and after, however it ends), `record.ts` (written down for its step).
 - `apps/server/test/score/made-files.property.test.ts`, `apps/server/test/score/made-files-join.test.ts` — commands that fail, stop, run on or overlap; the whole fake server.
 - `apps/server/src/http/sandbox-status.ts` — `GET /api/settings/sandbox`.
@@ -1347,6 +1348,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
 - `apps/server/migrations/0135_code.sql` — Code: asks, commands, addresses, comments and reviews; `score_sandboxes` rebuilt so that a box can be a person's command's (RT.U4-1).
 - `apps/server/migrations/0134_apps.sql` — apps, their versions and their questions to a model (RT.U3-2).
+- `apps/server/migrations/0140_run_texts.sql` — what is known of each file before and after the writes of Score's own agents (RT.U4-12).
 - `apps/server/migrations/0139_run_files.sql` — what a run left in each file it changed, and whose folder a copy for push and pull was made of (RT.U4-9).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
 - `apps/server/migrations/0138_pressed_runs.sql` — which runs of repeating jobs a person pressed (RT.CC-2).
@@ -2361,6 +2363,7 @@ likely to be the entry point for a change.
 - `e2e/visual-fixtures-knowledge.ts` — knowledge info, tree, documents, notes, history and archive-preview fixtures.
 - `e2e/workflow-fixtures.ts` — fixture barrel and fake API route map for workflows and runs.
 - `e2e/score-made-files.spec.ts` — a file saved by a command in Files, Results and as a link; many files; a chat that made nothing.
+- `e2e/score-undo.spec.ts` — what a run of Score's own agent wrote, undone from its chat and brought back.
 - `e2e/score-code.spec.ts` — long code in a chat: its window while it is written, opened, folded, found, kept and printed.
 - `e2e/score-pages.spec.ts` — a page typed into the chat: Preview, larger, saved, in Results; an agent without a folder.
 - `e2e/score-tools.spec.ts` — a Score agent's commands: run, ask, Stop, reload, 390px; on the server of `score-agent.spec.ts`.

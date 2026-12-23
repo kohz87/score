@@ -412,6 +412,8 @@ ask fails, with a sentence.
 
 What Code keeps in `$SCORE_HOME/code/`, all of it part of a backup of that folder:
 - `undo/`: what you discarded, for 7 days. Without it “Undo” can't bring it back.
+- `before/`: what stood in a file before one of Score's own agents changed it, for “Undo these changes”: 7 days, at most 500 MB. No file that
+  may hold a key is in it.
 - `<key>.git`: Score's copy for push and pull, one for each folder. It can be deleted while Score is stopped, and is made again; the next
   question may then list more commits. It goes with the project or
   the agent it was made for, together with your yes to its address.

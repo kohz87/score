@@ -16,6 +16,8 @@ import { createCodeRemote, type CodeRemote } from './code/remote/push-pull.ts'
 import { createRemoteGit } from './code/remote/remote-git.ts'
 import { createCodeReviews, type ReviewGit } from './code/reviews.ts'
 import { createRunChanges } from './code/run-changes.ts'
+import { tidyRunTexts } from './code/run-texts-tidy.ts'
+import { createRunTexts } from './code/run-texts.ts'
 import { tidyCode } from './code/tidy.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
@@ -131,8 +133,9 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     ...{ db, ingest, folders, engines, agents, media, git: review, kick, onError },
   })
   const presence = createCodePresence({ db, folders, agents })
+  const texts = createRunTexts({ db, home, clock: now, onError })
   const changes = createRunChanges({
-    ...{ db, ingest, folders, agents, changed, onError },
+    ...{ db, ingest, folders, agents, changed, texts, clock: now, onError },
     executable: async (folder, paths) =>
       (await gitOf(folder.root)).state === 'ok' ? git.executable(folder, paths) : new Set(),
   })
@@ -145,13 +148,19 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
 
   registerCodeChangesRoutes(app, { db, changes, clock: now })
 
-  // An agent's removal is told by its event, a project's by its route (`tidy`).
+  // An agent's or a chat's removal is told by its event, a project's by its route (`tidy`).
   let copies: Promise<unknown> = Promise.resolve()
   const tidyThem = () =>
-    (copies = copies.then(() => tidyCopies({ db, home, folders })).catch(onError))
+    (copies = copies
+      .then(() => tidyCopies({ db, home, folders }))
+      .catch(onError)
+      .then(() => tidyRunTexts({ db, texts, folders, clock: now }))
+      .catch(onError))
   const quiet = ingest.onCommitted((events) => {
-    if (events.some((e) => e.type === 'agent.updated' && e.data.lifecycle?.state === 'removed'))
-      void tidyThem()
+    const isGone = (e: (typeof events)[number]) =>
+      e.type === 'room.deleted' ||
+      (e.type === 'agent.updated' && e.data.lifecycle?.state === 'removed')
+    if (events.some(isGone)) void tidyThem()
   })
 
   let closing: Promise<void> | undefined
