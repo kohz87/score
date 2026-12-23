@@ -1,13 +1,20 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { boldTasksState as state, detailOf, mount, posts, task } from './BoldTasks-helpers.tsx'
+import {
+  boldTasksState as state,
+  card,
+  detailOf,
+  mount,
+  posts,
+  task,
+} from './BoldTasks-helpers.tsx'
 
 const openTask = async (id = 't1', patch: Record<string, unknown> = {}, detail = {}) => {
   state.tasks = [task(id, patch)]
   state.details[id] = detailOf(state.tasks[0]!, { body: 'Page the feed.', ...detail })
   mount()
   fireEvent.click(await screen.findByRole('button', { name: `${id.toUpperCase()} Task ${id}` }))
-  const panel = screen.getByRole('complementary', { name: 'Task details' })
+  const panel = screen.getByRole('dialog', { name: 'Task details' })
   await within(panel).findByText('Reproduce it')
   return panel
 }
@@ -102,4 +109,11 @@ test('the Archive confirm takes focus, Escape keeps the task, and focus returns 
   expect(within(panel).queryByRole('alertdialog')).toBeNull()
   expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Archive…' }))
   expect(posts()).toHaveLength(0)
+})
+
+test('a task Score itself is working on offers no move the server would refuse', async () => {
+  const panel = await openTask('t1', { by: 'score' })
+  expect(within(panel).queryByRole('region', { name: 'Move it' })).toBeNull()
+  expect(panel.textContent).toContain('Score: running')
+  expect(within(card('t1')).queryByRole('combobox')).toBeNull()
 })

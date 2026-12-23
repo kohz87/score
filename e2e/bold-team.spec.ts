@@ -44,24 +44,27 @@ for (const viewport of sizes) {
       .locator('.bold-agentcard')
       .filter({ has: page.getByRole('link', { name: 'builder', exact: true }) })
     // The fake demo moves on over time, so the state line is checked by shape, not by the moment's task.
-    await expect(builder.locator('.bold-agentcard-state')).toHaveText(
-      /^[A-Z][a-z]+( [a-z]+)?( · .+)?$/u,
-    )
+    await expect(builder.locator('.bold-agentcard-state')).toHaveText(/^[A-Z][a-z]+( [a-z]+)?$/u)
     await expect(builder.getByRole('link', { name: 'Message', exact: true })).toHaveAttribute(
       'href',
       '/b?with=builder',
     )
-    // The phone card keeps only Message; the agent's name opens its page there (board 20).
-    const open = builder.getByRole('link', {
-      name: viewport.width > 860 ? 'Open' : 'builder',
-      exact: true,
-    })
-    await expect(open).toHaveAttribute('href', '/b/agents/builder')
-
-    await open.click()
+    await expect(builder.getByRole('link', { name: 'builder', exact: true })).toHaveAttribute(
+      'href',
+      '/b/agents/builder',
+    )
+    // The whole card opens the agent: its engine and figures too, not only the name.
+    await builder.locator('.bold-agentcard-engine').click({ force: true })
     await expect(page).toHaveURL('/b/agents/builder')
     await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Persona', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Profile', level: 2 })).toBeVisible()
+    // Profile and Runs on: two equal columns on a desktop, one under the other on a phone.
+    const [profile, runsOn] = await Promise.all(
+      ['#agent-personality', '#agent-model'].map((id) => page.locator(id).boundingBox()),
+    )
+    expect(Math.abs(profile!.width - runsOn!.width)).toBeLessThanOrEqual(1)
+    if (viewport.width > 860) expect(Math.abs(profile!.y - runsOn!.y)).toBeLessThanOrEqual(1)
+    else expect(runsOn!.y).toBeGreaterThan(profile!.y + profile!.height)
     // The Safety tile states where it runs in one line; its full card opens in place.
     const where = page.getByRole('region', { name: 'Where it works' })
     await expect(where.getByText(/This machine, as you · Not separated/)).toBeVisible()
@@ -97,7 +100,8 @@ for (const viewport of sizes) {
     // The workspace is shown in the chat, not here.
     await expect(more.getByRole('heading', { name: 'Workspace', level: 3 })).toHaveCount(0)
     // Edit holds the name, role and look.
-    await page.getByRole('button', { name: 'Change name, role and look' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Change name, role and look' }).click()
     for (const title of ['Looks', 'Name and role'])
       await expect(page.getByRole('heading', { name: title, level: 3 })).toBeVisible()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -209,7 +213,8 @@ test('a coding agent keeps permission, quota floor, password and the protected C
       await expect(more.getByRole('heading', { name: title, level: 3 })).toBeVisible()
     await expect(more.getByRole('heading', { name: 'Workspace' })).toHaveCount(0)
     await expect(more.getByRole('heading', { name: 'Remembers' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Change name, role and look' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Change name, role and look' }).click()
     for (const title of ['Looks', 'Name and role'])
       await expect(page.getByRole('heading', { name: title, level: 3 })).toBeVisible()
     await expect(

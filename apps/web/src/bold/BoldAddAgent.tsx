@@ -57,7 +57,7 @@ export function BoldAddAgent({ agents, phone }: { agents: AgentSummary[]; phone:
   return (
     <>
       <button ref={trigger} type="button" className="btn primary" onClick={openDialog}>
-        {phone ? 'Add' : 'Add an agent'}
+        <span aria-hidden="true">+</span> {phone ? 'Add' : 'Add an agent'}
       </button>
       {open && <BoldAddAgentDialog agents={agents} close={close} />}
     </>

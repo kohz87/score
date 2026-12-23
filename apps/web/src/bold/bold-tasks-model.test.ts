@@ -1,12 +1,18 @@
 import type { TaskSummary } from '@score/contract'
+import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
+  BOARD_PLACES,
   boardColumn,
   elapsedLabel,
   filterTasks,
   groupTasks,
+  moveTo,
+  placeOf,
   progressPercent,
   roomChoices,
+  taskChat,
+  taskMoves,
 } from './bold-tasks-model.ts'
 
 function task(id: string, patch: Partial<TaskSummary> = {}): TaskSummary {
@@ -41,7 +47,7 @@ test('columns list the newest change first', () => {
     task('old', { updatedAt: '2026-11-01T10:00:00.000Z' }),
     task('new', { updatedAt: '2026-11-02T10:00:00.000Z' }),
   ])
-  expect(grouped.working.map((item) => item.id)).toEqual(['new', 'old'])
+  expect(grouped.doing.map((item) => item.id)).toEqual(['new', 'old'])
 })
 
 test('filters by agent and room', () => {
@@ -68,4 +74,53 @@ test('elapsed time and progress read plainly', () => {
   expect(elapsedLabel(task('c'))).toBe('')
   expect(progressPercent(task('d', { progress: 0.6 }))).toBe(60)
   expect(progressPercent(task('e'))).toBeNull()
+})
+
+test('"In review" stands in Doing', () => {
+  expect(placeOf(task('a', { column: 'in_review' }))).toBe('doing')
+  expect(groupTasks([task('a', { column: 'in_review' }), task('b')]).doing).toHaveLength(2)
+})
+
+test('a task’s chat is its room, else the direct chat with its agent, else none', () => {
+  const agents = [{ id: 'builder' }] as Parameters<typeof taskChat>[1]
+  expect(taskChat(task('a', { roomId: 'r 1' }), agents)).toBe('/b?room=r%201')
+  expect(taskChat(task('b'), agents)).toBe('/b?with=builder')
+  expect(taskChat(task('c', { assignee: 'gone' }), agents)).toBeNull()
+  expect(taskChat(task('d', { assignee: null }), agents)).toBeNull()
+})
+
+const anyTask = fc
+  .record({
+    column: fc.constantFrom('planned', 'working', 'in_review', 'needs_you', 'done' as const),
+    hermesStatus: fc.constantFrom('todo', 'ready', 'running', 'review', 'blocked', 'done'),
+    badge: fc.constantFrom(
+      null,
+      { kind: 'blocked' as const, label: 'x' },
+      { kind: 'triage' as const, label: 'x' },
+    ),
+    by: fc.constantFrom('score', 'hermes', undefined),
+  })
+  .map((patch) => task('t', patch as Partial<TaskSummary>))
+
+test('for any task: it stands in one place, and only a real move is offered', () => {
+  fc.assert(
+    fc.property(anyTask, (item) => {
+      const here = placeOf(item)
+      const grouped = groupTasks([item])
+      expect(BOARD_PLACES.filter(({ id }) => grouped[id].length === 1).map(({ id }) => id)).toEqual(
+        [here],
+      )
+      expect(moveTo(item, here)).toBeUndefined()
+      const actions = taskMoves(item).map((move) => move.action)
+      // The server refuses each of these.
+      if (item.column === 'done') expect(actions).toEqual([])
+      if (item.by === 'score' && item.column === 'working') {
+        expect(actions).toEqual(
+          here === 'needs_you' && item.hermesStatus === 'blocked' ? ['unblock'] : [],
+        )
+      }
+      if (actions.includes('unblock')) expect(item.hermesStatus).toBe('blocked')
+    }),
+    { numRuns: 300 },
+  )
 })

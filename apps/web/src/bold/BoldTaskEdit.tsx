@@ -8,7 +8,7 @@ import { createTask, useTaskRefresh } from './room/task-queries.ts'
 import { failureText, workers } from './bold-task-edit-model.ts'
 import { useDialogFocus } from './use-task-dialog-focus.ts'
 
-// 3.27.0 (DECISIONS 162): the Tasks page makes, edits, moves and archives Hermes tasks again.
+// 3.27.0 (DECISIONS 162): the Tasks page makes, edits, moves and archives tasks.
 // Mock-ups: docs/design/bold/mockups/20-tasks*.dc.html.
 
 export { ArchiveBox } from './BoldTaskArchive.tsx'

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { open } from './bold-team-helpers.tsx'
+import { open, openAgentEdit } from './bold-team-helpers.tsx'
 
 const agentPageCss = readFileSync(join(import.meta.dirname, 'agent-page', 'agent-page.css'), 'utf8')
 
@@ -51,7 +51,7 @@ function withModelReads() {
   })
 }
 
-test('the section menu lists the sections, ends with Remove, and jumps to each one', async () => {
+test('the row of links lists the sections under Profile and Runs on, ends with Remove, and jumps to each one', async () => {
   const scroll = vi.fn()
   Element.prototype.scrollIntoView = scroll
   open('/b/agents/builder')
@@ -59,24 +59,28 @@ test('the section menu lists the sections, ends with Remove, and jumps to each o
   const links = within(menu)
     .getAllByRole('link')
     .map((link) => link.textContent)
-  expect(links).toEqual(['Persona', 'Runs on', 'Safety', 'Tools', 'Memory and skills', 'Work'])
+  expect(links).toEqual(['Safety', 'Tools', 'Memory and skills', 'Work'])
   expect(within(menu).getByRole('button', { name: 'Remove builder' })).toBeDefined()
-  expect(within(menu).getByRole('link', { name: 'Persona' }).getAttribute('aria-current')).toBe(
-    'true',
-  )
+  // At the top of the page none of them is the one in view.
+  expect(menu.querySelector('[aria-current]')).toBeNull()
   scroll.mockClear()
   fireEvent.click(within(menu).getByRole('link', { name: 'Safety' }))
   expect(within(menu).getByRole('link', { name: 'Safety' }).getAttribute('aria-current')).toBe(
     'true',
   )
-  expect(within(menu).getByRole('link', { name: 'Persona' }).getAttribute('aria-current')).toBe(
-    null,
-  )
+  expect(menu.querySelectorAll('[aria-current]')).toHaveLength(1)
   expect(scroll).toHaveBeenCalledTimes(1)
   expect((scroll.mock.contexts[0] as HTMLElement).id).toBe('agent-safety')
-  // Every section the menu names is on the page, in one column.
+  // Every section is on the page, and the row stands after the first two.
   for (const id of ['personality', 'model', 'safety', 'section-tools', 'memory-skills', 'work'])
     expect(document.getElementById(`agent-${id}`)).not.toBeNull()
+  const after = (id: string) =>
+    menu.compareDocumentPosition(document.getElementById(id)!) & Node.DOCUMENT_POSITION_FOLLOWING
+  expect(['agent-personality', 'agent-model', 'agent-safety'].map((id) => after(id) > 0)).toEqual([
+    false,
+    false,
+    true,
+  ])
 })
 
 test('the menu’s Remove builder opens the same Remove panel and gives focus back to it', async () => {
@@ -211,19 +215,18 @@ test('a row whose Hermes settings could not be read says so instead of opening a
   expect(within(form).getByText(/Couldn’t read this from Hermes/)).toBeDefined()
 })
 
-test('Edit moves focus into the panel, and Close gives it back to Edit', async () => {
+test('Edit moves focus into the panel, and Close gives it back to the ⋯ menu', async () => {
   open('/b/agents/builder')
-  const edit = await screen.findByRole('button', { name: 'Change name, role and look' })
-  fireEvent.click(edit)
+  const more = await openAgentEdit()
   const panel = await screen.findByRole('region', { name: 'Edit name, role and look' })
   await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true))
   fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
-  await waitFor(() => expect(document.activeElement).toBe(edit))
+  await waitFor(() => expect(document.activeElement).toBe(more))
 })
 
 test('Edit stays available (Looks always was), while Name and role needs a ready agent', async () => {
   open('/b/agents/builder')
-  fireEvent.click(await screen.findByRole('button', { name: 'Change name, role and look' }))
+  await openAgentEdit()
   expect(await screen.findByRole('heading', { name: 'Looks', level: 3 })).toBeDefined()
 })
 
@@ -264,14 +267,7 @@ test('a coding agent gets the same menu, one line for the memory and skills it l
     within(menu)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual([
-    'Personality and instructions',
-    'Runs on',
-    'Safety',
-    'Tools',
-    'Memory and skills',
-    'Work',
-  ])
+  ).toEqual(['Safety', 'Tools', 'Memory and skills', 'Work'])
   expect(within(menu).getByRole('button', { name: 'Remove coder' })).toBeDefined()
   // The old Danger zone card is gone: one remove flow.
   expect(screen.queryByRole('heading', { name: 'Danger zone' })).toBeNull()
@@ -286,19 +282,16 @@ test('a coding agent gets the same menu, one line for the memory and skills it l
   expect(memory.querySelector('button, a, input, select, textarea')).toBeNull()
 })
 
-test('on a phone the section menu is a row of 44px chips that scrolls sideways inside itself', () => {
-  const phone = agentPageCss.slice(agentPageCss.indexOf('@media (max-width: 860px)'))
-  const menu = phone.slice(
-    phone.indexOf('.bold-agent-menu {'),
-    phone.indexOf('}', phone.indexOf('.bold-agent-menu {')),
-  )
-  expect(menu).toContain('flex-direction: row')
-  expect(menu).toContain('overflow-x: auto')
-  expect(menu).toContain('position: static')
-  expect(phone).toMatch(/\.bold-agent-menu a,[\s\S]*?min-height: 44px/)
-  expect(phone).toMatch(/\.bold-agent-body \{[^}]*flex-direction: column/)
-  // On a desktop it stays in the page's flow: sticky, never a viewport-high column.
+test('the row of links scrolls sideways inside itself, 44px high on a phone, and stays in the page’s flow', () => {
   const desktop = agentPageCss.slice(0, agentPageCss.indexOf('@media'))
-  expect(desktop).toMatch(/\.bold-agent-menu \{[^}]*position: sticky/)
+  const row = /\.bold-agent-menu \{([^}]*)\}/.exec(desktop)![1]!
+  expect(row).toContain('overflow-x: auto')
+  // Sticky, never a viewport-high column.
+  expect(row).toContain('position: sticky')
   expect(desktop).not.toMatch(/100vh/)
+  expect(desktop).toMatch(/\.bold-agent-menu a,[^}]*white-space: nowrap/)
+  const phone = agentPageCss.slice(agentPageCss.indexOf('@media (max-width: 860px)'))
+  expect(phone).toMatch(/\.bold-agent-menu a,[\s\S]*?min-height: 44px/)
+  // Profile and Runs on stand under each other there.
+  expect(phone).toMatch(/\.bold-agent-sections \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
 })

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { expect, test, vi } from 'vitest'
 import { AGENT_SECTIONS, HASH_TARGETS } from './agent-page/agent-sections.ts'
 import { builder, coderDetail } from './bold-team-fixtures.ts'
-import { disposers, open, teamState } from './bold-team-helpers.tsx'
+import { disposers, open, teamState, openAgentEdit } from './bold-team-helpers.tsx'
 
 // RT.U1-7: what an engine lacks on the agent page, a Score agent's page, and every link into the page.
 
@@ -35,7 +35,7 @@ const sentTo = (method: string) =>
 
 test('a Score agent’s page shows what it is, one line for each section it lacks, and no control for them', async () => {
   openScoreAgent()
-  const persona = await screen.findByRole('region', { name: 'Persona' })
+  const persona = await screen.findByRole('region', { name: 'Profile' })
   expect(within(persona).getByText('I build small changes.')).toBeDefined()
   expect(
     within(screen.getByRole('region', { name: 'Runs on' })).getByText('Demo one'),
@@ -75,7 +75,7 @@ test('removing a Score agent asks its own route, not the coding agents’', asyn
 
 test('a Score agent’s name and role are saved in its own profile', async () => {
   openScoreAgent()
-  fireEvent.click(await screen.findByRole('button', { name: 'Change name, role and look' }))
+  await openAgentEdit()
   const role = await screen.findByLabelText(/role/i, { selector: 'input, textarea' })
   fireEvent.change(role, { target: { value: 'Builds the feed' } })
   fireEvent.submit(role.closest('form')!)

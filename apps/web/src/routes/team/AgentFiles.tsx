@@ -13,12 +13,12 @@ import {
 } from './file-queries.ts'
 import { newId } from '../../data/ids.ts'
 
-// The page's Persona section (mock-up 26, RT.U1-7): one heading, and the two texts as toggles on the same row. The line
-// under them says what the text is for and which file holds it.
+// The Profile card (v2 prototype): both texts, one under the other. The words over each say what it is for; its title
+// names the file that holds it.
 const labels = {
-  'SOUL.md': { toggle: 'Persona', hint: 'Who it is and how it talks' },
-  'AGENTS.md': { toggle: 'Instructions', hint: 'How it works and what it reports' },
-} satisfies Record<AgentFileName, { toggle: string; hint: string }>
+  'SOUL.md': { name: 'Persona', hint: 'who it is and how it talks' },
+  'AGENTS.md': { name: 'Instructions', hint: 'how it works and what it reports' },
+} satisfies Record<AgentFileName, { name: string; hint: string }>
 
 function DiffView({ diff, label }: { diff: string; label: string }) {
   if (!diff) return <p className="team-muted-strong">No changes.</p>
@@ -48,93 +48,24 @@ function DiffView({ diff, label }: { diff: string; label: string }) {
   )
 }
 
-// A draft keeps the content and etag it was based on, so switching files (which drops the query cache)
-// can never rebase old text onto a newer server version.
-export type FileDraft = { text: string; base: { content: string; etag: string } }
+// A draft keeps the content and etag it was based on, so reading the file again can never
+// rebase old text onto a newer server version.
+type FileDraft = { text: string; base: { content: string; etag: string } }
 
-export function AgentFiles({
-  agent,
-  file,
-  onFile,
-}: {
-  agent: AgentDetail
-  file: AgentFileName
-  onFile: (file: AgentFileName) => void
-}) {
-  // Drafts live here so switching between the two files does not lose edits.
-  const [drafts, setDrafts] = useState<Partial<Record<AgentFileName, FileDraft>>>({})
-  const dirty = (name: AgentFileName) => {
-    const draft = drafts[name]
-    return draft !== undefined && draft.text !== draft.base.content
-  }
+export function AgentFiles({ agent }: { agent: AgentDetail }) {
   return (
     <div className="bold-agent-files">
-      <div className="bold-agent-files-head">
-        <h2 id="team-files-heading">Persona</h2>
-        <div
-          className="team-segment bold-agent-files-toggles"
-          role="group"
-          aria-label="Text to edit"
-        >
-          {(['SOUL.md', 'AGENTS.md'] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={file === name}
-              onClick={() => onFile(name)}
-            >
-              {labels[name].toggle}
-              {dirty(name) && ' (unsaved)'}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="small muted bold-agent-files-hint">
-        {labels[file].hint} · <code>{file}</code>
-      </p>
-      <FileEditor
-        key={file}
-        agentId={agent.id}
-        file={file}
-        draft={drafts[file]}
-        // Reconciled against the current draft here: the editor that sent the save may be gone by the time it ends.
-        onSaved={(submitted, etag) =>
-          setDrafts((current) => {
-            const draft = current[file]
-            if (!draft || draft.text === submitted) {
-              const rest = { ...current }
-              delete rest[file]
-              return rest
-            }
-            return { ...current, [file]: { text: draft.text, base: { content: submitted, etag } } }
-          })
-        }
-        onDraft={(value) =>
-          setDrafts((current) => {
-            const next = { ...current }
-            if (value === undefined) delete next[file]
-            else next[file] = value
-            return next
-          })
-        }
-      />
+      <h2 id="team-files-heading">Profile</h2>
+      {(['SOUL.md', 'AGENTS.md'] as const).map((file) => (
+        <FileEditor key={file} agentId={agent.id} file={file} />
+      ))}
     </div>
   )
 }
 
-function FileEditor({
-  agentId,
-  file,
-  draft,
-  onSaved,
-  onDraft,
-}: {
-  agentId: string
-  file: AgentFileName
-  draft: FileDraft | undefined
-  onSaved: (submitted: string, etag: string) => void
-  onDraft: (value: FileDraft | undefined) => void
-}) {
+function FileEditor({ agentId, file }: { agentId: string; file: AgentFileName }) {
+  const [draft, setDraft] = useState<FileDraft>()
+  const text = useRef<HTMLTextAreaElement>(null)
   const queryClient = useQueryClient()
   const loaded = useAgentFile(agentId, file)
   const [preview, setPreview] = useState<string | null>(null)
@@ -147,6 +78,11 @@ function FileEditor({
   useEffect(() => {
     latest.current = value
   })
+
+  /** The buttons go when there is nothing to save: whoever pressed one goes on in the text. */
+  function keepFocus() {
+    if (document.activeElement?.closest('.team-file-actions')) text.current?.focus()
+  }
 
   const previewMutation = useMutation({
     mutationFn: async () =>
@@ -172,10 +108,15 @@ function FileEditor({
       queryClient.setQueryData(fileKey(agentId, file), { content: submit.content, etag })
       void queryClient.invalidateQueries({ queryKey: ['team', 'detail', agentId], exact: true })
       // Edits typed while the request was in flight stay a draft on top of what was saved.
-      onSaved(submit.content, etag)
+      setDraft((now) =>
+        !now || now.text === submit.content
+          ? undefined
+          : { text: now.text, base: { content: submit.content, etag } },
+      )
       setPreview(null)
       setConflict(null)
       setSaved(latest.current === submit.content)
+      keepFocus()
     },
     onError(error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -190,7 +131,7 @@ function FileEditor({
   async function reloadTheirs() {
     const result = await loaded.refetch()
     if (result.data) {
-      onDraft(undefined)
+      setDraft(undefined)
       setConflict(null)
       setPreview(null)
       save.reset()
@@ -226,50 +167,61 @@ function FileEditor({
         save.mutate({ content: value, etag: data.etag })
       }}
     >
-      <label htmlFor={`file-${file}`} className="team-visually-hidden">
-        {file} contents
+      <label htmlFor={`file-${file}`} title={file}>
+        <b id={`file-${file}-name`}>{labels[file].name}</b>{' '}
+        <span className="muted">{labels[file].hint}</span>
       </label>
       <textarea
+        ref={text}
+        aria-label={`${file} contents`}
         id={`file-${file}`}
         className="team-file-text"
         spellCheck={false}
         value={value}
         onChange={(event) => {
           const text = event.target.value
-          onDraft(
+          setDraft(
             text === data.content && data.etag === fresh.etag ? undefined : { text, base: data },
           )
           setPreview(null)
           setSaved(false)
         }}
       />
-      <div className="team-file-actions">
-        <button
-          type="button"
-          disabled={!changed || previewMutation.isPending}
-          onClick={() => previewMutation.mutate()}
-        >
-          Preview changes
-        </button>
-        <button type="submit" className="team-primary" disabled={!changed || save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-        {changed && (
+      {(changed || save.isPending) && (
+        <div className="team-file-actions">
+          <button
+            type="submit"
+            className="team-primary"
+            disabled={!changed || save.isPending}
+            aria-describedby={`file-${file}-name`}
+          >
+            {save.isPending ? 'Saving…' : 'Save'}
+          </button>
           <button
             type="button"
-            onClick={() => {
-              onDraft(undefined)
-              setPreview(null)
-              setConflict(null)
-            }}
+            disabled={!changed || previewMutation.isPending}
+            onClick={() => previewMutation.mutate()}
           >
-            Discard changes
+            Preview changes
           </button>
-        )}
-        <span role="status" className="team-muted-strong">
-          {saved ? `Saved ${file}.` : ''}
-        </span>
-      </div>
+          {changed && (
+            <button
+              type="button"
+              onClick={() => {
+                keepFocus()
+                setDraft(undefined)
+                setPreview(null)
+                setConflict(null)
+              }}
+            >
+              Discard changes
+            </button>
+          )}
+        </div>
+      )}
+      <span role="status" className="team-muted-strong">
+        {saved ? `Saved ${file}.` : ''}
+      </span>
       {previewMutation.isError && <p role="alert">Couldn’t preview changes. Try again.</p>}
       {failure && <p role="alert">{failure}</p>}
       {preview !== null && !conflict && (

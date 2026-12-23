@@ -1,9 +1,21 @@
-import type { AgentSummary, TaskColumn, TaskSummary } from '@score/contract'
-import { useState } from 'react'
+import type { AgentSummary, TaskSummary } from '@score/contract'
+import { useState, type DragEvent } from 'react'
+import { Link } from 'react-router'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { agentDisplayName, agentNameColor } from './bold-agents.ts'
-import { boardColumn, DONE_LIMIT, elapsedLabel, progressPercent } from './bold-tasks-model.ts'
-import { agentOf, roomName, type Lookup } from './bold-tasks-page-model.ts'
+import {
+  BOARD_PLACES,
+  DONE_LIMIT,
+  elapsedLabel,
+  moveTo,
+  placeOf,
+  placeTitle,
+  taskChat,
+  taskMoves,
+  type BoardPlace,
+} from './bold-tasks-model.ts'
+import { agentOf, type Lookup } from './bold-tasks-page-model.ts'
+import type { TaskMover } from './use-task-mover.ts'
 
 export function AgentTag({ agent }: { agent: AgentSummary | undefined }) {
   if (!agent) return <span className="bold-tb-agent bold-tb-agent--none">Unassigned</span>
@@ -15,72 +27,133 @@ export function AgentTag({ agent }: { agent: AgentSummary | undefined }) {
   )
 }
 
-function TaskBadge({ task }: { task: TaskSummary }) {
-  if (!task.badge) return null
-  return (
-    <span className={`bold-tb-badge bold-tb-badge--${task.badge.kind}`}>{task.badge.label}</span>
-  )
+/** The one chip of a card: "In review" (shown in Doing), else the task's badge. "Needs you" is the column's own name. */
+function TaskChip({ task }: { task: TaskSummary }) {
+  const { badge } = task
+  if (badge && badge.kind !== 'needs_you')
+    return (
+      <span className={`bold-tb-badge bold-tb-badge--${badge.kind}`} title={badge.label}>
+        {badge.label}
+      </span>
+    )
+  return task.column === 'in_review' ? <span className="bold-tb-badge">In review</span> : null
 }
 
-function Progress({ task }: { task: TaskSummary }) {
-  const percent = progressPercent(task)
-  if (percent === null) return null
+/** Where the task stands and where it can go from here: the menu of a phone, a keyboard and anyone who doesn't drag. */
+function PlaceChoice({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
+  const here = placeOf(task)
+  const { busy } = mover.stateOf(task)
+  const places = BOARD_PLACES.filter(({ id }) => id === here || moveTo(task, id))
+  if (places.length < 2) return null
   return (
-    <span
-      className="bold-tb-progress"
-      role="progressbar"
-      aria-label={`Progress on ${task.title}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
+    <select
+      className="bold-tb-place"
+      aria-label={`Move ${task.key} ${task.title}`}
+      value={busy?.to ?? here}
+      disabled={busy !== null}
+      onChange={(event) => {
+        const move = moveTo(task, event.target.value as BoardPlace)
+        if (move) void mover.run(task, move)
+      }}
     >
-      <span style={{ width: `${percent}%` }} />
-    </span>
+      {places.map(({ id, title }) => (
+        <option key={id} value={id}>
+          {title}
+        </option>
+      ))}
+    </select>
   )
 }
 
-export function CardBody({ task, lookup }: { task: TaskSummary; lookup: Lookup }) {
-  return (
-    <>
-      <span className="bold-tb-card-top">
-        <span>{task.key}</span>
-        <span>{roomName(lookup, task.roomId)}</span>
-      </span>
-      <span className="bold-tb-card-title">{task.title}</span>
-      <TaskBadge task={task} />
-      <Progress task={task} />
-      <span className="bold-tb-card-foot">
-        <AgentTag agent={agentOf(lookup, task.assignee)} />
-        <span className="bold-tb-time">{elapsedLabel(task)}</span>
-      </span>
-    </>
-  )
+export type BoardDrag = {
+  task: TaskSummary | null
+  start: (task: TaskSummary) => void
+  end: () => void
 }
 
 function TaskCard({
   task,
   lookup,
-  selected,
+  mover,
+  drag,
   onPick,
 }: {
   task: TaskSummary
   lookup: Lookup
-  selected: boolean
+  mover: TaskMover
+  drag: BoardDrag
   onPick: () => void
 }) {
-  const needs = boardColumn(task) === 'needs_you'
+  const needs = placeOf(task) === 'needs_you'
+  const agent = agentOf(lookup, task.assignee)
+  const { busy, sent, error } = mover.stateOf(task)
+  const movable = busy === null && taskMoves(task).some((move) => move.to)
+  const chat = taskChat(task, lookup.agents)
   return (
-    <button
-      type="button"
+    <article
       className={`bold-tb-card${needs ? ' bold-tb-need' : ''}`}
       // A card that waits for the person is a decision marker no theme may hide.
       data-protected={needs ? 'flex' : undefined}
-      aria-pressed={selected}
-      aria-label={`${task.key} ${task.title}`}
-      onClick={onPick}
+      data-dragging={drag.task?.id === task.id || undefined}
+      aria-label={task.title}
+      draggable={movable}
+      onDragStart={(event: DragEvent) => {
+        event.dataTransfer?.setData('text/plain', task.title)
+        drag.start(task)
+      }}
+      onDragEnd={drag.end}
     >
-      <CardBody task={task} lookup={lookup} />
-    </button>
+      <div className="bold-tb-card-head">
+        {agent && <AgentGlyph agent={agent} size="xs" bare decorative />}
+        <button
+          type="button"
+          className="bold-tb-card-title"
+          aria-label={`${task.key} ${task.title}`}
+          aria-haspopup="dialog"
+          onClick={onPick}
+        >
+          {task.title}
+        </button>
+      </div>
+      <div className="bold-tb-card-line">
+        <span className="bold-tb-who">
+          {[agent ? agentDisplayName(agent) : 'Unassigned', elapsedLabel(task)]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        <PlaceChoice task={task} mover={mover} />
+      </div>
+      <div className="bold-tb-card-foot">
+        {needs && !movable && !busy && (
+          <button type="button" className="btn sm bold-tb-decide" onClick={onPick}>
+            Review and decide
+          </button>
+        )}
+        {chat && (
+          <Link
+            className="btn sm ghost bold-tb-chat"
+            to={chat}
+            draggable={false}
+            aria-label={`Open chat of ${task.title}`}
+          >
+            Open chat
+          </Link>
+        )}
+        <TaskChip task={task} />
+      </div>
+      {sent?.to && (
+        <p className="bold-tb-note" role="status">
+          {sent.to === 'doing'
+            ? `Asked. It moves when ${agent ? agentDisplayName(agent) : 'an agent'} begins.`
+            : `Asked. It moves to ${placeTitle(sent.to)} in a moment.`}
+        </p>
+      )}
+      {error && (
+        <p className="bold-request-error" role="alert">
+          {error}
+        </p>
+      )}
+    </article>
   )
 }
 
@@ -89,45 +162,69 @@ export function Column({
   title,
   tasks,
   lookup,
-  selectedId,
+  mover,
+  drag,
   onPick,
-  filtered,
 }: {
-  id: TaskColumn
+  id: BoardPlace
   title: string
   tasks: TaskSummary[]
   lookup: Lookup
-  selectedId: string | null
+  mover: TaskMover
+  drag: BoardDrag
   onPick: (id: string) => void
-  filtered: boolean
 }) {
-  const [older, setOlder] = useState(false)
-  const shown = id === 'done' && !older ? tasks.slice(0, DONE_LIMIT) : tasks
+  const [all, setAll] = useState(false)
+  const [over, setOver] = useState(false)
+  const shown = id === 'done' && !all ? tasks.slice(0, DONE_LIMIT) : tasks
   const hidden = tasks.length - shown.length
+  const move = drag.task ? moveTo(drag.task, id) : undefined
+  const waits = id === 'needs_you' && tasks.length > 0
   return (
-    <section className="bold-tb-col" aria-label={title} data-column={id}>
+    <section
+      className="bold-tb-col"
+      aria-label={title}
+      data-column={id}
+      data-drop={move ? (over ? 'over' : 'open') : undefined}
+      onDragOver={(event) => {
+        if (!move) return
+        event.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={(event) => {
+        setOver(false)
+        if (!move || !drag.task) return
+        event.preventDefault()
+        void mover.run(drag.task, move)
+        drag.end()
+      }}
+    >
       <h2>
         <span>{title}</span>
-        <span className="bold-tb-count">{tasks.length}</span>
+        <span
+          className={waits ? 'bold-tb-count bold-tb-pill' : 'bold-tb-count'}
+          data-protected={waits ? 'inline-flex' : undefined}
+        >
+          {tasks.length}
+        </span>
       </h2>
       {shown.map((task) => (
         <TaskCard
           key={task.id}
           task={task}
           lookup={lookup}
-          selected={task.id === selectedId}
+          mover={mover}
+          drag={drag}
           onPick={() => onPick(task.id)}
         />
       ))}
       {hidden > 0 && (
-        <button type="button" className="btn sm ghost" onClick={() => setOlder(true)}>
-          Show older ({hidden})
+        <button type="button" className="btn sm ghost" onClick={() => setAll(true)}>
+          Show more ({hidden})
         </button>
-      )}
-      {tasks.length === 0 && (
-        <p className="bold-tb-empty">
-          {filtered ? 'Nothing here for this filter.' : 'Nothing here.'}
-        </p>
       )}
     </section>
   )

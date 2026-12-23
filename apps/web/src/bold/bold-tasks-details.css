@@ -1,18 +1,3 @@
-/* the side panel */
-[data-ui='bold'] .bold-tb-panel {
-  flex: 1 1 340px;
-  max-width: 420px;
-  min-width: 0;
-  background: var(--panel);
-  border-radius: var(--r-card);
-  padding: var(--s5);
-}
-
-/* Nothing picked: the board has the whole row, as in the prototype. */
-[data-ui='bold'] .bold-tb-panel:has(> .bold-tb-empty) {
-  display: none;
-}
-
 [data-ui='bold'] .bold-tb-panel-body {
   display: flex;
   flex-direction: column;
@@ -237,56 +222,6 @@
   font: inherit;
 }
 
-/* phone */
-[data-ui='bold'] .bold-tb-phone-needs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
-[data-ui='bold'] .bold-tb-phone-needs h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink2);
-}
-
-[data-ui='bold'] .bold-tb-tabs {
-  display: flex;
-  gap: var(--s2);
-  overflow-x: auto;
-  padding-bottom: var(--s1);
-}
-
-[data-ui='bold'] .bold-tb-tabs button {
-  flex: none;
-  min-height: 40px;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-tb-tabs button[aria-selected='true'] {
-  background: var(--field);
-  border-color: var(--ink2);
-}
-
-[data-ui='bold'] .bold-tb-tabs button span {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-[data-ui='bold'] .bold-tb-phone-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
 /* On a phone a task opens as a bottom sheet (mock-up 20-tasks-phone): a grip, the panel, the page dimmed behind. */
 [data-ui='bold'] .bold-tb-sheet {
   position: fixed;
@@ -317,7 +252,7 @@
   display: none;
 }
 
-/* The side sheet (601-1279px): the details panel slides over the board's right edge; the dim is its own shadow, so no
+/* Wider than a phone the details slide over the board's right edge; the dim is its own shadow, so no
    extra fixed element exists for a theme to hide. */
 [data-ui='bold'] .bold-tb-sheet--side {
   inset: 0 0 0 auto;
@@ -330,9 +265,34 @@
   clip-path: inset(0 0 0 -100vmax);
 }
 
-/* The second action on a needs-you card sits on the card's own ink: it takes the card's colours, not the page's. */
-[data-ui='bold'] .bold-tb-need .bold-tb-need-more {
-  color: inherit;
-  border-color: currentColor;
-  background: transparent;
+[data-ui='bold'] .bold-tb-progress {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+[data-ui='bold'] .bold-tb-progress > span {
+  display: block;
+  height: 6px;
+  background: #7db8ff;
+  border-radius: 999px;
+}
+
+[data-ui='bold'] .bold-tb-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-tb-agent--none {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-tb-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }

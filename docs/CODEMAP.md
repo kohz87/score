@@ -49,14 +49,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/workflows/workflows-page.css` — Workflows head, the Runs table and chips (`bold-wfp-` classes).
 - `apps/web/src/bold/bold-team-fixtures.ts` — shared Team test agents, runtimes, operations and response fixtures.
 - `apps/web/src/bold/bold-team-helpers.tsx` — shared Team test fetch stub, render setup, lifecycle state and removal helpers.
-- `apps/web/src/bold/BoldTeam.tsx` — the Agents page: agent cards, Add agent, subagent setup and Pause everyone.
+- `apps/web/src/bold/BoldTeam.tsx` — the Agents page: compact cards (the whole card opens the agent; a small Message), Add agent, the ⋯ menu with Pause everyone and the line while it holds, subagent setup.
 - `apps/web/src/bold/SubagentSetupCard.tsx` — the Agents page's subagent setup card: GET, Apply, Not now and errors.
 - `apps/web/src/bold/SubagentSetupCard.test.tsx` — subagent setup card responses, Apply filtering, dismissal and errors.
 - `apps/web/src/bold/bold-team.css` — Team and one-agent style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-team-cards.css` — Team agent-card grid, identity, actions, screen previews and subagent setup.
+- `apps/web/src/bold/bold-team-cards.css` — Agents page: card grid, identity, state and engine, figures, the paused line and subagent setup.
 - `apps/web/src/bold/agent-figures.ts` — the figures of an agent's card: open tasks, done and runs in 7 days, only where counted.
 - `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Persona/Asks cards and classic editor recolours (header: `agent-page/agent-head.css`; menu and sections: `agent-page/agent-page.css`).
-- `apps/web/src/bold/bold-team-responsive.css` — narrow and portrait-tablet layouts for Team pages and cards.
+- `apps/web/src/bold/bold-team-responsive.css` — the head of an agent's page under 860px.
 - `apps/web/src/bold/bold-team-status.css` — where-it-works badges, removal panel and setup/removal status cards.
 - `apps/web/src/bold/bold-workbench.css` — Workbench style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-workbench-head.css` — Workbench panel tokens, head, tabs and state/error lines.
@@ -69,13 +69,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTasks-helpers.tsx` — shared Task test state, fixtures, fetch stub, render setup and query helpers.
 - `apps/web/src/bold/recipe-model-helpers.ts` — shared recipe fixtures and graph-versus-validator comparison helpers.
 - `apps/web/src/bold/BoldAgent.tsx` — one agent's page (decision 180): data, pause, Remove, hash links; composes the header, section menu and sections.
-- `apps/web/src/bold/agent-page/` — the tidied agent page (mock-up 26): header and ⋯ menu, section menu, one component per section, the coding agent's sections.
-- `apps/web/src/bold/agent-page/AgentHeader.tsx` — look, name, role, Edit, one status line, Message, Pause, Its screen and the ⋯ menu.
+- `apps/web/src/bold/agent-page/` — the tidied agent page (v2 prototype): head and ⋯ menu, Profile and Runs on, a row of links, one component per section, the coding agent's sections.
+- `apps/web/src/bold/agent-page/AgentHeader.tsx` — the way back; look, name, role, one status line, Message, Pause, Its screen and the ⋯ menu (name, role and look; live session; Remove).
 - `apps/web/src/bold/agent-page/AgentMoreMenu.tsx` — the ⋯ menu: opens on click, closes on Escape or a click outside.
-- `apps/web/src/bold/agent-page/AgentEditPanel.tsx` — the header's Edit: Name and role plus Looks, side by side.
-- `apps/web/src/bold/agent-page/AgentSectionMenu.tsx` — the sticky section menu (a chip row on a phone) and "Remove {agent}".
+- `apps/web/src/bold/agent-page/AgentEditPanel.tsx` — "Change name, role and look" of the ⋯ menu: Name and role plus Looks, side by side.
+- `apps/web/src/bold/agent-page/AgentSectionMenu.tsx` — the sticky row of links between Profile and Runs on and the sections under them, and "Remove {agent}".
 - `apps/web/src/bold/agent-page/agent-sections.ts` — the section list, the old `#agent-…` hash targets and the scroll helpers.
-- `apps/web/src/bold/agent-page/PersonalitySection.tsx` — Persona: one section, the heading and the Persona / Instructions toggles on one row.
+- `apps/web/src/bold/agent-page/PersonalitySection.tsx` — Profile of a Hermes agent: its two texts, one under the other (`routes/team/AgentFiles.tsx`).
 - `apps/web/src/bold/agent-page/persona-model.ts` — the words for an agent's texts by engine: Persona and Instructions, or one text.
 - `apps/web/src/bold/agent-page/engine-sections.ts` — what an agent's engine can do on its page, and the one line for a section it lacks.
 - `apps/web/src/bold/agent-page/SectionGap.tsx` — such a section: its title and that line.
@@ -110,8 +110,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/AssignedTile.tsx` — Assigned: a read-only line of the agent's scheduled jobs, workflow steps and open tasks, with Open schedules and New schedule.
 - `apps/web/src/bold/agent-page/use-agent-files.ts` — whether the Files panel is open, from the `?path=` link.
 - `apps/web/src/bold/agent-page/CodingSections.tsx` — a coding agent's sections: Personality and instructions, Runs on, Safety, Tools, the line for memory and skills, Work.
-- `apps/web/src/bold/agent-page/agent-page.css` — section menu (sticky; chips on a phone), sections, tiles and Model rows.
-- `apps/web/src/bold/agent-page/agent-head.css` — the page's header, its edit form and ⋯ menu, and its order on a phone.
+- `apps/web/src/bold/agent-page/agent-page.css` — Profile and Runs on side by side, the row of links, sections, tiles and Model rows.
+- `apps/web/src/bold/agent-page/agent-head.css` — the page's head, its edit form and ⋯ menu, and its order on a phone.
 - `apps/web/src/bold/bold-team-agent-engines.test.tsx` — a Score agent's page, its own routes for Remove and name, and every link into the page.
 - `apps/web/src/bold/score-agent-page.test.tsx` — no control on a Score agent's page for what its engine lacks; the coding page's quota line and folder path.
 - `apps/web/src/bold/bold-team-agent-sections.test.tsx` — the section menu, Model rows, summaries that open cards, Remove, the coding page and the phone chips.
@@ -308,7 +308,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-shell-model.ts` — bold shell view types and path-to-view helper.
 - `apps/web/src/bold/BoldTaskEdit.tsx` — New task dialog and the compatibility exports for task edit, moves and archive.
 - `apps/web/src/bold/BoldTaskEditForm.tsx` — task title, description and assignee editing form.
-- `apps/web/src/bold/BoldTaskMoves.tsx` — task column moves and their request state.
+- `apps/web/src/bold/BoldTaskMoves.tsx` — the moves of a task as buttons in its details.
 - `apps/web/src/bold/BoldTaskArchive.tsx` — in-place archive confirmation and action.
 - `apps/web/src/bold/bold-task-edit-model.ts` — task edit request messages and the ready-agent filter.
 - `apps/web/src/bold/repeating/` — Workflows › Scheduled (decisions 183, 190): the list of every schedule (agents' Hermes jobs and workflow schedules), the new / edit panel, phone cards and sheet.
@@ -339,13 +339,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/repeating-form.test.ts` — the form's problems and the create and patch bodies.
 - `apps/web/src/bold/repeating/schedule-words.test.ts` — schedule words, round trip, next text and preview.
 - `apps/web/src/bold/use-task-dialog-focus.ts` — modal task dialog focus and Escape lifecycle.
-- `apps/web/src/bold/BoldTasks.tsx` — Tasks route state, filters and board/panel composition.
-- `apps/web/src/bold/BoldTasksCards.tsx` — task cards, card contents and board columns.
-- `apps/web/src/bold/BoldTasksFilters.tsx` — agent and room filter chips.
-- `apps/web/src/bold/BoldTasksNeeds.tsx` — needs-you approval, unblock and phone action cards.
-- `apps/web/src/bold/BoldTasksPanel.tsx` — task details panel with facts, steps, comments and actions.
+- `apps/web/src/bold/BoldTasks.tsx` — the Tasks page: title with its one or two small filters, four columns, the details in a sheet.
+- `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column that takes a dragged card.
+- `apps/web/src/bold/BoldTasksFilters.tsx` — filter chips, used by the Scheduled list.
+- `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval or unblock.
+- `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.
 - `apps/web/src/bold/BoldTasksSheet.tsx` — task details sheet with focus and Escape handling.
 - `apps/web/src/bold/bold-tasks-page-model.ts` — task page lookup types and agent/room lookup helpers.
+- `apps/web/src/bold/use-task-mover.ts` — moving a task, one request for a drop, a card's choice and the details' buttons, and what is said meanwhile.
 - `apps/web/src/bold/use-task-post.ts` — task unblock/comment request hook and failure copy.
 - `apps/web/src/bold/bold-library.css` — Library style entry; imports the panel stylesheets in cascade order.
 - `apps/web/src/bold/bold-library-panel.css` — Library panel surface, navigation, search, groups, note rows, byline and empty list.
@@ -427,9 +428,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-screen-responsive.css` — Narrow-layout and reduced-motion overrides for the screen.
 - `apps/web/src/bold/bold-screen-live.css` — Live screen card and its screen-off/error lines.
 - `apps/web/src/bold/bold-tasks.css` — Tasks board style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-tasks-board.css` — Tasks page head, filters, board layout and columns.
-- `apps/web/src/bold/bold-tasks-cards.css` — Task cards, badges, agent attribution, progress and empty states.
-- `apps/web/src/bold/bold-tasks-details.css` — Task details panel, needs/approval, steps, comments, phone tabs and sheets.
+- `apps/web/src/bold/bold-tasks-board.css` — Tasks page head, the small choices, the four columns and where a dragged card may land.
+- `apps/web/src/bold/bold-tasks-cards.css` — task cards and badges.
+- `apps/web/src/bold/bold-tasks-chips.css` — the filter chips and the empty line of the Scheduled list.
+- `apps/web/src/bold/bold-tasks-details.css` — task details, needs/approval, progress, steps, comments and sheets.
 - `apps/web/src/bold/bold-tasks-edit.css` — New task, edit, move, archive and confirm dialog surfaces.
 - `apps/web/src/bold/BoldRecipes.tsx` — Workflows › Designer (`/b/workflows`): the Workflows head, the workflows list, the library or the editor, and for a saved workflow its Repeats cards.
 - `apps/web/src/bold/BoldRecipes-helpers.tsx` — shared fetch setup, mount and fixtures helpers for the Recipes test suites.
@@ -1958,8 +1960,6 @@ likely to be the entry point for a change.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
-- `apps/web/src/bold/tasks-tabs/` — the Tasks board's header and its styles (the views nav left with Workflows, RT.U1-3).
-- `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the Tasks header: title, action, "needs you" and the page's line.
 - `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the side cards (Before each run, Last runs), the recipes list on the left, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.
 - `apps/web/src/bold/BoldRecipes-step-model.test.tsx` — a step's model and effort: pills, choices, saved into the definition, cleared.

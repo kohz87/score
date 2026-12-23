@@ -16,7 +16,7 @@ test('team list opens an agent profile with its cards and a style popover', asyn
   await expect(page).toHaveURL('/b/agents/builder')
   await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
   // The personality file and the skills sit on the page (Skills open from Memory and skills).
-  await expect(page.getByRole('heading', { name: 'Persona', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Profile', level: 2 })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'SOUL.md contents' })).toBeVisible()
   await page.getByRole('button', { name: 'Manage skills' }).click()
   await expect(
@@ -31,7 +31,8 @@ test('team list opens an agent profile with its cards and a style popover', asyn
     const builder = agents.items.find((item: { id: string }) => item.id === 'builder')
     await route.fulfill({ json: { ...builder, style: body } })
   })
-  await page.getByRole('button', { name: 'Change name, role and look' }).click()
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Change name, role and look' }).click()
   await page.getByRole('button', { name: /Change .* colour and shape/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Agent appearance' })
   await dialog.getByRole('radio', { name: 'flower' }).check()

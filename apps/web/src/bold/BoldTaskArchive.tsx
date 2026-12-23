@@ -4,7 +4,7 @@ import { newId } from '../data/ids.ts'
 import { taskAction, useTaskRefresh } from './room/task-queries.ts'
 import { failureText } from './bold-task-edit-model.ts'
 
-/** Archive takes a task off the board; it asks first, in place. Hermes keeps its history. */
+/** Archive takes a task off the board; it asks first, in place. Its history is kept. */
 export function ArchiveBox({ taskId, onArchived }: { taskId: string; onArchived: () => void }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -53,7 +53,7 @@ export function ArchiveBox({ taskId, onArchived }: { taskId: string; onArchived:
         aria-label="Archive this task?"
       >
         <b>Archive this task?</b>
-        <p>It leaves the board. Hermes keeps its history.</p>
+        <p>It leaves the board. Its history is kept.</p>
         {error && (
           <p className="bold-request-error" role="alert">
             {error}
@@ -81,7 +81,7 @@ export function ArchiveBox({ taskId, onArchived }: { taskId: string; onArchived:
     )
   return (
     <div className="bold-tb-archive">
-      <p>Archive takes it off the board. Hermes keeps its history.</p>
+      <p>Archive takes it off the board. Its history is kept.</p>
       <button
         ref={openRef}
         type="button"

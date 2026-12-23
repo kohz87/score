@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { mcp } from './agent-more/agent-more-helpers.tsx'
 import { open } from './bold-team-helpers.tsx'
-
-const agentPageCss = readFileSync(join(import.meta.dirname, 'agent-page', 'agent-page.css'), 'utf8')
 
 const channel = (label: string, platform: string, status: 'connected' | 'disconnected') => ({
   platform,
@@ -92,39 +88,42 @@ test('Work: Recent runs lists the last two runs in one line each, and All runs o
   expect(document.getElementById('agent-history')).not.toBeNull()
 })
 
-test('Persona is one section: its heading and both text toggles on one row, with no card inside', async () => {
+test('Profile shows both texts at once, each with its own Save once it differs, and no card inside', async () => {
+  const base = vi.mocked(fetch).getMockImplementation()!
+  const puts: string[] = []
+  vi.mocked(fetch).mockImplementation((input, init) => {
+    const file = /\/api\/agents\/builder\/files\/([\w.]+)$/.exec(String(input))?.[1]
+    if (!file) return base(input, init)
+    if (init?.method !== 'PUT')
+      return Promise.resolve(Response.json({ content: `Stored ${file}`, etag: 'a'.repeat(64) }))
+    puts.push(file)
+    return Promise.resolve(Response.json({ etag: 'b'.repeat(64) }))
+  })
   open('/b/agents/builder')
-  const heading = await screen.findByRole('heading', { name: 'Persona', level: 2 })
-  const row = heading.parentElement!
-  expect(row.classList.contains('bold-agent-files-head')).toBe(true)
-  const toggles = within(row).getByRole('group', { name: 'Text to edit' })
-  const soul = within(toggles).getByRole('button', { name: 'Persona' })
-  expect(soul.getAttribute('aria-pressed')).toBe('true')
-  fireEvent.click(within(toggles).getByRole('button', { name: 'Instructions' }))
-  expect(
-    within(toggles).getByRole('button', { name: 'Instructions' }).getAttribute('aria-pressed'),
-  ).toBe('true')
-  expect(screen.getByText('AGENTS.md').parentElement!.textContent).toBe(
-    'How it works and what it reports · AGENTS.md',
-  )
-  expect(document.querySelector('#agent-personality .card')).toBeNull()
-  expect(document.querySelector('#agent-personality .team-card')).toBeNull()
+  const profile = await screen.findByRole('region', { name: 'Profile' })
+  const field = (name: string) =>
+    within(profile).findByRole<HTMLTextAreaElement>('textbox', { name: `${name} contents` })
+  const [persona, rules] = [await field('SOUL.md'), await field('AGENTS.md')]
+  expect(profile.textContent).toContain('Persona who it is and how it talks')
+  expect(profile.textContent).toContain('Instructions how it works and what it reports')
+  expect(within(profile).queryByRole('button', { name: 'Save' })).toBeNull()
+  fireEvent.change(persona, { target: { value: 'Mine' } })
+  fireEvent.change(rules, { target: { value: 'My rules' } })
+  const [, second] = within(profile).getAllByRole('button', { name: 'Save' })
+  second!.focus()
+  fireEvent.click(second!)
+  expect(await within(profile).findByText('Saved AGENTS.md.')).toBeDefined()
+  // One text's save sends that text only, keeps the other's draft, and leaves the focus in what was saved.
+  expect(puts).toEqual(['AGENTS.md'])
+  expect(persona.value).toBe('Mine')
+  expect(rules.value).toBe('My rules')
+  expect(document.activeElement).toBe(rules)
+  expect(within(profile).getAllByRole('button', { name: 'Save' })).toHaveLength(1)
+  expect(profile.querySelector('.card, .team-card')).toBeNull()
 })
 
 test('a link to a summary’s card (#agent-channels) opens that card in place', async () => {
   open('/b/agents/builder#agent-channels')
   expect(await screen.findByRole('heading', { name: 'Channels', level: 3 })).toBeDefined()
   expect(document.getElementById('agent-channels')).not.toBeNull()
-})
-
-test('on a phone the Persona toggles scroll sideways inside their row and never wrap a label', () => {
-  const toggles = agentPageCss.slice(
-    agentPageCss.indexOf('.bold-agent-files-toggles {'),
-    agentPageCss.indexOf('}', agentPageCss.indexOf('.bold-agent-files-toggles {')),
-  )
-  expect(toggles).toContain('overflow-x: auto')
-  expect(toggles).toContain('flex-wrap: nowrap')
-  expect(agentPageCss).toMatch(/\.bold-agent-files-toggles button \{[^}]*white-space: nowrap/)
-  // The phone keeps the toggles on the heading's row: the row is a flex row, not a stack.
-  expect(agentPageCss).toMatch(/\.bold-agent-files-head \{[^}]*display: flex/)
 })

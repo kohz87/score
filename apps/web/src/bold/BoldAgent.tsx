@@ -20,7 +20,6 @@ import { AgentHeader } from './agent-page/AgentHeader.tsx'
 import { AgentSectionMenu } from './agent-page/AgentSectionMenu.tsx'
 import { hashTarget, scrollToTarget } from './agent-page/agent-sections.ts'
 import { agentCan } from './agent-page/engine-sections.ts'
-import { personaWords } from './agent-page/persona-model.ts'
 import { ScoreSections } from './agent-page/ScoreSections.tsx'
 import { CodingSections } from './agent-page/CodingSections.tsx'
 import { MemorySection } from './agent-page/MemorySection.tsx'
@@ -44,7 +43,7 @@ import './agent-page/coding-page.css'
 import './agent-page/place.css'
 import './connectors/connectors.css'
 
-/** One agent on the bold shell (mock-up 26): the header, a section menu, and one column of sections. */
+/** One agent on the bold shell (v2 prototype): the head, Profile and Runs on side by side, then a row of links and the other sections. */
 export function BoldAgentPage() {
   const { agentId = '' } = useParams()
   return <AgentProfile key={agentId} agentId={agentId} />
@@ -163,20 +162,28 @@ function AgentProfile({ agentId }: { agentId: string }) {
     })
   }
 
+  const menu = (
+    <AgentSectionMenu
+      turnedOff={turnedOff}
+      name={agentDisplayName(agent)}
+      canRemove={canRemove}
+      removing={removing}
+      onRemove={openRemove}
+    />
+  )
+
   return (
     <section className="page bold-agent" aria-labelledby="agent-title">
       <AgentHeader
         agent={agent}
         agents={agents.data ?? []}
         waiting={waiting}
-        editing={editing}
-        canEdit
         inFlight={inFlight}
         failed={failed}
         pausePending={pause.isPending}
         terminalOffered={terminalOffered && !turnedOff}
         canRemove={canRemove}
-        onEdit={() => setEditing((open) => !open)}
+        onEdit={() => setEditing(true)}
         onPause={togglePause}
         onRemove={openRemove}
       />
@@ -224,52 +231,41 @@ function AgentProfile({ agentId }: { agentId: string }) {
           }}
         />
       )}
-      <div className="bold-agent-body">
-        <AgentSectionMenu
-          personaLabel={personaWords(agent).title}
-          turnedOff={turnedOff}
-          name={agentDisplayName(agent)}
-          canRemove={canRemove}
-          removing={removing}
-          onRemove={openRemove}
-        />
-        <div className="bold-agent-sections">
-          <BackToHermes agentId={agent.id} name={agentDisplayName(agent)} asks={own || coding} />
-          {own ? (
-            <ScoreSections
+      <div className="bold-agent-sections">
+        <BackToHermes agentId={agent.id} name={agentDisplayName(agent)} asks={own || coding} />
+        {own ? (
+          <ScoreSections
+            agent={agent}
+            menu={menu}
+            files={files}
+            onCloseFiles={closeFiles}
+            initialOpen={target?.open}
+          />
+        ) : coding ? (
+          <CodingSections
+            agent={agent}
+            menu={menu}
+            files={files}
+            onCloseFiles={closeFiles}
+            initialOpen={target?.open}
+          />
+        ) : (
+          <>
+            <PersonalitySection agent={agent} />
+            <ModelSection agent={agent} initialOpen={target?.open} onMove={() => setMoving(true)} />
+            {menu}
+            <SafetySection agent={agent} initialOpen={target?.open} />
+            <ToolsSection agent={agent} coding={false} initialOpen={target?.open} />
+            <MemorySection agent={agent} initialOpen={target?.open} />
+            <WorkSection
               agent={agent}
+              coding={false}
               files={files}
               onCloseFiles={closeFiles}
               initialOpen={target?.open}
             />
-          ) : coding ? (
-            <CodingSections
-              agent={agent}
-              files={files}
-              onCloseFiles={closeFiles}
-              initialOpen={target?.open}
-            />
-          ) : (
-            <>
-              <PersonalitySection agent={agent} />
-              <ModelSection
-                agent={agent}
-                initialOpen={target?.open}
-                onMove={() => setMoving(true)}
-              />
-              <SafetySection agent={agent} initialOpen={target?.open} />
-              <ToolsSection agent={agent} coding={false} initialOpen={target?.open} />
-              <MemorySection agent={agent} initialOpen={target?.open} />
-              <WorkSection
-                agent={agent}
-                coding={false}
-                files={files}
-                onCloseFiles={closeFiles}
-                initialOpen={target?.open}
-              />
-            </>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </section>
   )

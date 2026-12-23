@@ -1,6 +1,6 @@
-/** The sections of the agent page, in order: what the left menu (desktop) or the chip row (phone) jumps to. */
+/** The sections of the agent page, in order. The first two stand side by side at the top; the row of links has the rest. */
 export const AGENT_SECTIONS = [
-  { id: 'agent-personality', label: 'Persona' },
+  { id: 'agent-personality', label: 'Profile' },
   { id: 'agent-model', label: 'Runs on' },
   { id: 'agent-safety', label: 'Safety' },
   { id: 'agent-section-tools', label: 'Tools' },
@@ -10,17 +10,16 @@ export const AGENT_SECTIONS = [
 
 export type AgentSectionId = (typeof AGENT_SECTIONS)[number]['id']
 
-/** A turned-off engine (RT.E1) takes no turn: there is no model, safety or memory setting to jump to. */
-const TURNED_OFF_SECTIONS = AGENT_SECTIONS.filter(
-  ({ id }) => id !== 'agent-model' && id !== 'agent-safety' && id !== 'agent-memory-skills',
-)
+const BELOW = AGENT_SECTIONS.filter(({ id }) => id !== 'agent-personality' && id !== 'agent-model')
+/** A turned-off engine (RT.E1) takes no turn: there is no safety or memory setting to jump to. */
+const TURNED_OFF = BELOW.filter(({ id }) => id !== 'agent-safety' && id !== 'agent-memory-skills')
 
 /**
- * The same array each call, so the menu's observer is not rebuilt on every render. Every other agent has every section:
+ * The same array each call, so the row's observer is not rebuilt on every render. Every other agent has every section:
  * one its engine lacks says so in a line (engine-sections.ts).
  */
-export function sectionsFor(turnedOff = false) {
-  return turnedOff ? TURNED_OFF_SECTIONS : AGENT_SECTIONS
+export function linkedSections(turnedOff = false) {
+  return turnedOff ? TURNED_OFF : BELOW
 }
 
 /**
@@ -47,7 +46,7 @@ export const HASH_TARGETS: Record<
   'agent-permissions': { section: 'agent-safety', open: 'never' },
   'agent-channels': { section: 'agent-section-tools', open: 'channels' },
   'agent-score-access': { section: 'agent-section-tools', open: 'score-access' },
-  // Name, role and look are behind the header's Edit now, and Remove is in the ⋯ menu and the section menu.
+  // Name, role and look are in the ⋯ menu, and Remove is there and in the row of links.
   'agent-details': { section: 'agent-overview' },
   'agent-appearance': { section: 'agent-overview' },
   'agent-delete': { section: 'agent-overview' },

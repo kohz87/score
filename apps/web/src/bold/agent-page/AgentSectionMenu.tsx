@@ -1,28 +1,25 @@
 import { useEffect, useState } from 'react'
-import { sectionsFor, scrollToId } from './agent-sections.ts'
+import { linkedSections, scrollToId } from './agent-sections.ts'
 
 /**
- * The section menu (mock-up 26): a sticky column on a desktop, a row of chips that scrolls sideways inside itself on
- * a phone. "Remove {agent}" closes it; the person confirms in the Remove panel, so this only opens it.
+ * The row of links between Profile and Runs on and the sections under them; it stays at the top while they scroll.
+ * "Remove {agent}" closes it; the person confirms in the Remove panel, so this only opens it.
  */
 export function AgentSectionMenu({
-  personaLabel,
   turnedOff = false,
   name,
   canRemove,
   removing,
   onRemove,
 }: {
-  /** An agent with one text has another title for its first section (persona-model.ts). */
-  personaLabel: string
   turnedOff?: boolean
   name: string
   canRemove: boolean
   removing: boolean
   onRemove: () => void
 }) {
-  const sections = sectionsFor(turnedOff)
-  const [current, setCurrent] = useState<string>(sections[0]!.id)
+  const sections = linkedSections(turnedOff)
+  const [current, setCurrent] = useState<string | null>(null)
   // Follows the scroll where the browser can tell us (jsdom has no IntersectionObserver).
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
@@ -34,7 +31,7 @@ export function AgentSectionMenu({
           else seen.delete(entry.target.id)
         }
         const first = sections.find((section) => seen.has(section.id))
-        if (first) setCurrent(first.id)
+        setCurrent(first?.id ?? null)
       },
       { rootMargin: '-10% 0px -60% 0px' },
     )
@@ -57,22 +54,19 @@ export function AgentSectionMenu({
             scrollToId(section.id)
           }}
         >
-          {section.id === 'agent-personality' ? personaLabel : section.label}
+          {section.label}
         </a>
       ))}
       {canRemove && (
-        <>
-          <span className="bold-agent-menu-rule" aria-hidden />
-          <button
-            type="button"
-            className="bold-agent-menu-remove"
-            id="agent-remove-open"
-            aria-expanded={removing}
-            onClick={onRemove}
-          >
-            Remove {name}
-          </button>
-        </>
+        <button
+          type="button"
+          className="bold-agent-menu-remove"
+          id="agent-remove-open"
+          aria-expanded={removing}
+          onClick={onRemove}
+        >
+          Remove {name}
+        </button>
       )}
     </nav>
   )

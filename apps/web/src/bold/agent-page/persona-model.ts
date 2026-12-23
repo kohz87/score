@@ -8,7 +8,7 @@ export type PersonaWords = {
 }
 
 const PAIR: PersonaWords = {
-  title: 'Persona',
+  title: 'Profile',
   persona: 'Persona',
   instructions: 'Instructions',
   single: null,

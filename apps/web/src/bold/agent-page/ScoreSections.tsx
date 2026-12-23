@@ -1,4 +1,5 @@
 import type { AgentDetail } from '@score/contract'
+import type { ReactNode } from 'react'
 import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { AgentConnectorsSection } from './AgentConnectorsSection.tsx'
 import { agentCan, sectionGap } from './engine-sections.ts'
@@ -17,11 +18,14 @@ import { WorkSection } from './WorkSection.tsx'
  */
 export function ScoreSections({
   agent,
+  menu,
   files,
   onCloseFiles,
   initialOpen,
 }: {
   agent: AgentDetail
+  /** The row of links, after Profile and Runs on. */
+  menu: ReactNode
   files: { path: string | null } | null
   onCloseFiles: () => void
   initialOpen?: string
@@ -62,6 +66,7 @@ export function ScoreSections({
         )}
         {agentCan(agent, 'subagents') && <SubagentsCard agent={agent} />}
       </section>
+      {menu}
       <ScoreSafetySection agent={agent} profile={profile.data} initialOpen={initialOpen} />
       <AgentConnectorsSection agent={agent} />
       {sectionGap(agent, 'agent-memory-skills') === null ? (

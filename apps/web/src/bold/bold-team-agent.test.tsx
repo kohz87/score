@@ -1,13 +1,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { open, teamState } from './bold-team-helpers.tsx'
+import { open, teamState, openAgentEdit } from './bold-team-helpers.tsx'
 
-test('the agent page is one column of sections, with the section menu beside it and no More toggle', async () => {
+test('the agent page: Profile with both texts, Runs on with its engine, then every section, and no More toggle', async () => {
   open('/b/agents/builder')
   expect(await screen.findByRole('heading', { name: 'builder', level: 1 })).toBeDefined()
-  expect(screen.getByRole('heading', { name: 'Persona', level: 2 })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Profile', level: 2 })).toBeDefined()
   expect(await screen.findByRole('textbox', { name: 'SOUL.md contents' })).toBeDefined()
-  expect(screen.getByText('Hermes')).toBeDefined()
+  expect(await screen.findByRole('textbox', { name: 'AGENTS.md contents' })).toBeDefined()
+  expect(within(screen.getByRole('region', { name: 'Runs on' })).getByText('Hermes')).toBeDefined()
   expect(screen.getByText('Next model')).toBeDefined()
   expect(screen.getByText(/Falls back to demo\/safe/)).toBeDefined()
   expect(await screen.findByText(/This machine, as you · Not separated/)).toBeDefined()
@@ -83,7 +84,7 @@ test('Asks you first checkboxes update the permission through the classic mutati
 
 test('the header’s Edit offers name, role and the appearance editor', async () => {
   open('/b/agents/builder')
-  fireEvent.click(await screen.findByRole('button', { name: 'Change name, role and look' }))
+  await openAgentEdit()
   expect(await screen.findByRole('heading', { name: 'Name and role', level: 3 })).toBeDefined()
   const appearance = document.querySelector('#agent-appearance')!
   fireEvent.click(
@@ -134,7 +135,7 @@ test('a coding agent gets access, quota, password and the protected Codex note o
   expect(screen.queryByRole('heading', { name: /^Workspace/ })).toBeNull()
   expect(screen.queryByRole('heading', { name: /^Remembers/ })).toBeNull()
   expect(screen.getByRole('button', { name: 'Remove coder' })).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Change name, role and look' }))
+  await openAgentEdit()
   for (const title of ['Looks', 'Name and role'])
     expect(
       await screen.findByRole('heading', { name: new RegExp(`^${title}`), level: 3 }),

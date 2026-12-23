@@ -46,7 +46,7 @@ const tasks = [
 ]
 
 async function mockTasks(page: Page) {
-  const posts: string[] = []
+  const posts: { path: string; action: string }[] = []
   await page.route('**/api/tasks**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -82,7 +82,7 @@ async function mockTasks(page: Page) {
       })
     }
     if (request.method() === 'POST') {
-      posts.push(path)
+      posts.push({ path, action: (request.postDataJSON() as { action: string }).action })
       return route.fulfill({ json: { ok: true } })
     }
     return route.continue()
@@ -95,41 +95,64 @@ for (const size of sizes) {
     test.use({ viewport: size })
     const phone = size.width < 600
 
-    test('Tasks opens from the top bar, shows the columns, a task and the filters', async ({
+    test('Tasks opens from the rail: four columns, a task’s details, its place, its chat and the filter', async ({
       page,
     }) => {
-      await mockTasks(page)
+      const posts = await mockTasks(page)
       await pair(page)
       await page.goto('/b?open=1')
       await goTo(page, 'Tasks')
       await expect(page).toHaveURL(/\/b\/tasks$/)
       await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible()
-      await expect(page.getByText('1 task needs you')).toHaveAttribute(
-        'data-protected',
-        'inline-flex',
+      const column = (name: string) => page.getByRole('region', { name, exact: true })
+      const card = (key: string) => page.getByRole('article', { name: `Task ${key}` })
+      const boxes = await Promise.all(
+        ['To do', 'Doing', 'Needs you', 'Done'].map((name) => column(name).boundingBox()),
       )
-      if (phone) {
-        await expect(page.getByRole('region', { name: 'Needs you' })).toContainText('Task T-40')
-        await page.getByRole('tab', { name: /^Planned/ }).click()
-        await page.getByRole('button', { name: /T-41/ }).click()
-        const sheet = page.getByRole('dialog', { name: 'Task details' })
-        await expect(sheet).toContainText('Reproduce it')
-        await sheet.getByRole('button', { name: 'Close task details' }).click()
-        await expect(sheet).toBeHidden()
-      } else {
-        for (const name of ['Planned', 'Working', 'In review', 'Needs you', 'Done'])
-          await expect(page.getByRole('region', { name, exact: true })).toBeVisible()
-        await page.getByRole('button', { name: /T-38/ }).click()
-        const panel = page.getByRole('complementary', { name: 'Task details' })
-        await expect(panel).toContainText('Reproduce it')
-        await expect(panel).toContainText('Hermes: running')
-        await page.getByRole('button', { name: /T-40/ }).click()
-        await expect(panel.getByRole('button', { name: 'Unblock' })).toBeVisible()
-        const filter = page.getByRole('group', { name: 'Filter by agent' })
-        await filter.getByRole('button', { name: 'lead' }).click()
-        await expect(page.getByRole('button', { name: /T-46/ })).toBeVisible()
-        await expect(page.getByRole('button', { name: /T-38/ })).toHaveCount(0)
+      for (const box of boxes) {
+        expect(Math.abs(box!.width - boxes[0]!.width)).toBeLessThanOrEqual(1)
+        expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThanOrEqual(1)
       }
+      await expect(column('Doing').getByText('In review', { exact: true })).toBeVisible()
+      await expect(card('T-40')).toHaveAttribute('data-protected', 'flex')
+      if (phone) {
+        // Needs you stands outside the window: a line above the board says so and goes there.
+        const jump = page.getByRole('button', { name: '1 task needs you' })
+        await expect(jump).toHaveAttribute('data-protected', 'inline-flex')
+        await expect(card('T-40')).not.toBeInViewport()
+        await jump.click()
+      } else {
+        expect(boxes[3]!.x + boxes[3]!.width - boxes[0]!.x).toBe(1200)
+        await expect(column('Needs you').locator('.bold-tb-pill')).toHaveAttribute(
+          'data-protected',
+          'inline-flex',
+        )
+      }
+      await expect(card('T-40')).toBeInViewport()
+
+      // A press anywhere on the card opens its details; its own controls lie above that.
+      await card('T-38').locator('.bold-tb-who').click({ force: true })
+      const sheet = page.getByRole('dialog', { name: 'Task details' })
+      await expect(sheet).toContainText('Reproduce it')
+      await expect(sheet).toContainText('Hermes: running')
+      await sheet.getByRole('button', { name: 'Close task details' }).click()
+      await expect(sheet).toBeHidden()
+      await card('T-40').getByRole('combobox').selectOption('Doing')
+      await expect
+        .poll(() => posts)
+        .toEqual([{ path: '/api/tasks/t-block/actions', action: 'unblock' }])
+      if (!phone) {
+        await card('T-41').dragTo(column('Done'))
+        await card('T-41').dragTo(column('Doing'))
+        await expect
+          .poll(() => posts.slice(1))
+          .toEqual([{ path: '/api/tasks/t-plan/actions', action: 'start' }])
+      }
+      await page.getByRole('combobox', { name: 'Filter by agent' }).selectOption('lead')
+      await expect(card('T-46')).toBeVisible()
+      await expect(card('T-38')).toHaveCount(0)
+      await card('T-46').getByRole('link', { name: 'Open chat of Task T-46' }).click()
+      await expect(page).toHaveURL(/\/b\?with=lead/)
     })
 
     test('the old /tasks address lands on the board', async ({ page }) => {
