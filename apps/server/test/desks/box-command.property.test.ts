@@ -83,6 +83,7 @@ test('the switches of the trial are all there, each with a reason', () => {
       "--window-position=0,0",
       "--window-size=1440,900",
       "--proxy-server=http://127.0.0.1:3128",
+      "--hide-crash-restore-bubble",
       "--disable-extensions",
       "--disable-gpu",
     ]
