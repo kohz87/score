@@ -105,6 +105,7 @@ const add = () =>
     id: 'coder',
     name: 'Coder',
     runtime: 'claude-code',
+    acknowledgeReads: true,
     workspace,
     style: { color: '#19C39A', shape: 'hexagon' },
   })

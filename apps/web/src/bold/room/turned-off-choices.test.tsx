@@ -25,7 +25,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const SENTENCE = 'Claude Code is turned off in this version of Score.'
+const SENTENCE = 'Claude Code is turned off. You can turn it on in Settings › Connections.'
 const old: AgentSummary = { ...agents[1]!, id: 'old', name: 'old', runtime: 'claude-code' }
 const roster = [...agents, old]
 const coding = CodingAgentSchema.parse({

@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@score/contract'
+import { WAITS_FOR_PLACE, type AgentSummary } from '@score/contract'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 
@@ -13,7 +13,8 @@ export function RoomTyping({
     <>
       {Object.entries(typing).map(([agentId, text]) => {
         const agent = agents.find((item) => item.id === agentId)
-        if (!agent) return null
+        // The reply itself says that it waits.
+        if (!agent || text.startsWith(WAITS_FOR_PLACE)) return null
         return (
           <p className="bold-typing" key={agentId} role="status">
             <AgentGlyph
