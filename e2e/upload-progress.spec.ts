@@ -23,7 +23,7 @@ test('agent import shows a real upload percentage while the archive is sent, the
     })
   await link(400 * 1024)
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByRole('radio', { name: /Bring in a Hermes profile/ }).click()
+  await dialog.getByRole('button', { name: 'Bring in a Hermes profile' }).click()
   await dialog.getByLabel('Profile export').setInputFiles({
     name: 'scout.tar.gz',
     mimeType: 'application/gzip',
@@ -43,5 +43,5 @@ test('agent import shows a real upload percentage while the archive is sent, the
   })
   await expect(dialog.getByRole('status')).toHaveCount(0)
   // Leaving the preview deletes the stored upload.
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await dialog.getByRole('button', { name: 'Back' }).click()
 })

@@ -60,9 +60,13 @@ export async function unreadable(root: Locator): Promise<string[]> {
       (el) => !el.closest('svg') || el === surface,
     )
     for (const el of all) {
-      const own = Array.from(el.childNodes).some(
-        (n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '',
-      )
+      // The closed list of a select has no boxes; the choice it shows is the select's own text.
+      if (el.matches('option, optgroup')) continue
+      const own =
+        el.matches('select') ||
+        Array.from(el.childNodes).some(
+          (n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '',
+        )
       const control = el.matches('button, a[href], input, select, textarea')
       if (!own && !control) continue
       // Closed on purpose: the content of a collapsed <details> (outside its summary) is not on screen, whatever the

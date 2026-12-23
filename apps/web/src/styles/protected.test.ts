@@ -354,7 +354,7 @@ const consentForms: Record<string, { decisions: number; markers: string[]; parts
     markers: ['bold-security-lock', 'bold-security-first'],
   },
   'routes/pair/PairPage.tsx': { decisions: 1, markers: ['pair-card'] },
-  'bold/BoldAddAgent.tsx': { decisions: 1, markers: ['coding-acknowledge'] },
+  'bold/BoldAddAgentForm.tsx': { decisions: 1, markers: ['coding-acknowledge'] },
   // Not a consent, but the Customizer's way back to Look (X7).
   'routes/customizer/CustomizerBar.tsx': { decisions: 0, markers: ['cz-back'] },
 }

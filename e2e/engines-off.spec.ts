@@ -56,8 +56,9 @@ for (const [runtime, label, name] of [
         // Add agent offers no turned-off tool.
         await page.goto('/b/agents?add=agent')
         const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-        await dialog.getByRole('radio', { name: /A coding tool/ }).click()
-        await expect(dialog.getByRole('radiogroup', { name: 'Which tool' })).toHaveText('Codex')
+        await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
+          ...['Score runtime', 'Codex', 'Hermes'],
+        ])
       } finally {
         await removeCodingAgent(page, id)
       }

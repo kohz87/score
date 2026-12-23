@@ -19,12 +19,6 @@ export function readsOutsideWorkspace(
 /** The short name used in "not verified for agy yet". */
 export const shortNames: Partial<Record<CodingRuntime, string>> = { antigravity: 'agy' }
 
-export const shortPermission: Record<CodingPermission, string> = {
-  'read-only': 'read only',
-  'workspace-write': 'workspace write',
-  full: 'full access',
-}
-
 export const permissionNames: Record<CodingPermission, string> = {
   'read-only': 'Read only',
   'workspace-write': 'Workspace write',

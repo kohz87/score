@@ -37,10 +37,6 @@
   font-size: 13px;
 }
 
-[data-ui='bold'] .bold-add-tool-state .bold-sign-in {
-  margin-block: var(--s2);
-}
-
 [data-ui='bold'] .bold-sign-in-steps {
   display: flex;
   flex-direction: column;

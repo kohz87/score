@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
 import { disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
+import { codexAgent } from '../add-agent-test-helpers.tsx'
 import { CodexSignIn } from './CodexSignIn.tsx'
 import { EnginesCard } from './EnginesCard.tsx'
 import { button, field, refusal, serve } from './providers-test-utils.tsx'
@@ -63,7 +64,7 @@ test.each([
   )
 })
 
-test('a Codex that isn’t installed is not asked, and an untested version is still said', async () => {
+test('a Codex that isn’t installed is not asked, and a newer version is ready', async () => {
   let items = [program('codex', 'Codex', { state: 'not_installed', version: null })]
   const { sent } = serve({
     'GET model-providers': () => Response.json({ items: [] }),
@@ -77,8 +78,32 @@ test('a Codex that isn’t installed is not asked, and an untested version is st
   disposeRoomTest()
   items = [program('codex', 'Codex', { state: 'untested_version', version: '0.170.0' })]
   renderInRoom(<EnginesCard />)
-  expect(await screen.findByText('Version 0.170.0, not tested with this Score')).toBeDefined()
-  expect(await screen.findByText('Signed in')).toBeDefined()
+  expect(await screen.findByText('Ready, newer than tested')).toBeDefined()
+  expect(screen.queryByText(/0\.170\.0/)).toBeNull()
+})
+
+test('Engines says what the check found in a newer Codex, from an agent on that very version', async () => {
+  const newer = { state: 'untested_version', version: '0.170.0' }
+  const problem = 'Codex 0.170.0 dropped --sandbox.'
+  let version = '0.170.0'
+  serve({
+    'GET model-providers': () => Response.json({ items: [] }),
+    [`GET ${PATH}`]: () => Response.json({ status: 'signed_in', run: null }),
+    'GET coding-agents/runtimes': () =>
+      Response.json({ items: [program('codex', 'Codex', newer)] }),
+    'GET coding-agents': () =>
+      Response.json({ items: [codexAgent('old', { ...newer, version, problem })] }),
+  })
+  const first = renderInRoom(<EnginesCard />)
+  expect(await screen.findByText(problem)).toBeDefined()
+  expect(screen.getByText('Can’t run')).toBeDefined()
+  first.unmount()
+  disposeRoomTest()
+  // What was found in another version says nothing about this one.
+  version = '0.165.0'
+  renderInRoom(<EnginesCard />)
+  expect(await screen.findByText('Ready, newer than tested')).toBeDefined()
+  expect(screen.queryByText(problem)).toBeNull()
 })
 
 test('the way through: password, code, Cancel; the form around it is never sent', async () => {

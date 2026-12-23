@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { expectJoined } from './add-agent-helpers.ts'
 import { composerOf, makeDirectChat, messageWith } from './bold-chat-helpers.ts'
 
 // RT.R2-13: endpoints, keys and prices in Settings, and an agent that runs on them, in fake mode on a server of its own
@@ -68,21 +69,19 @@ test('an endpoint is added in Settings, with a price for its model', async () =>
 test('a Score agent is made; a reply its provider refused offers Retry, not another agent’s try', async () => {
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByRole('radio', { name: /Score runtime/ }).click()
-  await dialog.getByLabel('Name', { exact: true }).fill('helper')
+  await expect(dialog.getByLabel('Engine')).toHaveValue('score')
+  await dialog.getByLabel('Name', { exact: true }).fill('asker')
   await expect(dialog).toContainText('My models has no key Score can use.')
   await dialog.getByRole('combobox', { name: 'Model' }).selectOption('fake-large')
-  // What it may do without asking stands there before it is added, and once more after (RT.U1-24a).
+  // What it may do without asking stands there before it is added (RT.U1-24a).
   await expect(dialog.getByRole('note')).toContainText(
     'Without asking, it can read, write and edit',
   )
   await dialog.getByRole('button', { name: 'Add agent' }).click()
-  await expect(dialog.getByText(/Score runtime · fake-large/)).toBeVisible({ timeout: 15_000 })
-  await expect(dialog.getByText(/^Without asking, it can change files there/)).toBeVisible()
-  await expect(dialog.getByRole('link', { name: 'Where it works' })).toBeVisible()
+  await expectJoined(page, 'asker')
 
-  const chat = await makeDirectChat(page, 'helper', 'First words')
-  await page.goto(`/b?with=helper&chat=${chat.id}`)
+  const chat = await makeDirectChat(page, 'asker', 'First words')
+  await page.goto(`/b?with=asker&chat=${chat.id}`)
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   // Made-up providers answer without a key; what a missing key says is in score-chat.test.tsx.
   await composerOf(page).fill('Good morning [fake:busy]')
@@ -90,7 +89,7 @@ test('a Score agent is made; a reply its provider refused offers Retry, not anot
   const failed = messageWith(page, 'The provider is too busy or is limiting requests.')
   await expect(failed).toBeVisible({ timeout: 20_000 })
   await failed.hover()
-  await expect(failed.getByRole('button', { name: 'Retry reply from helper' })).toBeVisible()
+  await expect(failed.getByRole('button', { name: 'Retry reply from asker' })).toBeVisible()
   await expect(failed.getByRole('button', { name: /Try another/ })).toHaveCount(0)
 })
 
@@ -144,8 +143,8 @@ test('a key is stored with the keyboard alone, and only its last four characters
 })
 
 test('the agent answers, and Reports say what it cost', async () => {
-  const chat = await makeDirectChat(page, 'helper', 'With a key')
-  await page.goto(`/b?with=helper&chat=${chat.id}`)
+  const chat = await makeDirectChat(page, 'asker', 'With a key')
+  await page.goto(`/b?with=asker&chat=${chat.id}`)
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   await composerOf(page).fill('Good morning')
   await composerOf(page).press('Enter')
@@ -153,7 +152,7 @@ test('the agent answers, and Reports say what it cost', async () => {
   await page.goto('/b/reports')
   const row = page
     .getByRole('table', { name: 'By agent', exact: true })
-    .getByRole('row', { name: /helper/ })
+    .getByRole('row', { name: /asker/ })
   // 120 tokens in and 24 out, at 1000 USD per million.
   await expect(row.getByRole('cell').last()).toContainText('$0.14')
 })
@@ -162,9 +161,9 @@ test('an endpoint in use can’t be removed, and the agent is named', async () =
   await page.goto(CONNECTIONS)
   await page.getByRole('button', { name: 'Remove My models' }).click()
   const confirm = page.getByRole('group', { name: /Remove My models/ })
-  await expect(confirm).toContainText('helper uses this endpoint. Pick another model there first.')
+  await expect(confirm).toContainText('asker uses this endpoint. Pick another model there first.')
   await confirm.getByRole('button', { name: /^Remove/ }).click()
-  await expect(confirm.getByRole('alert')).toContainText('helper uses this endpoint.')
+  await expect(confirm.getByRole('alert')).toContainText('asker uses this endpoint.')
   await expect(endpoint('my-models')).toBeVisible()
 })
 
@@ -174,7 +173,7 @@ test('a text changed in two tabs shows both, and nothing is lost', async () => {
     tab.getByRole('form', { name: 'Profile' }).getByRole('button', { name: 'Save', exact: true })
   const other = await page.context().newPage()
   for (const tab of [page, other]) {
-    await tab.goto('/b/agents/helper')
+    await tab.goto('/b/agents/asker')
     await expect(tab.getByLabel(/^Persona who/)).toBeVisible({ timeout: 15_000 })
   }
   await other.getByLabel(/^Persona who/).fill('Written in the other tab.')
@@ -197,7 +196,7 @@ test('a text changed in two tabs shows both, and nothing is lost', async () => {
 test('Start a job offers the agent, ticked', async () => {
   await page.goto('/b/tasks?start=job')
   const box = page.getByRole('dialog', { name: 'Start a job' }).getByRole('checkbox', {
-    name: 'helper',
+    name: 'asker',
     exact: true,
   })
   await expect(box).toBeEnabled()
@@ -222,7 +221,7 @@ test('three widths, dark and light: nothing wider than the page, no target under
       await page.getByRole('button', { name: 'Add endpoint' }).click()
       await expect(page.getByRole('form', { name: 'Add an API endpoint' })).toBeVisible()
       await noSideways(`${where} form`)
-      await page.goto('/b/agents/helper')
+      await page.goto('/b/agents/asker')
       await page.getByRole('button', { name: 'Change the model' }).click()
       await expect(page.getByRole('combobox', { name: 'Endpoint' })).toBeVisible()
       await noSideways(`${where} agent`)
@@ -257,9 +256,9 @@ test('Codex is signed in from the browser: Settings and Add an agent show one si
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByRole('radio', { name: /A coding tool/ }).click()
+  await dialog.getByLabel('Engine').selectOption('codex')
   await begin()
-  await expect(dialog.getByRole('button', { name: 'Add coding agent' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Add agent' })).toBeVisible()
   await noSideways('the code in the dialog')
   for (const target of await at.getByRole('button').all())
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
@@ -269,6 +268,6 @@ test('Codex is signed in from the browser: Settings and Add an agent show one si
   await expect(codex).toContainText('Signed in', { timeout: 40_000 })
   await expect(at).toHaveCount(0)
   await page.goto('/b/agents?add=agent')
-  await dialog.getByRole('radio', { name: /A coding tool/ }).click()
-  await expect(dialog.getByText('Codex is signed in.')).toBeVisible()
+  await dialog.getByLabel('Engine').selectOption('codex')
+  await expect(dialog.getByText('Ready · uses your ChatGPT plan')).toBeVisible()
 })

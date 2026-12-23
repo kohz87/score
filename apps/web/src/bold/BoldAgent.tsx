@@ -19,6 +19,7 @@ import { BoldRemoveAgent } from './BoldRemoveAgent.tsx'
 import { AgentEditPanel } from './agent-page/AgentEditPanel.tsx'
 import { AgentHeader } from './agent-page/AgentHeader.tsx'
 import { AgentSectionMenu } from './agent-page/AgentSectionMenu.tsx'
+import { JoinedNotice } from './agent-page/JoinedNotice.tsx'
 import { hashTarget, scrollToTarget } from './agent-page/agent-sections.ts'
 import { agentCan } from './agent-page/engine-sections.ts'
 import { ScoreSections } from './agent-page/ScoreSections.tsx'
@@ -188,6 +189,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
         onPause={togglePause}
         onRemove={openRemove}
       />
+      <JoinedNotice />
       {editing && (
         <AgentEditPanel agent={agent} editable={editable} onClose={() => setEditing(false)} />
       )}

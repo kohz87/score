@@ -11,7 +11,7 @@ import './sign-in.css'
  * "Sign in with ChatGPT" for Codex (RT.CX-1), in Settings › Connections and in Add an agent. A group and not a form: in the
  * dialog it stands inside one. The sign-in lives on the server, so closing this leaves it running and it is found again.
  */
-export function CodexSignIn({ saysSignedIn = false }: { saysSignedIn?: boolean }) {
+export function CodexSignIn() {
   const { query, start, cancel, checkAgain } = useCodexSignIn()
   const [asking, setAsking] = useState(false)
   const [password, setPassword] = useState('')
@@ -55,7 +55,7 @@ export function CodexSignIn({ saysSignedIn = false }: { saysSignedIn?: boolean }
   const ended = run?.state === 'ended' && run.id !== closed ? run : null
   const live = run && run.state !== 'ended' ? run : null
   if (status === 'signed_in' && !live)
-    return saysSignedIn || ended ? (
+    return ended ? (
       <p className="small muted bold-sign-in-done" role="status">
         Codex is signed in.
       </p>

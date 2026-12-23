@@ -528,24 +528,23 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-bold-recipe-editor-state.ts` — editor draft, queries, validation, history and derived state.
 - `apps/web/src/bold/use-bold-recipe-editor-focus.ts` — step focus, card focus and narrow-sheet behaviour.
 - `apps/web/src/bold/use-bold-recipe-editor-actions.ts` — recipe edits, save, version, archive and delete commands.
-- `apps/web/src/bold/BoldAddAgent.tsx` — Add agent trigger, dialog flow and coding tool panel.
-- `apps/web/src/bold/BoldAddAgentAdded.tsx` — joined-team result and where-an-agent-runs summary.
-- `apps/web/src/bold/BoldAddAgentAppearance.tsx` — agent shape and colour picker with live glyph preview.
+- `apps/web/src/bold/BoldAddAgent.tsx` — the Add an agent button and its dialog: opening, closing, and to the new agent's page.
+- `apps/web/src/bold/use-add-agent.ts` — the one form's state: what every engine is told, and a draft per engine (Score, Codex, Hermes) that knows when it is ready and how it is sent.
+- `apps/web/src/bold/BoldAddAgentForm.tsx` — the form (a `data-decision`): name, what it does, engine, Codex's tick, the button, the Hermes link.
+- `apps/web/src/bold/BoldAddAgentEngine.tsx` — under the engine, only what it can't do without: endpoint and model, or Codex's state.
+- `apps/web/src/bold/BoldAddAgentOptions.tsx` — More options: model, what it may change, folder, copy from, look; opens by itself when needed.
+- `apps/web/src/bold/BoldAddAgentHermes.tsx` — only for Hermes: Review changes, why Add is off, the steps of setting up.
+- `apps/web/src/bold/BoldAddAgentAdded.tsx` — the end of the dialog when something about the new agent has to be read.
+- `apps/web/src/bold/BoldAddAgentAppearance.tsx` — agent shape and colour picker.
 - `apps/web/src/bold/BoldAddAgentImportPanel.tsx` — Hermes profile archive upload, inspection and import form.
-- `apps/web/src/bold/BoldAddAgentNewPanel.tsx` — new Hermes agent form and review-changes block.
 - `apps/web/src/bold/BoldAddAgentRuns.tsx` — where-an-agent-runs fields, save hook and progress state.
-- `apps/web/src/bold/BoldAddAgentScorePanel.tsx` — new agent on Score's own engine: endpoint and model, or the link to add an endpoint; tested beside it.
 - `apps/web/src/bold/FolderChoice.tsx` — the folder of an agent that is being made: its own, a shared one, another, none; and what it may do there.
-- `apps/web/src/bold/bold-add-agent-types.ts` — Add agent dialog, runs and result types with option labels.
-- `apps/web/src/bold/bold-add-agent.css` — Add agent style entry; imports the form stylesheets in cascade order.
-- `apps/web/src/bold/bold-add-agent-dialog.css` — Add agent dialog surface, header, source switch and form/main shell.
-- `apps/web/src/bold/bold-add-agent-appearance.css` — Add agent glyph preview, shape and colour pickers and appearance hint.
-- `apps/web/src/bold/bold-add-agent-fields.css` — Add agent fields, labels and workspace and SSH grid layout.
-- `apps/web/src/bold/bold-add-agent-sections.css` — Add agent review, archive, footer, tool picker, team import and coding-permission sections.
-- `apps/web/src/bold/bold-add-agent-responsive.css` — Add agent narrow-screen touch targets for source, tool and shape controls.
-- `apps/web/src/bold/bold-add-agent-outcomes.css` — Add agent coding reach, operation status, errors, confirmation, upload and added result.
-- `apps/web/src/bold/bold-add-agent-narrow.css` — Add agent phone dialog and footer layout.
-- `apps/web/src/bold/bold-add-agent-blockers.css` — Add agent blockers panel and list.
+- `apps/web/src/bold/agent-page/JoinedNotice.tsx` — "… joined the team." on the new agent's page, said once.
+- `apps/web/src/bold/bold-add-agent.ts` — free colours and looks, the model used last, saving where it runs, why Add is off (pure but for that save).
+- `apps/web/src/bold/bold-add-agent-types.ts` — the engines on offer, drafts, runs and result types with option labels.
+- `apps/web/src/bold/bold-add-agent.css` — the dialog and its form; imports `bold-add-agent-appearance.css` (look) and `bold-add-agent-hermes.css` (review, archive, steps).
+- `apps/web/src/bold/BoldAddAgentForm.test.tsx`, `apps/web/src/bold/BoldAddAgent.test.tsx`, `apps/web/src/bold/bold-team-add-agent.test.tsx` — the dialog with Score's own engine, with Codex, with Hermes; over `add-agent-test-helpers.tsx`.
+- `e2e/add-agent-helpers.ts` — fills the form for a Hermes agent, and waits for the new agent's page.
 - `apps/web/src/bold/BoldStartJob.tsx` — start-job public entry, protected surfaces and dialog composition.
 - `apps/web/src/bold/BoldStartJobFields.tsx` — chat, work description and recipe fields.
 - `apps/web/src/bold/BoldStartJobPlanFields.tsx` — lead, agents allowed, when, approvals and advisor fields.
@@ -1051,7 +1050,6 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/step-end.test.ts` — how a Score agent's step ended: refused, may have finished, never a guessed "ok".
-- `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
 - `apps/web/src/bold/direct-only.ts` — what an agent's engine keeps it from, in a picker's words: only direct chats, no tasks, no planning; and whether Compact and Rewind are drawn.

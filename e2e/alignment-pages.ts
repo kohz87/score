@@ -290,8 +290,18 @@ export const ownPlaces: Place[] = [
       await own(() => '/b/agents?add=agent')(page)
       await page
         .getByRole('dialog', { name: 'Add an agent' })
-        .getByRole('radio', { name: /Score runtime/ })
+        .getByRole('button', { name: 'More options' })
         .click()
+    },
+  },
+  {
+    name: 'agent-adding-codex',
+    open: async (page) => {
+      await own(() => '/b/agents?add=agent')(page)
+      const dialog = page.getByRole('dialog', { name: 'Add an agent' })
+      await dialog.getByLabel('Engine').selectOption('codex')
+      await dialog.getByRole('button', { name: 'More options' }).click()
+      await expect(dialog.getByLabel('What it may change')).toBeVisible()
     },
   },
   {

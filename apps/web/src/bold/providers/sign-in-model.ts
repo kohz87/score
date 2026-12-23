@@ -1,4 +1,9 @@
-import type { CodingSignIn, CodingSignInOutcome, CodingRuntimeInfo } from '@score/contract'
+import type {
+  CodingAgent,
+  CodingRuntimeInfo,
+  CodingSignIn,
+  CodingSignInOutcome,
+} from '@score/contract'
 import { programState, type EngineState } from './providers-model.ts'
 
 // The words of Codex's sign-in with ChatGPT (RT.CX-1), in Settings and in Add an agent. Pure.
@@ -20,18 +25,32 @@ export const OUTCOME_TEXT: Readonly<Record<CodingSignInOutcome, string>> = {
 export const isInstalled = (info: Pick<CodingRuntimeInfo, 'state'> | undefined): boolean =>
   info?.state === 'ready' || info?.state === 'untested_version'
 
-/** The chip of a program that signs in itself: whether it is there comes first, then whether it is signed in. */
+/** What the check found in the installed version, from the agents that use it; null when it found nothing or never looked. */
+export const programProblem = (
+  info: CodingRuntimeInfo | undefined,
+  agents: readonly Pick<CodingAgent, 'runtime' | 'cli'>[] | undefined,
+): string | null =>
+  info?.state === 'untested_version'
+    ? (agents?.find((one) => one.cli.version === info.version && one.runtime === info.runtime)?.cli
+        .problem ?? null)
+    : null
+
+export const CHECKING: EngineState = { text: 'Checking…', tone: 'ok' }
+
+/** The chip of a program that signs in itself: whether it is there and can run comes first, then whether it is signed in. */
 export function signInState(
-  info: Pick<CodingRuntimeInfo, 'state'>,
+  info: Pick<CodingRuntimeInfo, 'state'> | undefined,
   signIn: CodingSignIn | undefined,
   pending: boolean,
+  problem: string | null = null,
 ): EngineState {
-  if (!isInstalled(info)) return programState(info)
-  if (pending) return { text: 'Checking…', tone: 'ok' }
+  if (!info || !isInstalled(info)) return programState(info)
+  if (problem !== null) return { text: 'Can’t run', tone: 'warn' }
+  if (pending) return CHECKING
   if (signIn?.run && signIn.run.state !== 'ended') return { text: 'Signing in…', tone: 'warn' }
   switch (signIn?.status) {
     case 'signed_in':
-      return { text: 'Signed in', tone: 'ok' }
+      return info.state === 'ready' ? { text: 'Signed in', tone: 'ok' } : programState(info)
     case 'signed_out':
       return { text: 'Not signed in', tone: 'warn' }
     case 'unknown':

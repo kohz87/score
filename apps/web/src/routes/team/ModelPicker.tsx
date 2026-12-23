@@ -59,11 +59,14 @@ export function ModelPicker({
   value,
   onChange,
   label = 'Model',
+  ownChoice,
 }: {
   runtime: CodingRuntime
   value: string
   onChange: (value: string) => void
   label?: string
+  /** What the choice of no model is called, where "CLI default" would say too little. */
+  ownChoice?: string
 }) {
   const models = useCodingModels(runtime)
   const [pickedOther, setPickedOther] = useState(false)
@@ -90,7 +93,7 @@ export function ModelPicker({
       </label>
     )
   if (models.error || list.length === 0)
-    return textField(`${label} (optional, the CLI’s default otherwise)`)
+    return textField(`${label} (optional, ${ownChoice ?? 'the CLI’s default'} otherwise)`)
 
   const choices = modelChoices(list)
   const selected = list.find((model) => model.id === value)
@@ -112,7 +115,7 @@ export function ModelPicker({
             onChange(next === OTHER ? '' : next)
           }}
         >
-          <option value="">CLI default</option>
+          <option value="">{ownChoice ?? 'CLI default'}</option>
           {choices.groups.map((group) => (
             <optgroup key={group.family} label={group.family}>
               {group.models.map(option)}
@@ -133,7 +136,9 @@ export function ModelPicker({
             .join(' ')}
         </p>
       )}
-      {!other && value === '' && <p className="team-muted">The CLI picks its own model.</p>}
+      {!other && value === '' && !ownChoice && (
+        <p className="team-muted">The CLI picks its own model.</p>
+      )}
     </>
   )
 }

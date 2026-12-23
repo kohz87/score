@@ -196,7 +196,7 @@ certificate on each device, are in [docs/SETUP.md](docs/SETUP.md) §6b.
 
 ### Optional extras
 
-- **Coding agents** (Team › Add an agent › A coding tool): install and sign in to
+- **Coding agents** (Agents › Add an agent, engine Codex): install and sign in to
   [Codex CLI](https://github.com/openai/codex) yourself; Score uses your own login and quota.
 - **Web terminal**: start Score with `SCORE_TERMINAL=1` in remote mode and set a password with `scripts/score password`. It
   needs a C++ toolchain once (**sudo** `apt install build-essential python3`, then `pnpm rebuild node-pty`). There is no

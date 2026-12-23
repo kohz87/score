@@ -4,7 +4,6 @@ import {
   type AgentCreateInput,
   type AgentOperation,
   type AgentPreview,
-  type AgentStyle,
 } from '@score/contract'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -12,99 +11,69 @@ import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useProfileOperation } from './ProfileOperation.tsx'
 
-export const defaultAgentStyle: AgentStyle = { color: '#19C39A', shape: 'triangle' }
-
-export function emptyAgentInput(style: AgentStyle = defaultAgentStyle): AgentCreateInput {
-  return {
-    id: '',
-    name: '',
-    role: '',
-    model: '',
-    style: { color: style.color, shape: style.shape },
-  }
-}
-
 /**
- * The create half of Add agent: the same preview hash, inheritance confirmation, idempotency receipt and durable
- * operation polling for the classic and bold dialogs (contract § Team).
+ * A new Hermes agent (contract § Team): the preview with its hash, the ticks it asks for and the durable operation. The
+ * preview and the ticks belong to exactly the input they were made for: with any other they are gone.
  */
-export function useAgentCreateDraft(initialInput?: AgentCreateInput) {
-  const [initial] = useState(() => initialInput ?? emptyAgentInput())
-  const [input, setInput] = useState<AgentCreateInput>(initial)
-  const [preview, setPreview] = useState<AgentPreview | null>(null)
-  const [confirmed, setConfirmed] = useState(false)
-  // Reusing a removed agent's name needs its own tick (2.0.8).
-  const [reuseConfirmed, setReuseConfirmed] = useState(false)
+export function useAgentCreateDraft(input: AgentCreateInput) {
+  const mark = JSON.stringify(input)
+  const [seen, setSeen] = useState<{ mark: string; preview: AgentPreview } | null>(null)
+  const [ticks, setTicks] = useState({ inherits: false, reuse: false })
   const [accepted, setAccepted] = useState<AgentOperation | null>(null)
   const status = useProfileOperation(accepted?.id ?? null)
-  const operation = status.data ?? accepted
+  const preview = seen?.mark === mark ? seen.preview : null
 
   const review = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (asked: { mark: string; input: AgentCreateInput }) =>
       AgentPreviewSchema.parse(
         await apiFetch('agents/preview', {
           method: 'POST',
-          body: JSON.stringify({ kind: 'create', ...input }),
+          body: JSON.stringify({ kind: 'create', ...asked.input }),
         }),
       ),
-    onSuccess: setPreview,
+    onSuccess: (answer, asked) => {
+      setTicks({ inherits: false, reuse: false })
+      setSeen({ mark: asked.mark, preview: answer })
+    },
   })
   const create = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (asked: { mark: string; input: AgentCreateInput; preview: AgentPreview }) =>
       AgentOperationSchema.parse(
         await apiFetch('agents', {
           method: 'POST',
           headers: { 'Idempotency-Key': newId() },
           body: JSON.stringify({
-            ...input,
-            previewHash: preview!.hash,
-            confirmInheritance: confirmed,
-            ...(preview?.reusesName ? { confirmReuse: reuseConfirmed } : {}),
+            ...asked.input,
+            previewHash: asked.preview.hash,
+            confirmInheritance: ticks.inherits,
+            ...(asked.preview.reusesName ? { confirmReuse: ticks.reuse } : {}),
           }),
         }),
       ),
     onSuccess: setAccepted,
-    onError: () => {
-      setPreview(null)
-      setConfirmed(false)
-      setReuseConfirmed(false)
-    },
+    onError: () => setSeen(null),
   })
-  const another = () => {
-    setInput(initial)
-    setPreview(null)
-    setConfirmed(false)
-    setReuseConfirmed(false)
-    setAccepted(null)
-    review.reset()
-    create.reset()
-  }
-  const change = (patch: Partial<AgentCreateInput>) => {
-    setInput((current) => {
-      const next = { ...current, ...patch }
-      if (next.provider === undefined) delete next.provider
-      return next
-    })
-    setPreview(null)
-    setConfirmed(false)
-    setReuseConfirmed(false)
-    review.reset()
-    create.reset()
-  }
+  const failed = [create, review].find(
+    ({ error, variables }) => error !== null && variables?.mark === mark,
+  )
 
   return {
-    input,
     preview,
-    confirmed,
-    accepted,
-    operation,
+    ticks,
+    setTicks,
+    operation: status.data ?? accepted,
     status,
-    review,
-    create,
-    change,
-    another,
-    setConfirmed,
-    reuseConfirmed,
-    setReuseConfirmed,
+    /** The look it was sent with: the agent has it, whatever is free by now. */
+    sentStyle: create.variables?.input.style ?? input.style,
+    looking: review.isPending,
+    creating: create.isPending,
+    error: failed?.error ?? null,
+    review: () => {
+      create.reset()
+      review.mutate({ mark, input })
+    },
+    create: () => {
+      if (preview) create.mutate({ mark, input, preview })
+    },
   }
 }
