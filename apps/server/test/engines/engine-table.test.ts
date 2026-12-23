@@ -1,7 +1,13 @@
-import { CodingRuntimeSchema, EngineSchema, OfferedCodingRuntimeSchema } from '@score/contract'
+import {
+  ChangeableEngineSchema,
+  CodingRuntimeSchema,
+  OfferedCodingRuntimeSchema,
+  SwitchedCodingRuntimeSchema,
+} from '@score/contract'
 import { beforeEach, expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { engineOf, isIdTaken, isRemovedAgent, runtimeOfAgent } from '../../src/engines/engine-of.ts'
+import { isSwitched, writeSwitch } from '../../src/engines/switches.ts'
 import { insertRow } from '../db-helpers.ts'
 import { migrated, NOW, storeAgent, storeProfile } from './engines-helpers.ts'
 
@@ -10,7 +16,8 @@ import { migrated, NOW, storeAgent, storeProfile } from './engines-helpers.ts'
 const ID = 'lead'
 const profiles = [
   'none',
-  ...EngineSchema.options.flatMap((engine) => [`live ${engine}`, `removed ${engine}`]),
+  // The database takes no profile of another one (`agent_profiles.engine`).
+  ...ChangeableEngineSchema.options.flatMap((engine) => [`live ${engine}`, `removed ${engine}`]),
 ]
 const codings = [
   'none',
@@ -63,7 +70,7 @@ function store(
 ) {
   const { sqlite } = db
   const [state, name] = profile.split(' ')
-  if (name) storeProfile(db, ID, EngineSchema.parse(name), state === 'removed')
+  if (name) storeProfile(db, ID, ChangeableEngineSchema.parse(name), state === 'removed')
   const [codingState, runtime] = coding.split(' ')
   if (runtime) storeAgent(db, ID, runtime, codingState === 'removed')
   if (lifecycle !== 'none')
@@ -118,6 +125,11 @@ test('every combination of rows has the engine the table says', () => {
                 runtime === 'score' ||
                 OfferedCodingRuntimeSchema.safeParse(runtime).success
               expect(engineOf(sqlite, ID), at).toBe(offered ? runtime : null)
+              // RT.CC-1: a switched program is an engine while its switch is on, and only then; no other changes with it.
+              for (const id of SwitchedCodingRuntimeSchema.options)
+                writeSwitch(sqlite, id, { on: true })
+              const on = offered || isSwitched(runtime)
+              expect(engineOf(sqlite, ID), at).toBe(on ? runtime : null)
               expect(isIdTaken(sqlite, ID), at).toBe(
                 profile !== 'none' || coding !== 'none' || left,
               )

@@ -5,8 +5,8 @@ import type { View } from '../bold-shell-model.ts'
 // This is the only file that draws them: the rail, the phone's bar, More, and every page that repeats one. All stand in
 // the prototype's 20×18 box, measured from its page; a square mark is 12.24px with a 0.9px line.
 
-/** The bell stands for what needs you; the prototype has a page and a flag there (owner, 2026-12-23). Code has its icon ready; it gets a rail item when its page exists. */
-export type IconName = View | 'bell' | 'code' | 'more'
+/** The bell stands for what needs you; the prototype has a page and a flag there (owner, 2026-12-23). */
+export type IconName = View | 'bell' | 'more'
 
 const THIN = 0.9
 const BOLD = 1.31

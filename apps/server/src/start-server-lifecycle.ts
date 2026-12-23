@@ -70,6 +70,9 @@ export class ServerLifecycle {
     if (this.work) this.track(this.work.close())
     // Joined too, whatever else fails: what an app asked is stored with what it used.
     if (this.apps) this.track(this.apps.close())
+    // While the sandboxes are open, for its commands and Git end there. Joined too, whatever else fails.
+    const code = this.app?.code?.close()
+    if (code) this.track(code)
     clearInterval(this.retention)
     clearInterval(this.logRotation)
     this.certificateRenewal?.stop()
@@ -88,6 +91,7 @@ export class ServerLifecycle {
     try {
       try {
         await this.orchestrator?.close()
+        await code
         await this.score?.close()
         // After the agents: nobody opens one any more.
         await this.desks?.close()

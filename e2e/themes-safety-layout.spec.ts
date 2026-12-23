@@ -160,6 +160,7 @@ test.describe('layout options never weaken a protected surface', () => {
         /^Chats/,
         'Tasks',
         'Workflows',
+        'Code',
         'Knowledge',
         'Boards',
         'Apps',

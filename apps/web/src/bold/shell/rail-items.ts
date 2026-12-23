@@ -14,6 +14,7 @@ export const RAIL_ITEMS: readonly RailItem[] = [
   { view: 'room', label: 'Chats', to: '/b', group: 1, phone: true },
   { view: 'tasks', label: 'Tasks', to: '/b/tasks', group: 1, phone: true },
   { view: 'workflows', label: 'Workflows', to: '/b/workflows', group: 1, phone: false },
+  { view: 'code', label: 'Code', to: '/b/code', group: 2, phone: false },
   { view: 'knowledge', label: 'Knowledge', to: '/b/knowledge', group: 2, phone: false },
   { view: 'boards', label: 'Boards', to: '/b/boards', group: 2, phone: false },
   { view: 'apps', label: 'Apps', to: '/b/apps', group: 2, phone: false },

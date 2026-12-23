@@ -37,6 +37,7 @@ const MAKERS = {
   createFakeSandbox: ['runtimes/score/sandbox/fake-sandbox.ts', { [SANDBOXES]: 'fake mode' }],
   liveSandboxes: [SANDBOXES, { [JOIN]: 'hands them to the runners' }],
   fakeSandboxes: [SANDBOXES, { [JOIN]: 'hands them to the runners' }],
+  personBox: [JOIN, {}],
   buildScoreTools: [JOIN, { 'start-server-score.ts': 'hands the tools to the engine' }],
   engineTools: [JOIN, { 'start-server-score.ts': 'hands the tools to the engine' }],
   pinnedRequest: [
@@ -119,6 +120,11 @@ test('only the join makes gates, sandboxes, runners and connections, and only on
   expect(sources.flatMap(([rel, text]) => faults(rel, text).map((one) => `${rel} ${one}`))).toEqual(
     [],
   )
+})
+
+test('only Code gets the box in which a person’s commands run (RT.U4-9)', () => {
+  const taking = sources.filter(([, text]) => /\btools\s*\.\s*person\b/.test(text))
+  expect(taking.map(([rel]) => rel)).toEqual(['start-server-code.ts'])
 })
 
 test('every file of the lists still has its reason: it names what it is listed for', () => {

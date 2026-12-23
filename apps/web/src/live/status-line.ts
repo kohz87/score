@@ -1,4 +1,4 @@
-import type { MessagePart } from '@score/contract'
+import { WAITS_FOR_PLACE, type MessagePart } from '@score/contract'
 
 // PLAN 5.39: the one short line that says what a working agent is doing right now. Everything on screen that shows
 // such a line (Now, Chat, Flow, the live diagrams) derives it here, from data Score already has.
@@ -13,7 +13,7 @@ export type StatusInput = {
   compacting?: boolean
   /** Parts of the reply being written, oldest first. */
   parts?: readonly MessagePart[]
-  /** The `typing` stream event's text for the agent (fake mode), when there is one. */
+  /** The `typing` stream event's text for the agent (fake mode, or a turn that waits for a place), when there is one. */
   typing?: string | null
   /** The agent is working but nothing more specific is known. */
   working?: boolean
@@ -31,7 +31,7 @@ export function callingLine(tool: string, max = STATUS_MAX): string {
 }
 
 /**
- * Precedence: an open approval, then a compaction, then a running tool, then text being written, then reasoning.
+ * Precedence: an open approval, then a compaction, then a running tool, then a wait for a place, then text being written, then reasoning.
  * Null when the agent is not working and nothing says otherwise.
  */
 export function statusLine(input: StatusInput): string | null {
@@ -41,6 +41,7 @@ export function statusLine(input: StatusInput): string | null {
   const last = parts.findLast((part) => part.kind !== 'approval')
   const running = parts.findLast((part) => part.kind === 'tool' && part.status === 'running')
   if (running?.kind === 'tool') return callingLine(running.tool)
+  if (input.typing?.startsWith(WAITS_FOR_PLACE)) return input.typing
   if (last?.kind === 'text' && last.text.trim() !== '') return WRITING
   if (last?.kind === 'thinking') return 'Thinking…'
   if (input.typing) return WRITING

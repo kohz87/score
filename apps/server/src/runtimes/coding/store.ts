@@ -1,5 +1,5 @@
 import {
-  DEFAULT_QUOTA_FLOOR_PERCENT,
+  defaultQuotaFloor,
   EffortWordSchema,
   CodingPermissionSchema,
   CodingQuotaSchema,
@@ -29,6 +29,7 @@ const RowSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   shape: ShapeSchema,
   quota_floor_percent: z.int().min(0).max(50),
+  may_schedule: z.union([z.literal(0), z.literal(1)]),
   created_at: z.iso.datetime(),
   removed_at: z.string().nullable(),
 })
@@ -48,6 +49,8 @@ export interface StoredCodingAgent {
   advisorModel: 'sonnet' | 'opus' | 'fable' | null
   style: AgentStyle
   quotaFloorPercent: number
+  /** "May work on schedules" (RT.CC-1); means something only for a switched program. */
+  maySchedule: boolean
   createdAt: string
   removedAt: string | null
 }
@@ -67,6 +70,7 @@ const toAgent = (value: unknown): StoredCodingAgent => {
     advisorModel: ClaudeAdvisorModelSchema.safeParse(row.advisor_model).data ?? null,
     style: { color: row.color, shape: row.shape },
     quotaFloorPercent: row.quota_floor_percent,
+    maySchedule: row.may_schedule === 1,
     createdAt: row.created_at,
     removedAt: row.removed_at,
   }
@@ -102,7 +106,7 @@ export function insertCodingAgent(
   sqlite: DatabaseSync,
   agent: Omit<
     StoredCodingAgent,
-    'removedAt' | 'quotaFloorPercent' | 'instructions' | 'effort' | 'advisorModel'
+    'removedAt' | 'maySchedule' | 'quotaFloorPercent' | 'instructions' | 'effort' | 'advisorModel'
   > & {
     effort?: string | null
     quotaFloorPercent?: number
@@ -128,7 +132,7 @@ export function insertCodingAgent(
       agent.style.color,
       agent.style.shape,
       agent.createdAt,
-      agent.quotaFloorPercent ?? DEFAULT_QUOTA_FLOOR_PERCENT,
+      agent.quotaFloorPercent ?? defaultQuotaFloor(agent.runtime),
     )
 }
 export function updateCodingAgent(
@@ -146,6 +150,7 @@ export function updateCodingAgent(
       | 'advisorModel'
       | 'workspace'
       | 'quotaFloorPercent'
+      | 'maySchedule'
     >
   >,
 ): void {
@@ -159,10 +164,13 @@ export function updateCodingAgent(
     advisorModel: 'advisor_model',
     workspace: 'workspace',
     quotaFloorPercent: 'quota_floor_percent',
+    maySchedule: 'may_schedule',
   }
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue
-    sqlite.prepare(`UPDATE coding_agents SET ${columns[key]!} = ? WHERE id = ?`).run(value, id)
+    sqlite
+      .prepare(`UPDATE coding_agents SET ${columns[key]!} = ? WHERE id = ?`)
+      .run(typeof value === 'boolean' ? Number(value) : value, id)
   }
 }
 export function removeCodingAgent(sqlite: DatabaseSync, id: string, now: string): void {

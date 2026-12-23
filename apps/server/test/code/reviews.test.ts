@@ -141,3 +141,26 @@ test('an agent is given the start of a long file, and told which files are past 
   expect(input).not.toContain('id_rsa')
   expect(input.endsWith('Read these changed files in the folder:\n- `second.ts`')).toBe(true)
 })
+
+test('an answer that Score was reading when it stopped is read again at the next start, with its lines', async () => {
+  const h = commentPlace()
+  h.file('a.ts', 'one\ntwo\nthree\n')
+  await h.ok('POST', url, ask)
+  const turn = await h.start('reviewer')
+  await h.settle()
+  const hold = Promise.withResolvers<void>()
+  h.repo.hold = hold.promise
+  await h.finish(turn, 'a.ts:2: this is never used')
+  await h.at.ingest.drain()
+  await h.at.ingest.flushListeners()
+  const stopping = h.stop()
+  h.repo.broken = true
+  hold.resolve()
+  await stopping
+  Object.assign(h.repo, { hold: null, broken: false })
+  expect(await h.reviews(AGENT)).toMatchObject([{ state: 'reading' }])
+  await h.restart()
+  await h.settle()
+  expect(await h.reviews(AGENT)).toMatchObject([{ state: 'answered' }])
+  expect(await h.comments(AGENT)).toMatchObject([{ path: 'a.ts', line: 2 }])
+})

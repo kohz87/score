@@ -27,7 +27,7 @@ const turnedOffAgent = {
     state: 'not_supported',
     version: null,
     testedVersions: [],
-    problem: 'Claude Code is turned off in this version of Score.',
+    problem: 'Claude Code is turned off. You can turn it on in Settings › Connections.',
   },
   heldGroups: [],
   createdAt: '2026-10-09T00:00:00.000Z',

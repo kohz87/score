@@ -23,6 +23,7 @@ import { registerAboutRoutes } from './http/about.ts'
 import { registerBotTakeoverRoutes } from './http/bot-takeover.ts'
 import { registerCodingAgentRoutes } from './http/coding-agents.ts'
 import { registerCodingSignInRoutes } from './http/coding-sign-in.ts'
+import { registerCodingSwitchRoutes } from './http/coding-switches.ts'
 import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
@@ -92,6 +93,8 @@ export function registerSystemAndSessionRoutes({
       ...(clock ? { clock } : {}),
     })
   if (coding) registerCodingSignInRoutes(app, { signIn: coding.signIn, security: securityPassword })
+  if (coding && db && ingest)
+    registerCodingSwitchRoutes(app, { coding, db, ingest, security: securityPassword })
   if (score && db) {
     const { sandboxes, mcp } = score.tools
     registerMcpServerRoutes(app, { db, ...mcp, security: securityPassword, clock })

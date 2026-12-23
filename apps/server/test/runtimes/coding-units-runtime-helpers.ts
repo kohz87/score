@@ -59,6 +59,7 @@ export function setEnv(name: string, value: string | undefined) {
 }
 
 export interface BootOptions {
+  locator?: CliLocator
   maxTurnMs?: number
   graceMs?: number
   stopObserveMs?: number
@@ -113,7 +114,7 @@ export async function boot(options: BootOptions = {}) {
   const deps: CodingRuntimeDeps = {
     db,
     ingest: options.ingestWrap ? options.ingestWrap(ingest) : ingest,
-    locator: new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
+    locator: options.locator ?? new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
     home,
     policy: defaultRootPolicy([home]),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
@@ -208,6 +209,7 @@ export async function addAgent(over: Record<string, unknown> = {}): Promise<Codi
     runtime: 'claude-code',
     workspace,
     style,
+    acknowledgeReads: true,
     ...over,
   })
   expect(response.statusCode, response.body).toBe(201)

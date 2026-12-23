@@ -1,5 +1,5 @@
 import type { CodingPermission, CodingRuntime } from '@score/contract'
-import { permissionLabels, shortNames } from './coding-agent-permissions.ts'
+import { fullTurnsOff, permissionLabels, shortNames } from './coding-agent-permissions.ts'
 
 /** What the chosen CLI can read, in two short lines, stated where the person chooses (7.2 review #1a; owner 2026-10-11). */
 export function ReadAccessWarning({
@@ -78,8 +78,8 @@ export function PermissionPicker({
       )}
       {value === 'full' && (
         <p role="alert" className="team-muted-strong">
-          Full access turns the CLI’s own sandbox off. Anything it is told to do runs as your user.
-          You will be asked for the security password.
+          Full access turns the CLI’s own {fullTurnsOff(runtime)} off. Anything it is told to do
+          runs as your user. You will be asked for the security password.
         </p>
       )}
     </fieldset>

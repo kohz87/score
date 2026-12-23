@@ -206,9 +206,9 @@ test('full access needs the security password, and lowering it never does', asyn
   expect(raise.statusCode).toBe(403)
 })
 
-test('8.6: the quota floor defaults to 10, is set at creation and by PATCH, and stays within 0–50', async () => {
+test('8.6: the quota floor defaults to 20 for a program on the person’s plan, is set at creation and by PATCH, and stays within 0–50', async () => {
   const created = await addAgent()
-  expect(created.quotaFloorPercent).toBe(10)
+  expect(created.quotaFloorPercent).toBe(20)
   const patched = await request('PATCH', '/api/coding-agents/coder', { quotaFloorPercent: 25 })
   expect(patched.statusCode, patched.body).toBe(200)
   expect(patched.json().quotaFloorPercent).toBe(25)
@@ -228,6 +228,7 @@ test('8.6: the quota floor defaults to 10, is set at creation and by PATCH, and 
     runtime: 'claude-code',
     workspace,
     style,
+    acknowledgeReads: true,
     quotaFloorPercent: 30,
   })
   expect(second.json().quotaFloorPercent).toBe(30)

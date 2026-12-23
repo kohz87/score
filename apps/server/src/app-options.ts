@@ -7,6 +7,7 @@ import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import type { ServerApps } from './start-server-apps.ts'
+import type { CodeOptions, ServerCode } from './start-server-code.ts'
 import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
@@ -40,6 +41,8 @@ declare module 'fastify' {
     // Present with an orchestrator: one look at what repeats, and at how its runs ended (RT.R5-7).
     /** `stopped`: asked before each thing it starts. */
     repeating?: Record<'tick' | 'settle', (stopped?: () => boolean) => Promise<void>>
+    /** Present when the server has Code (RT.U4-9): what starts, tidies and ends it. */
+    code?: ServerCode
     // Present only when the web terminal is on (SCORE_TERMINAL=1) and its native module loaded.
     terminals?: TerminalManager
   }
@@ -67,6 +70,8 @@ export interface BuildAppOptions {
   boards?: Boards
   /** Apps and what they may ask (RT.U3); without it their routes are not served. */
   apps?: Pick<ServerApps, 'store' | 'asker'>
+  /** Code (RT.U4): where a person's commands and Git run; without it its routes are not served. */
+  code?: CodeOptions
   /** TLS options for the browser listener; `SNICallback` serves named certificates (tls-names.ts). */
   https?: SecureContextOptions & Pick<TlsOptions, 'SNICallback'>
   webAssets?: WebAssets
