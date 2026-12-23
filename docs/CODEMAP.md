@@ -632,6 +632,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/opened-row.ts` — which row or link opened the file, for the focus on the way back.
 - `apps/web/src/bold/chats/RoomFilesProvider.tsx` — where a file named in a message opens: the address of the panel’s File tab, from the job’s results.
 - `apps/web/src/bold/chats/RoomFilesProvider.test.tsx` — whatever is clicked to see a file, the address stays the chat’s (property).
+- `apps/web/src/bold/chats/RoomFilesProvider-redrawn.test.tsx` — a pressed file opens although its message is drawn anew meanwhile.
 - `apps/web/src/bold/chats/WaitingCue.tsx` — "N need you · Back to the chat" in an open file's bar while it lies over the chat.
 - `apps/web/src/bold/chats/PanelResults.tsx` — the Results tab: Files and results, then Agents in this chat with Watch for a screen.
 - `apps/web/src/bold/chats/ChatSteps.tsx` — reads the messages the room has loaded for the Activity tab and its count.
@@ -870,6 +871,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/customizer/customizer-controls.css` — tabs, section headings/groups, segmented choices, sliders and use/lost controls.
 - `apps/web/src/routes/customizer/customizer-inputs.css` — text/select/textarea fields, forms, rows and file inputs.
 - `apps/web/src/routes/customizer/customizer-colours.css` — colour rows, pickers, text inputs and colour problem/warning lines.
+- `apps/web/src/routes/customizer/customizer-colours.test.ts` — a colour's words are whole, its swatch fills its button.
 - `apps/web/src/routes/customizer/customizer-fonts.css` — font-role samples, font faces and add-font fields.
 - `apps/web/src/routes/customizer/customizer-background.css` — background picture thumbnail.
 - `apps/web/src/routes/customizer/customizer-css.css` — custom CSS editor host, drop report and allowlist help.
@@ -982,6 +984,7 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
 - `apps/web/src/themes/sanitise.score-approval.test.ts` — R3-16b: no look names or reaches a part of the card.
 - `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker and the chat's amber cards.
+- `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.

@@ -21,6 +21,8 @@ export type RoomFiles = {
   partLink: (message: Message, part: FilePart, previous: boolean) => PanelLink | null
   /** Reads what the job made again when that is out of date, before a link is followed. */
   prepare: (jobId: string | null) => Promise<void>
+  /** The key of the place the person is at now; null once the chat is closed. Outlives a message that is drawn anew. */
+  placeNow: () => string | null
 }
 export const RoomFilesContext = createContext<RoomFiles | null>(null)
 

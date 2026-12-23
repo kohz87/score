@@ -184,6 +184,7 @@ test('workspace links follow the bold room’s files (its panel) and stay classi
           linkFor: (_, target) => `/b?job=j1&work=code&file=${target.path}`,
           partLink: () => null,
           prepare: () => Promise.resolve(),
+          placeNow: () => null,
         }}
       >
         <MessageItem message={message} agents={agents} />

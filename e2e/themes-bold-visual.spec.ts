@@ -136,7 +136,12 @@ for (const id of boldThemeIds) {
           animations: 'disabled',
           maxDiffPixelRatio: 0.005,
           // 3.21.0: the chat list is the shared server's real rooms, which other specs add to.
-          mask: [page.getByRole('complementary', { name: 'Chats', exact: true })],
+          // So is the count of what waits.
+          mask: [
+            page.getByRole('complementary', { name: 'Chats', exact: true }),
+            page.locator('.bold-nav-count'),
+            page.locator('.bold-tab-count'),
+          ],
         })
       })
 
@@ -169,6 +174,8 @@ for (const id of boldThemeIds) {
           fullPage: true,
           animations: 'disabled',
           maxDiffPixelRatio: 0.005,
+          // As on Team: the count of what waits is the shared server's own, and other specs change it.
+          mask: [page.locator('.bold-nav-count'), page.locator('.bold-tab-count')],
         })
       })
     })

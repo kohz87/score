@@ -51,6 +51,13 @@
   text-decoration: none;
 }
 
+/* A finger's 44px (bold-responsive.css) reaches over the lines above and below; it doesn't push the role away. */
+@media (max-width: 600px), (pointer: coarse) {
+  [data-ui='bold'] .bold-agentcard-name a {
+    margin: -12px 0;
+  }
+}
+
 [data-ui='bold'] .bold-agentcard-name a::after {
   content: '';
   position: absolute;

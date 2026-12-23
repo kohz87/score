@@ -264,7 +264,9 @@ test('the header shows the git branch and the changed-file count for a repositor
   await expect(builder.getByLabel(/^Git branch/)).toHaveCount(0)
 })
 
-test("a workspace:// link in chat opens the file in the agent's Files panel", async ({ page }) => {
+test("a workspace:// link in chat opens the file beside the chat, and from there in the agent's Files panel", async ({
+  page,
+}) => {
   test.setTimeout(90_000)
   const room = await makeRoom(page, 'wsl', ['lead', 'reviewer'])
   await openBoldRoomById(page, room.id)
@@ -272,6 +274,13 @@ test("a workspace:// link in chat opens the file in the agent's Files panel", as
   await box.fill('open [the readme](workspace://reviewer/README.md) please')
   await box.press('Enter')
   await streamOf(page).getByRole('link', { name: 'the readme' }).click()
+  // RT.U1-13 (bug 319): the link used to leave the chat for the agent's page. The file opens in the chat's own panel.
+  await expect(page).toHaveURL(
+    new RegExp(`/b\\?room=${room.id}&work=file&file=reviewer%2FREADME\\.md$`),
+  )
+  const file = page.getByRole('tabpanel', { name: 'File' })
+  await expect(file.getByRole('heading', { name: 'README.md' })).toBeVisible({ timeout: 15_000 })
+  await file.getByRole('link', { name: 'Open in the workspace' }).click()
   await expect(page).toHaveURL(/\/b\/agents\/reviewer\?path=README\.md/)
   await expect(page.getByLabel('Contents of README.md')).toBeVisible({ timeout: 15_000 })
   // A blocked path shows the normal error.

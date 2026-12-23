@@ -201,6 +201,12 @@
     border-top: 1px solid var(--line);
   }
 
+  /* The page's head already draws a line there. */
+  [data-ui='bold'] .bold-wfp-table tbody tr:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
   [data-ui='bold'] .bold-wfp-table td {
     height: auto;
     padding: 0;

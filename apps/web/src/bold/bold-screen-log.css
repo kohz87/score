@@ -15,7 +15,7 @@
 }
 
 [data-ui='bold'] .bold-screen-ask:not(:empty) {
-  margin-bottom: var(--s3);
+  margin-bottom: var(--s5);
 }
 
 [data-ui='bold'] .bold-screen-log {
