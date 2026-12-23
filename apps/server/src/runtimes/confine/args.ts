@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { isInside } from '../../workspace/policy.ts'
 import { buildChildEnv } from '../coding/env.ts'
 
@@ -17,6 +18,8 @@ export interface Confinement {
   workspaceWritable: boolean
   /** Real folders inside the workspace that are covered by an empty read-only one. Nothing of this computer is shown there. */
   emptyInside?: readonly string[]
+  /** The program is a desk's Chrome (RT.R6-3): it finds Score's rules for this kind of desk, and no others. */
+  browserRules?: BrowserRules
   network: boolean
   /** The real file behind /etc/resolv.conf, only with the network on. */
   resolvConf: string | null
@@ -25,6 +28,18 @@ export interface Confinement {
   /** What `buildChildEnv` returned. */
   env: Readonly<Record<string, string>>
 }
+
+export type BrowserRules = 'agent' | 'shared'
+
+/** Score's own files, by name: there is no way to show another one. */
+export const RULES_FILE: Readonly<Record<BrowserRules, string>> = {
+  agent: fileURLToPath(new URL('../../desks/box/rules-agent.json', import.meta.url)),
+  shared: fileURLToPath(new URL('../../desks/box/rules-shared.json', import.meta.url)),
+}
+/** Of this computer's /etc, an empty folder is put here: the rest of /etc can't be written to make the way. */
+const RULES_TOP = '/etc/opt'
+/** The only place where Chrome looks. */
+const RULES_PLACE = `${RULES_TOP}/chrome/policies/managed/score.json`
 
 export interface ConfinedCommand {
   file: string
@@ -49,6 +64,7 @@ export const boundPaths = (c: Confinement): string[] => [
   ...(c.network && c.resolvConf !== null ? [c.resolvConf] : []),
   c.workspace,
   ...c.programFolders,
+  ...(c.browserRules ? [RULES_FILE[c.browserRules]] : []),
 ]
 
 export const DEFAULT_PATH = '/usr/bin:/bin'
@@ -66,8 +82,8 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
   const setenv = variables.flatMap(([name, value]) => ['--setenv', name, value])
   const bind = (option: '--bind' | '--ro-bind', path: string) => [option, path, path]
   let handle = handles?.folders
-  const bindOpen = (option: '--bind' | '--ro-bind', path: string) =>
-    handle === undefined ? bind(option, path) : [`${option}-fd`, String(handle++), path]
+  const bindOpen = (option: '--bind' | '--ro-bind', path: string, place = path) =>
+    handle === undefined ? [option, path, place] : [`${option}-fd`, String(handle++), place]
   return {
     file: bwrap,
     args: [
@@ -92,6 +108,13 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...(c.emptyInside ?? []).flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
       // Last, so a program that lives in the workspace stays read-only.
       ...c.programFolders.flatMap((path) => bindOpen('--ro-bind', path)),
+      ...(c.browserRules
+        ? [
+            ...['--tmpfs', RULES_TOP],
+            ...bindOpen('--ro-bind', RULES_FILE[c.browserRules], RULES_PLACE),
+            ...['--remount-ro', RULES_TOP],
+          ]
+        : []),
       ...['--chdir', c.workspace],
       '--',
       c.program,
@@ -159,6 +182,15 @@ export function confinementProblem(
     // A later bind covers an earlier one, so this would quietly make the workspace read-only.
     if (c.programFolders.some((program) => isInside(program, c.workspace)))
       return 'The program’s folder holds the folder it must be able to write in.'
+  }
+
+  if (c.browserRules) {
+    for (const path of [RULES_FILE[c.browserRules], RULES_TOP]) {
+      const bad = badPath(path)
+      if (bad) return bad
+    }
+    if (c.workspaceWritable && isInside(c.workspace, RULES_FILE[c.browserRules]))
+      return 'The browser could change its own rules.'
   }
 
   const badProgram = badPath(c.program)

@@ -1,0 +1,152 @@
+import fc from 'fast-check'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, test, vi } from 'vitest'
+import { createDeskUnits } from '../../src/desks/box/desk-units.ts'
+import { DESK_PROGRAM, deskConfinement } from '../../src/desks/box/start.ts'
+import { BROWSER_SWITCHES, browserArgs, screenArgs } from '../../src/desks/box/switches.ts'
+import { deskPlace } from '../../src/desks/desk-folder.ts'
+import { confinedCommand, RULES_FILE } from '../../src/runtimes/confine/args.ts'
+import { INSTALLATION } from '../score/docker-made-up.ts'
+
+const programs = {
+  node: '/srv/node/bin/node',
+  screen: '/usr/bin/Xvnc',
+  browser: '/opt/google/chrome/chrome',
+}
+
+test('the command of any desk: no network, no variable of the server, one plan, only its own folder writable', () => {
+  vi.stubEnv('SCORE_HOME', '/made/up/home')
+  vi.stubEnv('DISPLAY', ':77')
+  const part = fc.stringMatching(/^[A-Za-z0-9_][A-Za-z0-9._-]{0,20}$/)
+  fc.assert(
+    fc.property(part, part, (folder, id) => {
+      const place = deskPlace(`/srv/${folder}`, id, [])
+      const confinement = deskConfinement(id, place, programs)
+      const { args, env } = confinedCommand('/usr/bin/bwrap', confinement)
+      expect(env).toEqual({})
+      const at = args.indexOf('--')
+      const [options, program] = [args.slice(0, at), args.slice(at + 1)]
+      expect(options).not.toContain('--share-net')
+      expect(options.filter((option) => option === '--bind')).toHaveLength(1)
+      expect(options.slice(options.indexOf('--bind')).slice(1, 3)).toEqual([place.box, place.box])
+      const set = options.flatMap((option, i) => (option === '--setenv' ? [options.slice(i + 1, i + 3)] : [])) // prettier-ignore
+      expect(set).toEqual([
+        ['PATH', '/usr/bin:/bin'],
+        ['HOME', '/home/desk'],
+        ['LANG', 'C.UTF-8'],
+      ])
+      expect(program.slice(0, 2)).toEqual([programs.node, DESK_PROGRAM])
+      expect(program).toHaveLength(3)
+      const plan = JSON.parse(program[2]!) as { screen: object; browser: object }
+      expect(plan).toMatchObject({
+        screen: { file: programs.screen, args: screenArgs(':1', place.inside.rfb) },
+        browser: { file: programs.browser, args: browserArgs(place.profile) },
+        proxy: { port: 3128, socket: place.inside.proxy },
+        hello: '{"id":0,"method":"Browser.getVersion"}\0',
+      })
+      // The names Score opens aren't told to the box.
+      expect(args.join('\n')).not.toContain(place.paths.folder)
+      expect(options).toContain(RULES_FILE[id === 'shared' ? 'shared' : 'agent'])
+    }),
+    { numRuns: 200 },
+  )
+  vi.unstubAllEnvs()
+})
+
+test('the switches of the trial are all there, each with a reason', () => {
+  const names = BROWSER_SWITCHES.map(([name]) => name)
+  const trial = readFileSync(new URL('../../../../docs/design/SPIKE-desk.md', import.meta.url), 'utf8') // prettier-ignore
+  const wanted = /^Switches: `(.*)`$/m.exec(trial)![1]!.split(' ')
+  expect(wanted).toHaveLength(19)
+  for (const one of wanted.filter((name) => !name.startsWith('--proxy-server')))
+    expect(names).toContain(one)
+  expect(new Set(names).size).toBe(names.length)
+  for (const [, reason] of BROWSER_SWITCHES) expect(reason.length).toBeGreaterThan(10)
+  expect(names.filter((name) => !wanted.includes(name))).toMatchInlineSnapshot(`
+    [
+      "--no-sandbox",
+      "--remote-debugging-pipe",
+      "--window-position=0,0",
+      "--window-size=1440,900",
+      "--proxy-server=http://127.0.0.1:3128",
+      "--disable-extensions",
+      "--disable-gpu",
+    ]
+  `)
+})
+
+test('the browser’s rules, and the one that only an agent’s desk has', () => {
+  const read = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  const { PasswordManagerEnabled, ...both } = read(RULES_FILE.agent)
+  // A person may let their own browser keep a password; an agent's must not offer it.
+  expect(PasswordManagerEnabled).toBe(false)
+  expect(read(RULES_FILE.shared)).toEqual(both)
+  expect(both).toEqual({
+    // No file of the box, no settings, no developer pages.
+    URLBlocklist: ['file://*', 'chrome://*', 'devtools://*'],
+    // 3: none at all.
+    DownloadRestrictions: 3,
+    // Without the window for choosing a file nothing can be uploaded.
+    AllowFileSelectionDialogs: false,
+    PrintingEnabled: false,
+    // The browser itself is signed in nowhere; pages may be.
+    BrowserSignin: 0,
+  })
+})
+
+test('nobody else writes a browser’s switches or its rules', () => {
+  const root = fileURLToPath(new URL('../../src/', import.meta.url))
+  const holders = readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((path) =>
+      /--no-sandbox|--remote-debugging|--user-data-dir|--proxy-server|URLBlocklist/.test(
+        readFileSync(path, 'utf8'),
+      ),
+    )
+    .map((path) => relative(root, path))
+  expect(holders.sort()).toEqual([
+    'desks/box/rules-agent.json',
+    'desks/box/rules-shared.json',
+    'desks/box/switches.ts',
+  ])
+})
+
+test('a desk’s unit has its own name and limits, and only units with that name are listed or killed', async () => {
+  const asked: string[][] = []
+  let answer = ''
+  const run = (file: string, args: string[]) => {
+    asked.push([file, ...args])
+    return Promise.resolve({ code: 0, stdout: answer, stderr: '' })
+  }
+  const units = createDeskUnits(run, INSTALLATION, '/run/user/7')
+  await units.test()
+  expect(units.ready()).toBe(false)
+  answer = `${3 * 1024 ** 3}\n0\n1024\n200000 100000\n`
+  await units.test()
+  expect(units.ready()).toBe(true)
+  const id = crypto.randomUUID()
+  const { args, env } = units.wrap(id, { file: '/usr/bin/bwrap', args: ['x'], env: {} })
+  expect(env).toEqual({ XDG_RUNTIME_DIR: '/run/user/7' })
+  expect(args.slice(args.indexOf('--'))).toEqual([
+    '--',
+    '/usr/bin/env',
+    '-i',
+    '/usr/bin/bwrap',
+    'x',
+  ])
+  expect(args.filter((arg) => arg.startsWith('--property='))).toEqual(
+    ['MemoryMax=3G', 'MemorySwapMax=0', 'TasksMax=1024', 'CPUQuota=200%'].map((one) => `--property=${one}`), // prettier-ignore
+  )
+  const mine = units.nameOf(id)
+  expect(args).toContain(`--unit=${mine}`)
+  const locals = mine.replace('-d-', '-l-')
+  answer = [mine, locals, 'other.scope', ''].join(' loaded active running\n')
+  expect(await units.list()).toEqual([mine])
+  asked.length = 0
+  await units.kill(locals)
+  expect(asked).toEqual([])
+  expect(() => units.nameOf('../x')).toThrow()
+})

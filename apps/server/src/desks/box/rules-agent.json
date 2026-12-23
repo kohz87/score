@@ -1,0 +1,8 @@
+{
+  "URLBlocklist": ["file://*", "chrome://*", "devtools://*"],
+  "DownloadRestrictions": 3,
+  "AllowFileSelectionDialogs": false,
+  "PrintingEnabled": false,
+  "BrowserSignin": 0,
+  "PasswordManagerEnabled": false
+}

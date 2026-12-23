@@ -1,0 +1,344 @@
+import { connect } from 'node:net'
+import { cleanUpLocal } from '../runtimes/score/sandbox/local-cleanup.ts'
+import { createEnder } from '../runtimes/score/sandbox/local-ending.ts'
+import { inTime, waited } from '../runtimes/score/sandbox/docker-client.ts'
+import type { Clock } from '../runtimes/score/types.ts'
+import { startBox, type Box, type BoxDeps } from './box/start.ts'
+import type { DeskUnits } from './box/desk-units.ts'
+import {
+  deskPlace,
+  forgetProfile,
+  prepareDesk,
+  showProxy,
+  takeSockets,
+  type DeskPlace,
+} from './desk-folder.ts'
+import type { DeskReady } from './desk-probe.ts'
+import type { DeskStore } from './desk-store.ts'
+import { DeskError, SHARED_DESK, type DeskId, type DeskPaths, type Desks } from './types.ts'
+
+// The desks that run: one box each, a few at once, off when nobody uses them, and the truth about what is left of them. A
+// started box has a row until its processes are known to be gone, and the rows are what is counted.
+
+export const DESKS_MAX = 3
+export const IDLE_MS = 15 * 60_000
+const START_MS = 20_000
+/** For the browser to store what it has; then it is killed. */
+const QUIET_END_MS = 5000
+const CRASHES = { max: 3, within: 10 * 60_000 }
+
+const STOPPED = 'The screen was stopped before it was on.'
+const WAITS = 'Three screens are already on. This one waits.'
+const LEFT =
+  'The last start of this screen may still be running. Score goes on trying to end it, and starts no second one.'
+const LOOKING = 'Score is still looking at what an earlier start left.'
+const CLOSED = 'Score is closing.'
+const SHARED_WAITS =
+  'The shared browser is off until you have agreed that Chrome runs there without its own sandbox.'
+
+export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
+  store: DeskStore
+  units: Omit<DeskUnits, 'test'>
+  /** Holds `desks/`. Not in Score's home. */
+  base(): string
+  /** What `probeDesk` said last. */
+  probed(): DeskReady
+  /** Question 5 of RT.R6-0: Chrome beside the person's sign-ins, without its own sandbox. */
+  sharedAllowed(): boolean
+  /** A person has control, or a tool call runs. */
+  inUse(id: DeskId): boolean
+  /** Score's web proxy: it listens before the browser is there, and ends after it. */
+  proxy: { listen(id: DeskId, socket: string): Promise<void>; close(id: DeskId): Promise<void> }
+  /** `askToEnd`. */
+  askToEnd(socket: string): void
+  clock: Clock
+}
+
+export interface DeskKeeper extends Desks {
+  /** Ends what an earlier server left. Until it is known what that is, no desk starts. */
+  cleanUp(): Promise<void>
+  /** The person pressed "Try again" after three crashes. */
+  tryAgain(id: DeskId): void
+  /** "Forget this browser". Throws `DeskError` while it isn't off. */
+  forget(id: DeskId): Promise<void>
+}
+
+/** One connection to the box's `end.sock` is the whole question. */
+export function askToEnd(socket: string): void {
+  const line = connect(socket)
+  line.on('error', () => undefined)
+  line.on('connect', () => line.destroy())
+}
+
+interface Desk {
+  id: DeskId
+  /** `waiters`: when all of them have gone, it is stopped. */
+  start: { on: Promise<DeskPaths>; abort: AbortController; waiters: number } | null
+  /** It waits for one of the others to go off. */
+  waits: boolean
+  on: { box: Box; place: DeskPlace; off: AbortController } | null
+  ending: Promise<void> | null
+  lastUsed: number
+  crashes: number[]
+  broken: string | null
+}
+
+const sentence = (error: unknown) =>
+  error instanceof DeskError ? error.message : 'The screen couldn’t be started.'
+
+/** What `work` says, or a `DeskError` as soon as the signal ends the wait. The work itself goes on. */
+function unless<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(new DeskError(STOPPED))
+    if (signal.aborted) stop()
+    signal.addEventListener('abort', stop, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+  })
+}
+
+export function createDesks(deps: DesksDeps): DeskKeeper {
+  const { store, clock } = deps
+  const desks = new Map<DeskId, Desk>()
+  const closing = new AbortController()
+  let listed = false
+  /** Desks that may start and have no row yet. */
+  const reserved = new Set<DeskId>()
+  const queue: { go(): void }[] = []
+
+  const running = () => new Set([...reserved, ...store.open().map((row) => row.desk)]).size
+  const next = () => {
+    while (queue.length > 0 && running() < DESKS_MAX) queue.shift()!.go()
+  }
+  const seenGone = (id: string) => {
+    store.gone(id)
+    next()
+  }
+  const ender = createEnder(deps, seenGone)
+  const rowsOf = (id: DeskId) => store.open().filter((row) => row.desk === id)
+
+  const placeOf = (id: DeskId) => deskPlace(deps.base(), id, deps.forbidden)
+  function deskOf(id: DeskId): Desk {
+    const found = desks.get(id)
+    if (found) return found
+    placeOf(id)
+    const desk: Desk = {
+      ...{ id, start: null, waits: false, on: null, ending: null },
+      ...{ lastUsed: 0, crashes: [], broken: null },
+    }
+    desks.set(id, desk)
+    return desk
+  }
+
+  /** Why it can't start now, though nothing of it runs that this server knows. */
+  function refusal(id: DeskId): string | null {
+    if (closing.signal.aborted) return CLOSED
+    const broken = desks.get(id)?.broken
+    if (broken) return broken
+    const { ready, reason } = deps.probed()
+    if (!ready) return reason
+    if (id === SHARED_DESK && !deps.sharedAllowed()) return SHARED_WAITS
+    if (!listed) return LOOKING
+    return rowsOf(id).length > 0 ? LEFT : null
+  }
+
+  async function room(desk: Desk, signal: AbortSignal): Promise<void> {
+    if (queue.length === 0 && running() < DESKS_MAX) return void reserved.add(desk.id)
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const entry = { go: () => (reserved.add(desk.id), resolve()) }
+    queue.push(entry)
+    desk.waits = true
+    try {
+      await unless(signal, promise)
+    } finally {
+      desk.waits = false
+      if (queue.includes(entry)) queue.splice(queue.indexOf(entry), 1)
+    }
+  }
+
+  /** Sees that nothing of it is left. When that takes too long the row stays open, and it goes on trying. */
+  async function finish({ id }: Desk, box: Box): Promise<void> {
+    await ender.end(box.target)
+    box.release()
+    await deps.proxy.close(id).catch(() => undefined)
+  }
+
+  function crashed(desk: Desk, why: string): void {
+    const now = clock.now()
+    desk.crashes = [...desk.crashes.filter((at) => now - at < CRASHES.within), now]
+    if (desk.crashes.length >= CRASHES.max)
+      desk.broken = `${why} That was the third time in ten minutes. Press “Try again” to start it once more.`
+  }
+
+  async function begin(desk: Desk, signal: AbortSignal): Promise<DeskPaths> {
+    const { id } = desk
+    try {
+      await room(desk, signal)
+      const place = placeOf(id)
+      prepareDesk(deps.base(), place)
+      let box: Box
+      try {
+        await deps.proxy.listen(id, place.paths.proxy)
+        showProxy(place)
+        if (signal.aborted) throw new DeskError(STOPPED)
+        box = startBox(id, place, deps)
+      } catch (error) {
+        await deps.proxy.close(id).catch(() => undefined)
+        throw error
+      }
+      const timer = new AbortController()
+      try {
+        const why = Promise.race([
+          box.ready.then(() => null),
+          box.ended,
+          waited(clock, START_MS, timer.signal).then(() => 'The screen didn’t come up in time.'),
+        ])
+        const reason = await unless(signal, why)
+        if (reason !== null) throw new DeskError(reason)
+        takeSockets(place)
+      } catch (error) {
+        if (!signal.aborted) crashed(desk, sentence(error))
+        await finish(desk, box)
+        throw error
+      } finally {
+        timer.abort()
+      }
+      desk.lastUsed = clock.now()
+      desk.on = { box, place, off: new AbortController() }
+      void attend(desk, desk.on)
+      return place.paths
+    } catch (error) {
+      throw new DeskError(sentence(error), { cause: error })
+    } finally {
+      reserved.delete(id)
+      next()
+    }
+  }
+
+  /** Stays with it until it ends by itself or isn't used any more. */
+  async function attend(desk: Desk, on: NonNullable<Desk['on']>): Promise<void> {
+    const { signal } = on.off
+    void on.box.ended.then((why) => {
+      if (desk.on !== on) return
+      crashed(desk, why)
+      turnOff(desk, false)
+    })
+    for (;;) {
+      if (deps.inUse(desk.id)) desk.lastUsed = clock.now()
+      const left = desk.lastUsed + IDLE_MS - clock.now()
+      if (left <= 0) return void turnOff(desk, true)
+      if (!(await waited(clock, left, signal))) return
+    }
+  }
+
+  function turnOff(desk: Desk, quietly: boolean): Promise<void> {
+    const { on } = desk
+    if (on === null) return desk.ending ?? Promise.resolve()
+    desk.on = null
+    on.off.abort()
+    const end = async () => {
+      if (quietly) {
+        deps.askToEnd(on.place.end)
+        await inTime(clock, on.box.ended, QUIET_END_MS)
+      }
+      await finish(desk, on.box)
+    }
+    desk.ending = end().finally(() => void (desk.ending = null))
+    return desk.ending
+  }
+
+  async function stop(id: DeskId): Promise<'gone' | 'unconfirmed'> {
+    // All that this can mean: a start that is stopped before its row makes none any more.
+    const started = new Set(rowsOf(id).map((row) => row.id))
+    const desk = desks.get(id)
+    if (desk?.start) {
+      desk.start.abort.abort()
+      await desk.start.on.catch(() => undefined)
+    }
+    if (desk) await turnOff(desk, true)
+    return store.open().some((row) => started.has(row.id)) ? 'unconfirmed' : 'gone'
+  }
+
+  return {
+    state(id) {
+      const desk = desks.get(id)
+      if (desk?.on) return { state: 'running', reason: null }
+      if (desk?.start) return { state: 'starting', reason: desk.waits ? WAITS : null }
+      if (desk?.ending) return { state: 'off', reason: 'It is just ending.' }
+      const reason = refusal(id)
+      return { state: reason === null ? 'off' : 'unavailable', reason }
+    },
+
+    async open(id, signal) {
+      const desk = deskOf(id)
+      for (;;) {
+        if (signal.aborted) throw new DeskError(STOPPED)
+        if (desk.on) {
+          desk.lastUsed = clock.now()
+          return desk.on.place.paths
+        }
+        // One that ends, or a start that was given up: afterwards it can start anew.
+        const over = desk.ending ?? (desk.start?.abort.signal.aborted ? desk.start.on : null)
+        if (over) {
+          await unless(signal, over.then(() => undefined, () => undefined)) // prettier-ignore
+          continue
+        }
+        if (desk.start === null) {
+          const reason = refusal(id)
+          if (reason !== null) throw new DeskError(reason)
+          const abort = new AbortController()
+          const on = begin(desk, abort.signal).finally(() => void (desk.start = null))
+          desk.start = { on, abort, waiters: 0 }
+        }
+        const { start } = desk
+        start.waiters += 1
+        try {
+          return await unless(signal, start.on)
+        } finally {
+          start.waiters -= 1
+          if (start.waiters === 0) start.abort.abort()
+        }
+      }
+    },
+
+    used(id) {
+      const desk = desks.get(id)
+      if (desk?.on) desk.lastUsed = clock.now()
+    },
+    stop,
+
+    async cleanUp() {
+      const left = await cleanUpLocal({
+        ...deps,
+        store: {
+          open: () =>
+            store.open().map(({ desk, ...row }) => ({ ...row, runId: desk, agentId: desk })),
+          gone: seenGone,
+        },
+        signal: closing.signal,
+      })
+      // Asked again at every start: systemd may answer later.
+      const look = async () => {
+        while (!left.listed() && (await waited(clock, 1000, closing.signal)));
+        listed = left.listed()
+      }
+      if (left.listed()) listed = true
+      else void look()
+    },
+    tryAgain(id) {
+      const desk = desks.get(id)
+      if (desk) Object.assign(desk, { broken: null, crashes: [] })
+    },
+    async forget(id) {
+      const desk = deskOf(id)
+      await desk.ending
+      if (desk.on || desk.start || rowsOf(id).length > 0)
+        throw new DeskError('Turn the browser off first.')
+      forgetProfile(placeOf(id))
+    },
+    async close() {
+      closing.abort()
+      await Promise.all([...desks.keys()].map(stop))
+      ender.close()
+    },
+  }
+}
