@@ -1,6 +1,7 @@
 import type { JobResults } from '@score/contract'
 import { expect, test } from 'vitest'
-import { fileRows, isViewerWork, viewerClosedSearch, viewerLink } from './files-model.ts'
+import { dropFile, fileRows, viewerClosedSearch, viewerLink } from './files-model.ts'
+import { isViewerWork } from './panel-model.ts'
 
 const at = (minute: number) => `2026-10-24T10:${String(minute).padStart(2, '0')}:00.000Z`
 const name = (id: string) => `${id}’s screen`
@@ -77,7 +78,23 @@ test('the viewer address keeps the rest of the address and the close drops only 
   ).toBe('room=r1&job=job-1')
 })
 
-test('only the Workbench addresses open the viewer', () => {
+test('an address that goes to another job takes no open file along, and keeps every other view', () => {
+  const after = (search: string) => {
+    const params = new URLSearchParams(search)
+    dropFile(params)
+    return params.toString()
+  }
+  expect(after('job=b&work=draft&file=draft:1')).toBe('job=b')
+  expect(after('job=b&work=graph')).toBe('job=b&work=graph')
+})
+
+// Bug 295 (RT.U1-12): with two agents' screens every row opened the first one.
+test('a screen row and a link row name their agent', () => {
+  for (const kind of ['screen', 'link'])
+    expect(fileRows(results, name).find((row) => row.kind === kind)?.file).toBe('builder')
+})
+
+test('only the Workbench addresses open a file', () => {
   for (const work of ['workbench', 'code', 'screen', 'draft']) expect(isViewerWork(work)).toBe(true)
   for (const work of ['graph', 'results', null, 'other']) expect(isViewerWork(work)).toBe(false)
 })

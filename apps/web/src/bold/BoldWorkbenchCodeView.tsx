@@ -1,13 +1,10 @@
 import type { AgentSummary, WorkbenchComment, WorkbenchFile } from '@score/contract'
 import { memo, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { agentDisplayName } from './bold-agents.ts'
-import { boldAgentWorkspaceLink } from './bold-links.ts'
-import { AgentName } from './BoldWorkbenchAgentName.tsx'
 import { CodeText } from './BoldWorkbenchCodeText.tsx'
 import { CommentCard } from './BoldWorkbenchCommentCard.tsx'
 import { CursorMark } from './BoldWorkbenchCursorMark.tsx'
-import { agentsOfFile, commentLine, fileAgent, nearestLine, party } from './bold-workbench-model.ts'
+import { commentLine, fileAgent, nearestLine, party } from './bold-workbench-model.ts'
 
 export const CodeView = memo(function CodeView({
   file,
@@ -16,9 +13,7 @@ export const CodeView = memo(function CodeView({
   file: WorkbenchFile
   agents: Map<string, AgentSummary>
 }) {
-  const authors = agentsOfFile(file)
-  const editing = fileAgent(file)
-  const editingAgent = party(agents, editing)
+  const editingAgent = party(agents, fileAgent(file))
   const known = new Set(file.lines.map((line) => line.n))
   const cursorsByLine = new Map<number, WorkbenchFile['cursors']>()
   const headerCursors: WorkbenchFile['cursors'] = []
@@ -96,39 +91,24 @@ export const CodeView = memo(function CodeView({
   }
   return (
     <section className="bold-bench-code" aria-label={`Code in ${file.path}`}>
-      <header className="bold-bench-file-head">
-        <div className="bold-bench-file-title">
-          <span className="bold-bench-kicker">Read-only</span>
-          <h2>{file.path}</h2>
-          {headerCursors.length > 0 && (
-            <span className="bold-bench-head-cursors">
-              {headerCursors.map((cursor) => (
-                <CursorMark
-                  key={cursor.agentId}
-                  cursor={cursor}
-                  agent={party(agents, cursor.agentId)}
-                />
-              ))}
-            </span>
-          )}
-        </div>
-        <div className="bold-bench-authors">
-          {authors.map((id) => (
-            <AgentName key={id} agent={party(agents, id)} id={id} />
+      {headerCursors.length > 0 && (
+        <span className="bold-bench-head-cursors">
+          {headerCursors.map((cursor) => (
+            <CursorMark
+              key={cursor.agentId}
+              cursor={cursor}
+              agent={party(agents, cursor.agentId)}
+            />
           ))}
-        </div>
-        {(editing ?? authors[0]) && (
-          <Link className="btn sm" to={boldAgentWorkspaceLink(editing ?? authors[0]!)}>
-            Files
-          </Link>
-        )}
-      </header>
+        </span>
+      )}
       {!file.exact && (
         <p className="bold-bench-inexact">Authorship may be incomplete for this file.</p>
       )}
       {editingAgent && (
         <p className="bold-bench-lede">
-          The colour bar marks the agent that wrote each line. {editingAgent.name} edited last.
+          The colour bar marks the agent that wrote each line. {agentDisplayName(editingAgent)}{' '}
+          edited last.
         </p>
       )}
       <div className="bold-bench-code-body">

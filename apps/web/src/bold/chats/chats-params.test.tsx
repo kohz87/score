@@ -29,8 +29,8 @@ for (const width of [1440, 390]) {
     chatsState.width = width
     const work = open('/b?room=feed&work=draft&file=x')
     await title('Feed crew')
-    expect(await screen.findByRole('button', { name: /close/i })).toBeDefined()
-    expect(document.querySelector('.bold-viewer-sheet')).not.toBeNull()
+    expect(await screen.findByRole('button', { name: 'All results' })).toBeDefined()
+    expect(document.querySelector('#bold-side-panel .bold-panel-file')).not.toBeNull()
     work.dispose()
 
     const jobs = open('/b?room=feed&jobs=1')

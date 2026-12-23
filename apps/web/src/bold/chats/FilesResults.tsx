@@ -6,10 +6,14 @@ import { useJobResults } from '../bold-results-queries.ts'
 import { activityLabel } from './chat-model.ts'
 import { FILE_ROWS_SHOWN, fileRows, viewerLink } from './files-model.ts'
 
-/** The row the viewer sheet was opened from; closing the sheet returns focus to it. */
+/** The row or chip the open file was opened from; closing the file returns focus to it. */
 let lastOpenedRow: string | null = null
 export function rememberOpenedRow(key: string | null): void {
   lastOpenedRow = key
+}
+/** Going back to the list from a file opened in the chat: its row in the list, not the chip. */
+export function rememberListRow(): void {
+  lastOpenedRow = lastOpenedRow?.replace(/^chip:/, '') ?? null
 }
 function openedRow(): HTMLElement | null {
   const rows = document.querySelectorAll<HTMLElement>('[data-files-row]')
@@ -17,8 +21,8 @@ function openedRow(): HTMLElement | null {
 }
 
 /**
- * Focus the opened row once it can take it: the sheet's unmount (a router transition) and the siblings it made inert
- * going live again land a variable number of frames after the close, so one try is a race. Retries each frame. A row
+ * Focus the opened row once it can take it: the file's unmount (a router transition) and a chat that stops being inert
+ * land a variable number of frames after the close, so one try is a race. Retries each frame. A row
  * that is gone, or out of sight with a hidden panel, leaves it to `fallback`'s element, tried the same way.
  */
 export function focusOpenedRowSoon(
@@ -40,7 +44,7 @@ export function focusOpenedRowSoon(
 
 /**
  * The Results tab's files and results (3.25.0, DECISIONS 161): what the current topic (or direct chat) made, a light
- * card each. A card opens the viewer sheet over the conversation, on that item.
+ * card each. A card opens that item in the panel.
  */
 export function FilesAndResults({
   jobId,

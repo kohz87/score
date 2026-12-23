@@ -2,13 +2,12 @@ import type { AgentSummary, Message } from '@score/contract'
 import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { nestSubagentCalls } from '../../components/subagent.ts'
-import { StatusLine } from '../../live/StatusLine.tsx'
-import { useStatusLine } from '../../live/use-activity.ts'
 import { agentTextColor } from './agent-text-color.ts'
 import { MessageActions } from './MessageActions.tsx'
 import { Part, partKey } from './MessageParts.tsx'
 import { StopReply } from './MessageStopReply.tsx'
 import type { Expansion, FilePart, PanelLink, ToolPart } from './message-item-types.ts'
+import { ReplyStatus } from './ReplyStatus.tsx'
 import { speedLine } from './speed-format.ts'
 import { StepHead } from './StepHead.tsx'
 import { cutRunHead, stepPlaces } from './step-model.ts'
@@ -82,10 +81,6 @@ export function MessageItem({
   const cutHead = cutRunHead(message.parts, places)
   const stepColor = shownGlyph?.style.color
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
-  const status = useStatusLine(author.kind === 'agent' ? author.agentId : null, {
-    working: writing,
-    parts: message.parts,
-  })
   // Quiet figures under a finished agent reply; nothing while it is still being written.
   const speed = !you && !message.streaming ? speedLine(message.speed) : null
   return (
@@ -180,7 +175,7 @@ export function MessageItem({
             )
           })}
         </div>
-        {writing && <StatusLine line={status} live />}
+        {writing && <ReplyStatus message={message} />}
         {!readOnly && message.streaming && !you && !message.id.startsWith('pending-') && (
           <StopReply message={message} name={name} />
         )}

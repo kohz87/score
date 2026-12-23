@@ -161,19 +161,6 @@
   overflow: auto;
 }
 
-/* A step's detail lies on the theme's own ground, not on the dark one of code. */
-[data-ui='bold'] .bold-message .chat-step-detail .tok-comment {
-  color: var(--muted);
-}
-
-[data-ui='bold'] .bold-message .chat-step-detail .tok-added {
-  color: var(--ok);
-}
-
-[data-ui='bold'] .bold-message .chat-step-detail .tok-removed {
-  color: var(--bad);
-}
-
 /* Score's own words about how a run ended. */
 [data-ui='bold'] .bold-message .chat-run-ending {
   margin: 0;

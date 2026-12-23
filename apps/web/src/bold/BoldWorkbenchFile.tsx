@@ -1,9 +1,13 @@
-import type { Workbench } from '@score/contract'
+import type { AgentSummary, Workbench } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { CodeBlock, Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
+import { boldAgentWorkspaceLink } from './bold-links.ts'
+import { AgentName } from './BoldWorkbenchAgentName.tsx'
+import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
 import { fileKind, fileLanguage, hasPreview, readableText, type FileKind } from './file-kind.ts'
 import './bold-workbench-file.css'
 
@@ -57,7 +61,7 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
 }
 
 /** A file an agent handed over, shown as what it is (RT.U1-11): page, picture, table, text or code. */
-export function FileBody({ draft }: { draft: Draft }) {
+export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary | undefined }) {
   const kind = fileKind(draft.title)
   const [source, setSource] = useState(false)
   const [broken, setBroken] = useState(false)
@@ -108,29 +112,51 @@ export function FileBody({ draft }: { draft: Draft }) {
   else if (preview) body = <Preview draft={draft} kind={kind} text={shown} />
   else
     body = (
-      <CodeBlock code={readableText(draft.title, shown)} language={fileLanguage(draft.title)} />
+      <CodeBlock
+        code={readableText(draft.title, shown)}
+        language={fileLanguage(draft.title)}
+        bare
+      />
     )
   return (
-    <div className="bold-file" data-kind={kind}>
-      <div className="bold-file-bar">
-        {hasPreview(kind) && typeof text === 'string' && (
-          <div className="bold-file-faces" role="group" aria-label="How to show the file">
-            <button type="button" aria-pressed={!source} onClick={() => setSource(false)}>
-              Preview
-            </button>
-            <button type="button" aria-pressed={source} onClick={() => setSource(true)}>
-              Source
-            </button>
-          </div>
+    <PanelFileFrame
+      name={draft.title}
+      tag={kind === 'page' && <span className="bold-file-chip">Sandboxed · no network</span>}
+      tools={
+        <>
+          {hasPreview(kind) && typeof text === 'string' && (
+            <div className="bold-file-faces" role="group" aria-label="How to show the file">
+              <button type="button" aria-pressed={!source} onClick={() => setSource(false)}>
+                Preview
+              </button>
+              <button type="button" aria-pressed={source} onClick={() => setSource(true)}>
+                Source
+              </button>
+            </div>
+          )}
+          {text && <CopyButton text={text} />}
+          <a className="btn sm" href={address(draft, 'download')} download={draft.title}>
+            Download
+          </a>
+        </>
+      }
+      foot={
+        <>
+          <AgentName agent={agent} id={draft.agentId} />
+          {draft.target.kind === 'workspace' && (
+            <Link to={boldAgentWorkspaceLink(draft.agentId, draft.target.path)}>
+              Open in the workspace
+            </Link>
+          )}
+        </>
+      }
+    >
+      <div className="bold-file" data-kind={kind} data-draft={draft.id}>
+        {body}
+        {text && text.length > MAX_SHOWN && (
+          <p className="bold-file-note">Only the first 512 KB are shown.</p>
         )}
-        <a className="btn sm" href={address(draft, 'download')} download={draft.title}>
-          Download
-        </a>
       </div>
-      {body}
-      {text && text.length > MAX_SHOWN && (
-        <p className="bold-file-note">Only the first 512 KB are shown.</p>
-      )}
-    </div>
+    </PanelFileFrame>
   )
 }

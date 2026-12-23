@@ -68,34 +68,55 @@ test('Escape leaves full screen and lands on its button; a dialog keeps its own 
   )
 })
 
-test('opening a file from Results in full screen shows the viewer over the chat', async () => {
-  openWithDraft('/b?job=job-plain')
+test('a file opened from Results in full screen stays full, and so does the way back', async () => {
+  openWithDraft('/b')
   const row = await screen.findByRole('link', { name: /Release notes/ })
   fullScreen()
   fireEvent.click(row)
-  expect(column().hidden).toBe(false)
-  expect(await screen.findByRole('dialog', { name: 'Workbench viewer' })).toBeDefined()
+  expect(await screen.findByTestId('panel-file')).toBeDefined()
+  expect(column().hidden).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'All results' }))
+  expect(await screen.findByTestId('files-results')).toBeDefined()
+  expect(column().hidden).toBe(true)
 })
 
-test('a row whose viewer is already open behind full screen still brings the viewer back', async () => {
+test('the row of a file that is already open shows it again in full screen, though the address stays', async () => {
   const router = openWithDraft('/b?job=job-plain')
   fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
-  await screen.findByRole('dialog', { name: 'Workbench viewer' })
+  await screen.findByTestId('panel-file')
   const search = router.state.location.search
   fullScreen()
-  fireEvent.click(screen.getByRole('link', { name: /Release notes/ }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Results' }))
+  fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
+  expect(await screen.findByTestId('panel-file')).toBeDefined()
   expect(router.state.location.search).toBe(search)
-  expect(column().hidden).toBe(false)
+  expect(column().hidden).toBe(true)
 })
 
-test('Escape in full screen is not taken by a viewer hidden behind it', async () => {
+test('Escape in full screen is not taken by the open file: the chat comes back, the file stays', async () => {
   openWithDraft('/b?job=job-plain')
   fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
-  await screen.findByRole('dialog', { name: 'Workbench viewer' })
+  await screen.findByTestId('panel-file')
   fullScreen()
-  fireEvent.keyDown(document.body, { key: 'Escape' })
+  fireEvent.keyDown(screen.getByRole('button', { name: 'All results' }), { key: 'Escape' })
   expect(column().hidden).toBe(false)
-  expect(screen.getByRole('dialog', { name: 'Workbench viewer' })).toBeDefined()
+  expect(screen.getByTestId('panel-file')).toBeDefined()
+})
+
+test('in full screen the file’s bar counts a card that waits in the hidden chat, and leads to it', async () => {
+  openWithDraft('/b?job=job-plain&work=draft')
+  await screen.findByTestId('panel-file')
+  await screen.findByRole('combobox', { name: /^Message/ })
+  const card = document.createElement('div')
+  card.setAttribute('data-pin-key', 'approval:a1')
+  card.tabIndex = -1
+  card.getBoundingClientRect = () =>
+    ({ top: 10, bottom: 60, height: column().hidden ? 0 : 50 }) as DOMRect
+  document.getElementById('bold-room-stream')!.appendChild(card)
+  fullScreen()
+  fireEvent.click(await screen.findByRole('button', { name: '1 needs you · Back to the chat' }))
+  expect(column().hidden).toBe(false)
+  await waitFor(() => expect(document.activeElement).toBe(card))
 })
 
 test('full screen ends when the conversation changes, not when only the panel’s own view does', async () => {
@@ -149,25 +170,27 @@ test('without room for a 640px chat column the panel opens over the chat, at any
   const panel = await screen.findByRole('complementary', { name: 'Side panel' })
   expect(panel.getAttribute('aria-modal')).toBe('true')
   expect(column().hasAttribute('inert')).toBe(true)
-  // The viewer opens over the sheet, not in the inert column under it.
+  // A file opens in the sheet, not in the inert column under it.
   fireEvent.click(await within(panel).findByRole('link', { name: /Release notes/ }))
-  const viewer = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  expect(viewer.closest('[inert]')).toBeNull()
-  expect(viewer.className).toContain('phone')
+  const open = await screen.findByTestId('panel-file')
+  expect(open.closest('[inert]')).toBeNull()
+  expect(panel.contains(open)).toBe(true)
 })
 
-test('hiding the panel under an open viewer keeps focus in the viewer, and closing it then goes to Show panel', async () => {
+test('hiding the panel with a file open puts focus on Show panel, which brings the file back', async () => {
   openWithDraft('/b?job=job-plain')
   fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
-  const close = await screen.findByRole('button', { name: 'Close the viewer' })
+  await screen.findByTestId('panel-file')
   const hide = screen.getByRole('button', { name: 'Hide the panel' })
   hide.focus()
   fireEvent.click(hide)
-  await waitFor(() => expect(document.activeElement).toBe(close))
-  fireEvent.click(close)
+  const show = await screen.findByRole('button', { name: 'Show panel' })
+  await waitFor(() => expect(document.activeElement).toBe(show))
+  fireEvent.click(show)
   await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show panel' })),
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'File' })),
   )
+  expect(screen.getByTestId('panel-file').closest('[hidden]')).toBeNull()
 })
 
 test('the width is moved by key, kept on this device, and a double-click gives the default back', () => {

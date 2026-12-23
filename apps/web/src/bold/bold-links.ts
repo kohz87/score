@@ -110,7 +110,7 @@ export function boldAgentWorkspaceLink(agentId: string, path?: string): string {
 }
 
 /** Normalises the paths workspace links and Workbench files use before comparing them. */
-function samePath(one: string, other: string): boolean {
+export function samePath(one: string, other: string): boolean {
   const clean = (path: string) => path.replace(/^\.\//u, '').replace(/^\/+/u, '')
   return clean(one) === clean(other)
 }

@@ -1,15 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 /** The side panel as a sheet: its refs, Escape, focus on opening and closing, and closing it when it stops being one. */
 export function useRoomSheet(
   phone: boolean,
   sheetOpen: boolean,
   setSheetOpen: (open: boolean) => void,
+  /** Takes Escape for a step back inside the sheet (an open file to its list); true when it did. */
+  stepBack: () => boolean,
+  phoneOpenRef: RefObject<HTMLButtonElement | null>,
 ) {
   const sideRef = useRef<HTMLElement>(null)
-  const phoneOpenRef = useRef<HTMLButtonElement>(null)
   const phoneCloseRef = useRef<HTMLButtonElement>(null)
   const closeSheetRef = useRef<() => void>(() => undefined)
+  const stepBackRef = useRef(stepBack)
 
   useEffect(() => {
     if (!phone || !sheetOpen) return
@@ -22,7 +25,7 @@ export function useRoomSheet(
       // The sheet itself is labelled aria-modal; a dialog *inside* it owns its own Escape.
       if (dialog && dialog !== sideRef.current) return
       event.preventDefault()
-      closeSheetRef.current()
+      if (!stepBackRef.current()) closeSheetRef.current()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -54,7 +57,8 @@ export function useRoomSheet(
   // The sheet's Escape closes it the same way its own close button does.
   useEffect(() => {
     closeSheetRef.current = closeSheet
+    stepBackRef.current = stepBack
   })
 
-  return { sideRef, phoneOpenRef, phoneCloseRef, openSheet, closeSheet }
+  return { sideRef, phoneCloseRef, openSheet, closeSheet }
 }

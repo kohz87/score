@@ -2,9 +2,9 @@ import type { AgentSummary } from '@score/contract'
 import { useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentCan } from '../../bold/agent-page/engine-sections.ts'
-import { subagentLine, subagentReport } from '../../components/subagent.ts'
-import { diffTokens } from './highlight-markup.ts'
+import { subagentLine } from '../../components/subagent.ts'
 import type { Expansion, ToolPart } from './message-item-types.ts'
+import { StepDetail } from './StepDetail.tsx'
 import { stepEnd, stepVerb, type StepPlace } from './step-model.ts'
 
 const STATUS_LABEL = {
@@ -15,20 +15,6 @@ const STATUS_LABEL = {
   refused: 'Not allowed',
 } as const
 const MARK = { ok: '✓', error: '✕', unknown: '?', refused: '✕' } as const
-
-/** What a tool answered: a change (a unified diff) with its lines in and out coloured, anything else as it came. */
-function Result({ text }: { text: string }) {
-  if (!/^@@ /m.test(text) || !/^--- /m.test(text)) return text
-  return diffTokens(text).map((token, index) =>
-    token.type === 'plain' ? (
-      token.text
-    ) : (
-      <span key={index} className={`tok-${token.type}`}>
-        {token.text}
-      </span>
-    ),
-  )
-}
 
 export function ToolCard({
   part,
@@ -88,7 +74,7 @@ export function ToolCard({
       </summary>
       {taskLine && (
         <p className="chat-subagent-task">
-          <code className="chat-tool-name">{part.tool}</code> {part.args}
+          <b>Task</b> {part.args}
         </p>
       )}
       {nested.length > 0 && (
@@ -98,21 +84,7 @@ export function ToolCard({
           ))}
         </div>
       )}
-      {(!taskLine || part.result) && (
-        <div className="chat-step-detail">
-          {!taskLine && <code className="chat-tool-name">{part.tool}</code>}
-          {!sub && part.args && (
-            <pre className="chat-tool-body" aria-label="Arguments">
-              {part.args}
-            </pre>
-          )}
-          {part.result && (
-            <pre className="chat-tool-body" aria-label="Result">
-              {sub ? subagentReport(part.result) : <Result text={part.result} />}
-            </pre>
-          )}
-        </div>
-      )}
+      {(!taskLine || part.result) && <StepDetail part={part} />}
     </details>
   )
 }

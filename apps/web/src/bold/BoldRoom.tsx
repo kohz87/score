@@ -15,11 +15,12 @@ import { PANEL_MIN, type PanelMode } from './chats/panel-model.ts'
 import { usePanel } from './chats/use-panel.ts'
 import { forgetBroughtOutsideSessions } from './room/BoldElsewhere.tsx'
 import { roomJobsQuery } from './room/room-queries.ts'
-import { isViewerWork } from './chats/files-model.ts'
+import { dropFile } from './chats/files-model.ts'
 import { ChatList } from './chats/ChatList.tsx'
 import { currentTopic } from './chats/chat-model.ts'
 import { useChatLists, useOpenGroup } from './chats/chat-queries.ts'
 import { useRoomLinks } from './chats/use-room-links.ts'
+import { useOpenFile } from './chats/use-open-file.ts'
 import { useRoomSheet } from './chats/use-room-sheet.ts'
 import { useChatPicker } from './chats/use-chat-picker.tsx'
 import { NO_LIST, PHONE, SHEET } from './bold-shell-model.ts'
@@ -45,10 +46,21 @@ export function BoldRoom() {
   const [deletedNotice, setDeletedNotice] = useState<string | null>(null)
   const workRequest = params.get('work')
   const stream = useStream()
-  const { sideRef, phoneOpenRef, phoneCloseRef, openSheet, closeSheet } = useRoomSheet(
+  const phoneOpenRef = useRef<HTMLButtonElement>(null)
+  const openFile = useOpenFile({
+    shown: tab === 'file',
+    asks: panel.fileAsks,
+    sheet,
+    setSheetOpen,
+    setMode: panel.setMode,
+    opener: phoneOpenRef,
+  })
+  const { sideRef, phoneCloseRef, openSheet, closeSheet } = useRoomSheet(
     sheet,
     sheetOpen,
     setSheetOpen,
+    openFile.stepBack,
+    phoneOpenRef,
   )
 
   const [cover, setCover] = useState<HTMLElement | null>(null)
@@ -59,7 +71,6 @@ export function BoldRoom() {
     : undefined
   const directMode = directId !== null
   const chatId = params.get('chat')
-  const viewerOpen = isViewerWork(workRequest)
   const openGroup = useOpenGroup(params.get('room'))
   const openGroupJobs = useStreamQuery(
     useMemo(() => roomJobsQuery(openGroup?.id ?? null), [openGroup?.id]),
@@ -139,7 +150,9 @@ export function BoldRoom() {
     setElsewhere(session)
     setTab('elsewhere')
     show()
-    setParams(withoutDirect(new URLSearchParams(params)), { replace: true })
+    const next = withoutDirect(new URLSearchParams(params))
+    dropFile(next)
+    setParams(next, { replace: true })
     openSheet()
     if (!sheet)
       requestAnimationFrame(() =>
@@ -157,6 +170,7 @@ export function BoldRoom() {
     const next = withoutDirect(new URLSearchParams(params))
     if (jobId) next.set('job', jobId)
     else next.delete('job')
+    dropFile(next)
     setParams(next, { replace: true })
   }
 
@@ -165,6 +179,7 @@ export function BoldRoom() {
     next.set('job', jobId)
     next.delete('message')
     next.delete('jobs')
+    dropFile(next)
     // Not `?work=graph`: the tab is state, and the same address keeps working when the person picks Info again.
     setTab('graph')
     show()
@@ -215,16 +230,14 @@ export function BoldRoom() {
     panel: headPanel,
   }
 
-  // Hiding the panel leaves focus on the way back to it. An open viewer keeps the head inert, so then it takes the focus.
+  // Hiding the panel leaves focus on the way back to it.
   const setMode = (next: PanelMode) => {
     panel.setMode(next)
-    if (next !== 'hidden') return
-    focusSoon(() =>
-      viewerOpen
-        ? gridRef.current?.querySelector<HTMLElement>('.bold-viewer-close')
-        : phoneOpenRef.current,
-    )
+    if (next === 'hidden') focusSoon(() => phoneOpenRef.current)
   }
+  // Over the chat or full screen the panel holds the waiting cards. An open file needs that room: the cards stay in the
+  // conversation then, and the file's bar counts them and leads back.
+  const over = (sheet && sheetOpen) || panel.full
 
   return (
     <div
@@ -245,9 +258,7 @@ export function BoldRoom() {
           {deletedNotice}
         </p>
       )}
-      {/* Over the chat or full screen, the panel holds the waiting cards. An open viewer lies over both and counts the
-          cards in the conversation: they stay there for it. */}
-      <NeedsCover element={((sheet && sheetOpen) || panel.full) && !viewerOpen ? cover : null}>
+      <NeedsCover element={over && shownMode !== 'file' ? cover : null}>
         <BoldRoomChatColumn
           directMode={directMode}
           directId={directId}
@@ -255,17 +266,13 @@ export function BoldRoom() {
           agents={agents}
           agentsPending={agentsState.status === 'pending'}
           phone={phone}
-          sheet={sheet}
           covered={sheet && sheetOpen}
           hidden={panel.full}
           head={head}
-          viewerOpen={viewerOpen}
-          currentJob={currentJob}
           onChatInfo={showInfo}
           onOpenElsewhere={openElsewhere}
           onOpenThread={openThread}
           onShowGraph={showGraph}
-          onCloseViewer={() => setSheetOpen(false)}
         />
       </NeedsCover>
 
@@ -306,8 +313,19 @@ export function BoldRoom() {
         elsewhere={elsewhere}
         onPick={(next: PanelTab) => setTab(next)}
         onMode={setMode}
-        onOpenRow={panel.leaveFull}
-        onCloseSheet={closeSheet}
+        file={
+          openFile.open
+            ? {
+                work: workRequest,
+                name: params.get('file'),
+                jobId: params.get('job'),
+                over,
+                onBack: openFile.toList,
+                onCards: openFile.toCards,
+              }
+            : null
+        }
+        onCloseSheet={openFile.open ? openFile.closeWithSheet : closeSheet}
         onNavigate={() => setSheetOpen(false)}
         onBroughtIntoJob={broughtIntoJob}
       />

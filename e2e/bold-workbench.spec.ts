@@ -80,18 +80,21 @@ async function workbenchData(page: Page, job: Job): Promise<WorkbenchData> {
 async function openPanel(page: Page, size: Size, path: string) {
   await page.setViewportSize({ width: size.width, height: size.height })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  // 3.25.0: a `?work=` Workbench address opens the viewer sheet (dialog "Workbench viewer") over the conversation, on a
-  // phone too (full screen); the old side-panel Work tab is gone.
+  // RT.U1-12: a `?work=` address opens the file in the side panel, beside the chat; on a phone it fills the screen.
   await page.goto(path)
   await expect(page.locator('[data-ui="bold"]')).toBeVisible()
-  const sheet = page.getByRole('dialog', { name: 'Workbench viewer' })
-  await expect(sheet).toBeVisible()
-  return sheet
+  const file = page.getByTestId('panel-file')
+  await expect(file).toBeVisible()
+  await expect(file.getByRole('button', { name: 'All results' })).toBeInViewport()
+  await expect(page.getByRole('tab', { selected: true })).toBeInViewport()
+  if (size.name === 'phone') expect((await file.boundingBox())!.width).toBeGreaterThan(380)
+  else await expect(page.getByRole('combobox', { name: /^Message/ })).toBeInViewport()
+  return file
 }
 
 for (const size of sizes) {
   test.describe(size.name, () => {
-    test('the Workbench shows builder’s lines, both notes, the cursor and a read-only screen', async ({
+    test('a changed file shows builder’s lines, both notes and the cursor, and a screen is read-only', async ({
       page,
     }, testInfo) => {
       await pair(page)
@@ -105,16 +108,15 @@ for (const size of sizes) {
       expect(approved, 'reviewer approved the fix').toBeDefined()
       expect(sendBack!.outdated, 'the fix made the send-back note outdated').toBe(true)
 
-      const panel = await openPanel(
+      const bench = await openPanel(
         page,
         size,
         `/b?job=${encodeURIComponent(job.id)}&work=workbench`,
       )
-      const bench = panel.getByTestId('bold-workbench')
-      await expect(bench.getByRole('heading', { name: 'Activity feed' })).toBeVisible()
+      await expect(bench.getByRole('heading', { name: 'api/events.py' })).toBeVisible()
       const code = bench.getByRole('region', { name: 'Code in api/events.py' })
       await expect(code).toBeVisible()
-      await expect(code.getByText('Read-only', { exact: true })).toBeVisible()
+      await expect(bench.getByText('Read-only · the lines Score saw')).toBeVisible()
 
       const builderLines = code.locator('[data-by="builder"]')
       expect(await builderLines.count()).toBeGreaterThan(0)
@@ -146,12 +148,12 @@ for (const size of sizes) {
         fullPage: false,
       })
 
-      const tabs = bench.getByRole('group', { name: 'Workbench files and screens' })
-      await tabs.getByRole('button', { name: /builder.s screen/ }).click()
+      await bench.getByRole('button', { name: 'All results' }).click()
+      await page.locator('[data-files-row="screen:builder"]').click()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBe('screen')
       const stage = bench.getByRole('region', { name: /builder.s screen/ })
       await expect(stage).toBeVisible()
-      await expect(stage.getByText('Read-only · you’re watching')).toBeVisible()
+      await expect(bench.getByText('Read-only · you’re watching')).toBeVisible()
       await expect(stage).toContainText('pnpm test api/events')
       await expect(stage.locator('input, textarea, [contenteditable="true"]')).toHaveCount(0)
       await page.screenshot({
@@ -160,9 +162,7 @@ for (const size of sizes) {
       })
     })
 
-    test('every Files and results row opens its matching Workbench tab in the viewer sheet', async ({
-      page,
-    }) => {
+    test('every Files and results row opens what it names in the panel', async ({ page }) => {
       await pair(page)
       await page.setViewportSize({ width: size.width, height: size.height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -184,23 +184,19 @@ for (const size of sizes) {
       await expect(codeRow).toHaveAttribute('href', /^\/b\?.*work=code/)
       await codeRow.click()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBe('code')
-      const sheet = page.getByRole('dialog', { name: 'Workbench viewer' })
-      await expect(sheet).toBeVisible()
-      await expect(
-        sheet.getByTestId('bold-workbench').getByRole('region', { name: 'Code in api/events.py' }),
-      ).toBeVisible()
+      const open = page.getByTestId('panel-file')
+      await expect(open.getByRole('region', { name: 'Code in api/events.py' })).toBeVisible()
+      await expect(open.getByRole('button', { name: 'All results' })).toBeFocused()
 
       await page.keyboard.press('Escape')
-      await expect(sheet).toHaveCount(0)
-      // Escape closed only the viewer: Info (a phone's sheet too) is still under it.
+      await expect(open).toHaveCount(0)
+      // Escape went back to the list: the panel (a phone's sheet too) is still there.
       await expect(files).toBeVisible()
       const screenRow = files.locator('[data-files-row^="screen:"]').first()
       await expect(screenRow).toHaveAttribute('href', /work=screen/)
       await screenRow.click()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBe('screen')
-      await expect(
-        sheet.getByTestId('bold-workbench').getByRole('region', { name: /builder.s screen/ }),
-      ).toBeVisible()
+      await expect(open.getByRole('region', { name: /builder.s screen/ })).toBeVisible()
 
       // Files and results follow the selected job: the draft belongs to another seeded job, so open that one.
       const draftJob = await jobWithDraft(page, 'Announcement image.md')
@@ -216,11 +212,8 @@ for (const size of sizes) {
       )
       await draftRow.click()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBe('draft')
-      const workbench = sheet.getByTestId('bold-workbench')
-      await expect(workbench.getByRole('heading', { name: 'Announcement image.md' })).toBeVisible()
-      await expect(
-        workbench.getByRole('heading', { name: 'Two pictures to choose from' }),
-      ).toBeVisible()
+      await expect(open.getByRole('heading', { name: 'Announcement image.md' })).toBeVisible()
+      await expect(open.getByRole('heading', { name: 'Two pictures to choose from' })).toBeVisible()
     })
 
     test('the agent’s screen shows the step log and the protected approval bar', async ({
@@ -285,7 +278,7 @@ for (const size of sizes) {
       await expect(chip).toHaveCount(0)
     })
 
-    test('deleting the open Workbench job returns to the room with a note', async ({ page }) => {
+    test('deleting the job of an open file returns to the room with a note', async ({ page }) => {
       await pair(page)
       const job = await activityFeedJob(page)
       const hello = `event: stream.hello\ndata: ${JSON.stringify(visualHello)}\n\n`

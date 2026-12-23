@@ -1,10 +1,10 @@
 import type { Workbench } from '@score/contract'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import fc from 'fast-check'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { FileBody } from './BoldWorkbenchFile.tsx'
+import { DraftFile } from './BoldWorkbenchFile.tsx'
 import { readableText } from './file-kind.ts'
 
 type Draft = Workbench['drafts'][number]
@@ -27,7 +27,7 @@ function show(item: Draft, body = '', type = 'text/plain; charset=utf-8', status
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <FileBody draft={item} />
+        <DraftFile draft={item} agent={undefined} />
       </MemoryRouter>
     </QueryClientProvider>,
   ).container
@@ -38,15 +38,19 @@ afterEach(() => {
 })
 
 test('an HTML page lies in a frame that may run its script and nothing else; its source can be copied', async () => {
+  const write = vi.fn(() => Promise.resolve())
+  vi.stubGlobal('navigator', { clipboard: { writeText: write } })
   const container = show(draft('page.html'), '<h1>Jobs</h1>')
   const frame = (await screen.findByTitle('page.html')) as HTMLIFrameElement
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
   expect(frame.getAttribute('src')).toBe('/api/media/media-1?view=page')
   expect(container.querySelector('h1')).toBeNull()
+  expect(screen.getByText('Sandboxed · no network')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Source' }))
   expect(container.querySelector('iframe')).toBeNull()
   expect(container.querySelector('pre')!.textContent).toBe('<h1>Jobs</h1>')
-  expect(screen.getByRole('button', { name: 'Copy html code' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+  await waitFor(() => expect(write).toHaveBeenCalledWith('<h1>Jobs</h1>'))
 })
 
 test('a drawing is a picture, so its script never runs', async () => {
@@ -56,7 +60,7 @@ test('a drawing is a picture, so its script never runs', async () => {
   expect(picture.getAttribute('src')).toBe(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
   )
-  expect(container.querySelector('svg, script')).toBeNull()
+  expect(container.querySelector('.bold-file :is(svg, script)')).toBeNull()
 })
 
 test('Markdown, a table, code and plain text show as what they are', async () => {
@@ -67,11 +71,13 @@ test('Markdown, a table, code and plain text show as what they are', async () =>
   expect(await screen.findByRole('columnheader', { name: 'jobs' })).toBeTruthy()
   cleanup()
   const code = show(draft('page.ts'), 'const a = 1')
-  expect(await screen.findByRole('button', { name: 'Copy ts code' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Copy' })).toBeTruthy()
   expect(code.querySelector('.tok-keyword')!.textContent).toBe('const')
+  // One Copy, in the file's own bar.
+  expect(screen.getAllByRole('button', { name: /Copy/ })).toHaveLength(1)
   cleanup()
   const plain = show(draft('notes.txt'), 'words')
-  await screen.findByRole('button', { name: 'Copy text code' })
+  await screen.findByRole('button', { name: 'Copy' })
   expect(plain.querySelector('[data-plain]')).toBeTruthy()
 })
 

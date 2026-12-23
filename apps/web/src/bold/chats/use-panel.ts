@@ -4,6 +4,7 @@ import type { SideMode } from '../bold-room-types.ts'
 import {
   clampPanel,
   endsFull,
+  isViewerWork,
   PANEL_DEFAULT,
   panelFits,
   panelKey,
@@ -50,9 +51,15 @@ function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean)
   }
 }
 
+/** The tab an address asks for: the run's graph, an open file, else the results. */
+function tabFor(work: string | null): SideMode {
+  if (work === 'graph') return 'graph'
+  return isViewerWork(work) ? 'file' : 'results'
+}
+
 /**
  * The side panel's mode, tab and width. The width is kept per device; the mode never is. Full screen ends by itself
- * when the address moves to another conversation or a view that lies over it (panel-model `endsFull`). The panel is a
+ * when the address moves to another conversation (panel-model `endsFull`). The panel is a
  * sheet over the chat at the narrow widths, and wherever it and a readable chat column don't both fit.
  */
 export function usePanel({
@@ -89,18 +96,24 @@ export function usePanel({
   const [seenChat, setSeenChat] = useState(chat)
   if (chat !== seenChat) {
     setSeenChat(chat)
-    setTab(workRequest === 'graph' ? 'graph' : 'results')
+    setTab(tabFor(workRequest))
   }
 
-  // `?work=graph` opens the Graph tab; every other `?work=` (results, or a viewer address) opens Results, where the
-  // viewer's rows are, so closing it can give focus back to one.
+  /** Counts the times an address asked for a file, so each one can take the focus. */
+  const [fileAsks, setFileAsks] = useState(0)
+  const askFile = () => {
+    setTab('file')
+    setFileAsks((count) => count + 1)
+    show()
+  }
   const [seenWork, setSeenWork] = useState<string | null>(null)
   if (workRequest !== seenWork) {
     setSeenWork(workRequest)
-    if (workRequest) {
-      setTab(workRequest === 'graph' ? 'graph' : 'results')
+    if (isViewerWork(workRequest)) askFile()
+    else if (workRequest) {
+      setTab(tabFor(workRequest))
       show()
-    }
+    } else if (tab === 'file') setTab('results')
   }
 
   const [seenAddress, setSeenAddress] = useState(location)
@@ -111,12 +124,11 @@ export function usePanel({
   ) {
     setSeenAddress(location)
     if (mode === 'full' && endsFull(seenAddress, location, pushed)) setMode('open')
+    // Another file, or the open one's row pressed again while a different tab shows (the address then stays the same).
+    const again = seenAddress.search === location.search
+    const other = new URLSearchParams(seenAddress.search).get('file') !== params.get('file')
+    if (workRequest === seenWork && isViewerWork(workRequest) && (again || other)) askFile()
   }
-  // A viewer already open behind full screen: nothing in the address would change to end it.
-  const leaveFull = useCallback(
-    () => setMode((current) => (current === 'full' ? 'open' : current)),
-    [],
-  )
 
   // At the sheet's widths full screen does not exist: it becomes the sheet.
   const [crossings, setCrossings] = useState(0)
@@ -176,7 +188,7 @@ export function usePanel({
     mode,
     setMode,
     show,
-    leaveFull,
+    fileAsks,
     full,
     hidden: mode === 'hidden' && !sheet,
     tab,

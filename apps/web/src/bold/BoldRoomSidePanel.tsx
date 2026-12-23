@@ -9,10 +9,12 @@ import { ChatInfo } from './chats/ChatInfo.tsx'
 import type { PanelMode } from './chats/panel-model.ts'
 import { PanelResults } from './chats/PanelResults.tsx'
 import { PanelTabs, type PanelTab } from './chats/PanelTabs.tsx'
+import { WaitingCue } from './chats/WaitingCue.tsx'
 import { TopicGraph } from './chats/TopicGraph.tsx'
 import { DirectInfo } from './direct/DirectInfo.tsx'
 import { currentChat } from './direct/direct-model.ts'
 import { directChatsQuery } from './direct/direct-queries.ts'
+import { PanelFile } from './PanelFile.tsx'
 import { BoldElsewhere } from './room/BoldElsewhere.tsx'
 
 type Props = {
@@ -42,9 +44,18 @@ type Props = {
   everyoneOpen: boolean
   topicsLanding: number
   elsewhere: OutsideSession | null
+  /** The file the address opens, which has a tab of its own while it is open. */
+  file: {
+    work: string | null
+    name: string | null
+    jobId: string | null
+    /** The panel lies over the chat, or fills the screen. */
+    over: boolean
+    onBack: () => void
+    onCards: () => void
+  } | null
   onPick: (tab: PanelTab) => void
   onMode: (mode: PanelMode) => void
-  onOpenRow: () => void
   onCloseSheet: () => void
   onNavigate: () => void
   onBroughtIntoJob: (jobId: string) => void
@@ -122,9 +133,9 @@ function PanelFrame({
   everyoneOpen,
   topicsLanding,
   elsewhere,
+  file,
   onPick,
   onMode,
-  onOpenRow,
   onCloseSheet,
   onNavigate,
   onBroughtIntoJob,
@@ -142,6 +153,7 @@ function PanelFrame({
     },
     { id: 'info', label: 'Info' },
     ...(graphJob ? [{ id: 'graph' as const, label: 'Graph' }] : []),
+    ...(file ? [{ id: 'file' as const, label: file.work === 'screen' ? 'Screen' : 'File' }] : []),
   ]
   let body: ReactNode = null
   if (shownMode === 'results')
@@ -153,7 +165,6 @@ function PanelFrame({
         members={chat.members}
         visible={visible}
         onNavigate={onNavigate}
-        onOpenRow={onOpenRow}
       />
     )
   else if (shownMode === 'activity')
@@ -179,6 +190,19 @@ function PanelFrame({
           onNavigate={onNavigate}
         />
       )
+  else if (shownMode === 'file' && file)
+    body = (
+      <PanelFile
+        jobId={file.jobId ?? chat.jobId}
+        work={file.work}
+        file={file.name}
+        agents={agents}
+        agentIds={chat.agentIds}
+        visible={visible}
+        onBack={file.onBack}
+        cue={file.over ? <WaitingCue onBack={file.onCards} /> : null}
+      />
+    )
   else if (shownMode === 'graph' && graphJob) body = <TopicGraph key={graphJob.id} job={graphJob} />
   else if (shownMode === 'elsewhere' && elsewhere)
     body = (
@@ -235,6 +259,13 @@ function PanelFrame({
           role="tabpanel"
           aria-label={away ? label : undefined}
           aria-labelledby={away ? undefined : `bold-panel-tab-${shownMode}`}
+          onKeyDown={(event) => {
+            // Beside the chat Escape in the file goes back to the list; a sheet and full screen have their own.
+            if (event.key !== 'Escape' || event.defaultPrevented) return
+            if (shownMode !== 'file' || !file || file.over) return
+            event.preventDefault()
+            file.onBack()
+          }}
         >
           {body}
         </div>

@@ -1,8 +1,7 @@
-/* Work › Workbench, rebuilt from docs/design/bold/prototype.html's vWork() bench and boards 02 and 12. The Workbench is
-   read-only: every code line and screen comes from Score's recorded frames, with no input or takeover path. */
+/* An open file in the side panel (PanelFile.tsx): its frame, a changed file's code, and a recorded screen. Read-only:
+   every code line and screen comes from Score's recorded frames, with no input or takeover path. */
 
 @import './bold-workbench-head.css';
 @import './bold-workbench-code.css';
 @import './bold-workbench-screen.css';
-@import './bold-workbench-drafts.css';
 @import './bold-workbench-responsive.css';

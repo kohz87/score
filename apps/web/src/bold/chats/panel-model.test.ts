@@ -6,6 +6,7 @@ import { NO_LIST } from '../bold-shell-model.ts'
 import {
   clampPanel,
   endsFull,
+  isViewerWork,
   panelFits,
   panelKey,
   panelMax,
@@ -207,7 +208,9 @@ test('endsFull: the same address asked for again, and a bare one newly gone to, 
   fc.assert(
     fc.property(pairs, fc.boolean(), (params, pushed) => {
       const a = address('/b', params)
-      expect(endsFull({ ...a, key: 'k1' }, { ...a, key: 'k2' }, pushed)).toBe(true)
+      // On an open file's address it is that file's row pressed again: the panel shows it where it is.
+      const file = isViewerWork(new URLSearchParams(params).get('work'))
+      expect(endsFull({ ...a, key: 'k1' }, { ...a, key: 'k2' }, pushed)).toBe(!file)
       expect(endsFull({ ...a, key: 'k1' }, { ...a, key: 'k1' }, pushed)).toBe(false)
       if (a.search) expect(endsFull(a, address('/b', []), true)).toBe(true)
     }),
@@ -227,6 +230,13 @@ test('endsFull: a change of path or of a chat parameter always ends it', () => {
         const from = address(pathname, params)
         expect(endsFull(from, address('/b/elsewhere', params))).toBe(true)
         const current = new URLSearchParams(params).get(key) ?? ''
+        // A file's row names the job the panel already shows, where the address named none (the next test).
+        if (
+          key === 'job' &&
+          current === '' &&
+          isViewerWork(new URLSearchParams(params).get('work'))
+        )
+          return
         const next = current === 'z' ? 'y' : 'z'
         expect(endsFull(from, address(pathname, withParam(params, key, next)))).toBe(true)
       },
@@ -235,56 +245,43 @@ test('endsFull: a change of path or of a chat parameter always ends it', () => {
   )
 })
 
-test('endsFull: opening a view that hides the conversation ends it; other views and parameters do not', () => {
+test('endsFull: opening or closing a file, or any other view of the panel, never ends it', () => {
+  const works = fc.constantFrom('', 'workbench', 'code', 'screen', 'draft', 'graph', 'results')
+  const files = fc.constantFrom('', 'doc-1', 'doc-2')
+  const clean = pairs.map((params) =>
+    params.filter(([key]) => key !== 'work' && key !== 'file' && key !== 'job'),
+  )
   fc.assert(
     fc.property(
-      fc.constantFrom('/b', '/b/tasks'),
-      pairs,
-      fc.constantFrom('workbench', 'code', 'screen', 'draft'),
-      fc.constantFrom('graph', 'results', 'jobs', 'open'),
+      clean,
+      fc.tuple(works, files),
+      fc.tuple(works, files),
       fc.constantFrom(...OTHER_KEYS),
-      (pathname, params, full, plain, other) => {
-        const clean = params.filter(([key]) => key !== 'work')
-        const from = address(pathname, clean)
-        expect(endsFull(from, address(pathname, [...clean, ['work', full]]))).toBe(true)
-        expect(endsFull(from, address(pathname, [...clean, ['work', plain]]))).toBe(false)
-        expect(endsFull(from, address(pathname, [...clean, [other, 'z']]))).toBe(false)
+      (params, [workA, fileA], [workB, fileB], other) => {
+        const view = (work: string, file: string): Params => [
+          ...params,
+          ['work', work],
+          ['file', file],
+        ]
+        const from = address('/b', view(workA, fileA))
+        expect(endsFull(from, address('/b', view(workB, fileB)))).toBe(false)
+        expect(endsFull(from, address('/b', [...view(workA, fileA), [other, 'z']]))).toBe(false)
       },
     ),
     RUNS,
   )
 })
 
-test('endsFull: a file opening over a full view ends it; the same file on another view does not', () => {
-  fc.assert(
-    fc.property(
-      fc.constantFrom('workbench', 'code', 'screen', 'draft'),
-      fc.constantFrom('graph', 'results'),
-      (full, plain) => {
-        const from = address('/b', [['work', full]])
-        expect(
-          endsFull(
-            from,
-            address('/b', [
-              ['work', full],
-              ['file', 'doc-1'],
-            ]),
-          ),
-        ).toBe(true)
-        const other = address('/b', [['work', plain]])
-        expect(
-          endsFull(
-            other,
-            address('/b', [
-              ['work', plain],
-              ['file', 'doc-1'],
-            ]),
-          ),
-        ).toBe(false)
-      },
-    ),
-    RUNS,
+test('endsFull: a file opened from an address that names no job stays full; a file of another job does not', () => {
+  const file: Params = [
+    ['work', 'draft'],
+    ['file', 'doc-1'],
+  ]
+  const [none, one, two] = ['', 'a', 'b'].map((job) =>
+    address('/b', job ? [['job', job], ...file] : []),
   )
+  expect(endsFull(none!, one!)).toBe(false)
+  expect(endsFull(one!, two!)).toBe(true)
 })
 
 test('endsFull: an absent parameter and an empty one are the same', () => {

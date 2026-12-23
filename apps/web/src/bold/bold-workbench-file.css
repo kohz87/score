@@ -1,15 +1,25 @@
-/* A file in the panel (RT.U1-11) */
-[data-ui='bold'] .bold-file {
+/* A file in the panel (the prototype's page panel): its bar, the file, and a quiet line under it. */
+[data-ui='bold'] .bold-panel-file {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
-  min-width: 0;
-  padding: 0 var(--s4);
-  font-size: var(--text);
-  line-height: var(--text-lh);
+  container-type: inline-size;
 }
 
 [data-ui='bold'] .bold-file-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s5) var(--s3);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-file-way {
+  flex: none;
+  padding: var(--s3) var(--s5) 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -17,8 +27,129 @@
   gap: var(--s2);
 }
 
-[data-ui='bold'] .bold-file-bar > .btn {
-  margin-inline-start: auto;
+[data-ui='bold'] .bold-file-back {
+  min-height: 32px;
+  margin-inline-start: calc(-1 * var(--s2));
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-file-back:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-file-back:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .bold-file-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+}
+
+[data-ui='bold'] .bold-file-title h2 {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-m);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-file-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-file-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* One height for the row: the prototype's small pills. */
+[data-ui='bold']
+  .bold-panel-body
+  .bold-file-tools
+  .btn.sm:not([data-protected] *, [data-protected]) {
+  min-height: 32px;
+  padding: 0 var(--s3);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-file-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s4);
+}
+
+[data-ui='bold'] .bold-file-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) var(--s5);
+  border-top: 1px solid var(--line2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-file-foot a {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-file {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+  font-size: var(--text);
+  line-height: var(--text-lh);
+}
+
+/* Words keep a readable measure where the panel is wide; code, tables, pages and pictures take the room there is. */
+[data-ui='bold'] .bold-file > .chat-md {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+/* Code read in the panel lies on its ground, as the prototype's source does. */
+[data-ui='bold'] .bold-panel-file .bold-file > .chat-code {
+  background: var(--bg);
+}
+
+[data-ui='bold'] .bold-panel-file .bold-file > .chat-code pre {
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.7;
 }
 
 [data-ui='bold'] .bold-file-faces {
@@ -46,9 +177,20 @@
   color: var(--ink);
 }
 
-@media (pointer: coarse) {
-  [data-ui='bold'] .bold-file-faces button {
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] :is(.bold-file-faces button, .bold-file-back),
+  [data-ui='bold']
+    .bold-panel-body
+    .bold-file-tools
+    .btn.sm:not([data-protected] *, [data-protected]) {
     min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] :is(.bold-file-way, .bold-file-bar),
+  [data-ui='bold'] .bold-file-foot {
+    padding-inline: var(--s4);
   }
 }
 
@@ -61,7 +203,7 @@
 /* A page is written for a white ground of its own, whatever the theme. */
 [data-ui='bold'] .bold-file-page {
   width: 100%;
-  height: min(70vh, 760px);
+  flex: 1 0 320px;
   border: 1px solid var(--line);
   border-radius: calc(10px * var(--bold-r, 1));
   background: #fff;
@@ -81,7 +223,6 @@
 [data-ui='bold'] .bold-file .chat-doc-table-wrap {
   border: 1px solid var(--line);
   border-radius: calc(10px * var(--bold-r, 1));
-  max-height: 70vh;
 }
 
 [data-ui='bold'] .bold-file .chat-doc-table {

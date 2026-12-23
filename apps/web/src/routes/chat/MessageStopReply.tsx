@@ -3,26 +3,12 @@ import { useEffect, useState } from 'react'
 import { StopIcon } from '../../components/StopIcon.tsx'
 import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
-import { useStreamQuery } from '../../data/query-client.ts'
-import { questionsQuery } from '../../data/question-queries.ts'
-import { approvalsQuery } from './queries.ts'
 import { formatElapsed, stalledFor } from './stall.ts'
+import { useWaitsForYou } from './use-waits-for-you.ts'
 
 /** Shown only while stalled: asks the approvals and the questions, because a reply waiting for the person is not stalled. */
 function StalledLine({ message, elapsed }: { message: Message; elapsed: number }) {
-  const { data } = useStreamQuery(approvalsQuery)
-  const questions = useStreamQuery(questionsQuery).data
-  const runId = message.refs.find((ref) => ref.kind === 'run')?.runId
-  const waitingForYou = Boolean(
-    runId &&
-    (data?.some(
-      (approval) =>
-        approval.status === 'pending' &&
-        approval.refs.some((ref) => ref.kind === 'run' && ref.runId === runId),
-    ) ||
-      questions?.some((question) => question.status === 'pending' && question.runId === runId)),
-  )
-  if (waitingForYou) return null
+  if (useWaitsForYou(message) !== null) return null
   return (
     <span className="chat-stalled" role="status">
       Waiting for the model ({formatElapsed(elapsed)}). Hermes may be retrying after a rate limit or

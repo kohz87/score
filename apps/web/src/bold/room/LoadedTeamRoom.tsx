@@ -13,6 +13,7 @@ import { RoomCapsules } from './RoomCapsules.tsx'
 import { RoomEmpty } from './RoomEmpty.tsx'
 import { RoomMessageStream } from './RoomMessageStream.tsx'
 import { currentTopic } from '../chats/chat-model.ts'
+import { dropFile } from '../chats/files-model.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from './needs-slots.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
 import { DeleteJobDialog, JobMenu, RenameJobDialog } from './RoomMenus.tsx'
@@ -109,7 +110,6 @@ export function LoadedTeamRoom({
   // still holds several active jobs keeps choosing (the picked one, else the newest).
   const severalJobs = holdsSeveralJobs(allJobs)
   const activeJob = theActiveJob(allJobs)
-  // An older chat that still holds several open jobs shows the newest one's bar, with "+N more open" (3.30.0).
   const openJobList = activeJobs(allJobs)
   // An older chat with several open jobs shows the job you're in: the one Info and the composer use, the picked one
   // else the newest (3.30.0 gate: the bar named one job while Info and the composer named another).
@@ -160,7 +160,7 @@ export function LoadedTeamRoom({
       next.delete('message')
       next.delete('jobs')
       // A file belongs to the job it was opened from; another job must not inherit it.
-      if (jobId !== leaving) next.delete('file')
+      if (jobId !== leaving) dropFile(next)
       setParams(next, { replace: true, state: location.state })
     },
     [location.state, params, setParams],
@@ -249,6 +249,7 @@ export function LoadedTeamRoom({
         else next.delete('job')
         next.delete('message')
         next.delete('jobs')
+        dropFile(next)
       }),
     say: sayLine,
     offer: (command) => editParams((next) => next.set('command', command)),

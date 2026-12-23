@@ -42,7 +42,7 @@ function openStep(name: string) {
 
 afterEach(cleanup)
 
-test('a closed step is one line: mark, verb, target, and the full tool name kept inside', () => {
+test('a closed step is one line: mark, verb, target; the tool’s own name is only its tooltip', () => {
   render(<MessageItem message={make([tool('mcp__files__read_file')])} agents={agents} />)
   const summary = screen.getByTitle('mcp__files__read_file')
   expect(summary.querySelector('.chat-step-mark')!.textContent).toBe('✓')
@@ -51,8 +51,8 @@ test('a closed step is one line: mark, verb, target, and the full tool name kept
     'mcp__files__read_file --flag',
   )
   expect(summary.querySelector('code')).toBeNull()
-  expect(document.querySelector('.chat-step-detail code.chat-tool-name')!.textContent).toBe(
-    'mcp__files__read_file',
+  expect(document.querySelector('.chat-step-detail')!.textContent).toBe(
+    'mcp__files__read_file --flagmcp__files__read_file result',
   )
 })
 

@@ -166,10 +166,7 @@
   gap: 0;
 }
 
-[data-ui='bold']
-  .roomgrid.bold-chats
-  > .roomcol
-  > :not(.bold-room-head, .stream, .bold-viewer-sheet, dialog) {
+[data-ui='bold'] .roomgrid.bold-chats > .roomcol > :not(.bold-room-head, .stream, dialog) {
   --side: max(var(--col-x), calc((100cqw - var(--col-w)) / 2));
   margin-inline: var(--side);
 }

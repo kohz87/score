@@ -1,0 +1,150 @@
+/* RT.U1-12: the inside of an opened step: what was asked, then a change, code or output (StepDetail.tsx). The classic
+   pages and the bold room draw it, so every bold-only token falls back to a classic one. */
+
+.chat-step-detail {
+  margin-top: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--chat-card-border);
+  background: var(--bg, var(--subtle));
+  font-family: var(--font-m, var(--font-code));
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 420px;
+  overflow: auto;
+}
+
+/* What was asked, in full: the row above may cut it. */
+.chat-step-asked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 12px;
+  color: var(--muted, var(--ink-muted));
+}
+
+.chat-step-asked:not(:last-child) {
+  border-bottom: 1px solid var(--chat-card-border);
+}
+
+.chat-step-asked > pre {
+  margin: 0;
+  min-width: 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.chat-step-command::before {
+  content: '$ ';
+}
+
+.chat-step-detail:not(:has(> *)),
+.chat-tool-body {
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.chat-tool-body {
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.chat-step-cut {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: var(--muted, var(--ink-muted));
+  font-family: var(--font-b, var(--font-body));
+}
+
+.chat-step-more {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-top: 1px solid var(--chat-card-border);
+  background: none;
+  color: var(--ink2, var(--chat-secondary));
+  font-family: var(--font-b, var(--font-body));
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chat-step-more:hover {
+  background: var(--field, var(--subtle));
+}
+
+.chat-step-more:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* The change card: long lines scroll, and their ground goes as far as the longest one. */
+.chat-diff {
+  padding: 6px 0;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.chat-diff-lines {
+  width: max-content;
+  min-width: 100%;
+}
+
+.chat-diff-lines > div {
+  padding: 0 12px;
+}
+
+.chat-diff-no {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: end;
+  user-select: none;
+}
+
+.chat-diff-sign {
+  display: inline-block;
+  width: 3ch;
+  text-align: center;
+}
+
+.chat-diff-add {
+  background: color-mix(in srgb, var(--ok, var(--agent-jade-text)) 14%, transparent);
+  color: var(--ok, var(--agent-jade-text));
+}
+
+.chat-diff-del {
+  background: color-mix(in srgb, var(--bad, var(--agent-coral-text)) 14%, transparent);
+  color: var(--bad, var(--agent-coral-text));
+}
+
+.chat-diff-same,
+.chat-diff-gap,
+.chat-diff-note {
+  color: var(--muted, var(--ink-muted));
+}
+
+/* Code that was read, on the detail's own ground (the .tok colours of chat-markdown.css are for a dark one). */
+.chat-step-detail .tok-comment {
+  color: var(--muted, var(--ink-muted));
+}
+.chat-step-detail .tok-string {
+  color: var(--agent-jade-text);
+}
+.chat-step-detail .tok-number {
+  color: var(--agent-saffron-text);
+}
+.chat-step-detail .tok-keyword {
+  color: var(--agent-violet-text);
+}
+
+@media (pointer: coarse) {
+  .chat-step-more {
+    min-height: 44px;
+  }
+}

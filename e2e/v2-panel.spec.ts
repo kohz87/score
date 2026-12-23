@@ -280,7 +280,7 @@ test('below 900px full screen becomes the sheet', async ({ page }) => {
 })
 
 for (const wide of [800, 1000])
-  test(`${wide}px: a file opens over the Results sheet, and closing it goes back to its row`, async ({
+  test(`${wide}px: a file opens in the Results sheet, and the way back goes to its row`, async ({
     page,
   }) => {
     await pair(page)
@@ -293,8 +293,8 @@ for (const wide of [800, 1000])
     await page.getByRole('button', { name: 'Results', exact: true }).click()
     const row = panel(page).locator('[data-files-row="code:api/events.py"]')
     await row.click()
-    const viewer = page.getByRole('dialog', { name: 'Workbench viewer' })
-    const close = viewer.getByRole('button', { name: 'Close the viewer' })
+    const viewer = page.getByTestId('panel-file')
+    const close = viewer.getByRole('button', { name: 'All results' })
     await expect(close).toBeFocused()
     // Nothing lies over it: a real click lands.
     await close.click()

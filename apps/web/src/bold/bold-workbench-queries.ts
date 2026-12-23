@@ -33,7 +33,8 @@ export function useBoldWorkbench(
   workbench: Workbench | undefined
   pending: boolean
   failed: boolean
-  retry: () => void
+  /** Reads again; resolves once that read is done, well or not. */
+  retry: () => Promise<void>
 } {
   const stream = useStream()
   const queryClient = useQueryClient()
@@ -86,6 +87,6 @@ export function useBoldWorkbench(
     workbench: query.data,
     pending: jobId === null || query.isPending,
     failed: query.isError,
-    retry: () => void queryClient.invalidateQueries({ queryKey: workbenchKey(jobId ?? '') }),
+    retry: () => queryClient.invalidateQueries({ queryKey: workbenchKey(jobId ?? '') }),
   }
 }

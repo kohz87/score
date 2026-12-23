@@ -19,6 +19,7 @@ export function partKey(parts: MessagePart[], index: number) {
   return `${kind}-${ordinal}`
 }
 
+/** A thought is over once anything follows it, a card that waits for the person included. */
 function Thinking({ text, streaming }: { text: string; streaming: boolean }) {
   return (
     <details className="chat-card chat-thinking">
@@ -113,7 +114,9 @@ export function Part({
         />
       )
     case 'thinking':
-      return <Thinking text={part.text} streaming={message.streaming} />
+      return (
+        <Thinking text={part.text} streaming={message.streaming && message.parts.at(-1) === part} />
+      )
     case 'tools':
       return <div className="chat-compact chat-tools">{part.summary}</div>
     case 'file':

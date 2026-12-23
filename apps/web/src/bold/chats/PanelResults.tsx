@@ -13,7 +13,6 @@ export function PanelResults({
   members,
   visible,
   onNavigate,
-  onOpenRow,
 }: {
   jobId: string | null
   /** The job's own agents, whose screens' frames refresh the files. */
@@ -23,16 +22,9 @@ export function PanelResults({
   members: AgentSummary[]
   visible: boolean
   onNavigate: () => void
-  /** A file row was pressed: the viewer opens over the conversation. */
-  onOpenRow: () => void
 }) {
   return (
-    <div
-      className="sidebody"
-      onClickCapture={(event) => {
-        if (event.target instanceof Element && event.target.closest('[data-files-row]')) onOpenRow()
-      }}
-    >
+    <div className="sidebody">
       <FilesAndResults jobId={jobId} agents={agents} visible={visible} agentIds={agentIds} />
       {members.length > 0 && (
         <section className="bold-panel-card" aria-labelledby="bold-panel-agents-title">

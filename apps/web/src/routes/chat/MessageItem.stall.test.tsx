@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AgentQuestion, Approval, Message } from '@score/contract'
+import { StreamContext } from '../../data/query-client.ts'
 import { MessageItem } from './MessageItem.tsx'
 
 let approvals: Approval[] = []
@@ -125,4 +126,31 @@ test('Hermes’s “not processed” text becomes a plain failure line and keeps
   expect(screen.getByText(/The model didn’t answer/)).toBeTruthy()
   expect(screen.queryByText(/not processed/)).toBeNull()
   expect(screen.getByRole('button', { name: /Retry reply/ })).toBeTruthy()
+})
+
+// Bug 299 (RT.U1-12): opened after the card was asked for, the page still said "Thinking…" under the reply.
+test('a reply that waits for the person says so, and its last thought is not still going on', () => {
+  const thought = { kind: 'thinking', text: 'hm' } as const
+  const card = { kind: 'approval', approvalId: 'a1' } as const
+  const live = (parts: Message['parts']) => (
+    <StreamContext value={{ client: { subscribe: () => () => {} } } as never}>
+      <MessageItem message={reply({ parts })} agents={[]} approvalPointerIds={new Set(['a1'])} />
+    </StreamContext>
+  )
+  const { rerender } = render(live([thought]))
+  expect(screen.getAllByText('Thinking…')).toHaveLength(2)
+  approvals = [
+    { status: 'pending', refs: [{ kind: 'run', runId: 'run-1' }] } as unknown as Approval,
+  ]
+  rerender(live([thought, card]))
+  expect(screen.queryByText('Thinking…')).toBeNull()
+  expect(screen.getByText('Waiting for your approval')).toBeTruthy()
+  approvals = []
+  questions = [{ status: 'pending', runId: 'run-1' } as unknown as AgentQuestion]
+  rerender(live([thought, { kind: 'text', text: 'One question.' }]))
+  expect(screen.getByText('Waiting for your answer')).toBeTruthy()
+  // Another run's question is not this reply's.
+  questions = [{ status: 'pending', runId: 'run-2' } as unknown as AgentQuestion]
+  rerender(live([thought, { kind: 'text', text: 'One question.' }, thought]))
+  expect(screen.getAllByText('Thinking…').length).toBeGreaterThan(0)
 })
