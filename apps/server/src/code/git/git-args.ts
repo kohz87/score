@@ -1,0 +1,111 @@
+import { CODE_LOG_MAX, type CodeAuthor } from '@score/contract'
+
+// Every argument Git gets in Code (RT.U4-4), and its environment. The box is the wall; these are the second one: no hook, no
+// pager, no signing program and no other place on the network. A value in braces is filled in inside the box, as one whole
+// argument, with an id Git gave, a path after `--`, or a name `refs.ts` has checked. Every command must work with Git 2.39, the
+// one of the box.
+
+const settings = (values: Readonly<Record<string, string>>): string[] =>
+  Object.entries(values).flatMap(([name, value]) => ['-c', `${name}=${value}`])
+
+const ALWAYS = [
+  // Never looked for, so that no folder above and no `core.worktree` is taken instead.
+  ...['--git-dir=.git', '--work-tree=.', '--literal-pathspecs'],
+  ...settings({
+    'core.hooksPath': '/dev/null',
+    'core.fsmonitor': 'false',
+    'core.pager': 'cat',
+    'core.quotePath': 'false',
+    'safe.directory': '*',
+    'submodule.recurse': 'false',
+    'protocol.allow': 'never',
+    'commit.gpgSign': 'false',
+    'i18n.commitEncoding': 'UTF-8',
+    'i18n.logOutputEncoding': 'UTF-8',
+    'diff.suppressBlankEmpty': 'false',
+  }),
+]
+const read = (...args: string[]) => ['--no-optional-locks', ...ALWAYS, ...args]
+const write = (...args: string[]) => [...ALWAYS, ...args]
+
+const status = (untracked: 'all' | 'no') =>
+  read(
+    ...['status', '--porcelain=v2', '-z', '--branch', '--ahead-behind', '--find-renames'],
+    // A submodule is never entered: only whether it stands at another commit.
+    ...[`--untracked-files=${untracked}`, '--ignored=no', '--ignore-submodules=dirty'],
+  )
+const diff = (...which: string[]) =>
+  read(
+    ...['diff', ...which, '--no-ext-diff', '--no-textconv', '--no-color', '--no-relative'],
+    ...['--find-renames', '--submodule=short', '--ignore-submodules=dirty', '--unified=3'],
+    ...['--src-prefix=a/', '--dst-prefix=b/', '--', '{paths}'],
+  )
+// `author.name` of the folder would win over `user.name`.
+const signed = ({ name, email }: CodeAuthor) =>
+  settings(
+    Object.fromEntries(
+      ['user', 'author', 'committer'].flatMap((who) => [
+        [`${who}.name`, name],
+        [`${who}.email`, email],
+      ]),
+    ),
+  )
+const NOBODY: CodeAuthor = { name: 'Score', email: 'score@localhost' }
+
+/** The commands the program in the box knows by these names. `author`: whose name stands on a commit. */
+export const gitCommands = (author: CodeAuthor = NOBODY) => ({
+  status: status('all'),
+  statusTracked: status('no'),
+  branch: read('symbolic-ref', '--quiet', 'HEAD'),
+  head: read('rev-parse', '--quiet', '--verify', 'HEAD'),
+  branches: read('for-each-ref', '--count=1000', '--format=%(refname)', 'refs/heads'),
+  log: read(
+    ...['log', `--max-count=${CODE_LOG_MAX}`, '-z', '--no-show-signature', '--no-color'],
+    ...['--format=%H%x00%ct%x00%an%x00%s', 'HEAD', '--'],
+  ),
+  settings: read(
+    ...['config', '--local', '--includes', '-z', '--get-regexp'],
+    '^(remote\\..*\\.url|branch\\..*\\.remote|core\\.hookspath)$',
+  ),
+  diff: diff(),
+  diffStaged: diff('--cached'),
+  /** On a copy of the index, so that a new file has a diff. */
+  announce: write('add', '--intent-to-add', '--force', '--', '{paths}'),
+  /** Exact names, from standard input: `add` would take whatever lies below a name that is a folder by now. */
+  stage: write('update-index', '--add', '--remove', '--replace', '-z', '--stdin'),
+  index: write('update-index', '-z', '--index-info'),
+  refresh: write('update-index', '-q', '--refresh'),
+  entries: read('ls-files', '--stage', '-z'),
+  blobs: read('cat-file', '--batch'),
+  store: write('hash-object', '-w', '--no-filters', '--stdin-paths'),
+  /** Without force: a file that is there stays. */
+  restore: write('checkout-index', '--quiet', '-z', '--stdin'),
+  tree: write('write-tree'),
+  // The parts of a commit, so that no setting can make a program of it and nobody can stage in between.
+  commit: write(...signed(author), 'commit-tree', '{tree}', '-p', '{head}'),
+  firstCommit: write(...signed(author), 'commit-tree', '{tree}'),
+  move: write(...signed(author), 'update-ref', '-m', 'commit: in Score', '{ref}', '{id}', '{old}'),
+  // Without the last option an ignored file would be overwritten without a word.
+  switch: write(
+    ...signed(author),
+    ...['switch', '--no-guess', '--no-progress', '--no-overwrite-ignore', '{branch}'],
+  ),
+  create: write(...signed(author), 'switch', '--no-track', '--no-progress', '--create', '{branch}'),
+})
+export type GitCommands = ReturnType<typeof gitCommands>
+
+/** All that Git is told beside its arguments. */
+export const GIT_ENV: Readonly<Record<string, string>> = {
+  PATH: '/usr/local/bin:/usr/bin:/bin',
+  HOME: '/tmp',
+  LC_ALL: 'C',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_ATTR_NOSYSTEM: '1',
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_EDITOR: 'true',
+  // Whatever the folder's own `protocol.*` says. Another object in the place of the real one isn't what would be pushed.
+  GIT_ALLOW_PROTOCOL: '',
+  GIT_NO_LAZY_FETCH: '1',
+  GIT_NO_REPLACE_OBJECTS: '1',
+}

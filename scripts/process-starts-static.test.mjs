@@ -7,6 +7,7 @@ import { expect, test } from 'vitest'
 const SRC = 'apps/server/src'
 
 const STARTS = {
+  'code/git/box-program.ts': 'inside the box: Git in a folder of Code',
   'domain/about.ts': 'git and version facts for the About page',
   'hermes/live/cli.ts': 'the hermes CLI',
   'hermes/live/docker-check.ts': 'asks docker whether it runs',
