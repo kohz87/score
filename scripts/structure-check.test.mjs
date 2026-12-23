@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 
-import { checkStructure } from './structure-check.mjs'
+import { checkStructure, doubleEntries } from './structure-check.mjs'
 
 const BASE_MAP = [
   '`apps/web/src/`',
@@ -148,5 +148,31 @@ test('fails when a source folder is missing from the code map', () => {
     expect.stringContaining(
       'apps/server/src/feature contains source files but is not named in docs/CODEMAP.md',
     ),
+  ])
+})
+
+test('fails when a path has two entries of its own in the code map', () => {
+  const map = [
+    BASE_MAP,
+    '- `apps/web/src/bold/` — the shell.',
+    '- `apps/web/src/main.ts` — starts the app.',
+    '- `apps/web/src/bold` — the new shell.',
+  ].join('\n')
+  const { errors } = checkStructure(makeTree({ map }))
+  expect(errors).toEqual([
+    expect.stringMatching(/^apps\/web\/src\/bold has 2 entries .*Keep the one/),
+  ])
+})
+
+test('a path may be named again: in a sentence, at the head of the map, or in an entry it shares', () => {
+  const map = [
+    '- The shell → `scripts/a.mjs`',
+    '- `scripts/a.mjs` — does it; see `scripts/b.mjs`.',
+    '- `scripts/b.mjs`, `scripts/a.mjs` — together.',
+    '- `scripts/b.mjs` — alone; `scripts/a.mjs` calls it.',
+  ].join('\n')
+  expect(doubleEntries(map)).toEqual([])
+  expect(doubleEntries(`${map}\n  - \`scripts/b.mjs\` - again`)).toEqual([
+    ['scripts/b.mjs', [4, 5]],
   ])
 })

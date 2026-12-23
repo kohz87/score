@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { makeRoom } from './bold-chat-helpers.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { makeDirectChat, makeRoom } from './bold-chat-helpers.ts'
 import { longChat } from './long-chat-helpers.ts'
 import { pair } from './pair.ts'
 
@@ -56,3 +56,77 @@ test('NT-7: at its end a chat gives its oldest messages back; scrolling up reads
   await expect.poll(async () => (await chat.shown()).length).toBeLessThanOrEqual(100)
   await expect.poll(distance).toBeLessThanOrEqual(1)
 })
+
+const ROW = 'Messages are missing here. Load them.'
+const chats = {
+  'a room': async (page: Page) => {
+    const { id } = await makeRoom(page, 'lost')
+    return { id, address: `/b?room=${id}` }
+  },
+  'a one-to-one chat': async (page: Page) => {
+    const chat = await makeDirectChat(page, 'builder', 'Lost')
+    return { id: chat.roomId, address: `/b?with=builder&chat=${chat.id}` }
+  },
+}
+const holes = (shown: number[]) => shown.filter((n, i) => i > 0 && n !== shown[i - 1]! + 1)
+
+const soon = expect.configure({ timeout: 30_000 })
+
+for (const [name, open] of Object.entries(chats))
+  test(`U1-33: ${name} has no unmarked gap after a lost connection, and what is read doesn’t move`, async ({
+    page,
+  }) => {
+    // Beside other browsers it takes seconds to draw a chat of 450 messages (0.4 s alone).
+    test.setTimeout(120_000)
+    await pair(page)
+    const { id, address } = await open(page)
+    const chat = await longChat(page, id, 1000)
+    await page.goto(address)
+    const stream = page.locator('#bold-room-stream')
+    const shown = async () => (await chat.shown()).length
+    await soon.poll(shown).toBe(50)
+    for (const count of [100, 150]) {
+      await page.getByRole('button', { name: 'Load earlier' }).click()
+      await soon.poll(shown).toBe(count)
+    }
+    const line = page.locator(`#message-n${String(930).padStart(6, '0')}`)
+    await line.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const y = async () => (await line.boundingBox())!.y
+    const before = await y()
+
+    // A few were missed: they are there, and nothing moved.
+    await chat.lose(300)
+    await soon.poll(async () => (await chat.shown()).at(-1)).toBe(1299)
+    const now = await chat.shown()
+    expect(now[0]).toBe(850)
+    expect(holes(now)).toEqual([])
+    expect(Math.abs((await y()) - before)).toBeLessThanOrEqual(2)
+
+    // More than a page holds: the run goes on as far as it can, and says that newer ones wait.
+    await chat.lose(3000)
+    await soon(page.getByRole('button', { name: 'Show newer messages' })).toBeAttached()
+    expect(holes(await chat.shown())).toEqual([])
+    expect(Math.abs((await y()) - before)).toBeLessThanOrEqual(2)
+
+    // The server no longer knows where the pages began: the newest stand alone, and a row says so in between.
+    chat.forget()
+    await chat.lose(120)
+    const row = page.getByRole('button', { name: ROW })
+    await soon(row).toBeAttached()
+    await soon.poll(async () => (await chat.shown()).at(-1)).toBe(chat.total() - 1)
+    const apart = await chat.shown()
+    expect(holes(apart)).toEqual([chat.total() - 50])
+    // It loads itself when it comes into view, under the message above it.
+    const last = page.locator(
+      `#message-n${String(apart[apart.indexOf(chat.total() - 50) - 1]!).padStart(6, '0')}`,
+    )
+    await last.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const stood = (await last.boundingBox())!.y
+    await soon.poll(async () => (await chat.shown()).length).toBeGreaterThan(apart.length)
+    await page.waitForTimeout(300)
+    expect(Math.abs((await last.boundingBox())!.y - stood)).toBeLessThanOrEqual(2)
+    await stream.evaluate((el) => void (el.scrollTop = el.scrollHeight))
+    await soon.poll(async () => holes(await chat.shown())).toEqual([])
+    expect((await chat.shown()).at(-1)).toBe(chat.total() - 1)
+    await soon(row).toHaveCount(0)
+  })

@@ -271,6 +271,6 @@ test('Activity follows the messages the room has loaded, older pages included, a
   expect(await within(panel).findByText('first command')).toBeDefined()
   expect(within(panel).queryByText(/Steps of earlier messages/)).toBeNull()
   expect(screen.getByRole('tab', { name: 'Activity 2' })).toBeDefined()
-  // The room alone reads its newest page twice (with the panel's collectors off too); the panel adds no request.
-  expect(asked).toEqual(['?limit=50&all=1', '?limit=50&all=1', '?limit=50&all=1&before=c1'])
+  // Each page is read once (the newest twice before U1-33, when the room was built again); the panel adds no request.
+  expect(asked).toEqual(['?limit=50&all=1', '?limit=50&all=1&before=c1'])
 })

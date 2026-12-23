@@ -10,10 +10,6 @@
   gap: var(--s2);
 }
 
-[data-ui='bold'] .apps-none {
-  color: var(--muted);
-}
-
 [data-ui='bold'] .apps-grid {
   margin: 0;
   padding: 0;

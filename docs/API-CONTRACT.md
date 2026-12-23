@@ -726,6 +726,9 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
 - **S** `GET /api/rooms/:roomId/messages?before=<cursor>&limit=50` → `{ asOfSeq; items: Message[]; nextCursor }`. `before` is a
   `nextCursor`, or `id:<messageId>`: the messages older than that one of the same room (one deleted since still marks its
   place). A browser that let old messages go reads on from the oldest it kept.
+  `?from=<messageId>` (`limit` doesn't count) reads the other way: that message and what came after it, with `before` up to
+  there, at most 500 in one read, newest first as ever; `nextCursor` is the place before it, and `later: true` says that the
+  newest of them are left out. A browser reads it after a lost connection, so that nobody loses the place they were reading (RT.U1-33).
 - `GET /api/rooms/:roomId/messages/:messageId/steps/:step` → `{ text: string }` (`StepResultSchema`, RT.U1-13): the result of
   one step, up to 16 KB, keys removed before the cut and `[… N bytes left out …]` where it was cut. `:step` is the `more` of a
   `tool` part; a part has it only when its `result` (the first 500 bytes) isn't all that is kept. Events never hold the longer

@@ -97,17 +97,20 @@ export function checkReach(): string[] {
   const root = document.documentElement
   if (root.scrollWidth > root.clientWidth)
     found.push(`reach: the page is ${root.scrollWidth - root.clientWidth}px wider than the window`)
-  const main = document.querySelector('main') ?? document.body
-  for (const p of main.querySelectorAll('.page p, .bold-page p')) {
+  // Paragraphs of a page, and the hints under options and fields, also in a dialog.
+  const running =
+    'main :is(.page, .bold-page) p, .small.muted, .setrow-text > span, .rules-option small, .bold-rj-hint, ' +
+    '.bold-start-voters-copy, .start-ack, .bold-agent-summary-text'
+  for (const p of document.querySelectorAll(running)) {
     if (!p.checkVisibility() || p.closest('.bold-wfp-tool, pre, .cm-editor, .chat-markdown'))
       continue
-    // The first line: letters until the text goes down a line.
+    // Letters until the text goes down a line; the longest line counts.
     const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
     const range = document.createRange()
     let letters = 0
+    let longest = 0
     let bottom: number | null = null
-    let ended = false
-    for (let node = walker.nextNode(); node && !ended; node = walker.nextNode())
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
       for (const word of node.textContent!.matchAll(/\S+\s*/g)) {
         range.setStart(node, word.index)
         range.setEnd(node, word.index + word[0].trimEnd().length)
@@ -115,13 +118,14 @@ export function checkReach(): string[] {
         if (!box || (box.width <= 1 && box.height <= 1)) continue
         bottom ??= box.bottom
         if (box.top >= bottom - 1) {
-          ended = true
-          break
+          letters = 0
+          bottom = box.bottom
         }
         letters += word[0].length
+        longest = Math.max(longest, letters - 1)
       }
-    if (letters - 1 > 75)
-      found.push(`reach: a line of ${letters - 1} letters: “${p.textContent!.slice(0, 40)}”`)
+    if (longest > 75)
+      found.push(`reach: a line of ${longest} letters: “${p.textContent!.slice(0, 40)}”`)
   }
   return found
 }
@@ -131,7 +135,7 @@ export function checkEmpty(): string[] {
   const found: string[] = []
   const phoneBar = document.querySelector('.bold-tabbar')?.getBoundingClientRect().height ?? 0
   for (const el of document.querySelectorAll(
-    ".page-empty, .apps-none, .board-note, .apps-page > [role='alert']",
+    ".page-empty, .board-note, .apps-page > [role='alert']",
   )) {
     const box = el.getBoundingClientRect()
     const inside = document.createRange()
