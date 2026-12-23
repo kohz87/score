@@ -1101,6 +1101,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/team/CodingFacts.tsx` — CLI, workspace and quota facts for the personality card.
 - `apps/web/src/routes/team/CodingModelCard.tsx` — model card, model/effort/advisor editor and advisor select.
 - `apps/web/src/routes/team/CodingPermission.tsx` — read-access warning and permission picker.
+- `apps/web/src/routes/team/CodingPermission.test.tsx` — the two levels of Antigravity in their own words, and an agent that still has full access (RT.CC-4).
 - `apps/web/src/routes/team/coding-agent-permissions.ts` — permission labels, names and read-access helper.
 - `apps/web/src/routes/team/coding-agent-queries.ts` — coding-agent list/runtime queries and patch mutation.
 - `apps/web/src/routes/team/quota-view.ts` — pure quota helpers shared by the Team page and the chat: left %, reset and read text, plan labels, tone, below-floor rule, `/usage` lines.
@@ -1385,7 +1386,7 @@ likely to be the entry point for a change.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `route-tree.ts` (every route of a server, from Fastify's printed tree), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
-- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, and two gaps that were closed later (`open-gaps.test.ts`).
+- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, two gaps that were closed later (`open-gaps.test.ts`), and what Antigravity may see (`antigravity.property.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -1399,6 +1400,7 @@ likely to be the entry point for a change.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
 - `apps/server/src/visible-text.ts` — text without what nobody sees: finds hidden characters, and makes one clean line for a prompt.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
+- `apps/server/src/fake-person.ts` — a made-up home of a person, so that fake mode shows Antigravity inside the real lock.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-apps.ts` — `buildServerApps`: the one store of apps, the one asker, the tools' share of them, and who tells open pages how a refresh went.
 - `apps/server/src/start-server-code.ts` — `buildServerCode`: the parts of Code with their routes, its clean-up, and its end before the sandboxes and the database; `codeOf` says where its box is.
@@ -1897,6 +1899,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-workers.ts` — coding-worker facts, reports and policy checks.
 - `apps/server/src/runtimes/coding/service-delivery.ts` — durable terminal-result delivery and retry.
 - `apps/server/src/runtimes/coding/service-launch.ts` — room/job helpers, run wrapper and unit/process launch attempts.
+- `apps/server/src/runtimes/coding/turn-lock.ts` — `lockTurn`: the lock around every turn of Antigravity, its refusals, and the folders kept for one agent (RT.CC-4).
 - `apps/server/src/runtimes/coding/service-execution.ts` — the per-turn preparation, attempt loop and terminal decision.
 - `apps/server/src/runtimes/coding/service-admission.ts` — idempotent run admission and unresolved-run checks.
 - `apps/server/src/runtimes/coding/service-stops.ts` — Stop controls for live, recorded and queued runs.
@@ -1950,6 +1953,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
 - `apps/server/src/runtimes/coding/engine-change.ts` — the coding side of a change.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
+- `apps/server/src/runtimes/confine/antigravity.ts` — the one kind that sees a folder of the person’s home: `~/.gemini` read-only, six folders of one agent over it, and why that is refused (RT.CC-4).
+- `apps/server/src/runtimes/confine/open-paths.mjs` (`.d.mts`) — opens folders right before a start and closes them after it; also for the supervisor, which is plain JavaScript.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
@@ -2120,7 +2125,11 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/coding-antigravity-strict.property.test.ts` — a turn of Antigravity with any record Score doesn’t know is never a success (RT.CC-2).
+- `apps/server/test/runtimes/help-channel.test.ts` — a program’s help is read from the channel it comes on (RT.CC-4).
 - `apps/server/test/runtimes/coding-antigravity-plan.test.ts` — what Score asks for in “Read only”, and the sentence about a plan in the program's own folder (RT.CC-3).
+- `apps/server/test/runtimes/turn-lock.test.ts` — the lock of Antigravity without a process: the whole command line, every refusal, the agent’s folders (RT.CC-4).
+- `apps/server/test/runtimes/turn-lock-turns.test.ts`, `turn-lock-units.test.ts` — whole turns in the real bwrap, in the fallback and in supervised units; `turn-lock-standin.ts` is the made-up program and home, `test/helpers/lock-parent.ts` a Score that is killed.
+- `apps/server/test/runtimes/turn-lock-helpers.ts` — `withoutLock`, for tests about a turn and not about its lock.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, split by agent-tabs, Kanban projection and profile-management features.
 - `apps/server/test/hermes/live/sqlite-helpers.ts` — shared fixture lifecycle, reader tracking and source setup for the SQLite suites.
 - `apps/server/test/hermes/live/sse-client-helpers.ts` — shared SSE frames, fake response/connection factories and timer cleanup.
@@ -2142,7 +2151,7 @@ likely to be the entry point for a change.
 
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
-- `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
+- `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, two gaps that were closed later (`open-gaps.test.ts`), and what Antigravity may see (`antigravity.property.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.

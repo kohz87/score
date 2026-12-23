@@ -1448,7 +1448,7 @@ paired person (`401 not_paired`) and answer with `Cache-Control: no-store`:
 
 - `GET /api/coding-agents/runtimes` → `{ items: CodingRuntimeInfo[] }`: `{ runtime: 'claude-code'|'codex'|'antigravity'; label; state:
 'ready'|'not_installed'|'not_supported'|'untested_version'; version: string|null; testedVersions: string[]; quota: string; message:
-string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; warning: string|null }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on (Antigravity too, since RT.CC-2: from `agy --help`; until that check passes it isn't asked for its limits or models either).
+string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; warning: string|null }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on (Antigravity too, since RT.CC-2: from `agy --help`; until that check passes it isn't asked for its limits or models either). `unverifiedPermissions` names the levels that can't be chosen: for Antigravity always `full` (RT.CC-4). `SCORE_CODING_VERIFIED_<RUNTIME>` can take levels away and never adds one.
 - **Signing Codex in (RT.CX-1; schemas in `packages/contract/src/coding-sign-in.ts`).** Three routes, each for a paired person (`401 not_paired`), each answering `CodingSignIn` with
   `Cache-Control: no-store`; `:runtime` is an offered one (`codex`, else `400`):
   - `GET /api/coding-agents/runtimes/:runtime/sign-in[?fresh=1]` → `{ status: 'signed_in'|'signed_out'|'unknown'; run: CodingSignInRun | null }`. `status` is read with `codex login status`: exit code and
@@ -1475,7 +1475,7 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
 - An agent whose runtime isn't offered or switched on has `engine: null`. It stays in lists, rooms, spend and reports, can be edited and
   removed, and never runs: a waiting chat turn fails once with the sentence. A turn of an agent that was removed meanwhile fails
   once with "This agent was removed, so it can’t take new work." (`agent_removed`).
-- **H** `POST /api/coding-agents` `{ id; name; role?; instructions?; runtime; workspace?; permission?; model?; style; quotaFloorPercent?; password?; acknowledgeReads? }` → `201 CodingAgent`. Every coding agent needs `acknowledgeReads: true` (`400 acknowledgement_required`): Codex can read every file the owner's user can (live-checked 2026-10-10), and only Claude Code's own rules and Antigravity's own sandbox keep those from some folders. A `permission` listed in the runtime's `unverifiedPermissions` is `422 permission_unverified` (also on PATCH).
+- **H** `POST /api/coding-agents` `{ id; name; role?; instructions?; runtime; workspace?; permission?; model?; style; quotaFloorPercent?; password?; acknowledgeReads? }` → `201 CodingAgent`. Every coding agent needs `acknowledgeReads: true` (`400 acknowledgement_required`): Codex can read every file the owner's user can (live-checked 2026-10-10), only Claude Code's own rules keep it from some folders, and Antigravity, which sees its own folder only, sends what it reads there to Google. The sentence of the refusal says which. A `permission` listed in the runtime's `unverifiedPermissions` is `422 permission_unverified` (also on PATCH).
   `id` is a profile-style name (`^[a-z0-9][a-z0-9_-]{0,63}$`), unique among all agents, removed ones of either kind included (`409 conflict`; making a Hermes
   agent with the id of a coding agent, removed or not, is refused the same way). `workspace` defaults to
   `<workspace base>/<id>` (created; the base is `GET /api/settings/workspaces`, §10) and follows the Workspace folder rules (no
@@ -1525,15 +1525,18 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
   sentence in the room (`422`, never retried). The CLI's pid, process group and start time are stored right after the spawn; a restart first stops what is left of each recorded group (only when pid and start time still match; SIGTERM, then SIGKILL) and then marks running turns `interrupted` ("Score restarted while this ran"); the CLI session id
   is kept so the next message resumes it. Runs carry `runtime` and `costKind`; run ids start with `cr_`.
 - Antigravity (PLAN 7.6; behind its switch, a worker in chats only: no steps of jobs): `agy -p <prompt> --output-format stream-json …` takes the prompt **in argv** (visible to the owner's own user in `ps`,
-  at most 100 000 bytes; a longer turn fails with a sentence). Permission levels: read-only = `--mode plan --sandbox`, workspace-write =
-  `--mode accept-edits --sandbox`, full = `--dangerously-skip-permissions`. Actions the level refuses come back as `denied_actions` and show as a
+  at most 100 000 bytes; a longer turn fails with a sentence). A turn runs **only inside Score's own lock** (RT.CC-4; bwrap, `runtimes/confine/`), whichever
+  way it starts, and no setting turns that off: `agy` sees the system read-only, its program, the agent's folder and `~/.gemini`, the last read-only except for `brain`, `conversations`, `log`, `presence`,
+  `implicit` and `crashes` of `antigravity-cli`, over which lie folders of this one agent (`$SCORE_HOME/coding/<id>/gemini/…`, deleted with the agent). It gets `PATH`, `HOME` and `LANG`, and the network. Permission levels: read-only =
+  `--mode plan --sandbox`, its folder read-only; workspace-write = `--mode accept-edits --sandbox`, its folder writable; but a `.git` in it read-only (Git runs hooks and settings from there later, outside the lock); `full` isn't offered, and an agent that still has it is refused with a sentence and stays as it is. With every message goes one sentence: at read-only that the answer belongs in the reply itself, at workspace-write that commands are refused. Without
+  the system's bwrap, or when a folder of `~/.gemini` is missing or a link, no process starts and the turn is `failed` with a sentence that says what to do. `agy models`, `-p /usage`, `--version` and `--help` run outside the lock. Actions the level refuses come back as `denied_actions` and show as a
   tool card "Antigravity refused: …" (the turn still completes). The installed version is read before every turn (agy updates itself): a version
   that wasn't tested runs once its help reads as declared. Its events are read strictly: one that Score doesn't know (an event, a step, a
   state), one of another conversation or one after the result makes the turn `failed` with a sentence that names it. Cost is unknown (tokens only). It can also browse, generate images and
   run sub-agents; the Add agent form says so.
 - Security: the CLI gets an allowlisted environment (no Score variables, nothing named `*_API_KEY`/`*TOKEN*`/`*SECRET*`); the prompt goes on stdin,
-  never in argv (except Antigravity, above); output is redacted before it is stored; Claude Code runs with deny rules for `~/.hermes`, `~/.score`, `~/.ssh` and `.env*`.
-  The sandbox limits what an agent can change, **not what it can read** (Codex has no read rules): the Add agent form says so.
+  never in argv (except Antigravity, above); output is redacted before it is stored; Claude Code runs with `--strict-mcp-config` (none of the person's own MCP servers, in chats too) and with deny rules for `~/.hermes`, `~/.score`, `~/.ssh` and `.env*`.
+  For Codex and Claude Code the sandbox limits what an agent can change, **not what it can read** (Codex has no read rules): the Add agent form says so.
 
 ### Workspace (Team › agent › Workspace)
 

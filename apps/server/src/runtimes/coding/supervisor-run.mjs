@@ -10,6 +10,7 @@ import { createOutputPump } from './supervisor-output.mjs'
 import { EXIT, MAX_FRAME_BYTES, PROTOCOL_VERSION, hashSpec } from './supervisor-protocol.mjs'
 import { replaceReceipt, syncDirectory, writeReceipt } from './supervisor-receipts.mjs'
 import { notifyWatchdog } from './supervisor-watchdog.mjs'
+import { withOpen } from '../confine/open-paths.mjs'
 
 /**
  * Runs one supervised launch to its end and resolves with the supervisor's exit code.
@@ -217,12 +218,12 @@ export async function runSupervisor(spec, deps = {}) {
       : cmd.args
     phase = 'running'
     try {
-      child = spawn(file, args, {
-        cwd: cmd.cwd,
-        env: cmd.env,
-        stdio: ['pipe', 'pipe', 'pipe', ...(useWrapper ? ['pipe'] : [])],
-        detached: true,
-      })
+      // The open folders begin after the gate's number, also without a gate.
+      const gate = useWrapper ? ['pipe'] : cmd.open ? ['ignore'] : []
+      const options = { cwd: cmd.cwd, env: cmd.env, detached: true }
+      child = withOpen(cmd.open ?? [], (open) =>
+        spawn(file, args, { ...options, stdio: ['pipe', 'pipe', 'pipe', ...gate, ...open] }),
+      )
     } catch {
       send({ t: 'error', code: 'spawn' })
       phase = 'ended'

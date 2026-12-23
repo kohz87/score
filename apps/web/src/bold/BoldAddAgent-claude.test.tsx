@@ -109,12 +109,20 @@ test('Antigravity: only its own switch lists it; nobody knows if it is signed in
   expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull()
   type('Name', 'gem')
   moreOptions()
-  expect(screen.getByText(/can’t run shell commands at this level/)).toBeDefined()
+  // RT.CC-4: only the levels that Score's lock has, in its words.
+  const levels = screen.getByLabelText<HTMLSelectElement>('What it may change')
+  expect([...levels.options].map((option) => option.value)).toEqual([
+    'read-only',
+    'workspace-write',
+  ])
+  expect(screen.getByText('Changes files in its folder. Runs no commands.')).toBeDefined()
   type('What it may change', 'read-only')
-  expect(screen.queryByText(/can’t run shell commands/)).toBeNull()
+  expect(screen.getByText('Reads its folder. Can’t change anything.')).toBeDefined()
   // The tick is asked for at every level.
   expect(button('Add agent').disabled).toBe(true)
-  fireEvent.click(screen.getByRole('checkbox', { name: /Antigravity can read any file/ }))
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: /Antigravity can use the network and its own Google/ }),
+  )
   fireEvent.click(button('Add agent'))
   await opened(router, 'gem')
   expect(by('POST')[0]!.body).toMatchObject({

@@ -53,7 +53,8 @@ export function registerCodingSwitchRoutes(
     fresh: boolean,
   ): Promise<CodingSwitch['program']> {
     const driver = driverFor(runtime)
-    const { state, version, message } = await coding.locator.detect(driver, { fresh })
+    const cli = await coding.locator.detect(driver, { fresh })
+    const { state, version, message } = cli
     // Off, also when it was turned off during the question.
     if (state === 'not_supported') return null
     if (state === 'not_installed') return { state, version, message, signedIn: 'unknown' }
@@ -63,8 +64,8 @@ export function registerCodingSwitchRoutes(
       signedIn = await coding.locator.signedIn(driver)
       answers.set(runtime, { at: clock(), signedIn })
     }
-    // A newer version that runs needs no words (decision 157).
-    return { state, version, message: null, signedIn }
+    // A newer version that runs needs no words (decision 157); one whose help changed says so here, not first in a chat.
+    return { state, version, message: await coding.problemOf(driver, cli), signedIn }
   }
   async function view(runtime: SwitchedCodingRuntime, fresh = false): Promise<CodingSwitch> {
     const program = await programOf(runtime, fresh)

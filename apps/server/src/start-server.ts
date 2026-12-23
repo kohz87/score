@@ -34,6 +34,7 @@ import { loadWebAssets, type WebAssets } from './http/web-assets.ts'
 import { KnowledgeAgentApi } from './knowledge/agent-api.ts'
 import { McpAccessStore } from './mcp/access.ts'
 import { MediaStore } from './media/store.ts'
+import { makeFakePerson } from './fake-person.ts'
 import { CodingRuntime } from './runtimes/coding/service.ts'
 import { locatorForMode } from './runtimes/coding/cli.ts'
 import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/unit-backend.ts'
@@ -233,6 +234,7 @@ export async function startServer(
       locator: locatorForMode(config.mode, process.env, (id) => readSwitch(database.sqlite, id).on),
       home: config.home,
       policy: rootPolicyFor(config, database),
+      ...(config.mode === 'fake' ? { person: (lifecycle.fakePerson = makeFakePerson()) } : {}),
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),
     })
     lifecycle.coding = coding

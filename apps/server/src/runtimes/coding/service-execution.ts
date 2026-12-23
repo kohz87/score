@@ -172,7 +172,13 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
           error: command.message,
           costKind,
         }))
-      const { file, args } = command
+      const lock = await this.lockOf(driver, agent, checked.real, command)
+      if (!lock.ok)
+        return void (await endUnlaunched('cli_missing', {
+          status: 'failed',
+          error: lock.message,
+          costKind,
+        }))
       if (frozenPolicy) {
         const checked = this.checkWorkerPolicy(agent.id, frozenPolicy.policy, command)
         if (!checked.ok)
@@ -253,9 +259,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       delivery.prompt = withLevelNote(delivery.prompt, driver.levelNote?.(agent.permission) ?? null)
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
-      const cliArgs = [
-        ...args,
-        ...driver.buildArgs({
+      const locked = lock.wrap(
+        driver.buildArgs({
           workspace: checked.real,
           prompt: delivery.prompt,
           permission: agent.permission,
@@ -271,7 +276,13 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
           ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
           ...(advisorModel ? { advisorModel } : {}),
         }),
-      ]
+      )
+      if (!locked.ok)
+        return void (await endUnlaunched('cli_missing', {
+          status: 'failed',
+          error: locked.message,
+          costKind,
+        }))
       const stdin = driver.promptVia === 'stdin' ? delivery.prompt : ''
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
       // fallback keeps the run going but cannot call it complete either.
@@ -299,13 +310,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
         entry,
         agent,
         attempt,
-        command: {
-          file,
-          args: cliArgs,
-          env: { ...locator.childEnv(), ...driver.runEnv },
-          cwd: checked.real,
-          stdin,
-        },
+        command: { ...locked.command, stdin },
         parser,
         retainedBytes: () => translationBytes(translation) + text.size,
         deadline,
@@ -373,7 +378,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
-      const own = ownPlanNote(driver, this.deps.policy.home, info.output)
+      const own = ownPlanNote(driver, this.person(), info.output)
       if (own && info.status === 'completed') info.output = `${info.output}\n\n${own}`
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.

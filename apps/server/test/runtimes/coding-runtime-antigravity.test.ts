@@ -30,62 +30,54 @@ setupCodingRuntime()
 
 // ---------------------------------------------------------------------------------------------------- Antigravity (7.6)
 
-test('antigravity: levels are offered only once verified; create and patch refuse the rest', async () => {
-  const defaults = (await request('GET', '/api/coding-agents/runtimes'))
-    .json()
-    .items.find((item: { runtime: string }) => item.runtime === 'antigravity')
-  expect(defaults.unverifiedPermissions).toEqual([])
+test('antigravity: full access is never offered, no variable adds it, and create and patch refuse it (RT.CC-4)', async () => {
+  const info = async () =>
+    (await request('GET', '/api/coding-agents/runtimes'))
+      .json()
+      .items.find((item: { runtime: string }) => item.runtime === 'antigravity')
+  const create = (id: string, over: Record<string, unknown> = {}) =>
+    request('POST', '/api/coding-agents', {
+      id,
+      name: 'Agy',
+      runtime: 'antigravity',
+      acknowledgeReads: true,
+      permission: 'read-only',
+      workspace,
+      style,
+      ...over,
+    })
+  expect((await info()).unverifiedPermissions).toEqual(['full'])
+  expect((await info()).warning).toMatch(/own Google sign-in/)
+  expect((await info()).warning).not.toMatch(/its own sandbox/)
+  // The variable can take levels away.
   setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', '')
-  const info = (await request('GET', '/api/coding-agents/runtimes'))
-    .json()
-    .items.find((item: { runtime: string }) => item.runtime === 'antigravity')
-  expect(info.unverifiedPermissions).toEqual(['read-only', 'workspace-write', 'full'])
-  expect(info.warning).toMatch(/browse the web, generate images/)
-  const refused = await request('POST', '/api/coding-agents', {
-    id: 'agy0',
-    name: 'Agy',
-    runtime: 'antigravity',
-    acknowledgeReads: true,
-    permission: 'read-only',
-    workspace,
-    style,
-  })
-  expect(refused.statusCode).toBe(422)
-  expect(refused.json().error.code).toBe('permission_unverified')
-  setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only,workspace-write')
-  const after = (await request('GET', '/api/coding-agents/runtimes'))
-    .json()
-    .items.find((item: { runtime: string }) => item.runtime === 'antigravity')
-  expect(after.unverifiedPermissions).toEqual(['full'])
+  expect((await info()).unverifiedPermissions).toEqual(['read-only', 'workspace-write', 'full'])
+  const none = await create('agy0')
+  expect(none.statusCode).toBe(422)
+  expect(none.json().error.code).toBe('permission_unverified')
+  // It can't add one.
+  setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only,workspace-write,full')
+  expect((await info()).unverifiedPermissions).toEqual(['full'])
   await agy()
   const patch = await request('PATCH', '/api/coding-agents/agy1', {
     permission: 'full',
     password: 'x',
   })
-  expect(patch.statusCode).toBe(422)
-  expect(patch.json().error.code).toBe('permission_unverified')
-  // Inside the sandbox (below full access) no read acknowledgement is needed; at full access it is, like Codex.
-  const sandboxed = await request('POST', '/api/coding-agents', {
-    id: 'agy2',
-    name: 'Agy',
-    runtime: 'antigravity',
-    permission: 'read-only',
-    workspace,
-    style,
-  })
-  // RT.CC-2: at every level, for only its own sandbox keeps it in its folder.
-  expect(sandboxed.json().error?.code).toBe('acknowledgement_required')
-  setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only,workspace-write,full')
-  const fullNoAck = await request('POST', '/api/coding-agents', {
-    id: 'agy3',
-    name: 'Agy',
-    runtime: 'antigravity',
-    permission: 'full',
-    password: 'x',
-    workspace,
-    style,
-  })
-  expect(fullNoAck.json().error.code).toBe('acknowledgement_required')
+  for (const response of [patch, await create('agy3', { permission: 'full', password: 'x' })]) {
+    expect(response.statusCode).toBe(422)
+    expect(response.json().error).toMatchObject({
+      code: 'permission_unverified',
+      message: expect.stringMatching(/^Score doesn’t run Antigravity with “Full access”\. Choose/),
+    })
+  }
+  // At both levels it goes online with the person's sign-in, so they accept that first.
+  for (const permission of ['read-only', 'workspace-write']) {
+    const silent = await create('agy2', { permission, acknowledgeReads: undefined })
+    expect(silent.json().error).toMatchObject({
+      code: 'acknowledgement_required',
+      message: expect.stringMatching(/sign-in/),
+    })
+  }
 })
 
 test('antigravity: a turn spawns by argv with the level flags, shows tool cards and Watch frames, tokens without cost', async () => {

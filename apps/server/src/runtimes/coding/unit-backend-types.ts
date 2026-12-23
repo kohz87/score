@@ -106,6 +106,7 @@ export interface UnitLaunchRequest {
     args: string[]
     env: Record<string, string>
     cwd: string
+    open?: readonly string[]
     stdin: string
   }
   parser: LineParser
