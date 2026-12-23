@@ -6,6 +6,7 @@ export const NO_LIST = '(max-width: 1180px)'
 export type View =
   | 'room'
   | 'agents'
+  | 'code'
   | 'knowledge'
   | 'boards'
   | 'apps'
@@ -19,6 +20,7 @@ export type View =
 
 export function viewOf(path: string): View {
   if (path.startsWith('/b/agents')) return 'agents'
+  if (path.startsWith('/b/code')) return 'code'
   if (path.startsWith('/b/knowledge')) return 'knowledge'
   if (path.startsWith('/b/boards')) return 'boards'
   if (path.startsWith('/b/apps')) return 'apps'

@@ -134,6 +134,15 @@ test('after 10 minutes nobody can answer, also when the computer slept over the 
   expect(server.asks.list()).toEqual([])
 })
 
+test('once Score is being stopped no question is opened that nobody could answer', async () => {
+  const { soon, at, server } = started()
+  const folder = { ref: PROJECT, key: folderKey(at.site) }
+  const card = { address: 'https://git.example/app.git', addressIsNew: true, branch: 'main' }
+  server.asks.close()
+  await expect(soon(server.asks.openAsk('pull', folder, card))).rejects.toThrow(/being stopped/)
+  expect(server.asks.list()).toEqual([])
+})
+
 test('an ask of a pull can be used up only when it was allowed, once, and with its own digest', async () => {
   const { soon, at, server } = started()
   const folder = { ref: PROJECT, key: folderKey(at.site) }
@@ -232,16 +241,29 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
   // Whoever is added here must not be reached by a tool of an agent.
   const routes = 'http/code-commands.ts'
   expect(naming(/['"`][^'"`\n]*\/asks(?:\.ts)?['"`]/)).toEqual([
-    ...['code/command.ts', 'code/remote/push-pull.ts', routes],
+    ...['code/command.ts', 'code/remote/push-pull.ts'],
+    // The made-up remote of fake mode, and the one place that joins the parts of Code.
+    ...['hermes/fake/samples/code/remote.ts', routes, 'start-server-code.ts'],
   ])
-  expect(naming(/['"`][^'"`\n]*(?:code|\.)\/command(?:\.ts)?['"`]/)).toEqual([routes])
+  expect(naming(/['"`][^'"`\n]*(?:code|\.)\/command(?:\.ts)?['"`]/)).toEqual([
+    ...[routes, 'start-server-code.ts'],
+  ])
   // It takes the size of an ask from there.
-  expect(naming(/code-commands/)).toEqual(['http/code-remote.ts'])
-  expect(naming(/remote\/push-pull\.ts/)).toEqual(['http/code-remote.ts'])
+  expect(naming(/code-commands/)).toEqual(['http/code-remote.ts', 'start-server-code.ts'])
+  expect(naming(/remote\/push-pull\.ts/)).toEqual([
+    ...['hermes/fake/samples/code/remote.ts', 'http/code-remote.ts', 'start-server-code.ts'],
+  ])
+  // And who makes it: neither a tool of an agent nor anything the engines hold.
+  expect(naming(/createAsks\(/)).toEqual(['code/asks.ts', 'start-server-code.ts'])
+  expect(naming(/buildServerCode\(/)).toEqual([
+    'app-routes-collaboration.ts',
+    'start-server-code.ts',
+  ])
   expect(naming(/(?:UPDATE|INTO)\s+code_asks/)).toEqual(['code/asks.ts'])
   expect(naming(/FROM code_asks/)).toEqual(['code/asks.ts', 'code/tidy.ts'])
   expect(naming(/api\/code\/asks/)).toEqual([routes])
   const { text } = texts.find(({ name }) => name === routes)!
-  expect(text.match(/requirePaired\(/g)).toHaveLength(1)
+  // The guard is in one place, for all routes of Code (code-guard.test.ts).
+  expect(text.match(/\bcodeRoutes\(app, /g)).toHaveLength(1)
   expect(text).not.toMatch(/\bapp\.(?:get|post)\b/)
 })

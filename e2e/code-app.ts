@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { TestCode } from '../apps/web/src/bold/code/code-test-server.ts'
-import { serveBuild } from './apps-build.ts'
 import { tellPage } from './tell-page.ts'
 
 /** Scripted folders behind the routes of Code, and the page's own stream to say that they changed. */
-export async function serveCode(page: Page, code: TestCode, built: string) {
+export async function serveCode(page: Page, code: TestCode) {
   const tell = await tellPage(page)
   await page.route(/\/api\/code\//, (route) => {
     const request = route.request()
@@ -27,6 +26,5 @@ export async function serveCode(page: Page, code: TestCode, built: string) {
       },
     }),
   )
-  await serveBuild(page, built)
   return { tell }
 }

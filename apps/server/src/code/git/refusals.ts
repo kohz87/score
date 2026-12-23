@@ -31,7 +31,16 @@ const SENTENCES: Readonly<Record<Exclude<GitNo, 'late' | 'failed' | 'none'>, str
   too_large: 'This is too large for Git in Code, so nothing was done. Use your own terminal.',
   no_box: 'The Docker sandbox didn’t start, so nothing was done. Try again.',
 }
-const READS: readonly GitAsk['act'][] = ['state', 'diff', 'copy', 'pack', 'aim']
+const READS: readonly GitAsk['act'][] = [
+  'state',
+  'diff',
+  'copy',
+  'pack',
+  'aim',
+  'branchTip',
+  'compare',
+  'texts',
+]
 
 /** `git_unclear`: a part may have been done. `said`: Git's own words, or an agent's. */
 export function refusalOf(outcome: GitNo, said: string, act: GitAsk['act']): HttpError {

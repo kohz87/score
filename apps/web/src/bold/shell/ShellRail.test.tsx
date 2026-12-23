@@ -37,6 +37,7 @@ test('the rail lists the destinations in the prototype’s order, and nothing it
     'Tasks',
     'Workflows',
     'Needs you3',
+    'Code',
     'Knowledge',
     'Boards',
     'Apps',
@@ -175,7 +176,7 @@ test('More lists every destination, Search and Terminal, and a pick closes the s
   )
   const sheet = screen.getByRole('dialog', { name: 'Go to' })
   expect(sheet.isConnected).toBe(true)
-  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(14)
+  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(15)
   expect(screen.getByRole('button', { name: 'Agents' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('data-protected')).toBe(
     'raised',
