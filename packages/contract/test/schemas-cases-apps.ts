@@ -72,7 +72,7 @@ export const appCases = [
   ['AppFileSchema', files[1], { kind: 'typed', messageId: 'message-1', block: 0 }],
   ['AppRefreshSchema', refreshes[2], { job: 'job-1', recipeSchedule: 'recipe-1' }],
   ['AppSummarySchema', summary, { ...summary, version: null }],
-  ['AppListSchema', { apps: [summary] }, { apps: [{}] }],
+  ['AppListSchema', { apps: [summary], scripts: { run: true } }, { apps: [summary] }],
   ['AppVersionStateSchema', 'waiting', 'running'],
   ['AppVersionSchema', version, { ...version, by: undefined }],
   ['AppLimitsSchema', limits, { ...limits, moneyPerDay: 0 }],

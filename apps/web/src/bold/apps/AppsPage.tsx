@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { AppCard } from './AppCard.tsx'
 import { AppPage } from './AppPage.tsx'
-import { LOST, refusalOf, useApps, useDeleting } from './apps-queries.ts'
+import { LOST, refusalOf, useApps, useDeleting, usePicturesRun } from './apps-queries.ts'
+import { useScoreAsks } from './use-score-asks.ts'
 import './apps.css'
 
 /** `/b/apps`: every app; `/b/apps/:appId`: one of them (RT.U3-7). */
@@ -20,9 +21,13 @@ export interface Deleted {
 function AppGrid() {
   const list = useApps()
   const apps = list.data ?? []
+  const page = useRef<HTMLDivElement>(null)
+  const runs = usePicturesRun()
+  // As the running app: no key typed into a question of Score's may reach a picture (U3-4b).
+  const { away } = useScoreAsks(page)
   const deleted = (useLocation().state as Deleted | null)?.deletedApp
   return (
-    <div className="page apps-page" data-ui-page="apps">
+    <div className="page apps-page" data-ui-page="apps" ref={page}>
       <header>
         <h1>Apps</h1>
         <p className="bold-lede">
@@ -43,7 +48,7 @@ function AppGrid() {
         <ul className="apps-grid">
           {apps.map((app) => (
             <li key={app.id}>
-              <AppCard app={app} />
+              <AppCard app={app} runs={away ? 'nothing' : runs ? 'run' : 'stand still'} />
             </li>
           ))}
         </ul>

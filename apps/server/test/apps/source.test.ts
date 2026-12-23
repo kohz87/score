@@ -155,6 +155,25 @@ test('a page typed into the chat becomes an app by its number; a drawing or a te
   expect(shown.body).toContain('&lt;p>1&lt;/p>'.replaceAll('&lt;', '<'))
 })
 
+test('U3-9b: an agent’s file name, title and note can’t hide or turn letters, wherever the name comes from', async () => {
+  const server = desk()
+  const made = detailOf(
+    await save(server, server.put('Score\u202Elmth\u2066_x\u200B.html', '<p>1</p>')),
+  )
+  expect(made.name).toBe('Scorelmth x')
+  const text = '```html\n<title>Bank\u202E gpj\u200B\u3164</title><p>1</p>\n```'
+  say(server, { id: 'typed', parts: [{ kind: 'text', text }] })
+  const typed = detailOf(await save(server, request('typed', { kind: 'typed', messageId: 'typed', block: 1 }))) // prettier-ignore
+  expect(typed.name).toBe('Bank gpj')
+  say(server, { id: 'blank', parts: [{ kind: 'text', text: '```html\n<title>\u200B\u3164</title><p>1</p>\n```' }] }) // prettier-ignore
+  const blank = detailOf(await save(server, request('blank', { kind: 'typed', messageId: 'blank', block: 1 }))) // prettier-ignore
+  expect(blank.name).toBe('App')
+  const nothing = detailOf(await save(server, server.put('\u200B\u2066.html', '<p>1</p>')))
+  expect(nothing.name).toBe('App 2')
+  await server.apps.propose(made.id, { html: '<p>2</p>', agentId: 'designer', runId: null, note: 'Safe\u202E.oN\n\u200Bmore' }) // prettier-ignore
+  expect(server.apps.read(made.id).versions[0]!.note).toBe('Safe.oN more')
+})
+
 test('no request can bring the page itself, an author or a run', async () => {
   const server = desk()
   const body = server.put('timer.html', '<p>1</p>')

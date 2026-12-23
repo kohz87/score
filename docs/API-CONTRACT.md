@@ -3722,7 +3722,7 @@ too (`401 not_paired`).
 
 | Endpoint | Does |
 | --- | --- |
-| **H** `GET /api/apps` | → `AppList` `{ apps: AppSummary[] }` |
+| **H** `GET /api/apps` | → `AppList` `{ apps: AppSummary[], scripts }`: `scripts` as in `AppDetail`, whether the small pictures run |
 | **H** `GET /api/apps/:id` | → `AppDetail` |
 | **H** `POST /api/apps` `{ roomId, messageId, file, etag, name? }` | → `201` `AppDetail`. `Idempotency-Key` honoured |
 | **H** `POST /api/apps/check` `{ roomId, messageId, file, etag }` | only reads the page and stores nothing → `AppCheck` `{ name, problems }`: the name it would get, and sentences on what won't work. For the dialog before saving; refused as saving would be |
@@ -3750,7 +3750,8 @@ too (`401 not_paired`).
   `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
   `GET /api/messages/:messageId/blocks/:block`), and `messageId` is that of the request (`400` for another). The server reads the text
   itself; no request holds HTML, an author or a run (`400`). `etag` is the workspace file's as the person saw it (null for an upload
-  and for a typed page); another one by now is `412 precondition_failed`. HTML of at most 2 MB, name of at most 80 characters on one line.
+  and for a typed page); another one by now is `412 precondition_failed`. HTML of at most 2 MB, name of at most 80 characters
+  on one line. Hidden characters and those that turn the letters around are taken out of names and of agents' notes (`seenLine`).
 - **Versions** `{ n, by, at, note, state }`, `state` `waiting`, `accepted` or `declined`. A version's text never changes and numbers only
   grow. A person's version runs at once; an agent's waits until a person accepts it. New data needs nobody's yes.
 - **`refresh`**: `'never'`, `'on_open'`, `{ job }` (a repeating job, section 22) or `{ recipeSchedule }` (the id of its recipe). A request names
@@ -3771,6 +3772,9 @@ too (`401 not_paired`).
   - `older`: "This app's buttons work in Chrome or Edge 153 or newer."
   - `other`: the same. A browser on another computer without HTTPS says nothing about itself and gets this too, also Chrome;
     a page knows by `isSecureContext`, and then says "This app's buttons work over HTTPS, or on the computer Score runs on."
+- **A small picture** on the page of the apps is the same page in the same closed frame, with `GET …/data` and the news of new data. The web app
+  sends nothing else for it: it saves no state, refuses each question itself and starts no refresh. Where scripts don't run, and for an app that
+  hangs, floods, takes the keyboard or fills the tab's history, it is the page with `?still=1`.
 - **At most 100 different scripts** in a page (`APP_SCRIPTS_MAX`): over it none runs, `problems` names it, and the page says so above the app.
 - **The page** is `no-store`: one address answers a frame, a tab and another browser differently. If an `ETag` is ever added, it includes
   whether scripts run (and not only the version's text), or an updated browser goes on running a page it kept, or never starts to.

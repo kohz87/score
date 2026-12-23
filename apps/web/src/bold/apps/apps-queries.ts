@@ -2,8 +2,8 @@ import {
   AppDetailSchema,
   AppListSchema,
   type AppDetail,
+  type AppList,
   type AppPatch,
-  type AppSummary,
 } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -46,14 +46,19 @@ export function useReadAgain(id: string) {
   return () => client.invalidateQueries({ queryKey: keyOf(id) })
 }
 
+const listQuery = {
+  queryKey: LIST,
+  queryFn: async ({ signal }: { signal: AbortSignal }) =>
+    AppListSchema.parse(await apiFetch('apps', { signal })),
+  retry: (count: number, error: unknown) => count < 1 && !isGone(error),
+}
 export function useApps() {
   useNewsOf(null)
-  return useQuery({
-    queryKey: LIST,
-    queryFn: async ({ signal }) => AppListSchema.parse(await apiFetch('apps', { signal })).apps,
-    retry: (count, error) => count < 1 && !isGone(error),
-  })
+  return useQuery({ ...listQuery, select: ({ apps }) => apps })
 }
+/** Whether the pictures of the apps can run in this browser. */
+export const usePicturesRun = () =>
+  useQuery({ ...listQuery, select: ({ scripts }) => scripts.run }).data ?? false
 export function useApp(id: string) {
   useNewsOf(id)
   return useQuery({
@@ -172,7 +177,10 @@ export function useAppChange(id: string) {
 export function useDeleting() {
   const client = useQueryClient()
   const forget = async (id: string) => {
-    client.setQueryData<AppSummary[]>(LIST, (apps) => apps?.filter((app) => app.id !== id))
+    client.setQueryData<AppList>(
+      LIST,
+      (list) => list && { ...list, apps: list.apps.filter((app) => app.id !== id) },
+    )
     await client.invalidateQueries({ queryKey: LIST })
   }
   return {
