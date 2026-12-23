@@ -3,10 +3,11 @@ import { infoOf } from './outcome-info.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driverFor } from './drivers.ts'
-import { blockHash, frameOf, promptWithInstructions } from './instructions.ts'
+import { blockHash, frameOf, promptWithInstructions, withLevelNote } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
+import { ownPlanNote } from './service-cli.ts'
 import { CodingRuntimeLaunch } from './service-launch.ts'
 import {
   folderNote,
@@ -249,6 +250,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
           message: input,
         })
       }
+      delivery.prompt = withLevelNote(delivery.prompt, driver.levelNote?.(agent.permission) ?? null)
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
       const cliArgs = [
@@ -371,6 +373,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
+      const own = ownPlanNote(driver, this.deps.policy.home, info.output)
+      if (own && info.status === 'completed') info.output = `${info.output}\n\n${own}`
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.
       info.group = outcome.groupGone ? 'released' : 'unconfirmed'

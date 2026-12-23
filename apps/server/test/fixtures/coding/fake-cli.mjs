@@ -182,6 +182,7 @@ for (const line of lines) {
     process.stdout.write(
       `${line
         .replace(/\{\{PAD:(\d+)\}\}/g, (_, count) => 'v'.repeat(Number(count)))
+        .replaceAll('{{HOME}}', () => process.env.HOME ?? '')
         .replaceAll('{{RECEIVED}}', () => JSON.stringify(received || 'none').slice(1, -1))}\n`,
     )
 }
