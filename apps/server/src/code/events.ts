@@ -22,7 +22,10 @@ export const refsOf = async (
   ...new Set([ref, ...(await folders.sameFolder(key).catch((): FolderRef[] => []))]),
 ]
 
-type CodeEvent = Extract<DomainEventDraft, { type: 'code.command.updated' | 'code.ask.updated' }>
+type CodeEvent = Extract<
+  DomainEventDraft,
+  { type: 'code.command.updated' | 'code.ask.updated' | 'line-comment.upserted' }
+>
 export const codeEvents = (
   type: CodeEvent['type'],
   id: string,

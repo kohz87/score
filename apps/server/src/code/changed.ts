@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { FolderRef, StreamEvent } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
-import { roomWorkspacePathFor } from '../domain/workspaces.ts'
-import { isCodingId } from '../engines/engine-of.ts'
 import type { DeepReadonly, Ingest } from '../hub/ingest.ts'
 import { folderKey, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import type { CodeFolders } from './folders.ts'
+import { folderOfRun } from './run-folder.ts'
 
 // `code.folder.changed` (RT.U4-2): something in a folder may be different, look again. Nobody watches the disk, for a folder
 // can hold 100,000 files; it is told after Score wrote, after a command or Git in the box, and when an agent's step ended.
@@ -99,24 +98,12 @@ export function createCodeChanged(deps: CodeChangedDeps): CodeChanged {
     plan()
   }
 
-  /** The folder a step was in: a coding agent's can be the project of its chat, whose real path is stored. */
-  function folderOf(agentId: string, runId: string | null): string {
-    const project = db.read((sqlite) => {
-      if (runId === null || !isCodingId(sqlite, agentId)) return null
-      const row = sqlite.prepare('SELECT room_id FROM message_runs WHERE run_id = ?').get(runId)
-      return row === undefined
-        ? null
-        : roomWorkspacePathFor(sqlite, String(row['room_id']), agentId)
-    })
-    return project === null ? `agent:${agentId}` : folderKey(project)
-  }
-
   const quiet = [
     agents.onChange((root) => tell(folderKey(root))),
     ingest.onCommitted((events) => {
       for (const event of events) {
         const step = ended(event)
-        if (step) tell(folderOf(step.agentId, step.runId))
+        if (step) tell(db.read((sqlite) => folderOfRun(sqlite, step.agentId, step.runId)))
       }
     }),
   ]

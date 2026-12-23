@@ -12,31 +12,24 @@ import { useEffect, useRef, useState } from 'react'
 import { apiFetch, apiUpload, type UploadProgress as Progress } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useProfileOperation } from './ProfileOperation.tsx'
-import { defaultAgentStyle } from './use-agent-create.ts'
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
 /**
- * Archive inspection, upload progress, credential consent and the durable import operation shared by the classic and
- * bold Add agent dialogs. `close` is called after the stored upload has been discarded.
+ * Archive inspection, upload progress, credential consent and the durable import operation of Add an agent. Leaving
+ * before the import has started discards the stored upload.
  */
-export function useAgentImport(
-  agents: AgentSummary[],
-  close: () => void,
-  initialStyle = defaultAgentStyle,
-) {
+export function useAgentImport(agents: AgentSummary[], style: AgentStyle) {
   const [inspection, setInspection] = useState<ImportInspection | null>(null)
   const [id, setId] = useState('')
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
-  const [style, setStyle] = useState<AgentStyle>(initialStyle)
   const [credentialsOk, setCredentialsOk] = useState(false)
   const [accepted, setAccepted] = useState<AgentOperation | null>(null)
   const status = useProfileOperation(accepted?.id ?? null)
   const operation = status.data ?? accepted
   const [sending, setSending] = useState<{ name: string; progress: Progress } | null>(null)
   const latest = useRef({ inspection, accepted })
-  const disposed = useRef(false)
   useEffect(() => {
     latest.current = { inspection, accepted }
   }, [inspection, accepted])
@@ -82,17 +75,10 @@ export function useAgentImport(
       ),
     onSuccess: setAccepted,
   })
-  const leave = () => {
-    if (inspection && !accepted) {
-      disposed.current = true
-      void apiFetch(`agents/imports/${inspection.uploadId}`, { method: 'DELETE' }).catch(() => {})
-    }
-    close()
-  }
   useEffect(
     () => () => {
       const stored = latest.current
-      if (disposed.current || !stored.inspection || stored.accepted) return
+      if (!stored.inspection || stored.accepted) return
       void apiFetch(`agents/imports/${stored.inspection.uploadId}`, { method: 'DELETE' }).catch(
         () => {},
       )
@@ -113,17 +99,13 @@ export function useAgentImport(
     setName,
     role,
     setRole,
-    style,
-    setStyle,
     credentialsOk,
     setCredentialsOk,
-    accepted,
     status,
     operation,
     sending,
     upload,
     start,
-    leave,
     taken,
     idValid,
     blocked,

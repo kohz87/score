@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { acquireLock } from './locks.ts'
+import { expectJoined, fillHermes } from './add-agent-helpers.ts'
 import { pair } from './pair.ts'
 
 const web = { 'x-score-client': 'web' }
@@ -68,8 +69,7 @@ test('pick a model from the connected providers in Add an agent and on the agent
   await pair(page)
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByLabel('Name').fill(helper)
-  await dialog.getByLabel('What does it do?').fill('Checks the model picker')
+  await fillHermes(dialog, helper, 'Checks the model picker', '')
   const picker = dialog.getByRole('combobox', { name: 'Model' })
   await picker.fill('gpt')
   const list = dialog.getByRole('listbox', { name: 'Model suggestions' })
@@ -85,11 +85,8 @@ test('pick a model from the connected providers in Add an agent and on the agent
   await expect(picker).toHaveValue('gpt-6.1-sol')
   await dialog.getByRole('button', { name: 'Preview changes' }).click()
   await expect(dialog.getByText('Set the model to gpt-6.1-sol via ChatGPT (Codex).')).toBeVisible()
-  await dialog.getByRole('button', { name: `Add ${helper}` }).click()
-  await expect(dialog.getByRole('heading', { name: / joined the team$/ })).toBeVisible({
-    timeout: 20_000,
-  })
-  await dialog.getByRole('link', { name: /^Open / }).click()
+  await dialog.getByRole('button', { name: 'Add agent' }).click()
+  await expectJoined(page, helper)
 
   // The agent's page carries the model picker in its "Runs on" card.
   const panel = page.locator('#agent-model')

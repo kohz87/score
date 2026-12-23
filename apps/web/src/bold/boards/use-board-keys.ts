@@ -32,7 +32,8 @@ export interface BoardKeys {
   addImages(): void
   resize(id: string, by: number): void
   say(words: string): void
-  move(id: string, by: Point): void
+  /** All that are chosen. */
+  move(by: Point): void
   edit(id: string): void
   /** The chosen card is one end of the new connection. */
   pick(id: string): void
@@ -105,7 +106,7 @@ export function useBoardKeys(board: BoardKeys) {
       }
       case 'move':
         follow.current = true
-        return board.move(chosen!, act)
+        return board.move(act)
       case 'size':
         follow.current = true
         return board.resize(chosen!, act.by)

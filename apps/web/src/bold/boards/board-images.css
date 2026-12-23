@@ -163,3 +163,27 @@
   outline: 2px dashed var(--board-mark);
   outline-offset: -8px;
 }
+
+/* At the upper right, off the bar. */
+[data-ui='bold'] .board-upload .board-upload-cancel {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* A picture that is smaller than the word has a cross below it. */
+[data-ui='bold'] .board-upload .board-upload-x {
+  top: calc(100% + 4px);
+  right: auto;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+  transform: translateX(-50%);
+  cursor: pointer;
+}

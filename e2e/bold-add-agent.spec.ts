@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { sampleProfile } from '../apps/server/test/helpers/tar.ts'
+import { expectJoined, fillHermes } from './add-agent-helpers.ts'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
@@ -61,6 +62,7 @@ for (const viewport of sizes) {
     const dialog = await openAdd(page, viewport.width)
     let created = false
     try {
+      await fillHermes(dialog, id, 'Finds sources and writes a short summary.')
       const shapeGroup = dialog.getByRole('radiogroup', { name: 'Shape' })
       await expect(shapeGroup.getByRole('radio')).toHaveCount(9)
       const colourGroup = dialog.getByRole('radiogroup', { name: 'Colour' })
@@ -69,9 +71,6 @@ for (const viewport of sizes) {
       expect(await taken.count()).toBeGreaterThan(0)
       expect(await taken.first().isChecked()).toBe(false)
 
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByLabel('What does it do?').fill('Finds sources and writes a short summary.')
-      await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
       await shapeGroup.getByRole('radio', { name: 'flower' }).click()
       const free = colourGroup.locator('input[type=radio]:not(:disabled)').first()
       const chosen = await free.getAttribute('data-colour')
@@ -91,12 +90,9 @@ for (const viewport of sizes) {
       await expect(
         dialog.getByRole('region', { name: 'Review changes' }).getByRole('listitem').first(),
       ).toBeVisible()
-      await dialog.getByRole('button', { name: `Add ${id}` }).click()
+      await dialog.getByRole('button', { name: 'Add agent' }).click()
       await expect(dialog.getByRole('heading', { name: 'Setting up' })).toBeVisible()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible({
-        timeout: 20_000,
-      })
-      await expect(dialog.getByText(/fake-model/)).toBeVisible()
+      await expectJoined(page, id)
       created = true
     } finally {
       if (created) await deleteProfile(page, id)
@@ -111,31 +107,26 @@ for (const viewport of sizes) {
     const dialog = await openAdd(page, viewport.width)
     let created = false
     try {
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByLabel('What does it do?').fill('Reviews the queue compared by builder.')
-      await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
+      await fillHermes(dialog, id, 'Reviews the queue compared by builder.')
       await dialog.getByLabel('Copy from').selectOption('builder')
       await dialog.getByRole('button', { name: 'Preview changes' }).click()
 
       await expect(dialog.getByRole('heading', { name: 'Review changes' })).toBeVisible()
       await expect(dialog.getByText('Memories', { exact: true })).toBeVisible()
       await expect(dialog.getByText('Skills', { exact: true })).toBeVisible()
-      const add = dialog.getByRole('button', { name: `Add ${id}` })
+      const add = dialog.getByRole('button', { name: 'Add agent' })
       await expect(add).toBeDisabled()
       await dialog.getByRole('checkbox', { name: /what this agent inherits/ }).check()
       await expect(add).toBeEnabled()
       await add.click()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible({
-        timeout: 20_000,
-      })
-      await expect(dialog.getByText(`copied from builder`)).toBeVisible()
+      await expectJoined(page, id)
       created = true
     } finally {
       if (created) await deleteProfile(page, id)
     }
   })
 
-  test(`new agent on Docker: the write succeeds and the joined screen says what separated at ${viewport.width}×${viewport.height}`, async ({
+  test(`new agent on Docker: the write succeeds and its page says what separated at ${viewport.width}×${viewport.height}`, async ({
     page,
   }) => {
     test.setTimeout(120_000)
@@ -143,9 +134,7 @@ for (const viewport of sizes) {
     const dialog = await openAdd(page, viewport.width)
     let created = false
     try {
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByLabel('What does it do?').fill('Runs builds in a container.')
-      await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
+      await fillHermes(dialog, id, 'Runs builds in a container.')
       await dialog.getByLabel('Works on').selectOption('docker')
 
       const write = page.waitForRequest(
@@ -159,7 +148,7 @@ for (const viewport of sizes) {
       )
       await dialog.getByRole('button', { name: 'Preview changes' }).click()
       await expect(dialog.getByRole('heading', { name: 'Review changes' })).toBeVisible()
-      await dialog.getByRole('button', { name: `Add ${id}` }).click()
+      await dialog.getByRole('button', { name: 'Add agent' }).click()
 
       expect(await (await write).postDataJSON()).toEqual({ backend: 'docker' })
       const runsOn = (await (await answer).json()) as {
@@ -167,15 +156,7 @@ for (const viewport of sizes) {
         notes: string[]
       }
       expect(runsOn.separated).toBe('partly')
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible({
-        timeout: 20_000,
-      })
-      await expect(dialog.getByText(/Docker · Partly separated/)).toBeVisible()
-      await expect(dialog.getByText(runsOn.notes[0]!)).toBeVisible()
-      await expect(dialog.getByRole('link', { name: 'Where it works' })).toHaveAttribute(
-        'href',
-        `/b/agents/${id}#agent-where`,
-      )
+      await expectJoined(page, id, `Docker · Partly separated: ${runsOn.notes[0]!}`)
       created = true
     } finally {
       if (created) await deleteProfile(page, id)
@@ -200,13 +181,11 @@ for (const viewport of sizes) {
       })
     })
     try {
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByLabel('What does it do?').fill('Runs builds in a container.')
-      await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
+      await fillHermes(dialog, id, 'Runs builds in a container.')
       await dialog.getByLabel('Works on').selectOption('docker')
       await dialog.getByRole('button', { name: 'Preview changes' }).click()
       await expect(dialog.getByRole('heading', { name: 'Review changes' })).toBeVisible()
-      await dialog.getByRole('button', { name: `Add ${id}` }).click()
+      await dialog.getByRole('button', { name: 'Add agent' }).click()
 
       await expect(dialog.getByRole('alert').getByText(reason)).toBeVisible()
       await dialog.getByRole('button', { name: 'Continue on this machine' }).click()
@@ -231,7 +210,7 @@ for (const viewport of sizes) {
     const dialog = await openAdd(page, viewport.width)
     let created = false
     try {
-      await dialog.getByRole('radio', { name: /Bring in a Hermes profile/ }).click()
+      await dialog.getByRole('button', { name: 'Bring in a Hermes profile' }).click()
       await page.route('**/api/agents/imports', async (route) => {
         if (route.request().method() !== 'POST') return route.continue()
         await new Promise((resolve) => setTimeout(resolve, 2000))
@@ -246,7 +225,7 @@ for (const viewport of sizes) {
         dialog.getByRole('status').filter({ hasText: /Uploading|Checking/ }),
       ).toBeVisible()
 
-      // While the upload runs, Escape and the backdrop do nothing; the X asks before discarding it.
+      // While the upload runs, Escape and the backdrop do nothing; Close asks before discarding it.
       await page.keyboard.press('Escape')
       await expect(dialog).toBeVisible()
       await page.mouse.click(5, 5)
@@ -269,72 +248,79 @@ for (const viewport of sizes) {
       await expect(importButton).toBeEnabled()
       await importButton.click()
       await expect(dialog.getByRole('heading', { name: 'Importing agent' })).toBeVisible()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible({
-        timeout: 20_000,
-      })
-      await expect(dialog.getByText('Hermes agent, imported from an archive')).toBeVisible()
+      await expectJoined(page, id)
       created = true
     } finally {
       if (created) await deleteProfile(page, id)
     }
   })
 
-  test(`coding tool: install state, version check and acknowledgement at ${viewport.width}×${viewport.height}`, async ({
+  test(`Codex: a name and a tick are enough, without scrolling, at ${viewport.width}×${viewport.height}`, async ({
     page,
   }) => {
     test.setTimeout(120_000)
     const id = `coder-${suffix()}`
+    await page.route('**/api/coding-agents/runtimes/codex/sign-in', (route) =>
+      route.fulfill({ json: { status: 'signed_in', run: null } }),
+    )
     const dialog = await openAdd(page, viewport.width)
     let created = false
-    const runsOnWrites: string[] = []
-    page.on('request', (request) => {
-      if (request.method() === 'PUT' && request.url().includes('/runs-on'))
-        runsOnWrites.push(request.url())
-    })
     try {
-      await dialog.getByRole('radio', { name: /A coding tool/ }).click()
-      await expect(dialog.getByText(/Installed · version 0\.160\.1/)).toBeVisible()
-      await expect(dialog.getByText(/tested by Score/)).toBeVisible()
-      await expect(dialog.getByLabel('Works on')).toHaveCount(0)
-      await expect(dialog.getByText('Runs on this machine as you.')).toBeVisible()
-      const checked = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/coding-agents/runtimes') &&
-          response.request().method() === 'GET',
-      )
-      await dialog.getByRole('button', { name: 'Check version again' }).click()
-      await checked
+      await expect(dialog.getByLabel('Name', { exact: true })).toBeFocused()
+      await page.keyboard.type(id)
+      await dialog.getByLabel('Engine').selectOption('codex')
+      await expect(dialog.getByText('Ready · uses your ChatGPT plan')).toBeVisible()
+      // RT.CX-2: the whole form is in sight, and nothing in it scrolls by itself.
+      await expect(dialog.getByRole('button', { name: 'Bring in a Hermes profile' })).toBeVisible()
+      expect(
+        await dialog.evaluate((root) =>
+          [root, ...root.querySelectorAll('*')]
+            .filter((one) => one.scrollHeight > one.clientHeight + 1 && one.clientHeight > 0)
+            .filter((one) => /auto|scroll/.test(getComputedStyle(one).overflowY))
+            .map((one) => `${one.tagName}.${one.className}`),
+        ),
+      ).toEqual([])
+      const box = (await dialog.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+      await expect(dialog.getByLabel('Folder')).toHaveCount(0)
 
-      await dialog.getByRole('radio', { name: 'Codex' }).click()
       const ack = dialog.getByRole('checkbox', { name: /can read any file/ })
-      await expect(ack).toBeVisible()
       await expect(dialog.locator('label.coding-acknowledge')).toHaveAttribute(
         'data-protected',
         'any',
       )
-      await dialog.getByRole('radio', { name: /Full access/ }).check()
-      await expect(dialog.locator('label', { hasText: 'Security password' })).toHaveAttribute(
-        'data-protected',
-        'any',
-      )
-      await dialog.getByRole('radio', { name: /Workspace write/ }).check()
-
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByLabel('What does it do?').fill('Reviews build scripts.')
+      const add = dialog.getByRole('button', { name: 'Add agent' })
+      await expect(add).toBeDisabled()
       await ack.check()
-      const add = dialog.getByRole('button', { name: 'Add coding agent' })
-      await expect(add).toBeEnabled()
-      await add.click()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible({
-        timeout: 30_000,
-      })
-      await expect(dialog.getByText(/Codex/)).toBeVisible()
-      await expect(dialog.getByText(/workspace write/)).toBeVisible()
-      expect(runsOnWrites).toEqual([])
+      await dialog.getByLabel('What it does').fill('Reviews build scripts.')
+      await dialog.getByLabel('What it does').press('Enter')
       created = true
+      await expectJoined(page, id)
+      await page.goBack()
+      await expect(page).toHaveURL(/\/b\/agents$/)
+      await expect(dialog).toHaveCount(0)
     } finally {
       if (created) await deleteCoding(page, id)
     }
+  })
+
+  test(`Codex with full access opens its options and asks for the password at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    const dialog = await openAdd(page, viewport.width)
+    await dialog.getByLabel('Engine').selectOption('codex')
+    await dialog.getByLabel('Name', { exact: true }).fill('lead')
+    await expect(dialog.getByRole('alert')).toHaveText('This name is taken. Choose another.')
+    await dialog.getByLabel('Name', { exact: true }).fill(`full-${suffix()}`)
+    await dialog.getByRole('button', { name: 'More options' }).click()
+    await dialog.getByLabel('What it may change').selectOption('full')
+    await expect(
+      dialog.locator('.security-password[data-protected="any"]').getByLabel('Security password'),
+    ).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Add agent' })).toBeDisabled()
+    // The dialog is the only thing that scrolls, and never sideways.
+    expect(await dialog.evaluate((root) => root.scrollWidth - root.clientWidth)).toBe(0)
   })
 }
 
@@ -349,14 +335,12 @@ for (const viewport of sizes) {
       await route.fulfill({ response: real, json: { ...body, blockers: [blocker] } })
     })
     const dialog = await openAdd(page, viewport.width)
-    await dialog.getByLabel('Name').fill(`blocked-${suffix()}`)
-    await dialog.getByLabel('What does it do?').fill('Checks the blocker is shown.')
-    await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
+    await fillHermes(dialog, `blocked-${suffix()}`, 'Checks the blocker is shown.')
     await dialog.getByRole('button', { name: 'Preview changes' }).click()
     const why = dialog.getByRole('alert').filter({ hasText: blocker })
     await expect(why).toBeVisible()
     await expect(why).toContainText('SCORE_BRIDGE_INSTALL_URL')
-    await expect(dialog.getByRole('button', { name: /^Add blocked-/ })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Add agent' })).toBeDisabled()
   })
 }
 
@@ -380,14 +364,12 @@ for (const viewport of sizes) {
     })
     const dialog = await openAdd(page, viewport.width)
     const id = `again-${suffix()}`
-    await dialog.getByLabel('Name').fill(id)
-    await dialog.getByLabel('What does it do?').fill('Checks the reuse tick.')
-    await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
+    await fillHermes(dialog, id, 'Checks the reuse tick.')
     await dialog.getByRole('button', { name: 'Preview changes' }).click()
     const tick = dialog.getByRole('checkbox', { name: /Use the name .* again/ })
     await expect(tick).toBeVisible()
     await expect(dialog.getByRole('alert').filter({ hasText: 'again.”' })).toBeVisible()
-    const add = dialog.getByRole('button', { name: /^Add again-/ })
+    const add = dialog.getByRole('button', { name: 'Add agent' })
     await expect(add).toBeDisabled()
     await tick.check()
     await expect(add).toBeEnabled()

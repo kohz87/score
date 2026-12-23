@@ -1,6 +1,7 @@
 import type { WatchFrame } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { ACTIVE_RUN_STATUSES } from './brief-status.ts'
 import { FRAME_COLUMNS, FrameRowSchema, toFrame } from './watch-store.ts'
 import type { WatchPage } from './watch-types.ts'
 
@@ -69,6 +70,41 @@ export function readFrame(sqlite: DatabaseSync, agentId: string, seq: number): W
     .get(agentId, seq)
   const parsed = FrameRowSchema.safeParse(row)
   return parsed.success ? toFrame(parsed.data) : null
+}
+
+const EditorFrameRow = z.object({
+  agent_id: z.string(),
+  run_id: z.string(),
+  at: z.iso.datetime(),
+  payload: z
+    .string()
+    .transform((text) => z.object({ path: z.string(), diff: z.string() }).parse(JSON.parse(text))),
+})
+export interface EditorFrame {
+  agentId: string
+  runId: string
+  at: string
+  path: string
+  diff: string
+}
+/** The last change of a file in each run that is active, unless it is older than `since`. The newest first. */
+export function editorFramesSince(sqlite: DatabaseSync, since: string): EditorFrame[] {
+  const active = ACTIVE_RUN_STATUSES.map(() => '?').join(', ')
+  return (
+    sqlite
+      // With one max(), SQLite takes the other columns from the row that has it.
+      .prepare(
+        `SELECT w.agent_id, w.run_id, w.at, w.payload, max(w.seq) AS seq
+         FROM watch_frames w JOIN runs r ON r.id = w.run_id
+         WHERE w.at >= ? AND w.surface = 'editor' AND r.status IN (${active})
+         GROUP BY w.agent_id, w.run_id ORDER BY w.at DESC, seq DESC`,
+      )
+      .all(since, ...ACTIVE_RUN_STATUSES)
+      .map((found) => {
+        const { agent_id: agentId, run_id: runId, at, payload } = EditorFrameRow.parse(found)
+        return { agentId, runId, at, ...payload }
+      })
+  )
 }
 
 export function isLive(sqlite: DatabaseSync, agentId: string): boolean {

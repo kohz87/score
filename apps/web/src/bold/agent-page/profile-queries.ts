@@ -84,6 +84,9 @@ export const createScoreAgent = async (body: ScoreAgentCreate, key: string) =>
     }),
   )
 
+/** Said under the name of a new agent: of one that is there, or was. */
+export const NAME_TAKEN = 'This name is taken. Choose another.'
+
 export type ProfileField = 'id' | 'model' | 'text' | 'folder' | 'form'
 /** One sentence per error word of the profile routes; a word that isn't here keeps the server's own. */
 export function profileProblem(
@@ -100,7 +103,7 @@ export function profileProblem(
       }
     case 'conflict':
       return act === 'create'
-        ? { field: 'id', text: 'An agent with this ID exists already. Choose another.' }
+        ? { field: 'id', text: NAME_TAKEN }
         : { field: 'text', text: 'This text was changed somewhere else.' }
     case 'provider_missing':
       return { field: 'model', text: 'This endpoint is gone. Choose another one.' }

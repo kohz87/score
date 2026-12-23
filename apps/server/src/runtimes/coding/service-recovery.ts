@@ -84,9 +84,11 @@ export class CodingRuntime extends CodingRuntimeStops {
     this.closed = true
     const entries = [...this.active.values()]
     for (const entry of entries) this.requestStop(entry, 'shutdown')
+    const signIn = this.signIn.close()
     await Promise.allSettled([...this.queues.values()])
     for (const wake of [...this.wakers]) wake()
     await this.deps.unit?.close()
+    await signIn
     await Promise.allSettled([...this.reapers.values(), ...this.deliveries.values()])
   }
   get isClosed(): boolean {

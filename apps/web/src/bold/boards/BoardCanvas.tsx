@@ -39,6 +39,7 @@ export function BoardCanvas({
   onAgain,
   onDrop,
   over,
+  marked,
   scroller,
   acts,
   keys,
@@ -62,6 +63,8 @@ export function BoardCanvas({
   onDrop: (key: string) => void
   /** Files are held over it. */
   over: boolean
+  /** The frame that is being drawn to choose what it covers. */
+  marked: Box | null
   scroller: RefObject<HTMLDivElement | null>
   acts: ItemActs
   keys: { onKeyDown: (event: KeyboardEvent<HTMLElement>) => void; onBlur: () => void }
@@ -165,6 +168,13 @@ export function BoardCanvas({
               />
             </div>
           ))}
+          {marked && (
+            <div
+              className="board-marked"
+              aria-hidden="true"
+              style={{ left: marked.x, top: marked.y, width: marked.w, height: marked.h }}
+            />
+          )}
           <BoardUploads list={uploads} onAgain={onAgain} onDrop={onDrop} />
         </div>
       </div>

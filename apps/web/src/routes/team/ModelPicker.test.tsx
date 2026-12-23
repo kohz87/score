@@ -112,3 +112,21 @@ test('the description and reasoning levels of the chosen model are shown', async
   render(<Harness start="gpt-6.1-sol" runtime={'codex' as never} />)
   expect(await screen.findByText('Fast coding model. Reasoning levels: low, high.')).toBeDefined()
 })
+
+test('a form may name who chooses when nobody does (RT.CX-2)', async () => {
+  const picker = (
+    <QueryClientProvider client={client}>
+      <ModelPicker runtime="codex" ownChoice="Codex’s own choice" value="" onChange={() => {}} />
+    </QueryClientProvider>
+  )
+  render(picker)
+  expect(await screen.findByRole('option', { name: 'Codex’s own choice' })).toBeDefined()
+  expect(screen.queryByText(/CLI/)).toBeNull()
+  cleanup()
+  client.clear()
+  reply = () => Response.json({ models: [], source: 'none' })
+  render(picker)
+  expect(
+    await screen.findByLabelText('Model (optional, Codex’s own choice otherwise)'),
+  ).toBeDefined()
+})

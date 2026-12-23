@@ -65,3 +65,16 @@ test('whatever they weigh, the file is within the limit or isn’t made', async 
   expect(smaller).toBeGreaterThan(5)
   expect(refused).toBeGreaterThan(0)
 })
+
+test('one picture that can’t be drawn smaller doesn’t cost the others the file (U2-9j)', async () => {
+  const [a, b] = [testId(), testId()]
+  const { redraw, ...others } = tools({ [a]: 100, [b]: 9_000 })
+  const broken: PictureTools = {
+    ...others,
+    redraw: (blob, wide) =>
+      blob.size === 100 ? Promise.reject(new Error('damaged')) : redraw(blob, wide),
+  }
+  const got = await picturesOf([item(a), item(b)], broken, 3_000)
+  expect(got).toMatchObject({ smaller: true, missing: 0 })
+  expect(got.pictures.size).toBe(2)
+})

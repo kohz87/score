@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectJoined } from './add-agent-helpers.ts'
 import { api, from, openRoom, removeCodingAgent, say } from './coding-helpers.ts'
 import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
@@ -30,7 +31,7 @@ function seedCodexModels(): void {
 async function openAdd(page: Page): Promise<Locator> {
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByRole('radio', { name: /A coding tool/ }).click()
+  await dialog.getByLabel('Engine').selectOption('codex')
   return dialog
 }
 
@@ -43,33 +44,31 @@ test('add a coding agent, give it work in a room, stop one turn, see it in Usage
   await withLock('roster', async () => {
     try {
       seedCodexModels()
-      // Team › Add an agent › A coding tool. Only Codex is offered.
+      // Agents › Add an agent › Engine Codex.
       const dialog = await openAdd(page)
-      await expect(dialog.getByRole('radiogroup', { name: 'Which tool' })).toHaveText('Codex')
-      await expect(dialog.getByRole('radio', { name: 'Codex' })).toBeChecked()
-      await expect(dialog).toContainText('Uses your ChatGPT plan quota')
-      await expect(dialog).toContainText('Codex can read every file your user can')
-      // Model picker (PLAN 8.5): Codex's list is its own cache file, with CLI default first and Other… last.
+      await dialog.getByRole('button', { name: 'More options' }).click()
+      // Model picker (PLAN 8.5): Codex's list is its own cache file, with its own choice first and Other… last.
       const model = dialog.getByRole('combobox', { name: 'Model' })
       await expect(model).toContainText('GPT-6.1 Sol')
-      await expect(model.locator('option').first()).toHaveText('CLI default')
+      await expect(model.locator('option').first()).toHaveText('Codex’s own choice')
       await expect(model.locator('option').last()).toHaveText('Other…')
       await expect(model).toHaveValue('')
       await model.selectOption('__other__')
       await dialog.getByLabel('Model name').fill('some-other-model')
       await model.selectOption('gpt-6.1-sol')
       await expect(dialog.getByLabel('Model name')).toHaveCount(0)
-      await dialog.getByLabel('Name').fill(id)
-      await dialog.getByRole('radio', { name: /Full access/ }).check()
-      await expect(dialog.getByText(/turns the CLI’s own sandbox off/)).toBeVisible()
-      await dialog.getByRole('radio', { name: /Workspace write/ }).check()
-      const add = dialog.getByRole('button', { name: 'Add coding agent' })
+      await dialog.getByLabel('Name', { exact: true }).fill(id)
+      const level = dialog.getByLabel('What it may change')
+      await expect(level).toHaveValue('workspace-write')
+      await level.selectOption('full')
+      await expect(dialog.getByText(/turns Codex’s own sandbox off/)).toBeVisible()
+      await level.selectOption('workspace-write')
+      const add = dialog.getByRole('button', { name: 'Add agent' })
       await expect(add).toBeDisabled()
       await dialog.getByRole('checkbox', { name: /can read any file/ }).check()
       await dialog.screenshot({ path: testInfo.outputPath('coding-add.png') })
       await add.click()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible()
-      await dialog.getByRole('link', { name: /^Open / }).click()
+      await expectJoined(page, id)
       const card = page.locator('.bold-coding')
       await expect(card).toContainText('Codex 0.160.1 · Ready')
       await expect(page.getByRole('tab', { name: 'Skills' })).toHaveCount(0)
@@ -188,11 +187,10 @@ test('Release: a coding agent held for programs Score can’t attribute is relea
   await withLock('roster', async () => {
     try {
       const dialog = await openAdd(page)
-      await dialog.getByLabel('Name').fill(id)
+      await dialog.getByLabel('Name', { exact: true }).fill(id)
       await dialog.getByRole('checkbox', { name: /can read any file/ }).check()
-      await dialog.getByRole('button', { name: 'Add coding agent' }).click()
-      await expect(dialog.getByRole('heading', { name: `${id} joined the team` })).toBeVisible()
-      await dialog.getByRole('link', { name: /^Open / }).click()
+      await dialog.getByRole('button', { name: 'Add agent' }).click()
+      await expectJoined(page, id)
       const card = page.locator('.bold-coding')
       await expect(card).toContainText('Ready')
       await expect(card.getByRole('button', { name: 'Release agent' })).toHaveCount(0)

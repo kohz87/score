@@ -10,6 +10,8 @@ export interface Choice {
   held: ReadonlySet<string>
   /** They stay chosen while Tab goes on: the space bar was pressed. */
   keeps: boolean
+  /** Every tap adds a card or takes one away, until the person is done: "Choose several" of the menu. */
+  taps?: boolean
 }
 
 export const only = (now: string | null): Choice => ({
@@ -36,10 +38,10 @@ export function standing({ now, held }: Choice, view: Pick<BoardView, 'byId' | '
   return { ids, card: one, link, last: card ?? link ?? kept.at(-1) ?? null }
 }
 
-/** Another card is chosen too, or not any more: Shift and a click. */
-export function toggled(choice: Choice, ids: ReadonlySet<string>, id: string): Choice {
-  if (!ids.has(id)) return allOf([...ids, id])
-  return allOf([...ids].filter((other) => other !== id))
+/** Another card is chosen too, or not any more: Shift and a click, or a tap. */
+export function toggled({ taps }: Choice, ids: ReadonlySet<string>, id: string): Choice {
+  const next = ids.has(id) ? [...ids].filter((other) => other !== id) : [...ids, id]
+  return { ...allOf(next), ...(taps && { taps }) }
 }
 
 /** The space bar: the card stays chosen while Tab goes on, or is let go when it was kept already. */

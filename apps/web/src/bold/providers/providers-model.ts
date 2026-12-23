@@ -155,7 +155,7 @@ export function programState(info: Pick<CodingRuntimeInfo, 'state'> | undefined)
     case 'ready':
       return { text: 'Installed', tone: 'ok' }
     case 'untested_version':
-      return { text: 'Installed, version not tested', tone: 'warn' }
+      return { text: 'Ready, newer than tested', tone: 'ok' }
     case 'not_installed':
       return { text: 'Not installed', tone: 'warn' }
     case 'not_supported':

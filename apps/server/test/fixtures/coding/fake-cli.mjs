@@ -14,6 +14,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fakeCodexLogin } from './fake-codex-login.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -35,6 +36,9 @@ if (args.includes('--help')) {
   process.stdout.write(readFileSync(file, 'utf8'))
   process.exit(0)
 }
+
+// RT.CX-1: `codex login status` and `codex login --device-auth`, made up. No address is called and nothing is signed in.
+if (runtime === 'codex' && args[0] === 'login') await fakeCodexLogin(args.slice(1))
 
 // Antigravity takes the prompt as the value of -p; the others read it from stdin.
 let prompt = ''

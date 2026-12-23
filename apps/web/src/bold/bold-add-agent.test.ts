@@ -1,6 +1,18 @@
 import { AgentSummarySchema, type AgentSummary } from '@score/contract'
+import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
-import { addBlockReasons, availableStyle, colourChoices, saveRunsOn } from './bold-add-agent.ts'
+import {
+  addBlockReasons,
+  availableStyle,
+  colourChoices,
+  firstModel,
+  freeStyle,
+  keepLastModel,
+  lastModel,
+  saveRunsOn,
+} from './bold-add-agent.ts'
+import { canAnswer } from './providers/providers-model.ts'
+import { provider } from './providers/providers-test-utils.tsx'
 
 const addAgentPalette = ['#6b8cff', '#2bb3c0', '#ff8a3d', '#8bd450'] as const
 
@@ -103,4 +115,55 @@ test('reusing a removed agent’s name needs its own tick (2.0.8)', () => {
   expect(
     addBlockReasons([], {}, false, local, { id: 'g3', needed: true, confirmed: true }),
   ).toEqual([])
+})
+
+test('for any team and any choice, the new agent’s colour is never one somebody has', () => {
+  const colour = fc.oneof(
+    fc.constantFrom(...addAgentPalette),
+    fc.integer({ min: 0, max: 0xffffff }).map((n) => `#${n.toString(16).padStart(6, '0')}`),
+  )
+  const style = fc.record({ color: colour, shape: fc.constantFrom('ball', 'hexagon') })
+  fc.assert(
+    fc.property(fc.array(colour, { maxLength: 12 }), fc.option(style), (colours, picked) => {
+      const team = colours.map((one, index) => agent(`a${index}`, one))
+      const free = freeStyle(team, picked as Parameters<typeof freeStyle>[1])
+      expect(colours).not.toContain(free.color)
+      if (picked) expect(free.shape).toBe(picked.shape)
+      if (picked && !colours.includes(picked.color)) expect(free).toEqual(picked)
+    }),
+  )
+})
+
+test('for any endpoints, the first model is the last one used, else at an endpoint that can answer', () => {
+  const ids = ['a', 'b', 'c'] as const
+  const one = fc.record({ id: fc.constantFrom(...ids), local: fc.boolean() })
+  const last = fc.record({ providerId: fc.constantFrom(...ids), model: fc.constantFrom('m', 'n') })
+  fc.assert(
+    fc.property(
+      fc.uniqueArray(one, { selector: ({ id }) => id }),
+      fc.option(last),
+      (some, used) => {
+        const providers = some.map((over) => provider(over))
+        const first = firstModel(providers, used)
+        if (used && some.some(({ id }) => id === used.providerId)) {
+          expect(first).toBe(used)
+          return
+        }
+        expect(first.model).toBe('')
+        const at = providers.find(({ id }) => id === first.providerId)
+        expect(at !== undefined).toBe(providers.length > 0)
+        expect(at ? canAnswer(at) : false).toBe(providers.some(canAnswer))
+      },
+    ),
+  )
+})
+
+test('the last model is read back, and nothing else that stands there', () => {
+  keepLastModel({ providerId: 'demo', model: 'small' })
+  expect(lastModel()).toEqual({ providerId: 'demo', model: 'small' })
+  for (const junk of ['', '{', '7', '{"providerId":7}', 'null']) {
+    window.localStorage.setItem('score.add-agent.model', junk)
+    expect(lastModel()).toBeNull()
+  }
+  window.localStorage.clear()
 })
