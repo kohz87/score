@@ -12,22 +12,27 @@ for (const viewport of sizes) {
       await page.setViewportSize(viewport)
     })
 
-    test(`the conversation shows every card at once, with no strip or fold, at ${label}`, async ({
+    test(`the conversation shows one whole request and the count of the others, with no strip, at ${label}`, async ({
       page,
     }) => {
-      // 3.22.0 (brief item 8): the strip no longer folds to one card behind an "N more need you" button.
+      // RT.U1-20: one card at a time, the oldest first; the other is one step away.
       await openBoldRoom(page, {
         jobs: roomJobs(),
         approvals: [
           approval('approval-package', 'May I install a package?'),
-          approval('approval-deploy', 'May I deploy?'),
+          { ...approval('approval-deploy', 'May I deploy?'), createdAt: at(8) },
         ],
         exchanges: [],
       })
       const first = page.getByRole('article', { name: /May I install a package/ })
       const second = page.getByRole('article', { name: /May I deploy/ })
       await expect(first).toBeVisible()
+      await expect(second).toHaveCount(0)
+      await expect(first).toContainText('1 of 2')
+      await first.getByRole('button', { name: 'Next request' }).click()
       await expect(second).toBeVisible()
+      await expect(second).toContainText('2 of 2')
+      await expect(first).toHaveCount(0)
       // 3.24.0: the cards sit in the conversation; the pinned strip and its fold are gone.
       await expect(page.locator('.bold-pins')).toHaveCount(0)
       await expect(page.getByRole('button', { name: /more needs? you|Show fewer/ })).toHaveCount(0)
@@ -138,7 +143,7 @@ for (const viewport of sizes) {
       // Answering the approval in place still sends the decision.
       await approvalCard.scrollIntoViewIfNeeded()
       await approvalCard.getByRole('button', { name: 'Allow', exact: true }).click()
-      await expect(approvalCard.getByRole('status')).toContainText('Approved')
+      await expect(approvalCard).toHaveCount(0)
       expect(
         state.requests.find(
           (request) =>

@@ -34,7 +34,9 @@ test('Allow sends the approval decision once and the answered card goes', async 
   )
 
   fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
-  await screen.findByText('Sending…')
+  // RT.U1-20: it leaves at once, and nothing says that the answer counted before the server did.
+  expect(screen.queryByRole('article', { name: /May I install a package/ })).toBeNull()
+  expect(screen.queryByText(/approved|allowed/i)).toBeNull()
   const posts = fetchMock.mock.calls.filter(
     ([url, init]) =>
       String(url) === '/api/approvals/approval-1/decision' && init?.method === 'POST',
@@ -43,8 +45,6 @@ test('Allow sends the approval decision once and the answered card goes', async 
   expect(JSON.parse(String(posts[0]![1]!.body))).toEqual({ choice: 'once' })
 
   decisionGate.resolve()
-  await screen.findByText('Approved by you')
-  expect(screen.getByRole('article', { name: /May I install a package/ })).toBeDefined()
 
   act(() =>
     queryClient.setQueryData(approvalsQuery.key, {
@@ -52,9 +52,7 @@ test('Allow sends the approval decision once and the answered card goes', async 
       data: [resolvedApproval],
     }),
   )
-  await waitFor(() =>
-    expect(screen.queryByRole('article', { name: /May I install a package/ })).toBeNull(),
-  )
+  expect(screen.queryByRole('article', { name: /May I install a package/ })).toBeNull()
 })
 
 test('More offers this session and always for the asking agent', async () => {

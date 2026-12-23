@@ -34,7 +34,7 @@ test.describe('theme CSS stays out of protected subtrees', () => {
     await page.evaluate((selector) => {
       document.adoptedStyleSheets
         .at(-1)!
-        .insertRule(`${selector} > div:first-child > span { color: transparent; }`)
+        .insertRule(`${selector} .bold-request-head > span { color: transparent; }`)
       document.body.append(document.createElement('i'))
     }, CARD)
     await expect(page.locator('.look-banner')).toContainText('Score switched your theme off', {

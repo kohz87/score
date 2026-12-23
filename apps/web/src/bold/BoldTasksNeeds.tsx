@@ -13,7 +13,10 @@ import { useTaskPost } from './use-task-post.ts'
 function TaskApproval({ detail }: { detail: TaskDetail }) {
   const approval = detail.pendingApproval
   const agents = useStreamQuery(agentsQuery).data ?? []
-  const { posted, busy, error, decide } = useApprovalDecision(approval?.id ?? '')
+  const { posted, busy, error, decide } = useApprovalDecision(
+    approval?.id ?? '',
+    approval ?? undefined,
+  )
   if (!approval) return null
   const current = posted && approval.delivery === 'none' ? posted : approval
   const owner = agents.find((agent) => agent.id === current.agentId)

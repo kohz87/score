@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useStreamQuery } from '../data/query-client.ts'
-import { agentsQuery, approvalsQuery } from '../routes/chat/queries.ts'
+import { agentsQuery } from '../routes/chat/queries.ts'
+import { useApprovals } from '../routes/chat/approval-answers.ts'
 import { useAgentDetail } from '../routes/team/team-queries.ts'
 import { useTurnedOffAgents } from '../routes/team/turned-off.ts'
 import { useTerminalAvailable } from '../shell/TerminalButton.tsx'
@@ -52,7 +53,7 @@ export function BoldAgentPage() {
 function AgentProfile({ agentId }: { agentId: string }) {
   const detail = useAgentDetail(agentId)
   const agents = useStreamQuery(agentsQuery)
-  const approvals = useStreamQuery(approvalsQuery).data ?? []
+  const approvals = useApprovals().data ?? []
   const questions = useStreamQuery(questionsQuery).data ?? []
   const location = useLocation()
   const [search] = useSearchParams()

@@ -2,7 +2,7 @@ import type { AgentSummary, Job, Message } from '@score/contract'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery, roomQuestions } from '../../data/question-queries.ts'
-import { approvalsQuery } from '../../routes/chat/queries.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds, useNeedsSlotsOuter } from './needs-slots.tsx'
 import { PinsProvider, usePinRegistry } from './PinCards.tsx'
 import { useQuestionAnnouncement } from './QuestionCard.tsx'
@@ -11,12 +11,16 @@ import { RoomApprovals } from './ApprovalRequests.tsx'
 import { RoomExchanges } from './ExchangeRequests.tsx'
 import { NeedsFocusTracker } from './NeedsFocusTracker.tsx'
 import { NeedsJumpChip } from './NeedsJumpChip.tsx'
+import { OneAtATime } from './one-at-a-time.tsx'
+import { ScrollHold } from './ScrollHold.tsx'
 import { RoomFence } from './RoomFenceCard.tsx'
 import { RoomQuestions } from './RoomQuestionRequests.tsx'
 import { RoomReportBacks } from './ReportBackRequests.tsx'
 import { RoomTaskRequests } from './RoomTasks.tsx'
 import { RunSafetyRequests } from './RunSafetyRequests.tsx'
 import { useRoomNeedsYouState } from './use-needs-you.ts'
+
+const NO_MESSAGES: Message[] = []
 
 export { decisionError } from './room-request-decisions.ts'
 
@@ -51,7 +55,7 @@ function RoomRequestsInner({
   selectedJob: string
   teamRoom?: boolean
 }) {
-  const approvals = useStreamQuery(approvalsQuery).data ?? []
+  const approvals = useApprovals().data ?? []
   const pins = usePinRegistry()
   const focusedKey = useRef<string | null>(null)
   const lastCards = useRef<typeof pins.cards>([])
@@ -108,8 +112,11 @@ function RoomRequestsInner({
           : null
       if (!activeKey || activeKey === lost) {
         const lostIndex = lastCards.current.findIndex((card) => card.key === lost)
-        const ordered = pins.cards.filter((card) => visible.includes(card.key))
-        const next = ordered[Math.min(Math.max(lostIndex, 0), ordered.length - 1)]
+        const kind = lost.split(':')[0]
+        // The next request takes the place of the last one, so it takes the focus too; else the card nearest in order.
+        const next =
+          pins.cards.find((card) => card.key.split(':')[0] === kind) ??
+          pins.cards[Math.min(Math.max(lostIndex, 0), pins.cards.length - 1)]
         const target = next
           ? document.querySelector<HTMLElement>(`[data-pin-key=${JSON.stringify(next.key)}]`)
           : [
@@ -118,13 +125,18 @@ function RoomRequestsInner({
                 '.bold-room-composer textarea, #bold-side-panel [role="tab"][tabindex="0"]',
               ),
             ].find((element) => !element.closest('[inert]'))
-        target?.focus()
+        target?.focus({ preventScroll: true })
         focusedKey.current = null
       }
     }
     lastCards.current = pins.cards
     lastVisible.current = visible
   }, [pins.cards])
+
+  // Everything whose change adds a line to the chat or takes a card out of it.
+  const drawnState = [...approvals, ...(questionsRead.data ?? [])]
+    .map((item) => `${item.id} ${item.status} ${item.delivery}`)
+    .join()
 
   return (
     <PinsProvider value={pins.value}>
@@ -139,25 +151,31 @@ function RoomRequestsInner({
       {/* Where no conversation is drawn (an empty room, still loading) the cards sit here, in plain view. */}
       <NeedsSlot id={slotIds.fallback} className="bold-needs-fallback" />
       <NeedsFocusTracker onFocusKey={trackFocus} />
+      {total > 0 && <RoomFence />}
+      {/* Always there: a request whose answer is on its way may come back, and what was said of the last one stays said. */}
+      <RoomApprovals
+        roomId={roomId}
+        approvals={needsApproval}
+        messages={messages ?? NO_MESSAGES}
+        jobs={jobs}
+        selectedJob={selectedJob}
+        agents={agents}
+      />
       {total > 0 && (
         <>
-          <RoomFence />
-          <RoomApprovals
-            roomId={roomId}
-            approvals={needsApproval}
-            messages={messages ?? []}
-            jobs={jobs}
-            selectedJob={selectedJob}
-            agents={agents}
-          />
-          <RoomQuestions questions={questions} jobs={jobs} agents={agents} />
+          <OneAtATime what="question">
+            <RoomQuestions questions={questions} jobs={jobs} agents={agents} />
+          </OneAtATime>
           <RoomExchanges jobs={cooking} agents={agents} />
           <RoomReportBacks roomId={roomId} jobs={jobs} />
-          <RunSafetyRequests jobs={recipeJobs} agents={agents} />
+          <OneAtATime what="decision">
+            <RunSafetyRequests jobs={recipeJobs} agents={agents} />
+          </OneAtATime>
           <RoomTaskRequests roomId={roomId} agents={agents} teamRoom={teamRoom} />
           <NeedsJumpChip cardKeys={pins.cards.map((card) => card.key)} />
         </>
       )}
+      <ScrollHold of={drawnState} />
     </PinsProvider>
   )
 }

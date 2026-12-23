@@ -1,7 +1,7 @@
 import type { Job, Message } from '@score/contract'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery, roomQuestions } from '../../data/question-queries.ts'
-import { approvalsQuery } from '../../routes/chat/queries.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { approvalInRoom, approvalNeedsYou, needsYou, reportBackWaiting } from './room-model.ts'
@@ -29,7 +29,7 @@ export function useRoomNeedsYouState({
   const canonical = useStreamQuery(teamRoomQuery(null))
   const effectiveRoomId = roomId ?? canonical.data?.room.id ?? null
   const effectiveJobs = roomId === null && jobs.length === 0 ? (canonical.data?.jobs ?? []) : jobs
-  const approvalsState = useStreamQuery(approvalsQuery)
+  const approvalsState = useApprovals()
   const approvals = approvalsState.data ?? []
   const questionsState = useStreamQuery(questionsQuery)
   const fence = useFence().data

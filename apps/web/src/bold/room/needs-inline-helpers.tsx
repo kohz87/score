@@ -69,42 +69,60 @@ export const messages: Message[] = [
 ]
 
 export function stub(
-  options: { approvals?: Approval[]; exchange?: boolean; fenced?: boolean } = {},
+  options: {
+    approvals?: Approval[]
+    exchange?: boolean
+    fenced?: boolean
+    /** The chat's messages, where a test has its own. */
+    messages?: Message[]
+    /** What the server says to an answer. */
+    decide?: (id: string, choice: string) => Response | Promise<Response>
+  } = {},
 ) {
   const exchange = options.exchange ? makeExchange({ jobId: 'job-2' }) : null
-  vi.stubGlobal(
-    'fetch',
-    mockFetch((url) => {
-      const parsed = new URL(url, 'http://x')
-      if (parsed.pathname === '/api/rooms/room-1/messages')
-        return jsonResponse({ asOfSeq: 1, items: messages, nextCursor: null, jobId: null })
-      if (parsed.pathname === '/api/approvals')
-        return jsonResponse({ asOfSeq: 1, items: options.approvals ?? [], nextCursor: null })
-      if (parsed.pathname === '/api/orchestrations/fence')
-        return jsonResponse({
-          fenced: options.fenced ?? false,
-          reason: options.fenced ? 'restore' : null,
-          untrustedHistory: false,
-          revision: 1,
-          since: options.fenced ? '2026-10-24T09:00:00.000Z' : null,
-          items: [],
-          journal: { ok: true, entries: 0, bytes: 0, sizeAlarm: false },
-        })
-      if (parsed.pathname === '/api/tasks')
-        return jsonResponse({
-          asOfSeq: 1,
-          columns: { planned: [], working: [], in_review: [], needs_you: [], done: [] },
-        })
-      if (parsed.pathname.startsWith('/api/jobs/') && exchange)
-        return jsonResponse({
-          asOfSeq: 1,
-          items: parsed.pathname.includes('job-2') ? [exchange] : [],
-        })
-      if (parsed.pathname === '/api/rooms/room-1/pins')
-        return jsonResponse({ items: [], revision: 0 })
-      return jsonResponse({ asOfSeq: 1, items: [] })
-    }),
-  )
+  const fetchMock = mockFetch((url, init) => {
+    const parsed = new URL(url, 'http://x')
+    const decision = /^\/api\/approvals\/([^/]+)\/decision$/.exec(parsed.pathname)
+    if (decision && options.decide)
+      return options.decide(
+        decision[1]!,
+        (JSON.parse(String(init.body)) as { choice: string }).choice,
+      )
+    if (parsed.pathname === '/api/rooms/room-1/messages')
+      return jsonResponse({
+        asOfSeq: 1,
+        items: options.messages ?? messages,
+        nextCursor: null,
+        jobId: null,
+      })
+    if (parsed.pathname === '/api/approvals')
+      return jsonResponse({ asOfSeq: 1, items: options.approvals ?? [], nextCursor: null })
+    if (parsed.pathname === '/api/orchestrations/fence')
+      return jsonResponse({
+        fenced: options.fenced ?? false,
+        reason: options.fenced ? 'restore' : null,
+        untrustedHistory: false,
+        revision: 1,
+        since: options.fenced ? '2026-10-24T09:00:00.000Z' : null,
+        items: [],
+        journal: { ok: true, entries: 0, bytes: 0, sizeAlarm: false },
+      })
+    if (parsed.pathname === '/api/tasks')
+      return jsonResponse({
+        asOfSeq: 1,
+        columns: { planned: [], working: [], in_review: [], needs_you: [], done: [] },
+      })
+    if (parsed.pathname.startsWith('/api/jobs/') && exchange)
+      return jsonResponse({
+        asOfSeq: 1,
+        items: parsed.pathname.includes('job-2') ? [exchange] : [],
+      })
+    if (parsed.pathname === '/api/rooms/room-1/pins')
+      return jsonResponse({ items: [], revision: 0 })
+    return jsonResponse({ asOfSeq: 1, items: [] })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 let coverSetter: (element: HTMLElement | null) => void = () => undefined
@@ -119,7 +137,7 @@ function Covered({ children }: { children: ReactNode }) {
   return <NeedsCover element={element}>{children}</NeedsCover>
 }
 
-export function renderChat(line: ReactNode = null) {
+export function renderChat(line: ReactNode = null, shown: Message[] = messages) {
   return renderInRoom(
     <Covered>
       <NeedsSlotsProvider>
@@ -129,7 +147,7 @@ export function renderChat(line: ReactNode = null) {
           jobs={jobs}
           agents={agents}
           selectedJob="all"
-          messages={messages}
+          messages={shown}
         />
         <div className="stream" id="bold-room-stream">
           <RoomMessageStream

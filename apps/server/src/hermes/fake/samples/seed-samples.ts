@@ -23,6 +23,7 @@ import {
   markdownPicture,
 } from './sample-markdown.ts'
 import { COSTS_PAGE, NOTES_PAGE } from './sample-pages.ts'
+import { seedRequests } from './sample-requests.ts'
 import { EVERY_STEP, storeEdit } from './sample-steps.ts'
 import { answer, ask, closeTopic, finish, handOver, openTopic, type Topic } from './sample-turns.ts'
 
@@ -36,6 +37,8 @@ const MARK = 'demo_samples'
 const PAGE_MARK = 'demo_samples_page'
 /** So did the job with folders (RT.U1-18). */
 const FOLDERS_MARK = 'demo_samples_folders'
+/** And the chat with many permission requests (RT.U1-20). */
+const REQUESTS_MARK = 'demo_samples_requests'
 const FOLDER = 'samples'
 /** The agent whose folder holds the files (the designer's is on another machine in fake mode). */
 const OWNER = 'builder'
@@ -341,7 +344,7 @@ export async function seedSamples(
     db.sqlite.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined
   const mark = (sqlite: DatabaseSync, key: string) =>
     sqlite.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(key, iso(nowMs))
-  const later = [FOLDERS_MARK, PAGE_MARK].filter((key) => !marked(key))
+  const later = [FOLDERS_MARK, PAGE_MARK, REQUESTS_MARK].filter((key) => !marked(key))
   if (later.length === 0) return false
   const folders = (sqlite: DatabaseSync, roomId: string) =>
     seedFolders(sqlite, media, roomId, OWNER, nowMs - 6 * MINUTE)
@@ -353,6 +356,7 @@ export async function seedSamples(
         { id: string } | undefined
       if (room && later.includes(FOLDERS_MARK)) folders(sqlite, room.id)
       if (room && later.includes(PAGE_MARK)) seedPage(sqlite, media, pages, room.id, nowMs)
+      if (later.includes(REQUESTS_MARK)) seedRequests(sqlite, nowMs)
     })
     return false
   }
@@ -362,6 +366,7 @@ export async function seedSamples(
     mark(sqlite, MARK)
     mark(sqlite, PAGE_MARK)
     mark(sqlite, FOLDERS_MARK)
+    mark(sqlite, REQUESTS_MARK)
     const roomId = seedRoom(
       sqlite,
       media,
@@ -370,6 +375,7 @@ export async function seedSamples(
       nowMs,
     )
     folders(sqlite, roomId)
+    seedRequests(sqlite, nowMs)
     seedPage(sqlite, media, pages, roomId, nowMs)
     seedDirect(sqlite, media, uploads, nowMs - 100 * MINUTE)
   })

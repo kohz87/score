@@ -1,7 +1,8 @@
-export type JumpCard = { key: string; top: number; bottom: number }
+/** `count`: how many wait in the card's place (one when it isn't named). */
+export type JumpCard = { key: string; top: number; bottom: number; count?: number }
 
 export type Jump = {
-  /** How many needs-you cards are entirely out of view. */
+  /** How many decisions wait in cards that are out of view. */
   count: number
   /** Which way the nearest one lies. */
   direction: 'up' | 'down'
@@ -20,7 +21,7 @@ export function jumpTarget(view: { top: number; bottom: number }, cards: JumpCar
     const above = card.bottom <= view.top
     const below = card.bottom > view.bottom
     if (!above && !below) continue
-    count += 1
+    count += card.count ?? 1
     const distance = above ? view.top - card.bottom : Math.max(0, card.top - view.bottom)
     if (!nearest || distance < nearest.distance)
       nearest = { card, distance, direction: above ? 'up' : 'down' }

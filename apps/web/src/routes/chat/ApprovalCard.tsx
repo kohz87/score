@@ -1,22 +1,18 @@
-import { ApprovalSchema, type Approval, type ApprovalChoice } from '@score/contract'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { ApiError, apiFetch } from '../../data/api.ts'
+import type { Approval, ApprovalChoice } from '@score/contract'
+import { useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
 import { useArrival } from '../../motion/Arrival.tsx'
-import { useStream, useStreamQuery } from '../../data/query-client.ts'
-import { agentsQuery, approvalsQuery } from './queries.ts'
+import { useStreamQuery } from '../../data/query-client.ts'
+import { sendAnswer, useAnswers } from './approval-answers.ts'
+import { useRequests } from './approval-by-id.ts'
+import { agentsQuery } from './queries.ts'
 import { agentDisplayName } from '../../bold/bold-agents.ts'
-import { newId } from '../../data/ids.ts'
-import { readApproval } from '../../data/unread-approvals.ts'
-import { approvalChip, TOO_LATE } from '../../live/resolved.ts'
+import { requestState } from '../../bold/room/approval-queue.ts'
+import { RequestLines } from '../../bold/room/RequestLines.tsx'
+import { approvalChip } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
-import { pairingProblem } from '../../bold/bold-errors.ts'
 import { ScoreApprovalCard } from './ApprovalPlace.tsx'
 import { isScoreApproval } from './score-approval-model.ts'
-
-function idempotencyKey() {
-  return newId()
-}
 
 // The one line that says how this approval ended up, or null while it is still open.
 export function approvalOutcome(approval: Approval): string | null {
@@ -41,86 +37,28 @@ const displayName = (agents: readonly { id: string; name: string }[], agentId: s
   return agent ? agentDisplayName(agent) : agentId
 }
 
-const approvalKey = (approvalId: string) => ['chat', 'approval', approvalId] as const
-
-// The list only holds the newest approvals, so an older one is read by id and kept live from the stream.
-function useApprovalById(approvalId: string, enabled: boolean) {
-  const queryClient = useQueryClient()
-  const stream = useStream()
-  useEffect(
-    () =>
-      stream.subscribe((event) => {
-        if (
-          (event.type === 'approval.updated' || event.type === 'approval.requested') &&
-          event.data.id === approvalId
-        )
-          queryClient.setQueryData(approvalKey(approvalId), event.data)
-      }),
-    [stream, queryClient, approvalId],
-  )
-  return useQuery({
-    queryKey: approvalKey(approvalId),
-    queryFn: async ({ signal }) =>
-      // `unread`: this tab is older than the server and can't show it.
-      readApproval(await apiFetch(`approvals/${encodeURIComponent(approvalId)}`, { signal })) ??
-      ('unread' as const),
-    enabled,
-    retry: false,
-  })
-}
-
-/** Refused because it is over, not because another answer is on its way: the refusal holds the approval as it is now. */
-function tooLate(refused: ApiError): string | null {
-  const now = ApprovalSchema.safeParse(refused.details).data
-  return now && now.decision === null && now.status !== 'pending' ? TOO_LATE : null
-}
-
-// The one decision path for every approval card (Chat and Now): POST once with an idempotency key.
-export function useApprovalDecision(approvalId: string, ofScore = false) {
-  const [posted, setPosted] = useState<Approval | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  async function decide(choice: ApprovalChoice) {
-    setBusy(true)
-    setError(null)
-    try {
-      const result = ApprovalSchema.parse(
-        await apiFetch(`approvals/${encodeURIComponent(approvalId)}/decision`, {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey() },
-          body: JSON.stringify({ choice }),
-        }),
-      )
-      setPosted(result)
-      return result
-    } catch (caught) {
-      setError(
-        pairingProblem(caught) ??
-          (ofScore && caught instanceof ApiError && caught.status === 409
-            ? tooLate(caught)
-            : null) ??
-          (caught instanceof ApiError ? caught.message : 'Couldn’t send your answer. Try again.'),
-      )
-      return null
-    } finally {
-      setBusy(false)
-    }
+/**
+ * The one way every card answers a request (chat, Needs you, Screens, Now): one POST with an idempotency key. Where the
+ * answer stands is kept outside the card, which may be gone by the time it is refused.
+ */
+export function useApprovalDecision(approvalId: string, shown?: Approval) {
+  const client = useQueryClient()
+  const answer = useAnswers().get(approvalId)
+  return {
+    posted: answer?.state === 'answered' ? answer.result : null,
+    busy: answer?.state === 'sending',
+    error: answer?.state === 'failed' ? answer.reason : null,
+    decide: (choice: ApprovalChoice) => sendAnswer(client, approvalId, shown, choice),
   }
-  return { posted, busy, error, decide }
 }
 
 export function ApprovalCard({ approvalId }: { approvalId: string }) {
-  const { data, status } = useStreamQuery(approvalsQuery)
-  const listed = data?.find((item) => item.id === approvalId)
+  const known = useRequests([approvalId]).get(approvalId)!
+  const approval = typeof known === 'string' ? undefined : known
   const [more, setMore] = useState(false)
-  const byId = useApprovalById(approvalId, status === 'success' && !listed)
   const agents = useStreamQuery(agentsQuery).data ?? []
-  const unread = !listed && byId.data === 'unread'
-  const known = listed ?? (byId.data === 'unread' ? undefined : byId.data)
-  const answering = useApprovalDecision(approvalId, known !== undefined && isScoreApproval(known))
-  const { posted, busy, error, decide: submit } = answering
-  // The POST response is fresher than the list until the stream catches up.
-  const approval = posted && (!known || known.delivery === 'none') ? posted : known
+  const answering = useApprovalDecision(approvalId, approval)
+  const { busy, error, decide: submit } = answering
   const card = useRef<HTMLDivElement>(null)
   // Only a question that still waits for the person arrives with motion; a decided one in the history just sits.
   useArrival(
@@ -130,22 +68,23 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
       : null,
   )
   if (!approval) {
-    const loading = status === 'pending' || byId.isLoading
-    const notFound = byId.error instanceof ApiError && byId.error.status === 404
     return (
       <div className="chat-approval chat-approval--done" role="status" data-protected="flex">
         <span>
-          {loading
+          {known === 'loading'
             ? 'Loading approval…'
-            : unread
+            : known === 'unread'
               ? 'This approval can’t be shown here. Reload to see it.'
-              : status === 'error' || (byId.isError && !notFound)
+              : known === 'error'
                 ? 'Couldn’t load this approval.'
                 : 'This approval is no longer available.'}
         </span>
       </div>
     )
   }
+  // One that is over leaves a quiet line, or nothing when it was allowed, wherever it is drawn (RT.U1-20).
+  if (['allowed', 'refused', 'ended'].includes(requestState(approval)))
+    return <RequestLines requests={[approval]} agents={agents} />
   const outcome = approvalOutcome(approval)
   const chip = approvalChip(approval)
   const open = approval.actionable && outcome === null && !busy

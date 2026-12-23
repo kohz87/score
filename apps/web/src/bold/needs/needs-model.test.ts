@@ -12,7 +12,7 @@ const approval = (id: string, rooms: string[], open = true): Approval =>
   ({
     id,
     phase: open ? 'human_pending' : 'resolved',
-    delivery: 'intent',
+    delivery: 'none',
     decision: null,
     status: open ? 'pending' : 'decided',
     // RT.R3-16: a Score agent's question waits for the person like any other; every second one here is one.

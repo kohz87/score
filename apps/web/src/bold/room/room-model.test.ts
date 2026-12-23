@@ -128,8 +128,9 @@ test('one approval rule: human-pending, still waiting, and not already decided',
   // An approval answered elsewhere still needs the person; the strip says where, and the badge counts it.
   expect(approvalNeedsYou({ ...approval, actionable: false })).toBe(true)
   expect(approvalNeedsYou({ ...approval, phase: 'guardian_evaluating' })).toBe(false)
-  expect(approvalNeedsYou({ ...approval, delivery: 'intent' })).toBe(true)
-  expect(approvalNeedsYou({ ...approval, delivery: 'delivering' })).toBe(true)
+  // RT.U1-20: an answer on its way asks nothing. It asks again only when it couldn't be delivered.
+  expect(approvalNeedsYou({ ...approval, delivery: 'intent' })).toBe(false)
+  expect(approvalNeedsYou({ ...approval, delivery: 'delivering' })).toBe(false)
   expect(approvalNeedsYou({ ...approval, delivery: 'failed' })).toBe(true)
   expect(approvalNeedsYou({ ...approval, delivery: 'not_pending' })).toBe(false)
   expect(approvalNeedsYou({ ...approval, delivery: 'unknown' })).toBe(false)

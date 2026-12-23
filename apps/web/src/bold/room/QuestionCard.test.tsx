@@ -163,8 +163,13 @@ test('stream events add a question, announce it once, and an answered one leaves
   expect(screen.queryByText('builder has a question')).toBeNull()
   const second: AgentQuestion = { ...base, id: 'q-2', question: 'Second?', agentId: 'reviewer' }
   act(() => emit({ type: 'question.requested', seq: 2, ts: base.createdAt, data: second }))
-  await screen.findByRole('region', { name: 'reviewer asks' })
   await screen.findByText('reviewer has a question')
+  // RT.U1-20: one question at a time, the oldest first; the other is a step away.
+  expect(screen.queryByRole('region', { name: 'reviewer asks' })).toBeNull()
+  expect(screen.getByText('1 of 2')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Next question' }))
+  await screen.findByRole('region', { name: 'reviewer asks' })
+  expect(screen.queryByRole('region', { name: 'builder asks' })).toBeNull()
   act(() =>
     emit({
       type: 'question.updated',

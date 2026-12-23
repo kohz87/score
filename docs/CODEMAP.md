@@ -647,6 +647,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/step-activity.ts` — every tool call of a chat as one Activity row: agent, verb, target and status.
 - `apps/web/src/bold/chats/step-activity.test.ts` — Activity rows: order, agent, running-to-ok, and unique keys (with a property).
 - `apps/web/src/bold/chats/ActivityTab.tsx` — the Activity tab: "Every step in this chat", its empty and older-messages notes.
+- `apps/web/src/bold/chats/RequestsRecord.tsx` — every permission request with its answer, who and when: `ChatRequests` in Activity, `RunRequests` in a run’s details.
+- `apps/web/src/bold/chats/RequestsRecord.test.tsx` — both records, read when opened and back to the run’s start.
 - `apps/web/src/bold/chats/ActivityTab.test.tsx` — Activity rows as lines, agent glyph only on agent steps, empty and older notes, Running word.
 - `apps/web/src/bold/chats/use-panel.ts` — the panel's mode (open, full, hidden), whether it is a sheet, tab and width: measuring, `?work=`, when full screen ends, Escape.
 - `apps/web/src/bold/chats/use-open-file.ts` — opening the file an address names, the way back to its row or the chat, and focus.
@@ -697,7 +699,23 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/score-failures.ts` — the sentences a Score turn ends with, and what puts each right; its test reads the server's list.
 - `apps/web/src/bold/room/ReplyRemedy.tsx` — beside Retry: the page where the cause can be put right; the place for RT.R3-9's button.
 - `apps/web/src/bold/room/score-chat.test.tsx` — a Score agent's chat: Retry, its models, no Compact, no Rewind, whose cache figures are missing.
-- `apps/web/src/bold/room/ApprovalRequests.tsx` — approval cards, choices and room filtering.
+- `apps/web/src/bold/room/ApprovalRequests.tsx` — `RoomApprovals`: a chat’s permission requests, one whole card at a time, and where the card stands.
+- `apps/web/src/bold/room/approval-queue.ts` — what a request is now (waiting, sending, allowed, refused, ended, checking), the turns they take, which a row may allow and when “Allow all” is offered (pure).
+- `apps/web/src/bold/room/approval-queue.test.ts` — U1-20a on the model, U1-20c and U1-20d (properties).
+- `apps/web/src/bold/room/approval-lines.ts` — the words of refused and ended requests, and which messages share one place (pure).
+- `apps/web/src/bold/room/use-request-queue.ts` — the queue’s state and the one way an answer is given.
+- `apps/web/src/bold/room/use-settled.ts` — a press counts only once what it is on has been on screen for a moment.
+- `apps/web/src/bold/room/ApprovalRequest.tsx` — the inside of the whole card: command, place, answers, error.
+- `apps/web/src/bold/room/ApprovalRows.tsx` — the other requests as rows, with Allow and Don’t allow.
+- `apps/web/src/bold/room/AllowAll.tsx` — the step before “Allow all”: every command in full.
+- `apps/web/src/bold/room/QueueFoot.tsx` — under the card: “1 of 7”, “6 more”, “Allow all”.
+- `apps/web/src/bold/room/StepRow.tsx` — “‹ 1 of 7 ›”, for requests, questions and run cards.
+- `apps/web/src/bold/room/one-at-a-time.tsx` — `OneAtATime`, `useTurn`: questions and run cards of a kind take turns too.
+- `apps/web/src/bold/room/ScrollHold.tsx` — keeps what the person reads in place when a card or a line changes above it.
+- `apps/web/src/bold/room/RequestLines.tsx` — the quiet line of refused and ended requests, and `RequestRecord`, all of one request.
+- `apps/web/src/bold/room/use-request-lines.tsx` — which messages of the chat carry those lines.
+- `apps/web/src/bold/room/bold-request-queue.css`, `request-lines.css` — looks of the queue and of the lines and records.
+- `apps/web/src/bold/room/request-flow.test.tsx` — the drawn chat with many requests: turns, answers, failures, list, U1-20a and U1-20b.
 - `apps/web/src/bold/room/RoomFenceCard.tsx` — global run-fence notice.
 - `apps/web/src/bold/room/ReportBackRequests.tsx` — report-back cards and their send action.
 - `apps/web/src/bold/room/RoomQuestionRequests.tsx` — agent question cards.
@@ -955,6 +973,9 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/UsageCard.tsx` — the `/usage` card (mock-up 30-quota-usage) with its visually hidden plain-text twin.
 - `apps/web/src/routes/chat/usage-card.test.ts` — tests for the card data.
 - `apps/web/src/routes/chat/ApprovalPlace.tsx` — `ScoreApprovalCard`, the one card for chat, room, screen and Watch, and `ScoreApprovalParts`: what every card of a Score agent's question holds (call, reasons, place, until, answers).
+- `apps/web/src/routes/chat/approval-answers.ts` — answers given in this tab: on their way, given or failed; `useApprovals` lays them over the read.
+- `apps/web/src/routes/chat/approval-by-id.ts` — requests by id, also those older than the list, live.
+- `apps/web/src/routes/chat/approvals-query.test.ts` — the read finds every waiting request, however many are newer.
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
@@ -1599,13 +1620,14 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/team-seed-activity-feed.ts` — activity-feed job turns, workbench frames and package approval.
 - `apps/server/src/hermes/fake/team-seed-jobs.ts` — release-notes, queue-research and pinned-decision seed data.
 - `apps/server/src/hermes/fake/samples/` — the sample chats of fake mode, only with `SCORE_DEMO_SAMPLES=1` (RT.U1-11).
-- `apps/server/src/hermes/fake/samples/seed-samples.ts` — seeds the room “Rendering samples” and one direct chat, once per data folder.
+- `apps/server/src/hermes/fake/samples/seed-samples.ts` — seeds the rooms “Rendering samples” and “Many requests” and one direct chat, once per data folder.
 - `apps/server/src/hermes/fake/samples/sample-pages.ts` — the two pages of the job “A page”: costs with a chart drawn by a script, release notes without one.
 - `apps/server/src/hermes/fake/samples/sample-folders.ts` — the job “A small site”: folders and files of `builder`, one handed over, one gone.
 - `apps/server/src/hermes/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
 - `apps/server/src/hermes/fake/samples/sample-notes.ts` — eight notes in three folders and one file.
 - `apps/server/src/hermes/fake/samples/sample-workflows.ts` — the three workflows.
 - `apps/server/src/hermes/fake/samples/sample-turns.ts` — topics, questions, answers and handed-over files through the real store.
+- `apps/server/src/hermes/fake/samples/sample-requests.ts` — the room “Many requests”: permission requests answered in every way, and ten that wait.
 - `apps/server/src/hermes/fake/samples/sample-steps.ts` — one step of every kind, and an edit with its change.
 - `apps/server/src/hermes/fake/samples/sample-files.ts` — one file of every kind, as bytes.
 - `apps/server/src/hermes/fake/samples/sample-markdown.ts` — Markdown, other scripts, hostile text and maths.

@@ -1,0 +1,89 @@
+/* RT.U1-20: what an answered or ended permission request leaves in the chat: one quiet line, which opens. */
+[data-ui='bold'] .bold-request-note {
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .bold-request-note > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-request-note > summary > code,
+[data-ui='bold'] .bold-request-row summary > code {
+  font-family: var(--font-m);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-request-note > summary:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-request-record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) 0 var(--s3) var(--s4);
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-request-record > code {
+  max-height: 260px;
+  padding: var(--s3);
+  overflow-y: auto;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--font-m);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+/* The record in Activity and in a run's details. */
+[data-ui='bold'] .bold-request-row {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-request-row summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) 0;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-request-row summary > code {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-request-row summary > span:last-child {
+  color: var(--muted);
+}
+
+/* A finger needs 44px. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-request-note > summary {
+    line-height: 44px;
+    padding: 0;
+  }
+
+  [data-ui='bold'] .bold-request-row summary {
+    min-height: 44px;
+  }
+}

@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
-import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { fetchCompleteJobs } from '../bold-job-reads.ts'
 import { teamRoomQuery, teamRoomsQuery, withJob, withoutJob } from '../room/room-queries.ts'
 import { withChangedSubagents } from '../subagents/job-subagent-cache.ts'
@@ -55,7 +56,7 @@ export function useChatLists(): ChatLists & {
   const rooms = useStreamQuery(roomsQuery).data
   const teamRooms = useStreamQuery(teamRoomsQuery).data
   const agents = useStreamQuery(agentsQuery).data
-  const approvals = useStreamQuery(approvalsQuery).data
+  const approvals = useApprovals().data
   const questions = useStreamQuery(questionsQuery).data
   // Only the chats the list shows: a hidden run room or an archived one is never read, and a direct room is read for
   // the agents that are listed.

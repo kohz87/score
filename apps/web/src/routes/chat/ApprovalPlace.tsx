@@ -68,8 +68,6 @@ export function ScoreApprovalCard({
   label = 'Approval needed',
   className,
   cardRef,
-  head,
-  frame,
 }: {
   approval: Approval
   answering: Answering
@@ -77,17 +75,12 @@ export function ScoreApprovalCard({
   label?: string
   className?: string
   cardRef?: Ref<HTMLDivElement>
-  head?: ReactNode
-  /** Another box around the same lines (a room pins its cards). */
-  frame?: (lines: ReactNode) => ReactNode
 }) {
   // The answer to the POST is fresher than the list until the stream catches up.
   const approval = posted && known.delivery === 'none' ? posted : known
   const open =
     busy ||
     (approval.actionable && (approval.delivery === 'failed' || approvalChip(approval) === null))
-  const lines = <ScoreApprovalParts {...{ approval, agentName, head, busy, error, decide }} />
-  if (frame) return frame(lines)
   return (
     <div
       ref={cardRef}
@@ -96,7 +89,7 @@ export function ScoreApprovalCard({
       role="group"
       aria-label={label}
     >
-      {lines}
+      <ScoreApprovalParts {...{ approval, agentName, busy, error, decide }} />
     </div>
   )
 }

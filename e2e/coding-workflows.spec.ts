@@ -289,7 +289,9 @@ test.describe('a coding step in the live workflow view', () => {
     const card = page.getByRole('region', { name: 'New settings for coder-a' })
     await expect(card).toContainText('With the new settings: Reads any file you can read')
     await card.getByRole('checkbox', { name: /I understand what it can read now/ }).check()
-    await expect(page.getByRole('region', { name: 'Coding step limit' })).toBeVisible()
+    // RT.U1-20: a run's decisions take turns in one place; the other one is a step away.
+    await expect(page.getByRole('region', { name: 'Coding step limit' })).toHaveCount(0)
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible()
     await card.scrollIntoViewIfNeeded()
     await shot(page, 'live-workflow-coding')
     await card.getByRole('button', { name: 'Use the new settings' }).click()
@@ -303,6 +305,9 @@ test.describe('a coding step in the live workflow view', () => {
         orchestrationRevision: 14,
       },
     })
+    await page.getByRole('button', { name: 'Next decision' }).click()
+    // A card that has just come can't be pressed for a moment.
+    await page.waitForTimeout(650)
     const limit = page.getByRole('region', { name: 'Coding step limit' })
     await limit.getByLabel(/New limit/).fill('8')
     await limit.getByRole('button', { name: 'Raise the limit and continue' }).click()
@@ -336,6 +341,7 @@ test.describe('a coding step in the live workflow view', () => {
       url: '/api/workflow-runs/wfrun-1/nodes/draft/try-again',
       body: { expectedNodeRevision: 4, orchestrationRevision: 14 },
     })
+    await page.getByRole('button', { name: 'Next decision' }).click()
     const lost = page.getByRole('region', { name: 'Review the draft lost its input' })
     await expect(lost).toContainText('nothing ran and the try wasn’t used')
   })

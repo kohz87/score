@@ -121,6 +121,10 @@ export const protectedClasses = [
   'orch-pill',
   'orch-node__flag',
   'bold-request',
+  // RT.U1-20: the requests that wait behind the card, and the step before "Allow all"
+  'bold-queue-row',
+  'bold-queue-list',
+  'bold-queue-all',
   'bold-subagent-setup',
   // 2.3.0 (decision 128): an agent's question to the person, a decision like an approval
   'bold-question',

@@ -1,5 +1,5 @@
 import type { BudgetView, OrchestrationDetail, WorkflowRunDetail } from '@score/contract'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { taskAgentsQuery } from '../../data/task-queries.ts'
 import { AdvisorCard } from '../../routes/orchestrations/AdvisorCard.tsx'
@@ -11,6 +11,7 @@ import { ownText } from '../../routes/workflows/workflow-model.ts'
 import { useWorkflowRun } from '../../routes/workflows/workflow-queries.ts'
 import { ClassicPaper } from '../ClassicPaper.tsx'
 import type { JobRecipe } from '../room/thread-model.ts'
+import { RunRequests } from './RequestsRecord.tsx'
 import '../bold-runs.css'
 
 const clock = (iso: string | null) =>
@@ -131,10 +132,26 @@ function WorkflowDetails({ detail }: { detail: WorkflowRunDetail }) {
   )
 }
 
-function OrchestrationDetailsLoader({ id }: { id: string }) {
+/** The run's permission requests: read once the details are open, as the read goes back to the run's start. */
+function Requests({ detail }: { detail: OrchestrationDetail | WorkflowRunDetail }) {
+  const agents = useStreamQuery(taskAgentsQuery).data ?? []
+  return (
+    <RunRequests
+      id={detail.id}
+      since={detail.createdAt}
+      runIds={detail.attempts.flatMap(({ runId }) => runId ?? [])}
+      agents={agents}
+    />
+  )
+}
+
+function OrchestrationDetailsLoader({ id, open }: { id: string; open: boolean }) {
   const detail = useRun(id).data?.snapshot.orchestration
   return detail ? (
-    <OrchestrationDetails detail={detail} />
+    <>
+      <OrchestrationDetails detail={detail} />
+      {open && <Requests detail={detail} />}
+    </>
   ) : (
     <p className="small muted" role="status">
       Loading the details…
@@ -142,10 +159,13 @@ function OrchestrationDetailsLoader({ id }: { id: string }) {
   )
 }
 
-function WorkflowDetailsLoader({ id }: { id: string }) {
+function WorkflowDetailsLoader({ id, open }: { id: string; open: boolean }) {
   const detail = useWorkflowRun(id).data?.snapshot.run
   return detail ? (
-    <WorkflowDetails detail={detail} />
+    <>
+      <WorkflowDetails detail={detail} />
+      {open && <Requests detail={detail} />}
+    </>
   ) : (
     <p className="small muted" role="status">
       Loading the details…
@@ -159,13 +179,20 @@ function WorkflowDetailsLoader({ id }: { id: string }) {
  * in the chat itself (`room/RunSafetyRequests.tsx`), not here.
  */
 export function RunDetails({ recipe }: { recipe: JobRecipe }) {
+  const [open, setOpen] = useState(false)
   return (
-    <details className="bold-run-details" aria-label="Run details">
+    <details
+      className="bold-run-details"
+      aria-label="Run details"
+      onToggle={(event) =>
+        event.target === event.currentTarget && setOpen(event.currentTarget.open)
+      }
+    >
       <summary>Run details</summary>
       {recipe.kind === 'orchestration' ? (
-        <OrchestrationDetailsLoader id={recipe.ref} />
+        <OrchestrationDetailsLoader id={recipe.ref} open={open} />
       ) : (
-        <WorkflowDetailsLoader id={recipe.ref} />
+        <WorkflowDetailsLoader id={recipe.ref} open={open} />
       )}
     </details>
   )

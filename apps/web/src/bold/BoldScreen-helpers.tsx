@@ -1,6 +1,7 @@
 import type { AgentSummary, Approval, WatchFrame, WatchMarker } from '@score/contract'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, vi } from 'vitest'
 import { BoldScreenView } from './BoldScreen.tsx'
@@ -84,11 +85,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** What the app has around a screen: a router, and the queries' client (the answers this tab gave are kept with it). */
+export function ScreenRoot({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } }))
+  return (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  )
+}
+
 export function renderScreen(approvals: Approval[] = [approval]) {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={frames} markers={markers} approvals={approvals} />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
 }
 

@@ -1,6 +1,5 @@
 import type { WatchFrame, WatchMarker } from '@score/contract'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import {
   builder,
@@ -10,19 +9,20 @@ import {
   frames,
   markers,
   renderScreen,
+  ScreenRoot,
 } from './BoldScreen-helpers.tsx'
 import { BoldScreenView } from './BoldScreen.tsx'
 
 test('the editor is the large frame; the terminal and browser are small and swap in on click', () => {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={[...frames, editorFrame]}
         markers={[...markers, editorMarker]}
         approvals={[]}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.getByLabelText('Changes to api/events.py')).toBeDefined()
   const small = screen.getByRole('group', { name: 'Other windows' })
@@ -37,7 +37,7 @@ test('the editor is the large frame; the terminal and browser are small and swap
 test('pause and resume, with the failure said plainly', () => {
   const onToggle = vi.fn()
   const { rerender } = render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={frames}
@@ -45,12 +45,12 @@ test('pause and resume, with the failure said plainly', () => {
         approvals={[]}
         pause={{ pending: false, failed: false, onToggle }}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   choose('Pause builder')
   expect(onToggle).toHaveBeenCalledTimes(1)
   rerender(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={{ ...builder, status: 'paused' }}
         frames={frames}
@@ -58,7 +58,7 @@ test('pause and resume, with the failure said plainly', () => {
         approvals={[]}
         pause={{ pending: false, failed: true, onToggle }}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(screen.getByRole('menuitem', { name: 'Resume builder' })).toBeDefined()
@@ -69,7 +69,7 @@ test('copies the command that continues the agent’s session', async () => {
   const write = vi.fn(async () => undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText: write } })
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={frames}
@@ -77,7 +77,7 @@ test('copies the command that continues the agent’s session', async () => {
         approvals={[]}
         resumeSession={async () => 'session-1'}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   choose(/Copy the command to continue/)
   const status = await screen.findByText(/Copied/)
@@ -87,13 +87,13 @@ test('copies the command that continues the agent’s session', async () => {
 
 test('a from moment opens the replay there, and an older one says so', () => {
   const { rerender } = render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={frames} markers={markers} approvals={[]} from={2} />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.getByText('replay · step 2 of 3').title).toMatch(/^Browser at 09:14/)
   rerender(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         key="old"
         agent={builder}
@@ -103,7 +103,7 @@ test('a from moment opens the replay there, and an older one says so', () => {
         from={0}
         gaps={2}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.getByText(/older than the history/)).toBeDefined()
   expect(screen.getByText(/Score missed some events \(2 gaps\)/)).toBeDefined()
@@ -111,7 +111,7 @@ test('a from moment opens the replay there, and an older one says so', () => {
 
 test('the ⋯ menu opens the other agents’ screens', () => {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={frames}
@@ -130,7 +130,7 @@ test('the ⋯ menu opens the other agents’ screens', () => {
           ] as never
         }
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   const links = screen.getAllByRole('menuitem', { name: /’s desktop$/ })
@@ -140,9 +140,9 @@ test('the ⋯ menu opens the other agents’ screens', () => {
 
 test('an agent with nothing on screen says so, with no frames at all', () => {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={[]} markers={[]} approvals={[]} />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.getByText('builder hasn’t opened anything yet.')).toBeDefined()
   expect(screen.getByText('Nothing yet. Steps show up here as they happen.')).toBeDefined()
@@ -167,9 +167,9 @@ function many(count: number): { frames: WatchFrame[]; markers: WatchMarker[] } {
 test('the step list ends with the newest, shows the five newest, and opens the full history', () => {
   const { frames: many8, markers: markers8 } = many(8)
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={many8} markers={markers8} approvals={[]} />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   const log = screen.getByRole('region', { name: 'What builder did' })
   const rows = within(log).getAllByRole('button', { name: /Did step/ })
@@ -186,9 +186,9 @@ test('the step list ends with the newest, shows the five newest, and opens the f
 test('a replayed step outside the five newest opens the history so it stays visible', () => {
   const { frames: many8, markers: markers8 } = many(8)
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={many8} markers={markers8} approvals={[]} from={1} />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   const current = screen.getByRole('button', { name: /Did step 1/ })
   expect(current.getAttribute('aria-current')).toBe('true')
@@ -207,14 +207,14 @@ test('sub-agent steps are grouped', () => {
   })
   const subs = [sub(5, 'call-1'), sub(6, 'call-1')]
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={subs}
         markers={subs.map((f) => ({ seq: f.seq, at: f.at, kind: 'command' as const }))}
         approvals={[]}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.getByText('Sub-agent · 2 steps')).toBeDefined()
   expect(screen.getByRole('list', { name: 'Sub-agent steps' })).toBeDefined()
@@ -229,14 +229,14 @@ test('the stage and scrubber come before the step list in the page order', () =>
 
 test('swapping a small card keeps focus on that button and announces the swap', () => {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={[...frames, editorFrame]}
         markers={[...markers, editorMarker]}
         approvals={[]}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   const small = screen.getByRole('group', { name: 'Other windows' })
   const button = within(small).getByRole('button', { name: /^Browser, / })
@@ -252,9 +252,9 @@ test('live, the large slot follows the newest frame; a click holds until a newer
   const withEditor = [editorFrame, ...frames]
   const withMarkers = [editorMarker, ...markers]
   const view = (f: WatchFrame[], m: WatchMarker[]) => (
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={f} markers={m} approvals={[]} />
-    </MemoryRouter>
+    </ScreenRoot>
   )
   const { rerender } = render(view(withEditor, withMarkers))
   expect(screen.queryByLabelText('Changes to api/events.py')).toBeNull()

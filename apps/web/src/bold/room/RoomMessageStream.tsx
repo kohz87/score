@@ -2,10 +2,11 @@ import type { AgentSummary, Job, Message } from '@score/contract'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import './bold-thread.css'
-import { approvalsQuery } from '../../routes/chat/queries.ts'
 import { type VersionView } from '../../routes/chat/versions.tsx'
 import { authorName, BoldMessage, buildMessageNodes, retryableIds } from './BoldMessage.tsx'
-import { approvalPointerSet, holdsSeveralJobs } from './room-model.ts'
+import { holdsSeveralJobs } from './room-model.ts'
+import { onlyRequests } from './approval-lines.ts'
+import { useRequestLines } from './use-request-lines.tsx'
 import {
   emptyTopics,
   SystemLineRow,
@@ -131,17 +132,14 @@ export function RoomMessageStream({
           (message) =>
             message.author.kind === 'agent' &&
             !message.streaming &&
+            !onlyRequests(message) &&
             !message.id.startsWith('pending-'),
         )?.id ?? null,
     [allItems],
   )
   const { versions, isPinned, pinBusy, pinError, togglePin } = useMessageTools(roomId)
-  const approvalsData = useStreamQuery(approvalsQuery).data
   const questionsData = useStreamQuery(questionsQuery).data
-  const approvalPointerIds = useMemo(
-    () => approvalPointerSet(approvalsData ?? [], roomId),
-    [approvalsData, roomId],
-  )
+  const requestLines = useRequestLines(items, roomId, agents)
   const [branch, setView] = useState<VersionView>(null)
 
   const subagentCards = useSubagentCards(jobs, allItems)
@@ -267,7 +265,7 @@ export function RoomMessageStream({
               message={message}
               agents={agents}
               versions={versions}
-              approvalPointerIds={approvalPointerIds}
+              approvalPointerIds={requestLines.pointers}
               canRetry={retryable.has(message.id)}
               replyGroup={replyGroup}
               onView={(version) => setView({ messageId: message.id, version })}
@@ -278,6 +276,7 @@ export function RoomMessageStream({
               readOnly={readOnly}
             >
               {extras?.below}
+              {requestLines.linesAt(message.id)}
               {/* 3.24.0: a needs-you card for this message (or the end of its topic) is drawn right after it. */}
               <NeedsSlot id={slotIds.message(message.id)} />
               <MessageSubagentCard rows={subagentCards.get(message.id)} agents={agents} />

@@ -1,5 +1,5 @@
 import type { AgentSummary, Message } from '@score/contract'
-import { memo, useMemo } from 'react'
+import { memo, useMemo, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { activityRows, type ActivityRow } from './step-activity.ts'
 
@@ -8,6 +8,8 @@ export type ActivityTabProps = {
   agents: AgentSummary[]
   /** Older messages are not loaded; their steps show once the person scrolls up to them. */
   older: boolean
+  /** The chat's permission requests, under its steps. */
+  children?: ReactNode
 }
 
 const STATUS_WORD: Record<ActivityRow['status'], string> = {
@@ -35,7 +37,7 @@ const Step = memo(function Step({
 })
 
 /** Activity: every tool step of the chat so far, one line each, with the agent that took it. */
-export function ActivityTab({ messages, agents, older }: ActivityTabProps) {
+export function ActivityTab({ messages, agents, older, children }: ActivityTabProps) {
   const rows = useMemo(() => activityRows(messages), [messages])
   return (
     <div className="sidebody bold-activity">
@@ -56,6 +58,7 @@ export function ActivityTab({ messages, agents, older }: ActivityTabProps) {
           </p>
         )}
       </section>
+      {children}
     </div>
   )
 }
