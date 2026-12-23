@@ -2,6 +2,7 @@ import { APP_HTML_MAX_BYTES } from '@score/contract'
 import fc from 'fast-check'
 import { createHash } from 'node:crypto'
 import { expect, test } from 'vitest'
+import { OWN_SCRIPT } from '../../src/apps/own-script.ts'
 import { appPage, GUARD } from '../../src/apps/page.ts'
 import { quiet } from '../../src/http/page-guard.ts'
 import { FIRST } from '../../src/http/page-view.ts'
@@ -77,7 +78,7 @@ test('text and markup without anything to run come through unchanged', () => {
       const { page, policy, left } = appPage(html)
       expect(heldIn(page).endsWith(html)).toBe(true)
       expect(left).toEqual([])
-      expect(policy).toContain("script-src 'none'")
+      expect(hashesOf(policy), 'only Score’s own script runs').toEqual([hashOf(GUARD + OWN_SCRIPT)])
     }),
     { numRuns: 200 },
   )
