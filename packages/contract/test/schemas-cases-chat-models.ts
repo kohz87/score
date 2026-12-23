@@ -40,4 +40,9 @@ export const chatModelCases = [
     { roomId: 'r', agentId: 'builder', model: null, label: null, reason: 'model' },
   ],
   ['RoutinesPinnedSchema', { pinned: ['builder:a1'] }, { pinned: [''] }],
+  [
+    'RoutinesNotPinnedSchema',
+    { notPinned: [{ id: 'builder:a1', title: 'Daily' }], unreadable: false },
+    { notPinned: ['builder:a1'], unreadable: false },
+  ],
 ] as const

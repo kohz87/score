@@ -1,5 +1,6 @@
 import type { AgentDetail } from '@score/contract'
 import type { ReactNode } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { AgentConnectorsSection } from './AgentConnectorsSection.tsx'
 import { agentCan, sectionGap } from './engine-sections.ts'
@@ -42,15 +43,18 @@ export function ScoreSections({
         {profile.data ? (
           <ScoreProfileCard profile={profile.data} />
         ) : (
-          <p className="bold-agent-gap">{agent.personality.excerpt || 'Nothing written yet.'}</p>
+          // Without pairing the text is left out, which isn't the same as none.
+          !agent.needsPairing && (
+            <p className="bold-agent-gap">{agent.personality.excerpt || 'Nothing written yet.'}</p>
+          )
         )}
         {profile.isError && !profile.data && (
-          <p role="alert">
-            Couldn’t load this agent’s profile, so it can’t be changed here now.{' '}
-            <button type="button" className="link" onClick={() => void profile.refetch()}>
-              Try again
-            </button>
-          </p>
+          <LoadProblem
+            error={profile.error}
+            what="this agent’s profile"
+            gone="This agent is gone."
+            onRetry={() => void profile.refetch()}
+          />
         )}
       </section>
       <section className="bold-agent-section" id="agent-model" aria-labelledby="agent-model-title">

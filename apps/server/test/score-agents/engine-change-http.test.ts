@@ -358,3 +358,13 @@ test('no agent can be sent to Hermes, and nothing of it changes', async () => {
   expect(engine('writer')).toBe('score')
   expect(await profile('writer')).toEqual(before)
 })
+
+// U14-b: both answers hold the agent's whole text, and the profile its folder.
+test('the profile and the preview of an engine change are read by a paired browser only', async () => {
+  await made()
+  for (const url of ['/api/agents/writer/profile', '/api/agents/writer/engine?to=codex']) {
+    const denied = await world.app.inject({ method: 'GET', url })
+    expect([denied.statusCode, denied.json().error.code], url).toEqual([401, 'not_paired'])
+    expect((await world.request('GET', url)).statusCode, url).toBe(200)
+  }
+})

@@ -1,5 +1,6 @@
 import type { Job, Room, ShareSummary } from '@score/contract'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { copyText, selectText } from '../../data/clipboard.ts'
 import { shareFailure, useCreateShare, useRevokeShare, useRoomShares } from '../../data/shares.ts'
 import { roomLabel } from './room-label.ts'
@@ -176,7 +177,7 @@ export function ShareDialog({
       {shares.data && shares.data.length > 0 && (
         <ShareList items={shares.data} onRevoke={(share) => revoke.mutate(share.id)} />
       )}
-      {shares.isError && <p role="alert">Couldn’t load the active links.</p>}
+      {shares.isError && <LoadProblem error={shares.error} what="the list of active links" />}
       {revoke.isError && <p role="alert">Couldn’t revoke that link.</p>}
     </dialog>
   )

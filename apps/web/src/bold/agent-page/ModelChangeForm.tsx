@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import type { AgentDetail } from '@score/contract'
+import { RoutinesNotPinnedSchema, type AgentDetail } from '@score/contract'
 import { ModelPicker, type ModelChoice } from '../../components/ModelPicker.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 import { ApiError } from '../../data/api.ts'
@@ -31,7 +31,7 @@ export function ModelChangeForm({ agent }: { agent: AgentDetail }) {
   const [warn, setWarn] = useState<{
     next: ModelChoice
     busy: boolean
-    pinFailed: { pinned: number } | null
+    pinFailed: { pinned: number; notPinned?: string[] } | null
     unreadable: boolean
   } | null>(null)
   const choice = draft ?? current
@@ -75,12 +75,14 @@ export function ModelChangeForm({ agent }: { agent: AgentDetail }) {
         setWarn(null)
         save(next)
       })
-      .catch(async () => {
-        // Some jobs may have been pinned before it stopped: the model stays, and the re-read says how many.
+      .catch(async (error: unknown) => {
+        // Some jobs may have been pinned all the same: the model stays, the re-read says how many, the answer which weren't.
+        const left = RoutinesNotPinnedSchema.safeParse(error instanceof ApiError && error.details)
+        const notPinned = left.success ? left.data.notPinned.map(({ title }) => title) : []
         await queryClient.refetchQueries({ queryKey: routinesKey(agent.id), exact: true })
         const now = queryClient.getQueryData<typeof routines>(routinesKey(agent.id)) ?? []
         const pinned = Math.max(0, now.filter((job) => job.model).length - before)
-        setWarn({ next, busy: false, pinFailed: { pinned }, unreadable: false })
+        setWarn({ next, busy: false, pinFailed: { pinned, notPinned }, unreadable: false })
       })
   }
   return (

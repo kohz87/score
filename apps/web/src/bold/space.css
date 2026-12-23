@@ -24,7 +24,8 @@
   --col-w: 860px;
   --col-x: 40px;
   --col-top: var(--s6);
-  /* Between two people's blocks, and between a name and its text or one step and the next. */
+  /* Between two people's blocks, and between a name and its text or one step and the next. A message's actions lie in the
+     first (bold-room-actions.css), so it is never under 24px. */
   --gap-block: var(--s6);
   --gap-line: var(--s2);
   /* Between the parts of a page, and between its cards. */
@@ -64,7 +65,7 @@
     --head-x: var(--s4);
     --col-x: var(--s2);
     --col-top: var(--s4);
-    --gap-block: var(--s5);
+    --gap-block: max(24px, var(--s5));
     --card-y: var(--s4);
     --card-x: var(--s4);
     --btn-h: 44px;

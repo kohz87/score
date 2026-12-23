@@ -7,6 +7,7 @@ import {
   RepeatingJobsResponseSchema,
   RoutinesPinnedSchema,
   type RepeatingJob,
+  type RoutinesNotPinned,
   type RoutineSummary,
 } from '@score/contract'
 import { randomUUID } from 'node:crypto'
@@ -130,10 +131,26 @@ export function registerRoutineRoutes(
   // Decision 182: before the agent's model changes, keep its following jobs on the model it has now.
   app.post('/api/agents/:agentId/routines/pin', mutation, async (request) => {
     const { agentId } = AgentParamsSchema.parse(request.params)
-    // Hermes first: when it refuses, none of Score's own has changed.
-    const pinned = await port.pinFollowingRoutines(agentId)
-    return RoutinesPinnedSchema.parse({ pinned: [...pinned, ...(await pinOwn(agentId))] })
+    // Each keeper's jobs are pinned whatever the other says.
+    const [own] = await Promise.allSettled([pinOwn(agentId)])
+    const [hermes] = await Promise.allSettled([port.pinFollowingRoutines(agentId)])
+    if (hermes.status === 'fulfilled' && own.status === 'fulfilled')
+      return RoutinesPinnedSchema.parse({ pinned: [...hermes.value, ...own.value] })
+    const refused = hermes.status === 'rejected' ? hermes : (own as PromiseRejectedResult)
+    throw await notPinned(agentId, refused.reason)
   })
+  /** The refusal, with the jobs that still follow the agent's model. */
+  async function notPinned(agentId: string, cause: unknown): Promise<unknown> {
+    if (!(cause instanceof HttpError) || cause.status === 404) return cause
+    const left = await bothParts(port.listRoutines(agentId)).catch(() => null)
+    const details: RoutinesNotPinned = {
+      notPinned: (left?.items ?? [])
+        .filter((one) => !one.model)
+        .map(({ id, title }) => ({ id, title })),
+      unreadable: left?.unreadable ?? true,
+    }
+    return new HttpError(cause.status, cause.code, cause.message, details)
+  }
   /** Hermes pins only its own jobs; Score's follow the agent's model too, so they are kept here. */
   async function pinOwn(agentId: string): Promise<string[]> {
     const following = db

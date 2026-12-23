@@ -23,8 +23,8 @@ export function RoutinesModelWarning({
   next: string
   jobs: RoutineSummary[]
   busy: boolean
-  /** Set when Hermes refused to pin a job: how many jobs were pinned before it stopped (from a re-read). */
-  pinFailed: { pinned: number } | null
+  /** Set when a pin was refused: how many jobs were pinned (from a re-read), and the names of those that weren't. */
+  pinFailed: { pinned: number; notPinned?: string[] } | null
   /** Set when the jobs couldn't be read: the person may still change the model, knowing it isn't checked. */
   unreadable?: boolean
   onKeep: () => void
@@ -75,6 +75,7 @@ export function RoutinesModelWarning({
           Hermes refused to pin a job, so {agentName}’s model wasn’t changed.
           {pinFailed.pinned > 0 &&
             ` ${pinFailed.pinned} ${pinFailed.pinned === 1 ? 'job was' : 'jobs were'} pinned before that and ${pinFailed.pinned === 1 ? 'keeps' : 'keep'} ${current}.`}
+          {pinFailed.notPinned?.length ? ` Not pinned: ${pinFailed.notPinned.join(', ')}.` : ''}
         </p>
       )}
       <div className="bold-model-jobs-actions">

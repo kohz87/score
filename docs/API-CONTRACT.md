@@ -1266,9 +1266,12 @@ Deletion clears the agent's pause. Import still refuses a retired name.
 /api/agents/:agentId/pack` and `GET /api/agents/:agentId/pack/:activity`. A body or stored style that still carries
   `look` or `pack` is read without them (unknown keys are dropped), and the style route ignores both keys, so an
   old browser tab or an old profile export keeps working; a patch with nothing else in it is `400`.
-- **S** `GET /api/agents/:agentId` → `AgentDetail`
+- **S** `GET /api/agents/:agentId` → `AgentDetail`. A browser that isn't paired gets names, model and state, but no text, note or
+  folder: `personality.excerpt` and each routine's `description` are empty, `worksIn` is null, `memory` is `[]`, and
+  `needsPairing: true` says that they were left out. Absent for a paired browser.
   ```ts
   type AgentDetail = AgentSummary & {
+    needsPairing?: true /* texts, notes and folder left out: this browser isn't paired */
     tagline: string /* "Builds what X plans. Working on …" */
     personality: { excerpt: string; source: 'SOUL.md' | 'profile' } /* 'profile': a Score agent's Persona (§23) */
     reportsTo: AgentId | null
@@ -3241,7 +3244,7 @@ says what it ran on.
 | `GET /api/rooms/:roomId/models` | | | `ChatModelsResponse` (`asOfSeq`, `items: ChatModel[]`): the agents set to another model here; an agent not listed uses its own |
 | `PUT /api/rooms/:roomId/models/:agentId` | paired browser, Idempotency-Key | `{ model: string \| null, provider?: string \| null, label?: string }` (null: back to its own; `label` is Undo's, sent with the exact model and provider it replaced) | `ChatModelChange` `{ roomId, agentId, current, replaced }`: `current` null when back to its own; `replaced` is what it had in this chat before this change, read in the same write (Undo puts that back). `400` for an agent not in the chat (checked again in the write; going back to its own is always allowed), a name that isn't a model name, a model Hermes lists as unknown or unavailable, or a name several providers offer without the provider ("Several providers offer {model}: pick it from the list."). `409` for an alias with its own endpoint. `404` for no such chat or agent |
 | `GET /api/agents/:agentId/chat-models` | | | `AgentChatModels`: the `chats` where it runs another model (`roomKind` says whether it opens as a direct chat or a group) |
-| `POST /api/agents/:agentId/routines/pin` | paired browser, Idempotency-Key | `{}` | `RoutinesPinned` `{ pinned: string[] }`: the repeating jobs that followed the agent's model, now locked onto the model it has (Hermes `cron edit --pin`). Used before changing the agent's own model. `409` when Hermes refuses one (those listed before it were pinned) |
+| `POST /api/agents/:agentId/routines/pin` | paired browser, Idempotency-Key | `{}` | `RoutinesPinned` `{ pinned: string[] }`: the repeating jobs that followed the agent's model, now locked onto the model it has, both Hermes' (`cron edit --pin`) and those Score keeps. Used before changing the agent's own model. The two are pinned apart: when Hermes refuses, Score's own are pinned all the same. A refusal (`409`, or `502`/`503` when Hermes doesn't answer) has `details: RoutinesNotPinned` `{ notPinned: { id, title }[], unreadable }`: the jobs that still follow the agent's model; `unreadable`: Hermes' jobs couldn't be read, so there may be more |
 
 - `ChatModel` `{ roomId, agentId, model, provider, label }`: `model` is what runs (an alias is resolved when chosen); `label` is
   what the person chose (`deep`), for the tag.
@@ -3355,7 +3358,7 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 | --- | --- | --- | --- |
 | `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
 | `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id; its messages carry its name (`Message.author.name`) |
-| `GET /api/agents/:id/profile` | | | `AgentProfile` |
+| `GET /api/agents/:id/profile` | paired browser | | `AgentProfile` |
 | `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
 | `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
 
@@ -3414,7 +3417,7 @@ absent while the approval waits, once it was answered, and for every other origi
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:id/engine?to=score\|codex\|hermes` | | | `EngineChangePreview` |
+| `GET /api/agents/:id/engine?to=score\|codex\|hermes` | paired browser | | `EngineChangePreview` |
 | `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` and `hermes`, each time | `PutEngineRequest` `{ engine, model?, confirm: true, password?, instructionsDigest? }` | `EngineChanged`; `409 engine_change_blocked`, or `409 agent_busy` when only runs are in the way, both with `details.blockers`; `409 instructions_changed`; `400` without `instructionsDigest` for `codex`; `422` without a `model` for `score`; `422 unsupported_agent` for `hermes` when the agent can't go back there |
 
 - `hermes` is the way back for an agent that was moved from there (§26) and hasn't gone back since; for any other it is

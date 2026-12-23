@@ -2,10 +2,12 @@ import { OpenTerminals } from '../routes/settings/TerminalSection.tsx'
 import { Link } from 'react-router'
 import type { AgentSummary } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { LoadProblem } from '../components/LoadProblem.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { PasskeysPanel } from '../routes/settings/PasskeysPanel.tsx'
 import { apiFetch } from '../data/api.ts'
+import { loadFailure } from '../data/load-failure.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { securityKey } from '../routes/settings/settings-queries.ts'
@@ -24,7 +26,7 @@ const SEPARATED = {
 
 function runsOnLine(runsOn: ReturnType<typeof useRunsOn>): string {
   if (runsOn.isPending) return 'Reading Hermes…'
-  if (runsOn.isError) return 'Couldn’t read where it runs.'
+  if (runsOn.isError) return loadFailure(runsOn.error, 'where it runs', 'This agent is gone.').text
   const data = runsOn.data
   if (data.backend === 'local') return 'This machine, as you'
   if (data.backend === 'docker')
@@ -203,7 +205,7 @@ export function BoldSecurity() {
       {security.isSuccess && !security.data.passwordSet && <SecurityFirstRun />}
       {security.isSuccess && security.data.passwordSet && !unlockedUntil && <SecurityLockCard />}
       {security.isSuccess && unlockedUntil && <Unlocked origins={security.data.origins} />}
-      {security.isError && <p role="alert">Couldn’t read the security status.</p>}
+      {security.isError && <LoadProblem error={security.error} what="the security status" />}
     </div>
   )
 }

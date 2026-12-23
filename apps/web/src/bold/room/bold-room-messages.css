@@ -222,57 +222,6 @@
   display: none;
 }
 
-[data-ui='bold'] .bold-acts {
-  display: none;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: calc(4px * var(--bold-d, 1));
-  padding-left: 34px;
-}
-
-[data-ui='bold'] .bold-message > .chat-message--you + .bold-acts {
-  justify-content: flex-end;
-  padding-left: 0;
-  padding-right: 2px;
-}
-
-[data-ui='bold'] .bold-message:hover .bold-acts,
-[data-ui='bold'] .bold-message:focus-within .bold-acts {
-  display: flex;
-}
-
-/* 3.28.0 (owner: "it keep moving the screen when it appears and disappear"): with a mouse, the hover actions float over
-   the message's bottom edge as a pill instead of taking a row, so nothing below them moves. Touch keeps the row. */
-@media (hover: hover) {
-  [data-ui='bold'] .bold-acts {
-    position: absolute;
-    top: calc(100% - 6px * var(--bold-d, 1));
-    left: 34px;
-    z-index: 3;
-    flex-wrap: nowrap;
-    max-width: calc(100% - 34px);
-    padding: calc(3px * var(--bold-d, 1)) calc(5px * var(--bold-d, 1));
-    border-radius: 999px;
-    background: var(--panel);
-    box-shadow:
-      0 0 0 1px var(--line),
-      0 6px 18px rgb(var(--shadow-rgb) / 0.28);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  /* Room under the newest message for its floating actions, kept always so it never moves either. */
-  [data-ui='bold'] .bold-stream {
-    padding-bottom: calc(24px * var(--bold-d, 1));
-  }
-
-  [data-ui='bold'] .bold-message > .chat-message--you + .bold-acts {
-    left: auto;
-    right: 2px;
-    padding-right: calc(5px * var(--bold-d, 1));
-  }
-}
-
 [data-ui='bold'] .bold-message:focus-visible {
   outline: 2px solid var(--hi-bg);
   outline-offset: 4px;
@@ -301,23 +250,6 @@
   padding-left: 34px;
   color: var(--bad);
   font-size: 12px;
-}
-
-[data-ui='bold'] .bold-act {
-  border: 0;
-  background: var(--panel);
-  color: var(--ink2);
-  border-radius: 999px;
-  min-height: 30px;
-  padding: 0 calc(10px * var(--bold-d, 1));
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-act:hover {
-  background: var(--field);
-  color: var(--ink);
 }
 
 [data-ui='bold'] .bold-message > .small.muted {

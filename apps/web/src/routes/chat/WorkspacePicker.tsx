@@ -1,5 +1,6 @@
 import type { AgentSummary } from '@score/contract'
 import { useEffect, useRef, useState } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { TreeLevel, type Selection } from '../team/WorkspaceTree.tsx'
 import { useWorkspace, WorkspaceRootContext } from '../team/workspace-queries.ts'
 import '../team/workspace.css'
@@ -68,7 +69,9 @@ export function WorkspacePicker({
       )}
       <div className="chat-doc-body chat-picker-tree">
         {info.isPending && <p role="status">Loading…</p>}
-        {info.isError && <p role="alert">Couldn’t load the workspace.</p>}
+        {info.isError && (
+          <LoadProblem error={info.error} what="the workspace" gone="This agent is gone." />
+        )}
         {info.data && !info.data.available && (
           <p role="status">{info.data.reason ?? 'The workspace is unavailable.'}</p>
         )}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError } from '../../data/api.ts'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import {
   useWorkspace,
   useWorkspaceActions,
@@ -71,13 +71,9 @@ export function WorkspaceTab({
   if (info.isPending) return <p role="status">Loading workspace…</p>
   if (info.isError)
     return (
-      <section className="team-card" role="alert">
+      <section className="team-card">
         <h2>Workspace</h2>
-        <p>
-          {info.error instanceof ApiError && info.error.code === 'not_paired'
-            ? 'Pair this browser using the link in the server terminal to see the workspace.'
-            : 'Couldn’t load the workspace.'}
-        </p>
+        <LoadProblem error={info.error} what="the workspace" gone="This agent is gone." />
         <button type="button" onClick={() => void info.refetch()}>
           Try again
         </button>

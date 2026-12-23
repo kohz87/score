@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { apiFetch, ApiError } from '../../data/api.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { createProject, patchRoom, PROJECT_COLORS } from '../../routes/chat/conversation-api.ts'
@@ -383,7 +384,7 @@ export function RoomWorkspaceDialog({ room, onClose }: { room: Room; onClose: ()
         ))}
       </div>
       {workspaces.isPending && <p role="status">Loading workspaces…</p>}
-      {workspaces.isError && <p role="alert">Couldn’t load the workspaces.</p>}
+      {workspaces.isError && <LoadProblem error={workspaces.error} what="the list of workspaces" />}
       {workspaces.isSuccess && workspaces.data.length === 0 && (
         <p className="small muted">
           No workspaces yet.{' '}

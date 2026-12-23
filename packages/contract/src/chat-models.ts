@@ -82,6 +82,13 @@ export const ModelChangedSchema = z.object({
 export type ModelChanged = z.infer<typeof ModelChangedSchema>
 
 /** `POST /api/agents/:agentId/routines/pin`: lock the repeating jobs that follow the agent's model onto the model it has
- * now (Hermes `cron edit --pin`), before that model is changed. Answers with the jobs it pinned. */
+ * now, before that model is changed: Hermes' (`cron edit --pin`) and those Score keeps. Answers with the jobs it pinned. */
 export const RoutinesPinnedSchema = z.object({ pinned: z.array(z.string().min(1)) })
 export type RoutinesPinned = z.infer<typeof RoutinesPinnedSchema>
+/** `details` of a refused pin: the jobs that still follow the agent's model. */
+export const RoutinesNotPinnedSchema = z.object({
+  notPinned: z.array(z.object({ id: z.string().min(1), title: z.string() })),
+  /** Hermes' jobs couldn't be read, so there may be more of them. */
+  unreadable: z.boolean(),
+})
+export type RoutinesNotPinned = z.infer<typeof RoutinesNotPinnedSchema>

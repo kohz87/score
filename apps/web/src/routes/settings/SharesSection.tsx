@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { useAllShares, useRevokeShare } from '../../data/shares.ts'
 
 export function SharesSection() {
@@ -12,7 +13,7 @@ export function SharesSection() {
         read the copy until it expires or you revoke it. Make one from a room’s menu in{' '}
         <Link to="/chat">Chat</Link>.
       </p>
-      {shares.isError && <p role="alert">Couldn’t load the share links.</p>}
+      {shares.isError && <LoadProblem error={shares.error} what="the list of share links" />}
       {shares.data?.length === 0 && (
         <p className="settings-muted">No share links yet. Make one from a room’s menu in Chat.</p>
       )}

@@ -9,6 +9,7 @@ import {
 } from '@score/contract'
 import { apiFetch } from '../data/api.ts'
 import { copyText, selectText } from '../data/clipboard.ts'
+import { LoadProblem } from '../components/LoadProblem.tsx'
 import { QrCode } from '../components/QrCode.tsx'
 import { announceLogout } from '../data/session.ts'
 import { browsersKey, securityFailure, useOnLocked, useRefreshSecurity } from './security-lock.ts'
@@ -182,7 +183,9 @@ export function DevicesCard() {
       </span>
       {error && <p role="alert">{error}</p>}
       {logoutError && <p role="alert">{logoutError}</p>}
-      {browsers.isError && !error && <p role="alert">Couldn’t load paired browsers.</p>}
+      {browsers.isError && !error && (
+        <LoadProblem error={browsers.error} what="the list of paired browsers" />
+      )}
     </section>
   )
 }

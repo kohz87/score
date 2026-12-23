@@ -1,4 +1,4 @@
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   [data-ui='bold'] .bold-acts {
     display: flex;
   }

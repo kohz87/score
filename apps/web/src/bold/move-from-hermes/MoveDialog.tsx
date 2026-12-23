@@ -7,9 +7,9 @@ import {
 } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
 import { SettingRefusal } from '../PasswordField.tsx'
-import { settingProblem } from '../setting-problem.ts'
 import { useSecretForm } from '../use-secret-form.ts'
 import {
   anyChange,
@@ -252,7 +252,7 @@ function MoveSteps({
         )}
         {query.isError && !reading && (
           <div className="bold-move-block">
-            <p role="alert">{settingProblem(query.error, GONE).text}</p>
+            <LoadProblem error={query.error} what="what would be copied" gone={GONE} />
             <button type="button" className="btn" onClick={look}>
               Try again
             </button>

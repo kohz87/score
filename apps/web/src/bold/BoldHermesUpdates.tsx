@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadProblem } from '../components/LoadProblem.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { useSystemStatus } from '../routes/settings/settings-queries.ts'
@@ -49,7 +50,7 @@ export function BoldHermesUpdates() {
     >
       <h3 id="system-hermes-updates">Hermes updates</h3>
       {status.isPending && <p className="small muted">Loading…</p>}
-      {status.isError && <p role="alert">Couldn’t load the Hermes update status.</p>}
+      {status.isError && <LoadProblem error={status.error} what="the Hermes update status" />}
       {data && !data.available && (
         <p className="small muted">Updating Hermes isn’t available here.</p>
       )}

@@ -1,10 +1,10 @@
 import type { BackToHermes as BackToHermesFacts, EngineChanged } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { ApiError } from '../../data/api.ts'
 import { enginePreviewQuery } from '../agent-page/engine-change-queries.ts'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
-import { settingProblem } from '../setting-problem.ts'
 import { useSecretForm } from '../use-secret-form.ts'
 import { HermesCommands } from './HermesCommands.tsx'
 import { listed, PART_NAME } from './move-model.ts'
@@ -179,7 +179,7 @@ function BackDialog({
         <p>Score shows you afterwards how to turn its jobs and gateway in Hermes on again.</p>
         {preview.isFetching && <p role="status">Checking whether something is in the way…</p>}
         {preview.isError && !preview.isFetching && (
-          <p role="alert">{settingProblem(preview.error, GONE).text}</p>
+          <LoadProblem error={preview.error} what="what this would change" gone={GONE} />
         )}
         <SettingRefusal problem={form.problem} />
         {blockers.length > 0 && (

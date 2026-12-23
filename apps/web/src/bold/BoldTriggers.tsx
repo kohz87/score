@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Trigger } from '@score/contract'
+import { LoadProblem } from '../components/LoadProblem.tsx'
 import { useTeamChoice } from './room/team-choice.tsx'
 import { cleanMapping } from './trigger-model.ts'
 import {
@@ -203,7 +204,7 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
         </button>
       </div>
       {triggers.isPending && <p role="status">Loading triggers…</p>}
-      {triggers.isError && <p role="alert">Couldn’t load triggers. Try again later.</p>}
+      {triggers.isError && <LoadProblem error={triggers.error} what="the list of triggers" />}
       {triggers.data?.length === 0 && (
         <span className="small muted">No triggers yet. Make one to let an app start a job.</span>
       )}

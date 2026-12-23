@@ -9,7 +9,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { AgentDetailSchema } from '@score/contract'
+import { AgentDetailSchema, type AgentDetail } from '@score/contract'
 import {
   readAgent,
   readAgentStyle,
@@ -48,6 +48,21 @@ const StylePatchSchema = AgentStylePatchSchema.extend({
       ) as AgentStylePatch,
   )
   .refine((body) => Object.keys(body).length > 0)
+/** What a browser that isn't paired may see of an agent: names, model and state, but no text, note or folder. */
+const withoutTexts = (detail: AgentDetail): AgentDetail => ({
+  ...detail,
+  needsPairing: true,
+  personality: { ...detail.personality, excerpt: '' },
+  worksIn: null,
+  memory: [],
+  // A job's description is what its agent is asked to do.
+  routines: detail.routines.map((one) => ({
+    ...one,
+    description: '',
+    descriptionComplete: false,
+  })),
+})
+
 export function registerAgentRoutes(
   app: FastifyInstance,
   port: EnginePort,
@@ -85,7 +100,8 @@ export function registerAgentRoutes(
     const { agentId } = ParamsSchema.parse(request.params)
     const { db, ids } = await refresh()
     if (!ids.includes(agentId)) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
-    return snapshot(db, (sqlite) => readAgent(sqlite, agentId)).data
+    const detail = snapshot(db, (sqlite) => readAgent(sqlite, agentId)).data
+    return detail && !app.pairing.isPaired(request.headers.cookie) ? withoutTexts(detail) : detail
   })
   const receipts = requestIdempotency(db, clock)
   app.patch(
