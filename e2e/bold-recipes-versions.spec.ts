@@ -75,16 +75,18 @@ test('conflict, older version, scrubbed export and delete', async ({ page }) => 
   await page.getByRole('button', { name: 'Save as version 4' }).click()
   await expect(page.getByText('Saved as version 4.')).toBeVisible({ timeout: 20_000 })
 
+  await inspector(page).getByLabel('Title').fill('Mine, unsaved')
   const details = await openDetails(page)
   await expect(details.getByLabel('Start from an older version')).toBeVisible()
-  await inspector(page).getByLabel('Title').fill('Mine, unsaved')
   page.once('dialog', async (dialog) => {
     expect(dialog.message()).toContain('unsaved changes')
     await dialog.dismiss()
   })
   await details.getByLabel('Start from an older version').selectOption('1')
+  await chooseStep(page, 'Mine, unsaved')
   await expect(inspector(page).getByLabel('Title')).toHaveValue('Mine, unsaved')
   await expect(page.getByText(/editing version 1/)).toBeHidden()
+  await openDetails(page)
   await details.getByLabel('Start from an older version').selectOption('')
 
   page.once('dialog', (dialog) => dialog.accept())
@@ -112,7 +114,7 @@ test('conflict, older version, scrubbed export and delete', async ({ page }) => 
   expect((await workflows(page)).some((workflow) => workflow.id === id)).toBe(false)
 })
 
-test('a saved version opens read-only, Preview plays without running, and Run opens Start a job with the recipe', async ({
+test('a saved version opens read-only, Preview plays without running, and Run now opens Start a job with the recipe', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -143,16 +145,17 @@ test('a saved version opens read-only, Preview plays without running, and Run op
   await openMore(page)
   await page.getByLabel('View a saved version (read-only)').selectOption('1')
   await expect(page.getByText('Version 1 (read-only)')).toBeVisible()
-  await expect(page.getByRole('button', { name: /Save as version/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Save as version/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run now' })).toBeDisabled()
   await expect(page.getByRole('button', { name: /^Add a step/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to my draft' }).click()
 
-  await page.getByRole('button', { name: 'Preview, nothing runs' }).click()
+  await (await openMore(page)).getByRole('button', { name: 'Preview, nothing runs' }).click()
   await expect(page.getByText('Preview: nothing runs, no tokens')).toBeVisible()
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.locator('[data-node]').first()).toBeVisible()
 
-  await (await openMore(page)).getByRole('button', { name: 'Run…' }).click()
+  await page.getByRole('button', { name: 'Run now' }).click()
   await expect(page).toHaveURL(new RegExp(`start=job&recipe=${id}`))
   const dialog = page.getByRole('dialog', { name: 'Start a job' })
   await expect(dialog.getByRole('radio', { name })).toBeChecked()

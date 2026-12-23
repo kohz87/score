@@ -4,12 +4,17 @@ import type { Draft } from '../routes/workflows/workflow-model.ts'
 import { pairingProblem } from './bold-errors.ts'
 import type { RecipeProblem } from './recipe-model.ts'
 
+/** At this width and below the Designer is one column: the list, then a workflow whose step form is a bottom sheet. */
+export const NARROW_QUERY = '(width <= 900px)'
+
 export type BoldRecipeEditorProps = {
   detail: WorkflowDetail | null
   initialDefinition: Draft
   recipes: WorkflowSummary[]
   agents: AgentSummary[]
   notice: string
+  /** The unsaved example a team with no workflow yet starts from. */
+  example?: boolean
   onSaved: (id: string, version: number) => void
   onDeleted: (id: string) => void
   onDuplicated: (id: string) => void

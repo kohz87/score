@@ -1,21 +1,4 @@
-/* TR.2: the Repeating list: header button, table, phone cards. Mock-ups 28-tasks-main, 28-tasks-phone. */
-[data-ui='bold'] .bold-rj-new {
-  height: 44px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-rj-new:disabled {
-  opacity: 0.5;
-}
-
+/* Workflows › Scheduled (RT.U1-10): one card a schedule, from docs/design/v2/prototype (.card, .swhen, .switch). */
 [data-ui='bold'] .bold-rj-layout {
   display: flex;
   align-items: flex-start;
@@ -29,55 +12,45 @@
 
 [data-ui='bold'] .bold-rj-aside {
   flex: none;
-  width: 560px;
-  max-width: 45%;
+  width: 440px;
   box-sizing: border-box;
-  padding: var(--s6);
+  padding: var(--s5);
   border-radius: var(--r-card);
   background: var(--panel);
 }
 
-[data-ui='bold'] .bold-rj-table-wrap {
-  padding: var(--s2) var(--s3);
-  overflow-x: auto;
+[data-ui='bold'] .bold-rj-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-rj-list > li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 280px auto;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  padding: var(--s4) 20px;
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--panel);
 }
 
-[data-ui='bold'] .bold-rj-table {
-  width: 100%;
-  border-collapse: collapse;
+[data-ui='bold'] :is(.bold-rj-job, .bold-rj-when) {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
 }
 
-[data-ui='bold'] .bold-rj-table th {
-  padding: var(--s3) var(--s3);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-align: left;
-}
-
-[data-ui='bold'] .bold-rj-table td {
-  padding: var(--s4) var(--s3);
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-  vertical-align: top;
-}
-
-[data-ui='bold'] .bold-rj-hidden {
-  position: absolute;
-  left: -9999px;
-}
-
-[data-ui='bold'] .bold-rj-sub {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-[data-ui='bold'] td .bold-rj-sub:first-of-type {
-  font-size: 13px;
+[data-ui='bold'] .bold-rj-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
 }
 
 [data-ui='bold'] .bold-rj-title {
@@ -91,29 +64,38 @@
   text-decoration: none;
 }
 
+[data-ui='bold'] .bold-rj-kind {
+  padding: 1px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-rj-sub {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-rj-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  color: var(--ink2);
+  font-size: 13px;
+}
+
 [data-ui='bold'] .bold-rj-assigned {
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
 }
 
-[data-ui='bold'] .bold-rj-assigned a {
-  color: var(--ink);
-  text-decoration: none;
-}
-
-[data-ui='bold'] .bold-rj-recipe-mark {
-  display: inline-block;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 2px var(--ink2);
-}
-
 [data-ui='bold'] .bold-rj-model {
   display: inline-block;
-  padding: 3px var(--s3);
+  padding: 1px var(--s3);
   border-radius: 999px;
   background: var(--field);
   color: var(--ink);
@@ -128,12 +110,6 @@
   color: var(--effort-max-ink);
 }
 
-[data-ui='bold'] .bold-rj-model.is-step {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--ink2);
-}
-
 [data-ui='bold'] .bold-rj-state {
   color: var(--muted);
   font-weight: 600;
@@ -145,7 +121,7 @@
 
 [data-ui='bold'] .bold-rj-problem {
   display: block;
-  margin-top: var(--s2);
+  grid-column: 2 / -1;
   padding: var(--s2) var(--s3);
   border-radius: var(--r-in);
   background: var(--hi-bg);
@@ -154,32 +130,9 @@
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-rj-actions-cell {
-  text-align: right;
-  white-space: nowrap;
-}
-
 [data-ui='bold'] .bold-rj-actions {
   display: inline-flex;
   gap: var(--s2);
-}
-
-[data-ui='bold'] .bold-rj-actions button,
-[data-ui='bold'] .bold-rj-actions a,
-[data-ui='bold'] .bold-rj-quiet {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
 }
 
 [data-ui='bold'] .bold-rj-footnote {
@@ -188,97 +141,121 @@
   font-size: 13px;
 }
 
-[data-ui='bold'] .bold-rj-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-[data-ui='bold'] .bold-rj-cards li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  padding: var(--card-y) var(--card-x);
-  border-radius: var(--r-card);
-  background: var(--panel);
-}
-
-[data-ui='bold'] .bold-rj-card-head,
-[data-ui='bold'] .bold-rj-card-who {
-  display: flex;
+[data-ui='bold'] .bold-rj-filter {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s2);
-  flex-wrap: wrap;
-}
-
-[data-ui='bold'] .bold-rj-card-head .bold-rj-title {
-  font-size: 16px;
-}
-
-[data-ui='bold'] .bold-rj-card-when {
-  color: var(--ink2);
+  margin-left: auto;
+  color: var(--muted);
   font-size: 13px;
 }
 
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-rj-new {
-    width: 44px;
-    padding: 0;
-    border-radius: 50%;
-    font-size: 22px;
-  }
-
-  [data-ui='bold'] .bold-rj .bold-tb-chips button,
-  [data-ui='bold'] .bold-rj-actions button,
-  [data-ui='bold'] .bold-rj-actions a,
-  [data-ui='bold'] .bold-rj-title {
-    min-height: 44px;
-  }
-
-  [data-ui='bold'] .bold-rj-actions button,
-  [data-ui='bold'] .bold-rj-actions a {
-    height: 44px;
-  }
-}
-
-/* The mock-up's filter chips: filled panel pills, the chosen one light (not the board's outlined chips). */
-[data-ui='bold'] .bold-rj .bold-tb-chips button {
-  min-height: 36px;
-  border: 0;
-  background: var(--panel);
-  color: var(--ink2);
-  font-size: 13px;
-}
-
-[data-ui='bold'] .bold-rj .bold-tb-chips button[aria-pressed='true'] {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-rj .bold-tb-chips button {
-    min-height: 44px;
-  }
-}
-
-/* RT.U1-3: the on/off switch of an agent's job is the state itself, made pressable. */
-[data-ui='bold'] .bold-rj-switch {
-  min-height: 36px;
-  padding: 0 var(--s4);
-  border: 0;
+[data-ui='bold'] .bold-rj-filter select {
+  height: var(--btn-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--field);
-  font-family: inherit;
-  font-size: inherit;
+  color: var(--ink);
+  font: inherit;
+}
+
+[data-ui='bold'] .bold-rj-filter + button {
+  margin-left: 0;
+}
+
+/* The switch: its track is a field, so it shows in every theme, and the knob says the rest. */
+[data-ui='bold'] .bold-rj-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--faint);
+  border-radius: 999px;
+  background: var(--field);
   cursor: pointer;
 }
 
+/* A finger's room around it. */
+[data-ui='bold'] .bold-rj-switch::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+
+[data-ui='bold'] .bold-rj-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+[data-ui='bold'] .bold-rj-switch[aria-checked='true'] {
+  border-color: var(--ok);
+}
+
+[data-ui='bold'] .bold-rj-switch[aria-checked='true'] .bold-rj-knob {
+  left: 21px;
+  background: var(--ok);
+}
+
+/* With the form beside the list, or on a tablet, when it runs goes under what it is. */
+@media (max-width: 1180px) {
+  [data-ui='bold'] .bold-rj-list > li {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+
+  [data-ui='bold'] .bold-rj-when {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+[data-ui='bold'] .bold-rj-layout.has-panel .bold-rj-list > li {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+}
+
+[data-ui='bold'] .bold-rj-layout.has-panel .bold-rj-when {
+  grid-column: 2;
+  grid-row: 2;
+}
+
 @media (max-width: 600px) {
-  [data-ui='bold'] .bold-rj-switch {
-    min-height: 44px;
+  [data-ui='bold'] .bold-rj-filter {
+    margin-left: 0;
+  }
+
+  /* The select's own "Everyone" says it; its name stays for a screen reader. */
+  [data-ui='bold'] .bold-rj-filter > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-ui='bold'] .bold-rj-filter + button {
+    margin-left: auto;
+  }
+
+  [data-ui='bold'] .bold-rj-list > li {
+    grid-template-columns: 52px minmax(0, 1fr);
+    padding: var(--s4);
+  }
+
+  [data-ui='bold'] .bold-rj-list .bold-rj-actions {
+    grid-column: 1 / -1;
+  }
+
+  [data-ui='bold'] .bold-rj-actions > * {
+    flex: 1;
+    justify-content: center;
+  }
+
+  [data-ui='bold'] .bold-rj-title {
+    min-height: var(--btn-h);
   }
 }

@@ -197,12 +197,12 @@
   font-size: 14px;
 }
 
-[data-ui='bold'] .bold-rj-sheet {
+[data-ui='bold'] .bold-tb-sheet.bold-rj-sheet {
   overflow-y: auto;
 }
 
 @media (max-width: 600px) {
-  [data-ui='bold'] .bold-rj-sheet {
+  [data-ui='bold'] .bold-tb-sheet.bold-rj-sheet {
     inset: 0;
     max-height: none;
     height: 100dvh;

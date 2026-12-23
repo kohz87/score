@@ -13,7 +13,7 @@ export interface RouteTarget {
   label: string
   /** The connection returns to a step that is above (or is) this one. */
   back: boolean
-  /** The agent step number of the target, when it is a step. */
+  /** The number of the target, when it has one (an end has none). */
   step: number | null
 }
 
@@ -26,7 +26,7 @@ export interface Route {
 
 export interface LayerNode {
   node: WorkflowNode
-  /** The step's number among the agent steps, in reading order; null for a gate, a branch, a join or an end. */
+  /** The step's number in reading order, as the list view counts them; null for an end. */
   step: number | null
   routes: Route[]
   /** Forward connections that arrive here. */
@@ -137,8 +137,8 @@ export function layoutRecipe(draft: Draft): RecipeLayout {
   const stepOf = new Map<string, number>()
   let step = 0
   for (const layer of layersOfNodes)
-    for (const node of layer) if (node.kind === 'agent') stepOf.set(node.id, ++step)
-  for (const node of orphanNodes) if (node.kind === 'agent') stepOf.set(node.id, ++step)
+    for (const node of layer) if (node.kind !== 'end') stepOf.set(node.id, ++step)
+  for (const node of orphanNodes) if (node.kind !== 'end') stepOf.set(node.id, ++step)
 
   const byId = new Map(draft.nodes.map((node) => [node.id, node]))
   const incoming = new Map<string, number>()
@@ -221,48 +221,33 @@ export function targetName(target: RouteTarget): string {
   return target.step === null ? target.label : `step ${target.step}`
 }
 
-const REFERENCE = /\{\{\s*(inputs|nodes)\.([a-z][a-z0-9_-]*)/gi
+const REFERENCE = /\{\{\s*(inputs|nodes)\.([a-z][a-z0-9_-]*)[^}]*\}\}/gi
 
-/** What a step reads, in the person's words: the inputs by their label, earlier steps by number. */
-export function usesOf(
-  node: WorkflowNode,
-  draft: Draft,
-  stepOf: ReadonlyMap<string, number>,
-): string[] {
-  const text = node.kind === 'agent' ? node.instruction : node.kind === 'gate' ? node.question : ''
-  const found: string[] = []
-  for (const match of text.matchAll(REFERENCE)) {
-    const name = match[2]!
-    const said =
-      match[1]!.toLowerCase() === 'inputs'
-        ? (draft.inputs.find((input) => input.name === name)?.label ?? name)
-        : stepOf.has(name)
-          ? `step ${stepOf.get(name)}`
-          : (draft.nodes.find((item) => item.id === name)?.label ?? name)
-    if (!found.includes(said)) found.push(said)
-  }
-  return found
+/** An instruction or a question as the card shows it: what it refers to by name, not as `{{…}}`. */
+export function plainText(text: string, draft: Draft, stepOf: ReadonlyMap<string, number>): string {
+  return text.replace(REFERENCE, (_match, group: string, name: string) => {
+    if (group.toLowerCase() === 'inputs')
+      return `[${draft.inputs.find((input) => input.name === name)?.label || name}]`
+    const step = stepOf.get(name)
+    return `[${step ? `step ${step}` : name}’s result]`
+  })
 }
 
-/** "Uses: what changed · 1 retry · on failure: stop the run" */
-export function agentMeta(
+/** What an agent step does when it fails, when that is not "stop the run": "tries 2 more times", "if it fails → step 3". */
+export function failureFacts(
   node: Extract<WorkflowNode, { kind: 'agent' }>,
-  draft: Draft,
-  layout: Pick<RecipeLayout, 'stepOf'>,
   failedTo: RouteTarget[],
-): string {
-  const uses = usesOf(node, draft, layout.stepOf)
-  const retries =
-    node.retries === 0 ? 'no retry' : `${node.retries} ${node.retries === 1 ? 'retry' : 'retries'}`
-  const failure =
-    node.onFailure === 'fail_run'
-      ? 'stop the run'
-      : failedTo.length > 0
-        ? `go to ${failedTo.map(targetName).join(', ')}`
-        : 'route it (not connected yet)'
-  return [uses.length > 0 ? `Uses: ${uses.join(', ')}` : null, retries, `on failure: ${failure}`]
-    .filter(Boolean)
-    .join(' · ')
+): string | null {
+  const facts = []
+  if (node.retries > 0)
+    facts.push(node.retries === 1 ? 'tries once more' : `tries ${node.retries} more times`)
+  if (node.onFailure === 'route')
+    facts.push(
+      failedTo.length > 0
+        ? `if it fails → ${failedTo.map(targetName).join(', ')}`
+        : 'if it fails → not connected yet',
+    )
+  return facts.length > 0 ? facts.join(' · ') : null
 }
 
 /** "Runs after step 1 · beside step 3": where a step sits, in the person's words. */

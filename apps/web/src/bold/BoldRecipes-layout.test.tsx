@@ -78,7 +78,7 @@ test('Delete on a selected card asks first; a no keeps the step, a yes removes i
   expect(await screen.findByRole('button', { name: /Agent step Review the draft/ })).toBeTruthy()
 })
 
-test('the step settings sit to the right of the recipe in both Graph and As text, never below the list', async () => {
+test('the step settings sit to the right of the recipe in both Canvas and List, never below the list', async () => {
   mount('/b/workflows/wf-release')
   const card = await screen.findByRole('button', { name: /Gate Approve the draft/ })
   fireEvent.click(card)
@@ -105,12 +105,16 @@ test('the step settings sit to the right of the recipe in both Graph and As text
 test('a card is a button: Enter or a click selects it, and the settings open beside it', async () => {
   mount('/b/workflows/wf-release')
   const card = await screen.findByRole('button', { name: /Gate Approve the draft/ })
+  // The first step's form is open from the start.
+  expect(
+    screen.getByRole('button', { name: /Agent step Draft the notes/ }).getAttribute('aria-pressed'),
+  ).toBe('true')
   expect(card.getAttribute('aria-pressed')).toBe('false')
   fireEvent.click(card)
   expect(card.getAttribute('aria-pressed')).toBe('true')
   expect(
     within(screen.getByRole('complementary', { name: 'Selected step' })).getByRole('heading', {
-      name: 'Approve the draft',
+      name: 'Step 3: Approve the draft',
     }),
   ).toBeTruthy()
 })
@@ -120,7 +124,7 @@ test('on a phone the step settings are a sheet that closes with its button', asy
     'matchMedia',
     (query: string) =>
       ({
-        matches: query.includes('width < 600px') || query.includes('width <= 860px'),
+        matches: query.includes('width < 600px') || query.includes('width <= 900px'),
         media: query,
         addEventListener() {},
         removeEventListener() {},
@@ -137,12 +141,12 @@ test('on a phone the step settings are a sheet that closes with its button', asy
   expect(screen.queryByRole('complementary', { name: 'Selected step' })).toBeNull()
 })
 
-test('on a tablet (600 to 860px) the step settings are a bottom sheet too, in both views, not a block under the recipe', async () => {
+test('on a tablet (600 to 900px) the step settings are a bottom sheet too, in both views, not a block under the recipe', async () => {
   vi.stubGlobal(
     'matchMedia',
     (query: string) =>
       ({
-        matches: query.includes('width <= 860px'),
+        matches: query.includes('width <= 900px'),
         media: query,
         addEventListener() {},
         removeEventListener() {},
@@ -162,12 +166,12 @@ test('on a tablet (600 to 860px) the step settings are a bottom sheet too, in bo
   )
 })
 
-test('on a phone the step settings are a bottom sheet in As text too, opening when a step is chosen', async () => {
+test('on a phone the step settings are a bottom sheet in the List too, opening when a step is chosen', async () => {
   vi.stubGlobal(
     'matchMedia',
     (query: string) =>
       ({
-        matches: query.includes('width < 600px') || query.includes('width <= 860px'),
+        matches: query.includes('width < 600px') || query.includes('width <= 900px'),
         media: query,
         addEventListener() {},
         removeEventListener() {},

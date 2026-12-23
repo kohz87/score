@@ -112,7 +112,7 @@ test.describe('phone', () => {
       ['/b/screen/builder', '.bold-screen-more'],
     ] as const) {
       await page.goto(path)
-      if (path.endsWith('/new')) await page.getByText('Workflow details').click()
+      if (path.endsWith('/new')) await page.locator('.rl-card[data-kind="start"]').click()
       await expect(page.locator(controls).first()).toBeVisible({ timeout: 20_000 })
       for (const height of await heights(page.locator(controls).filter({ visible: true })))
         expect(height, controls).toBeGreaterThanOrEqual(44)

@@ -71,41 +71,26 @@ export function NodeAgentSettings({
         onChange={(value) => patch({ instruction: value }, `instruction:${node.id}`)}
         draft={draft}
         nodeId={node.id}
-        rows={8}
+        rows={6}
         invalid={issueFor('instruction') || node.instruction.trim() === ''}
       />
       <StepModelFields draft={draft} node={node} agents={agents} commit={commit} />
-      <div className="orch-row">
-        <label className="orch-field">
-          <span>Retries</span>
-          <select
-            value={node.retries}
-            onChange={(event) => patch({ retries: Number(event.target.value) })}
-          >
-            {[0, 1, 2].map((n) => (
-              <option key={n} value={n}>
-                {n === 0 ? 'None' : n === 1 ? 'Once' : 'Twice'}
-              </option>
-            ))}
-          </select>
-          <small className="orch-muted">
-            Runs up to {node.retries + 1} {node.retries === 0 ? 'time' : 'times'}.
-          </small>
-        </label>
-        <EstimateField
-          key={node.id}
-          value={node.estimateUsd}
-          onChange={(value) => {
-            const next = { ...node }
-            if (value === undefined) delete next.estimateUsd
-            else next.estimateUsd = value
-            commit(
-              { ...draft, nodes: draft.nodes.map((n) => (n.id === node.id ? next : n)) },
-              `estimate:${node.id}`,
-            )
-          }}
-        />
-      </div>
+      <label className="orch-field">
+        <span>Retries</span>
+        <select
+          value={node.retries}
+          onChange={(event) => patch({ retries: Number(event.target.value) })}
+        >
+          {[0, 1, 2].map((n) => (
+            <option key={n} value={n}>
+              {n === 0 ? 'None' : n === 1 ? 'Once' : 'Twice'}
+            </option>
+          ))}
+        </select>
+        <small className="orch-muted">
+          Runs up to {node.retries + 1} {node.retries === 0 ? 'time' : 'times'}.
+        </small>
+      </label>
       <fieldset className="orch-field">
         <legend>If it fails</legend>
         <label className="orch-check">
@@ -127,6 +112,19 @@ export function NodeAgentSettings({
           <span>Route a failure to its own path (connect “when it fails”)</span>
         </label>
       </fieldset>
+      <EstimateField
+        key={node.id}
+        value={node.estimateUsd}
+        onChange={(value) => {
+          const next = { ...node }
+          if (value === undefined) delete next.estimateUsd
+          else next.estimateUsd = value
+          commit(
+            { ...draft, nodes: draft.nodes.map((n) => (n.id === node.id ? next : n)) },
+            `estimate:${node.id}`,
+          )
+        }}
+      />
     </>
   )
 }

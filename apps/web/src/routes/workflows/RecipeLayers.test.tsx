@@ -80,22 +80,21 @@ function mount(props: Partial<Parameters<typeof RecipeLayers>[0]> = {}) {
   return { onSelect, onInsert, onDeleteNode }
 }
 
-test('draws the input, numbered agent steps with their glyph word, and the line under each title', () => {
+test('draws how it starts, numbered steps with their agent, and what each is told in plain words', () => {
   mount()
   const graph = screen.getByRole('region', { name: 'Workflow graph' })
-  expect(within(graph).getByText('You · input')).toBeTruthy()
-  expect(within(graph).getAllByText(/what changed/).length).toBeGreaterThan(0)
-  expect(within(graph).getByText(/text, required/)).toBeTruthy()
+  expect(within(graph).getByText('starts')).toBeTruthy()
+  expect(within(graph).getByText('Asks for: what changed')).toBeTruthy()
   const write = screen.getByRole('button', { name: /Agent step Write the change, builder/ })
-  expect(within(write).getByText('Step 1 · builder')).toBeTruthy()
-  expect(
-    within(write).getByText('Uses: what changed · 1 retry · on failure: stop the run'),
-  ).toBeTruthy()
+  expect(within(write).getByText('1 · agent')).toBeTruthy()
+  expect(within(write).getByText('builder')).toBeTruthy()
+  expect(within(write).getByText('Change [what changed]')).toBeTruthy()
+  expect(within(write).getByText('tries once more')).toBeTruthy()
   const review = screen.getByRole('button', { name: /Agent step Review the diff, reviewer/ })
-  expect(within(review).getByText('Step 2 · reviewer')).toBeTruthy()
-  expect(within(review).getByText(/Uses: step 1 ·/)).toBeTruthy()
-  // Done is a pill that says what it does.
-  expect(screen.getByRole('button', { name: 'End Done' }).textContent).toContain('finishes the run')
+  expect(within(review).getByText('2 · agent')).toBeTruthy()
+  expect(within(review).getByText('Review [step 1’s result]')).toBeTruthy()
+  // Done is a pill with nothing but its name.
+  expect(screen.getByRole('button', { name: 'End Done' }).textContent).toBe('Done')
 })
 
 test('steps that run together sit in one row, with a bracket note, and the join says both finish, then', () => {
@@ -108,11 +107,12 @@ test('steps that run together sit in one row, with a bracket note, and the join 
   expect(screen.getByText('both finish, then')).toBeTruthy()
 })
 
-test('the approval is the light card with its ways on, and a send-back reads as a return to the step above', () => {
+test('the approval says it is for you, with its ways on, and a send-back reads as a return to the step above', () => {
   mount()
   const gate = screen.getByRole('button', { name: /Gate You look at the review/ })
   expect(gate.getAttribute('data-kind')).toBe('gate')
-  expect(within(gate).getByText('You · approval')).toBeTruthy()
+  expect(within(gate).getByText('5 · approval')).toBeTruthy()
+  expect(within(gate).getByText('you')).toBeTruthy()
   expect(
     within(gate).getByText('Approve → Write the release notes · Send back → ↩ step 1'),
   ).toBeTruthy()
@@ -157,12 +157,12 @@ test('a branch card lists each path by its label', () => {
   expect(rows).toEqual(['verdict passed→Done', 'otherwise→nothing yet'])
 })
 
-test('clicking a card selects it, clicking it again lets go; the selected card is pressed', () => {
+test('clicking a card selects it, clicking it again keeps it; the selected card is pressed', () => {
   const { onSelect } = mount({ selected: 'review' })
   const review = screen.getByRole('button', { name: /Agent step Review the diff/ })
   expect(review.getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(review)
-  expect(onSelect).toHaveBeenLastCalledWith(null)
+  expect(onSelect).toHaveBeenLastCalledWith('review')
   fireEvent.click(screen.getByRole('button', { name: /Agent step Write the change/ }))
   expect(onSelect).toHaveBeenLastCalledWith('write')
 })
@@ -345,4 +345,17 @@ test('nothing is said about a path before a run takes one', () => {
   mount({ draft: branchy, edges: new Map(), readOnly: true })
   expect(screen.queryByText(/took:/)).toBeNull()
   expect(screen.queryByText('↩ again')).toBeNull()
+})
+
+test('how it starts is a card to press when it has settings, and only says so when it has none', () => {
+  const open = vi.fn()
+  mount({ start: { title: 'Mondays at 09:00', pill: 'Schedule', selected: true, onSelect: open } })
+  const start = screen.getByRole('button', { name: /starts\s*Mondays at 09:00/ })
+  expect(start.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(start)
+  expect(open).toHaveBeenCalledTimes(1)
+  cleanup()
+  mount()
+  expect(screen.queryByRole('button', { name: /starts/ })).toBeNull()
+  expect(screen.getByText('When you start it')).toBeTruthy()
 })

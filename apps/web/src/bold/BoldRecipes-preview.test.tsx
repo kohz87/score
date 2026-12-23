@@ -23,6 +23,7 @@ test('the editor draws a run of the version on screen over the cards, and links 
 
 test('Preview plays the drawn workflow, says nothing runs, and Stop returns to the cards', async () => {
   mount('/b/workflows/wf-release')
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }))
   const preview = (await screen.findByRole('button', {
     name: 'Preview, nothing runs',
   })) as HTMLButtonElement
@@ -40,6 +41,7 @@ test('Preview plays the drawn workflow, says nothing runs, and Stop returns to t
 
 test('Preview is disabled while the draft has problems, and says why', async () => {
   mount('/b/workflows/wf-draft')
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }))
   const preview = (await screen.findByRole('button', {
     name: 'Preview, nothing runs',
   })) as HTMLButtonElement

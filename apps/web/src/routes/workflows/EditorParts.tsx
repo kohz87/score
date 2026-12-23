@@ -11,7 +11,8 @@ import type { EditorIssue, IssueIndex } from './workflow-validation.ts'
 
 // The smaller parts of the editor: outline, start inputs and the list of problems.
 
-export type Selection = { kind: 'node' | 'edge'; id: string } | null
+/** What the person picked: a step, a connection in the outline, or how the workflow starts. */
+export type Selection = { kind: 'node' | 'edge'; id: string } | { kind: 'start' } | null
 
 /** Every step in reading order with where each connection goes: the text equivalent of the canvas. */
 export function Outline({

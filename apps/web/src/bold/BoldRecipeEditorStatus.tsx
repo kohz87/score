@@ -6,11 +6,13 @@ import type { BoldRecipeEditorState } from './use-bold-recipe-editor-state.ts'
 
 export function BoldRecipeEditorStatus({
   detail,
+  example = false,
   notice,
   state,
   actions,
 }: {
   detail: WorkflowDetail | null
+  example?: boolean
   notice: string
   state: BoldRecipeEditorState
   actions: BoldRecipeEditorActions
@@ -27,7 +29,7 @@ export function BoldRecipeEditorStatus({
     graphDraft,
     problems,
     removeWithRuns,
-    runCount,
+    runs,
     saveProblem,
     saved,
     selectNode,
@@ -58,11 +60,7 @@ export function BoldRecipeEditorStatus({
             {problemTargetId && (
               <>
                 {' '}
-                <button
-                  type="button"
-                  className="bold-link"
-                  onClick={() => selectNode(problemTargetId)}
-                >
+                <button type="button" className="link" onClick={() => selectNode(problemTargetId)}>
                   Show it
                 </button>
               </>
@@ -72,7 +70,7 @@ export function BoldRecipeEditorStatus({
                 {' · '}
                 <button
                   type="button"
-                  className="bold-link"
+                  className="link"
                   aria-expanded={allProblems}
                   aria-controls={allProblemsId}
                   onClick={() => setAllProblems((open) => !open)}
@@ -92,11 +90,7 @@ export function BoldRecipeEditorStatus({
                     {target && (
                       <>
                         {' '}
-                        <button
-                          type="button"
-                          className="bold-link"
-                          onClick={() => selectNode(target)}
-                        >
+                        <button type="button" className="link" onClick={() => selectNode(target)}>
                           Show it
                         </button>
                       </>
@@ -109,12 +103,15 @@ export function BoldRecipeEditorStatus({
         </div>
       )}
       {problems.length === 0 && warnings > 0 && (
-        <p className="small muted">
+        <p className="bold-rp-strip">
           {warnings} {warnings === 1 ? 'warning' : 'warnings'} — saving is still allowed.
         </p>
       )}
+      {example && (
+        <p className="bold-rp-strip">An example to start from. Change it to fit, then save it.</p>
+      )}
       {notice && (
-        <p className="small muted bold-recipes-notice" role="status">
+        <p className="bold-rp-strip" role="status">
           {notice}
         </p>
       )}
@@ -124,7 +121,7 @@ export function BoldRecipeEditorStatus({
       {deletingRuns && saved.workflowId && (
         <DeleteWithRunsDialog
           name={detail?.name ?? draft.name}
-          runs={runCount}
+          runs={runs.length}
           pending={removeWithRuns.isPending}
           error={removeWithRuns.isError ? describeError(removeWithRuns.error) : ''}
           onCancel={actions.cancelDeleteWithRuns}
@@ -164,7 +161,7 @@ export function BoldRecipeEditorStatus({
       )}
 
       {saveProblem && (
-        <p role="alert" className="bold-error">
+        <p role="alert" className="bold-rp-strip bold-error">
           {saveProblem}
         </p>
       )}

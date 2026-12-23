@@ -34,13 +34,8 @@ export function BoldRecipeInspector({
   return graph ? (
     graphNode ? (
       <fieldset className="bold-rp-readonly" disabled={viewing}>
-        {where && (where.after.length > 0 || where.beside.length > 0) && (
-          <p className="small muted rl-where">
-            {where.after.length > 0 ? `Runs after ${where.after.join(', ')}` : 'Runs first'}
-            {where.beside.length > 0 ? ` · beside ${where.beside.join(', ')}` : ''}
-          </p>
-        )}
         <NodeInspector
+          step={recipeLayout.stepOf.get(graphNode.id) ?? null}
           draft={graphDraft}
           node={graphNode}
           agents={agents}
@@ -49,6 +44,12 @@ export function BoldRecipeInspector({
           onDelete={() => actions.deleteNode(graphNode.id)}
           announce={setAnnouncement}
         />
+        {where && (where.after.length > 0 || where.beside.length > 0) && (
+          <p className="small muted rl-where">
+            {where.after.length > 0 ? `Runs after ${where.after.join(', ')}` : 'Runs first'}
+            {where.beside.length > 0 ? ` · beside ${where.beside.join(', ')}` : ''}
+          </p>
+        )}
         {!viewing && graphNode.kind !== 'end' && (
           <div className="rl-aside-add">
             <AddMenu
@@ -62,14 +63,7 @@ export function BoldRecipeInspector({
           </div>
         )}
       </fieldset>
-    ) : (
-      <div className="wf-inspector wf-inspector--empty">
-        <h3>Nothing selected</h3>
-        <p className="small muted">
-          Select a step on the graph, or a problem above, to edit it here.
-        </p>
-      </div>
-    )
+    ) : null
   ) : selectedRow ? (
     <RecipeInspector
       row={selectedRow}

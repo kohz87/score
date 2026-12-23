@@ -8,6 +8,8 @@ import {
   openMore,
   openRecipes,
   openRecipeText,
+  showText,
+  side,
   steps,
   workflowDetail,
   workflows,
@@ -121,7 +123,7 @@ test('the graph editor adds, connects and removes steps, keeps keyboard use, and
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openRecipes(page, 'new')
-  await expect(page.getByRole('tab', { name: 'Graph', selected: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Canvas', selected: true })).toBeVisible()
   const name = `Drawn ${Date.now().toString(36)}`
   await page.getByRole('textbox', { name: 'Workflow name' }).fill(name)
 
@@ -165,8 +167,9 @@ test('the graph editor adds, connects and removes steps, keeps keyboard use, and
   await (await openMore(page)).getByRole('button', { name: 'Undo' }).click()
   await expect(nodes).toHaveCount(3)
 
-  // The outline is the graph as text.
-  await page.getByText('Outline: the graph as text').click()
+  // The outline, in the list, is the graph as text.
+  await showText(page)
+  await page.getByText('Outline: where each step leads').click()
   await expect(page.getByRole('region', { name: 'Outline' })).toContainText('when done goes to')
 
   await expect(page.getByRole('status').filter({ hasText: 'Looks good' })).toBeVisible({
@@ -180,18 +183,19 @@ test('the graph editor adds, connects and removes steps, keeps keyboard use, and
   expect(detail.latest.definition.edges.length).toBeGreaterThanOrEqual(2)
 })
 
-test('a phone shows the library as one column, the recipe full width and the step settings as a bottom sheet', async ({
+test('a phone shows the list as the page, the recipe full width and the step settings as a bottom sheet', async ({
   page,
 }) => {
   await pair(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  // 3.29.0: the library is a column of cards; the editor has no list above it.
   await page.goto('/b/recipes')
-  const cards = page.getByRole('list', { name: 'Workflows', exact: true }).getByRole('listitem')
-  await expect(cards.first()).toBeVisible()
-  const first = await cards.first().boundingBox()
+  const rows = side(page).getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  const first = await rows.first().boundingBox()
   expect(first!.x + first!.width).toBeLessThanOrEqual(390)
+  expect(first!.width).toBeGreaterThan(300)
+  await expect(page.getByRole('region', { name: 'Workflow editor' })).toHaveCount(0)
   await openRecipes(page, 'new')
   await expect(page.getByRole('navigation', { name: 'Workflows', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: '‹ Workflows' })).toBeVisible()
@@ -202,7 +206,9 @@ test('a phone shows the library as one column, the recipe full width and the ste
   await page.locator('[data-node="step1"]').click()
   await expect(inspector(page)).toBeVisible()
   const panel = await inspector(page).boundingBox()
-  expect(panel!.x).toBeGreaterThanOrEqual(0)
+  // From edge to edge: at 340px it once left a strip of canvas beside it.
+  expect(panel!.x).toBe(0)
+  expect(panel!.width).toBe(390)
   expect(panel!.x + panel!.width).toBeLessThanOrEqual(390)
   expect(panel!.y + panel!.height).toBeGreaterThan(844 - 2)
   await page.getByRole('button', { name: 'Close step settings' }).click()

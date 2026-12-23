@@ -22,6 +22,39 @@
   gap: 0;
 }
 
+/* The Designer is one screen: the list, the canvas and the form scroll, the window doesn't. Under the safe-look banner
+   the shell already ends above it (bold-fit.css). */
+[data-ui='bold'] .bold-wfp-cols {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+@media (min-width: 901px) {
+  body:not(:has(.look-banner)):has(.bold-wfp-tool) [data-ui='bold'].bold-shell {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  [data-ui='bold'] .main:has(.bold-wfp-tool) {
+    min-height: 0;
+    padding-bottom: 0;
+    display: flex;
+  }
+
+  [data-ui='bold'] .bold-wfp-tool {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  /* The step form is a fixed sheet, so the page keeps the window's own scroll. */
+  [data-ui='bold'] .bold-wfp-cols {
+    display: block;
+  }
+}
+
 [data-ui='bold'] .bold-wfp-stack {
   display: flex;
   flex-direction: column;
@@ -77,6 +110,11 @@
   }
 }
 
+/* The page's action sits at the far end of its line, as in the prototype. */
+[data-ui='bold'] .bold-wfp-lede-row > button {
+  margin-left: auto;
+}
+
 [data-ui='bold'] .bold-wfp-note {
   margin: 0;
   color: var(--muted);
@@ -90,48 +128,95 @@
 [data-ui='bold'] .bold-wfp-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 [data-ui='bold'] .bold-wfp-table th {
-  padding: 0 var(--s2) var(--s3) 0;
+  padding: var(--s1) var(--s3) var(--s2) 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
 
 [data-ui='bold'] .bold-wfp-table td {
-  padding: var(--s3) var(--s2) var(--s3) 0;
+  height: calc(var(--btn-h) + 2 * var(--s2));
+  padding: var(--s2) var(--s3) var(--s2) 0;
   border-top: 1px solid var(--line);
   vertical-align: middle;
 }
 
+[data-ui='bold'] .bold-wfp-table .bold-wfp-took {
+  font-family: var(--font-m);
+  font-size: 13px;
+}
+
 [data-ui='bold'] .bold-wfp-table .bold-wfp-open {
+  padding-right: 0;
   text-align: right;
 }
 
 [data-ui='bold'] .bold-wfp-chip {
   display: inline-block;
-  padding: 2px var(--s3);
+  padding: 3px var(--s3);
   border-radius: 999px;
-  background: var(--line2);
+  background: var(--field);
+  color: var(--ink2);
+  font-size: 13px;
   white-space: nowrap;
 }
 
 [data-ui='bold'] .bold-wfp-chip-wait {
+  background: var(--tag-bg);
+  color: var(--tag-ink);
   font-weight: 600;
 }
 
 [data-ui='bold'] .bold-wfp-chip-ok {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
   color: var(--ok);
 }
 
 [data-ui='bold'] .bold-wfp-chip-bad {
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
   color: var(--bad);
 }
 
-/* The page's action sits at the far end of its line, as in the prototype. */
-[data-ui='bold'] .bold-wfp-lede-row button {
-  margin-left: auto;
+/* A phone: a run is two lines, its name and Open, then how it went. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-wfp-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-ui='bold'] .bold-wfp-table tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--s1) var(--s3);
+    padding: var(--s3) 0;
+    border-top: 1px solid var(--line);
+  }
+
+  [data-ui='bold'] .bold-wfp-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-ui='bold'] .bold-wfp-table td:first-child {
+    grid-column: 1 / 3;
+    font-weight: 600;
+  }
+
+  [data-ui='bold'] .bold-wfp-table .bold-wfp-took {
+    text-align: right;
+  }
+
+  [data-ui='bold'] .bold-wfp-table .bold-wfp-open {
+    grid-area: 1 / 3;
+  }
 }

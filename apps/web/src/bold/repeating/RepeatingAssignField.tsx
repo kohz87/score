@@ -4,7 +4,7 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 import { useWorkflows } from '../../routes/workflows/workflow-queries.ts'
 import { Field } from './RepeatingFields.tsx'
-import { recipePath } from './RepeatingCells.tsx'
+import { boldRecipesLink } from '../bold-links.ts'
 
 // Tasks › Repeating (TR.2): Assigned to. "A workflow…" swaps the agent chips for the recipes; picking one opens that
 // recipe's own Repeats card (Tasks › Recipes), where a recipe's schedule is set.
@@ -61,7 +61,7 @@ function RecipeChoices({ onBack }: { onBack: () => void }) {
       )}
       <span className="bold-rj-agents">
         {items.map((recipe) => (
-          <Link key={recipe.id} to={recipePath(recipe.id)}>
+          <Link key={recipe.id} to={boldRecipesLink(recipe.id)}>
             {recipe.name}
           </Link>
         ))}

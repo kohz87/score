@@ -2,7 +2,7 @@ import type { WorkflowNodeKind } from '@score/contract'
 import type { RefObject } from 'react'
 import { Link } from 'react-router'
 import { clock } from '../live/resolved.ts'
-import { InputsEditor, Outline } from '../routes/workflows/EditorParts.tsx'
+import { Outline } from '../routes/workflows/EditorParts.tsx'
 import { RecipeLayers } from '../routes/workflows/RecipeLayers.tsx'
 import { WorkflowPreview } from '../routes/workflows/PreviewRun.tsx'
 import { boldRunLink } from './bold-links.ts'
@@ -11,6 +11,7 @@ import { BoldRecipeInspector } from './BoldRecipeInspector.tsx'
 import { RecipeStepRow } from './BoldRecipeText.tsx'
 import { RECIPE_STEP_LABEL } from './recipe-model.ts'
 import { RecipeSheet } from './RecipeSheet.tsx'
+import { useStartCard, WorkflowStart } from './workflows/WorkflowStart.tsx'
 import type { BoldRecipeEditorActions } from './use-bold-recipe-editor-actions.ts'
 import type { BoldRecipeEditorFocus } from './use-bold-recipe-editor-focus.ts'
 import type { BoldRecipeEditorState } from './use-bold-recipe-editor-state.ts'
@@ -30,7 +31,6 @@ export function BoldRecipeWorkspace({
     agents,
     analysis,
     commit,
-    draft,
     graph,
     graphDraft,
     graphNode,
@@ -41,23 +41,30 @@ export function BoldRecipeWorkspace({
     selectedNodeId,
     selectedRow,
     sel,
+    saved,
     selectNode,
     setGraph,
     setPreviewing,
     setSel,
-    shape,
-    versions,
+    startOpen,
     viewed,
     viewVersion,
     viewing,
   } = state
-  const { recipeLayout, sheet } = focus
-  const inspector = (
+  const { recipeLayout, sheet, sheetOpen } = focus
+  const startCard = useStartCard(saved.workflowId)
+  const openStart = () => setSel({ kind: 'start' })
+  const inspector = startOpen ? (
+    <WorkflowStart state={state} actions={actions} />
+  ) : (
     <BoldRecipeInspector state={state} actions={actions} recipeLayout={recipeLayout} />
   )
   return (
     <div className="bold-rp-body">
-      <section className="bold-rp-main" aria-label="The workflow">
+      <section
+        className={`bold-rp-main${graph ? ' bold-rp-dots-ground' : ''}`}
+        aria-label="The workflow"
+      >
         {graph ? (
           <div className="bold-rp-graph wf-editor">
             {overlay && previewing === null && !viewing && (
@@ -81,6 +88,7 @@ export function BoldRecipeWorkspace({
             ) : (
               <RecipeLayers
                 readOnly={viewing}
+                start={{ ...startCard, selected: startOpen, onSelect: openStart }}
                 states={viewing ? null : overlay?.nodes}
                 edges={viewing ? null : overlay?.edges}
                 draft={graphDraft}
@@ -92,10 +100,6 @@ export function BoldRecipeWorkspace({
                 onDeleteNode={actions.deleteNode}
               />
             )}
-            <details className="bold-rp-outline">
-              <summary>Outline: the graph as text</summary>
-              <Outline draft={graphDraft} issues={index} selected={sel} onSelect={setSel} />
-            </details>
           </div>
         ) : (
           <div className="bold-rp-text">
@@ -104,16 +108,30 @@ export function BoldRecipeWorkspace({
                 className="bold-inner bold-recipes-graphnote"
                 aria-label="Graph-only workflow"
               >
-                <b>This workflow is easier to edit as a graph.</b>
+                <b>This workflow is easier to edit on the canvas.</b>
                 <p>
                   {analysis.graphOnlyReasons.join(' ')} The step list can’t show every path
                   faithfully, so it is read-only here.
                 </p>
                 <button type="button" className="btn sm" onClick={() => setGraph(true)}>
-                  Open the graph
+                  Open the canvas
                 </button>
               </section>
             )}
+            <button
+              type="button"
+              className={`bold-step bold-rp-startrow${startOpen ? ' sel' : ''}`}
+              aria-current={startOpen ? 'true' : undefined}
+              onClick={openStart}
+            >
+              <span className="bold-step-mark" aria-hidden="true">
+                ▷
+              </span>
+              <span className="grow bold-step-copy">
+                <b>{startCard.title}</b>
+                <span className="small muted">starts · {startCard.pill}</span>
+              </span>
+            </button>
             <ol className="bold-recipes-list" aria-label="Steps">
               {analysis.rows.map((row) => (
                 <RecipeStepRow
@@ -122,7 +140,7 @@ export function BoldRecipeWorkspace({
                   analysis={analysis}
                   agents={agents}
                   editable={analysis.listable && !viewing}
-                  selected={selectedRow?.node.id === row.node.id}
+                  selected={!startOpen && selectedRow?.node.id === row.node.id}
                   moveProblems={moveProblems.get(row.node.id) ?? { up: null, down: null }}
                   onSelect={() => selectNode(row.node.id)}
                   onMove={(direction) => actions.move(row.node.id, direction)}
@@ -147,60 +165,33 @@ export function BoldRecipeWorkspace({
                 ))}
               </div>
             )}
+            <details className="bold-rp-outline">
+              <summary>Outline: where each step leads</summary>
+              <Outline
+                draft={graphDraft}
+                issues={index}
+                selected={sel}
+                // A connection is changed in the form of the step it leaves.
+                onSelect={(picked) =>
+                  selectNode(
+                    picked?.kind === 'edge'
+                      ? (graphDraft.edges.find((edge) => edge.id === picked.id)?.from ?? null)
+                      : picked?.kind === 'node'
+                        ? picked.id
+                        : null,
+                  )
+                }
+              />
+            </details>
           </div>
         )}
-
-        <details className="bold-inner bold-recipes-details">
-          <summary>Workflow details</summary>
-          <fieldset className="bold-recipes-details-fields" disabled={viewing}>
-            <label className="bold-lab">
-              Description (optional)
-              <textarea
-                className="bold-field"
-                rows={2}
-                maxLength={500}
-                value={draft.description ?? ''}
-                onChange={(event) => {
-                  const next = { ...draft }
-                  if (event.target.value === '') delete next.description
-                  else next.description = event.target.value
-                  commit(next, 'description')
-                }}
-              />
-            </label>
-            <div className="wf-editor bold-recipes-inputs">
-              <InputsEditor draft={draft} commit={commit} issues={shape} />
-            </div>
-          </fieldset>
-          {versions.length > 1 && (
-            <label className="bold-lab">
-              Start from an older version
-              <select
-                className="bold-field"
-                value=""
-                onChange={(event) => {
-                  const version = Number(event.target.value)
-                  if (version) void actions.loadOlder(version)
-                }}
-              >
-                <option value="">Choose a version…</option>
-                {[...versions].reverse().map((version) => (
-                  <option key={version.version} value={version.version}>
-                    Version {version.version}
-                    {version.used ? ' (used by runs)' : ''}, {version.nodes} steps
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </details>
       </section>
 
-      {(!sheet || graphNode) && (
+      {(!sheet || sheetOpen) && (
         <aside
           ref={aside}
-          className={`bold-inner bold-rp-aside bold-recipes-inspector wf-editor${sheet ? ' bold-rp-sheet' : ''}`}
-          aria-label="Selected step"
+          className={`bold-rp-aside bold-recipes-inspector wf-editor${sheet ? ' bold-rp-sheet' : ''}`}
+          aria-label={startOpen ? 'How it starts' : 'Selected step'}
           tabIndex={sheet ? -1 : undefined}
         >
           {sheet && (
@@ -209,7 +200,7 @@ export function BoldRecipeWorkspace({
               <button
                 type="button"
                 className="bold-rp-sheet-close"
-                aria-label="Close step settings"
+                aria-label={startOpen ? 'Close' : 'Close step settings'}
                 onClick={() => selectNode(null)}
               >
                 ×

@@ -36,7 +36,7 @@ test('the release recipe loads as seven numbered steps, is checked live, and und
   expect((title as HTMLInputElement).value).toBe('Typed, not undone')
 })
 
-test('a dirty draft asks before leaving for the library', async () => {
+test('a dirty draft asks before another workflow is opened, not when its own row is pressed again', async () => {
   const router = mount()
   await showText()
   fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
@@ -44,15 +44,19 @@ test('a dirty draft asks before leaving for the library', async () => {
   })
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
-  fireEvent.click(screen.getByRole('link', { name: '‹ Workflows' }))
+  const list = screen.getByRole('navigation', { name: 'Workflows' })
+  fireEvent.click(await within(list).findByRole('link', { name: /^Release notes/ }))
+  expect(confirm).not.toHaveBeenCalled()
+
+  fireEvent.click(within(list).getByRole('link', { name: /^lead decides/ }))
   await waitFor(() =>
     expect(confirm).toHaveBeenCalledWith('You have unsaved changes. Leave without saving?'),
   )
   expect(router.state.location.pathname).toBe('/b/workflows/wf-release')
 
   confirm.mockReturnValue(true)
-  fireEvent.click(screen.getByRole('link', { name: '‹ Workflows' }))
-  await waitFor(() => expect(router.state.location.pathname).toBe('/b/workflows'))
+  fireEvent.click(within(list).getByRole('link', { name: /^lead decides/ }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/b/workflows/lead-decides'))
 })
 
 test('a failed validation check says so and keeps Save disabled', async () => {
@@ -135,7 +139,7 @@ test('a conflict offers both classic choices and keeps the draft', async () => {
   expect(await screen.findByRole('button', { name: 'Save as version 5' })).toBeTruthy()
 })
 
-test('Run opens Start a job with this recipe, and a saved version can be viewed read-only', async () => {
+test('Run now opens Start a job with this recipe, and a saved version can be viewed read-only', async () => {
   const router = mount()
   fireEvent.click(await screen.findByRole('button', { name: 'More' }))
   fireEvent.change(await screen.findByLabelText('View a saved version (read-only)'), {
@@ -149,8 +153,11 @@ test('Run opens Start a job with this recipe, and a saved version can be viewed 
     ).toBe(false),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Back to my draft' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'More' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Run…' }))
+  // The first sight again: nothing to save, so it can run.
+  const run = screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement
+  expect(run.disabled).toBe(false)
+  expect(screen.queryByRole('button', { name: /^Save as version/ })).toBeNull()
+  fireEvent.click(run)
   await waitFor(() => expect(router.state.location.search).toBe('?start=job&recipe=wf-release'))
 })
 

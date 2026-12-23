@@ -86,7 +86,7 @@ test('a lead-decides run is listed with its title and the lead list is read too'
 
 test('no runs says where to start one', () => {
   renderAt('/b/workflows/runs')
-  expect(screen.getByText('No runs yet. Start one with Run in a chat… in Designer.')).toBeTruthy()
+  expect(screen.getByText('No runs yet. Start one with Run now in Designer.')).toBeTruthy()
   expect(screen.queryByRole('table')).toBeNull()
 })
 

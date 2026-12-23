@@ -1,7 +1,7 @@
 import type { WorkflowNode } from '@score/contract'
 import { expect, test } from 'vitest'
 import { releaseDefinition } from '../../../../../e2e/workflow-fixtures.ts'
-import { agentMeta, layoutRecipe, placement, usesOf } from './recipe-layers.ts'
+import { failureFacts, layoutRecipe, placement, plainText } from './recipe-layers.ts'
 import type { Draft } from './workflow-model.ts'
 
 const agent = (id: string, instruction = 'Do it.', extra: Partial<WorkflowNode> = {}) =>
@@ -173,11 +173,20 @@ test('a step with no connection is an orphan, not a first step; layer 0 stays th
   expect(none.orphans.map((entry) => entry.node.id)).toEqual(['b'])
 })
 
-test('uses reads inputs by label and earlier steps by number; meta says retries and what a failure does', () => {
+test('every step but the end is counted, whatever its kind, so the canvas and the list say the same number', () => {
+  const layout = layoutRecipe(releaseDefinition)
+  const nodes = layout.layers.flatMap((layer) => layer.nodes)
+  expect(nodes.filter(({ node }) => node.kind !== 'end').map(({ step }) => step)).toEqual(
+    nodes.filter(({ node }) => node.kind !== 'end').map((_, index) => index + 1),
+  )
+  for (const { node, step } of nodes) if (node.kind === 'end') expect(step).toBeNull()
+})
+
+test('a reference reads as its name; a failure is said only when it does not stop the run', () => {
   const draft = draftOf(
     [
       agent('a'),
-      agent('b', 'Review {{nodes.a.output}} about {{inputs.topic}} and {{ inputs.topic }}', {
+      agent('b', 'Review {{nodes.a.output}} about {{inputs.topic}}, {{ inputs.gone | x }}', {
         retries: 2,
         onFailure: 'route',
       }),
@@ -187,17 +196,16 @@ test('uses reads inputs by label and earlier steps by number; meta says retries 
     [{ name: 'topic', label: 'What changed', required: true, maxChars: 100 }],
   )
   const layout = layoutRecipe(draft)
-  const b = draft.nodes[1] as Extract<WorkflowNode, { kind: 'agent' }>
-  expect(usesOf(b, draft, layout.stepOf)).toEqual(['step 1', 'What changed'])
+  const [a, b] = draft.nodes as Extract<WorkflowNode, { kind: 'agent' }>[]
+  expect(plainText(b!.instruction, draft, layout.stepOf)).toBe(
+    'Review [step 1’s result] about [What changed], [gone]',
+  )
   const failed = layout.layers[1]!.nodes[0]!.routes.find(
     (route) => route.port === 'failed',
   )!.targets
-  expect(agentMeta(b, draft, layout, failed)).toBe(
-    'Uses: step 1, What changed · 2 retries · on failure: go to step 3',
-  )
-  expect(agentMeta(draft.nodes[0] as typeof b, draft, layout, [])).toBe(
-    'no retry · on failure: stop the run',
-  )
+  expect(failureFacts(b!, failed)).toBe('tries 2 more times · if it fails → step 3')
+  expect(failureFacts(b!, [])).toBe('tries 2 more times · if it fails → not connected yet')
+  expect(failureFacts(a!, [])).toBeNull()
 })
 
 test('placement says what a step runs after and what runs beside it', () => {

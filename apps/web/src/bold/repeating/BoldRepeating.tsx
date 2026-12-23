@@ -5,10 +5,9 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
 import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName, onTeam } from '../bold-agents.ts'
-import { Chips } from '../BoldTasksFilters.tsx'
 import { Sheet } from '../BoldTasksSheet.tsx'
 import { isCodingAgent } from '../models/model-model.ts'
-import { RepeatingCards, RepeatingTable } from './RepeatingList.tsx'
+import { RepeatingList } from './RepeatingList.tsx'
 import { RepeatingPanel } from './RepeatingPanel.tsx'
 import { WorkflowsHeader } from '../workflows/WorkflowsHeader.tsx'
 import {
@@ -24,7 +23,7 @@ import { useRecipeSchedules, useRepeatingActions, useRepeatingJobs } from './rep
 import './bold-repeating.css'
 
 // Workflows › Scheduled (TR.2, decisions 183 and 190): one list of every schedule, an agent's Hermes cron job or a
-// workflow's. Mock-ups: docs/design/bold/mockups/28-tasks-main, 28-tasks-edit, 28-tasks-phone (.dc.html).
+// workflow's. RT.U1-10: laid out as docs/design/v2/prototype `scheduled`.
 
 const PHONE = '(max-width: 600px)'
 const WIDE = '(min-width: 1280px)'
@@ -73,13 +72,12 @@ export function BoldRepeatingPage() {
   const byId = (id: string) => agents.find((agent: AgentSummary) => agent.id === id)
   const recipeCount = rows.filter((row) => row.kind === 'recipe').length
   const options = [
-    { id: null, label: `Everyone · ${rows.length}` },
+    { id: '', label: `Everyone · ${rows.length}` },
     ...agentCounts(rows).map(([id, count]) => {
       const agent = byId(id)
       return {
         id,
         label: `${agent ? agentDisplayName(agent) : id} · ${count}`,
-        ...(agent ? { agent } : {}),
       }
     }),
     ...(recipeCount > 0 ? [{ id: RECIPES_FILTER, label: `Workflows · ${recipeCount}` }] : []),
@@ -150,12 +148,27 @@ export function BoldRepeatingPage() {
       <div className="bold-wfp-view bold-wfp-stack">
         <div className="bold-wfp-lede-row">
           <p>
-            Work that runs on a schedule, across the team. Assign it to an agent, or to a workflow
-            when several agents take part.
+            Prompts and workflows that run on their own. A run can land in a chat; what needs you
+            waits in Needs you.
           </p>
+          {options.length > 2 && (
+            <label className="bold-rj-filter">
+              <span>Assigned to</span>
+              <select
+                value={active ?? ''}
+                onChange={(event) => setFilter(event.target.value || null)}
+              >
+                {options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             type="button"
-            className="bold-rj-new"
+            className="btn primary"
             aria-label="New schedule"
             disabled={hermes.length === 0}
             onClick={() => {
@@ -163,7 +176,7 @@ export function BoldRepeatingPage() {
               setOpen({ job: null })
             }}
           >
-            {phone ? '+' : '+ New schedule'}
+            + New schedule
           </button>
         </div>
         {loading && <p role="status">Reading schedules…</p>}
@@ -185,14 +198,8 @@ export function BoldRepeatingPage() {
         {!loading && !failed && rows.length === 0 && (
           <p className="bold-tb-none">No schedules yet. Add one, and it runs on its schedule.</p>
         )}
-        {rows.length > 0 && (
-          <Chips label="Assigned to" options={options} value={active} onPick={setFilter} />
-        )}
         <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>
-          <div className="bold-rj-main">
-            {rows.length > 0 &&
-              (phone ? <RepeatingCards {...list} /> : <RepeatingTable {...list} />)}
-          </div>
+          <div className="bold-rj-main">{rows.length > 0 && <RepeatingList {...list} />}</div>
           {opened && wide && (
             <aside className="bold-rj-aside" aria-label={label}>
               {panel}
@@ -201,9 +208,9 @@ export function BoldRepeatingPage() {
         </div>
         {rows.length > 0 && (
           <p className="bold-rj-footnote">
-            An agent’s job runs in Hermes even when Score is closed. A workflow’s runs are started
-            by Score, so Score has to be running at that time; a run it missed shows here as missed,
-            with Run now.
+            A Hermes agent’s job runs even when Score is closed. Score starts the other agents’ jobs
+            and the workflows, so it has to be running at that time; a workflow run it missed shows
+            here as missed, with Run now.
           </p>
         )}
         {opened && !wide && (

@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useStreamQuery } from '../data/query-client.ts'
 import { taskAgentsQuery } from '../data/task-queries.ts'
+import { exampleDraft, firstAgentId } from '../routes/workflows/workflow-example.ts'
 import { starterDraft } from '../routes/workflows/workflow-model.ts'
 import { useWorkflow, useWorkflows } from '../routes/workflows/workflow-queries.ts'
 import { boldRecipesLink, boldStartJobLink } from './bold-links.ts'
 import { BoldRecipeEditor } from './BoldRecipeEditor.tsx'
-
-const BUILT_IN = 'lead-decides'
+import { BackToWorkflows } from './workflows/BackToWorkflows.tsx'
+import { LEAD_DECIDES } from './workflows/WorkflowsSide.tsx'
 
 export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
   const navigate = useNavigate()
@@ -15,26 +16,25 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
   const agentsQuery = useStreamQuery(taskAgentsQuery)
   const agents = agentsQuery.data ?? []
   // A new recipe is made once per visit, when the team is known (its first step needs an agent).
-  const [notice, setNotice] = useState('')
+  // What was last done is said on the workflow it was done to, not on the next one opened.
+  const [said, setSaid] = useState({ id: '', text: '' })
   const recipes = useMemo(() => workflows.data?.items ?? [], [workflows.data])
   const selected = workflowId
-  const isReal = selected !== 'new' && selected !== BUILT_IN
+  const notice = said.id === selected ? said.text : ''
+  const unsaved = selected === 'new' || selected === 'example'
+  const isReal = !unsaved && selected !== LEAD_DECIDES
   const detail = useWorkflow(isReal ? selected : undefined)
   const teamKnown = agentsQuery.status === 'success'
-  const newDraft = useMemo(() => {
-    const starter = starterDraft(
-      agents.find((agent) => !agent.runtime || agent.runtime === 'hermes')?.id ??
-        agents[0]?.id ??
-        '',
-    )
-    return { ...starter, name: 'Untitled workflow' }
-    // The agent list only seeds the first step, once it has loaded.
+  const newDraft = useMemo(
+    () => (selected === 'example' ? exampleDraft(agents) : starterDraft(firstAgentId(agents))),
+    // The agent list only seeds the first steps, once it has loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamKnown])
+    [teamKnown, selected],
+  )
   if (isReal && !detail.data) {
     return (
       <div className="bold-rp" data-ui-page="recipes">
-        <BackToRecipes />
+        <BackToWorkflows />
         <section className="bold-rp-main" aria-label="Workflow editor">
           {detail.isError ? (
             <p role="alert" className="bold-error">
@@ -43,7 +43,7 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
           ) : workflows.isError ? (
             <p role="alert" className="bold-error">
               Couldn’t load workflows.{' '}
-              <button type="button" className="bold-link" onClick={() => void workflows.refetch()}>
+              <button type="button" className="link" onClick={() => void workflows.refetch()}>
                 Try again
               </button>
             </p>
@@ -56,10 +56,10 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
       </div>
     )
   }
-  if (selected === 'new' && agentsQuery.status !== 'success')
+  if (unsaved && agentsQuery.status !== 'success')
     return (
       <div className="bold-rp" data-ui-page="recipes">
-        <BackToRecipes />
+        <BackToWorkflows />
         {agentsQuery.status === 'error' ? (
           <p role="alert" className="bold-error">
             Couldn’t load the team, so the workflow can’t choose agents.
@@ -72,21 +72,39 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
       </div>
     )
 
-  if (selected === BUILT_IN)
+  if (selected === LEAD_DECIDES)
     return (
       <div className="bold-rp" data-ui-page="recipes">
-        <BackToRecipes />
-        <section className="bold-rp-main" aria-label="Workflow editor">
-          <h2 className="bold-rp-title">lead decides</h2>
-          <p className="muted">
-            The built-in workflow. It has no fixed steps: the lead plans each job, asks the agents
-            it needs, and pauses for you where a decision is yours. There is nothing to edit here.
-          </p>
-          <span>
-            <Link className="btn sm primary" to={boldStartJobLink()}>
-              Start a job
+        <section className="bold-rp-editor" aria-label="Workflow editor">
+          <div className="bold-rp-head">
+            <BackToWorkflows />
+            <div className="bold-rp-titles">
+              <h2 className="bold-rp-title">lead decides</h2>
+              <p className="bold-rp-meta">Built in. The lead plans each job.</p>
+            </div>
+            <Link className="btn ghost" to={boldStartJobLink()}>
+              ▶ Run now
             </Link>
-          </span>
+          </div>
+          <div className="bold-rp-body">
+            <div className="bold-rp-main bold-rp-dots-ground">
+              <div className="rl">
+                <div className="rl-card" data-kind="start">
+                  <span className="rl-kicker">starts</span>
+                  <b className="rl-title">When you start it</b>
+                  <span className="rl-pill">Manual</span>
+                </div>
+                <span className="rl-line" aria-hidden="true" />
+                <div className="rl-card">
+                  <b className="rl-title">The lead plans the job</b>
+                  <span className="rl-sub">
+                    It has no fixed steps: the lead asks the agents it needs, and pauses for you
+                    where a decision is yours. There is nothing to edit here.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
     )
@@ -99,21 +117,27 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
     agents,
     notice,
     onSaved: (id: string, version: number) => {
-      setNotice(`Saved as version ${version}.`)
-      if (selected === 'new') after(id)
+      setSaid({ id, text: `Saved as version ${version}.` })
+      if (unsaved) after(id)
     },
     onDeleted: () => {
-      // The library says so (router state, so a reload doesn't repeat it).
+      // The list says so (router state, so a reload doesn't repeat it).
       void navigate(boldRecipesLink(), { replace: true, state: { deletedRecipe: true } })
     },
     onDuplicated: (id: string) => {
-      setNotice('Made a copy. It is saved as version 1.')
+      setSaid({ id, text: 'Made a copy. It is saved as version 1.' })
       after(id)
     },
-    onNotice: setNotice,
+    onNotice: (text: string) => setSaid({ id: selected, text }),
   }
-  return selected === 'new' ? (
-    <BoldRecipeEditor key="new" detail={null} initialDefinition={newDraft} {...common} />
+  return unsaved ? (
+    <BoldRecipeEditor
+      key={selected}
+      example={selected === 'example'}
+      detail={null}
+      initialDefinition={newDraft}
+      {...common}
+    />
   ) : (
     <BoldRecipeEditor
       key={detail.data!.id}
@@ -121,13 +145,5 @@ export function BoldRecipeRoute({ workflowId }: { workflowId: string }) {
       initialDefinition={detail.data!.latest.definition}
       {...common}
     />
-  )
-}
-
-function BackToRecipes() {
-  return (
-    <Link className="bold-rp-back" to={boldRecipesLink()}>
-      ‹ Workflows
-    </Link>
   )
 }

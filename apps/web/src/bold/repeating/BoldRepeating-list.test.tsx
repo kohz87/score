@@ -17,6 +17,9 @@ const recipe = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
+const listed = async () =>
+  within(await screen.findByRole('list', { name: 'Schedules' })).findAllByRole('listitem')
+
 function seed() {
   state.jobs = [
     job('b1', 'builder', {
@@ -33,42 +36,58 @@ function seed() {
 test('the list shows jobs and recipes with schedule words, model, results and state', async () => {
   seed()
   mount()
-  const table = await screen.findByRole('table')
-  const rows = within(table).getAllByRole('row')
-  expect(rows).toHaveLength(5)
-  const morning = within(rows[1]!)
+  const rows = await listed()
+  expect(rows).toHaveLength(4)
+  const morning = within(rows[0]!)
   expect(morning.getByText('Morning summary')).toBeTruthy()
   expect(morning.getByText('Summarise yesterday')).toBeTruthy()
   expect(morning.getByText('Every day, 08:00')).toBeTruthy()
   expect(await morning.findByText('its own · demo-model')).toBeTruthy()
-  expect(morning.getByText('Team room')).toBeTruthy()
-  expect(morning.getByText('On')).toBeTruthy()
-  expect(within(rows[2]!).getByText('Mondays, 09:00')).toBeTruthy()
-  expect(within(rows[2]!).getByText('Paused')).toBeTruthy()
-  expect(within(rows[2]!).getByText('Just the run')).toBeTruthy()
-  expect(within(rows[3]!).getByText('Every 2 hours')).toBeTruthy()
-  const pinned = within(rows[3]!).getByText('deep · pinned')
+  expect(morning.getByText(/to Team room$/)).toBeTruthy()
+  expect(morning.getByRole('switch').getAttribute('aria-checked')).toBe('true')
+  expect(within(rows[1]!).getByText('Mondays, 09:00')).toBeTruthy()
+  expect(within(rows[1]!).getByText('Paused · Just the run')).toBeTruthy()
+  expect(within(rows[1]!).getByRole('switch').getAttribute('aria-checked')).toBe('false')
+  expect(within(rows[2]!).getByText('Every 2 hours')).toBeTruthy()
+  const pinned = within(rows[2]!).getByText('deep · pinned')
   expect(pinned.className).toContain('is-pinned')
-  const release = within(rows[4]!)
-  expect(release.getByText('per step')).toBeTruthy()
-  expect(release.getByRole('link', { name: 'Workflow · Release notes' }).getAttribute('href')).toBe(
+  const release = within(rows[3]!)
+  expect(release.getByText('a model per step')).toBeTruthy()
+  expect(release.getByText('Workflow')).toBeTruthy()
+  expect(release.getByText('On')).toBeTruthy()
+  expect(release.getByRole('link', { name: 'Release notes' }).getAttribute('href')).toBe(
     '/b/workflows/wf1',
   )
-  expect(release.getByRole('link', { name: 'Edit Release notes' })).toBeTruthy()
+  // Edit opens the form that holds the schedule.
+  expect(release.getByRole('link', { name: 'Edit Release notes' }).getAttribute('href')).toBe(
+    '/b/workflows/wf1#start',
+  )
 })
 
-test('chips filter by agent and recipes, with counts', async () => {
+test('the list filters by agent and by workflows, with counts', async () => {
   seed()
   mount()
-  await screen.findByRole('table')
-  const chips = screen.getByRole('group', { name: 'Assigned to' })
-  for (const name of ['Everyone · 4', 'builder · 2', 'lead · 1', 'Workflows · 1'])
-    expect(within(chips).getByRole('button', { name })).toBeTruthy()
-  fireEvent.click(within(chips).getByRole('button', { name: 'builder · 2' }))
-  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3)
-  fireEvent.click(within(chips).getByRole('button', { name: 'Workflows · 1' }))
+  await listed()
+  const filter = screen.getByRole('combobox', { name: 'Assigned to' }) as HTMLSelectElement
+  await waitFor(() =>
+    expect([...filter.options].map((option) => option.textContent)).toEqual([
+      'Everyone · 4',
+      'builder · 2',
+      'lead · 1',
+      'Workflows · 1',
+    ]),
+  )
+  const pick = (label: string) =>
+    fireEvent.change(filter, {
+      target: { value: [...filter.options].find((option) => option.textContent === label)!.value },
+    })
+  pick('builder · 2')
+  expect(await listed()).toHaveLength(2)
+  pick('Workflows · 1')
   expect(screen.queryByText('Morning summary')).toBeNull()
   expect(screen.getByText('Release notes')).toBeTruthy()
+  pick('Everyone · 4')
+  expect(await listed()).toHaveLength(4)
 })
 
 test('a missed or failed recipe run says so in words, as a protected note', async () => {
@@ -124,26 +143,30 @@ test('an empty list says so and still offers the new job', async () => {
   expect(screen.getByRole('button', { name: 'New schedule' })).toBeTruthy()
 })
 
-test('on a phone the list is cards', async () => {
+test('on a phone the list is the same cards', async () => {
   seed()
   state.phone = true
   mount()
-  const cards = await screen.findAllByRole('listitem')
+  const cards = await listed()
   expect(cards).toHaveLength(4)
-  expect(screen.queryByRole('table')).toBeNull()
   expect(within(cards[0]!).getByText('Every day, 08:00')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'New schedule' }).textContent).toBe('+')
+  expect(screen.getByRole('button', { name: 'New schedule' })).toBeTruthy()
 })
 
 test('the phone styles make every control 44px', () => {
   const list = readFileSync(join(__dirname, './bold-repeating-list.css'), 'utf8')
   const tabs = readFileSync(join(__dirname, '../workflows/workflows-page.css'), 'utf8')
   const panel = readFileSync(join(__dirname, './bold-repeating-panel.css'), 'utf8')
-  const phone = (css: string) => css.slice(css.indexOf('@media (max-width: 600px)'))
-  expect(phone(list)).toMatch(/\.bold-rj-new \{[^}]*width: 44px/)
-  expect(phone(list)).toMatch(/\.bold-rj-actions button,[\s\S]*height: 44px/)
-  expect(phone(list)).toMatch(/\.bold-tb-chips button[\s\S]*min-height: 44px/)
-  expect(phone(tabs)).toMatch(/min-height: 44px/)
+  const space = readFileSync(join(__dirname, '../space.css'), 'utf8')
+  const phone = (css: string) => css.slice(css.lastIndexOf('@media (max-width: 600px)'))
+  // New schedule, Run now, Edit, the filter and the title are as high as the shell's button, 44px for a finger.
+  expect(phone(space)).toMatch(/--btn-h: 44px/)
+  expect(list).toMatch(/\.bold-rj-filter select \{[^}]*height: var\(--btn-h\)/)
+  expect(phone(list)).toMatch(/\.bold-rj-title \{[^}]*min-height: var\(--btn-h\)/)
+  // The switch is 26px with 10px of its own above and below: 46px.
+  expect(list).toMatch(/\.bold-rj-switch \{[^}]*height: 26px/)
+  expect(list).toMatch(/\.bold-rj-switch::before \{[^}]*inset: -10px 0/)
+  expect(tabs.slice(tabs.indexOf('@media (max-width: 600px)'))).toMatch(/min-height: 44px/)
   expect(phone(panel)).toMatch(/height: 100dvh/)
   expect(phone(panel)).toMatch(/min-height: 44px/)
 })
@@ -153,7 +176,7 @@ test('results into an agent’s direct chat read "{agent} (direct)"', async () =
     job('d1', 'builder', { deliverTo: { roomId: 'direct-builder', roomName: 'builder' } }),
   ]
   mount()
-  expect(await screen.findByText('builder (direct)')).toBeTruthy()
+  expect(await screen.findByText(/to builder \(direct\)$/)).toBeTruthy()
 })
 
 test('the first job on an empty list opens its panel on a wide page', async () => {
@@ -174,18 +197,17 @@ test('rows say whether the model follows the agent or is pinned', async () => {
     job('p1', 'builder', { title: 'Pinned one', model: 'deep' }),
   ]
   mount()
-  const table = await screen.findByRole('table')
-  expect(await within(table).findAllByText('its own · demo-model')).toHaveLength(2)
-  const rows = within(table).getAllByRole('row')
+  const rows = await listed()
+  expect(await screen.findAllByText('its own · demo-model')).toHaveLength(2)
+  expect(within(rows[0]!).getByText('its own · demo-model')).toBeTruthy()
   expect(within(rows[1]!).getByText('its own · demo-model')).toBeTruthy()
-  expect(within(rows[2]!).getByText('its own · demo-model')).toBeTruthy()
-  expect(within(rows[3]!).getByText('deep · pinned')).toBeTruthy()
+  expect(within(rows[2]!).getByText('deep · pinned')).toBeTruthy()
 })
 
 test('an agent’s job turns on and off from its row; a workflow’s row keeps its state as words', async () => {
   seed()
   mount()
-  await screen.findByRole('table')
+  await listed()
   const on = screen.getByRole('switch', { name: 'Turn Morning summary on or off' })
   expect(on.getAttribute('aria-checked')).toBe('true')
   expect(screen.queryByRole('switch', { name: 'Turn Release notes on or off' })).toBeNull()
@@ -196,4 +218,13 @@ test('an agent’s job turns on and off from its row; a workflow’s row keeps i
     body: { enabled: false },
   })
   expect(await screen.findByText('Morning summary is paused.')).toBeTruthy()
+})
+
+test('the page says which schedules need Score running: not only workflows, also the jobs of agents Hermes doesn’t run', async () => {
+  seed()
+  mount()
+  await listed()
+  const note = screen.getByText(/even when Score is closed/).textContent
+  expect(note).toMatch(/^A Hermes agent’s job runs even when Score is closed/)
+  expect(note).toMatch(/Score starts the other agents’ jobs and the workflows/)
 })

@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { orchestrationsQuery } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
+import { timeAgo } from '../../routes/knowledge/knowledge-paths.ts'
 import { WorkflowsHeader } from './WorkflowsHeader.tsx'
 import { runRows, took, type RunRow } from './runs-model.ts'
 
-// RT.U1-3: the Runs view of Workflows. Columns: Workflow, Status, Started, Took, Open. No run number and no cost.
+// RT.U1-3: the Runs view of Workflows. Columns: Workflow, Status, Started, Took, Open: the prototype's, without the
+// run number and the cost, which a run's summary doesn't have.
 
 function startedText(iso: string): string {
   const date = new Date(iso)
@@ -29,10 +31,10 @@ function RunLine(props: { row: RunRow; now: Date }) {
           <span className={`bold-wfp-chip bold-wfp-chip-${row.tone}`}>{row.status}</span>
         )}
       </td>
-      <td>{started}</td>
-      <td>{took(row.startedAt, row.endedAt, now)}</td>
+      <td title={started}>{timeAgo(row.startedAt, now.getTime())}</td>
+      <td className="bold-wfp-took">{took(row.startedAt, row.endedAt, now)}</td>
       <td className="bold-wfp-open">
-        <Link to={row.to} aria-label={`Open ${row.name}, ${started}`}>
+        <Link className="btn sm ghost" to={row.to} aria-label={`Open ${row.name}, ${started}`}>
           Open
         </Link>
       </td>
@@ -68,7 +70,7 @@ export function WorkflowRuns() {
       </p>
     )
   } else if (rows.length === 0) {
-    body = <p className="bold-wfp-note">No runs yet. Start one with Run in a chat… in Designer.</p>
+    body = <p className="bold-wfp-note">No runs yet. Start one with Run now in Designer.</p>
   } else {
     body = (
       <div className="bold-wfp-scroll">

@@ -1,9 +1,9 @@
-/* Lines are 1px; a bracket spreads one line over the steps that run at the same time. */
+/* Lines are 2px; a bracket spreads one line over the steps that run at the same time. */
 [data-ui='bold'] .rl-line {
   flex: none;
-  width: 1px;
-  height: 14px;
-  background: var(--faint);
+  width: 2px;
+  height: 12px;
+  background: var(--line);
 }
 [data-ui='bold'] .rl-group {
   display: flex;
@@ -15,7 +15,7 @@
   flex: none;
   height: 14px;
   box-sizing: border-box;
-  border: 1px solid var(--faint);
+  border: 2px solid var(--line);
 }
 [data-ui='bold'] .rl-bracket--down {
   border-bottom: 0;
@@ -34,8 +34,8 @@
 }
 [data-ui='bold'] .rl-row {
   display: grid;
-  grid-template-columns: repeat(var(--rl-n, 2), 260px);
-  gap: 40px;
+  grid-template-columns: repeat(var(--rl-n, 2), minmax(0, 260px));
+  gap: var(--s5);
   align-items: stretch;
   justify-content: center;
 }
@@ -47,12 +47,12 @@
 }
 [data-ui='bold'] .rl-row .rl-card {
   width: auto;
-  padding: 14px 16px;
 }
 [data-ui='bold'] .rl-join {
   padding: 4px 12px;
   border-radius: 999px;
-  background: var(--panel);
+  border: 1px solid var(--line);
+  background: var(--bg);
   font-size: 12px;
   color: var(--muted);
 }
@@ -68,7 +68,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--field);
   color: var(--ink);
@@ -76,6 +76,16 @@
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
+}
+[data-ui='bold'] .rl-plus:hover,
+[data-ui='bold'] .rl-plus[aria-expanded='true'] {
+  border-color: #7c6cf2;
+}
+/* The target is the whole gap between two cards, so a finger finds it. */
+[data-ui='bold'] .rl-plus:not(.rl-plus--text)::before {
+  content: '';
+  position: absolute;
+  inset: -8px -22px;
 }
 [data-ui='bold'] .rl-plus:focus-visible {
   outline: 2px solid var(--ink);

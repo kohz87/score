@@ -1,5 +1,4 @@
-/* PLAN 11.10d / 2.8.0: the Recipes page (list, graph or step list, step settings), built from
-   docs/design/bold/prototype.html (mRecipe, .seg, .step) and the approved mock-up's layout (decision 131, board C). */
+/* The List view of a workflow: one hairline row a step, as the prototype's `.wlist`. */
 [data-ui='bold'] .bold-seg {
   display: inline-flex;
   gap: var(--s1);
@@ -25,45 +24,10 @@
   color: var(--hi-ink);
 }
 
-[data-ui='bold'] .bold-badge {
-  border-radius: 999px;
-  padding: 2px var(--s3);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-badge--ok {
-  color: var(--ok);
-  background: rgba(94, 227, 191, 0.18);
-}
-
-[data-ui='bold'] .bold-badge--bad {
-  color: var(--bad);
-  background: rgba(255, 151, 174, 0.18);
-}
-
-[data-ui='bold'] .bold-recipes-actions {
-  gap: var(--s3);
-  flex-wrap: wrap;
-}
-
-[data-ui='bold'] .bold-recipes-notice {
-  margin: 0;
-}
-
 [data-ui='bold'] .bold-inner {
   background: var(--deep);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);
-}
-
-[data-ui='bold'] .bold-recipes-inspector {
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
 }
 
 [data-ui='bold'] .bold-recipes-fields {
@@ -82,13 +46,14 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
 }
 
 [data-ui='bold'] .bold-recipes-row {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  padding: var(--s1) 0;
+  border-top: 1px solid var(--line);
 }
 
 [data-ui='bold'] .bold-recipes-rowmain {
@@ -107,12 +72,17 @@
   border-radius: var(--r-in);
   padding: var(--s3) var(--s4);
   text-align: left;
-  background: var(--deep);
+  background: transparent;
   color: var(--ink);
 }
 
+[data-ui='bold'] .bold-step:hover {
+  background: var(--field);
+}
+
 [data-ui='bold'] .bold-step.sel {
-  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px #7c6cf2;
 }
 
 [data-ui='bold'] .bold-step-copy {

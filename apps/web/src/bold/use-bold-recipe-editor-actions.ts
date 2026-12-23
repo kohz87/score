@@ -9,6 +9,7 @@ import {
   insertStepOnEdge,
   removeNodeJoining,
 } from '../routes/workflows/workflow-model.ts'
+import { firstAgentId } from '../routes/workflows/workflow-example.ts'
 import { fetchWorkflowVersion, latestVersionOf } from '../routes/workflows/workflow-queries.ts'
 import { placeNewNode } from '../routes/workflows/workflow-layout.ts'
 import { describeError } from './bold-recipe-editor-model.ts'
@@ -59,12 +60,7 @@ export function useBoldRecipeEditorActions(
   /** The text view's add: a step in the line, before the end. */
   function add(kind: WorkflowNodeKind) {
     if (!analysis.listable) return
-    const agentId =
-      kind === 'agent'
-        ? (agents.find((agent) => !agent.runtime || agent.runtime === 'hermes')?.id ??
-          agents[0]?.id ??
-          '')
-        : ''
+    const agentId = kind === 'agent' ? firstAgentId(agents) : ''
     const result = addRecipeStep(draft, kind, agentId)
     if ('error' in result) {
       onNotice(result.error)

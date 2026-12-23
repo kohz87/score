@@ -8,12 +8,9 @@ import { useBoldRecipeEditorActions } from './use-bold-recipe-editor-actions.ts'
 import { useBoldRecipeEditorFocus } from './use-bold-recipe-editor-focus.ts'
 import { useBoldRecipeEditorState } from './use-bold-recipe-editor-state.ts'
 
-// PLAN 11.10d, rebuilt as a page in 2.8.0 (decision 131, board C) and as a library in 3.29.0 (decision 165, mock-ups
-// 23-recipes-*). A recipe is a 7.1 workflow: Settings > Recipes lists them as cards next to the built-in "lead decides"
-// (BoldRecipeLibrary.tsx); this file is the editor for one: a graph (the full editor: add, connect, move, delete,
-// keyboard on the canvas, preview, live states of a running copy) or "As text" (the step list). The step settings sit to
-// the right of both (a bottom sheet on a phone). Starting a run stays in Start a job (Run opens it with this recipe
-// chosen). A run is read in its chat; only one that belongs to no chat opens a read-only sheet over the library.
+// The editor of one workflow (RT.U1-10, docs/design/v2/prototype `workflows`): its line, then the canvas or the list of
+// steps, and beside either the form of the picked step (a sheet from the bottom on a narrow page). Starting a run stays in
+// Start a job; a run is read in its chat, and only one that belongs to no chat opens a read-only sheet over this page.
 
 export function BoldRecipeEditor(props: BoldRecipeEditorProps) {
   const root = useRef<HTMLElement>(null)
@@ -36,7 +33,7 @@ export function BoldRecipeEditor(props: BoldRecipeEditorProps) {
     <div className="bold-rp bold-re" data-ui-page="recipes">
       <section
         ref={root}
-        className={`bold-rp-editor${focus.sheet && state.graphNode ? ' bold-rp-main--sheet' : ''}`}
+        className={`bold-rp-editor${focus.sheetOpen ? ' bold-rp-main--sheet' : ''}`}
         aria-label="Workflow editor"
         tabIndex={-1}
         onKeyDown={actions.onKeyDown}
@@ -44,6 +41,7 @@ export function BoldRecipeEditor(props: BoldRecipeEditorProps) {
         <BoldRecipeEditorHeader state={state} actions={actions} moreButton={moreButton} />
         <BoldRecipeEditorStatus
           detail={props.detail}
+          example={props.example}
           notice={props.notice}
           state={state}
           actions={actions}

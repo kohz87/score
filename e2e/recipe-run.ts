@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { makeTeam, startInOwnChat } from './one-job-helpers.ts'
 
-// Starting a recipe from the Recipes page (2.8.0): Run… opens Start a job with the recipe chosen, and the run then opens
+// Starting a recipe from the Recipes page (2.8.0): Run now opens Start a job with the recipe chosen, and the run then opens
 // on its own page. Shared by the specs that used to start a workflow from the classic list.
 
 const web = { 'x-score-client': 'web' }
@@ -39,7 +39,7 @@ export async function finishStartJob(
   await dialog.getByRole('checkbox', { name: /Score controls the work it starts/ }).check()
   const start = dialog.getByRole('button', { name: 'Start the job' })
   await expect(start).toBeEnabled({ timeout: 30_000 })
-  // 3.28.0: Run… opens in the team room, which holds jobs already; the run starts in a chat of its own.
+  // 3.28.0: Run now opens in the team room, which holds jobs already; the run starts in a chat of its own.
   await startInOwnChat(page, 'Workflow')
   await expect(dialog.getByRole('heading', { name: 'Started' })).toBeVisible({ timeout: 30_000 })
 }
@@ -69,9 +69,7 @@ export async function startRecipe(
 ) {
   await page.goto(`/b/workflows/${id}`)
   await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
-  // 3.29.0: Run… is in the editor's ⋯ menu.
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Run…' }).click()
+  await page.getByRole('button', { name: 'Run now' }).click()
   await finishStartJob(page, inputs, options)
   await openRunOf(page, id)
 }

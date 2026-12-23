@@ -53,13 +53,13 @@ export function RepeatsCard({ workflowId }: { workflowId: string }) {
   return (
     <section className="bold-rs" aria-label="Repeats">
       <div className="bold-rs-head">
-        <h2>Repeats</h2>
+        <h3>Repeats</h3>
         {schedule && <span className="bold-rs-state">{schedule.enabled ? 'On' : 'Paused'}</span>}
       </div>
       {isError ? (
         <p role="alert" className="bold-error">
           Couldn’t load this workflow’s schedule.{' '}
-          <button type="button" className="bold-link" onClick={() => void refetch()}>
+          <button type="button" className="link" onClick={() => void refetch()}>
             Try again
           </button>
         </p>

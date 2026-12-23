@@ -149,9 +149,9 @@ export function setUpRecipeTests(options: RecipeTestOptions = {}) {
   const saveButton = () =>
     screen.getByRole('button', { name: 'Save as version 2' }) as HTMLButtonElement
 
-  /** The editor opens on the graph; the step list is the "As text" tab. */
+  /** The editor opens on the canvas; the step list is the List tab. */
   async function showText() {
-    fireEvent.click(await screen.findByRole('tab', { name: 'As text' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'List' }))
     return screen.findByRole('list', { name: 'Steps' })
   }
 
@@ -160,7 +160,7 @@ export function setUpRecipeTests(options: RecipeTestOptions = {}) {
       'matchMedia',
       (query: string) =>
         ({
-          matches: query.includes('width < 600px') || query.includes('width <= 860px'),
+          matches: query.includes('width < 600px') || query.includes('width <= 900px'),
           media: query,
           addEventListener() {},
           removeEventListener() {},
