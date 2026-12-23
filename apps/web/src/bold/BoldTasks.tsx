@@ -1,4 +1,3 @@
-import type { TaskSummary } from '@score/contract'
 import { useMemo, useRef, useState } from 'react'
 import { useStreamQuery } from '../data/query-client.ts'
 import { useMediaQuery } from '../data/use-media.ts'
@@ -11,6 +10,7 @@ import { Column } from './BoldTasksCards.tsx'
 import { TaskPanel } from './BoldTasksPanel.tsx'
 import { Sheet } from './BoldTasksSheet.tsx'
 import { roomName, type Lookup } from './bold-tasks-page-model.ts'
+import { useBoardDrag } from './use-board-drag.ts'
 import { useTaskMover } from './use-task-mover.ts'
 import './bold-tasks.css'
 
@@ -44,8 +44,7 @@ export function BoldTasksPage() {
   const [agentFilter, setAgentFilter] = useState<string | null>(null)
   const [roomFilter, setRoomFilter] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [dragged, setDragged] = useState<TaskSummary | null>(null)
-  const drag = { task: dragged, start: setDragged, end: () => setDragged(null) }
+  const drag = useBoardDrag()
   const mover = useTaskMover()
   const board = useRef<HTMLDivElement>(null)
 
@@ -109,6 +108,7 @@ export function BoldTasksPage() {
         <NewTaskDialog
           agents={agents}
           rooms={rooms}
+          tasks={all}
           onClose={() => setMaking(false)}
           onCreated={(made) => {
             setMaking(false)
@@ -165,6 +165,7 @@ export function BoldTasksPage() {
           <TaskPanel
             key={selected.id}
             task={selected}
+            tasks={all}
             lookup={lookup}
             mover={mover}
             onClose={() => setSelectedId(null)}

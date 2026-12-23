@@ -19,15 +19,24 @@ import {
   deliverId,
   formOf,
   formProblem,
+  isOwn,
   patchBody,
+  scheduleOf,
   type RepeatingForm,
 } from './repeating-form.ts'
+import { browserZone } from './schedule-words.ts'
 import { useRepeatingActions } from './repeating-queries.ts'
 
 // Tasks › Repeating (TR.2): the new / edit panel (mock-up 28-tasks-edit). Save sends only what changed; a changed
 // agent moves the job first (contract §22), then the rest goes to the job's new id.
 
 type Base = { job: RepeatingJob; form: RepeatingForm; target: string | null }
+
+/** Where the job works now; its agent's direct chat is written as none, for Score's jobs. */
+function targetOf(job: RepeatingJob, directId: string | null) {
+  const id = job.deliverTo?.roomId ?? null
+  return isOwn(job) && id === directId ? null : id
+}
 
 /** The server's words for what a move would lose; null for any other error. */
 const changesIn = (error: unknown): string | null =>
@@ -53,7 +62,7 @@ export function RepeatingPanel({
   job: RepeatingJob | null
   /** The jobs as listed now: the job's row can pause or resume it while the panel is open. */
   liveJobs?: readonly RepeatingJob[] | undefined
-  /** The agents a Hermes job can be assigned to. */
+  /** The agents that can have a job. */
   agents: readonly AgentSummary[]
   rooms: readonly Room[]
   directs: readonly Room[]
@@ -63,14 +72,16 @@ export function RepeatingPanel({
 }) {
   const actions = useRepeatingActions()
   const [base, setBase] = useState<Base | null>(() =>
-    job ? { job, form: formOf(job, rooms, directs), target: job.deliverTo?.roomId ?? null } : null,
+    job
+      ? {
+          job,
+          form: formOf(job, rooms, directs),
+          target: targetOf(job, directRoomId(rooms, directs, job.agentId)),
+        }
+      : null,
   )
-  const [form, setForm] = useState<RepeatingForm>(() => {
-    if (base) return base.form
-    // A job's results go to the agent's direct chat when it has one, else nowhere.
-    const blank = blankForm(firstAgentId)
-    return directRoomId(rooms, directs, firstAgentId) ? blank : { ...blank, deliver: 'none' }
-  })
+  const [form, setForm] = useState<RepeatingForm>(() => base?.form ?? blankForm(firstAgentId))
+  const own = isOwn(base?.job ?? null)
   const [recipes, setRecipes] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState<{ id: string; agentId: string } | null>(null)
@@ -95,7 +106,7 @@ export function RepeatingPanel({
   const moving = base !== null && form.agentId !== base.form.agentId
 
   async function save(accepts?: string) {
-    const problem = formProblem(form, directId)
+    const problem = formProblem(form, directId, own)
     if (problem) return setError(problem)
     setError(null)
     setChanges(null)
@@ -103,11 +114,11 @@ export function RepeatingPanel({
       if (!base) {
         await actions.create.mutateAsync({
           agentId: form.agentId,
-          body: createBody(form, directId),
+          body: createBody(form, null),
         })
         return onClose()
       }
-      let { job: current, form: before } = base
+      let { job: current, form: before, target } = base
       let leftBehind: string | null = null
       if (form.agentId !== before.agentId) {
         const moved = await actions.move.mutateAsync({
@@ -120,12 +131,15 @@ export function RepeatingPanel({
         leftBehind = moved.leftBehind
         if (leftBehind) setLeft({ id: leftBehind, agentId: before.agentId })
         before = { ...before, agentId: form.agentId }
-        setBase({ ...base, job: current, form: before })
+        target = targetOf(current, directId)
+        setBase({ job: current, form: before, target })
       }
-      const body = patchBody(before, form, base.target, directId)
+      // Score opens the direct chat itself, so its own job names none.
+      const direct = isOwn(current) ? null : directId
+      const body = patchBody(before, form, target, direct)
       if (Object.keys(body).length > 0)
         current = await actions.patch.mutateAsync({ id: current.id, body })
-      setBase({ job: current, form, target: deliverId(form, directId) })
+      setBase({ job: current, form, target: deliverId(form, direct) })
       if (!leftBehind) onClose()
     } catch (caught) {
       const why = changesIn(caught)
@@ -146,6 +160,10 @@ export function RepeatingPanel({
   }
 
   const current = base?.job
+  const foreignZone =
+    current?.timezone && current.timezone !== browserZone() && scheduleOf(form) === current.schedule
+      ? current.timezone
+      : null
   // Looked up by the id the panel now acts on: a move gives the job a new one and can leave the old copy listed.
   const enabled = liveJobs?.find((item) => item.id === current?.id)?.enabled ?? current?.enabled
   return (
@@ -176,7 +194,7 @@ export function RepeatingPanel({
         <span className="bold-rj-label">Title</span>
         <input value={form.title} onChange={(event) => change({ title: event.target.value })} />
       </label>
-      <WhenField form={form} now={now} onChange={change} />
+      <WhenField form={form} now={now} own={own} zone={foreignZone} onChange={change} />
       <AssignField
         agents={agents}
         agentId={form.agentId}
@@ -184,7 +202,7 @@ export function RepeatingPanel({
         onPick={(id) =>
           change({
             agentId: id,
-            ...(form.deliver === 'direct' && !directRoomId(rooms, directs, id)
+            ...(!own && form.deliver === 'direct' && !directRoomId(rooms, directs, id)
               ? { deliver: 'none' as const }
               : {}),
           })
@@ -203,10 +221,13 @@ export function RepeatingPanel({
         rooms={chats}
         deliver={form.deliver}
         roomId={form.roomId}
+        own={own}
+        cap={form.cap}
+        onCap={(cap) => change({ cap })}
         onDeliver={(deliver) => change({ deliver })}
         onRoom={(roomId) => change({ roomId })}
       />
-      {moving && <MoveNote from={nameOf(base.form.agentId)} to={nameOf(form.agentId)} />}
+      {moving && <MoveNote from={nameOf(base.form.agentId)} to={nameOf(form.agentId)} own={own} />}
       {changes?.agentId === form.agentId && (
         <ChangesNote why={changes.why} busy={busy} onAccept={() => void save(changes.why)} />
       )}

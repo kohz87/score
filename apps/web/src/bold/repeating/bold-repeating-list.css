@@ -1,3 +1,11 @@
+/* The line of an empty list. */
+[data-ui='bold'] .bold-tb-none {
+  padding: var(--s5);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  text-align: center;
+}
+
 /* Workflows › Scheduled (RT.U1-10): one card a schedule, from docs/design/v2/prototype (.card, .swhen, .switch). */
 [data-ui='bold'] .bold-rj-layout {
   display: flex;

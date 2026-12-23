@@ -102,8 +102,9 @@
 [data-ui='bold'] .bold-nav-count {
   position: absolute;
   top: 2px;
-  right: 8px;
-  padding: 0 5px;
+  /* Beside the 18px icon, however many digits it has: from its right edge outwards, never over it. */
+  left: calc(50% + 9px);
+  padding: 0 4px;
   border-radius: 8px;
   background: var(--you);
   color: #111;

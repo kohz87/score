@@ -1,12 +1,13 @@
 import type { AgentSummary } from '@score/contract'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { ApiError } from '../../data/api.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
 import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName, onTeam } from '../bold-agents.ts'
 import { Sheet } from '../BoldTasksSheet.tsx'
-import { isCodingAgent } from '../models/model-model.ts'
+import { agentCan } from '../agent-page/engine-sections.ts'
 import { RepeatingList } from './RepeatingList.tsx'
 import { RepeatingPanel } from './RepeatingPanel.tsx'
 import { WorkflowsHeader } from '../workflows/WorkflowsHeader.tsx'
@@ -22,11 +23,15 @@ import {
 import { useRecipeSchedules, useRepeatingActions, useRepeatingJobs } from './repeating-queries.ts'
 import './bold-repeating.css'
 
-// Workflows › Scheduled (TR.2, decisions 183 and 190): one list of every schedule, an agent's Hermes cron job or a
-// workflow's. RT.U1-10: laid out as docs/design/v2/prototype `scheduled`.
+// Workflows › Scheduled (TR.2, decisions 183 and 190): one list of every schedule: the jobs Score keeps, the ones
+// still in Hermes, and the workflows'. RT.U1-10: laid out as docs/design/v2/prototype `scheduled`.
 
 const PHONE = '(max-width: 600px)'
 const WIDE = '(min-width: 1280px)'
+
+/** The server's sentence when it refuses, else that it didn't work. */
+const refusal = (error: unknown, fallback: string) =>
+  error instanceof ApiError && error.status === 409 && error.message ? error.message : fallback
 
 /** `null` is the "New schedule" panel; a row is the job being edited. */
 type Open = { job: NonNullable<Row['job']> | null } | null
@@ -53,13 +58,13 @@ export function BoldRepeatingPage() {
   }, [])
 
   const agents = useMemo(() => (agentsState.data ?? []).filter(onTeam), [agentsState.data])
-  const hermes = useMemo(() => agents.filter((agent) => !isCodingAgent(agent)), [agents])
+  const workers = useMemo(() => agents.filter((agent) => agentCan(agent, 'schedules')), [agents])
   const rooms = useMemo(() => roomsState.data?.rooms ?? [], [roomsState.data])
   const directs = useMemo(() => roomsState.data?.directs ?? [], [roomsState.data])
   const directIds = useMemo(() => new Set(directs.map((room) => room.id)), [directs])
   const rows = useMemo(
     () => [
-      ...(jobs.data?.items ?? []).map((job) => jobRow(job, agents, directIds)),
+      ...(jobs.data?.items ?? []).map((job) => jobRow(job, agents, directIds, now)),
       ...(schedules.data?.items ?? []).map((item) => recipeRow(item, now)),
     ],
     [jobs.data, schedules.data, agents, directIds, now],
@@ -95,7 +100,7 @@ export function BoldRepeatingPage() {
         : actions.run.mutateAsync(row.id)
     started.then(
       () => setNotice(`Started ${row.title}.`),
-      () => setNotice(`Couldn’t start ${row.title}. Try again.`),
+      (error: unknown) => setNotice(refusal(error, `Couldn’t start ${row.title}. Try again.`)),
     )
   }
   const busy = actions.run.isPending || actions.runRecipe.isPending || actions.patch.isPending
@@ -104,24 +109,24 @@ export function BoldRepeatingPage() {
     setNotice(null)
     actions.patch.mutateAsync({ id: row.id, body: { enabled: !row.enabled } }).then(
       () => setNotice(`${row.title} is ${row.enabled ? 'paused' : 'on'}.`),
-      () => setNotice(`Couldn’t change ${row.title}. Try again.`),
+      (error: unknown) => setNotice(refusal(error, `Couldn’t change ${row.title}. Try again.`)),
     )
   }
-  const preferred = [wanted, active].find((id) => id && hermes.some((a) => a.id === id))
-  const firstAgentId = preferred ?? hermes[0]?.id ?? ''
+  const preferred = [wanted, active].find((id) => id && workers.some((a) => a.id === id))
+  const firstAgentId = preferred ?? workers[0]?.id ?? ''
   const close = () => {
     setOpen(null)
     setWantsNew(false)
   }
   // The link's panel opens once the agents are known, so the form starts with the right one.
-  const opened: Open = open ?? (wantsNew && hermes.length > 0 ? { job: null } : null)
+  const opened: Open = open ?? (wantsNew && workers.length > 0 ? { job: null } : null)
   const label = opened?.job ? `Edit ${opened.job.title}` : 'New schedule'
   const panel = opened && (
     <RepeatingPanel
       key={opened.job?.id ?? 'new'}
       job={opened.job}
       liveJobs={jobs.data?.items}
-      agents={hermes}
+      agents={workers}
       rooms={rooms}
       directs={directs}
       firstAgentId={firstAgentId}
@@ -170,7 +175,7 @@ export function BoldRepeatingPage() {
             type="button"
             className="btn primary"
             aria-label="New schedule"
-            disabled={hermes.length === 0}
+            disabled={workers.length === 0}
             onClick={() => {
               setWantsNew(false)
               setOpen({ job: null })
@@ -190,7 +195,10 @@ export function BoldRepeatingPage() {
                 return agent ? agentDisplayName(agent) : id
               })
               .join(', ')}
-            . They are missing from this list.
+            . They are missing from this list.{' '}
+            <button type="button" className="btn sm ghost" onClick={() => void jobs.refetch()}>
+              Try again
+            </button>
           </p>
         )}
         {schedules.isError && <p role="alert">Couldn’t read the workflow schedules.</p>}
@@ -208,9 +216,9 @@ export function BoldRepeatingPage() {
         </div>
         {rows.length > 0 && (
           <p className="bold-rj-footnote">
-            A Hermes agent’s job runs even when Score is closed. Score starts the other agents’ jobs
-            and the workflows, so it has to be running at that time; a workflow run it missed shows
-            here as missed, with Run now.
+            A Hermes agent’s job runs even when Score is closed, if it is marked Hermes here. Score
+            starts the other agents’ jobs and the workflows, and every new one, so it has to be
+            running at that time; a run it missed shows here as missed, with Run now.
           </p>
         )}
         {opened && !wide && (

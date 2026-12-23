@@ -122,7 +122,7 @@ test('the popover lists what uses the context, the model and the auto-compact po
   expect(ring.getAttribute('aria-expanded')).toBe('true')
   expect(panel.textContent).toContain('54,000 tokens used of 128,000 (42 %)')
   expect(panel.textContent).toContain('fake-model')
-  expect(panel.textContent).toContain('Hermes compacts automatically at 64,000 tokens (50 %)')
+  expect(panel.textContent).toContain('Compacts by itself at 64,000 tokens (50 %)')
   const rows = within(within(panel).getByRole('list')).getAllByRole('listitem')
   expect(rows.map((row) => row.textContent)).toEqual([
     'System prompt3,000 · 2.3 %',
@@ -151,12 +151,12 @@ test('without a breakdown the popover says so and still offers Compact', async (
   expect(within(panel).getByRole('button', { name: 'Compact' })).toBeDefined()
 })
 
-test('Compact asks first, posts keepRecent, shows progress and then Hermes’s before and after', async () => {
+test('Compact asks first, posts keepRecent, shows progress and then the before and after', async () => {
   mount()
   fireEvent.click(await screen.findByRole('button', { name: /Builder context/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Compact' }))
   expect(screen.getByRole('dialog').textContent).toContain(
-    'Hermes will summarise Builder’s older exchanges',
+    'Builder will summarise the older exchanges',
   )
   expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
   fireEvent.click(screen.getByRole('button', { name: 'Compact now' }))

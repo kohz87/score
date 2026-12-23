@@ -19,7 +19,7 @@ async function openEdit(title: string) {
 }
 const writes = () => state.requests.filter((item) => item.method !== 'GET')
 
-test('a new job: agent chips (Hermes agents only), fields, and one create with a key and the browser zone', async () => {
+test('a new job: agent chips (only agents whose engine has schedules), fields, and one create with a key and the browser zone', async () => {
   seed()
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'New schedule' }))
@@ -40,7 +40,8 @@ test('a new job: agent chips (Hermes agents only), fields, and one create with a
   fireEvent.change(within(panel).getByLabelText('Time'), { target: { value: '09:30' } })
   expect(within(panel).getByText(/your time \(.*\) · next: /)).toBeTruthy()
   fireEvent.click(within(who).getByRole('radio', { name: 'lead' }))
-  fireEvent.click(within(panel).getByRole('radio', { name: 'Nowhere, just the run' }))
+  // Every new job works in a chat: its agent's own, unless another is picked.
+  expect(within(panel).queryByRole('radio', { name: 'Nowhere, just the run' })).toBeNull()
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(screen.queryByRole('complementary', { name: 'New schedule' })).toBeNull(),
@@ -167,7 +168,7 @@ test('a move that could not remove the old job says who still has it, with Remov
   fireEvent.click(within(panel).getByRole('radio', { name: 'reviewer' }))
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   const text = await within(panel).findByText(
-    'builder still has it: Hermes didn’t remove it. Remove it there or try again.',
+    'builder still has the old one in Hermes. The copy is off: remove the old one, then turn the copy on.',
   )
   expect(text.parentElement!.getAttribute('data-protected')).toBe('block')
   // No other change: nothing to patch, and the panel stays open for the note.

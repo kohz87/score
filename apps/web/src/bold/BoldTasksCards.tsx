@@ -5,8 +5,10 @@ import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { agentDisplayName, agentNameColor } from './bold-agents.ts'
 import {
   BOARD_PLACES,
+  cardLine,
   DONE_LIMIT,
   elapsedLabel,
+  isFinished,
   moveTo,
   placeOf,
   placeTitle,
@@ -15,6 +17,7 @@ import {
   type BoardPlace,
 } from './bold-tasks-model.ts'
 import { agentOf, type Lookup } from './bold-tasks-page-model.ts'
+import type { BoardDrag } from './use-board-drag.ts'
 import type { TaskMover } from './use-task-mover.ts'
 
 export function AgentTag({ agent }: { agent: AgentSummary | undefined }) {
@@ -30,13 +33,17 @@ export function AgentTag({ agent }: { agent: AgentSummary | undefined }) {
 /** The one chip of a card: "In review" (shown in Doing), else the task's badge. "Needs you" is the column's own name. */
 function TaskChip({ task }: { task: TaskSummary }) {
   const { badge } = task
+  // Score's badge of a blocked task says only "Blocked", which its column says too; the card's line says why.
+  if (badge?.kind === 'blocked' && cardLine(task)) return null
   if (badge && badge.kind !== 'needs_you')
     return (
       <span className={`bold-tb-badge bold-tb-badge--${badge.kind}`} title={badge.label}>
         {badge.label}
       </span>
     )
-  return task.column === 'in_review' ? <span className="bold-tb-badge">In review</span> : null
+  return task.column === 'in_review' && !isFinished(task) ? (
+    <span className="bold-tb-badge">In review</span>
+  ) : null
 }
 
 /** Where the task stands and where it can go from here: the menu of a phone, a keyboard and anyone who doesn't drag. */
@@ -65,12 +72,6 @@ function PlaceChoice({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
   )
 }
 
-export type BoardDrag = {
-  task: TaskSummary | null
-  start: (task: TaskSummary) => void
-  end: () => void
-}
-
 function TaskCard({
   task,
   lookup,
@@ -89,6 +90,8 @@ function TaskCard({
   const { busy, sent, error } = mover.stateOf(task)
   const movable = busy === null && taskMoves(task).some((move) => move.to)
   const chat = taskChat(task, lookup.agents)
+  const line = cardLine(task)
+  const refused = drag.refusalOf(task)
   return (
     <article
       className={`bold-tb-card${needs ? ' bold-tb-need' : ''}`}
@@ -123,8 +126,13 @@ function TaskCard({
         </span>
         <PlaceChoice task={task} mover={mover} />
       </div>
+      {line && (
+        <p className="bold-tb-said" title={line}>
+          {line}
+        </p>
+      )}
       <div className="bold-tb-card-foot">
-        {needs && !movable && !busy && (
+        {needs && (!movable || isFinished(task)) && !busy && (
           <button type="button" className="btn sm bold-tb-decide" onClick={onPick}>
             Review and decide
           </button>
@@ -141,6 +149,11 @@ function TaskCard({
         )}
         <TaskChip task={task} />
       </div>
+      {refused && (
+        <p className="bold-tb-note" role="status">
+          {refused}
+        </p>
+      )}
       {sent?.to && (
         <p className="bold-tb-note" role="status">
           {sent.to === 'doing'
@@ -187,12 +200,15 @@ export function Column({
       data-column={id}
       data-drop={move ? (over ? 'over' : 'open') : undefined}
       onDragOver={(event) => {
+        if (drag.task) drag.hover(id)
         if (!move) return
         event.preventDefault()
         setOver(true)
       }}
       onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false)
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setOver(false)
+        drag.hover(null)
       }}
       onDrop={(event) => {
         setOver(false)

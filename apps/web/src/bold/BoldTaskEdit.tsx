@@ -1,4 +1,4 @@
-import type { AgentSummary, Room, TaskDetail } from '@score/contract'
+import type { AgentSummary, Room, TaskDetail, TaskSummary } from '@score/contract'
 import { useId, useRef, useState } from 'react'
 import { ApiError } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
@@ -18,16 +18,19 @@ export { TaskMoves } from './BoldTaskMoves.tsx'
 export function NewTaskDialog({
   agents,
   rooms,
+  tasks = [],
   onClose,
   onCreated,
 }: {
   agents: AgentSummary[]
   rooms: Room[]
+  /** The board's tasks; one that Score keeps and isn't done can be waited for. */
+  tasks?: TaskSummary[]
   onClose: () => void
   onCreated: (task: TaskDetail & { startFailed?: boolean }) => void
 }) {
   const ref = useDialogFocus(onClose)
-  const ids = { title: useId(), body: useId(), who: useId(), room: useId() }
+  const ids = { title: useId(), body: useId(), who: useId(), room: useId(), after: useId() }
   const choices = workers(agents)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -35,12 +38,14 @@ export function NewTaskDialog({
     choices.find((agent) => taskRefusal(agent) === null)?.id ?? '',
   )
   const [roomId, setRoomId] = useState('')
+  const [after, setAfter] = useState('')
   const [start, setStart] = useState<'now' | 'later'>('now')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const key = useRef(newId())
   const refresh = useTaskRefresh()
   const who = choices.find((agent) => agent.id === assignee)
+  const open = tasks.filter((task) => task.by === 'score' && task.column !== 'done')
 
   async function submit() {
     if (busy) return
@@ -57,6 +62,7 @@ export function NewTaskDialog({
           ...(body.trim() ? { body: body.trim() } : {}),
           ...(assignee ? { assignee } : {}),
           ...(roomId ? { roomId } : {}),
+          ...(after ? { dependsOn: [after] } : {}),
           start,
         },
         key.current,
@@ -152,7 +158,9 @@ export function NewTaskDialog({
               value={roomId}
               onChange={(event) => setRoomId(event.target.value)}
             >
-              <option value="">No chat</option>
+              <option value="">
+                {who ? `Direct chat with ${agentDisplayName(who)}` : 'No chat'}
+              </option>
               {rooms.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.name}
@@ -161,6 +169,26 @@ export function NewTaskDialog({
             </select>
           </div>
         </div>
+        {open.length > 0 && (
+          <>
+            <label htmlFor={ids.after} className="bold-tb-label">
+              After another task (optional)
+            </label>
+            <select
+              id={ids.after}
+              className="bold-tb-field"
+              value={after}
+              onChange={(event) => setAfter(event.target.value)}
+            >
+              <option value="">It waits for none</option>
+              {open.map((task) => (
+                <option key={task.id} value={task.id}>
+                  {task.key} {task.title}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <fieldset className="bold-tb-start">
           <legend className="bold-tb-label">Start</legend>
           <label data-on={start === 'now'}>

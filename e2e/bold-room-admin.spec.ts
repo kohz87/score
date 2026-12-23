@@ -64,9 +64,9 @@ test('compact from the ring: it asks first, shows Hermes’s before and after, a
   const panel = page.getByRole('dialog', { name: /context details/ })
   await expect(panel.getByText('What is using it')).toBeVisible()
   await expect(panel.getByRole('listitem').filter({ hasText: 'Messages' })).toBeVisible()
-  await expect(panel.getByText(/Hermes compacts automatically at 64,000 tokens/)).toBeVisible()
+  await expect(panel.getByText(/Compacts by itself at 64,000 tokens/)).toBeVisible()
   await panel.getByRole('button', { name: 'Compact' }).click()
-  await expect(panel.getByText(/Hermes will summarise .*older exchanges/)).toBeVisible()
+  await expect(panel.getByText(/ will summarise the older exchanges/)).toBeVisible()
   await panel.getByRole('button', { name: 'Compact now' }).click()
   await expect(panel.getByText(/Compacted: 40 → 12 messages, 54,000 → 9,000 tokens/)).toBeVisible({
     timeout: 15_000,
@@ -89,7 +89,7 @@ test('/compress asks for confirmation instead of sending a message, then compact
   await composer.press('Enter')
   await composer.press('Enter')
   const panel = page.getByRole('dialog', { name: /context details/ })
-  await expect(panel.getByText(/Hermes will summarise .*older exchanges/)).toBeVisible()
+  await expect(panel.getByText(/ will summarise the older exchanges/)).toBeVisible()
   await expect(composer).toHaveValue('')
   await panel.getByLabel('Exchanges kept word for word').fill('3')
   await panel.getByRole('button', { name: 'Compact now' }).click()

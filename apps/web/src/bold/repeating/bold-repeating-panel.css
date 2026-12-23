@@ -63,6 +63,10 @@
   gap: var(--s2);
 }
 
+[data-ui='bold'] .bold-rj-field .bold-rj-cap {
+  width: 7em;
+}
+
 [data-ui='bold'] .bold-rj-row {
   flex-wrap: wrap;
   align-items: center;

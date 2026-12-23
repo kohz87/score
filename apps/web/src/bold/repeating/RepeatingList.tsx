@@ -4,7 +4,7 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldRecipesLink } from '../bold-links.ts'
 import { NO_CHAT, type Row } from './repeating-rows.ts'
-import { nextWords, scheduleWords } from './schedule-words.ts'
+import { nextWords } from './schedule-words.ts'
 
 // Workflows › Scheduled (RT.U1-10): one card a schedule, across the page, as docs/design/v2/prototype `sched()`: on or
 // paused, what runs, when and where to, and what to do with it.
@@ -83,13 +83,15 @@ export function RepeatingList({ rows, agents, now, busy, onRun, onEdit, onToggle
                 </button>
               )}
               <span className="bold-rj-kind">{row.kind === 'recipe' ? 'Workflow' : 'Prompt'}</span>
+              {row.hermes && <span className="bold-rj-kind">Hermes</span>}
             </span>
             {row.what && <span className="bold-rj-sub">{row.what}</span>}
             <Who row={row} agent={agents.find((agent) => agent.id === row.agentId)} />
           </div>
           <div className="bold-rj-when">
-            <span>{scheduleWords(row.schedule)}</span>
+            <span>{row.when}</span>
             <span className="bold-rj-sub">{whereTo(row, now)}</span>
+            {row.last && <span className="bold-rj-sub">{row.last}</span>}
           </div>
           <span className="bold-rj-actions">
             <button

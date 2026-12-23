@@ -11,7 +11,6 @@ test('a create retried after a network error sends the same key; the next create
   const panel = await screen.findByRole('complementary', { name: 'New schedule' })
   fireEvent.change(within(panel).getByLabelText('Title'), { target: { value: 'Check deps' } })
   fireEvent.change(within(panel).getByLabelText('What it does'), { target: { value: 'Look' } })
-  fireEvent.click(within(panel).getByRole('radio', { name: 'Nowhere, just the run' }))
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   expect((await within(panel).findByRole('alert')).textContent).toMatch(/Couldn’t save/)
   fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))

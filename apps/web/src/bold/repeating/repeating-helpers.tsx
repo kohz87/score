@@ -60,6 +60,7 @@ export const repeating = {
   /** What the server says a moved job loses, by the agent it goes to. */
   moveChanges: {} as Record<string, string>,
   fail: new Set<string>(),
+  failStatus: 400,
   /** `METHOD path`s whose next request is lost on the way (a network error), once each. */
   drop: new Set<string>(),
   phone: false,
@@ -102,6 +103,7 @@ beforeEach(() => {
     moveLeftBehind: null,
     moveChanges: {},
     fail: new Set<string>(),
+    failStatus: 400,
     drop: new Set<string>(),
     phone: false,
     wide: true,
@@ -132,7 +134,10 @@ beforeEach(() => {
         return Promise.reject(new TypeError('Failed to fetch'))
       if (method !== 'GET' && repeating.fail.has(`${method} ${path}`))
         return Promise.resolve(
-          json({ error: { code: 'bad_request', message: 'Hermes said no.' } }, 400),
+          json(
+            { error: { code: 'bad_request', message: 'Hermes said no.' } },
+            repeating.failStatus,
+          ),
         )
       if (path === '/api/routines')
         return Promise.resolve(json({ items: repeating.jobs, unreadable: repeating.unreadable }))

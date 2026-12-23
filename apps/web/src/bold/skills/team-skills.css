@@ -1,0 +1,85 @@
+/* Settings › Tools and triggers › Skills (RT.R4-10). */
+[data-ui='bold'] .bold-sk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin-bottom: var(--s5);
+}
+
+[data-ui='bold'] .bold-sk h3 {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-sk-push {
+  margin-left: auto;
+}
+
+[data-ui='bold'] .bold-sk-row {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-sk-row .grow {
+  min-width: min(100%, 220px);
+}
+
+[data-ui='bold'] .bold-sk-inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .bold-sk-inside .btn[aria-pressed='true'] {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-sk-text {
+  max-height: 420px;
+  margin: 0;
+  padding: var(--s4);
+  overflow: auto;
+  border-radius: var(--r-in);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: var(--font-m);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-sk-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-card);
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-sk-preview :is(ul, p) {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-sk-preview ul {
+  max-height: 260px;
+  padding-left: var(--s5);
+  overflow: auto;
+  font-size: 13px;
+}
+
+/* On the block's own light or dark ground, whatever the page's is. */
+[data-ui='bold'] .bold-sk-preview .btn {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+[data-ui='bold'] .bold-sk-preview .btn.primary {
+  background: var(--hi-ink);
+  color: var(--hi-bg);
+}

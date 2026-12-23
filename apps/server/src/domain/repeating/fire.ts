@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { RepeatingFire } from '@score/contract'
 import { z } from 'zod'
-import { capabilitiesOf, isRemovedAgent } from '../../engines/engine-of.ts'
+import { capabilitiesOf, isHermesRuntime, isRemovedAgent } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
@@ -20,6 +20,7 @@ import {
   openFires,
   readFire,
   readRow,
+  RESTARTED,
   STOPPED,
   turnOff,
   type FireRow,
@@ -183,6 +184,8 @@ const TurnSchema = z.object({
   state: z.string(),
   stopped: z.number(),
   status: z.string().nullable(),
+  runtime: z.string().nullable(),
+  error: z.string().nullable(),
   parts: z.string().nullable(),
 })
 
@@ -191,7 +194,7 @@ function whyFailed(sqlite: DatabaseSync, fire: FireRow): string | null {
   const own = hasOwnJob(sqlite, fire)
   const found = sqlite
     .prepare(
-      `SELECT t.state, t.stop_requested_at IS NOT NULL AS stopped, r.status, m.parts FROM message_runs t
+      `SELECT t.state, t.stop_requested_at IS NOT NULL AS stopped, r.status, r.runtime, r.error, m.parts FROM message_runs t
        LEFT JOIN runs r ON r.id = t.run_id LEFT JOIN messages m ON m.id = t.message_id
        WHERE ${own ? 't.job_id = ?' : 't.chain_id = ?'} AND t.purpose IS NULL
        ORDER BY coalesce(r.ended_at, t.created_at) DESC, t.rowid DESC LIMIT 1`,
@@ -202,6 +205,9 @@ function whyFailed(sqlite: DatabaseSync, fire: FireRow): string | null {
   // A queued turn that a person ended has no reply that says so; one that couldn't start has.
   const ended = turn.state === 'failed' && turn.parts === null
   if (ended || turn.stopped === 1 || turn.status === 'cancelled') return STOPPED
+  // As for a task (`endingOf`): a Hermes run outlives a restart of Score, so one that is lost has a reason of its own.
+  if (turn.status === 'interrupted' && !(isHermesRuntime(turn.runtime) && turn.error))
+    return RESTARTED
   if (turn.state !== 'failed' && !['failed', 'interrupted'].includes(turn.status ?? '')) return null
   const parts = z
     .array(z.looseObject({ kind: z.string(), text: z.string().optional() }))

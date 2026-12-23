@@ -98,15 +98,16 @@ function isSettingsSection(value: string | undefined): value is SettingsSection 
 
 function Section({
   section,
-  agents,
+  agents: team,
 }: {
   section: SettingsSection
   agents: ReturnType<typeof useAgents>
 }) {
+  const agents = team ?? []
   const rooms = useStreamQuery(roomsQuery).data?.rooms ?? []
   switch (section) {
     case 'connections':
-      return <BoldConnections agents={agents} />
+      return <BoldConnections agents={agents} agentsLoading={team === undefined} />
     case 'workspaces':
       return <BoldWorkspaces agents={agents} rooms={rooms} />
     case 'tools':
@@ -129,7 +130,7 @@ function Section({
 }
 
 function useAgents() {
-  return useStreamQuery(agentsQuery).data ?? []
+  return useStreamQuery(agentsQuery).data
 }
 
 /** PLAN 11.9a–c: the bold shell's Settings frame. */
