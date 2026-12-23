@@ -37,6 +37,8 @@ export const visualFixturesCore: Record<string, unknown> = {
   '/api/approvals/fixture-approval': focusApproval,
   // Read when the app opens, to say when the server is newer than the tab (pwa/newer-server.ts).
   '/api/health': { ok: true, contract: CONTRACT_VERSION },
+  // Read by the bell on every page (RT.U4-8).
+  '/api/code/asks': { asks: [] },
   '/api/settings/currency': { code: 'USD', rate: 1 },
   '/api/subagent-setup': { agents: [] },
   '/api/settings/model-visibility': { items: [] },

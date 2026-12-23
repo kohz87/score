@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openRemovePanel } from './coding-helpers.ts'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
@@ -156,11 +157,7 @@ for (const viewport of sizes) {
     const mock = await mockStuck(page)
     await page.goto('/?ui=bold')
     await page.goto(`/b/agents/${id}`)
-    await page
-      .getByRole('navigation', { name: 'Sections' })
-      .getByRole('button', { name: `Remove ${id}` })
-      .click()
-    const panel = page.getByRole('group', { name: `Remove ${id}` })
+    const panel = await openRemovePanel(page, id)
     await expect(panel.getByText('Finish or retry the stopped step first:')).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Remove', exact: true })).toBeHidden()
     await panel.getByRole('button', { name: 'Retry: Set model' }).click()

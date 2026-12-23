@@ -243,6 +243,7 @@ export function failsProtectedContrast(look: Look, mode: ColorMode): boolean {
     ['ink-muted', 'card'],
     ['muted', 'card'],
     ['ink', 'ground'],
+    ['ink-muted', 'ground'],
     ['card', 'ink'],
     ['panel-card', 'panel-ink'],
     ['panel-ink', 'panel-card'],
@@ -250,7 +251,7 @@ export function failsProtectedContrast(look: Look, mode: ColorMode): boolean {
   return pairs.some(([text, background]) => {
     const fg = rgba(text)
     const bg = rgba(background)
-    // A translucent pair is no pair: protected controls wear the card colour as an opaque background.
+    // A translucent pair is no pair: protected controls wear the card or the ground as an opaque background.
     return !fg || !bg || fg[3] < 1 || bg[3] < 1 || contrastRatio(fg, bg) < 4.5
   })
 }

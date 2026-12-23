@@ -99,7 +99,7 @@ for (const size of [
       // The step of that very reply: other specs write into this chat of the one server meanwhile.
       const step = streamOf(page)
         .getByRole('article')
-        .filter({ has: page.getByRole('link', { name: 'notes/not-there.md' }) })
+        .filter({ has: page.getByRole('link', { name: 'the notes' }) })
         .locator('details.chat-step')
         .last()
       await expect(step).toBeVisible()

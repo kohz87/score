@@ -6,6 +6,7 @@ import { createQueryClient, StreamContext } from '../../data/query-client.ts'
 import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
 import type { StreamClient, StreamControl } from '../../data/stream.ts'
 import { isNewer } from '../../routes/chat/page-bound.ts'
+import { changeCachedJob } from './room-queries.ts'
 import { jsonResponse, makeJob, makeMessage } from './room-test-utils.tsx'
 import { useChatRun } from './use-chat-run.tsx'
 
@@ -72,7 +73,7 @@ export function chatServer() {
       one.gone = 'itself'
       tell('message.deleted', { roomId: 'room-1', messageId: one.message.id })
     },
-    /** Deletes the side topic with its messages, or takes that back. */
+    /** Deletes the side topic with its messages, or takes that back; true when it is back. */
     topic() {
       const back = !topics.delete('side')
       if (back) topics.add('side')
@@ -80,6 +81,7 @@ export function chatServer() {
         if (one.message.jobId === 'side' && one.gone !== 'itself') one.gone = back ? null : 'topic'
       if (back) tell('job.upserted', makeJob({ id: 'side' }) as unknown as Data)
       else tell('job.deleted', { id: 'side', roomId: 'room-1' })
+      return back
     },
     /** From now on it can't read from a message on: as when that message is gone for good. */
     forget: () => void (forgets = true),
@@ -183,6 +185,12 @@ export function openTab(server: ChatServer) {
     scroll(top: number) {
       scroller.scrollTop = top
       scroller.dispatchEvent(new Event('scroll'))
+    },
+    /** The person deletes the side topic in this tab, or takes that back: known here without the stream. */
+    topic() {
+      const back = server.topic()
+      changeCachedJob(queryClient, makeJob({ id: 'side', roomId }), back ? 'upsert' : 'delete')
+      view.rerender(ui())
     },
     lose: () => void (online = false),
     back(known: boolean) {

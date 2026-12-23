@@ -1,4 +1,5 @@
-import { MessagePageSchema, type Message, type StreamEvent } from '@score/contract'
+import { MessagePageSchema, type Job, type Message, type StreamEvent } from '@score/contract'
+import type { QueryClient } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { defineStreamQuery, type StreamSnapshot } from '../../data/resync.ts'
 import { edgeOf, placeOf } from '../../routes/chat/page-bound.ts'
@@ -18,6 +19,30 @@ const TYPES: StreamEvent['type'][] = [
   'job.upserted',
 ]
 
+/** The page once a topic is deleted, or back: undoing it brings its messages back without saying which they are. */
+function withTopic<T extends MessagePageData>(data: T, jobId: string, gone: boolean): T {
+  if (!gone) return data.goneJobs?.includes(jobId) ? { ...data, stale: true } : data
+  return {
+    ...data,
+    items: data.items.filter((message) => message.jobId !== jobId),
+    goneJobs: [...(data.goneJobs ?? []), jobId],
+  }
+}
+
+/**
+ * Says to every page of a chat that is held here that this person deleted a topic or took that back, as the stream says
+ * it later. The pages stay: an open chat whose pages were dropped had nothing to show until it was opened again.
+ */
+export function changeCachedTopic(client: QueryClient, job: Job, gone: boolean): void {
+  for (const queryKey of [
+    ['bold', 'room-messages-all', job.roomId],
+    ['bold', 'room-messages-seek', job.roomId, '*'],
+  ])
+    client.setQueriesData<StreamSnapshot<MessagePageData>>({ queryKey }, (snapshot) =>
+      snapshot ? { ...snapshot, data: withTopic(snapshot.data, job.id, gone) } : snapshot,
+    )
+}
+
 /** `latest`: the page that takes the new messages. One without a job belongs to the room's default job. */
 function reduceChat<T extends MessagePageData>(
   data: T,
@@ -26,17 +51,9 @@ function reduceChat<T extends MessagePageData>(
   latest: boolean,
   defaultJobId: string | null,
 ): T {
-  if (event.type === 'job.deleted') {
-    if (event.data.roomId !== roomId) return data
-    return {
-      ...data,
-      items: data.items.filter((message) => message.jobId !== event.data.id),
-      goneJobs: [...(data.goneJobs ?? []), event.data.id],
-    }
-  }
-  // Undoing it brings the messages back without saying which they are.
-  if (event.type === 'job.upserted')
-    return data.goneJobs?.includes(event.data.id) ? { ...data, stale: true } : data
+  if (event.type === 'job.deleted')
+    return event.data.roomId === roomId ? withTopic(data, event.data.id, true) : data
+  if (event.type === 'job.upserted') return withTopic(data, event.data.id, false)
   const placed =
     event.type === 'message.created' && event.data.jobId == null && defaultJobId !== null
       ? { ...event, data: { ...event.data, jobId: defaultJobId } }

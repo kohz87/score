@@ -157,6 +157,8 @@ test('an app keeps what one does in it; a version one only looks at saves nothin
   // The answer is lost, the version is used all the same.
   stage.next.push('lost')
   await page.getByRole('button', { name: 'Use it' }).click()
+  // Asked of the frame that goes away, the browser answers with an error.
+  await expect(page.locator('.app-run-box iframe')).toHaveAttribute('src', /versions\/2\//)
   await expect(inside(page).getByText('Another timer')).toBeVisible()
   await expect(page.getByText(/made version 2/)).toHaveCount(0)
   await expect(page.getByText(/may not have been saved/)).toHaveCount(0)
