@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { AgentDetail } from '@score/contract'
+import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useMemory, useMemoryActions } from '../../routes/team/agent-tab-queries.ts'
 import { tabFailure } from '../../routes/team/tab-errors.ts'
+import { agentCan } from '../agent-page/engine-sections.ts'
 import { CloseIcon } from '../BoldIcons.tsx'
 import { focusSoon, RemoveConfirm } from '../RemoveConfirm.tsx'
 import { Fail, Loading, MoreCard, useFoldedList } from './MoreCard.tsx'
@@ -24,6 +26,12 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   parts.push(text.slice(at))
   return <>{parts}</>
 }
+
+/** A note Score won't keep (one that looks like a key, say) comes back with the reason, also as a 400. */
+const addFailure = (error: unknown) =>
+  error instanceof ApiError && error.status === 400 && error.message.trim()
+    ? error.message
+    : tabFailure(error, 'add the memory')
 
 export function RemembersCard({ agent }: { agent: AgentDetail }) {
   const [find, setFind] = useState('')
@@ -68,6 +76,9 @@ export function RemembersCard({ agent }: { agent: AgentDetail }) {
       title="Remembers"
       count={memory.isSuccess ? `${items.length}${memory.hasNextPage ? '+' : ''}` : undefined}
     >
+      {agentCan(agent, 'ownProviders') && (
+        <p className="small muted">The agent reads these in every chat. It can add notes itself.</p>
+      )}
       <input
         type="search"
         className="field"
@@ -178,7 +189,7 @@ export function RemembersCard({ agent }: { agent: AgentDetail }) {
           </button>
         </form>
       )}
-      {add.isError && <Fail>{tabFailure(add.error, 'add the memory')}</Fail>}
+      {add.isError && <Fail>{addFailure(add.error)}</Fail>}
     </MoreCard>
   )
 }

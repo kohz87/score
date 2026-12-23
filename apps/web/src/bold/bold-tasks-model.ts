@@ -5,7 +5,8 @@ import { blockedTask, type TaskActionName } from './room/task-queries.ts'
 
 // The Tasks board's pure parts (RT.U1-10): four places, and which move of a task leads to which. The server decides a
 // task's column; the board only moves a blocked task into Needs you (a blocked badge is a decision of the person's even
-// when the task is still listed as working) and shows "In review" inside Doing.
+// when the task is still listed as working) and shows a review in one of the four: another agent's inside Doing, and a
+// finished task of Score's, which waits for the person's look, in Needs you (RT.R5-8).
 
 export type BoardPlace = 'todo' | 'doing' | 'needs_you' | 'done'
 
@@ -32,7 +33,12 @@ const PLACES: Record<TaskColumn, BoardPlace> = {
   needs_you: 'needs_you',
   done: 'done',
 }
-export const placeOf = (task: TaskSummary): BoardPlace => PLACES[boardColumn(task)]
+/** Its agent says it is finished and nobody but the person looks at it: Score's own tasks have no reviewer. */
+export const isFinished = (task: TaskSummary): boolean =>
+  task.by === 'score' && boardColumn(task) === 'in_review'
+
+export const placeOf = (task: TaskSummary): BoardPlace =>
+  isFinished(task) ? 'needs_you' : PLACES[boardColumn(task)]
 
 export type TaskMove = {
   action: Exclude<TaskActionName, 'comment' | 'archive'>
@@ -43,6 +49,7 @@ export type TaskMove = {
 const START: TaskMove = { action: 'start', label: 'Start', to: 'doing' }
 const BLOCK: TaskMove = { action: 'block', label: 'Block', to: 'needs_you' }
 const COMPLETE: TaskMove = { action: 'complete', label: 'Mark done', to: 'done' }
+const DONE: TaskMove = { action: 'complete', label: 'Done', to: 'done' }
 const REVIEW: TaskMove = { action: 'request_review', label: 'Ask for review' }
 const UNBLOCK: TaskMove = { action: 'unblock', label: 'Unblock', to: 'doing' }
 
@@ -57,6 +64,7 @@ export function taskMoves(task: TaskSummary): TaskMove[] {
     case 'working':
       return task.by === 'score' ? [] : [REVIEW, BLOCK, COMPLETE]
     case 'in_review':
+      if (isFinished(task)) return [DONE]
       return [COMPLETE, BLOCK]
     case 'needs_you':
       return task.hermesStatus === 'blocked' ? [UNBLOCK] : []
@@ -67,6 +75,28 @@ export function taskMoves(task: TaskSummary): TaskMove[] {
 
 export const moveTo = (task: TaskSummary, place: BoardPlace) =>
   taskMoves(task).find((move) => move.to === place)
+
+/** Why a card can't be dropped there, for the person who let it go. Null: it can, or it stands there. */
+export function dropRefusal(task: TaskSummary, place: BoardPlace): string | null {
+  const here = placeOf(task)
+  if (place === here || moveTo(task, place)) return null
+  if (here === 'done') return 'It is done. Make a new task to go on with it.'
+  if (here === 'needs_you' && !isFinished(task) && task.hermesStatus !== 'blocked')
+    return 'It waits for your answer. Open it to decide.'
+  if (here === 'doing' && taskMoves(task).length === 0)
+    return 'It is being worked on. Stop the work in its chat first.'
+  if (place === 'todo') return 'A task that was started doesn’t go back to To do.'
+  if (isFinished(task)) return 'It is finished. Open it to ask for changes.'
+  if (place === 'done') return 'Nobody has worked on it since. Start it first.'
+  return 'It can’t go there from here.'
+}
+
+/** What is true of the task beyond its place, in the server's words; empty when the card says it all already. */
+export function cardLine(task: TaskSummary): string {
+  if (isFinished(task)) return 'Finished: look at it'
+  const said = task.note?.trim() ?? ''
+  return task.by === 'score' && ['planned', 'needs_you'].includes(boardColumn(task)) ? said : ''
+}
 
 /** The chat a task belongs to: its room, else the direct chat with the agent that does it. */
 export function taskChat(task: TaskSummary, agents: AgentSummary[]): string | null {

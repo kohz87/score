@@ -31,9 +31,14 @@ for (const width of [1280, 390])
     await page.setViewportSize({ width, height: 844 })
     const [one, two] = [await makeWorker(page), await makeWorker(page)]
     const title = `Summary ${one.slice(-6)}`
-    // The page's form offers Score's own agents from RT.R5-8 on.
-    const job = { title, prompt: 'Sum up yesterday', schedule: '0 8 * * 1-5', timezone: 'UTC' }
-    await post(page, `/api/agents/${one}/routines`, job)
+    await page.goto(`/b/workflows/scheduled?new=1&agent=${one}`)
+    const form = page.locator('.bold-rj-panel-body')
+    await form.getByLabel('What it does').fill('Sum up yesterday')
+    await form.getByLabel('Title').fill(title)
+    await form.getByRole('radio', { name: 'Weekdays' }).click()
+    await expect(form.getByText('The agent remembers earlier runs in this chat.')).toBeVisible()
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('button', { name: `Run ${title} now` })).toBeVisible()
     const made = (await jobOf(page, title))!
     expect(made).toMatchObject({ agentId: one, enabled: true, lastFire: null })
     expect(made.id).toMatch(/^rj_/)
@@ -50,6 +55,7 @@ for (const width of [1280, 390])
     })
 
     await page.goto('/b/workflows/scheduled')
+    await expect(page.getByRole('listitem', { name: title })).toContainText('Ran today')
     await page.getByRole('switch', { name: `Turn ${title} on or off` }).click()
     await expect.poll(async () => (await jobOf(page, title))?.enabled).toBe(false)
     await post(page, `/api/routines/${made.id}/move`, { agentId: two })

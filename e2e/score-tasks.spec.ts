@@ -57,12 +57,28 @@ for (const width of [1280, 390])
     await card.getByRole('button', { name: 'Approve', exact: true }).click()
     // A person's task waits for the person's look.
     await reaches(page, id, 'review')
-    await act(page, id, 'complete')
+    await page.goto('/b/tasks')
+    const place = (name: string) => page.getByRole('region', { name, exact: true })
+    const finished = place('Needs you').getByRole('article', { name: title })
+    await expect(finished).toContainText('Finished: look at it')
+    await finished.getByRole('button', { name: 'Review and decide' }).click()
+    const asks = page.locator('.bold-tb-needs-block')
+    const [first] = (await read(page, id)).runIds
+    // Sent back once, it is worked on again in a new run, which asks the same thing first, and comes back.
+    await asks.getByLabel(/^What should change/).fill('Say it shorter.')
+    await asks.getByRole('button', { name: 'Ask for changes' }).click()
+    await expect(asks).toContainText('rm -rf build', { timeout: 30_000 })
+    expect((await read(page, id)).runIds[0]).not.toBe(first)
+    await asks.getByRole('button', { name: 'Allow', exact: true }).click()
+    await reaches(page, id, 'review')
+    await page.goto('/b/tasks')
+    await finished.getByRole('button', { name: 'Review and decide' }).click()
+    await asks.getByRole('button', { name: 'Done', exact: true }).click()
     await reaches(page, id, 'done')
     await page.goto('/b/tasks')
-    // A phone shows one column at a time.
-    if (width < 800) await page.getByRole('tab', { name: /^Done/ }).click()
-    await expect(page.getByText(title).first()).toBeVisible()
+    await expect(place('Done').getByRole('article', { name: title })).toBeVisible()
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(await wide()).toBeLessThanOrEqual(0)
   })
 
 test('three tasks of two agents follow each other, each after the person’s look', async ({

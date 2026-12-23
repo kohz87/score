@@ -4,6 +4,8 @@ import { expect, test } from 'vitest'
 import {
   BOARD_PLACES,
   boardColumn,
+  cardLine,
+  dropRefusal,
   elapsedLabel,
   filterTasks,
   groupTasks,
@@ -120,6 +122,42 @@ test('for any task: it stands in one place, and only a real move is offered', ()
         )
       }
       if (actions.includes('unblock')) expect(item.hermesStatus).toBe('blocked')
+    }),
+    { numRuns: 300 },
+  )
+})
+
+test('a finished task of Score’s waits in Needs you and can only be ended or sent back', () => {
+  const finished = task('a', { by: 'score', column: 'in_review', hermesStatus: 'review' })
+  expect(placeOf(finished)).toBe('needs_you')
+  expect(taskMoves(finished).map((move) => [move.action, move.label])).toEqual([
+    ['complete', 'Done'],
+  ])
+  expect(cardLine(finished)).toBe('Finished: look at it')
+  expect(placeOf(task('b', { column: 'in_review' }))).toBe('doing')
+})
+
+test('the card says why a Score task waits, in the server’s words, and nothing twice', () => {
+  const score = { by: 'score', note: 'The key was refused.' } as const
+  expect(cardLine(task('a', { ...score, column: 'needs_you', hermesStatus: 'blocked' }))).toBe(
+    'The key was refused.',
+  )
+  expect(cardLine(task('b', { ...score, column: 'working' }))).toBe('')
+  expect(cardLine(task('c', { column: 'planned', note: 'Hermes said' }))).toBe('')
+})
+
+test('for any task and column: a drop either is a move the menu has too, or is refused with a reason', () => {
+  fc.assert(
+    fc.property(anyTask, (item) => {
+      for (const { id } of BOARD_PLACES) {
+        const move = moveTo(item, id)
+        const refused = dropRefusal(item, id)
+        if (id === placeOf(item)) expect([move, refused]).toEqual([undefined, null])
+        else expect(move === undefined).toBe(refused !== null)
+        // No drag answers what waits for the person: only Unblock and Done lead out of Needs you.
+        if (move && placeOf(item) === 'needs_you')
+          expect(['unblock', 'complete']).toContain(move.action)
+      }
     }),
     { numRuns: 300 },
   )

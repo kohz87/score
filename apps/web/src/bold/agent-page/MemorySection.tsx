@@ -67,7 +67,7 @@ export function MemorySection({
                     ]
                       .filter(Boolean)
                       .join(' · ')
-                  : 'No skills installed.'
+                  : 'No skills yet.'
           }
           openLabel="Manage skills"
           openName="Manage skills"

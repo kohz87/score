@@ -1,14 +1,21 @@
 // Tasks › Repeating (TR.2): the notes that ask the person to decide something, so each is a protected surface:
 // the move note (mock-up 28-tasks-edit), what a moved job loses, "still has it" after a move that couldn't remove the old job, and Delete.
 
-export function MoveNote({ from, to }: { from: string; to: string }) {
+/** A job of Score's moves as it is; of one in Hermes, Score makes a copy that is off, and the old one stays. */
+export function MoveNote({ from, to, own }: { from: string; to: string; own: boolean }) {
   return (
     <div className="bold-rj-note" role="alert" data-protected="block">
       <b>Moving it to {to}?</b>
-      <span>
-        Score creates the job for {to} and then removes {from}’s. {from}’s past runs stay in {from}
-        ’s history. If one step fails, nothing is lost: the card says which agent has it.
-      </span>
+      {own ? (
+        <span>
+          It goes on under {to} on the same schedule. What {from} did for it stays in the chats.
+        </span>
+      ) : (
+        <span>
+          Score makes its own copy for {to}, turned off. {from}’s job stays in Hermes until you
+          remove it, so nothing runs twice.
+        </span>
+      )}
     </div>
   )
 }
@@ -45,7 +52,10 @@ export function LeftBehindNote({
 }) {
   return (
     <div className="bold-rj-note" role="alert" data-protected="block">
-      <span>{agent} still has it: Hermes didn’t remove it. Remove it there or try again.</span>
+      <span>
+        {agent} still has the old one in Hermes. The copy is off: remove the old one, then turn the
+        copy on.
+      </span>
       <button type="button" disabled={busy} onClick={onRemove}>
         Remove
       </button>

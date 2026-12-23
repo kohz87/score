@@ -2,7 +2,14 @@ import type { AgentSummary, TaskSummary } from '@score/contract'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { agentDisplayName } from './bold-agents.ts'
-import { elapsedLabel, placeOf, placeTitle, progressPercent, taskChat } from './bold-tasks-model.ts'
+import {
+  elapsedLabel,
+  isFinished,
+  placeOf,
+  placeTitle,
+  progressPercent,
+  taskChat,
+} from './bold-tasks-model.ts'
 import { useTaskDetail } from './room/task-queries.ts'
 import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
@@ -62,12 +69,15 @@ const when = (at: string) =>
 
 export function TaskPanel({
   task,
+  tasks,
   lookup,
   mover,
   onClose,
   onArchived,
 }: {
   task: TaskSummary
+  /** Every task on the board, to name the ones this one waits for. */
+  tasks: TaskSummary[]
   lookup: Lookup
   mover: TaskMover
   onClose: () => void
@@ -81,6 +91,10 @@ export function TaskPanel({
   const percent = progressPercent(task)
   const time = elapsedLabel(task)
   const chat = taskChat(task, lookup.agents)
+  const waitsFor = (detail?.dependsOn ?? []).flatMap((id) => {
+    const other = tasks.find((item) => item.id === id)
+    return other && other.column !== 'done' ? [other] : []
+  })
   return (
     <div className="bold-tb-panel-body">
       <span className="bold-tb-panel-top">
@@ -127,8 +141,14 @@ export function TaskPanel({
         <dt>Place</dt>
         <dd>
           {placeTitle(placeOf(task))}
-          {task.column === 'in_review' && ' · in review'}
+          {task.column === 'in_review' && (isFinished(task) ? ' · finished' : ' · in review')}
         </dd>
+        {waitsFor.length > 0 && (
+          <>
+            <dt>Waits for</dt>
+            <dd>{waitsFor.map((other) => `${other.key} ${other.title}`).join(', ')}</dd>
+          </>
+        )}
         {time && (
           <>
             <dt>Time</dt>
@@ -148,7 +168,7 @@ export function TaskPanel({
           <span style={{ width: `${percent}%` }} />
         </span>
       )}
-      <NeedsBlock task={task} detail={detail} chat={chat} />
+      <NeedsBlock task={task} detail={detail} chat={chat} mover={mover} />
       <TaskMoves task={task} mover={mover} />
       <section className="bold-tb-section" aria-label="Steps">
         <h3>Steps</h3>

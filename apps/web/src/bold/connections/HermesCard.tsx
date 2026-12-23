@@ -2,7 +2,14 @@ import type { AgentSummary } from '@score/contract'
 import { useSystemStatus } from '../../routes/settings/settings-queries.ts'
 import { agentEngine } from '../agent-page/engine-sections.ts'
 
-export function HermesCard({ agents }: { agents: AgentSummary[] }) {
+export function HermesCard({
+  agents,
+  loading = false,
+}: {
+  agents: AgentSummary[]
+  /** The team isn't read yet: no number is better than a wrong 0. */
+  loading?: boolean
+}) {
   const system = useSystemStatus()
   const own = agents.filter((agent) => agentEngine(agent) === 'hermes').length
   const connected = system.data?.hermes.reachable === true
@@ -26,8 +33,7 @@ export function HermesCard({ agents }: { agents: AgentSummary[] }) {
         {system.data?.hermes.version ? `Version ${system.data.hermes.version}` : 'Version unknown'}
         {' · '}
         {system.data?.hermes.apiServer ? 'gateway running' : 'gateway not running'}
-        {' · '}
-        {own} {own === 1 ? 'agent' : 'agents'}
+        {!loading && ` · ${own} ${own === 1 ? 'agent' : 'agents'}`}
       </span>
       <span className="small muted">
         Score reads Hermes and works through its gateway. It never opens your keys.

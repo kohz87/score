@@ -18,15 +18,6 @@
   height: 16px;
 }
 
-/* Tasks agent filters: the glyph a touch larger on a 44px chip. */
-[data-ui='bold'] .bold-tb-chips button .agent-glyph {
-  --glyph-svg-size: 24px;
-}
-
-[data-ui='bold'] .bold-tb-chips button:has(.agent-glyph) {
-  min-height: 44px;
-}
-
 /* The Agents page's cards and the head of an agent's page. */
 [data-ui='bold'] .bold-agentcard-top > .agent-glyph,
 [data-ui='bold'] .bold-agent-head .agent-glyph {

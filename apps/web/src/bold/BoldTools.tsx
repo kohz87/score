@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { useConnections } from '../routes/settings/settings-queries.ts'
 import { BoldTriggers } from './BoldTriggers.tsx'
+import { TeamSkills } from './skills/TeamSkills.tsx'
 
-/** PLAN 11.9a: Settings › Tools and triggers: triggers use contract §17; tool servers are on the Connectors page. */
+/** PLAN 11.9a: Settings › Tools and triggers: triggers use contract §17; tool servers are on the Connectors page.
+ *  RT.R4-10: the team's skills stand here too. */
 export function BoldTools() {
   const connections = useConnections()
   const appSuggestions = connections.data?.toolServers.map((server) => server.label) ?? []
@@ -17,6 +19,7 @@ export function BoldTools() {
         page.
       </p>
 
+      <TeamSkills />
       <BoldTriggers appSuggestions={appSuggestions} />
     </div>
   )

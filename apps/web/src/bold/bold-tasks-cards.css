@@ -99,6 +99,21 @@
   color: var(--need-sub);
 }
 
+/* What its agent said, in two lines at most; the details hold the rest. */
+[data-ui='bold'] .bold-tb-said {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-ui='bold'] .bold-tb-need .bold-tb-said {
+  color: inherit;
+}
+
 [data-ui='bold'] .bold-tb-card-foot {
   display: flex;
   flex-wrap: wrap;

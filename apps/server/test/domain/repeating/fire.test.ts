@@ -213,6 +213,29 @@ test('three failures in a row turn it off and say why; a Stop doesn’t count, a
   expect(r.job(id).enabled).toBe(false)
 })
 
+test('a restart of Score in the middle of a run is shown, and never counts towards turning the job off', () => {
+  const { id } = r.make(hourly)
+  const end = (status: string) => {
+    r.next(id)
+    const turn = r.h.start('builder')
+    r.h.finish(turn, '', status)
+    // The helper stores every end but a clean one as failed.
+    r.db.sqlite.prepare('UPDATE runs SET status = ? WHERE id = ?').run(status, turn.runId)
+    r.settle()
+  }
+  for (let n = 0; n < 5; n += 1) end('interrupted')
+  expect(r.last(id)).toMatchObject({
+    outcome: 'failed',
+    reason: 'Score restarted while this was running.',
+  })
+  expect(r.job(id).enabled).toBe(true)
+  // The agent's own failures count as before, whatever restarts lie between them.
+  for (const status of ['failed', 'interrupted', 'failed', 'interrupted']) end(status)
+  expect(r.job(id).enabled).toBe(true)
+  end('failed')
+  expect(r.job(id)).toMatchObject({ enabled: false, nextRunAt: null })
+})
+
 test('a pause: nothing starts and nothing piles up', () => {
   const { id } = r.make(hourly)
   r.db.tx((sqlite) => setTeamPaused(sqlite, r.at()))

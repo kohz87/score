@@ -90,6 +90,8 @@ export const protectedClasses = [
   'bold-tool-add',
   // 2.0.3: the inline confirm before removing a provider, tool server or messaging connection
   'bold-remove-confirm',
+  // RT.R4-10: what a folder would become as a skill, before it is added or replaces one
+  'bold-sk-preview',
   // 3.15.0: Update Hermes (the dialog, the progress and the results that ask for a decision)
   'bold-hu-dialog',
   'bold-hu-run',

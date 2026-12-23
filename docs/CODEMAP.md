@@ -71,6 +71,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, recipe test suites and other bold-only styles.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, feature-split Task and recipe test suites and other bold-only styles.
 - `apps/web/src/bold/BoldTasks-helpers.tsx` — shared Task test state, fixtures, fetch stub, render setup and query helpers.
+- `apps/web/src/bold/BoldTasks-score.test.tsx` — tasks that Score keeps: finished ones, asking for changes, a refused drop, waiting for another.
 - `apps/web/src/bold/recipe-model-helpers.ts` — shared recipe fixtures and graph-versus-validator comparison helpers.
 - `apps/web/src/bold/BoldAgent.tsx` — one agent's page (decision 180): data, pause, Remove, hash links; composes the header, section menu and sections.
 - `apps/web/src/bold/agent-page/` — the tidied agent page (v2 prototype): head and ⋯ menu, Profile and Runs on, a row of links, one component per section, the coding agent's sections.
@@ -195,6 +196,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/subagents/SubagentsInfo.test.tsx` — the side panel's SUBAGENTS section and its cost states.
 - `apps/web/src/bold/room/topic-subagents-command.test.ts` — `/subagents` with its request bodies, the over-limit and no-job notes.
 - `apps/web/src/bold/agent-more/SubagentsCard.test.tsx` — the agent's subagent ceiling card for limits, on/off and not-supported agents.
+- `apps/web/src/bold/agent-more/agent-more-score.test.tsx` — memory and skills of a Score agent beside those of a Hermes agent.
+- `apps/web/src/bold/skills/` — Settings › Tools and triggers › Skills: the team's skills (RT.R4-10).
+- `apps/web/src/bold/skills/TeamSkills.tsx` — the card: add a folder after a preview, replace, look inside, remove.
+- `apps/web/src/bold/skills/skill-folder.ts` — what a chosen folder would become, pure; its test compares it with the server's `parseSkill`.
+- `apps/web/src/bold/skills/skill-queries.ts` — reads and changes of `/api/skills`.
 - `apps/web/src/routes/orchestrations/limit-subagents.test.tsx` — "Allow 10 more" at a subagent total, sent as the limits decision.
 - `apps/web/src/bold/room/use-edit-room-params.ts` — changes the room's URL query in place (job, message, command offers).
 - `apps/web/src/bold/take-over/` — leased Hermes bot desktop screen and input handling.
@@ -326,6 +332,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/repeating-rows.ts` — jobs and recipe schedules as one row type, the filter and the per-agent counts.
 - `apps/web/src/bold/repeating/repeating-queries.ts` — `GET /api/routines` and `/api/recipe-schedules` reads; create, patch, move, run, recipe run and delete mutations that refresh the lists.
 - `apps/web/src/bold/repeating/schedule-words.ts` — a schedule in words ("Every day, 08:00"), its parse/build round trip, "next …" text and the panel's next-fire preview.
+- `apps/web/src/bold/repeating/once.ts` — a job for one time: `at <UTC time>` to the person's own day and time and back (`once.test.ts`).
 - `apps/web/src/bold/repeating/recipe-schedule-words.ts` — a recipe schedule's presets, its words and next-time text (the Repeats card).
 - `apps/web/src/bold/repeating/repeating-form.ts` — the panel's form, its problems in words, the create body and the only-what-changed patch body.
 - `apps/web/src/bold/repeating/RepeatingPanel.tsx` — the new / edit panel: save (move first, then patch the new id), Pause/Resume, Delete….
@@ -333,13 +340,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/RepeatingWhenField.tsx` — When: Every day / Weekdays / Every week / Every month / Custom, time and the zone line.
 - `apps/web/src/bold/repeating/RepeatingAssignField.tsx` — Assigned to: agent chips, and "A workflow…" listing the workflows (links to Workflows).
 - `apps/web/src/bold/repeating/RepeatingModelField.tsx` — Model: Its own or Pinned, picked from the agent's aliases and models (`useModelChoices`).
-- `apps/web/src/bold/repeating/RepeatingResultsField.tsx` — Results go to: the agent's direct chat, a picked chat, or nowhere.
+- `apps/web/src/bold/repeating/RepeatingResultsField.tsx` — Results go to: the agent's direct chat, a picked chat with a spending limit, or nowhere (a Hermes job only).
 - `apps/web/src/bold/repeating/idempotency-keys.ts` — one Idempotency-Key per action until it succeeds, so a retried click never makes a second job or run.
 - `apps/web/src/bold/repeating/BoldRepeating-links.test.tsx` — the agent page's Assigned links land on the filter / the new-job panel.
 - `apps/web/src/bold/repeating/BoldRepeating-retry.test.tsx` — a retried create or Run now sends the same key.
+- `apps/web/src/bold/repeating/BoldRepeating-score.test.tsx` — the jobs Score keeps: once, limit, last run in words, turned off by Score, refused Run now.
 - `apps/web/src/bold/repeating/RepeatingNotes.tsx` — the protected notes: the move note, "still has it" with Remove, the delete confirm.
 - `apps/web/src/bold/repeating/bold-repeating.css` — style entry; imports the list and panel sheets.
-- `apps/web/src/bold/repeating/bold-repeating-list.css` — the filter, the schedule cards and the phone rules.
+- `apps/web/src/bold/repeating/bold-repeating-list.css` — the filter, the schedule cards, the empty line and the phone rules.
 - `apps/web/src/bold/repeating/bold-repeating-panel.css` — the panel, its fields and notes, and the full-height phone sheet.
 - `apps/web/src/bold/repeating/repeating-helpers.tsx` — shared test state, fixtures, fetch stub and mount for the Repeating suites.
 - `apps/web/src/bold/repeating/BoldRepeating-list.test.tsx` — the list, filters, missed runs, unreadable agents, Run now, the on/off switch, phone cards and CSS.
@@ -349,13 +357,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-task-dialog-focus.ts` — modal task dialog focus and Escape lifecycle.
 - `apps/web/src/bold/BoldTasks.tsx` — the Tasks page: title with its one or two small filters, four columns, the details in a sheet.
 - `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column that takes a dragged card.
-- `apps/web/src/bold/BoldTasksFilters.tsx` — filter chips, used by the Scheduled list.
-- `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval or unblock.
+- `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval, unblock, or a finished task's Done and Ask for changes.
 - `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.
 - `apps/web/src/bold/BoldTasksSheet.tsx` — task details sheet with focus and Escape handling.
 - `apps/web/src/bold/bold-tasks-page-model.ts` — task page lookup types and agent/room lookup helpers.
 - `apps/web/src/bold/use-task-mover.ts` — moving a task, one request for a drop, a card's choice and the details' buttons, and what is said meanwhile.
-- `apps/web/src/bold/use-task-post.ts` — task unblock/comment request hook and failure copy.
+- `apps/web/src/bold/use-board-drag.ts` — the card being dragged, and why it could not stay where it was let go.
+- `apps/web/src/bold/use-task-post.ts` — task unblock/comment/ask-for-changes request hook and failure copy.
 - `apps/web/src/bold/bold-knowledge.css` — Knowledge page style entry; imports the page stylesheets in cascade order.
 - `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame: the three columns and what scrolls.
 - `apps/web/src/bold/bold-knowledge-list.css` — the list column: search, chips, tools, rows and search results.
@@ -434,7 +442,6 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-tasks.css` — Tasks board style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-tasks-board.css` — Tasks page head, the small choices, the four columns and where a dragged card may land.
 - `apps/web/src/bold/bold-tasks-cards.css` — task cards and badges.
-- `apps/web/src/bold/bold-tasks-chips.css` — the filter chips and the empty line of the Scheduled list.
 - `apps/web/src/bold/bold-tasks-details.css` — task details, needs/approval, progress, steps, comments and sheets.
 - `apps/web/src/bold/bold-tasks-edit.css` — New task, edit, move, archive and confirm dialog surfaces.
 - `apps/web/src/bold/BoldRecipes.tsx` — Workflows › Designer (`/b/workflows`): the list, the chosen workflow (the first one, kept while the page is open) and a run's sheet.
@@ -1540,6 +1547,9 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/team-seed-jobs.ts` — release-notes, queue-research and pinned-decision seed data.
 - `apps/server/src/hermes/fake/samples/` — the sample chats of fake mode, only with `SCORE_DEMO_SAMPLES=1` (RT.U1-11).
 - `apps/server/src/hermes/fake/samples/seed-samples.ts` — seeds the room “Rendering samples” and one direct chat, once per data folder.
+- `apps/server/src/hermes/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
+- `apps/server/src/hermes/fake/samples/sample-notes.ts` — eight notes in three folders and one file.
+- `apps/server/src/hermes/fake/samples/sample-workflows.ts` — the three workflows.
 - `apps/server/src/hermes/fake/samples/sample-turns.ts` — topics, questions, answers and handed-over files through the real store.
 - `apps/server/src/hermes/fake/samples/sample-steps.ts` — one step of every kind, and an edit with its change.
 - `apps/server/src/hermes/fake/samples/sample-files.ts` — one file of every kind, as bytes.

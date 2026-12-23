@@ -229,7 +229,7 @@ export function MeterView({
               context.model,
               measured ? `measured ${measured}` : null,
               context.autoCompactAt
-                ? `Hermes compacts automatically at ${context.autoCompactAt.toLocaleString()} tokens${context.window ? ` (${percent(context.autoCompactAt / context.window)} %)` : ''}`
+                ? `Compacts by itself at ${context.autoCompactAt.toLocaleString()} tokens${context.window ? ` (${percent(context.autoCompactAt / context.window)} %)` : ''}`
                 : null,
             ]
               .filter(Boolean)
@@ -266,14 +266,14 @@ export function MeterView({
                 ))}
               </ul>
               <p className="chat-ctx-note">
-                Hermes’s own estimate. Older exchanges Hermes already summarised and files read into
-                the conversation count under Messages.
+                An estimate. Older exchanges that were already summarised and files read into the
+                conversation count under Messages.
               </p>
             </>
           ) : canCompact ? (
             <p className="chat-ctx-note">
-              The breakdown of what uses the context isn’t available for this agent (Score’s plugin
-              in Hermes can’t answer for it). The totals come from its latest reply.
+              The breakdown of what uses the context isn’t available for this agent right now. The
+              totals come from its latest reply.
             </p>
           ) : (
             <p className="chat-ctx-note">The totals come from its latest reply.</p>
@@ -307,7 +307,7 @@ export function MeterView({
           {!canCompact ? null : confirming ? (
             <div className="chat-ctx-confirm">
               <p>
-                Hermes will summarise {name}’s older exchanges to free up context. The most recent{' '}
+                {name} will summarise the older exchanges to free up context. The most recent{' '}
                 <input
                   type="number"
                   aria-label="Exchanges kept word for word"

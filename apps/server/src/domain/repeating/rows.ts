@@ -228,6 +228,9 @@ export function turnOff(sqlite: DatabaseSync, id: string, reason: string, now: s
 
 /** `reason` of a run a person ended: that is no failure of the job. */
 export const STOPPED = 'You stopped this.'
+/** `reason` of a run that a restart of Score cut off: shown, and no failure of the agent or the job either. */
+export const RESTARTED = 'Score restarted while this was running.'
+const NOT_COUNTED: readonly string[] = [STOPPED, RESTARTED]
 const MOST_FAILURES = 3
 
 /** Stores a failure; the third in a row since the job was turned on turns it off. */
@@ -238,14 +241,15 @@ export function noteFailure(
   now: string,
 ): void {
   noteFire(sqlite, fire, { outcome: 'failed', reason }, now)
-  if (reason === STOPPED) return
+  if (NOT_COUNTED.includes(reason)) return
   const last = sqlite
     .prepare(
       `SELECT f.outcome FROM score_fires f JOIN score_repeating r ON r.id = f.repeating_id
-       WHERE r.id = ? AND f.due_at > r.anchor_at AND f.outcome IN ('started', 'failed') AND f.reason IS NOT ?
+       WHERE r.id = ? AND f.due_at > r.anchor_at AND f.outcome IN ('started', 'failed')
+         AND coalesce(f.reason, '') NOT IN (SELECT value FROM json_each(?))
        ORDER BY f.due_at DESC LIMIT ?`,
     )
-    .all(fire.id, STOPPED, MOST_FAILURES) as { outcome: string }[]
+    .all(fire.id, JSON.stringify(NOT_COUNTED), MOST_FAILURES) as { outcome: string }[]
   if (last.length === MOST_FAILURES && last.every((row) => row.outcome === 'failed'))
     turnOff(sqlite, fire.id, `It failed three times in a row. The last time: ${reason}`, now)
 }

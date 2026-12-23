@@ -68,6 +68,13 @@ const ordinal = (n: number) => {
 
 const UNIT: Record<string, string> = { m: 'minute', h: 'hour', d: 'day' }
 
+/** "Once, Dec 28, 09:00" in the person's own time; null for a schedule that repeats. */
+function onceWords(schedule: string): string | null {
+  const at = schedule.startsWith('at ') ? new Date(schedule.slice(3)) : null
+  if (!at || Number.isNaN(at.getTime())) return null
+  return `Once, ${MONTHS[at.getMonth()]} ${at.getDate()}, ${pad(at.getHours())}:${pad(at.getMinutes())}`
+}
+
 /** "Every day, 08:00", "Weekdays, 08:00", "Mondays, 09:00", "1st of the month, 08:00", "Every 2 hours"; else as typed. */
 export function scheduleWords(schedule: string): string {
   const every = /^every (\d{1,4})([mhd])$/.exec(schedule.trim())
@@ -76,6 +83,8 @@ export function scheduleWords(schedule: string): string {
     const unit = UNIT[every[2]!]!
     return n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`
   }
+  const once = onceWords(schedule)
+  if (once) return once
   const p = parseSchedule(schedule)
   if (p.kind === 'daily') return `Every day, ${p.time}`
   if (p.kind === 'weekdays') return `Weekdays, ${p.time}`
@@ -94,6 +103,16 @@ export function dayWords(date: Date, now: Date) {
   const days = Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / 86_400_000)
   if (days <= 0) return `today ${clockText}`
   if (days === 1) return `tomorrow ${clockText}`
+  if (days < 7) return `${SHORT_DAYS[date.getDay()]} ${clockText}`
+  return `${MONTHS[date.getMonth()]} ${date.getDate()} ${clockText}`
+}
+
+/** A time that is over: "today 08:00", "yesterday 08:00", "Fri 09:00", "Dec 1 08:00". */
+export function agoWords(date: Date, now: Date) {
+  const days = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000)
+  if (days <= 0) return dayWords(date, date)
+  const clockText = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  if (days === 1) return `yesterday ${clockText}`
   if (days < 7) return `${SHORT_DAYS[date.getDay()]} ${clockText}`
   return `${MONTHS[date.getMonth()]} ${date.getDate()} ${clockText}`
 }

@@ -1,10 +1,13 @@
 import type { TaskDetail, TaskSummary } from '@score/contract'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useApprovalDecision, approvalOutcome } from '../routes/chat/ApprovalCard.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
+import { isFinished } from './bold-tasks-model.ts'
 import { blockedTask, taskBlockedReason } from './room/task-queries.ts'
+import type { TaskMover } from './use-task-mover.ts'
 import { useTaskPost } from './use-task-post.ts'
 
 function TaskApproval({ detail }: { detail: TaskDetail }) {
@@ -62,25 +65,81 @@ function TaskApproval({ detail }: { detail: TaskDetail }) {
   )
 }
 
+/** The agent says it is finished: the person looks at it and either ends it or says what should change. */
+function TaskFinished({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
+  const id = useId()
+  const [text, setText] = useState('')
+  const changes = useTaskPost(task.id, 'request_changes')
+  const done = mover.stateOf(task)
+  const still = done.busy !== null || done.sent !== null || changes.busy || changes.sent
+  const error = done.error ?? changes.error
+  return (
+    <>
+      <p>{task.note?.trim() || 'Its agent says it is finished.'}</p>
+      <label htmlFor={id} className="bold-tb-kicker">
+        What should change, if anything
+      </label>
+      <textarea
+        id={id}
+        className="bold-tb-field bold-tb-changes"
+        rows={2}
+        maxLength={2000}
+        value={text}
+        disabled={still}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <span className="bold-tb-actions">
+        <button
+          type="button"
+          className="btn sm"
+          disabled={still}
+          onClick={() => void mover.run(task, { action: 'complete', label: 'Done', to: 'done' })}
+        >
+          {done.busy ? 'Sending…' : 'Done'}
+        </button>
+        <button
+          type="button"
+          className="btn sm ghost"
+          disabled={still || !text.trim()}
+          onClick={() => void changes.run(text)}
+        >
+          {changes.busy ? 'Sending…' : 'Ask for changes'}
+        </button>
+      </span>
+      {changes.sent && <span role="status">Sent. Its agent goes on with it when it is free.</span>}
+      {error && (
+        <span className="bold-request-error" role="alert">
+          {error}
+        </span>
+      )}
+    </>
+  )
+}
+
 export function NeedsBlock({
   task,
   detail,
   chat,
+  mover,
 }: {
   task: TaskSummary
   detail: TaskDetail | undefined
   /** The task's own chat (`taskChat`); none for a task of nobody in no room. */
   chat: string | null
+  mover: TaskMover
 }) {
   const unblock = useTaskPost(task.id, 'unblock')
   const approval = detail?.pendingApproval ?? null
   const blocked = blockedTask(task)
-  if (!blocked && !approval) return null
+  const finished = isFinished(task)
+  if (!blocked && !approval && !finished) return null
   return (
     <div className="bold-tb-needs-block" data-protected="flex" aria-label="Needs you">
       <span className="bold-tb-kicker">Needs you</span>
       {approval ? (
         <TaskApproval detail={detail!} />
+      ) : finished ? (
+        <TaskFinished task={task} mover={mover} />
       ) : (
         <>
           <p>{taskBlockedReason(task)}</p>

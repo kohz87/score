@@ -76,7 +76,14 @@ export function useTaskDetail(taskId: string | null) {
 }
 
 export type TaskActionName =
-  'unblock' | 'comment' | 'start' | 'block' | 'request_review' | 'complete' | 'archive'
+  | 'unblock'
+  | 'comment'
+  | 'start'
+  | 'block'
+  | 'request_review'
+  | 'request_changes'
+  | 'complete'
+  | 'archive'
 
 export function taskAction(taskId: string, action: TaskActionName, text?: string, key = newId()) {
   return apiFetch(`tasks/${encodeURIComponent(taskId)}/actions`, {
@@ -137,7 +144,10 @@ export function taskStateLabel(task: TaskSummary): string {
 }
 
 export function taskBlockedReason(task: TaskSummary): string {
-  return task.badge?.label ?? task.note ?? 'This task needs you before it can go on.'
+  const label = task.badge?.label
+  // Score's own badge says only "Blocked"; why stands in the note.
+  if ((!label || label === 'Blocked') && task.note?.trim()) return task.note
+  return label ?? 'This task needs you before it can go on.'
 }
 
 export type AllTasks = { asOfSeq: number; tasks: TaskSummary[] }

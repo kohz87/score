@@ -1,8 +1,9 @@
 import type { AgentSummary, RecipeSchedule, RepeatingJob } from '@score/contract'
 import { routineModelText } from '../models/model-model.ts'
-import { dayWords } from './schedule-words.ts'
+import { agentDisplayName } from '../bold-agents.ts'
+import { agoWords, browserZone, scheduleWords } from './schedule-words.ts'
 
-// Tasks › Repeating (TR.2): one list for an agent's Hermes jobs and a recipe's schedules, in the order the page shows them.
+// Tasks › Repeating (TR.2): one list for the agents' jobs (Score's own and Hermes') and a recipe's schedules, in the order the page shows them.
 
 export type Row = {
   key: string
@@ -11,7 +12,8 @@ export type Row = {
   id: string
   title: string
   what: string
-  schedule: string
+  /** When, in words. */
+  when: string
   nextRunAt: string | null
   agentId: string | null
   enabled: boolean
@@ -20,19 +22,56 @@ export type Row = {
   pinned: boolean
   /** The chat's name, or "Just the run". */
   results: string
-  /** A recipe's last run when it did not start: missed or failed, in words. */
+  /** What needs the person's eye: a run that was missed or failed, or why Score turned the job off. */
   problem: string | null
+  /** The newest run when nothing is wrong: "Ran yesterday 09:00", or why it was left out. */
+  last: string | null
+  /** Hermes keeps this job, not Score. */
+  hermes: boolean
   job: RepeatingJob | null
 }
 
 export const NO_CHAT = 'Just the run'
 
+const bare = (text: string) => text.trim().replace(/[.\s]+$/, '')
+
+/** The newest time a job of Score's was due, in words: what is wrong, or what is only good to know. */
+function fireWords(job: RepeatingJob, now: Date): Pick<Row, 'problem' | 'last'> {
+  const fire = job.lastFire
+  const when = fire ? agoWords(new Date(fire.at), now) : ''
+  const why = fire?.reason ? `: ${bare(fire.reason)}.` : '.'
+  // Its one time is over: that is the plan, not a problem.
+  const off = !job.enabled && job.pausedReason && !job.schedule.startsWith('at ')
+  const said = {
+    started: `Ran ${when}`,
+    waiting: `Waits its turn since ${when}`,
+    skipped: `Skipped ${when}${why}`,
+    missed: `Missed ${when}${why} Run now starts it.`,
+    failed: `Failed ${when}${why}`,
+  }
+  if (off) return { problem: `Score turned this off: ${bare(job.pausedReason!)}.`, last: null }
+  if (!fire) return { problem: null, last: null }
+  const wrong = fire.outcome === 'missed' || fire.outcome === 'failed'
+  return { problem: wrong ? said[fire.outcome] : null, last: wrong ? null : said[fire.outcome] }
+}
+
+/** The schedule in words, with the name of its zone when that isn't the person's own. */
+function whenWords({ schedule, timezone }: RepeatingJob): string {
+  const words = scheduleWords(schedule)
+  const timed = !/^(at|every) /.test(schedule)
+  return timed && timezone && timezone !== browserZone() ? `${words} (${timezone})` : words
+}
+
 export function jobRow(
   job: RepeatingJob,
   agents: readonly AgentSummary[],
   directIds: ReadonlySet<string> = new Set(),
+  now: Date = new Date(),
 ): Row {
-  const own = agents.find((agent) => agent.id === job.agentId)?.model?.id
+  const agent = agents.find((item) => item.id === job.agentId)
+  const own = agent?.model?.id
+  const ownChat =
+    job.by === 'score' ? `${agent ? agentDisplayName(agent) : job.agentId} (direct)` : NO_CHAT
   const text = routineModelText(job.model, own)
   return {
     key: `job:${job.id}`,
@@ -40,7 +79,7 @@ export function jobRow(
     id: job.id,
     title: job.title,
     what: job.description,
-    schedule: job.schedule,
+    when: whenWords(job),
     nextRunAt: job.nextRunAt,
     agentId: job.agentId,
     enabled: job.enabled,
@@ -50,15 +89,16 @@ export function jobRow(
       ? directIds.has(job.deliverTo.roomId)
         ? `${job.deliverTo.roomName} (direct)`
         : job.deliverTo.roomName || NO_CHAT
-      : NO_CHAT,
-    problem: null,
+      : ownChat,
+    ...fireWords(job, now),
+    hermes: job.by !== 'score',
     job,
   }
 }
 
 export function recipeRow(item: RecipeSchedule, now: Date): Row {
   const last = item.lastRun
-  const when = last ? dayWords(new Date(last.at), now) : ''
+  const when = last ? agoWords(new Date(last.at), now) : ''
   const problem =
     last?.outcome === 'missed'
       ? `Missed ${when}: Score wasn’t running. Run now starts it.`
@@ -71,7 +111,7 @@ export function recipeRow(item: RecipeSchedule, now: Date): Row {
     id: item.workflowId,
     title: item.recipeName,
     what: '',
-    schedule: item.schedule,
+    when: scheduleWords(item.schedule),
     nextRunAt: item.nextRunAt,
     agentId: null,
     enabled: item.enabled,
@@ -79,6 +119,8 @@ export function recipeRow(item: RecipeSchedule, now: Date): Row {
     pinned: false,
     results: item.roomName || NO_CHAT,
     problem,
+    last: null,
+    hermes: false,
     job: null,
   }
 }

@@ -90,12 +90,12 @@ export function sessionContextQuery(agentId: string, sessionId: string) {
 
 export const COMPACT_FAILURE_TEXT: Record<CompactFailureReason, string> = {
   bridge_unavailable:
-    'Score’s plugin isn’t running in this agent’s gateway, so Hermes couldn’t be asked.',
-  no_answer: 'Hermes didn’t answer in time. It may or may not have compacted the session.',
-  session_busy: 'Hermes is using this session right now. Try again in a moment.',
-  lock_held: 'Hermes is already compacting this session. Try again in a moment.',
-  no_session: 'Hermes has no session for this agent in this room yet.',
-  compact_failed: 'Hermes couldn’t compact this session.',
+    'Score’s plugin isn’t running in this agent’s gateway, so the chat couldn’t be summed up.',
+  no_answer: 'No answer came in time. The chat may or may not have been summed up.',
+  session_busy: 'The agent is working in this chat right now. Try again in a moment.',
+  lock_held: 'This chat is already being summed up. Try again in a moment.',
+  no_session: 'This agent hasn’t said anything in this chat yet.',
+  compact_failed: 'This chat couldn’t be summed up.',
 }
 
 // Same rule as the API (PLAN 5.26): "#launch" or "launch", optionally followed by #tag words.

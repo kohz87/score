@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import {
   clickAction,
@@ -10,7 +12,6 @@ import { makeWorker, openWorker, send } from './score-worker.ts'
 
 // RT.R4 in fake mode: a Score agent's chat is summed up and taken back, it keeps notes, and it loads a skill it was given.
 
-const web = { 'x-score-client': 'web' }
 const LONG = 'word '.repeat(1200)
 const REPLY = 'No model was asked.'
 
@@ -73,19 +74,25 @@ test('a note told in one chat is known in the next, and is gone once the person 
   await expect(streamOf(page)).not.toContainText('Speaks plainly')
 })
 
-test('a skill of the team is loaded only after it was turned on for the agent', async ({
+test('a skill added from a folder is loaded only after it was turned on for the agent', async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(120_000)
   const id = await makeWorker(page)
-  // Adding one from a folder has no screen before RT.R4-10.
   const name = `notes-${Date.now().toString(36)}`
   const text = `---\nname: ${name}\ndescription: Use it for release notes.\n---\nFirst read, then write.`
-  const saved = await page.request.put(`/api/skills/${name}`, {
-    headers: web,
-    data: { files: [{ path: 'SKILL.md', text }] },
-  })
-  expect(saved.ok(), await saved.text()).toBe(true)
+  const folder = join(info.outputPath(), name)
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'SKILL.md'), text)
+  writeFileSync(join(folder, 'logo.bin'), Buffer.from([0xff, 0xfe, 0x00]))
+  await page.goto('/b/settings/tools')
+  await expect(page.getByRole('button', { name: 'Add a folder' })).toBeEnabled()
+  await page.getByLabel('Folder of a skill').setInputFiles(folder)
+  const preview = page.getByRole('group', { name: `Add the skill ${name}` })
+  await expect(preview).toContainText('Use it for release notes.')
+  await expect(preview).toContainText('logo.bin · left out: not text')
+  await preview.getByRole('button', { name: 'Add it' }).click()
+  await expect(page.getByRole('article', { name })).toContainText('No agent yet')
   await page.goto(`/b/agents/${id}`)
   await page.getByRole('button', { name: 'Manage skills' }).click()
   const skill = page.locator('#agent-skills').getByRole('button', { name: `Turn on ${name}` })
