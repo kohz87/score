@@ -10,8 +10,7 @@ export interface KeyState {
   dialog: boolean
   /** Which end of a new connection is waited for. */
   connecting: 'first' | 'second' | null
-  /** An image is a card that also has a size of its own. */
-  chosen: 'item' | 'image' | 'several' | 'link' | null
+  chosen: 'item' | 'several' | 'link' | null
   /** Nothing is on the board. */
   empty: boolean
   /** Escape was pressed last, so Tab goes on to the next part of the page. */
@@ -29,7 +28,8 @@ export interface KeyPress {
 export type KeyAct =
   | { does: 'reach'; by: 1 | -1 }
   | { does: 'move'; x: number; y: number }
-  | { does: 'size'; by: number }
+  /** By the right side, or by the lower one. */
+  | { does: 'size'; side: 'e' | 's'; by: number }
   | { does: 'edit' | 'pick' | 'connect' | 'leave connect' | 'let go' | 'delete' | 'menu' | 'undo' }
   | { does: 'keep' | 'choose all' | 'add images' | 'duplicate' }
   /** The browser does these itself: its own events follow the key, and only they may use the clipboard. */
@@ -64,11 +64,11 @@ const reach =
   (by: 1 | -1): KeyRow['act'] =>
   ({ empty, leaving }) =>
     empty || leaving ? null : { does: 'reach', by }
-const isCard = ({ chosen }: KeyState) => chosen === 'item' || chosen === 'image'
+const isCard = ({ chosen }: KeyState) => chosen === 'item'
 const size =
-  (by: number): KeyRow['act'] =>
-  ({ chosen, connecting }) =>
-    chosen === 'image' && !connecting ? { does: 'size', by } : null
+  (side: 'e' | 's', by: number): KeyRow['act'] =>
+  (now) =>
+    isCard(now) && !now.connecting ? { does: 'size', side, by } : null
 /** For one card or several, while no connection is being made. */
 const cards =
   (does: 'keep' | 'copy' | 'cut' | 'duplicate'): KeyRow['act'] =>
@@ -105,8 +105,10 @@ export const KEYS: readonly KeyRow[] = [
     act: move(10),
   },
   { keys: Object.keys(ARROWS), shift: true, held: true, words: 'Move it a little', act: move(1) },
-  { keys: ['.'], also: ['>'], held: true, words: 'Make an image larger', act: size(20) },
-  { keys: [','], also: ['<'], held: true, words: 'Make it smaller', act: size(-20) },
+  { keys: ['.'], also: ['>'], held: true, words: 'Make a card wider', act: size('e', 20) },
+  { keys: [','], also: ['<'], held: true, words: 'Make it narrower', act: size('e', -20) },
+  { keys: ['t'], shift: false, held: true, words: 'Make it higher', act: size('s', 20) },
+  { keys: ['t'], shift: true, held: true, words: 'Make it lower', act: size('s', -20) },
   {
     keys: ['Enter'],
     words: 'Edit, or pick to connect',

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { JourneySchema, ReportRangeSchema, ReportsSchema } from '@score/contract'
+import { appSpendInWindow, asRunSpend } from '../apps/ask-report.ts'
 import type { ScoreDb } from '../db/index.ts'
 import {
   computeReports,
@@ -162,6 +163,7 @@ export function registerReportRoutes(
             ...(trendSeeded.trendSpendUsd ? { demoSpendUsd: trendSeeded.trendSpendUsd } : {}),
             ...(trendCosts ? { costs: trendCosts, agentIds: hermesIds, sqlite } : {}),
             ownSpend: (from, to) => runSpendInWindow(sqlite, from, to, counts),
+            appSpend: (day) => appSpendInWindow(sqlite, { days: [day] }).map(asRunSpend),
           })
         })
       : computeTrend({
@@ -177,6 +179,7 @@ export function registerReportRoutes(
       ...(tz ? { tz } : {}),
       agentIds,
       facts: { ...facts, spendUsd },
+      apps: db ? db.read((sqlite) => appSpendInWindow(sqlite, window)) : [],
       ...rows,
       ...(own.attempts ? { attempts: own.attempts } : {}),
     })

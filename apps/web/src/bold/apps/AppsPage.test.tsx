@@ -181,7 +181,7 @@ test('a version that is answered in another window while one looks at it: the ru
 
 test('opening refreshes once, if that is chosen, and the button says why it can’t', async () => {
   const answers = [{ started: true }, { started: false, reason: 'It is being refreshed already.' }]
-  const app = testApp({ refresh: 'on_open', refreshProblem: 'No model.' })
+  const app = testApp({ refresh: 'on_open', refreshProblem: 'The last refresh failed: No model.' })
   const stage = await openApps([app], {
     path: '/b/apps/timer',
     others: { '/api/apps/timer/refresh': () => answers.shift() },
@@ -195,6 +195,34 @@ test('opening refreshes once, if that is chosen, and the button says why it can�
   stage.next.push('dropped')
   await click('Refresh')
   expect(screen.getByRole('alert').textContent).toContain('Score didn’t answer')
+})
+
+test('after Refresh the page says that it asked, until new data or what went wrong takes its place', async () => {
+  const app = testApp({
+    refresh: { job: 'j' },
+    refreshProblem: 'The last refresh failed: No model.',
+  })
+  const stage = await openApps([app], { path: '/b/apps/timer' })
+  const news = async (change: Partial<typeof app>) => {
+    Object.assign(app, change)
+    await stage.tell('app.upserted', { ...app, deleted: false })
+    await doing(() => undefined)
+  }
+  stage.others['/api/apps/timer/refresh'] = () => {
+    app.refreshProblem = null
+    return { started: true }
+  }
+  await screen.findByText(/No model/)
+  await click('Refresh')
+  expect(screen.queryByText(/No model/)).toBeNull()
+  expect(screen.getByText(/Asked for new data/)).toBeTruthy()
+  await news({ dataAt: '2026-12-23T08:01:00.000Z' })
+  expect(screen.queryByText(/Asked for new data/)).toBeNull()
+  expect(screen.getByText(/^Data from/)).toBeTruthy()
+  await click('Refresh')
+  await news({ refreshProblem: 'The last refresh failed: Busy.' })
+  expect(screen.queryByText(/Asked for new data/)).toBeNull()
+  expect(screen.getByText('The last refresh failed: Busy.')).toBeTruthy()
 })
 
 test('no field stands on the page of a running app, and no app beside its settings (U3-4f)', async () => {

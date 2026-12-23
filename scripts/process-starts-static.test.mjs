@@ -8,6 +8,7 @@ const SRC = 'apps/server/src'
 
 const STARTS = {
   'code/git/box-program.ts': 'inside the box: Git in a folder of Code',
+  'code/remote/remote-git.ts': 'git on Score’s clean copies, for push and pull (U4-5d)',
   'domain/about.ts': 'git and version facts for the About page',
   'hermes/live/cli.ts': 'the hermes CLI',
   'hermes/live/docker-check.ts': 'asks docker whether it runs',

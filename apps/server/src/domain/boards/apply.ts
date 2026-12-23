@@ -1,6 +1,6 @@
 import {
-  boardImageSize,
   boardLayerOf,
+  boardSized,
   boardWithinOf,
   type BoardChange,
   type BoardChangeResult,
@@ -25,7 +25,7 @@ export interface Card extends BoardNewItem {
   by: Who
   layer: number
   within?: number[] | undefined
-  /** The changes that last set its place, its text and its layer. */
+  /** The changes that last set its place, its text and its layer. The size of any card but an image goes with its place. */
   posSeq: number
   textSeq: number
   layerSeq: number
@@ -87,6 +87,15 @@ export interface Back {
   within?: number[] | undefined
 }
 
+/**
+ * Whether a new size counts as a new place too. The table keeps the number of a size for images alone, so the place and size of any
+ * other card are one thing for an undo: whoever moved it since also keeps its size.
+ */
+export const setsPlace = (
+  { x, y }: Extract<BoardChange, { type: 'size' }>,
+  { image }: Pick<Card, 'image'>,
+): boolean => !image || x !== undefined || y !== undefined
+
 export const FULL_OF_CARDS =
   'This board is full: it holds 2,000 cards. Delete some or start another board.'
 export const FULL_OF_LINES =
@@ -143,11 +152,17 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
     case 'size': {
       const card = standing(change.id)
       if (!card) return gone()
-      const { image, w, h, sizeSeq } = card
-      if (!image) return refused('Only an image can be made larger or smaller.')
+      const { image, x, y, w, h, posSeq, sizeSeq } = card
+      const places = setsPlace(change, card)
       return applied(
-        { cards: withCard({ ...card, ...boardImageSize(image, change.w), sizeSeq: seq }) },
-        { card: { w, h, sizeSeq } },
+        {
+          cards: withCard({
+            ...{ ...card, ...boardSized(card, change) },
+            ...(places && { posSeq: seq }),
+            ...(image && { sizeSeq: seq }),
+          }),
+        },
+        { card: { w, h, ...(places && { x, y, posSeq }), ...(image && { sizeSeq }) } },
       )
     }
     case 'text': {

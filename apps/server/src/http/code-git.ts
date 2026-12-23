@@ -15,7 +15,7 @@ import {
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { requirePaired } from '../auth/human.ts'
+import { humanGuard, requirePaired } from '../auth/human.ts'
 import { isClosed, type CodeFolders } from '../code/folders.ts'
 import type { CodeGit } from '../code/git/code-git.ts'
 import type { GitFolder } from '../code/git/git-run.ts'
@@ -40,6 +40,20 @@ const AUTHOR = 'code.author'
 /** A list of 5,000 files with what was seen of each. */
 const BODY_MAX_BYTES = 8 * 1024 * 1024
 
+/** The folder of the address, when Git works in it now and it is the one the page showed. */
+export async function openForGit(
+  folders: Pick<CodeFolders, 'openFolder'>,
+  request: FastifyRequest,
+): Promise<GitFolder> {
+  const { ref } = RefParams.parse(request.params)
+  const folder = await folders.openFolder(ref)
+  if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
+  assertRoot(request, folder.root, 'This folder')
+  const reason = folder.git.reason ?? folder.box.reason
+  if (reason !== null) throw new HttpError(409, 'conflict', reason)
+  return { ref, root: folder.root, key: folder.key }
+}
+
 /** Git in Code, and whose name stands on commits (contract §30). */
 export function registerCodeGitRoutes(
   app: FastifyInstance,
@@ -56,15 +70,7 @@ export function registerCodeGitRoutes(
       : CodeAuthorSchema.parse(JSON.parse(z.string().parse(row.value)))
   }
 
-  async function open(request: FastifyRequest): Promise<GitFolder> {
-    const { ref } = RefParams.parse(request.params)
-    const folder = await folders.openFolder(ref)
-    if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
-    assertRoot(request, folder.root, 'This folder')
-    const reason = folder.git.reason ?? folder.box.reason
-    if (reason !== null) throw new HttpError(409, 'conflict', reason)
-    return { ref, root: folder.root, key: folder.key }
-  }
+  const open = (request: FastifyRequest) => openForGit(folders, request)
 
   /** The state after an act, until its answer is sent. */
   const states = new WeakMap<FastifyRequest, GitState>()
@@ -88,6 +94,8 @@ export function registerCodeGitRoutes(
       requirePaired(app.pairing, request.headers.cookie)
       void reply.header('Cache-Control', 'no-store')
     })
+    // And once the body is there: a browser that was removed meanwhile could have held it back.
+    scope.addHook('preHandler', humanGuard(app.pairing))
 
     scope.get('/api/code/author', async () => CodeAuthorAnswerSchema.parse({ author: authorNow() }))
     scope.put('/api/code/author', async (request) => {

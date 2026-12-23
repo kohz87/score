@@ -399,7 +399,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `look.changed`          | `{ activeTheme, mode, resetGeneration }` (§16)                                                                                                                                                                                                                                                                                      | Every open device: switch to the shared look                                                              |
 | `board.changed` | `{ boardId, changes: StoredBoardChange[] }` (§28; 1 to 50, in the order of their numbers) | An open board: apply them by their numbers |
 | `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
-| `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left |
+| `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left. Also when a refresh failed or worked again: read the app for its `refreshProblem` |
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
 | `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
 | `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
@@ -1632,6 +1632,15 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
+    byApp?: {
+      appId: string
+      name: string /* "App: cost dashboard" */
+      questions: number
+      tokens: number /* of the questions whose use is known */
+      spendUsd: number | null
+      spendUnknownQuestions?: number
+      spendOpenQuestions?: number
+    }[] /* RT.U3: apps that asked a model in the range; absent when none did */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1690,6 +1699,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+
+  **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
+  Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
+  `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
+  each after the agents, the questions under `Runs`.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
@@ -3692,8 +3706,9 @@ without gaps), stores it with its author and tells everybody. All of these need 
   undo may bring it back), or on a deleted board until that goes for good, 30 days later.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
-- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `size { id, w }` (of an image only, otherwise
-  `refused`; the height follows), `text { id, text, baseRev }`,
+- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `size { id, w, h?, x?, y? }` (of any
+  card; what isn't named stays, `x` and `y` come with it when the left or upper side was pulled, and the height of an image follows
+  its width whatever `h` says: `boardSized` of the contract, on both sides), `text { id, text, baseRev }`,
   `layer { id, to: 'front'|'back' }`, `delete { id }`, `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and
   the ids of new items and connections (UUIDs), and never uses one twice. The same `changeId` again gets the first answer and changes nothing (an answer other than `applied`, and the
   `stayed` of an undo, are kept for a day).
@@ -3713,6 +3728,8 @@ without gaps), stores it with its author and tells everybody. All of these need 
   connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
   request's `changeId`, the others that id with `.2`, `.3` and so on. An undo can't be taken back itself, and a change only
   once. `undone` holds the numbers that were taken back, `stayed` the others with a sentence each (`{ seq, reason }`).
+  Place and size of a card that is no image are one thing here: a `size` stays once somebody has moved the card since, and a `move`
+  once somebody has given it another size. An image's are two, unless its `size` named a place.
 - U+0000 is taken out of a text or name, and half a character pair becomes U+FFFD; a name is one line.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2), and `board.changed` holds the texts of cards.
 

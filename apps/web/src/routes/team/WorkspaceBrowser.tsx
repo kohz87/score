@@ -4,7 +4,8 @@ import { UploadProgress } from '../../components/UploadProgress.tsx'
 import { useTreeWidth, MAX_TREE, MIN_TREE } from './workspace-split.ts'
 import { discardDraftsUnder, WorkspaceFile } from './WorkspaceFile.tsx'
 import { join, parentOf, TreeLevel, type Selection } from './WorkspaceTree.tsx'
-import { useGitStatus, useWorkspaceActions, workspaceFailure } from './workspace-queries.ts'
+import { workspaceFailure } from '../../data/folder-files.ts'
+import { useGitStatus, useWorkspaceActions } from './workspace-queries.ts'
 
 type Panel = 'new-file' | 'new-folder' | 'rename' | 'delete' | null
 

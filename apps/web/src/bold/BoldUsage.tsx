@@ -14,6 +14,7 @@ import {
 } from '../routes/reports/reports-queries.ts'
 import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
 import { ByAgentTable } from './BoldUsageAgentTable.tsx'
+import { ByAppTable } from './BoldUsageAppTable.tsx'
 import { CustomRangeForm } from './BoldUsageCustomRangeForm.tsx'
 import { DaySpendFigure } from './BoldUsageDaySpend.tsx'
 import { Headline } from './BoldUsageHeadline.tsx'
@@ -240,7 +241,7 @@ export function BoldUsage() {
               stat="spend"
               label="Spend"
               value={money(report.totals.spendUsd)}
-              detail={spendGap(report.byAgent) || 'where providers report it'}
+              detail={spendGap(report.byAgent, report.byApp) || 'where providers report it'}
             />
           </section>
 
@@ -252,6 +253,8 @@ export function BoldUsage() {
           <TaskFigure report={report} agents={agents} />
 
           <ByAgentTable report={report} agents={agents} money={money} />
+
+          {report.byApp && <ByAppTable apps={report.byApp} money={money} />}
 
           <SpeedByAgent report={report} agents={agents} />
 

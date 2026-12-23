@@ -161,6 +161,7 @@ test.describe('layout options never weaken a protected surface', () => {
         /^Needs you/,
         'Knowledge',
         'Boards',
+        'Apps',
         'Screens',
         'Agents',
         'Reports',

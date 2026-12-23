@@ -1,7 +1,7 @@
 # Score user guide
 
 This guide follows the way you move through Score: getting around, the team room, more than one team, private
-one-to-ones, runs and recipes, an agent's page and screen, the Library, Settings and coding agents. It describes what you
+one-to-ones, runs and recipes, an agent's page and screen, the Library, Boards, Settings and coding agents. It describes what you
 see and do; it is not a reference. To install and start Score, see the [README](../README.md) and
 [docs/SETUP.md](SETUP.md). The examples use the demo team (`lead`, `builder`, `reviewer`, `designer`); your own agents
 show up under their own names.
@@ -295,6 +295,24 @@ search box. A note opens in a rich editor or as **Source**, with **Download**, *
 **Backlinks**, **Links in this note**, **Properties** and **History**. **Save to Library** on a message puts a result here,
 and agents can search, read and write notes when Library access is on (Settings › System). Don't keep secrets in notes:
 Score can't recognise every one.
+
+## Boards
+
+A board is a canvas for stickies, boxes, frames, images and the arrows between them. You and your agents draw on it at the
+same time, and each card says who made it. Drag a card to move it, and double-click it to change its text.
+
+**Change the size.** Click a card: small round handles appear at its four corners.
+
+- Pull a corner to change width and height together. With a mouse you can pull the sides too; the pointer becomes a double
+  arrow there. The opposite corner or side stays where it is, and arrows follow.
+- Images always keep their proportions. For the other cards, hold **Shift** while you pull to keep them.
+- A card never gets too small for its text. A long text makes its card higher, also while you type.
+- A frame changes alone: the cards inside stay where they are.
+- On a phone, tap a card and pull a corner with your finger.
+- With several cards chosen there are no handles; change one card at a time.
+
+With the keyboard, `.` makes the chosen card wider and `,` narrower, `T` higher and `Shift+T` lower. **Keys** in the tool row
+lists every key. One pull is one step for **Undo**.
 
 ## Settings
 

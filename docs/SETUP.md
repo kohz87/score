@@ -258,7 +258,9 @@ on the same port, with SPA fallback. It runs the TypeScript sources through `tsx
 `SCORE_MODE=live` for a real Hermes (default is `fake`).
 
 To see how every kind of content looks in a chat, start fake mode with `SCORE_DEMO_SAMPLES=1`: it adds a room “Rendering
-samples” and a direct chat with designer, once per data folder. Live mode ignores it.
+samples” and a direct chat with designer, work for the other pages, and two apps: a stand-up timer, and a cost dashboard
+with a new version that waits. Each comes once per data folder. Live mode ignores it. In fake mode, `[fake:timer]` or
+`[fake:dashboard]` in a message to one of Score's own agents has it write such a page, to save as an app.
 
 Launcher (background process, PID file `$SCORE_HOME/score.pid`, log `$SCORE_HOME/score.log`):
 ```bash

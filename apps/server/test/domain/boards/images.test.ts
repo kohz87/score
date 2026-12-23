@@ -50,9 +50,6 @@ test('only a person adds a picture, and only one that is in Score', async () => 
   expect(await refused(YOU, of('doc'))).toBe(
     'This file isn’t a picture. A board takes PNG, JPEG, GIF and WebP.',
   )
-  expect(await act(server, board, YOU, { type: 'size', id: note.id, w: 300 })).toEqual({
-    ...{ status: 'refused', reason: 'Only an image can be made larger or smaller.' },
-  })
 })
 
 test('one act of many changes is taken back at once: what others changed since stays, with its reason (U2-8e)', async () => {

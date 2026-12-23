@@ -4,11 +4,8 @@ import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { FileLink } from '../../routes/chat/FileLink.tsx'
 import { useRoomFiles } from '../../routes/chat/message-files.ts'
 import { fileNameFor } from '../../routes/chat/typed-code.ts'
-import {
-  useWorkspace,
-  workspaceFailure,
-  workspaceKey,
-} from '../../routes/team/workspace-queries.ts'
+import { workspaceFailure } from '../../data/folder-files.ts'
+import { useWorkspace, workspaceKey } from '../../routes/team/workspace-queries.ts'
 import { NoFolder } from '../agent-page/NoFolder.tsx'
 import { saveNew } from './save-new.ts'
 

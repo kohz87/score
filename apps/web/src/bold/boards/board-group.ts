@@ -94,8 +94,15 @@ export function dropped(model: BoardModel, from: ReadonlyMap<string, Box>): Boar
   const { drag } = model
   if (!drag) return model
   const next = { ...model, drag: null }
-  if ('w' in drag)
-    return drag.w === from.get(drag.id)?.w ? next : acted(next, { type: 'size', ...drag })
+  if ('w' in drag) {
+    const { id, w, h } = drag
+    const old = from.get(id)
+    const other = (side: 'x' | 'y') => drag[side] !== undefined && drag[side] !== old?.[side]
+    const places = { ...(other('x') && { x: drag.x }), ...(other('y') && { y: drag.y }) }
+    const same = w === old?.w && (h === undefined || h === old.h) && !other('x') && !other('y')
+    if (same) return next
+    return acted(next, { type: 'size', id, w, ...(h !== undefined && { h }), ...places })
+  }
   const moves = [...drag.places]
     .filter(([id, { x, y }]) => x !== from.get(id)?.x || y !== from.get(id)?.y)
     .map(([id, { x, y }]) => ({ type: 'move', id, x, y }) as const)

@@ -42,8 +42,9 @@ export const BoardAuthorSchema = z.object({
 export type BoardAuthor = z.infer<typeof BoardAuthorSchema>
 
 const PlaceSchema = z.int().min(0).max(20_000)
-const SIZE = { min: 20, max: 4_000 }
-const SizeSchema = z.int().min(SIZE.min).max(SIZE.max)
+/** How long and how high a card may be. */
+export const BOARD_SIDE = { min: 20, max: 4_000 }
+const SizeSchema = z.int().min(BOARD_SIDE.min).max(BOARD_SIDE.max)
 
 /** The picture of an image: a file of Score's own media store (`POST /api/media`), and its own size in pixels. */
 export const BoardImageSchema = z.strictObject({
@@ -53,17 +54,39 @@ export const BoardImageSchema = z.strictObject({
 })
 export type BoardImage = z.infer<typeof BoardImageSchema>
 
-const within = (at: number, { min, max }: typeof SIZE) => Math.min(max, Math.max(min, at))
+const within = (at: number, { min, max }: typeof BOARD_SIDE) => Math.min(max, Math.max(min, at))
 /**
  * How large an image is on a board when it should be this wide: always in the proportion of its picture. A picture more than 200
  * times as long as it is wide can't be, so its short side gets 20 and there is empty room beside it.
  */
 export function boardImageSize({ w, h }: BoardImage, wide: number): { w: number; h: number } {
-  const least = Math.max(SIZE.min, Math.ceil((SIZE.min * w) / h))
-  const most = Math.min(SIZE.max, Math.floor((SIZE.max * w) / h))
-  if (least > most) return w > h ? { w: SIZE.max, h: SIZE.min } : { w: SIZE.min, h: SIZE.max }
+  const least = Math.max(BOARD_SIDE.min, Math.ceil((BOARD_SIDE.min * w) / h))
+  const most = Math.min(BOARD_SIDE.max, Math.floor((BOARD_SIDE.max * w) / h))
+  if (least > most)
+    return w > h
+      ? { w: BOARD_SIDE.max, h: BOARD_SIDE.min }
+      : { w: BOARD_SIDE.min, h: BOARD_SIDE.max }
   const width = within(Math.round(wide), { min: least, max: most })
-  return { w: width, h: within(Math.round((width * h) / w), SIZE) }
+  return { w: width, h: within(Math.round((width * h) / w), BOARD_SIDE) }
+}
+
+interface Sides {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+/** Where a card is and how large after a `size` change: what the change doesn't name stays, and the height of an image follows. */
+export function boardSized(
+  { image, ...card }: Sides & { image?: BoardImage | undefined },
+  {
+    x = card.x,
+    y = card.y,
+    w,
+    h = card.h,
+  }: { w: number } & { [side in 'x' | 'y' | 'h']?: number | undefined },
+): Sides {
+  return { x, y, ...(image ? boardImageSize(image, w) : { w, h }) }
 }
 
 const NewItemSchema = z.strictObject({
@@ -128,8 +151,18 @@ export const BoardChangeSchema = z.discriminatedUnion('type', [
     x: PlaceSchema,
     y: PlaceSchema,
   }),
-  /** Of an image only. The height follows (`boardImageSize`), so no request can bend a picture. */
-  z.strictObject({ type: z.literal('size'), id: BoardPartIdSchema, w: SizeSchema }),
+  /**
+   * What isn't named stays (`boardSized`). `x` and `y` come with it when the left or the upper side was pulled. The height of an
+   * image follows its width, whatever `h` says, so no request can bend a picture.
+   */
+  z.strictObject({
+    type: z.literal('size'),
+    id: BoardPartIdSchema,
+    w: SizeSchema,
+    h: SizeSchema.optional(),
+    x: PlaceSchema.optional(),
+    y: PlaceSchema.optional(),
+  }),
   z.strictObject({
     type: z.literal('text'),
     id: BoardPartIdSchema,
