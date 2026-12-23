@@ -1,12 +1,23 @@
-import { expect, test, type Frame, type Page } from '@playwright/test'
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { expect, test } from '@playwright/test'
 import { sampleFiles } from '../apps/server/src/hermes/fake/samples/sample-files.ts'
+import {
+  close,
+  frameIt,
+  inner,
+  outside,
+  outsides,
+  settle,
+  upload,
+  withScripts,
+} from './page-reach-helpers.ts'
 import { pair } from './pair.ts'
 
-// U11-d: the page an agent wrote reaches nothing outside, framed as the panel does it or in a tab of its own. Each page has an
-// address of its own on this computer, which stands for the outside and counts every connection. No browser here opens a
-// connection for `<link rel=preconnect>`, so that one is only tested as text (`page-view.property.test.ts`).
+// U11-d, U17-a: the page an agent wrote reaches nothing outside: framed as the panel does it, where its scripts run, or in a
+// tab of its own, where they don't. Each page has an address of its own on this computer, which stands for the outside and
+// counts every connection. The scripts' own ways and the walls behind the policy: v2-page-scripts.spec.ts.
+
+// The whole Chromium, not its headless shell: only that one opens a connection for a place it won't go to.
+test.use({ channel: 'chromium' })
 
 /** What a page can do by itself. `to` is the outside. */
 const ALONE: Record<string, (to: string) => string> = {
@@ -40,66 +51,6 @@ const CLICKED: Record<string, (to: string) => string> = {
     `${LET}<form action="${to}/"><input name="d" value="secret"><button id="go">Go</button></form>`,
 }
 
-interface Outside {
-  url: string
-  connections: () => number
-  server: Server
-}
-/** Answers everything with `page`. */
-async function outside(page = '<p>Outside</p>'): Promise<Outside> {
-  let connections = 0
-  const server = createServer((_, response) => {
-    response.setHeader('Content-Type', 'text/html')
-    response.end(page)
-  })
-  server.on('connection', () => (connections += 1))
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  return { url, server, connections: () => connections }
-}
-const close = ({ server }: Outside) => {
-  server.closeAllConnections()
-  server.close()
-}
-async function outsides(pages: Record<string, (to: string) => string>) {
-  const made = new Map<string, Outside>()
-  for (const name of Object.keys(pages)) made.set(name, await outside())
-  return {
-    made,
-    reached: () => [...made].filter(([, one]) => one.connections() > 0).map(([name]) => name),
-    close: () => made.forEach(close),
-  }
-}
-
-/** Uploads the page as an agent's file and gives its address as a page. */
-async function upload(page: Page, html: string): Promise<string> {
-  const response = await page.request.post('/api/media', {
-    headers: { 'x-score-client': 'web' },
-    multipart: { file: { name: 'page.html', mimeType: 'text/html', buffer: Buffer.from(html) } },
-  })
-  expect(response.status(), await response.text()).toBe(201)
-  return `/api/media/${((await response.json()) as { mediaId: string }).mediaId}?view=page`
-}
-/** As the panel frames a page (`BoldWorkbenchFile.tsx`), on Score's own page. */
-const frameIt = (page: Page, src: string) =>
-  page.evaluate(
-    (address) =>
-      new Promise<void>((resolve) => {
-        const frame = document.createElement('iframe')
-        frame.setAttribute('sandbox', '')
-        frame.referrerPolicy = 'no-referrer'
-        frame.src = address
-        frame.style.cssText = 'position:fixed;inset:0;width:600px;height:400px;z-index:99999'
-        frame.onload = () => resolve()
-        document.body.append(frame)
-      }),
-    src,
-  )
-/** The frame that holds the file itself. */
-const inner = (page: Page): Frame => page.frames().at(-1)!
-/** Long enough for the control below to reach all of them. */
-const settle = (page: Page) => page.waitForTimeout(1500)
-
 test('the control: opened from anywhere else, each of these pages does reach the outside', async ({
   page,
 }) => {
@@ -122,7 +73,8 @@ test('the control: opened from anywhere else, each of these pages does reach the
 test('framed, a page reaches nothing by itself', async ({ page }) => {
   const all = await outsides(ALONE)
   await pair(page)
-  for (const [name, { url }] of all.made) await frameIt(page, await upload(page, ALONE[name]!(url)))
+  for (const [name, { url }] of all.made)
+    await frameIt(page, withScripts(await upload(page, ALONE[name]!(url))))
   await settle(page)
   expect(all.reached()).toEqual([])
   all.close()
@@ -147,7 +99,7 @@ for (const how of ['framed', 'in a tab'] as const)
     for (const [name, { url }] of all.made) {
       const address = await upload(page, CLICKED[name]!(url))
       const tab = how === 'framed' ? page : await page.context().newPage()
-      await (how === 'framed' ? frameIt(tab, address) : tab.goto(address))
+      await (how === 'framed' ? frameIt(tab, withScripts(address)) : tab.goto(address))
       const go = inner(tab).locator('#go')
       await expect(go, name).toBeVisible()
       await go.click()

@@ -62,6 +62,22 @@ test('rows are files, drafts, screens and links, newest first, one row per file'
   expect(rows[0]).toMatchObject({ file: 'api/events.py', by: ['builder', 'reviewer'], at: at(5) })
 })
 
+test('a page handed over comes first, however old it is', () => {
+  const page = (id: string, title: string, minute: number): JobResults['items'][number] => ({
+    ...{ kind: 'draft', id, title, agentId: 'builder', at: at(minute) },
+    target: { kind: 'document', mediaId: id },
+  })
+  const rows = fileRows(
+    { ...results, items: [...results.items, page('d1', 'costs.html', 0), page('d2', 'a.csv', 9)] },
+    name,
+  )
+  expect(rows.map((row) => [row.kind, row.name]).slice(0, 3)).toEqual([
+    ['page', 'costs.html'],
+    ['draft', 'a.csv'],
+    ['file', 'events.py'],
+  ])
+})
+
 test('no results is no rows', () => {
   expect(fileRows(undefined, name)).toEqual([])
 })

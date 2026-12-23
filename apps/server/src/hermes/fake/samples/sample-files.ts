@@ -36,7 +36,7 @@ ${[62, 48, 100, 55, 71, 18, 26]
   .join('\n')}
 </div>
 <details><summary>By agent</summary><p>lead 4, builder 9, reviewer 5, designer 3</p></details>
-<!-- Previews run no scripts; the page is whole without this one. -->
+<!-- In a tab of its own a page runs no scripts; it is whole without this one. -->
 <script>document.getElementById('line').append(' Counted by a script.')</script>
 </body>
 </html>

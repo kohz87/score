@@ -147,3 +147,40 @@ test('two Score agents talk in a room without end, until Stop', async ({ page })
   await page.waitForTimeout(3000)
   expect(await said.count()).toBe(after)
 })
+
+test('the person types and sends while an agent is writing: nothing typed is lost, and each message is answered', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await pair(page, 'score-agent')
+  const [one, two] = (await scoreAgents(page, 'one', 'two')) as [string, string]
+  const team = await makeTeam(page, 'Typing', [one, two])
+  await page.goto(`/b?room=${team.id}`)
+  const composer = composerOf(page)
+  await expect(composer).toBeEnabled({ timeout: 30_000 })
+  await composer.fill('Tell it slowly [fake:slow]')
+  await composer.press('Enter')
+  await expect(messageWith(page, 'Part 2.')).toBeVisible({ timeout: 20_000 })
+  // Letter by letter, while the reply grows above it.
+  const words = `@${two} Look at the second half, please`
+  await composer.pressSequentially(words, { delay: 60 })
+  await expect(composer).toHaveText(words)
+  await expect(composer).toBeFocused()
+  await expect(streamOf(page)).not.toContainText('Part 20.')
+  // The list of names may be open: the first Escape closes it.
+  await composer.press('Escape')
+  await composer.press('Enter')
+  await expect(messageWith(page, 'Look at the second half')).toHaveCount(1)
+  await composer.pressSequentially('And without a name', { delay: 30 })
+  await composer.press('Enter')
+  await expect(messageWith(page, 'And without a name')).toHaveCount(1)
+  // The one at work goes on to its end, the other answers beside it, and the unnamed message comes after: a reply each.
+  const from = (name: string) => page.getByRole('article', { name: `Message from ${name}` })
+  await expect(from(one)).toHaveCount(2, { timeout: 40_000 })
+  await expect(from(one).first()).toContainText('Part 20.')
+  await expect(from(one).last()).toContainText('No model was asked.', { timeout: 20_000 })
+  await expect(from(two)).toHaveCount(1)
+  await page.waitForTimeout(1500)
+  await expect(from(one)).toHaveCount(2)
+  await expect(from(two)).toHaveCount(1)
+})

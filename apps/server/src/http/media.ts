@@ -4,13 +4,14 @@ import { HttpError } from '../errors.ts'
 import { parseSingleFile } from '../media/multipart.ts'
 import { DOCX_TYPE, isTextType, XLSX_TYPE } from '../media/sniff.ts'
 import type { MediaStore } from '../media/store.ts'
-import { sendPage } from './page-view.ts'
+import { runsScripts, sendPage } from './page-view.ts'
 
 const ParamsSchema = z.object({ mediaId: z.string().min(1).max(64) })
 const QuerySchema = z.object({
   download: z.enum(['1']).optional(),
   name: z.string().max(200).optional(),
   view: z.enum(['page']).optional(),
+  scripts: z.enum(['1']).optional(),
 })
 
 function attachment(name: string | undefined): string {
@@ -83,7 +84,7 @@ export function registerMediaRoutes(app: FastifyInstance, store: MediaStore): vo
           .header('Content-Security-Policy', "default-src 'none'; sandbox")
           .send(media.bytes)
       if (query.view === 'page' && media.contentType === 'text/html')
-        return sendPage(reply, media.bytes)
+        return sendPage(reply, media.bytes, runsScripts(request, query.scripts))
       // Text kinds, HTML included, are served as plain text unless the sandboxed page was asked for.
       return reply
         .header(

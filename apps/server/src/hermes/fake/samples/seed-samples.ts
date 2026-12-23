@@ -21,6 +21,7 @@ import {
   MARKDOWN_TEXTS,
   markdownPicture,
 } from './sample-markdown.ts'
+import { COSTS_PAGE, NOTES_PAGE } from './sample-pages.ts'
 import { EVERY_STEP, storeEdit } from './sample-steps.ts'
 import { answer, ask, closeTopic, finish, handOver, openTopic, type Topic } from './sample-turns.ts'
 
@@ -30,6 +31,8 @@ import { answer, ask, closeTopic, finish, handOver, openTopic, type Topic } from
 
 export const SAMPLES_ROOM = 'Rendering samples'
 const MARK = 'demo_samples'
+/** The page came later (RT.U1-17): a data folder that has the rest already gets it once. */
+const PAGE_MARK = 'demo_samples_page'
 const FOLDER = 'samples'
 /** The agent whose folder holds the files (the designer's is on another machine in fake mode). */
 const OWNER = 'builder'
@@ -210,6 +213,34 @@ function seedQuestionCard(sqlite: DatabaseSync, topic: Topic): void {
   )
 }
 
+/** The last job of the room, so the page is the first thing seen. */
+function seedPage(
+  sqlite: DatabaseSync,
+  media: MediaStore,
+  uploads: Uploads,
+  roomId: string,
+  nowMs: number,
+): void {
+  const topic = openTopic(sqlite, roomId, 'page', 'A page', nowMs - 3 * MINUTE)
+  answer(
+    sqlite,
+    topic,
+    OWNER,
+    'Write the release notes as a page I can print.',
+    'Here they are. The page has no script, so it looks the same everywhere.',
+  )
+  handOver(sqlite, media, topic, OWNER, [partOf(uploads, NOTES_PAGE.name)])
+  answer(
+    sqlite,
+    topic,
+    OWNER,
+    'And make me a page of what last week cost.',
+    'Done. It shows the cost by day; the button changes it to the cost by agent.',
+  )
+  handOver(sqlite, media, topic, OWNER, [partOf(uploads, COSTS_PAGE.name)])
+  closeTopic(sqlite, topic)
+}
+
 /** The one-to-one: a short mix of the same kinds. */
 function seedDirect(
   sqlite: DatabaseSync,
@@ -249,7 +280,7 @@ function seedRoom(
   uploads: Uploads,
   names: string[],
   nowMs: number,
-): void {
+): string {
   const roomId = randomUUID()
   const start = nowMs - 90 * MINUTE
   insertRoom(
@@ -289,30 +320,46 @@ function seedRoom(
   )
   seedQuestionCard(
     sqlite,
-    openTopic(sqlite, roomId, 'question', 'A question waits', nowMs - 4 * MINUTE),
+    openTopic(sqlite, roomId, 'question', 'A question waits', nowMs - 5 * MINUTE),
   )
+  return roomId
 }
 
-/** Resolves with whether the messages were stored now (false: this data folder has or had them). */
+/** Resolves with whether the chats were stored now (false: this data folder has or had them). */
 export async function seedSamples(
   { db, media, port }: { db: ScoreDb; media: MediaStore; port: FakePort },
   nowMs = Date.now(),
 ): Promise<boolean> {
   const files = sampleFiles()
   await writeFiles(port, files)
-  const marked = () => db.sqlite.prepare('SELECT 1 FROM meta WHERE key = ?').get(MARK) !== undefined
-  if (marked()) return false
+  const marked = (key: string) =>
+    db.sqlite.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined
+  const mark = (sqlite: DatabaseSync, key: string) =>
+    sqlite.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(key, iso(nowMs))
+  if (marked(PAGE_MARK)) return false
+  const pages = upload(media, [COSTS_PAGE, NOTES_PAGE])
+  if (marked(MARK)) {
+    db.tx((sqlite) => {
+      mark(sqlite, PAGE_MARK)
+      const room = sqlite.prepare('SELECT id FROM rooms WHERE name = ?').get(SAMPLES_ROOM) as
+        { id: string } | undefined
+      if (room) seedPage(sqlite, media, pages, room.id, nowMs)
+    })
+    return false
+  }
   const uploads = upload(media, files)
   // One write: a start that is cut off leaves nothing, and the next one begins again.
   db.tx((sqlite) => {
-    sqlite.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(MARK, iso(nowMs))
-    seedRoom(
+    mark(sqlite, MARK)
+    mark(sqlite, PAGE_MARK)
+    const roomId = seedRoom(
       sqlite,
       media,
       uploads,
       files.map((file) => file.name),
       nowMs,
     )
+    seedPage(sqlite, media, pages, roomId, nowMs)
     seedDirect(sqlite, media, uploads, nowMs - 100 * MINUTE)
   })
   return true

@@ -719,7 +719,8 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   `exchanges` (D3.3, every room people talk in: agents act with the exchange actions of
   §11; a prose `@name` from an agent hands nothing off and gets a `notice` part `mention_not_handoff`). In an
   `exchanges` room a person's message goes to the addressed agents, else the lead (`409 no_lead` in the team room
-  without one); unaddressed into a job with a live exchange it is a step in and starts nothing. The addressed agent
+  without one); unaddressed into a job with a live exchange it is a step in: the next turn of the job reads it. When the work ends
+  without another turn, it goes to the lead then, as a turn (RT.U1-17). The addressed agent
   becomes the job's holder. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
 'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
   - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
@@ -987,7 +988,9 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   serves by kind: images and text (HTML as `text/plain`) inline under `default-src 'none'; sandbox`; an HTML file asked for with
   `?view=page` as `text/html` for the panel's frame (RT.U1-11), under `sandbox; default-src 'none'` plus inline
   styles and `data:` pictures and fonts, framed by Score only (an origin of its own: no cookies, no scripts, no network, no
-  forms, no redirect). The answer is a page of Score's own that holds the file in a frame, so that a clicked link opens nothing,
+  forms, no redirect), `no-store`. With `&scripts=1` as well (RT.U1-17) its inline scripts run, under `sandbox allow-scripts`, unless the
+  browser says that it asks for something else than a frame (`Sec-Fetch-Dest`); all the rest stays forbidden, and Score's own
+  page allows its frames only Score (`frame-src 'self'`). The answer is a page of Score's own that holds the file in a frame, so that a clicked link opens nothing,
   also in a tab of its own; a link to a place in the page works (`view` does nothing for another type, and `download=1` wins); PDF,
   DOCX/XLSX, and any file with `?download=1[&name=]`, as `attachment` (octet-stream, `nosniff`, sandbox CSP; a PDF is never rendered
   from Score's origin, because Chrome's viewer cannot run under a sandbox CSP). Messages reference uploads with an `image` part, or a `document` part for everything else, plus
@@ -1479,11 +1482,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `~/…` is expanded. The stored value is the resolved real path. Logged.
 - **H** `GET …/workspace/tree?path=` → `WorkspaceTree` `{ entries: { name; kind: 'file'|'dir'|'symlink'; size; mtime; hidden }[] }`
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
-- **H** `GET …/workspace/file?path=[&download=1][&view=page]`
+- **H** `GET …/workspace/file?path=[&download=1][&view=page[&scripts=1]]`
   - text (UTF-8, no NUL, ≤ 1 MiB): `200 text/plain; charset=utf-8`, header `ETag` (quoted), `X-Content-Type-Options: nosniff`;
   - png/jpeg/gif/webp (extension + magic bytes, ≤ 25 MiB): the raw bytes, `Content-Disposition: inline`, nosniff, CSP `default-src 'none'; sandbox`;
   - pdf (same checks): as the download case below (`application/octet-stream`, `attachment`, CSP), never inline;
-  - `view=page` with a `.html`/`.htm` text file: `text/html` under the sandbox policy of `GET /api/media/:mediaId?view=page`;
+  - `view=page` with a `.html`/`.htm` text file: `text/html` under the sandbox policy of `GET /api/media/:mediaId?view=page`, `scripts=1` included;
   - anything else: `200 application/json` `{ binary: true; size; reason: 'binary' | 'too_large' }`;
   - `download=1`: any file ≤ 25 MiB as `application/octet-stream`, `Content-Disposition: attachment`, nosniff.
     Symlinks are followed for reading only when they resolve inside the root and the resolved path is allowed.

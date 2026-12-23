@@ -3,7 +3,7 @@ import type { ModelRequest, ToolCall } from './types.ts'
 
 // What the made-up model of fake mode does with tools: `[fake:tool]` runs a command, `[fake:dangerous]` one that the person
 // is asked about, `[fake:lead]` leads two steps to their end (`[fake:lead-asks]`: the first of them has to ask the person),
-// `[fake:handoff] a b` hands the work from one of the two to the other, for ever. `[fake:remember …]` keeps a note and
+// `[fake:handoff] a b` hands the work from one of the two to the other, for ever, `[fake:handoff 3] a b` three times. `[fake:remember …]` keeps a note and
 // `[fake:recall]` says its notes, `[fake:skill name]` loads a skill, `[fake:delegate 3]` has three helpers run a command
 // (`[fake:delegate-asks 3]`: the first of them has to ask the person). Like a real model it knows only what is in the request.
 
@@ -24,6 +24,8 @@ export type FakeToolReply = { say: string } | { call: Omit<ToolCall, 'callId'>[]
 
 const COMMAND = { tool: 'ls', dangerous: 'rm -rf build' } as const
 const SHOWN = 300
+/** The end of a talk that was given a number. */
+export const LAST_HANDOFF = 'That was the last of it.'
 
 /** The results that came after the person's message, oldest first. */
 export function resultsOf({ messages }: ModelRequest): { ok: boolean; text: string }[] {
@@ -81,7 +83,10 @@ function handOffReply(
   if (results.length > 0)
     return { say: results.at(-1)!.ok ? 'Your turn again.' : 'I could not hand it over.' }
   const me = /^\[Score\] You are (\S+), working on/m.exec(input)?.[1]
-  const [words, one, two] = [...input.matchAll(/\[fake:handoff\] (\S+) (\S+)/g)].at(-1) ?? []
+  const [, times, one, two] =
+    [...input.matchAll(/\[fake:handoff(?: (\d+))?\] (\S+) (\S+)/g)].at(-1) ?? []
+  if (times === '0') return { say: LAST_HANDOFF }
+  const words = `[fake:handoff${times ? ` ${Number(times) - 1}` : ''}] ${one} ${two}`
   const to = me === one ? two : one
   if (!to || !offered('score_handoff')) return { say: 'I can hand nothing over here.' }
   return { call: [{ name: modelName('score_handoff'), args: { to, note: `Go on. ${words}` } }] }

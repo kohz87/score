@@ -8,6 +8,7 @@ import { HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
 import { crossContext } from './sharing.ts'
+import { missedByLastTurn } from './step-ins.ts'
 import { exchangeRow, jobRow } from './store.ts'
 import { turnsLine } from './turn-limits.ts'
 
@@ -125,12 +126,23 @@ function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): str
   const repeated = turn.hop === 0 ? turn.parent_message_id : ''
   // `+`: read along the job's own index, so another job's messages in the room are never gone through.
   const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0 AND id != ?
-    AND NOT (${HAS_SUMMARY})`
-  const args = [turn.room_id, jobId, repeated]
+    AND NOT (${HAS_SUMMARY}) AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
+      AND q.parent_message_id = messages.id AND q.agent_id = ? AND q.hop = 0 AND q.turn_id != ?)`
+  // Nor a message that waits as a turn of its own for this agent: it would do the same twice.
+  const args = [turn.room_id, jobId, repeated, turn.agent_id, turn.turn_id]
   const NEWEST = 'ORDER BY created_at DESC, id DESC'
   if (last) {
-    const since = `FROM messages WHERE ${visible} AND (created_at, id) > (?, ?)`
-    const sinceArgs = [...args, last.created_at, last.id]
+    const missed = missedByLastTurn(sqlite, jobId, last)
+    const since = missed
+      ? `FROM messages WHERE ${visible} AND created_at >= ?
+           AND ((created_at, id) > (?, ?) OR id IN (SELECT value FROM json_each(?)))`
+      : `FROM messages WHERE ${visible} AND (created_at, id) > (?, ?)`
+    const sinceArgs = [
+      ...args,
+      ...(missed ? [missed.from] : []),
+      ...[last.created_at, last.id],
+      ...(missed ? [JSON.stringify(missed.ids)] : []),
+    ]
     const kept = fit(lines(sqlite.prepare(`SELECT * ${since} ${NEWEST}`).iterate(...sinceArgs)))
     const { n } = sqlite
       .prepare(`SELECT count(*) AS n FROM (SELECT 1 ${since} LIMIT ?)`)
