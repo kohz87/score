@@ -17,6 +17,7 @@ import { scoreAgentCases } from './schemas-cases-score-agents.ts'
 import { scoreToolCases } from './schemas-cases-score-tools.ts'
 import { agentTabCases } from './schemas-cases-agent-tabs.ts'
 import { appCases } from './schemas-cases-apps.ts'
+import { codeCases } from './schemas-cases-code.ts'
 import { boardCases } from './schemas-cases-boards.ts'
 import { hermesCopyCases } from './schemas-cases-hermes-copy.ts'
 
@@ -42,4 +43,5 @@ export const cases = [
   ...hermesCopyCases,
   ...boardCases,
   ...appCases,
+  ...codeCases,
 ] as const

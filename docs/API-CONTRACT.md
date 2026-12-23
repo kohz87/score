@@ -401,6 +401,10 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
 | `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left |
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
+| `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
+| `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
+| `code.folder.changed` | `{ folder }` (§30) | An open folder in Code: fetch files, Git and reviews |
+| `line-comment.upserted` | `{ id, folder }` (§30) | An open folder in Code: fetch the comments |
 
 ## 3. System and search
 
@@ -3736,3 +3740,67 @@ too (`401 not_paired`).
   loads it again.
 - `data` (at most 1 MB) and `state` (64 KB) are JSON, at most 100 lists or objects deep. A value that isn't JSON is refused.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2). Its events hold names, never a page or data.
+
+## 30. Code (RT.U4; schemas in `packages/contract/src/code.ts`; briefs docs/briefs/RT.U4-0-overview.md)
+
+A person reads, changes, commits and reviews the files an agent works on. The folder is written by agents, so **nothing in it is
+trusted**: Git and every typed command run in the Docker sandbox, without network; names, commit texts, addresses and output are plain
+text. All of these need a paired browser or this computer's person, reading too (`401 not_paired`), and every `POST` honours an
+`Idempotency-Key`. No tool of an agent reaches them.
+
+`:ref` is a `FolderRef`, encoded: `agent:<id>` (the agent's own folder) or `project:<id>` (a shared one, `/api/workspaces`). Two refs may be
+one folder on the disk; commands, asks, comments and reviews then belong to both, and an event is sent for each.
+
+Under `/api/code/folders`:
+
+| Endpoint | Does |
+| --- | --- |
+| **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, git, box, writable }[] }` |
+| **H** `GET …/:ref/tree`, `GET`, `PUT …/:ref/file`, `POST`, `DELETE …/:ref/entries`, `POST …/:ref/move` | as `/api/agents/:agentId/workspace/…` in section 8: the same limits, secret names, `etag` and `412` with the current one |
+| **H** `POST …/:ref/commands` `{ line }` | → `201` `CodeCommand`: `running`, `asking` (its ask is `askId`) or `refused` with a `note` |
+| **H** `GET …/:ref/commands` | → `CodeCommandList`, the last 50, the oldest first |
+| **H** `GET …/:ref/commands/:id?after=` | → `CodeCommandRest`: the state, and the output after that many characters |
+| **H** `POST …/:ref/commands/:id/stop` `{}` | → `CodeCommand` |
+| **H** `GET …/:ref/git` | → `GitState` |
+| **H** `GET …/:ref/git/diff?path=&staged=` | → `GitDiff`; over 400 KB `too_large` |
+| **H** `POST …/:ref/git/stage`, `…/unstage` `{ head, files: { path, entry }[] }` | → `GitState` |
+| **H** `POST …/:ref/git/discard` (the same) | → `GitDiscarded` `{ git, undo: { id, until } }`: for 7 days the changes can be had back |
+| **H** `POST …/:ref/git/undo` `{ id }` | brings discarded changes back → `GitState`; `409 conflict` when the files were changed since |
+| **H** `POST …/:ref/git/commit` `{ head, files, message }` | → `201` `GitCommitted` `{ id, git }`. `files` are the staged ones the person saw, all of them |
+| **H** `POST …/:ref/git/switch` `{ head, branch, create }` | → `GitState`. Never with force |
+| **H** `POST …/:ref/git/push`, `…/pull` `{ head, branch }` | → `201` `CodeAsk`. Nothing is pushed or pulled yet |
+| **H** `GET …/:ref/presence` | → `CodePresence` `{ agents: { agentId, path, line, at }[] }` |
+| **H** `GET …/:ref/comments?path=` | → `CodeCommentList`; without `path` those of the whole folder |
+| **H** `POST …/:ref/comments` `{ path, line, lineText, text, sendTo }` | → `201` `CodeComment`. `sendTo`: an agent, or null for a note |
+| **H** `PATCH …/:ref/comments/:id` `{ resolved }` or `{ sendTo }` | → `CodeComment`. One comment is sent once: `409 conflict` after that |
+| **H** `GET …/:ref/reviews` | → `CodeReviewList`, the newest first |
+| **H** `POST …/:ref/reviews` `{ branch, base, commitId, reviewer }` | → `201` `CodeReview` |
+
+And beside them:
+
+| Endpoint | Does |
+| --- | --- |
+| **H** `GET /api/code/asks` | → `CodeAskList`: the open ones, and those closed in the last hour |
+| **H** `POST /api/code/asks/:id/answer` `{ choice: 'allow' \| 'refuse', digest }` | → `CodeAsk`; `409 conflict` when it is no longer open, or when `digest` isn't the one of its card |
+| **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked |
+
+- **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and
+  nothing was done. `entry` is a word of the server's that nobody reads.
+- `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
+  `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
+- `GitState` `{ branch, branches, head, ahead, behind, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by
+  itself, `head` null before the first one. `changes`: at most 5,000; `notShown` counts the others and those whose name can't be shown.
+  `hooks`: the folder has checks, which don't run here. `log`: the last 50.
+- `CodeCommand` `{ id, folder, command, state, code, output, cut, note, askId, at, endedAt }`. One line of at most 8 KB; at most 256 KB of output are
+  kept, without keys. `code` is null when it was stopped or reached its time limit, and `note` says which. `lost`: Score stopped while it ran.
+- `CodeAsk` `{ id, kind, folder, digest, card, state, at, expiresAt, result }`. The card holds **all** that the person decides on, and `digest` covers
+  kind, folder and card. `push`: `{ address, addressIsNew, branch, commits, files, keys, searchedAll, largeFiles }`; `pull`: `{ address,
+  addressIsNew, branch }`; `command`: `{ command, reasons }`. `open` for 10 minutes, then `allowed`, `refused` or `expired`; `used` once it was
+  acted on. "Allow" is for once: there is no "always", and no rule of an agent plays a part. `result` `{ state: 'ok' | 'failed' | 'unknown', text }` says how the
+  push or pull ended.
+- `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, resolvedAt, sent }`. `place`: `here`, `moved` (the same text on another
+  line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.
+- The stream isn't kept from a browser on this computer that isn't paired (section 2). So **the four events of Code hold an id and the
+  folder's ref and nothing else**: no output, text, path, state or card. The page asks for the rest over these routes, which need a paired browser.
+- `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
+  browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.

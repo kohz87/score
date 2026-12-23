@@ -7,7 +7,9 @@ import { createUntilGone, retryMs, type UntilGone } from './until-gone.ts'
 /** `id`: its row; null when it has none (the probe's, or one whose row couldn't be written and that never started). */
 export interface MadeContainer {
   id: string | null
+  /** Null: a person's command has it, or nobody. */
   runId: string | null
+  codeCommandId?: string | undefined
   containerId: string
 }
 

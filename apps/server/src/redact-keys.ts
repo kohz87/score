@@ -1,4 +1,4 @@
-import { hasKeyBody, withoutKnownSecrets } from './redact.ts'
+import { hasKeyBody, spansOfSecrets, withoutKnownSecrets } from './redact.ts'
 
 // What Score's own agents read and what their transcript keeps is the real text, minus keys (RT-runtime.md 8.1). `redact`
 // also hides any value after a name such as `token`, which is right for chat and logs but would turn `const token = next()`
@@ -65,9 +65,13 @@ function endOfHeader(text: string, from: number): number {
   return HEADER_END.exec(text)?.index ?? text.length
 }
 
-/** Where the key that begins before `from` ends, or -1 when no key text follows (only the marker is mentioned). */
-function endOfKey(text: string, from: number): number {
+/**
+ * Where the key that begins before `from` ends, or -1 when no key text follows (only the marker is mentioned). `open`: it was
+ * followed to the end of the text, so more text could make it longer.
+ */
+function endOfKey(text: string, from: number): { end: number; open: boolean } {
   let end = -1
+  let open = false
   let position = from
   for (;;) {
     const next = at(BETWEEN, text, position)
@@ -77,7 +81,10 @@ function endOfKey(text: string, from: number): number {
       continue
     }
     const run = at(RUN, text, next)
-    if (run < 0) break
+    if (run < 0) {
+      open = next >= text.length
+      break
+    }
     const after = at(BETWEEN, text, run)
     const last = after >= text.length || at(END_HERE, text, after) >= 0
     const short = end >= 0 && shortLine(text.slice(next, run))
@@ -85,9 +92,9 @@ function endOfKey(text: string, from: number): number {
     end = run
     position = run
   }
-  if (end < 0) return -1
+  if (end < 0) return { end, open }
   const closing = at(END_HERE, text, at(BETWEEN, text, end))
-  return closing >= 0 ? closing : end
+  return { end: closing >= 0 ? closing : end, open }
 }
 
 /** Where the lines of key text right before an END marker start: the tail of a key file has no BEGIN. */
@@ -121,7 +128,7 @@ function withoutPrivateKeys(text: string): string {
   let copied = 0
   for (const begin of text.matchAll(BEGIN)) {
     if (begin.index < copied) continue
-    const end = endOfKey(text, begin.index + begin[0].length)
+    const { end } = endOfKey(text, begin.index + begin[0].length)
     if (end < 0) continue
     result += text.slice(copied, begin.index) + REDACTED
     copied = end
@@ -144,6 +151,29 @@ function withoutPrivateKeys(text: string): string {
  */
 export function redactKeys(text: string): string {
   return withoutShapes(withoutPrivateKeys(withoutKnownSecrets(text)))
+}
+
+/**
+ * How much of a text that goes on can be read by itself: no key, whole or only begun, lies across the place this gives, a line's
+ * start or the end. `lines`: whole ones, each with its `\n`. So `redactKeys` finds in the two parts what it finds in the whole.
+ */
+export function keySafeCut(lines: string): number {
+  const spans = spansOfSecrets(lines)
+  if (lines.includes('PRIVATE KEY')) {
+    for (const begin of lines.matchAll(BEGIN)) {
+      const { end, open } = endOfKey(lines, begin.index + begin[0].length)
+      if (open || end >= 0) spans.push([begin.index, open ? Infinity : end])
+    }
+    for (const end of lines.matchAll(END))
+      spans.push([startOfTail(lines, end.index), end.index + end[0].length])
+  }
+  // An END could come next, and these lines would be its key.
+  spans.push([startOfTail(lines, lines.length), Infinity])
+  let cut = lines.length
+  spans.sort((a, b) => b[0] - a[0])
+  for (const [start, end] of spans)
+    if (start < cut && cut < end) cut = start === 0 ? 0 : lines.lastIndexOf('\n', start - 1) + 1
+  return cut
 }
 
 /** Every text in plain data, one by one. The names of fields are somebody's words too. */

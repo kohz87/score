@@ -61,6 +61,20 @@ export function withoutCutSecret(text: string): string {
   return withoutSpans(text, found)
 }
 
+/** Where the registered secrets are, in a text of whole lines that goes on. One begun at its end has no end yet. */
+export function spansOfSecrets(lines: string): [number, number][] {
+  const found = knownSpans(lines)
+  for (const secret of knownSecrets) {
+    if (!secret.includes('\n')) continue
+    for (let size = Math.min(secret.length - 1, lines.length); size > 0; size--)
+      if (lines.endsWith(secret.slice(0, size))) {
+        found.push([lines.length - size, Infinity])
+        break
+      }
+  }
+  return found
+}
+
 function knownSpans(text: string): [number, number][] {
   const found: [number, number][] = []
   for (const secret of knownSecrets)

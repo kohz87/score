@@ -1215,7 +1215,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
 - `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
 - `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
-- `apps/server/src/runtimes/score/tools/sandbox.ts` — the types of a sandbox run, whatever it is made of.
+- `apps/server/src/runtimes/score/tools/sandbox.ts` — the types of a sandbox run, whatever it is made of, and whose it is: a run's or a person's command's (`SandboxOwner`).
 - `apps/server/src/runtimes/score/tools/file-request-types.ts` — what the file tools ask the program in the sandbox, its answers and error codes.
 - `apps/server/src/runtimes/score/tools/names.ts` — tool names as a model sees them, and the table back.
 - `apps/server/src/runtimes/score/tools/host-key.ts` — the scheme, host and port of an address, for grants.
@@ -1246,6 +1246,7 @@ likely to be the entry point for a change.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
 - `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; commands of a run in a folder one after another; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
+- `apps/server/src/runtimes/score/sandbox/clean-pieces.ts` — output shown while a person’s command runs: whole lines without keys and control codes.
 - `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
@@ -1290,6 +1291,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
 - `apps/server/migrations/0131_typed_pages.sql` — an index of the messages that may hold a page (RT.U1-21).
 - `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
+- `apps/server/migrations/0135_code.sql` — Code: asks, commands, addresses, comments and reviews; `score_sandboxes` rebuilt so that a box can be a person's command's (RT.U4-1).
 - `apps/server/migrations/0134_apps.sql` — apps, their versions and their questions to a model (RT.U3-2).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
@@ -2024,6 +2026,10 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes-copy/` — tests of the copy.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
+- `apps/server/test/code-migration.test.ts` — migration 0135: both kinds of home, each CHECK, every step of an ask and a command.
+- `apps/server/test/score/docker-owner.property.test.ts` — a box for a run and for a person's command: the same options, its own Stop, a crash with both.
+- `apps/server/test/score/clean-pieces.property.test.ts` — no part of a key in the pieces, wherever they are cut.
+- `apps/server/test/score/docker-pieces.test.ts` — a person’s command seen while it runs, and a program with arguments and input but no shell.
 - `apps/server/test/apps-migration.test.ts` — migration 0134: a used database, each CHECK, and what can’t be altered.
 - `apps/server/test/boards-migration.test.ts` — migration 0133: a used database, each CHECK, and what can’t be altered.
 
@@ -2066,6 +2072,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/workflows.ts` — workflow schemas and types.
 - `packages/contract/src/themes.ts` — theme schemas and types.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
+- `packages/contract/src/code.ts` — Code: folders, Git, commands, asks with their cards, comments, reviews and the events (section 30).
 - `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).
 - `packages/contract/src/texts.ts` — texts as the database keeps them, and on one line.
 - `packages/contract/src/boards.ts` — boards: items, connections, the seven changes, their results, undo and the two events (section 28).
@@ -2119,6 +2126,8 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
 - `packages/contract/test/schemas-cases-score-tools.ts` — sandbox, engine change and MCP server cases.
 - `packages/contract/test/schemas-score-tools.test.ts` — sandbox, engine change, MCP server and Score approval schema tests; no answer holds a secret.
+- `packages/contract/test/schemas-cases-code.ts` — Code cases, one ask of each kind and every request.
+- `packages/contract/test/code.test.ts` — Code schema tests: strict requests and cards, a line, a branch name.
 - `packages/contract/test/schemas-cases-apps.ts` — apps cases, one message of each kind.
 - `packages/contract/test/apps.test.ts` — apps schema tests: limits, no author in a request, whatever an app sends.
 - `packages/contract/test/schemas-cases-boards.ts` — boards cases, one change of each kind.
