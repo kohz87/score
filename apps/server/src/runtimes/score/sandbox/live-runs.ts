@@ -2,18 +2,20 @@ import { randomUUID } from 'node:crypto'
 import type { StopOutcome } from '../../../domain/engine/stop-outcome.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
-import type { Sandbox, SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import type { Sandbox, SandboxEnd, SandboxOwner, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import { waited } from './docker-client.ts'
-import type { UntilGone } from './until-gone.ts'
+import type { OwnerField, UntilGone } from './until-gone.ts'
 
 // The commands that run now, whatever their sandbox is made of, and Stop. Two helpers of a turn may ask for a command at the
 // same time: in one folder they go one after another. The file tools don't wait: each write is whole and looks first whether
-// the file changed. Another run in the same folder isn't waited for.
+// the file changed. Another run in the same folder isn't waited for, nor is a person's command, which waits for no run.
 
 export interface DockerSandbox extends Sandbox {
   /** Ends every sandbox of the run. `stopped` only when each is known to be gone. */
   stop(runId: string): Promise<Extract<StopOutcome, 'stopped' | 'unconfirmed'>>
+  /** The same for a command that a person started. */
+  stopCommand(codeCommandId: string): ReturnType<DockerSandbox['stop']>
   /** No more tries to remove what is left: the next start does it. Stop the runs first. */
   close(): void
 }
@@ -30,37 +32,64 @@ export const abortOf = (signal: AbortSignal) =>
     else signal.addEventListener('abort', () => resolve(), { once: true })
   })
 
+/** A run and a person's command can have the same id: which of the two it is goes with it, always. */
+export const ownerOf = (owner: SandboxOwner): [id: string, of: OwnerField] =>
+  owner.codeCommandId === undefined
+    ? [owner.runId, 'runId']
+    : [owner.codeCommandId, 'codeCommandId']
+
 export function createLiveRuns<T>(
   clock: Clock,
   ending: UntilGone<T>,
   /** What it throws is thrown before the start, so nothing ran. */
   execute: (request: SandboxRequest, signal: AbortSignal) => Promise<SandboxEnd>,
-  /** Sees what a command does to its folder. Inside the lock, so that a command of the same run isn't counted with it. */
+  /**
+   * Sees what a run's command does to its folder. Inside the lock, so that a command of the same run isn't counted with it.
+   * A person's command has no step to write that down for.
+   */
   watch?: FolderWatch,
 ): DockerSandbox {
   const id = randomUUID()
-  const live = new Set<{ runId: string; stop: AbortController; over: Promise<void> }>()
+  const live = new Set<{ owner: string; stop: AbortController; over: Promise<void> }>()
+  const stopAll = async (ownerId: string, of: OwnerField): ReturnType<DockerSandbox['stop']> => {
+    const left = ending.openOf(ownerId, of)
+    const running = [...live].filter((entry) => entry.owner === `${of}:${ownerId}`)
+    for (const entry of running) entry.stop.abort()
+    const timer = new AbortController()
+    const all = Promise.all([
+      ...running.map((entry) => entry.over),
+      ...left.map((target) => ending.end(target)),
+    ])
+    const inTime = await Promise.race([
+      all.then(() => true),
+      waited(clock, STOP_WAIT_MS, timer.signal).then(() => false),
+    ])
+    timer.abort()
+    return inTime && ending.openOf(ownerId, of).length === 0 ? 'stopped' : 'unconfirmed'
+  }
   return {
     async run(request) {
-      const { runId, place, program } = request
+      const { place, program } = request
+      const [ownerId, of] = ownerOf(request.for)
+      const owner = `${of}:${ownerId}`
       const stop = new AbortController()
       const { promise: over, resolve } = Promise.withResolvers<void>()
-      const entry = { runId, stop, over }
+      const entry = { owner, stop, over }
       live.add(entry)
       try {
         const signal = AbortSignal.any([request.signal, stop.signal])
         const begin = async () => {
           // The last command may have outlived its time limit: until it is known to be gone, it may still change the
           // workspace. One that is just being removed belongs to a helper beside this one, which waits for that itself.
-          if (ending.leftOf(runId).length > 0) return UNAVAILABLE
+          if (ending.leftOf(ownerId, of).length > 0) return UNAVAILABLE
           const start = () => execute(request, signal)
-          return program.kind === 'shell' && watch
-            ? watch.around(request, start, () => ending.openOf(runId).length > 0)
+          return program.kind === 'shell' && watch && of === 'runId'
+            ? watch.around(request, start, () => ending.openOf(ownerId, of).length > 0)
             : start()
         }
         if (program.kind !== 'shell') return await begin()
         let begun = false
-        const end = withKeyedLock(`score-shell:${id}:${runId}:${place.folder}`, async () => {
+        const end = withKeyedLock(`score-shell:${id}:${owner}:${place.folder}`, async () => {
           if (signal.aborted) return STOPPED
           begun = true
           return begin()
@@ -75,23 +104,8 @@ export function createLiveRuns<T>(
       }
     },
 
-    async stop(runId) {
-      const left = ending.openOf(runId)
-      const running = [...live].filter((entry) => entry.runId === runId)
-      for (const entry of running) entry.stop.abort()
-      const timer = new AbortController()
-      const all = Promise.all([
-        ...running.map((entry) => entry.over),
-        ...left.map((target) => ending.end(target)),
-      ])
-      const inTime = await Promise.race([
-        all.then(() => true),
-        waited(clock, STOP_WAIT_MS, timer.signal).then(() => false),
-      ])
-      timer.abort()
-      return inTime && ending.openOf(runId).length === 0 ? 'stopped' : 'unconfirmed'
-    },
-
+    stop: (runId) => stopAll(runId, 'runId'),
+    stopCommand: (codeCommandId) => stopAll(codeCommandId, 'codeCommandId'),
     close: () => ending.close(),
   }
 }

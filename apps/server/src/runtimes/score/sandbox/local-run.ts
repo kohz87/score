@@ -166,7 +166,10 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
 
   /** What it throws is thrown before the start, so nothing ran. */
   async function execute(request: SandboxRequest, signal: AbortSignal): Promise<SandboxEnd> {
-    const { runId, agentId, place } = request
+    const { for: owner, place } = request
+    // A person's command runs in Docker or not at all.
+    if (owner.codeCommandId !== undefined) return UNAVAILABLE
+    const { runId, agentId } = owner
     if (place.sandbox !== 'local' || !deps.leftoversListed()) return UNAVAILABLE
     // Links are followed now, for every command. Another folder than the one that was allowed is another call.
     if ((await deps.checkRoot(place.folder)) !== place.folder) return UNAVAILABLE

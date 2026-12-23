@@ -6,10 +6,15 @@ import type { Place } from './types.ts'
 export type SandboxProgram =
   { kind: 'shell'; command: string } | { kind: 'files'; request: FileRequest }
 
+/** Whose a sandbox is: a run's, or a command's that a person started in Code (RT.U4). Never both, and never nobody's. */
+export type SandboxOwner =
+  | { runId: string; agentId: string; codeCommandId?: undefined }
+  | { codeCommandId: string; runId?: undefined; agentId?: undefined }
+
 export interface SandboxRequest {
   requestId: string
-  runId: string
-  agentId: string
+  /** A person's command runs in Docker only and without network; another place is `unavailable`. */
+  for: SandboxOwner
   place: Place
   program: SandboxProgram
   timeoutMs: number

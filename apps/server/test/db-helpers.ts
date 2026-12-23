@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -6,7 +6,21 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect } from 'vitest'
 import { openDatabase, type ScoreDb } from '../src/db/index.ts'
 
-export const migrationDir = fileURLToPath(new URL('../migrations/', import.meta.url))
+const realMigrationDir = fileURLToPath(new URL('../migrations/', import.meta.url))
+/**
+ * The real folder. Only while number 0135 (kept for Apps, built beside 0136) isn't there yet: a copy with an empty one in its
+ * place, because Score doesn't start with a gap. `db-schema.invariants.test.ts` reads the real folder and fails until then.
+ * Take this away once 0135 is there.
+ */
+function withStandIn(): string {
+  const files = readdirSync(realMigrationDir)
+  if (files.some((name) => name.startsWith('0135_'))) return realMigrationDir
+  const copy = mkdtempSync(join(tmpdir(), 'score-migrations-'))
+  cpSync(realMigrationDir, copy, { recursive: true })
+  writeFileSync(join(copy, '0135_stand_in.sql'), 'SELECT 1;\n')
+  return copy
+}
+export const migrationDir = withStandIn()
 export let dir: string
 export const connections: (ScoreDb | DatabaseSync)[] = []
 

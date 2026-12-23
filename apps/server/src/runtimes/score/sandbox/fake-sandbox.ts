@@ -8,7 +8,8 @@ import type { FileAnswer, FileRequest } from '../tools/file-request-types.ts'
 import { answerWord } from '../tools/file-request.ts'
 import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
-import type { DockerSandbox } from './live-runs.ts'
+import { ownerOf, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
+import type { OwnerField } from './until-gone.ts'
 
 // The sandbox of fake mode: a few files in memory for each workspace and answers for a few commands. It starts no process
 // and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23). One command, `save`, writes real files
@@ -113,7 +114,7 @@ function save(folder: string, names: readonly string[]): { code: number; text: s
 
 export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSandbox {
   const workspaces = new Map<string, Files>()
-  const live = new Set<{ runId: string; stop: AbortController; over: Promise<unknown> }>()
+  const live = new Set<{ owner: string; stop: AbortController; over: Promise<unknown> }>()
   const filesOf = (folder: string): Files => {
     const files = workspaces.get(folder) ?? new Map(Object.entries(START))
     workspaces.set(folder, files)
@@ -144,15 +145,25 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
       name === 'save' ? save(place.folder, names) : runCommand(files, program.command)
     return exited(code, Buffer.from(text))
   }
+  const stopAll = async (id: string, of: OwnerField) => {
+    const running = [...live].filter((entry) => entry.owner === `${of}:${id}`)
+    for (const entry of running) entry.stop.abort()
+    await Promise.allSettled(running.map((entry) => entry.over))
+    return 'stopped' as const
+  }
   return {
     async run(request) {
+      const [id, of] = ownerOf(request.for)
+      // As the real one: a person's command runs in Docker and without network, or not at all.
+      if (of === 'codeCommandId' && (request.place.sandbox !== 'docker' || request.place.network))
+        return UNAVAILABLE
       const stop = new AbortController()
       const start = () => work(request, AbortSignal.any([request.signal, stop.signal]))
       const working =
-        watch && request.program.kind === 'shell'
+        watch && request.program.kind === 'shell' && of === 'runId'
           ? watch.around(request, start, () => false)
           : start()
-      const entry = { runId: request.runId, stop, over: working }
+      const entry = { owner: `${of}:${id}`, stop, over: working }
       live.add(entry)
       try {
         return await working
@@ -160,12 +171,8 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
         live.delete(entry)
       }
     },
-    async stop(runId) {
-      const running = [...live].filter((entry) => entry.runId === runId)
-      for (const entry of running) entry.stop.abort()
-      await Promise.allSettled(running.map((entry) => entry.over))
-      return 'stopped'
-    },
+    stop: (runId) => stopAll(runId, 'runId'),
+    stopCommand: (codeCommandId) => stopAll(codeCommandId, 'codeCommandId'),
     close: () => undefined,
   }
 }

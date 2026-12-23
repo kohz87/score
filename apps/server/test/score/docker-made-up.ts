@@ -262,6 +262,7 @@ export function serverOn(docker: MadeUpDocker, rows: MadeUpRows, change: Partial
     installationId: INSTALLATION,
     checkRoot: (folder) => Promise.resolve(folder),
     runIsOpen: () => true,
+    commandIsOpen: () => true,
     image: () => IMAGE,
     user: { uid: 1000, gid: 1000 },
     fileProgram: (request) => ({
@@ -275,15 +276,18 @@ export function serverOn(docker: MadeUpDocker, rows: MadeUpRows, change: Partial
   return { deps, die: () => void (dead = true), closed }
 }
 
-export function shell(command: string, change: Partial<SandboxRequest> = {}): SandboxRequest {
+/** Of a run, unless `for` says otherwise. */
+export type RequestChange = Partial<SandboxRequest> & { runId?: string; agentId?: string }
+
+export function shell(command: string, change: RequestChange = {}): SandboxRequest {
+  const { runId = 'run', agentId = 'builder', ...rest } = change
   return {
     requestId: 'run:1:1',
-    runId: 'run',
-    agentId: 'builder',
+    for: { runId, agentId },
     place: { sandbox: 'docker', network: false, folder: '/work/example' },
     program: { kind: 'shell', command },
     timeoutMs: 120_000,
     signal: new AbortController().signal,
-    ...change,
+    ...rest,
   }
 }

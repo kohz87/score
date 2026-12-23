@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { FileRequest } from '../tools/file-request-types.ts'
 import { SHELL_TIMEOUT_MAX_MS } from '../tools/limits.ts'
-import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import type { SandboxEnd, SandboxOwner, SandboxRequest } from '../tools/sandbox.ts'
 import {
   containerName,
   createArgs,
@@ -20,7 +20,7 @@ import { hasHooks } from './workspace-hooks.ts'
 
 export interface SandboxStore {
   /** Committed, and safe from a power cut, before it returns. */
-  made(row: { id: string; runId: string; agentId: string; containerId: string }): void
+  made(row: SandboxOwner & { id: string; containerId: string }): void
   /** Nothing when there is no such open row. */
   gone(id: string): void
 }
@@ -31,6 +31,8 @@ export interface DockerDeps extends DockerClient {
   /** `workspace/policy.ts`: the real path, or it throws. */
   checkRoot(folder: string): Promise<string>
   runIsOpen(runId: string): boolean
+  /** Whether a person's command is still to run. */
+  commandIsOpen(codeCommandId: string): boolean
   image(): DockerTarget['image'] | null
   /** Who Score runs as, so that files in the workspace keep their owner. */
   user: { uid: number; gid: number }
@@ -109,9 +111,10 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
 
   /** What it throws is thrown before the start, so nothing ran. */
   async function execute(request: SandboxRequest, signal: AbortSignal): Promise<SandboxEnd> {
-    const { runId, agentId, place, program: asked } = request
+    const { for: owner, place, program: asked } = request
     const image = deps.image()
     if (place.sandbox !== 'docker' || image === null || !deps.leftoversListed()) return UNAVAILABLE
+    if (owner.codeCommandId !== undefined && place.network) return UNAVAILABLE
     // Links are followed now, for every command. Another folder than the one that was allowed is another call.
     const folder = await deps.checkRoot(place.folder)
     if (folder !== place.folder) return UNAVAILABLE
@@ -139,15 +142,20 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
 
     let leave = () => undefined as void
     try {
-      deps.store.made({ id, runId, agentId, containerId })
+      deps.store.made({ id, ...owner, containerId })
       // Nothing is awaited from here to the start.
-      if (signal.aborted || !deps.runIsOpen(runId))
+      const isOpen =
+        owner.codeCommandId === undefined
+          ? deps.runIsOpen(owner.runId)
+          : deps.commandIsOpen(owner.codeCommandId)
+      if (signal.aborted || !isOpen)
         return { kind: 'stopped', out: NOTHING, err: NOTHING, cut: true }
       const attached = await attach(containerId, stdin, request.timeoutMs, signal)
       leave = attached.leave
       return attached.end
     } finally {
-      await remover.end({ id, runId, containerId })
+      const { runId = null, codeCommandId } = owner
+      await remover.end({ id, runId, codeCommandId, containerId })
       leave()
     }
   }

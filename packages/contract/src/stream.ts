@@ -12,6 +12,12 @@ import { GlobalFenceSchema, OrchestrationSummarySchema } from './orchestration.t
 import { WorkflowRunSummarySchema } from './workflows.ts'
 import { LookChangedSchema } from './themes.ts'
 import { AppDataChangedSchema, AppUpsertedSchema } from './apps.ts'
+import {
+  CodeAskUpdatedSchema,
+  CodeCommandUpdatedSchema,
+  CodeCommentSchema,
+  CodeFolderChangedSchema,
+} from './code.ts'
 import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
 import {
@@ -210,6 +216,20 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   // Apps (RT.U3, section 29).
   StreamEnvelopeSchema.extend({ type: z.literal('app.upserted'), data: AppUpsertedSchema }),
   StreamEnvelopeSchema.extend({ type: z.literal('app.data.changed'), data: AppDataChangedSchema }),
+  // Code (RT.U4, section 30).
+  StreamEnvelopeSchema.extend({
+    type: z.literal('code.command.updated'),
+    data: CodeCommandUpdatedSchema,
+  }),
+  StreamEnvelopeSchema.extend({ type: z.literal('code.ask.updated'), data: CodeAskUpdatedSchema }),
+  StreamEnvelopeSchema.extend({
+    type: z.literal('code.folder.changed'),
+    data: CodeFolderChangedSchema,
+  }),
+  StreamEnvelopeSchema.extend({
+    type: z.literal('line-comment.upserted'),
+    data: CodeCommentSchema,
+  }),
 ])
 export type StreamEvent = z.infer<typeof StreamEventSchema>
 

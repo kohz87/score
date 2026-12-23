@@ -29,7 +29,7 @@ export function createShellTool({
       const { command, timeoutMs } = call
       const program = { kind: 'shell' as const, command }
       const end = await sandbox.run({
-        ...{ requestId, runId, agentId, place, program, timeoutMs, signal },
+        ...{ requestId, for: { runId, agentId }, place, program, timeoutMs, signal },
       })
       if (end.kind === 'unavailable') return { state: 'error', text: NO_SANDBOX }
       const text = printed(end.out, end.err, end.cut)

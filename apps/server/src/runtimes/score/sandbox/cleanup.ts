@@ -1,3 +1,4 @@
+import type { SandboxOwner } from '../tools/sandbox.ts'
 import { isContainerId, listArgs } from './docker-args.ts'
 import { askDocker, inTime, waited, type DockerClient } from './docker-client.ts'
 import { createRemover } from './removal.ts'
@@ -6,12 +7,7 @@ import { retryMs } from './until-gone.ts'
 // What an earlier server left: every container with this installation's label, and every row that is still open. It runs
 // once, before any turn is admitted (RT-runtime.md 3.5).
 
-export interface OpenSandbox {
-  id: string
-  runId: string
-  agentId: string
-  containerId: string
-}
+export type OpenSandbox = SandboxOwner & { id: string; containerId: string }
 
 export interface CleanUpDeps extends DockerClient {
   store: { open(): OpenSandbox[]; gone(id: string): void }
@@ -21,7 +17,10 @@ export interface CleanUpDeps extends DockerClient {
 }
 
 export interface CleanUp {
-  /** The agents of rows that aren't known to be gone. They may take a turn once the store has no open row of theirs. */
+  /**
+   * The agents of rows that aren't known to be gone. They may take a turn once the store has no open row of theirs. What a
+   * person's command left is removed like the rest, and holds nobody back.
+   */
   blocked: ReadonlySet<string>
   /** Whether Docker has said what was left. Until then no sandbox may be made: it would be removed with the rest. */
   listed(): boolean
@@ -67,5 +66,6 @@ export async function cleanUp(deps: CleanUpDeps): Promise<CleanUp> {
   }
 
   await inTime(deps.clock, work(), FIRST_ANSWER_MS)
-  return { blocked: new Set(deps.store.open().map((row) => row.agentId)), listed: () => listed }
+  const blocked = new Set(deps.store.open().flatMap(({ agentId }) => agentId ?? []))
+  return { blocked, listed: () => listed }
 }
