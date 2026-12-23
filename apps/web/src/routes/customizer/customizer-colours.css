@@ -14,6 +14,18 @@
   background: none;
   cursor: pointer;
 }
+/* The browser draws the colour as a square with an edge of its own inside the rounded one: it fills the button instead. */
+.cz-color-picker::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+.cz-color-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: 10px;
+}
+.cz-color-picker::-moz-color-swatch {
+  border: 0;
+  border-radius: 10px;
+}
 .cz-color-text {
   display: grid;
   min-width: 0;
@@ -29,9 +41,6 @@
 .cz-color-hint {
   font-size: 12px;
   color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .cz .cz-color-input {
   min-height: 34px;

@@ -1,6 +1,7 @@
 import type { JobResults } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
-import { useMemo, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { RoomFilesContext, type RoomFiles } from '../../routes/chat/message-files.ts'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
 import { agentFileLink, chatFileLink, viewerLink } from './files-model.ts'
@@ -12,6 +13,14 @@ import { rememberOpenedRow } from './opened-row.ts'
  */
 export function RoomFilesProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const { key } = useLocation()
+  const place = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    place.current = key
+    return () => {
+      place.current = null
+    }
+  }, [key])
   const files = useMemo<RoomFiles>(
     () => ({
       linkFor(jobId, target, search, loose) {
@@ -52,6 +61,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
           retry: false,
         })
       },
+      placeNow: () => place.current,
     }),
     [queryClient],
   )

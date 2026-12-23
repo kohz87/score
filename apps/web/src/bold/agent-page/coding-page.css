@@ -103,6 +103,10 @@
   border: 0;
   border-radius: var(--r-in);
   background: var(--field);
+  /* One font and one size: the classic card sets its paragraphs in a font and size of their own, not its lists. */
+  --font-body: var(--font-b);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 [data-ui='bold'] .bold-coding .team-facts {

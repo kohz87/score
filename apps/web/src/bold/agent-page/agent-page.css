@@ -308,6 +308,12 @@
   [data-ui='bold'] .bold-agent-menu a,
   [data-ui='bold'] .bold-agent-menu-remove {
     min-height: 44px;
+    /* The four sections fit a 390px phone; Remove, which the page's ⋯ menu has too, is what lies past the edge. */
+    padding: 0 var(--s3);
+  }
+
+  [data-ui='bold'] .bold-agent-menu {
+    gap: 0;
   }
 
   [data-ui='bold'] .bold-agent-tiles,

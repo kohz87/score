@@ -29,13 +29,14 @@ export function FileLink({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const here = useRef<typeof location | null>(location)
+  const files = useRoomFiles()
+  const here = useRef<string | null>(location.key)
   useEffect(() => {
-    here.current = location
+    here.current = location.key
     return () => {
       here.current = null
     }
-  }, [location])
+  }, [location.key])
   const to = addressFrom(location.search)
   if (to === null) return children
   return (
@@ -51,8 +52,10 @@ export function FileLink({
         event.preventDefault()
         const from = location.key
         const open = () => {
-          // Whoever went on to another place meanwhile stays there.
-          if (here.current?.key === from) void navigate(addressFrom(location.search) ?? to)
+          // Whoever went on to another place meanwhile stays there. In a room the chat knows, not this link: its message
+          // may have been drawn anew, and the click still counts.
+          if ((files ? files.placeNow() : here.current) === from)
+            void navigate(addressFrom(location.search) ?? to)
         }
         // Also when it couldn't be read: the file itself may still open.
         void prepare().then(open, open)

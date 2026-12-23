@@ -295,3 +295,28 @@ test('the row of links scrolls sideways inside itself, 44px high on a phone, and
   // Profile and Runs on stand under each other there.
   expect(phone).toMatch(/\.bold-agent-sections \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
 })
+
+test('on a phone the four sections fit the row: “Work” was cut at its edge', () => {
+  const phone = agentPageCss.slice(agentPageCss.indexOf('@media (max-width: 860px)'))
+  expect(phone).toMatch(/\.bold-agent-menu-remove \{[^}]*padding: 0 var\(--s3\)/)
+  expect(phone).toMatch(/\.bold-agent-menu \{[^}]*gap: 0/)
+})
+
+test('a coding agent’s instructions are in one font and one size, paragraphs and lists alike', () => {
+  const css = readFileSync(join(import.meta.dirname, 'agent-page', 'coding-page.css'), 'utf8')
+  const box = /\.bold-coding \.coding-instructions \{([^}]*)\}/.exec(css)![1]!
+  // team-shell.css sets the paragraphs in --font-body, 14px; the rest inherits.
+  expect(box).toContain('--font-body: var(--font-b)')
+  expect(box).toContain('font-size: 14px')
+})
+
+test('a name’s 44px on a phone doesn’t push the role off it', () => {
+  const css = readFileSync(join(import.meta.dirname, 'bold-team-cards.css'), 'utf8')
+  const touch = css.slice(css.indexOf('@media (max-width: 600px), (pointer: coarse)'))
+  expect(touch).toMatch(/\.bold-agentcard-name a \{\s*margin: -12px 0/)
+})
+
+test('“What … did” stands off the request above it', () => {
+  const css = readFileSync(join(import.meta.dirname, 'bold-screen-log.css'), 'utf8')
+  expect(css).toMatch(/\.bold-screen-ask:not\(:empty\) \{\s*margin-bottom: var\(--s5\)/)
+})

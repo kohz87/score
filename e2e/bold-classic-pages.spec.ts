@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { side } from './bold-recipes-helpers.ts'
 import { fixtureNow } from './now-fixture.ts'
 import { pair } from './pair.ts'
+import { teamRoomFixtures } from './team-room-fixture.ts'
 import { custom, drawn, dropped, wear } from './themes-consent-helpers.ts'
 import { mockThemes, type Look, type MockTheme } from './themes-fixtures.ts'
 import { okValidation, workflowFixtures } from './workflow-fixtures.ts'
@@ -14,6 +16,8 @@ test.use({ timezoneId: 'UTC', locale: 'en-GB' })
 const fixtures: Record<string, unknown> = {
   ...visualFixtures,
   ...workflowFixtures,
+  // No workflow repeats: each one in the list says "Manual".
+  '/api/recipe-schedules': { items: [] },
   '/api/agents/builder/watch?limit=500': watchFixture,
   '/api/agents/builder/watch?limit=1': watchFixture,
   // 3.3.0: the Live screen card above the replay; the screen is off in this fixture.
@@ -72,6 +76,17 @@ const inFrame = async (page: Page) => {
   await expect(frame(page)).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.app-shell')).toHaveCount(0)
 }
+/** The chats' jobs, which the frozen fixtures leave out: `/b?run=` looks in every chat for the run's own first. */
+const withTeamRoom = (page: Page) =>
+  page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url())
+    const fixture =
+      teamRoomFixtures[`${url.pathname}${url.search}`] ??
+      (/^\/api\/(rooms\/[^/]+\/jobs|team-rooms)$/.test(url.pathname)
+        ? { asOfSeq: 1, items: [] }
+        : undefined)
+    return fixture === undefined ? route.fallback() : route.fulfill({ json: fixture })
+  })
 const noSideScroll = async (page: Page) =>
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -81,37 +96,80 @@ for (const size of sizes) {
   test.describe(size.name, () => {
     test.use({ viewport: { width: size.width, height: size.height } })
 
-    test(`a recipe card shows its last run and opens the run at ${size.name}`, async ({ page }) => {
+    // RT.U1-10: the library of cards is gone. What a card said is now said in three places: the list on the left (every
+    // workflow, how it starts, runs going), the head of the open workflow (its last run) and the Runs view (every run).
+    test(`a workflow shows its last run, and the run opens, at ${size.name}`, async ({ page }) => {
+      await withTeamRoom(page)
       await page.goto('/b/workflows')
-      const card = page.getByRole('listitem', { name: 'Release notes' })
-      await expect(card).toBeVisible({ timeout: 20_000 })
-      await expect(card).toContainText('1 run going')
-      // 3.29.0: no run page any more; the link goes to `/b?run=`, which opens the run's chat (or, for a run that belongs to
-      // no chat, a read-only sheet: the next test). The frozen fixtures have no team room, so the link is not followed here.
-      await expect(card.getByRole('link', { name: /Running/ })).toHaveAttribute(
-        'href',
-        '/b?run=brief-wfrun-1',
+      const row = side(page).getByRole('link', { name: /^Release notes/ })
+      await expect(row).toContainText('1 run going', { timeout: 20_000 })
+      await row.click()
+      const editor = page.getByRole('region', { name: 'Workflow editor' })
+      await expect(editor.getByRole('textbox', { name: 'Workflow name' })).toHaveValue(
+        'Release notes',
       )
+      await expect(editor.getByText('1 run', { exact: true })).toBeVisible()
+      // 3.29.0: no run page any more; the link goes to `/b?run=`, which opens the run's chat or, for a run that belongs to
+      // no chat, a read-only sheet (this one's).
+      const last = editor.getByRole('link', { name: /last: Running/ })
+      await expect(last).toHaveAttribute('href', '/b?run=brief-wfrun-1')
+      await last.click()
+      await expect(page).toHaveURL(/run=brief-wfrun-1$/)
+      await expect(page.getByRole('dialog', { name: /^Run:/ })).toBeVisible()
     })
 
-    test(`the Recipes page is a library of recipe cards at ${size.name}`, async ({ page }) => {
-      await page.goto('/b/workflows')
+    test(`the Runs view lists the run and opens it at ${size.name}`, async ({ page }) => {
+      await page.goto('/b/workflows/runs')
       await inFrame(page)
-      const list = page.getByRole('list', { name: 'Workflows', exact: true })
-      await expect(list.getByRole('listitem', { name: /lead decides/ })).toBeVisible()
-      await expect(list.getByText(/version 1/).first()).toBeVisible()
-      // Landing on the library never opens an editor.
-      await expect(page.getByRole('region', { name: 'Workflow editor' })).toHaveCount(0)
+      const row = page.getByRole('table').getByRole('row', { name: /Release notes/ })
+      // Its gate waits for the person, so the run says that instead of Running.
+      await expect(row).toContainText('Needs you', { timeout: 20_000 })
       await noSideScroll(page)
-      await expect(page).toHaveScreenshot(`bold-recipes-${size.name}.png`, {
+      await expect(page).toHaveScreenshot(`bold-workflow-runs-${size.name}.png`, {
         animations: 'disabled',
         maxDiffPixelRatio: 0.01,
       })
-      // Edit opens that recipe's editor.
-      await list.getByRole('link', { name: /^Edit/ }).first().click()
-      await expect(page).toHaveURL(/\/b\/workflows\/wf-[a-z-]+$/)
-      await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
+      await withTeamRoom(page)
+      await row.getByRole('link', { name: /^Open Release notes/ }).click()
+      await expect(page).toHaveURL(/run=brief-wfrun-1$/)
+      await expect(page.getByRole('dialog', { name: /^Run:/ })).toBeVisible()
+    })
+
+    test(`Workflows lists every workflow at ${size.name}`, async ({ page }) => {
+      await page.goto('/b/workflows')
       await inFrame(page)
+      const rows = side(page).getByRole('listitem')
+      await expect(rows).toHaveText([
+        /^Release notes.*Manual$/,
+        /^Release checks \(draft\).*Manual$/,
+        /^lead decides.*Built in$/,
+      ])
+      const editor = page.getByRole('region', { name: 'Workflow editor' })
+      if (size.name === 'phone') {
+        // A phone still lands on the list alone; a workflow opens on its own.
+        await expect(editor).toHaveCount(0)
+      } else {
+        // "Landing on the library never opens an editor" is gone from the design on a desktop: the prototype stands the
+        // first workflow beside the list. It is only opened, never changed.
+        await expect(editor.locator('[data-node="draft"]')).toBeVisible()
+        await expect(editor.getByText(/version 1$/)).toBeVisible()
+        await expect(editor.getByText(/unsaved changes/)).toHaveCount(0)
+      }
+      await noSideScroll(page)
+      await expect(page).toHaveScreenshot(`bold-workflows-${size.name}.png`, {
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.01,
+      })
+      // Choosing one opens that workflow, under its own address.
+      await side(page)
+        .getByRole('link', { name: /^Release checks/ })
+        .click()
+      await expect(page).toHaveURL(/\/b\/workflows\/wf-draft$/)
+      await expect(editor.getByRole('textbox', { name: 'Workflow name' })).toHaveValue(
+        'Release checks (draft)',
+      )
+      await inFrame(page)
+      expect(posts).toEqual([])
     })
 
     test(`the recipe editor opens under /b at ${size.name}`, async ({ page }) => {
@@ -205,18 +263,21 @@ for (const size of sizes) {
   })
 }
 
-test('the Recipes page in the light look', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('score.theme', 'light'))
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/b/workflows')
-  await inFrame(page)
-  await expect(page.locator('[data-ui="bold"]')).toHaveAttribute('data-look', 'light')
-  await expect(page.getByRole('list', { name: 'Workflows', exact: true })).toBeVisible()
-  await expect(page).toHaveScreenshot('bold-recipes-light-look.png', {
-    animations: 'disabled',
-    maxDiffPixelRatio: 0.01,
+for (const look of ['light', 'dark'] as const) {
+  test(`Workflows in the ${look} look`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('score.theme', value), look)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/b/workflows')
+    await inFrame(page)
+    await expect(page.locator('[data-ui="bold"]')).toHaveAttribute('data-look', look)
+    await expect(side(page).getByRole('link', { name: /^Release notes/ })).toBeVisible()
+    await expect(page.locator('[data-node="draft"]')).toBeVisible()
+    await expect(page).toHaveScreenshot(`bold-workflows-${look}-look.png`, {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.01,
+    })
   })
-})
+}
 
 // A theme whose ink/card pair fails AA in both modes: the engine puts protected surfaces back on Score's own colours
 // (data-contrast-fallback) and keeps the theme on. The framed classic pages carry the same data-protected surfaces.

@@ -24,6 +24,15 @@
   color: var(--card);
   color-scheme: dark;
 }
+/* The dark look turns the pill and its ink round, so the arrow, a picture that can't follow a token, turns with them. */
+[data-ui='bold']:not([data-look='light']) .score-select {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23FFFFFF' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+[data-ui='bold']:not([data-look='light']) .score-select--dark {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%2312131A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
 .score-select:focus-visible {
   outline: 2px solid var(--select-focus);
   outline-offset: 3px;

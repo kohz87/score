@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -154,4 +156,10 @@ test('the views mark only the current one: Designer also on a workflow address',
   renderAt('/b/workflows/wf-1a2b3c4d')
   expect(screen.getByRole('link', { name: 'Designer' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('link', { name: 'Scheduled' }).getAttribute('aria-current')).toBeNull()
+})
+
+test('on a phone the first run has no line of its own under the page head’s', () => {
+  const css = readFileSync(join(import.meta.dirname, 'workflows-page.css'), 'utf8')
+  const row = /\.bold-wfp-table tbody tr:first-child \{([^}]*)\}/.exec(css)![1]!
+  expect(row).toContain('border-top: 0')
 })
