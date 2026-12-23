@@ -155,10 +155,10 @@ export class BotTakeovers {
     return true
   }
 
-  /** The screen saw the lease change under a takeover: nothing to hand back, the lease isn't Score's any more. */
+  /** The screen saw the lease change under a takeover. It is handed back all the same: the keeper ends only what is still ours. */
   lost(_agentId: string, control: BotControl) {
     this.forget(control.takeoverId)
-    this.finish(control.takeoverId, 'ended', 'lost')
+    this.finish(control.takeoverId, 'releasing', 'lost')
   }
 
   /** Score is stopping: every takeover is handed back now if the gateway answers, else at the next start. */

@@ -9,6 +9,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { jsonWithoutKeys } from '../../redact-keys.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { setRun } from './run-row.ts'
+import { siteWords } from './tools/card.ts'
 import type { CheckedCall, ToolResult } from './tools/types.ts'
 
 // What people see of a tool: the activity of the reply, the log and Watch, as for the coding programs. These are the chat's
@@ -58,7 +59,9 @@ function previewOf(call: CheckedCall): string {
       return jsonWithoutKeys(call.args)
     // What is typed isn't repeated: it may be meant for that page only.
     case 'browser':
-      return call.action.do === 'open' ? call.action.url : `${call.action.do} on ${call.site}`
+      return call.action.do === 'open'
+        ? call.action.url
+        : `${call.action.do} on ${siteWords(call.site)}`
   }
 }
 
@@ -94,7 +97,11 @@ function frames(
       const key = { agentId, at, sessionId: runId, toolCallId: callIdOf(view) }
       retainFrameImage(sqlite, frame, key, mediaId)
       const callKey = `${runId}:${callIdOf(view)}${frame.suffix}`
-      const { surface, payload, caption } = frame
+      const { surface } = frame
+      const inBrowser = call.tool === 'browser' ? call : null
+      const payload =
+        inBrowser?.desk === 'shared' ? { ...frame.payload, shared: true as const } : frame.payload
+      const caption = (inBrowser && page && stepWords(inBrowser, page.url)) ?? frame.caption
       const row = { agentId, runId, at, callKey, surface, payload, caption }
       return { type: 'watch.frame', data: recordFrame(sqlite, row) }
     })
@@ -132,6 +139,31 @@ const FRAME_OF = {
   ...{ click: 'browser_click', type: 'browser_type', key: 'browser_press' },
   ...{ scroll: 'browser_scroll', back: 'browser_back' },
 } as const
+
+/** A step in its browser as a person says it. `target` is on one line and in quotes already; what was typed isn't told. */
+function stepWords(
+  { action }: Extract<CheckedCall, { tool: 'browser' }>,
+  address: string,
+): string | null {
+  switch (action.do) {
+    case 'open':
+      return `Opened ${address.replace(/^https:\/\//, '').replace(/\/$/, '')}`
+    case 'read':
+      return 'Read the page'
+    case 'look':
+      return 'Took a picture of the page'
+    case 'click':
+      return `Clicked the ${action.target}`
+    case 'type':
+      return `Typed into the ${action.target}`
+    case 'key':
+      return `Pressed the key ${action.key}`
+    case 'back':
+    case 'scroll':
+    case 'close':
+      return null
+  }
+}
 
 /** A tool starts. Inside the caller's write to an open run. */
 export function showStart(
@@ -199,7 +231,9 @@ export function showEnd(
     )
   if (!changes) return []
   keepResult(sqlite, runId, seqOf(view), result.text)
-  return [...liveActivityDraft(sqlite, runId), ...frames(sqlite, view, call, now, result)]
+  // First, because the step in the chat shows the picture that this keeps.
+  const recorded = frames(sqlite, view, call, now, result)
+  return [...liveActivityDraft(sqlite, runId), ...recorded]
 }
 
 /** Tools that were started and never said how they ended: nobody can know. The gate's row and the one people see. */

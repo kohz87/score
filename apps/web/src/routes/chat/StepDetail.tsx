@@ -4,6 +4,7 @@ import { diffRows, type DiffRow } from './diff-lines.ts'
 import { NamedFile } from './FileLink.tsx'
 import { normalizeLanguage, tokenize } from './highlight.ts'
 import type { ToolPart } from './message-item-types.ts'
+import { StepPicture } from './StepPicture.tsx'
 import { stepVerb } from './step-model.ts'
 import { useStepResult } from './use-step-result.ts'
 
@@ -187,6 +188,7 @@ function Detail({
           )}
         </div>
       )}
+      {part.image && <StepPicture mediaId={part.image} />}
       {result && <Result part={part} />}
       {(note ?? cut) && (
         <p className="chat-step-cut" role={note ? 'status' : undefined}>

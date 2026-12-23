@@ -50,6 +50,20 @@ export const BotScreenStatusSchema = z.object({
   /** Bumped with each screen update; the frame's ETag. */
   frameSeq: z.number().int().nonnegative().optional(),
   reason: z.string().optional(),
+  /** RT.R6-9, beside `off`: it is coming up now, or waits for a place (`reason`). */
+  starting: z.literal(true).optional(),
+  /**
+   * RT.R6-9, beside `unavailable`: what a person can do about it. `switched_off`: turn it on; `not_ready`: this computer
+   * lacks something; `failed`: it ended three times, and starts again when a person says so.
+   */
+  why: z.enum(['switched_off', 'not_ready', 'failed']).optional(),
+  /**
+   * RT.R6-9: scheme, host and path of the page on this picture, in the browser's own word. Absent when Score can't be
+   * sure: a page that is loading, no page, a person who drives, and every Hermes desktop.
+   */
+  address: z.string().min(1).optional(),
+  /** RT.R6-9, only of the shared browser: the agent whose turn has it now. */
+  agent: z.object({ id: z.string().min(1), name: z.string() }).optional(),
   /**
    * 3.17.0: present while this browser session controls the screen (it took over through Hermes' lease). Every other
    * session sees `state: 'human'` meanwhile.

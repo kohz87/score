@@ -1,7 +1,7 @@
 import { ENGINE_CAPABILITIES, type Engine } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScreenPort } from '../desks/screen-port.ts'
-import { SHARED_DESK } from '../desks/types.ts'
+import { SHARED_DESK, type DeskWhy } from '../desks/types.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
 import type { HermesPort } from '../hermes/index.ts'
 
@@ -15,17 +15,17 @@ export const WATCHED: readonly Engine[] = ['hermes', 'score']
 /** Score's own desk can show what the agent is signed in to, so only a paired browser sees it (R6-8h). */
 export const onlyPaired = (engine: Engine | null): boolean => engine === 'score'
 
-/** Why an agent has no screen to look at, or null. */
+/** Why an agent has no screen to look at, or null. `why`: a person can turn it on. */
 export function whyNoScreen(
   sqlite: DatabaseSync,
   agentId: string,
   engine: Engine | null,
-): string | null {
+): { reason: string; why?: DeskWhy } | null {
   if (engine === null || !ENGINE_CAPABILITIES[engine].screen)
-    return 'This agent has no desktop to show.'
+    return { reason: 'This agent has no desktop to show.' }
   return engine !== 'score' || getScoreAgent(sqlite, agentId)?.screen
     ? null
-    : 'Turn on “Screen and browser” for this agent first.'
+    : { reason: 'Turn on “Screen and browser” for this agent first.', why: 'switched_off' }
 }
 
 /** `others`: the guarded Hermes port, which refuses the agents of every other engine. */

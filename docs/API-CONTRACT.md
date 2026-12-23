@@ -3688,7 +3688,19 @@ Score, which asks the same questions as `web_fetch` (section 24).
 - **Approvals:** `sandbox.kind` of a `score-agent` approval may be `desk` (the browser on the agent's own screen) or
   `shared-desk` ("in the shared browser, with your sign-ins"). No agent's own `sandbox` setting can be either. An allowed
   `web_fetch` or approvals set to `off` never open the shared browser.
-- `WatchFrame` is unchanged: a step in the browser has the surface `browser`.
+- `WatchFrame`: a step in the browser has the surface `browser`; `payload.shared: true` when it was the shared browser (RT.R6-9, absent
+  otherwise). Its `caption` is a sentence ("Opened docs.example/upgrade", "Clicked the button “Send”"); what was typed is never in it.
+- `BotScreenStatus` has four more optional fields (RT.R6-9), absent for every Hermes desktop: `starting: true` beside `off` (it is coming up,
+  or waits for a place, which `reason` says); `why` beside `unavailable`: `switched_off`, `not_ready` (this computer lacks something) or
+  `failed` (it ended three times); `address`, scheme, host and path of the page on this picture in the browser's own word, absent while a page loads, while a
+  person drives and whenever Score can't be sure; `agent` `{ id, name }`, of the shared browser only: whose turn has it.
+- A `tool` part of a message (section 3) may have `image`, the `mediaId` of the picture that step took (RT.R6-9, `GET /api/media/:mediaId`); it may be
+  gone later, as the replay's is.
+- **H** `POST /api/agents/:agentId/bot-screen/try-again` → `204` (RT.R6-9): after three crashes it may start once more, when it is needed. `404` for an
+  agent without a screen of Score's. Taking the shared browser over does the same for it.
+- **H** `GET /api/shared-browser/steps` → `SharedBrowserSteps { asOfSeq, items: WatchFrame[] }` (RT.R6-9): the last 30 steps agents took in it, the oldest first.
+- **H** `GET /api/settings/screens` → `ScreensStatus { on, max, reached: [{ agentId, name, hosts: [{ host, times, lastAt }] }] }` (RT.R6-9): how many
+  screens are on, and which hosts each reached since Score started, names only; `agentId: null` is the shared browser. All three are for a paired browser.
 
 ## 28. Boards (RT.U2; schemas in `packages/contract/src/boards.ts`; briefs docs/briefs/RT.U2-0-overview.md)
 

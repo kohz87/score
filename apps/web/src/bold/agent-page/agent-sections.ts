@@ -45,6 +45,7 @@ export const HASH_TARGETS: Record<
   'agent-goes-ahead': { section: 'agent-safety', open: 'goes-ahead' },
   'agent-permissions': { section: 'agent-safety', open: 'never' },
   'agent-channels': { section: 'agent-section-tools', open: 'channels' },
+  'agent-screen': { section: 'agent-section-tools' },
   'agent-score-access': { section: 'agent-section-tools', open: 'score-access' },
   // Name, role and look are in the ⋯ menu, and Remove is there and in the row of links.
   'agent-details': { section: 'agent-overview' },

@@ -8,6 +8,7 @@ import { personaWords } from './persona-model.ts'
 import { useProfile } from './profile-queries.ts'
 import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
 import { ScoreProfileCard } from './ScoreProfileCard.tsx'
+import { ScreenSwitch } from './ScreenSwitch.tsx'
 import { ScoreSafetySection } from './ScoreSafetySection.tsx'
 import { SectionGap } from './SectionGap.tsx'
 import { SubagentsRow } from './SubagentsRow.tsx'
@@ -84,7 +85,11 @@ export function ScoreSections({
       </section>
       {menu}
       <ScoreSafetySection agent={agent} profile={profile.data} initialOpen={initialOpen} />
-      <AgentConnectorsSection agent={agent} />
+      <AgentConnectorsSection agent={agent}>
+        {profile.data && agentCan(agent, 'screen') && (
+          <ScreenSwitch agent={agent} profile={profile.data} />
+        )}
+      </AgentConnectorsSection>
       {sectionGap(agent, 'agent-memory-skills') === null ? (
         <MemorySection agent={agent} initialOpen={initialOpen} />
       ) : (

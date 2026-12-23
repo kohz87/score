@@ -244,6 +244,7 @@ export const samplePlaces: Place[] = [
   },
   { name: 'screens', open: go('/b/screens', heading('Screens')), frame: 'page' },
   { name: 'screen', open: go('/b/screen/builder') },
+  { name: 'shared-browser', open: go('/b/screens/shared-browser', heading('Shared browser')) },
   { name: 'reports', open: go('/b/reports?range=7d', heading('Reports')), frame: 'page' },
   {
     name: 'reports-journey',

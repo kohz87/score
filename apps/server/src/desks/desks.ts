@@ -15,7 +15,14 @@ import {
 } from './desk-folder.ts'
 import type { DeskReady } from './desk-probe.ts'
 import type { DeskStore } from './desk-store.ts'
-import { DeskError, SHARED_DESK, type DeskId, type DeskPaths, type Desks } from './types.ts'
+import {
+  DeskError,
+  SHARED_DESK,
+  type DeskId,
+  type DeskPaths,
+  type Desks,
+  type DeskWhy,
+} from './types.ts'
 
 // The desks that run: one box each, a few at once, off when nobody uses them, and the truth about what is left of them. A
 // started box has a row until its processes are known to be gone, and the rows are what is counted.
@@ -64,6 +71,10 @@ export interface DeskKeeper extends Desks {
   cleanUp(): Promise<void>
   /** Where the sockets of a running one are; null for any other. It starts nothing, and isn't a use. */
   pathsOf(id: DeskId): DeskPaths | null
+  /** Those that are on now. */
+  running(): DeskId[]
+  /** What a person can do about one that can't start; null when waiting is all, or nothing is wrong. */
+  whyNot(id: DeskId): DeskWhy | null
   /** The person wants it once more, after three crashes. */
   tryAgain(id: DeskId): void
   /** "Forget this browser". Throws `DeskError` while it isn't off. */
@@ -309,6 +320,14 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     },
 
     pathsOf: (id) => desks.get(id)?.on?.place.paths ?? null,
+    running: () => [...desks.values()].filter(({ on }) => on !== null).map(({ id }) => id),
+    whyNot(id) {
+      const reason = refusal(id)
+      if (reason === null || reason === CLOSED) return null
+      if (desks.get(id)?.broken) return 'failed'
+      if (!deps.probed().ready) return 'not_ready'
+      return reason === SHARED_OFF ? 'switched_off' : null
+    },
 
     used(id) {
       const desk = desks.get(id)

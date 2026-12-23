@@ -1,12 +1,19 @@
 import type { AgentDetail, McpServer } from '@score/contract'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useConnectors, useConnectorAgents } from '../connectors/connector-queries.ts'
 import { toolsLine } from '../connectors/connector-model.ts'
 import { settingProblem } from '../setting-problem.ts'
 
 /** Tools of an agent on Score's own engine: the connectors it may use, ticked here as on the connector's own page. */
-export function AgentConnectorsSection({ agent }: { agent: AgentDetail }) {
+export function AgentConnectorsSection({
+  agent,
+  children,
+}: {
+  agent: AgentDetail
+  /** Its screen, before the connectors. */
+  children?: ReactNode
+}) {
   const servers = useConnectors()
   const save = useConnectorAgents()
   const [saving, setSaving] = useState<string | null>(null)
@@ -29,6 +36,7 @@ export function AgentConnectorsSection({ agent }: { agent: AgentDetail }) {
       <p className="bold-agent-gap">
         Commands and files in its folder, web pages, and the connectors ticked here.
       </p>
+      {children}
       {servers.isPending && <p role="status">Loading connectors…</p>}
       {servers.isError && (
         <p role="alert">

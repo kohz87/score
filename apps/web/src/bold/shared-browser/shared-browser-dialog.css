@@ -1,0 +1,63 @@
+/* Score's own dialog for the acts of the shared browser. Protected: styles/protected-screens.css gives it Score's pair under a
+   custom look. */
+[data-ui='bold'] .bold-sb-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--s5);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-sb-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+[data-ui='bold'] .bold-sb-dialog > form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-sb-dialog :is(h2, p) {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-sb-dialog h2 {
+  font-family: var(--font-d);
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+[data-ui='bold'] .bold-sb-dialog p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-sb-risk {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: var(--r-in);
+  background: var(--need-bg);
+}
+
+/* The question of taking a screen over, which is a card beside an agent's: here the dialog is its frame. */
+[data-ui='bold'] .bold-sb-dialog > .bold-to-confirm {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-sb-dialog > .bold-to-confirm > h3 {
+  color: inherit;
+  font: 700 20px/1.3 var(--font-d);
+}
+
+[data-ui='bold'] .bold-sb-dialog-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}

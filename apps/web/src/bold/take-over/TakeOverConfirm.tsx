@@ -4,6 +4,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { passkeysSupportedHere, signInWithPasskey } from '../../data/passkeys.ts'
 import { useSecurityStatus } from '../../routes/settings/settings-queries.ts'
+import { screenPath } from '../../routes/watch/watch-queries.ts'
 import { securityFailure } from '../security-lock.ts'
 import './bold-take-over.css'
 
@@ -23,15 +24,37 @@ function unlockedNow(until: string | null, serverNow: string | null, receivedAt:
   return left - (Date.now() - receivedAt) > 0
 }
 
+export interface TakeOverWords {
+  title: string
+  points: string[]
+  /** The button, and while it is under way. */
+  act: string
+  acting: string
+}
+const takeOverWords = (agentName: string): TakeOverWords => ({
+  title: `Take over ${agentName}’s desktop?`,
+  points: [
+    `${agentName}’s screen and browser tools pause until you hand back. Programs it started in its terminal keep running.`,
+    'Your clicks and keys go to its desktop. Nobody else sees the screen while you have control.',
+    `${agentName} will see this page when you give it back. What you type isn’t stored.`,
+    `Control goes back to ${agentName} when you hand back, leave this page, or after 5 minutes without input.`,
+  ],
+  act: 'Take over',
+  acting: 'Taking over…',
+})
+
 /** The inline confirmation before taking over (3.17.0): what it does, then the security password or a passkey. */
 export function TakeOverConfirm({
   agentId,
   agentName,
+  words = takeOverWords(agentName),
   onCancel,
   onTaken,
 }: {
   agentId: string
   agentName: string
+  /** Other words for another screen than an agent's own. */
+  words?: TakeOverWords
   onCancel: () => void
   onTaken: () => void
 }) {
@@ -53,7 +76,7 @@ export function TakeOverConfirm({
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(`agents/${encodeURIComponent(agentId)}/bot-screen/take-over`, {
+      await apiFetch(`${screenPath(agentId)}/take-over`, {
         method: 'POST',
         headers: { 'Idempotency-Key': newId() },
         body: JSON.stringify(withPassword ? { password: withPassword } : {}),
@@ -99,20 +122,11 @@ export function TakeOverConfirm({
       aria-labelledby="bold-to-confirm-h"
       onSubmit={submit}
     >
-      <h3 id="bold-to-confirm-h">Take over {agentName}’s desktop?</h3>
+      <h3 id="bold-to-confirm-h">{words.title}</h3>
       <ul>
-        <li>
-          {agentName}’s screen and browser tools pause until you hand back. Programs it started in
-          its terminal keep running.
-        </li>
-        <li>
-          Your clicks and keys go to its desktop. Nobody else sees the screen while you have
-          control.
-        </li>
-        <li>
-          Control goes back to {agentName} when you hand back, leave this page, or after 5 minutes
-          without input.
-        </li>
+        {words.points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
       </ul>
       {unlocked ? (
         <p className="bold-to-note">
@@ -138,7 +152,7 @@ export function TakeOverConfirm({
           className="bold-to-primary"
           disabled={busy || (!unlocked && password === '')}
         >
-          {busy ? 'Taking over…' : 'Take over'}
+          {busy ? words.acting : words.act}
         </button>
         {passkeysSupportedHere() && (
           <button

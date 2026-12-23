@@ -1,6 +1,6 @@
 import type { BotScreenStatus } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { botScreenQuery } from '../../routes/watch/watch-queries.ts'
 import { useControlSession, type ControlSession } from '../take-over/use-control-session.ts'
 
@@ -80,6 +80,16 @@ export function liveNote(live: LiveScreen): string | null {
   return null
 }
 
+function withoutControl(
+  status: BotScreenStatus | undefined,
+  takeoverId: string | null,
+): BotScreenStatus | undefined {
+  if (!status?.control || status.control.takeoverId !== takeoverId) return status
+  const rest = { ...status }
+  delete rest.control
+  return rest
+}
+
 /** One agent's live desktop: its state, asked for while the page is in sight, and this page's control of it (3.17.0). */
 export function useLiveScreen(agentId: string): LiveScreen {
   const [hidden, setHidden] = useState(readHidden)
@@ -95,22 +105,26 @@ export function useLiveScreen(agentId: string): LiveScreen {
       active
         ? q.state.data?.control
           ? 400
-          : q.state.data?.state === 'running'
+          : q.state.data?.state === 'running' || q.state.data?.starting
             ? 1000
             : 5000
         : false,
   })
-  const status = query.data
+  // Control this page let go of: an answer that still names it is late, or its hand-back never arrived (invariant R6-9a).
+  const [letGo, setLetGo] = useState<string | null>(null)
+  const status = useMemo(() => withoutControl(query.data, letGo), [query.data, letGo])
   const control = status?.control
+  const takeoverId = control?.takeoverId
   const refetch = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ['bot-screen', agentId] }),
     [queryClient, agentId],
   )
   const onLost = useCallback(() => {
     setEnded({ how: 'lost', at: Date.now() })
+    if (takeoverId) setLetGo(takeoverId)
     void refetch()
-  }, [refetch])
-  const session = useControlSession(agentId, control?.takeoverId, onLost)
+  }, [refetch, takeoverId])
+  const session = useControlSession(agentId, takeoverId, onLost)
 
   // Control that ends on the server (idle, hard limit, the Hermes app) shows up as the status losing `control`.
   const hadControl = useRef(false)
@@ -146,7 +160,9 @@ export function useLiveScreen(agentId: string): LiveScreen {
       setEnded({ how: 'handed', at: Date.now() })
       hadControl.current = false
       release?.()
+      // What was typed last still goes out, so until then the page says who has control.
       await session.handBack()
+      if (takeoverId) setLetGo(takeoverId)
       await refetch()
     },
   }

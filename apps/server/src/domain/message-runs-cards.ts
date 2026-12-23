@@ -6,6 +6,7 @@ import { redactBounded } from '../redact.ts'
 import { MessageRunSchema } from './message-runs-turns.ts'
 import { messageFromRow, storeMessage } from './rooms.ts'
 import { RESULT_PREVIEW_BYTES } from './step-results.ts'
+import { mediaIdOf } from './watch-store.ts'
 
 // Surfaces an approval of a Score-run, or of a Score agent's tool, in the room that started the run. Messages are append-only, so the
 // card is its own agent message; the fixed id makes this idempotent per approval.
@@ -72,6 +73,7 @@ const ActivityRowSchema = z.object({
   parent_call_id: z.string().nullable(),
   subagent: z.string().nullable(),
   more: z.int(),
+  image: z.string().nullable(),
 })
 
 /** The stored sub-agent summary; anything unreadable is absent (PLAN 8.7). */
@@ -97,9 +99,12 @@ export function activityParts(
     sqlite
       .prepare(
         `SELECT seq, tool, NULL AS text, preview, status, result_preview, call_id, parent_call_id, subagent,
-           EXISTS (SELECT 1 FROM tool_results r WHERE r.run_id = c.run_id AND r.seq = c.seq) AS more
+           EXISTS (SELECT 1 FROM tool_results r WHERE r.run_id = c.run_id AND r.seq = c.seq) AS more,
+           -- The picture of a Score agent's step in a browser stands in its replay (runtimes/score/tool-views.ts).
+           CASE WHEN tool = 'browser' THEN (SELECT json_extract(w.payload, '$.imageUrl') FROM watch_frames w
+             WHERE w.run_id = c.run_id AND w.call_key = c.run_id || ':' || c.call_id) END AS image
          FROM tool_calls c WHERE run_id = ?1
-         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0 FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
+         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
       )
       .all(runId),
   )
@@ -114,6 +119,7 @@ export function activityParts(
         continue
       }
       tools++
+      const image = mediaIdOf(row.image)
       parts.push({
         kind: 'tool',
         tool: row.tool.slice(0, 200),
@@ -127,6 +133,7 @@ export function activityParts(
         ...(row.parent_call_id ? { parentCallId: row.parent_call_id.slice(0, 200) } : {}),
         ...(readSubagent(row.subagent) ? { subagent: readSubagent(row.subagent)! } : {}),
         ...(row.more ? { more: row.seq } : {}),
+        ...(image ? { image } : {}),
       })
     } else if (row.text && thoughts < MAX_THINKING_PARTS) {
       thoughts++

@@ -108,6 +108,11 @@ export function boldAgentScreenLink(agentId: string): string {
   return `/b/screen/${encodeURIComponent(agentId)}`
 }
 
+/** RT.R6-9: the shared browser, and the switch that gives an agent a screen of its own. */
+export const SHARED_BROWSER_LINK = '/b/screens/shared-browser'
+export const agentScreenSwitchLink = (agentId: string): string =>
+  `/b/agents/${encodeURIComponent(agentId)}#agent-screen`
+
 /** 11.8b: the agent's Workspace tab (inside More), optionally on one file. */
 export function boldAgentWorkspaceLink(agentId: string, path?: string): string {
   const query = path ? `?path=${encodeURIComponent(path)}` : ''

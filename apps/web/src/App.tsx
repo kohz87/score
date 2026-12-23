@@ -17,6 +17,7 @@ import { PairPage, pairBrowser } from './routes/pair/PairPage.tsx'
 import { BoldRecipesPage } from './bold/BoldRecipes.tsx'
 import { BoldTasksPage } from './bold/BoldTasks.tsx'
 import { BoldRepeatingPage } from './bold/repeating/BoldRepeating.tsx'
+import { BoldSharedBrowserPage } from './bold/shared-browser/BoldSharedBrowserPage.tsx'
 import { BoldScreensPage } from './bold/BoldScreens.tsx'
 import { BoldReportsPage } from './bold/BoldReports.tsx'
 import { BoldConnectors } from './bold/connectors/BoldConnectors.tsx'
@@ -137,6 +138,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'workflows/:workflowId', Component: BoldRecipesPage },
           ...MOVED_BOLD_PATHS.map((path): RouteObject => ({ path, loader: movedLoader })),
           { path: 'screens', Component: BoldScreensPage },
+          { path: 'screens/shared-browser', Component: BoldSharedBrowserPage },
           // RT.U1-30: what needs you is the bell's panel, over any page. Its old address opens Chats with the panel open.
           { path: 'needs-you', loader: ({ request }) => redirect(needsAddress(request)) },
           // Decision 190: Reports and Connectors are rail pages of their own.

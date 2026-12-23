@@ -33,6 +33,7 @@ import { BoldStartJob, StartJobContext, type StartJobOptions } from './BoldStart
 import { DeleteToast } from '../routes/chat/DeleteToast.tsx'
 import { JobUndoToast } from './room/JobUndoToast.tsx'
 import { HermesCheckNotice, ShellFenceNotice } from './BoldShellNotices.tsx'
+import { SHARED_BROWSER_LINK } from './bold-links.ts'
 import { PHONE, viewOf } from './bold-shell-model.ts'
 
 export function BoldShellFrame() {
@@ -204,7 +205,8 @@ export function BoldShellFrame() {
     fit ||
     view === 'knowledge' ||
     location.pathname.startsWith('/b/settings') ||
-    location.pathname.startsWith('/b/screen/')
+    location.pathname.startsWith('/b/screen/') ||
+    location.pathname === SHARED_BROWSER_LINK
 
   return (
     <StartJobContext value={startContext}>
