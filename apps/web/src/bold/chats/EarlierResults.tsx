@@ -7,6 +7,7 @@ import {
   FILE_ROWS_SHOWN,
   isPage,
   madeFileLink,
+  MORE_PAGES,
   restLabel,
   resultFiles,
   typedLink,
@@ -100,6 +101,7 @@ function EarlierJob({
         ))}
       </ul>
       {rest > 0 && <MoreFiles label={restLabel(rest, count > 0)} onFiles={onFiles} />}
+      {job.morePages && <p className="bold-chat-note">{MORE_PAGES}</p>}
       {count > FILE_ROWS_SHOWN && (
         <button
           type="button"

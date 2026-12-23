@@ -20,18 +20,22 @@ export class WorkspaceMutations {
     private readonly onWrite: (event: WriteEvent) => void,
   ) {}
 
-  /** Atomically replaces (etag = current etag) or creates (etag = null, refuses an existing file) a text file. */
+  /**
+   * Atomically replaces (etag = current etag) or creates (etag = null, refuses an existing file) a text file. With `folders`
+   * a new file's missing folders are made too.
+   */
   async write(
     input: string,
     content: string,
     etag: string | null,
+    { folders = false }: { folders?: boolean } = {},
   ): Promise<{ etag: string; size: number }> {
     const bytes = Buffer.from(content, 'utf8')
     if (bytes.length > MAX_TEXT_BYTES)
       throw new WorkspaceError(413, 'payload_too_large', 'The file is too large to edit here.')
     if (bytes.includes(0))
       throw new WorkspaceError(400, 'bad_content', 'Text files can’t contain null characters.')
-    return this.commit(this.targetSegments(input), bytes, etag, 'write')
+    return this.commit(this.targetSegments(input), bytes, etag, 'write', folders && etag === null)
   }
 
   async upload(input: string, bytes: Buffer): Promise<{ etag: string; size: number }> {
@@ -53,10 +57,16 @@ export class WorkspaceMutations {
     bytes: Buffer,
     etag: string | null,
     op: 'write' | 'upload',
+    folders = false,
   ): Promise<{ etag: string; size: number }> {
     const name = segments[segments.length - 1]!
     return withKeyedLock(`ws:${path.join(this.access.root, ...segments)}`, async () => {
-      const dir = await this.access.strictParent(segments.slice(0, -1))
+      const parent = segments.slice(0, -1)
+      const dir = await (folders
+        ? this.access.madeParent(parent, (made) =>
+            this.onWrite({ op: 'mkdir', path: made.join('/') }),
+          )
+        : this.access.strictParent(parent))
       const target = `${dir.base}/${name}`
       const temp = `${dir.base}/.score-tmp-${randomBytes(8).toString('hex')}`
       let tempMade = false

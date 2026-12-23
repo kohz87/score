@@ -70,8 +70,9 @@ export class Workspace {
     input: string,
     content: string,
     etag: string | null,
+    options: { folders?: boolean } = {},
   ): Promise<{ etag: string; size: number }> {
-    return this.mutations.write(input, content, etag)
+    return this.mutations.write(input, content, etag, options)
   }
 
   async upload(input: string, bytes: Buffer): Promise<{ etag: string; size: number }> {

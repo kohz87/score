@@ -105,7 +105,14 @@ test('a page is saved as a new file each time, opens from there, and stands in R
     else await saving.getByRole('button', name('Close')).click()
   }
   await expect(panel(page).locator('iframe.bold-file-page')).toBeVisible()
-  const file = await page.request.get(`/api/agents/${id}/workspace/file?path=harbour-walk.html`)
+  // A folder in the name that isn't there is made: every new agent's folder begins empty (RT.U1-24c).
+  await saving.getByRole('button', name('Close')).click()
+  await block(page).getByRole('button', name('Save to Files')).click()
+  await saving.getByLabel('Name').fill('site/index.html')
+  await saving.getByRole('button', name('Save')).click()
+  await expect(saving.getByRole('link', name('site/index.html'))).toBeVisible()
+  await saving.getByRole('button', name('Close')).click()
+  const file = await page.request.get(`/api/agents/${id}/workspace/file?path=site/index.html`)
   expect(await file.text()).toMatch(/^<!doctype html>[\s\S]+<\/html>$/)
 
   await panel(page).getByRole('tab', { name: 'Results' }).click()

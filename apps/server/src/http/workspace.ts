@@ -241,7 +241,9 @@ export function registerWorkspaceRoutes(
         const { path } = PathQuery.parse(request.query)
         const body = WorkspaceWriteRequestSchema.parse(request.body)
         const workspace = await open(request, agentId)
-        const { etag } = await workspace.write(path, body.content, body.etag)
+        const { etag } = await workspace.write(path, body.content, body.etag, {
+          folders: true,
+        })
         return { etag }
       }),
     )

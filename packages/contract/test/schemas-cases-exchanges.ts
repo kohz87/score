@@ -185,7 +185,7 @@ export const exchangeCases = [
     'ChatResultsJobSchema',
     {
       ...{ jobId: 'job_1', title: 'A page', isDefault: false, at: '2026-12-23T00:00:00.000Z' },
-      ...{ files: [], pages: [], more: false, outside: 0, cut: false },
+      ...{ files: [], pages: [], more: false, outside: 0, cut: false, morePages: false },
     },
     { jobId: 'job_1', title: 'A page', files: [], outside: -1 },
   ],

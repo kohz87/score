@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   mkdirSync,
   readdirSync,
   realpathSync,
@@ -138,4 +139,61 @@ test('it gives back no folder that only has the same name, or that another agent
   rmSync(folder)
   renameSync(`${folder}-old`, folder)
   expect((await makeFolder('writer')).json()).toMatchObject({ workspace: folder })
+})
+
+/** Breaks one write of the server once: what a crash or a full disk does there. */
+async function broken(when: string, work: () => Promise<unknown>) {
+  const { sqlite } = world.env.db
+  sqlite.exec(`CREATE TRIGGER broken BEFORE ${when} BEGIN SELECT RAISE(ABORT, 'broken'); END`)
+  try {
+    await work()
+  } finally {
+    sqlite.exec('DROP TRIGGER broken')
+  }
+}
+
+test('a folder that was made but not stored is given back by "Make a folder" (RT.U1-24g)', async () => {
+  // Right after it was made, before anything says which folder it is; and one step later.
+  for (const [id, when] of [
+    ['writer', "INSERT ON agent_folders WHEN NEW.inode <> ''"],
+    ['second', 'UPDATE OF workspace ON agent_profiles'],
+  ] as const) {
+    await broken(when, async () => {
+      expect(await made(id, own)).toMatchObject({
+        ...{ workspace: null, folderProblem: 'Score can’t make a folder for it.' },
+      })
+    })
+    expect(readdirSync(join(base(), id))).toEqual([])
+    expect((await makeFolder(id)).json()).toMatchObject({ workspace: join(base(), id) })
+    // From here on it is known as any other.
+    writeFileSync(join(base(), id, 'work.md'), 'work')
+    await setFolder(id, null)
+    expect((await makeFolder(id)).statusCode).toBe(200)
+  }
+})
+
+test('only the empty folder of that very plan is taken for it, never one with anything in it (RT.U1-24g)', async () => {
+  const no = [422, 'workspace_unavailable']
+  const folder = join(base(), 'writer')
+  await broken("INSERT ON agent_folders WHEN NEW.inode <> ''", () => made('writer', own))
+  writeFileSync(join(folder, 'mine.md'), 'mine')
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual(no)
+  rmSync(folder, { recursive: true })
+  mkdirSync(folder, { mode: 0o755 })
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual(no)
+  rmSync(folder, { recursive: true })
+  mkdirSync(join(base(), 'real'), { mode: 0o700 })
+  symlinkSync(join(base(), 'real'), folder)
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual(no)
+  // Nothing there at all: a new one.
+  rmSync(folder)
+  expect((await makeFolder('writer')).json()).toMatchObject({ workspace: folder })
+})
+
+test('after a folder couldn’t be made, one that somebody makes there later is theirs (RT.U1-24g)', async () => {
+  mkdirSync(base(), { mode: 0o500 })
+  expect(await made('writer', own)).toMatchObject({ workspace: null })
+  chmodSync(base(), 0o700)
+  mkdirSync(join(base(), 'writer'), { mode: 0o700 })
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual([422, 'workspace_unavailable'])
 })

@@ -39,9 +39,15 @@ import { engineLabel } from '../engines/labels.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
+import { withKeyedLock } from '../keyed-lock.ts'
 import type { LocalOffer } from '../runtimes/score/sandbox/local-unit.ts'
 import { makeAgentWorkspace } from '../workspace/base.ts'
-import { madeFolderOf, noteMadeFolder } from '../workspace/made-folders.ts'
+import {
+  dropPlannedFolder,
+  madeFolderOf,
+  noteMadeFolder,
+  planMadeFolder,
+} from '../workspace/made-folders.ts'
 import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { textsOutsideReceipts } from './score-agent-receipts.ts'
@@ -228,14 +234,20 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
   }
 
   /** A new folder that only its owner can open, or the one Score made for this agent before. Refused before anything is made. */
-  async function ownFolder(agentId: string, withPassword: boolean): Promise<string> {
+  const ownFolder = (agentId: string, withPassword: boolean): Promise<string> =>
+    // One at a time: the record of the folder is written in two steps.
+    withKeyedLock(`agent-folder:${agentId}`, () => makeOwnFolder(agentId, withPassword))
+  async function makeOwnFolder(agentId: string, withPassword: boolean): Promise<string> {
     const agent = db.read((sqlite) => scoreAgent(sqlite, agentId))
     if (agent.sandbox === 'local' && !withPassword) throw folderNeedsPassword()
     const made = await madeFolderOf(db, agentId)
     const own = [agent.workspace, made].filter((folder) => folder !== null)
     const folder = await makeAgentWorkspace(deps.workspaceBase(), agentId, deps.policy, {
       mode: 0o700,
-      onlyNew: { own },
+      onlyNew: { own, plan: (planned) => planMadeFolder(db, agentId, planned, now()) },
+    }).catch((error: unknown) => {
+      dropPlannedFolder(db, agentId)
+      throw error
     })
     if (!own.includes(folder)) await noteMadeFolder(db, agentId, folder, now())
     return folder

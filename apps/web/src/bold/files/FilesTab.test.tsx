@@ -69,7 +69,7 @@ test('what a command made is in Files and in Results; of very many, Results lead
   })
   const job: ChatResultsJob = {
     ...{ jobId: 'job-1', title: 'A page', isDefault: true, at, pages: [], more: false },
-    ...{ outside: 0, cut: true },
+    ...{ outside: 0, cut: true, morePages: false },
     files: [made('index.html'), ...Array.from({ length: 38 }, (_, index) => made(`${index}.js`))],
   }
   const view = renderInRoom(<Files jobs={[job]} />)
@@ -84,4 +84,23 @@ test('what a command made is in Files and in Results; of very many, Results lead
   expect(screen.getByText('index.html')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '38 more files' }))
   expect(onFiles).toHaveBeenCalledTimes(1)
+})
+
+test('when older pages of a job aren’t listed, Results says so, for this job and an earlier one (RT.U1-24f)', () => {
+  folder([])
+  const job = (jobId: string, morePages: boolean): ChatResultsJob => ({
+    ...{ jobId, title: jobId, isDefault: false, at, files: [], pages: [], more: false },
+    ...{ outside: 0, cut: false, morePages },
+  })
+  const said = 'There may be older pages in the messages of this job.'
+  const show = (jobs: ChatResultsJob[]) =>
+    renderInRoom(
+      <FilesAndResults {...{ jobId: 'here', agents, onFiles: vi.fn() }} chat={read(jobs)} />,
+    )
+  const one = show([job('here', true), job('before', true)])
+  expect(screen.getAllByText(said)).toHaveLength(2)
+  expect(screen.queryByText(/Nothing made/)).toBeNull()
+  one.unmount()
+  show([job('here', false)])
+  expect(screen.queryByText(said)).toBeNull()
 })

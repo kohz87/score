@@ -25,7 +25,7 @@ const job = (
   rest: Partial<ChatResultsJob> = {},
 ): ChatResultsJob => ({
   ...{ jobId, title: jobId, isDefault: false, at, files, pages: [], more: false, outside: 0 },
-  cut: false,
+  ...{ cut: false, morePages: false },
   ...rest,
 })
 const leaves = (items: readonly TreeItem[]): TreeItem[] =>

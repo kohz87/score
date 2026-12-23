@@ -96,6 +96,8 @@ export type RawJob = Pick<ChatResultsJob, 'jobId' | 'title' | 'isDefault' | 'at'
   /** There may be files that nothing wrote down. */
   cut: boolean
   pages: ChatPage[]
+  /** There may be older pages. */
+  morePages: boolean
 }
 
 /** Some jobs of the chat with what was made in them, newest first, and where the next answer goes on. */
@@ -129,12 +131,12 @@ export function chatMade(
     if (jobs.length === limit) break
     looked++
     const { made, cut } = madeIn(sqlite, row.id)
-    const pages = typedPages(sqlite, jobScope(sqlite, row.id))
-    if (made.length === 0 && pages.length === 0 && !cut) continue
+    const { pages, more: morePages } = typedPages(sqlite, jobScope(sqlite, row.id))
+    if (made.length === 0 && pages.length === 0 && !cut && !morePages) continue
     const isDefault = row.is_default === 1
     jobs.push({
       ...{ jobId: row.id, title: isDefault ? room.name : row.title, isDefault },
-      ...{ at: row.at, made, cut, pages },
+      ...{ at: row.at, made, cut, pages, morePages },
     })
   }
   const last = rows[looked - 1]

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
+import { FOLDER_RIGHTS, FOLDER_RIGHTS_SHORT, FOLDER_WARNING } from './agent-page/place-model.ts'
 import { AddedView } from './BoldAddAgentAdded.tsx'
 import { ScoreAgentPanel } from './BoldAddAgentScorePanel.tsx'
 import { DIRECT_CHATS_ONLY, scoreCan } from './engine-can-test-helpers.ts'
@@ -82,6 +83,35 @@ test('a new agent has a folder of its own unless another or none is chosen (RT.U
   ])
 })
 
+test('before Add it says what the agent may do in its folder without asking (RT.U1-24a)', async () => {
+  serve({
+    'GET model-providers': () => Response.json({ items: [provider()] }),
+    'GET model-providers/demo/models': () => Response.json({ items: [] }),
+    'GET workspaces': () =>
+      Response.json({
+        workspaces: [
+          { id: 'w', name: 'Shared site', path: '/data/site', agentIds: [], roomIds: [] },
+        ],
+      }),
+  })
+  open()
+  await screen.findByRole('option', { name: 'Shared site' })
+  const said = () => screen.queryByRole('note')
+  expect(said()!.textContent).toBe(FOLDER_RIGHTS)
+  // Under the choice, before the button, and where no look can hide it.
+  expect(said()!.hasAttribute('data-protected')).toBe(true)
+  expect(
+    said()!.compareDocumentPosition(button('Add agent')) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  // A folder with something in it: its Git settings and scripts can be changed.
+  for (const choice of ['/data/site', 'other']) {
+    fireEvent.change(field('Folder'), { target: { value: choice } })
+    expect(said()!.textContent).toBe(FOLDER_RIGHTS + FOLDER_WARNING)
+  }
+  fireEvent.change(field('Folder'), { target: { value: 'none' } })
+  expect(said()).toBeNull()
+})
+
 test('the agent that was added says where its files are, or why it has no folder', () => {
   const added = {
     ...agent,
@@ -104,7 +134,10 @@ test('the agent that was added says where its files are, or why it has no folder
     </MemoryRouter>,
   )
   expect(screen.getByText(/Its files are in/).textContent).toContain('/data/helper')
-  expect(screen.queryByRole('link', { name: 'Where it works' })).toBeNull()
+  expect(screen.getByText(FOLDER_RIGHTS_SHORT)).toBeDefined()
+  expect(screen.getByRole('link', { name: 'Where it works' }).getAttribute('href')).toBe(
+    '/b/agents/helper#agent-where',
+  )
 })
 
 test('a Score agent is made with an endpoint and a model; a taken ID stands at the name', async () => {

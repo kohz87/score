@@ -1,4 +1,4 @@
-import { mkdir, realpath, stat } from 'node:fs/promises'
+import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -94,13 +94,17 @@ export async function setWorkspaceBase(
 /**
  * Makes `<base>/<id>`, and the base when it is missing, after both pass the rules; answers the resolved folder. `mode` is for
  * a folder that is made now: one that is there already keeps its own. With `onlyNew` such a folder is refused, a link too,
- * unless it is one of `onlyNew.own`, this agent's own: it can hold another agent's work.
+ * unless it is one of `onlyNew.own`, this agent's own: it can hold another agent's work. `onlyNew.plan` is told of the folder
+ * right before it is made.
  */
 export async function makeAgentWorkspace(
   base: string,
   id: string,
   policy: RootPolicy,
-  { mode = 0o777, onlyNew }: { mode?: number; onlyNew?: { own: readonly string[] } } = {},
+  {
+    mode = 0o777,
+    onlyNew,
+  }: { mode?: number; onlyNew?: { own: readonly string[]; plan?: (folder: string) => void } } = {},
 ): Promise<string> {
   const folder = join(base, id)
   const rules = await baseRules(base, policy)
@@ -120,6 +124,14 @@ export async function makeAgentWorkspace(
   if (refused !== null) throw new HttpError(422, 'workspace_unavailable', refused)
   try {
     await mkdir(base, { recursive: true })
+    if (onlyNew?.plan) {
+      const real = join(await realpath(base), id)
+      const free = await lstat(real).then(
+        () => false,
+        () => true,
+      )
+      if (free) onlyNew.plan(real)
+    }
     await mkdir(folder, { recursive: !onlyNew, mode })
   } catch (error) {
     if (!onlyNew || (error as NodeJS.ErrnoException).code !== 'EEXIST')

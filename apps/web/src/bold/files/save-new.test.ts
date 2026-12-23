@@ -4,7 +4,8 @@ import { numbered, saveNew } from './save-new.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('whatever stands in the folder, a file is never written over (RT.U1-21e)', async () => {
+// That the server refuses a taken name, whatever stands there: new-file-folders.property.test.ts (server).
+test('a name that the server says is taken is never insisted on: the next free number is used (RT.U1-21e)', async () => {
   const names = fc.constantFrom('page.html', 'a/b.c/page', '.hidden', 'page-2.html', 'x.tar.gz')
   await fc.assert(
     fc.asyncProperty(names, fc.nat({ max: 12 }), fc.boolean(), async (name, count, folders) => {
@@ -51,4 +52,12 @@ test('any other refusal ends it at once', async () => {
   vi.stubGlobal('fetch', fetch)
   await expect(saveNew('builder', '/data', 'a.md', 'x')).rejects.toMatchObject({ code: 'changed' })
   expect(fetch).toHaveBeenCalledOnce()
+  // What the server says of a folder in the name that is a link (RT.U1-24c).
+  fetch.mockImplementation(() =>
+    Promise.resolve(Response.json({ error: { code: 'bad_path', message: 'x' } }, { status: 400 })),
+  )
+  await expect(saveNew('builder', '/data', 'link/a.md', 'x')).rejects.toMatchObject({
+    code: 'bad_path',
+  })
+  expect(fetch).toHaveBeenCalledTimes(2)
 })

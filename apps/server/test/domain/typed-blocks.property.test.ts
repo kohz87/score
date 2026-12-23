@@ -1,4 +1,10 @@
-import { fencedBlocks, typedBlocks, typedBlockTitle, type MessagePart } from '@score/contract'
+import {
+  fencedBlocks,
+  NESTED_MAX,
+  typedBlocks,
+  typedBlockTitle,
+  type MessagePart,
+} from '@score/contract'
 import fc from 'fast-check'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { expect, test } from 'vitest'
@@ -155,4 +161,29 @@ test('U22-j: a page without a title is called by its first heading that has word
   const begin = performance.now()
   for (const bit of ['<h1>', '<!--', '<h1><', '<title', '<h1></h1>']) called(bit.repeat(20_000))
   expect(performance.now() - begin).toBeLessThan(1000)
+})
+
+test('U24-e: no text, however deep its lists go, takes more than time that grows with its length', () => {
+  const page = '```html\n<p>\n```\n\n'
+  const size = 100_000
+  const slow = [
+    `${'- '.repeat(size)}x`,
+    `${'- '.repeat(size)}x\n${'\n'.repeat(size)}`,
+    `${'- '.repeat(size)}x\n${' '.repeat(size)}x`,
+    `${'>'.repeat(size)}\n`.repeat(3),
+    `${'1. '.repeat(size)}\n${'* '.repeat(size)}`,
+    `-${' '.repeat(size)}x\n${'_ '.repeat(size)}x`,
+  ]
+  for (const text of slow) {
+    const begin = performance.now()
+    expect(fencedBlocks(page + text)).toEqual([{ language: 'html', code: '<p>' }])
+    // Before the limit the first alone took seconds.
+    expect(performance.now() - begin).toBeLessThan(1000)
+  }
+})
+
+test('blocks as deep as Score follows are found; deeper ones are words', () => {
+  const at = (depth: number) => `${'> '.repeat(depth)}\`\`\`html\n${'> '.repeat(depth)}<p>`
+  expect(fencedBlocks(at(NESTED_MAX))).toEqual([{ language: 'html', code: '<p>' }])
+  expect(fencedBlocks(at(NESTED_MAX + 1))).toEqual([])
 })
