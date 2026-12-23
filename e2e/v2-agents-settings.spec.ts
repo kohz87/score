@@ -194,22 +194,26 @@ test.describe('a finger on a phone', () => {
     }
   })
 
-  test('the screen page: the way back, the "/" and the look share one centre line', async ({
+  test('the screen page: the way back and the title share one centre line, and so do the buttons', async ({
     page,
   }) => {
     await pair(page)
     await page.goto('/b/screen/builder')
     const head = page.locator('.bold-screen-head')
     await expect(head).toBeVisible()
-    const middles = await head
-      .locator('> .link, > .bold-screen-slash, > .agent-glyph')
-      .evaluateAll((parts) =>
+    // On a phone the buttons have a line of their own under the title.
+    for (const [line, least] of [
+      ['.bold-screen-back, h1', 2],
+      ['.bold-screen-actions :is(.btn, .bold-agent-more-btn)', 3],
+    ] as const) {
+      const middles = await head.locator(line).evaluateAll((parts) =>
         parts.map((part) => {
           const box = part.getBoundingClientRect()
           return box.top + box.height / 2
         }),
       )
-    expect(middles).toHaveLength(3)
-    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1)
+      expect(middles.length, line).toBeGreaterThanOrEqual(least)
+      expect(Math.max(...middles) - Math.min(...middles), line).toBeLessThanOrEqual(1)
+    }
   })
 })

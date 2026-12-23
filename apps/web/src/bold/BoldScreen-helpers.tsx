@@ -1,8 +1,10 @@
 import type { AgentSummary, Approval, WatchFrame, WatchMarker } from '@score/contract'
-import { cleanup, render } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, vi } from 'vitest'
 import { BoldScreenView } from './BoldScreen.tsx'
+import { useLiveScreen } from './screens/use-live-screen.ts'
 
 export const builder: AgentSummary = {
   id: 'builder',
@@ -101,3 +103,34 @@ export const editorFrame: WatchFrame = {
 }
 
 export const editorMarker: WatchMarker = { seq: 4, at: editorFrame.at, kind: 'file' }
+
+function LiveBuilder() {
+  const desktop = useLiveScreen('builder')
+  return (
+    <BoldScreenView
+      agent={builder}
+      frames={frames}
+      markers={markers}
+      approvals={[]}
+      desktop={desktop}
+    />
+  )
+}
+
+/** The opened screen with builder's live desktop, as the page puts them together. */
+export function renderLiveScreen() {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <LiveBuilder />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** Chooses an item of the ⋯ menu. */
+export function choose(name: string | RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}

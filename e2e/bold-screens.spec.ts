@@ -25,10 +25,10 @@ for (const size of sizes) {
     expect(overflow).toBe(false)
 
     // The whole card opens the screen; taking over is asked for there.
-    await page.getByRole('link', { name: /^builder, Live\. Open screen$/ }).click()
+    await page.getByRole('link', { name: /^builder, live\. Open screen$/ }).click()
     await expect(page).toHaveURL(/\/b\/screen\/builder$/)
     if (size.width < 600) return
-    await page.getByRole('button', { name: 'Take over…' }).click()
+    await page.getByRole('button', { name: 'Take over' }).click()
     await expect(page.getByRole('form', { name: 'Take over builder’s desktop?' })).toBeVisible()
   })
 }

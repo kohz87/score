@@ -142,8 +142,11 @@
   html[data-look='custom'] ul.score-approval-why[data-protected] > li {
     display: list-item !important;
   }
-  /* The same trusted pair as the needs-you card, where the question stands in a message or beside a screen. */
-  html[data-look='custom'] [data-ui='bold'] .score-approval[data-protected] {
+  /* The same trusted pair as the needs-you card, where the question stands in a message or beside a screen, and
+     for taking an agent's desktop over. */
+  html[data-look='custom']
+    [data-ui='bold']
+    :is(.score-approval, .bold-screen-approval, .bold-to-confirm, .bold-to-bar)[data-protected] {
     background-color: #ececf1 !important;
     color: #12131a !important;
     border-color: #12131a !important;
@@ -156,6 +159,7 @@
     --need-quiet-line: #12131a;
     --need-line: #12131a;
     --ink: #12131a;
+    --bad: #a3162f;
   }
   /* RT.R7-6: what stays in Hermes, what starts strict and the commands for Hermes are read whole before a person agrees:
      no look squeezes, cuts or shrinks them. The scroll is the dialog's own. */

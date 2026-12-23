@@ -41,8 +41,8 @@ const libraryReady: Ready = async (page) => {
 }
 
 const screenReady: Ready = async (page) => {
-  await visible('.bold-screen-badge')(page)
-  await visible('.bold-live-screen-img, .bold-live-screen-line')(page)
+  await visible('.bold-screen-replay')(page)
+  await visible('.bold-live-screen-img, .bold-desk-front, .bold-desk-line')(page)
   await expect
     .poll(
       () =>

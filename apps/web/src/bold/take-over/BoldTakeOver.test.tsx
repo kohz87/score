@@ -1,8 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { BotScreenStatus } from '@score/contract'
-import { BoldLiveScreen } from '../BoldLiveScreen.tsx'
+import { renderLiveScreen } from '../BoldScreen-helpers.tsx'
 
 type Call = { url: string; method: string; body: unknown; headers: Headers; keepalive: boolean }
 let calls: Call[]
@@ -87,44 +86,41 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function renderCard() {
-  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <BoldLiveScreen agentId="builder" agentName="builder" />
-    </QueryClientProvider>,
-  )
-}
 const posts = (leaf: string) => calls.filter((c) => c.method === 'POST' && c.url.endsWith(leaf))
 const inputEvents = () => posts('/input').flatMap((c) => (c.body as { events: unknown[] }).events)
 
+/** The head's button is gone while the card asks, so "Take over" is then the card's own. */
 async function takeOver() {
-  renderCard()
-  fireEvent.click(await screen.findByRole('button', { name: 'Take over…' }))
+  renderLiveScreen()
+  fireEvent.click(await screen.findByRole('button', { name: 'Take over' }))
   fireEvent.change(await screen.findByLabelText('Security password'), { target: { value: 'pw' } })
   fireEvent.click(screen.getByRole('button', { name: 'Take over' }))
   return screen.findByRole('application', { name: 'builder’s desktop: you have control' })
 }
 
-test('watching → confirm → in control → hand back', async () => {
+test('watching → confirm → in control → give back', async () => {
   const box = await takeOver()
   const take = posts('/take-over')[0]!
   expect(take.body).toEqual({ password: 'pw' })
   expect(take.headers.get('Idempotency-Key')).toBeTruthy()
   expect(take.headers.get('X-Score-Client')).toBe('web')
-  expect(screen.getByText('You have control')).toBeDefined()
+  // Said in the head's protected chip and on the keys card.
+  const [chip, card] = screen.getAllByText('You have control')
+  expect(chip!.getAttribute('data-protected')).toBe('inline-flex')
+  expect(card!.parentElement!.getAttribute('data-protected')).toBe('flex')
+  expect(screen.queryByText('Watching · read-only')).toBeNull()
   expect(box.tabIndex).toBe(0)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Hand back to builder' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Give back control' }))
   await waitFor(() => expect(posts('/hand-back')).toHaveLength(1))
   expect(posts('/hand-back')[0]!.body).toEqual({ takeoverId: 'to1' })
   expect(await screen.findByText(/You handed control back at/)).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Take over…' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Take over' })).toBeDefined()
 })
 
 test('the confirm card is protected and Cancel closes it', async () => {
-  renderCard()
-  fireEvent.click(await screen.findByRole('button', { name: 'Take over…' }))
+  renderLiveScreen()
+  fireEvent.click(await screen.findByRole('button', { name: 'Take over' }))
   const form = (await screen.findByText('Take over builder’s desktop?')).closest('form')!
   expect(form.getAttribute('data-protected')).toBe('block')
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -134,8 +130,8 @@ test('the confirm card is protected and Cancel closes it', async () => {
 
 test('no password is sent when the security section is unlocked', async () => {
   unlockedUntil = new Date(Date.now() + 200_000).toISOString()
-  renderCard()
-  fireEvent.click(await screen.findByRole('button', { name: 'Take over…' }))
+  renderLiveScreen()
+  fireEvent.click(await screen.findByRole('button', { name: 'Take over' }))
   await waitFor(() => expect(screen.queryByLabelText('Security password')).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: 'Take over' }))
   await screen.findByRole('application')
@@ -144,8 +140,8 @@ test('no password is sent when the security section is unlocked', async () => {
 
 test('a busy screen shows the server’s words', async () => {
   takeOverStatus = 409
-  renderCard()
-  fireEvent.click(await screen.findByRole('button', { name: 'Take over…' }))
+  renderLiveScreen()
+  fireEvent.click(await screen.findByRole('button', { name: 'Take over' }))
   fireEvent.change(await screen.findByLabelText('Security password'), { target: { value: 'pw' } })
   fireEvent.click(screen.getByRole('button', { name: 'Take over' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Someone already holds it.')
@@ -166,22 +162,24 @@ test('keys and clicks go out in a batch; typed text is never logged', async () =
   expect(log).not.toHaveBeenCalled()
 })
 
-test('Type text… sends each character as a down and up pair', async () => {
+test('the keys card’s field sends each character as a down and up pair on Enter', async () => {
   await takeOver()
-  fireEvent.click(screen.getByRole('button', { name: 'Type text…' }))
   fireEvent.change(await screen.findByLabelText(/Text to type/), { target: { value: 'hi' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  fireEvent.submit(screen.getByLabelText(/Text to type/))
   await waitFor(() => expect(inputEvents()).toHaveLength(4))
   expect(inputEvents().map((e) => (e as { keysym: number }).keysym)).toEqual([
     0x68, 0x68, 0x69, 0x69,
   ])
 })
 
-test('the shortcut menu sends a chord', async () => {
+test('the keys and the menu of more keys send their chords', async () => {
   await takeOver()
-  fireEvent.click(screen.getByRole('button', { name: 'Ctrl+Alt+…' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Esc' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Esc' }))
   await waitFor(() => expect(inputEvents()).toHaveLength(2))
+  fireEvent.click(screen.getByRole('button', { name: 'More keys' }))
+  const items = within(screen.getByRole('menu')).getAllByRole('menuitem')
+  fireEvent.click(items[0]!)
+  await waitFor(() => expect(inputEvents().length).toBeGreaterThan(2))
 })
 
 test('a 409 on input ends control and sends nothing more', async () => {
@@ -212,8 +210,8 @@ test('heartbeat every 10 seconds while in control', async () => {
 })
 
 test('control is handed back when the component unmounts and when the page hides', async () => {
-  const { unmount } = renderCard()
-  fireEvent.click(await screen.findByRole('button', { name: 'Take over…' }))
+  const { unmount } = renderLiveScreen()
+  fireEvent.click(await screen.findByRole('button', { name: 'Take over' }))
   fireEvent.change(await screen.findByLabelText('Security password'), { target: { value: 'pw' } })
   fireEvent.click(screen.getByRole('button', { name: 'Take over' }))
   await screen.findByRole('application')
@@ -240,7 +238,7 @@ test('the idle countdown starts near 5:00', async () => {
 
 test('someone else: the screen is hidden behind a protected line', async () => {
   status = { state: 'human' }
-  renderCard()
+  renderLiveScreen()
   const heading = await screen.findByText('Someone else took over in the Hermes app')
   expect(heading.parentElement!.getAttribute('data-protected')).toBe('block')
   expect(screen.queryByRole('img')).toBeNull()
@@ -279,7 +277,7 @@ test('blur and Hand back release every held key', async () => {
   await waitFor(() => expect(inputEvents()).toHaveLength(2))
   expect(syms()).toEqual(['ffe3v', 'ffe3^'])
   fireEvent.keyDown(box, { key: 'Alt', code: 'AltLeft' })
-  fireEvent.click(screen.getByRole('button', { name: 'Hand back to builder' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Give back control' }))
   await waitFor(() => expect(posts('/hand-back')).toHaveLength(1))
   expect(syms().slice(2)).toEqual(['ffe9v', 'ffe9^'])
   const lastInput = calls

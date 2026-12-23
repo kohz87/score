@@ -1,104 +1,123 @@
 import type { ReactNode } from 'react'
 import type { View } from '../bold-shell-model.ts'
-import { BookIcon, GearIcon, RoomIcon, ScreenIcon, TeamIcon } from '../BoldIcons.tsx'
 
-// The Tasks icon is new in RT.U1-1 (a 2×2 grid); the others come from BoldIcons.tsx.
-function TasksIcon() {
+// RT.U1-16: the prototype's icons (core.js NAV: ◧ ▦ ⟲ ⚑ ⌥ ▤ ◫ ◰ ▣ ◎ $ ⧉ ⚙), redrawn as shapes so that no font changes them.
+// This is the only file that draws them: the rail, the phone's bar, More, and every page that repeats one. All stand in
+// the prototype's 20×18 box, measured from its page; a square mark is 12.24px with a 0.9px line.
+
+/** Code, Boards and Apps have their icon ready; they get a rail item when their page exists. */
+export type IconName = View | 'code' | 'boards' | 'apps' | 'more'
+
+const THIN = 0.9
+const BOLD = 1.31
+const frame = <rect x="4.33" y="5.18" width="11.34" height="11.34" strokeWidth={THIN} />
+// Where the prototype's ▦ and ▤ rule their square into five.
+const rows = [7.45, 9.72, 11.98, 14.25].map((y) => `M4.33 ${y}H15.67`).join('')
+const columns = [6.6, 8.87, 11.13, 13.4].map((x) => `M${x} 5.18V16.52`).join('')
+
+// A Record over every name: a view without an icon fails typecheck, so no rail item can be blank.
+const ICONS: Record<IconName, ReactNode> = {
+  room: (
+    <>
+      {frame}
+      <path d="M4 5h6v11.7H4z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  tasks: (
+    <>
+      {frame}
+      <path d={rows + columns} strokeWidth={THIN} />
+    </>
+  ),
+  workflows: (
+    <>
+      <path d="M7.28 9.6V9.3a4.19 4.19 0 1 1 1.23 2.96" strokeWidth={BOLD} />
+      <path d="M4.37 7.58 7.33 10.54l2.95-2.96" strokeWidth={BOLD} strokeLinejoin="bevel" />
+    </>
+  ),
+  needs: (
+    <g fill="currentColor" stroke="none">
+      <path d="M5.5 3.33h2.13v.4H6.88v11.22h-.76V3.73H5.5z" />
+      <path d="M6.88 4c1.4-.4 2.5-.1 3.6.55 1.25.75 2.5 1.1 3.96.84v5.88c-1.4.3-2.5.15-3.7-.45-1.3-.65-2.45-.85-3.86-.32z" />
+    </g>
+  ),
+  code: <path d="M2 6.48h5.13l5.71 7.88H18M12.5 6.48H18" strokeWidth={BOLD} />,
+  knowledge: (
+    <>
+      {frame}
+      <path d={rows} strokeWidth={THIN} />
+    </>
+  ),
+  boards: (
+    <>
+      {frame}
+      <path d="M10 5.18v11.34" strokeWidth={THIN} />
+    </>
+  ),
+  apps: (
+    <>
+      {frame}
+      <path d="M10 5.18v5.67H4.33" strokeWidth={THIN} />
+    </>
+  ),
+  screens: (
+    <>
+      {frame}
+      <path d="M6.03 6.88h7.94v7.94H6.03z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  agents: (
+    <>
+      <circle cx="10" cy="10.88" r="5.65" strokeWidth={THIN} />
+      <circle cx="10" cy="10.88" r="2.28" strokeWidth={THIN} />
+    </>
+  ),
+  reports: (
+    <>
+      <path
+        d="M13.44 6.24c-.2-1.5-1.5-2.41-3.34-2.41-1.9 0-3.16 1.05-3.16 2.57 0 1.5 1.16 2.15 3.16 2.66 2.2.54 3.53 1.24 3.53 2.74 0 1.7-1.43 2.7-3.53 2.7-2 0-3.3-.9-3.38-2.57"
+        strokeWidth="1.42"
+      />
+      <path d="M10.1 1.62v15.06" strokeWidth={THIN} />
+    </>
+  ),
+  connectors: <path d="M5.57 5.31h7.35v7.28H5.57zM7.51 7.24h7.35v7.29H7.51z" strokeWidth={THIN} />,
+  settings: (
+    <g transform="translate(10 9.29)">
+      <circle r="3.97" strokeWidth="1.06" />
+      <g fill="currentColor" stroke="none">
+        <circle r="1.22" />
+        {Array.from({ length: 10 }, (_, index) => (
+          <path
+            key={index}
+            d="M-.95-4.3-.69-5.9Q0-6 .69-5.9L.95-4.3z"
+            transform={`rotate(${index * 36})`}
+          />
+        ))}
+      </g>
+    </g>
+  ),
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="4.7" cy="9" r="1.05" />
+      <circle cx="10" cy="9" r="1.05" />
+      <circle cx="15.3" cy="9" r="1.05" />
+    </g>
+  ),
+}
+
+/** `size` is the icon's height; the box is 20 wide for 18 high. */
+export function RailIcon({ view, size = 18 }: { view: IconName; size?: number }) {
   return (
     <svg
-      width={16}
-      height={16}
-      viewBox="0 0 24 24"
+      width={(size * 10) / 9}
+      height={size}
+      viewBox="0 0 20 18"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       aria-hidden="true"
     >
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      {ICONS[view]}
     </svg>
   )
-}
-
-// The loop arrow (RT.U1-3).
-function WorkflowsIcon() {
-  return (
-    <svg
-      width={16}
-      height={16}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
-      <path d="M20 4v5h-5" />
-      <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" />
-      <path d="M4 20v-5h5" />
-    </svg>
-  )
-}
-
-function Line({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      width={16}
-      height={16}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  )
-}
-
-// RT.U1-6: a flag, a bar chart and a plug.
-const NEEDS = (
-  <Line>
-    <path d="M5 21V4" />
-    <path d="M5 4h13l-2.5 4.5L18 13H5" />
-  </Line>
-)
-const REPORTS = (
-  <Line>
-    <path d="M4 20h16" />
-    <path d="M7 20v-7M12 20V5M17 20v-10" />
-  </Line>
-)
-const CONNECTORS = (
-  <Line>
-    <path d="M9 3v5M15 3v5" />
-    <path d="M6 8h12v3a6 6 0 0 1-12 0z" />
-    <path d="M12 17v4" />
-  </Line>
-)
-
-// Record over every View: a view without an icon fails typecheck, so no rail item can be blank.
-const ICONS: Record<View, ReactNode> = {
-  room: <RoomIcon size={16} />,
-  tasks: <TasksIcon />,
-  workflows: <WorkflowsIcon />,
-  knowledge: <BookIcon size={16} />,
-  screens: <ScreenIcon size={16} />,
-  needs: NEEDS,
-  reports: REPORTS,
-  connectors: CONNECTORS,
-  agents: <TeamIcon size={16} />,
-  settings: <GearIcon size={16} />,
-}
-
-export function RailIcon({ view }: { view: View }) {
-  return <>{ICONS[view]}</>
 }

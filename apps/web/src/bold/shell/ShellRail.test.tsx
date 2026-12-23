@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { View } from '../bold-shell-model.ts'
+import { ChatTools } from './ChatTools.tsx'
+import { ShellToolsContext, type ShellTools } from './shell-tools.ts'
 import { MoreSheet } from './MoreSheet.tsx'
 import { ShellRail, ShellTabBar, type NavProps } from './ShellRail.tsx'
 
@@ -16,18 +18,15 @@ function props(overrides: Partial<NavProps> = {}): NavProps {
     badge: '3',
     needsLabel: 'Needs you, 3 waiting',
     inert: false,
-    terminal: { on: false, toggle: vi.fn() },
-    searchOpen: false,
-    onSearch: vi.fn(),
-    searchRef: createRef<HTMLButtonElement>(),
     onGo: vi.fn(),
     moreOpen: false,
     onMore: vi.fn(),
+    moreRef: createRef<HTMLButtonElement>(),
     ...overrides,
   }
 }
 
-test('the rail lists the destinations in order, with Search, Terminal and Settings at the bottom', () => {
+test('the rail lists the destinations in the prototype’s order, and nothing it doesn’t have', () => {
   render(<ShellRail {...props()} />)
   const nav = screen.getByRole('navigation', { name: 'Main' })
   const labels = Array.from(nav.querySelectorAll('button.bold-rail-item')).map(
@@ -42,8 +41,6 @@ test('the rail lists the destinations in order, with Search, Terminal and Settin
     'Screens',
     'Agents',
     'Reports',
-    'Search',
-    'Terminal',
     'Connectors',
     'Settings',
   ])
@@ -68,38 +65,54 @@ test('no count is drawn when the badge is null', () => {
   expect(document.querySelector('.bold-nav-count')).toBeNull()
 })
 
-test('Settings is protected in the rail; the Terminal item is left out when the server offers none', () => {
-  render(<ShellRail {...props({ terminal: null })} />)
+test('Settings is protected in the rail', () => {
+  render(<ShellRail {...props()} />)
   const settings = screen.getByRole('button', { name: 'Settings' })
   expect(settings.getAttribute('data-protected')).toBe('raised')
   expect(settings.classList.contains('gear')).toBe(true)
-  expect(screen.queryByRole('button', { name: 'Terminal' })).toBeNull()
 })
 
-test('a click on a destination calls onGo with its address, and Search reports its state', () => {
-  const p = props({ searchOpen: true })
+test('a click on a destination calls onGo with its address', () => {
+  const p = props()
   render(<ShellRail {...p} />)
   fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
   expect(p.onGo).toHaveBeenLastCalledWith('/b/knowledge')
   fireEvent.click(screen.getByRole('button', { name: 'Chats' }))
   expect(p.onGo).toHaveBeenLastCalledWith('/b')
+})
+
+// RT.U1-16: the prototype's rail has neither, so both stand at the head of the chat list.
+const tools = (over: Partial<ShellTools> = {}): ShellTools => ({
+  searchOpen: false,
+  openSearch: vi.fn(),
+  openTerminal: null,
+  ...over,
+})
+const chatTools = (value: ShellTools) =>
+  render(
+    <ShellToolsContext value={value}>
+      <ChatTools />
+    </ShellToolsContext>,
+  )
+
+test('Search stands at the head of the chat list and reports its state', () => {
+  const value = tools({ searchOpen: true })
+  chatTools(value)
   const search = screen.getByRole('button', { name: 'Search' })
   expect(search.getAttribute('aria-haspopup')).toBe('dialog')
   expect(search.getAttribute('aria-expanded')).toBe('true')
-  expect(search.getAttribute('title')).toBe('Search (⌘K)')
   fireEvent.click(search)
-  expect(p.onSearch).toHaveBeenCalledOnce()
+  expect(value.openSearch).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: 'Terminal' })).toBeNull()
 })
 
-test('Terminal shows its state and the shortcut when the server offers it', () => {
-  const toggle = vi.fn()
-  render(<ShellRail {...props({ terminal: { on: true, toggle } })} />)
+test('Terminal stands beside it, with its shortcut, when the server offers one', () => {
+  const openTerminal = vi.fn()
+  chatTools(tools({ openTerminal }))
   const terminal = screen.getByRole('button', { name: 'Terminal' })
-  expect(terminal.classList.contains('bold-terminal-btn')).toBe(true)
-  expect(terminal.getAttribute('aria-pressed')).toBe('true')
   expect(terminal.getAttribute('aria-keyshortcuts')).toBe('Control+` Meta+`')
   fireEvent.click(terminal)
-  expect(toggle).toHaveBeenCalledOnce()
+  expect(openTerminal).toHaveBeenCalledOnce()
 })
 
 test('the rail is inert while asked, and the score word goes to the team room', () => {

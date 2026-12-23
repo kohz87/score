@@ -79,7 +79,10 @@ test('Agents, Knowledge and Settings are real pages, and the search button and C
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeDefined()
   expect(await screen.findByRole('heading', { name: 'Connections' })).toBeDefined()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  // The rail has no Search (RT.U1-16): it stands at the head of the chat list, and Ctrl+K is for every page.
+  expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Chats' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }))
   const palette = await screen.findByRole('dialog', { name: 'Search and commands' })
   fireEvent.click(within(palette).getByRole('button', { name: 'Close search' }))
   expect(screen.queryByRole('dialog')).toBeNull()

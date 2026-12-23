@@ -175,6 +175,7 @@ export async function seedWorkSamples(deps: WorkSampleDeps, nowMs = Date.now()):
 
 /** Everything SCORE_DEMO_SAMPLES=1 shows: the chats, then the work. */
 export async function seedDemo(deps: WorkSampleDeps & { media: MediaStore }): Promise<void> {
+  deps.port.botTakeovers.showDemoDesktops()
   await seedSamples(deps)
   await seedWorkSamples(deps)
 }

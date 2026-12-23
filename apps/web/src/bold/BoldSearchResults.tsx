@@ -2,7 +2,7 @@ import type { AgentSummary } from '@score/contract'
 import type { ReactNode } from 'react'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { jobDot } from './room/job-dot.ts'
-import { BookIcon } from './BoldIcons.tsx'
+import { RailIcon } from './shell/RailIcon.tsx'
 import type { BoldSearchGroup, BoldSearchResult } from './bold-search-model.ts'
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -112,7 +112,7 @@ function ResultGroup({
         const agent = agentId ? agents.get(agentId) : undefined
         const icon =
           result.kind === 'note' ? (
-            <BookIcon size={22} />
+            <RailIcon view="knowledge" size={22} />
           ) : agent ? (
             <AgentGlyph agent={agent} size="sm" bare decorative />
           ) : result.kind === 'job' ? (

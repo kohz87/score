@@ -7,16 +7,16 @@ import { BoldScreenView } from './BoldScreen.tsx'
 
 test('shows the plain-step log, live screen, markers and the protected approval bar', () => {
   renderScreen()
-  expect(screen.getByRole('heading', { name: 'builder’s screen' })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'builder’s desktop' })).toBeDefined()
   const log = screen.getByRole('region', { name: 'What builder did' })
   expect(within(log).getByRole('button', { name: /Ran pnpm test api\/events/ })).toBeDefined()
   expect(within(log).getByRole('button', { name: /Opened the activity feed/ })).toBeDefined()
 
-  expect(screen.getByText('Live', { selector: '.bold-screen-badge' })).toBeDefined()
-  expect(screen.getByText('Read-only')).toBeDefined()
+  expect(screen.getByText('Live', { selector: '[role="status"]' })).toBeDefined()
+  expect(screen.getByText('Watching · read-only')).toBeDefined()
   expect(screen.getByText('pnpm test api/events')).toBeDefined()
-  expect(screen.getByRole('group', { name: 'Replay timeline' })).toBeDefined()
-  expect(screen.getByText('File edit')).toBeDefined()
+  expect(screen.getByRole('group', { name: 'Replay' })).toBeDefined()
+  expect(screen.getByRole('slider', { name: 'Recorded steps' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Back to live' }).getAttribute('aria-pressed')).toBe(
     'true',
   )
@@ -26,22 +26,26 @@ test('shows the plain-step log, live screen, markers and the protected approval 
   expect(bar.textContent).toContain('npm install ws@8')
   expect(within(bar).getByRole('button', { name: 'Approve' })).toBeDefined()
   expect(within(bar).getByRole('button', { name: 'Deny' })).toBeDefined()
-  expect(screen.getByRole('link', { name: 'Open in terminal' }).getAttribute('href')).toBe(
+  // Nothing takes text: the one input is the slider through what is recorded.
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(
+    document.querySelector('input:not([type="range"]), textarea, [contenteditable="true"]'),
+  ).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.getByRole('menuitem', { name: 'Open in terminal' }).getAttribute('href')).toBe(
     '/terminal',
   )
-  expect(screen.queryByRole('textbox')).toBeNull()
-  expect(document.querySelector('input, textarea, [contenteditable="true"]')).toBeNull()
 })
 
 test('a step takes the replay back, and an approval is never answered from the past', () => {
   renderScreen()
   fireEvent.click(screen.getByRole('button', { name: /Opened the activity feed/ }))
-  expect(screen.getByText(/^Replaying /)).toBeDefined()
+  expect(screen.getByText('replay · step 2 of 3')).toBeDefined()
   expect(screen.getByRole('button', { name: 'Back to live' }).getAttribute('aria-pressed')).toBe(
     'false',
   )
   expect(screen.queryByRole('group', { name: 'Approval needed' })).toBeNull()
-  expect(screen.getByText('Read-only')).toBeDefined()
+  expect(screen.getByText('Watching · read-only')).toBeDefined()
 })
 
 test('a replay hands an open approval back to live through a protected chip', () => {
@@ -127,7 +131,7 @@ test('a non-actionable approval links to its job when its card names one', () =>
   )
 })
 
-test('the asked-you card is pinned above the step list', () => {
+test('the asked-you card comes before the step list', () => {
   renderScreen()
   const bar = screen.getByRole('group', { name: 'Approval needed' })
   expect(bar.textContent).toContain('Asked you at')

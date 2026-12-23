@@ -3,6 +3,7 @@ import {
   type Approval,
   WatchOverviewSchema,
   WatchResponseSchema,
+  type WatchFrame,
   type WatchOverviewItem,
   type WatchResponse,
   BotScreenStatusSchema,
@@ -85,6 +86,24 @@ export function watchQuery(agentId: string, from: number | null = null) {
           return data
       }
     },
+  })
+}
+
+/** The newest recorded steps alone: enough to draw the desktop of a card (Screens), without a whole replay per agent. */
+export function lastStepsQuery(agentId: string) {
+  return defineStreamQuery<WatchFrame[]>({
+    key: ['watch', 'last', agentId],
+    async fetch(signal) {
+      const { asOfSeq, frames } = WatchResponseSchema.parse(
+        await apiFetch(`agents/${encodeURIComponent(agentId)}/watch?limit=30`, { signal }),
+      )
+      return { asOfSeq, data: frames }
+    },
+    types: ['watch.frame'],
+    reduce: (frames, event) =>
+      event.type === 'watch.frame' && event.data.agentId === agentId
+        ? upsertFrame(frames, event.data)
+        : frames,
   })
 }
 

@@ -16,7 +16,6 @@ import {
   type HermesPort,
   type RewindSessionResult,
 } from '../port.ts'
-import { FakeBotTakeovers, fakeBotScreenFrame } from './fake-bot-screen.ts'
 import { FakePortRuns } from './fake-port-runs.ts'
 
 export abstract class FakePortRunControl extends FakePortRuns {
@@ -72,13 +71,11 @@ export abstract class FakePortRunControl extends FakePortRuns {
     return Promise.resolve()
   }
 
-  readonly botTakeovers = new FakeBotTakeovers()
   async botScreenStatus(agentId: string, viewer?: string) {
     return this.botTakeovers.status(agentId, viewer, this.scheduler.now())
   }
   async botScreenFrame(agentId: string, viewer?: string) {
-    const status = this.botTakeovers.status(agentId, viewer, this.scheduler.now())
-    return status.state === 'running' ? fakeBotScreenFrame(agentId, this.scheduler.now()) : status
+    return this.botTakeovers.frame(agentId, viewer, this.scheduler.now())
   }
   async botScreenTake(agentId: string, owner: string) {
     return this.botTakeovers.take(agentId, owner, this.scheduler.now(), randomUUID())

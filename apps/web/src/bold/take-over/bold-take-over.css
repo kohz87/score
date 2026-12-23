@@ -1,96 +1,85 @@
-/* 3.17.0: taking over the agent's desktop. Values from docs/design/bold/mockups/14-take-over*.dc.html. */
-
-[data-ui='bold'] .bold-to-open {
-  margin-left: auto;
-  background: transparent;
-  color: #e8eaf0;
-  border: 1px solid #3a3e4a;
-  border-radius: 999px;
-  min-height: 40px;
-  padding: 0 var(--s5);
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-to-open + .bold-live-screen-toggle,
-[data-ui='bold'] .bold-to-handback + .bold-live-screen-toggle {
-  margin-left: 0;
-}
-
-/* The light card that asks: for you, so it is a light object on the dark card. */
-[data-ui='bold'] .bold-to-confirm {
+/* 3.17.0: taking over the agent's desktop, in the look of the prototype's opened screen (RT.U1-16). The question and the
+   keys are cards beside the picture; both wear the needs-you colours (tokens.css --need-*). */
+[data-ui='bold'] :is(.bold-to-confirm, .bold-to-bar) {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-  max-width: 640px;
-  padding: var(--s5) var(--s5);
-  border-radius: var(--r-card);
-  background: #eceef2;
-  color: #12131a;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--need-line);
+  border-radius: calc(14px * var(--bold-r, 1));
+  background: var(--need-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
-[data-ui='bold'] .bold-to-confirm h3 {
+[data-ui='bold'] :is(.bold-to-confirm h3, .bold-to-bar h2) {
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: 22px;
-  font-weight: 600;
+  color: var(--need-title);
+  font: 600 14px/1.45 var(--font-b);
 }
 
 [data-ui='bold'] .bold-to-confirm ul {
   margin: 0;
-  padding-left: var(--s5);
+  padding-left: var(--s4);
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  line-height: 1.45;
-  font-size: 14px;
-  color: #2a2d36;
+  gap: var(--s1);
 }
 
 [data-ui='bold'] .bold-to-confirm label {
-  font-size: 14px;
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-to-confirm input {
-  min-height: 46px;
-  min-width: 0;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  border: 1px solid #b8bcc6;
-  background: #ffffff;
-  color: #12131a;
+[data-ui='bold'] :is(.bold-to-confirm > input, .bold-to-bar form > input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--btn-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--need-quiet-line);
+  border-radius: 10px;
+  background: var(--need-code-bg);
+  color: inherit;
   font: inherit;
 }
 
-[data-ui='bold'] .bold-to-confirm .bold-to-note,
-[data-ui='bold'] .bold-to-confirm [role='alert'] {
+[data-ui='bold'] :is(.bold-to-confirm, .bold-to-bar) p {
   margin: 0;
-  font-size: 14px;
-  color: #2a2d36;
+}
+
+[data-ui='bold'] .bold-to-bar p {
+  color: var(--need-sub);
 }
 
 [data-ui='bold'] .bold-to-confirm [role='alert'] {
-  color: #a32424;
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-to-confirm-actions {
+[data-ui='bold'] :is(.bold-to-confirm-actions, .bold-to-keys) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2) var(--s4);
+  gap: var(--s2);
 }
 
-[data-ui='bold'] .bold-to-primary {
-  min-height: 46px;
-  padding: 0 var(--s5);
+[data-ui='bold'] :is(.bold-to-primary, .bold-to-link, .bold-to-tool, .bold-to-handback) {
+  min-height: var(--btn-h);
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--need-quiet-line);
   border-radius: 999px;
-  border: 0;
-  background: #12131a;
-  color: #eceef2;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] :is(.bold-to-primary, .bold-to-handback) {
+  border-color: var(--need-btn-line);
+  background: var(--need-btn);
+  color: var(--need-btn-ink);
   font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
 }
 
 [data-ui='bold'] .bold-to-primary:disabled {
@@ -98,96 +87,42 @@
   cursor: default;
 }
 
-[data-ui='bold'] .bold-to-link {
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #12131a;
-  font-weight: 600;
-  font-size: 14px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-to-cancel {
-  color: #4a4f5c;
-  text-decoration: none;
-}
-
-/* In control: the red pill, the red frame, the light Hand back button. */
 [data-ui='bold'] .bold-to-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  padding: var(--s1) var(--s3);
-  border-radius: 999px;
-  background: #d93a3a;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
+  background: var(--tag-bg);
+  color: var(--tag-ink);
 }
 
-[data-ui='bold'] .bold-to-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ffffff;
-  animation: bold-to-live 1.6s ease-in-out infinite;
-}
-
-@keyframes bold-to-live {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-ui='bold'] .bold-to-dot {
-    animation: none;
-  }
-}
-
-[data-ui='bold'] .bold-to-handback {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  min-height: 44px;
-  padding: 0 var(--s5);
-  border-radius: 999px;
-  border: 0;
-  background: #eceef2;
-  color: #12131a;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-to-frame {
-  border-radius: var(--r-card);
-  padding: var(--s2);
-  background: #d93a3a;
+/* The picture fills the desktop, which has its shape. */
+[data-ui='bold'] .bold-live-screen-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  user-select: none;
+  pointer-events: none;
 }
 
 [data-ui='bold'] .bold-to-screen {
-  border-radius: var(--r-in);
-  overflow: hidden;
+  width: 100%;
+  height: 100%;
   cursor: text;
   touch-action: none;
   user-select: none;
   outline: none;
 }
 
-[data-ui='bold'] .bold-to-screen:focus-visible {
-  box-shadow: 0 0 0 3px #7db8ff;
+/* Where the keys go while in control. */
+[data-ui='bold'] .bold-desk:has(> .bold-to-screen) {
+  outline: 2px solid var(--need-line);
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .bold-to-screen:focus-visible > .bold-live-screen-img {
+  box-sizing: border-box;
+  border: 3px solid #7db8ff;
 }
 
 [data-ui='bold'] .bold-to-screen:fullscreen {
-  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -196,42 +131,13 @@
 
 [data-ui='bold'] .bold-to-screen:fullscreen .bold-live-screen-img {
   width: auto;
+  height: auto;
+  max-width: 100vw;
   max-height: 100vh;
 }
 
-[data-ui='bold'] .bold-to-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-  font-size: 14px;
-  color: #c9cdd6;
-}
-
-[data-ui='bold'] .bold-to-spacer {
-  flex: 1;
-}
-
 [data-ui='bold'] .bold-to-clock {
-  color: #eceef2;
   font-variant-numeric: tabular-nums;
-}
-
-[data-ui='bold'] .bold-to-tool {
-  min-height: 40px;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  border: 1px solid #3a3e4a;
-  background: transparent;
-  color: #eceef2;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-to-tool:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 [data-ui='bold'] .bold-to-menu {
@@ -241,56 +147,30 @@
 [data-ui='bold'] .bold-to-menu-list {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 6px);
+  top: calc(100% + 6px);
   z-index: 5;
   display: flex;
   flex-direction: column;
   min-width: 140px;
   padding: var(--s2);
+  border: 1px solid var(--line);
   border-radius: var(--r-in);
-  background: #22252e;
-  border: 1px solid #3a3e4a;
+  /* The card's own pair, which stays readable under every look. */
+  background: var(--need-code-bg);
 }
 
 [data-ui='bold'] .bold-to-menu-list button {
-  min-height: 40px;
+  min-height: var(--btn-h);
   padding: 0 var(--s3);
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #eceef2;
+  color: inherit;
   text-align: left;
-  font: inherit;
-  cursor: pointer;
 }
 
-[data-ui='bold'] .bold-to-menu-list button:hover,
-[data-ui='bold'] .bold-to-menu-list button:focus-visible {
-  background: #2e313b;
-}
-
-[data-ui='bold'] .bold-to-type {
-  flex-basis: 100%;
-  display: flex;
-  gap: var(--s2);
-}
-
-[data-ui='bold'] .bold-to-type label {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-
-[data-ui='bold'] .bold-to-type input {
-  flex: 1;
-  min-width: 0;
-  min-height: 40px;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  border: 1px solid #3a3e4a;
-  background: #12131a;
-  color: #eceef2;
-  font: inherit;
+[data-ui='bold'] .bold-to-menu-list button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 [data-ui='bold'] .bold-to-sr {
@@ -310,25 +190,30 @@
   margin: 0;
   padding: var(--s3) var(--s4);
   border-radius: var(--r-in);
-  background: #1f3a2e;
-  color: #4fd1a5;
+  background: var(--live-chip-bg);
+  color: var(--live-chip-ink);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 [data-ui='bold'] .bold-to-status[data-tone='warn'] {
-  background: #3a2e1f;
-  color: #f0b95a;
+  background: var(--tag-bg);
+  color: var(--tag-ink);
 }
 
+/* A person at the desktop through the Hermes app: words where the picture was. */
 [data-ui='bold'] .bold-screen-human {
+  box-sizing: border-box;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: var(--s2);
-  padding: var(--s6);
-  border-radius: var(--r-card);
+  padding: var(--s5);
   background: #22252e;
   color: #eceef2;
+  text-align: center;
 }
 
 [data-ui='bold'] .bold-screen-human h3 {
@@ -339,28 +224,7 @@
 
 [data-ui='bold'] .bold-screen-human p {
   margin: 0;
+  max-width: 460px;
   color: #c9cdd6;
   line-height: 1.5;
-}
-
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-live-screen-head {
-    flex-wrap: wrap;
-  }
-  [data-ui='bold'] .bold-to-pill {
-    white-space: nowrap;
-  }
-  [data-ui='bold'] .bold-to-tool {
-    min-height: 48px;
-    flex: 1 1 40%;
-  }
-  [data-ui='bold'] .bold-to-handback {
-    min-height: 52px;
-    flex-basis: 100%;
-    justify-content: center;
-    margin-left: 0;
-  }
-  [data-ui='bold'] .bold-to-confirm {
-    padding: var(--s5);
-  }
 }

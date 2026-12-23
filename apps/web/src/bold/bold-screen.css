@@ -1,8 +1,417 @@
-/* Agent screen style entry; imports the area stylesheets in cascade order. */
-@import './bold-screen-shell.css';
-@import './bold-screen-frames.css';
-@import './bold-screen-log.css';
-@import './bold-screen-stage.css';
-@import './bold-screen-replay.css';
-@import './bold-screen-responsive.css';
-@import './bold-screen-live.css';
+/* RT.U1-16: one agent's desktop, as the prototype's opened screen (style.css .subhead, .stage, .stageside, .replay). The
+   page is the head over the desktop, with a column beside it: the keys while in control, the steps, and what waits. */
+[data-ui='bold'] .main.bold-main-wide:has(> .bold-screen) {
+  padding-top: 0;
+  padding-inline: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 601px) {
+  [data-ui='bold'] .main.bold-main-wide:has(> .bold-screen) {
+    padding-bottom: 0;
+  }
+}
+
+[data-ui='bold'] .bold-screen {
+  flex: 1;
+  gap: 0;
+}
+
+[data-ui='bold'] .bold-screen-head {
+  box-sizing: border-box;
+  min-height: 66px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-screen-head > h1 {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-screen-head .btn {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-screen-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+@media (max-width: 1180px) {
+  [data-ui='bold'] :is(.bold-screen-head, .bold-screen-actions) {
+    column-gap: var(--s2);
+  }
+
+  [data-ui='bold'] .bold-screen-head .btn {
+    padding: 0 var(--s3);
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-screen-actions {
+    margin-left: 0;
+    column-gap: var(--s1);
+  }
+
+  /* "Give back control" is the widest first button: all four still stand on one line at 390px. */
+  [data-ui='bold'] .bold-screen-actions .bold-to-handback {
+    padding: 0 var(--s2);
+  }
+
+  /* The sign alone; the button keeps its name for a screen reader. */
+  [data-ui='bold'] .bold-screen-words {
+    display: none;
+  }
+}
+
+[data-ui='bold'] :is(.bold-screen-readonly, .bold-to-pill, .bold-sc-chip) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] :is(.bold-screen-readonly, .bold-sc-chip[data-tone='live']) {
+  background: var(--live-chip-bg);
+  color: var(--live-chip-ink);
+}
+
+[data-ui='bold'] .bold-screen-state {
+  margin: 0;
+  padding: var(--s3) var(--s4) 0;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-screen-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    'stage control'
+    'stage steps'
+    'stage ask'
+    'stage .';
+}
+
+/* The ground of the side column, whatever stands in it. */
+[data-ui='bold'] .bold-screen-layout::before {
+  content: '';
+  grid-column: 2;
+  grid-row: 1 / -1;
+  background: var(--deep);
+  border-left: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-screen-stage {
+  grid-area: stage;
+  min-width: 0;
+  padding: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-ui='bold'] .bold-screen-stage:fullscreen {
+  justify-content: center;
+  background: #000;
+  color: #e8eaee;
+}
+
+[data-ui='bold'] .bold-screen-stage:fullscreen .bold-desk:not(.sized) {
+  flex: 1;
+  height: auto;
+}
+
+[data-ui='bold'] .bold-screen-ask {
+  grid-area: ask;
+}
+
+[data-ui='bold'] .bold-screen-control {
+  grid-area: control;
+}
+
+[data-ui='bold'] .bold-screen-layout > .bold-screen-card {
+  grid-area: steps;
+}
+
+[data-ui='bold']
+  .bold-screen-layout
+  > :is(.bold-screen-ask, .bold-screen-control, .bold-screen-card) {
+  position: relative;
+  min-width: 0;
+  margin: 12px 12px 0;
+}
+
+[data-ui='bold'] .bold-screen-layout > :is(.bold-screen-ask, .bold-screen-control):empty {
+  display: none;
+}
+
+[data-ui='bold'] .bold-screen-replay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-ui='bold'] .bold-screen-replay > input {
+  flex: 1;
+  min-width: 0;
+  height: var(--btn-h);
+  margin: 0;
+  border-radius: 8px;
+  accent-color: var(--ink);
+}
+
+[data-ui='bold'] .bold-screen-live {
+  flex: none;
+  min-height: var(--btn-h);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-screen-live.on {
+  border-color: var(--hi-bg);
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+[data-ui='bold'] .bold-screen-where {
+  flex: none;
+  color: var(--muted);
+  font: 12px/1.45 var(--font-m);
+}
+
+[data-ui='bold'] .bold-screen-quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-screen-quiet > code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Steps */
+[data-ui='bold'] .bold-screen-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: calc(14px * var(--bold-r, 1));
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-screen-card > h2 {
+  margin: 0 0 8px;
+  font: 600 14px/1.45 var(--font-b);
+}
+
+[data-ui='bold'] .bold-screen-card ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* One bounded scroll area, so a long history never pushes away what waits below it. */
+[data-ui='bold'] .bold-screen-steps {
+  max-height: 44dvh;
+  overflow-y: auto;
+}
+
+[data-ui='bold'] .bold-screen-steps li {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-screen-step {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+[data-ui='bold'] .bold-screen-step:is(:hover:enabled, .sel) .bold-screen-did {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .bold-screen-step.sel {
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-screen-step:disabled {
+  cursor: default;
+}
+
+[data-ui='bold'] .bold-screen-step:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .bold-screen-number {
+  flex: none;
+  color: var(--muted);
+  font: 400 13px/1.45 var(--font-m);
+}
+
+[data-ui='bold'] .bold-screen-did {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-screen-group {
+  padding-top: 6px;
+}
+
+[data-ui='bold'] .bold-screen-group > ol {
+  padding-left: var(--s3);
+}
+
+/* What waits: the needs-you card (tokens.css --need-*). */
+[data-ui='bold'] .bold-screen-approval {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--need-line);
+  border-radius: calc(12px * var(--bold-r, 1));
+  background: var(--need-bg);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-screen-asked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--s2);
+  color: var(--need-sub);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-screen-asked > b {
+  color: var(--need-title);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-screen-approval .watch-approval__text > code {
+  display: block;
+  margin-top: var(--s2);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--need-code-bg);
+  font: 13px/1.5 var(--font-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-screen-answer {
+  display: block;
+  margin-top: var(--s2);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .watch-approval__error {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .bold-screen-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-screen-approval-actions > :is(button, a) {
+  min-height: var(--btn-h);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--s4);
+  border: 1px solid var(--need-quiet-line);
+  border-radius: 999px;
+  background: transparent;
+  /* The card's own ink: under a failing theme it isn't the look's (e2e/bold-classic-pages.spec.ts). */
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-screen-approval-actions > .watch-approval__go {
+  border-color: var(--need-btn-line);
+  background: var(--need-btn);
+  color: var(--need-btn-ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-screen-approval-actions > button:disabled {
+  opacity: 0.5;
+}
+
+[data-ui='bold'] .bold-screen-needs-live {
+  min-height: var(--btn-h);
+  align-items: center;
+  padding: 0 var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: 999px;
+  background: var(--need-bg);
+  color: var(--need-title);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Narrow: what waits comes first, then the desktop, then the rest under it. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-screen-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'ask'
+      'stage'
+      'control'
+      'steps';
+  }
+
+  [data-ui='bold'] .bold-screen-layout::before {
+    content: none;
+  }
+
+  [data-ui='bold'] .bold-screen-layout > :is(.bold-screen-control, .bold-screen-card) {
+    margin: 0 var(--s4) var(--s4);
+    align-self: start;
+  }
+
+  [data-ui='bold'] .bold-screen-layout > .bold-screen-ask {
+    margin: var(--s4) var(--s4) 0;
+  }
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  [data-ui='bold'] .bold-screen-step {
+    min-height: 44px;
+    align-items: center;
+  }
+}

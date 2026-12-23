@@ -1,7 +1,6 @@
 import type { AgentSummary } from '@score/contract'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import '../routes/watch/watch.css'
 import { agentDisplayName } from './bold-agents.ts'
 import { boldAgentScreenLink, boldAgentWorkspaceLink } from './bold-links.ts'
 import { agentsOfFile, openItem, party } from './bold-workbench-model.ts'

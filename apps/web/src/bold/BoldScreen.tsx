@@ -7,41 +7,50 @@ import type {
   WatchMarker,
   WatchOverviewItem,
 } from '@score/contract'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { ApiError } from '../data/api.ts'
-import { useStreamQuery } from '../data/query-client.ts'
-import { approvalsQuery } from '../routes/chat/queries.ts'
-import { ScrubTimeline } from '../routes/watch/ScrubTimeline.tsx'
-import '../routes/watch/watch.css'
-import {
-  fetchCurrentSession,
-  pendingApprovalsQuery,
-  useAgentPause,
-  useWatchLiveRefresh,
-  useWatchOverview,
-  watchQuery,
-} from '../routes/watch/watch-queries.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { copyText } from '../data/clipboard.ts'
 import {
   activityItems,
   backFrom,
+  resumeCommand,
   stageAt,
   surfaceLabels,
-  terminalHistory,
   type ActivityItem,
   type Surface,
 } from '../routes/watch/watch-model.ts'
-import { BoldLiveScreen } from './BoldLiveScreen.tsx'
+import { LiveButton, LiveChip, LivePicture, LiveSide } from './BoldLiveScreen.tsx'
 import { BoldScreenAsk } from './BoldScreenApproval.tsx'
-import { BoldScreenHeader } from './BoldScreenHeader.tsx'
-import { BoldScreenLog } from './BoldScreenLog.tsx'
-import { BoldScreenOtherScreens } from './BoldScreenOtherScreens.tsx'
-import { BoldScreenStage } from './BoldScreenStage.tsx'
+import { BoldScreenHeader, type ScreenAction } from './BoldScreenHeader.tsx'
+import { BoldScreenReplay } from './BoldScreenReplay.tsx'
+import { BoldScreenSteps } from './BoldScreenSteps.tsx'
 import { agentDisplayName } from './bold-agents.ts'
-import { roomMessagesQuery, teamRoomQuery } from './room/room-queries.ts'
+import { Desk, DeskLine, RecordedDesk } from './screens/Desk.tsx'
+import { deskAt } from './screens/desk-lines.ts'
+import { liveNote, liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import './bold-screen.css'
 
 const PLAY_MS = 1000
+
+/** The step's place among the slider's moments; -1 when Score kept none for it. */
+const indexOfItem = (markers: WatchMarker[], item: ActivityItem) =>
+  markers.findIndex((candidate) =>
+    item.kind === 'asked'
+      ? candidate.kind === 'asked' && candidate.at === item.at
+      : candidate.seq === item.seq && candidate.kind !== 'asked',
+  )
+
+/**
+ * The steps, newest first, in the slider's own order. Two steps of one millisecond, or a clock set back, order the two
+ * lists apart by time, and the numbers would jump. A step without a moment stands after the last one before its time.
+ */
+export function bySlider(markers: WatchMarker[], items: ActivityItem[]): ActivityItem[] {
+  const placed = items.map((item) => {
+    const index = indexOfItem(markers, item)
+    if (index >= 0) return { item, place: index }
+    return { item, place: markers.findLastIndex((marker) => marker.at <= item.at) + 0.5 }
+  })
+  return placed.sort((a, b) => b.place - a.place).map(({ item }) => item)
+}
 
 export function BoldScreenView({
   agent,
@@ -51,17 +60,16 @@ export function BoldScreenView({
   jobs = [],
   messages = [],
   gaps = 0,
-  working,
   from = null,
   onMoment,
   onLive,
   pause,
   resumeSession,
-  others,
-  liveScreen,
+  others = [],
+  desktop,
 }: {
-  /** The live Bot Desktop card, shown above the replay's surfaces (the page supplies it). */
-  liveScreen?: ReactNode
+  /** The agent's live desktop (the page supplies it); without one the page shows recorded steps only. */
+  desktop?: LiveScreen
   agent: AgentSummary
   frames: WatchFrame[]
   markers: WatchMarker[]
@@ -71,8 +79,6 @@ export function BoldScreenView({
   messages?: Message[]
   /** Stretches of events Score missed, so the replay may have holes. */
   gaps?: number
-  /** Whether the agent has a run going (the terminal's live region); defaults to following the replay position. */
-  working?: boolean
   /** History's "Replay" link: open the replay at the first moment at or after this event. */
   from?: number | null
   /** The replay moved to this event, so the page can load the frames around it. */
@@ -82,20 +88,31 @@ export function BoldScreenView({
   pause?: { pending: boolean; failed: boolean; onToggle: () => void }
   /** Reads the agent's current session for the resume command (run events do not carry it). */
   resumeSession?: () => Promise<string | null>
-  others?: { items: WatchOverviewItem[] | undefined; failed: boolean }
+  /** The other agents' screens, for the ⋯ menu. */
+  others?: WatchOverviewItem[]
 }) {
+  const name = agentDisplayName(agent)
   const [selected, setSelected] = useState<WatchMarker | null>(null)
   const [playing, setPlaying] = useState(false)
   const [pinned, setPinned] = useState<{ from: Surface | null; surface: Surface } | null>(null)
   const [swapped, setSwapped] = useState('')
   const [fromApplied, setFromApplied] = useState(from === null)
+  const [allSteps, setAllSteps] = useState(false)
+  const [said, setSaid] = useState<{ text: string; command?: string } | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const releaseRef = useRef<(() => void) | null>(null)
   const found = selected
     ? markers.findIndex(
         (marker) =>
           marker.seq === selected.seq && marker.at === selected.at && marker.kind === selected.kind,
       )
     : -1
-  const cursor = selected === null || markers.length === 0 ? null : found >= 0 ? found : 0
+  const view = liveView(desktop)
+  const inControl = view === 'control'
+  // In control the page is live: a recorded step never stands where the person's keys go.
+  const cursor =
+    selected === null || inControl || markers.length === 0 ? null : found >= 0 ? found : 0
   const marker = cursor === null ? null : (markers[cursor] ?? null)
   const seq = marker?.seq ?? null
   const live = cursor === null
@@ -105,13 +122,15 @@ export function BoldScreenView({
     setSelected(markers[index >= 0 ? index : markers.length - 1] ?? null)
   }
   const stage = useMemo(() => stageAt(frames, seq), [frames, seq])
-  const items = useMemo(() => activityItems(frames, approvals), [frames, approvals])
+  const items = useMemo(
+    () => bySlider(markers, activityItems(frames, approvals)),
+    [markers, frames, approvals],
+  )
   // The large slot follows the newest frame's surface (as the classic stage did); a click holds the person's choice
   // until the agent moves to another surface (more frames on the same one keep it).
   const front = stage.front
   const pin = pinned && pinned.from === (front?.surface ?? null) ? pinned.surface : null
-  const top: Surface | null = pin && stage.bySurface[pin] ? pin : (front?.surface ?? null)
-  const frame = top ? (stage.bySurface[top] ?? null) : null
+  const step = useMemo(() => deskAt(frames, seq, pin), [frames, seq, pin])
   const currentKey = live
     ? (items[0]?.key ?? null)
     : marker?.kind === 'asked'
@@ -120,15 +139,6 @@ export function BoldScreenView({
         ? `frame-${stage.front.seq}`
         : null
   const paused = agent.status === 'paused'
-  const history = useMemo(
-    () =>
-      frame?.terminal
-        ? terminalHistory(frames, frame.seq).flatMap((item) =>
-            item.terminal ? [item.terminal] : [],
-          )
-        : [],
-    [frame, frames],
-  )
 
   useEffect(() => {
     if (!playing) return
@@ -162,11 +172,7 @@ export function BoldScreenView({
     onLive?.()
   }
   const selectItem = (item: ActivityItem) => {
-    const exact = markers.findIndex((candidate) =>
-      item.kind === 'asked'
-        ? candidate.kind === 'asked' && candidate.at === item.at
-        : candidate.seq === item.seq && candidate.kind !== 'asked',
-    )
+    const exact = indexOfItem(markers, item)
     if (exact >= 0) return select(exact)
     // Approvals can predate the first marker Score kept. Pick the closest moment so the plain-step row still takes
     // the replay to the nearest thing that happened, rather than leaving a step that looks clickable but does nothing.
@@ -182,22 +188,107 @@ export function BoldScreenView({
     }
     select(nearest)
   }
-  const itemIndex = (item: ActivityItem) =>
-    markers.findIndex((candidate) =>
-      item.kind === 'asked'
-        ? candidate.kind === 'asked' && candidate.at === item.at
-        : candidate.seq === item.seq && candidate.kind !== 'asked',
-    )
+  const back = () => {
+    const target = backFrom(markers, cursor)
+    if (target !== null) select(target)
+  }
+  const togglePlay = () => {
+    if (cursor !== null) setPlaying(!playing)
+    else if (markers.length > 0) {
+      select(0)
+      setPlaying(true)
+    }
+  }
+  const copyResume = async () => {
+    const session = await (resumeSession?.() ?? Promise.resolve(null)).catch(() => null)
+    const command = resumeCommand(agent.id, session)
+    setSaid({
+      text: (await copyText(command))
+        ? 'Copied. Paste this in a terminal:'
+        : 'Select the command and press Ctrl+C, then run it in a terminal:',
+      command,
+    })
+  }
+  const fullScreen = () => {
+    const box = inControl ? boxRef.current : stageRef.current
+    const refused = () => setSaid({ text: 'Your browser doesn’t allow full screen here.' })
+    if (box?.requestFullscreen) box.requestFullscreen().catch(refused)
+    else refused()
+  }
+  const nothingRecorded = markers.length === 0 || inControl
+  const actions: ScreenAction[] = [
+    ...(pause
+      ? [
+          {
+            label: `${paused ? 'Resume' : 'Pause'} ${name}`,
+            run: pause.onToggle,
+            disabled: pause.pending,
+          },
+        ]
+      : []),
+    {
+      label: playing ? 'Stop playing' : 'Play the steps',
+      run: togglePlay,
+      disabled: nothingRecorded,
+    },
+    { label: 'Back 30 seconds', run: back, disabled: nothingRecorded },
+    { label: allSteps ? 'Newest steps only' : 'Full history', run: () => setAllSteps(!allSteps) },
+    ...(desktop
+      ? [
+          {
+            label: desktop.hidden ? 'Show the live picture' : 'Hide the live picture',
+            run: desktop.toggleHidden,
+            disabled: inControl,
+          },
+        ]
+      : []),
+    { label: 'Copy the command to continue in a terminal', run: () => void copyResume() },
+  ]
+  const picture = live && desktop && view !== 'recorded' && view !== 'checking' ? desktop : null
+  // The recorded steps of a running desktop stand in its picture's box, so nothing jumps under the slider.
+  const { width, height } = (!desktop?.hidden && desktop?.status) || {}
+  const size =
+    (view === 'control' || view === 'picture') && width && height ? { width, height } : null
+  const note = live && desktop ? liveNote(desktop) : null
+
   return (
     <section className="page bold-screen" aria-labelledby="bold-screen-title">
       <BoldScreenHeader
         agent={agent}
-        paused={paused}
-        pause={pause}
-        from={from}
-        markers={markers}
-        gaps={gaps}
+        chip={<LiveChip live={desktop} />}
+        control={
+          desktop && (
+            <LiveButton
+              live={desktop}
+              onAsk={() => {
+                goLive()
+                desktop.ask(true)
+              }}
+              onGiveBack={() => void desktop.handBack(releaseRef.current)}
+            />
+          )
+        }
+        onFullScreen={fullScreen}
+        actions={actions}
+        others={others.filter((item) => item.agent.id !== agent.id)}
       />
+      {pause?.failed && (
+        <p className="bold-screen-state" role="alert">
+          Couldn’t {paused ? 'resume' : 'pause'} {name}. Try again.
+        </p>
+      )}
+      {from !== null && markers.length > 0 && from < markers[0]!.seq && (
+        <p className="bold-screen-state" role="status">
+          That moment is older than the history Score keeps, so the replay starts at the earliest
+          one available.
+        </p>
+      )}
+      {gaps > 0 && (
+        <p className="bold-screen-state" role="status">
+          Score missed some events ({gaps} gap{gaps === 1 ? '' : 's'}), so this replay may have
+          holes.
+        </p>
+      )}
 
       <div className="bold-screen-layout">
         <BoldScreenAsk
@@ -208,175 +299,79 @@ export function BoldScreenView({
           messages={messages}
           onGoLive={goLive}
         />
-        <div className="bold-screen-main">
-          {liveScreen}
-          <BoldScreenStage
-            agent={agent}
-            live={live}
-            marker={marker}
-            stage={stage}
-            frame={frame}
-            top={top}
-            history={history}
-            working={working}
-            swapped={swapped}
-            onShowSmall={(surface) => {
-              setPinned({ from: front?.surface ?? null, surface })
-              setSwapped(`${surfaceLabels[surface]} is now the large screen.`)
-            }}
-          />
-
-          <ScrubTimeline
-            agent={agent}
+        <div ref={stageRef} className="bold-screen-stage">
+          <Desk size={size}>
+            {picture ? (
+              <LivePicture
+                live={picture}
+                agentId={agent.id}
+                agentName={name}
+                boxRef={boxRef}
+                releaseRef={releaseRef}
+              />
+            ) : live && view === 'checking' ? (
+              <DeskLine>Checking the screen…</DeskLine>
+            ) : step ? (
+              <RecordedDesk
+                step={step}
+                onShow={(surface) => {
+                  setPinned({ from: front?.surface ?? null, surface })
+                  setSwapped(`${surfaceLabels[surface]} is now the large screen.`)
+                }}
+              />
+            ) : (
+              <DeskLine>
+                {live
+                  ? `${name} hasn’t opened anything yet.`
+                  : 'Nothing was on screen at that moment.'}
+              </DeskLine>
+            )}
+          </Desk>
+          {/* Said once when replay starts or ends, not on every step of the slider. */}
+          <span className="sr-only" role="status">
+            {live ? 'Live' : 'Replaying'}
+          </span>
+          <span className="sr-only" role="status">
+            {swapped}
+          </span>
+          <BoldScreenReplay
             markers={markers}
             cursor={cursor}
-            playing={playing}
+            locked={inControl}
             onSelect={select}
             onLive={goLive}
-            onBack={() => {
-              const target = backFrom(markers, cursor)
-              if (target !== null) select(target)
-            }}
-            onTogglePlay={() => {
-              if (cursor === null) {
-                if (markers.length > 0) select(markers.length - 1)
-              } else setPlaying(!playing)
-            }}
           />
-          {others && <BoldScreenOtherScreens agent={agent} others={others} />}
+          {note && (
+            <p className="bold-screen-quiet" role="status">
+              {note}
+              {step ? ' This is its last recorded step.' : ''}
+            </p>
+          )}
+          {said && (
+            <p className="bold-screen-quiet" role="status">
+              {said.text} {said.command && <code>{said.command}</code>}
+            </p>
+          )}
         </div>
-        <BoldScreenLog
-          agent={agent}
+        <div className="bold-screen-control">
+          {desktop && (
+            <LiveSide live={desktop} agentId={agent.id} agentName={name} boxRef={boxRef} />
+          )}
+        </div>
+        <BoldScreenSteps
+          agentName={name}
           items={items}
           currentKey={currentKey}
           live={live}
-          targets={itemIndex}
+          locked={nothingRecorded}
+          all={allSteps}
+          numberOf={(item) => {
+            const index = indexOfItem(markers, item)
+            return index < 0 ? null : index + 1
+          }}
           onSelect={selectItem}
-          resumeSession={resumeSession}
         />
       </div>
     </section>
-  )
-}
-
-/** Reads one job's latest message page; the screen needs the page that holds an approval's card message. */
-function ApprovalMessagesCollector({
-  roomId,
-  jobId,
-  onMessages,
-}: {
-  roomId: string
-  jobId: string
-  onMessages: (messages: Message[]) => void
-}) {
-  const definition = useMemo(() => roomMessagesQuery(roomId, jobId, null, jobId), [jobId, roomId])
-  const page = useStreamQuery(definition)
-  useEffect(() => {
-    if (page.data) onMessages(page.data.items)
-  }, [onMessages, page.data])
-  return null
-}
-
-export function BoldScreenPage() {
-  const { agentId = '' } = useParams()
-  return <BoldScreenAgent key={agentId} agentId={agentId} />
-}
-
-function BoldScreenAgent({ agentId }: { agentId: string }) {
-  // ?from=<seq> (History's Replay link) opens the replay at that moment; the frame window starts at the newest frames,
-  // so a moment outside it re-anchors the window there.
-  const [params] = useSearchParams()
-  const fromParam = /^\d{1,12}$/.test(params.get('from') ?? '') ? Number(params.get('from')) : null
-  const [anchor, setAnchor] = useState<number | null>(fromParam)
-  const watch = useStreamQuery(watchQuery(agentId, anchor))
-  // Moving the frame window re-fetches under a new key; keep the last page on screen so the replay position survives.
-  const [kept, setKept] = useState(watch.data)
-  if (watch.data && watch.data !== kept) setKept(watch.data)
-  const data = watch.data ?? kept
-  const overview = useWatchOverview()
-  const pause = useAgentPause(agentId)
-  const team = useStreamQuery(teamRoomQuery(null))
-  const teamData = team.data
-  const jobs = teamData?.jobs ?? []
-  const [messagesByJob, setMessagesByJob] = useState<Record<string, Message[] | undefined>>({})
-  const reportMessages = useCallback((jobId: string, items: Message[]) => {
-    setMessagesByJob((current) =>
-      current[jobId] === items ? current : { ...current, [jobId]: items },
-    )
-  }, [])
-  const messages = useMemo(
-    () => Object.values(messagesByJob).flatMap((items) => items ?? []),
-    [messagesByJob],
-  )
-  const first = data?.frames[0]?.seq
-  const last = data?.frames.at(-1)?.seq
-  const onMoment = useCallback(
-    (seq: number) => {
-      if (first !== undefined && last !== undefined && (seq < first || seq > last)) setAnchor(seq)
-    },
-    [first, last],
-  )
-  const onLive = useCallback(() => setAnchor(null), [])
-  useWatchLiveRefresh(agentId, anchor, data?.agent.status === 'paused')
-  const all = useStreamQuery(approvalsQuery)
-  const pending = useStreamQuery(pendingApprovalsQuery(agentId))
-  const approvals = useMemo(() => {
-    const open = pending.data ?? []
-    const ids = new Set(open.map((item) => item.id))
-    return [
-      ...open,
-      ...(all.data ?? []).filter((item) => item.agentId === agentId && !ids.has(item.id)),
-    ]
-  }, [all.data, pending.data, agentId])
-
-  if (!data) {
-    const missing = watch.error instanceof ApiError && watch.error.status === 404
-    return (
-      <section className="page bold-screen">
-        <p className="bold-screen-state" role={watch.status === 'error' ? 'alert' : 'status'}>
-          {watch.status === 'error'
-            ? missing
-              ? 'That agent doesn’t exist.'
-              : 'Couldn’t load this screen.'
-            : 'Loading the screen…'}{' '}
-          {watch.status === 'error' && <Link to="/b">Back to the team room</Link>}
-        </p>
-      </section>
-    )
-  }
-  return (
-    <>
-      {teamData?.jobs.map((job) => (
-        <ApprovalMessagesCollector
-          key={job.id}
-          roomId={teamData.room.id}
-          jobId={job.id}
-          onMessages={(items) => reportMessages(job.id, items)}
-        />
-      ))}
-      <BoldScreenView
-        liveScreen={
-          <BoldLiveScreen agentId={data.agent.id} agentName={agentDisplayName(data.agent)} />
-        }
-        agent={data.agent}
-        frames={data.frames}
-        markers={data.markers}
-        approvals={approvals}
-        jobs={jobs}
-        messages={messages}
-        gaps={data.gaps.length}
-        working={data.live}
-        from={fromParam}
-        onMoment={onMoment}
-        onLive={onLive}
-        pause={{
-          pending: pause.isPending,
-          failed: pause.isError,
-          onToggle: () => pause.mutate(data?.agent.status === 'paused' ? 'resume' : 'pause'),
-        }}
-        resumeSession={() => fetchCurrentSession(agentId).catch(() => data?.sessionId ?? null)}
-        others={{ items: overview.items, failed: overview.isError }}
-      />
-    </>
   )
 }

@@ -109,7 +109,10 @@ test.describe('phone', () => {
     for (const [path, controls] of [
       ['/b/settings/look/customize', '.cz-seg-option'],
       ['/b/workflows/new', '.wf-inputs-editor button'],
-      ['/b/screen/builder', '.bold-screen-more'],
+      [
+        '/b/screen/builder',
+        '.bold-screen :is(.btn, .bold-agent-more-btn, .bold-screen-live, .bold-screen-step)',
+      ],
     ] as const) {
       await page.goto(path)
       if (path.endsWith('/new')) await page.locator('.rl-card[data-kind="start"]').click()
@@ -117,21 +120,10 @@ test.describe('phone', () => {
       for (const height of await heights(page.locator(controls).filter({ visible: true })))
         expect(height, controls).toBeGreaterThanOrEqual(44)
     }
-    // The dot is 12px; what a finger hits is the box round it, on a track as high.
-    const reach = await page
-      .locator('.watch-marker')
-      .first()
-      .evaluate((mark) => {
-        const area = getComputedStyle(mark, '::after')
-        return {
-          w: parseFloat(area.width),
-          h: parseFloat(area.height),
-          track: mark.parentElement!.offsetHeight,
-        }
-      })
-    expect(reach.w).toBeGreaterThanOrEqual(44)
-    expect(reach.h).toBeGreaterThanOrEqual(44)
-    expect(reach.track).toBeGreaterThanOrEqual(44)
+    // The slider's own box is what a finger hits.
+    const slider = (await page.getByRole('slider', { name: 'Recorded steps' }).boundingBox())!
+    expect(slider.height).toBeGreaterThanOrEqual(44)
+    expect(slider.width).toBeGreaterThanOrEqual(100)
   })
 
   test('the agent page’s head: look and name on one line, the state over the width that is left', async ({

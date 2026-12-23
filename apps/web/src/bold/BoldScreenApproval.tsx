@@ -48,33 +48,18 @@ function ApprovalBar({
       aria-label="Approval needed"
       data-protected="flex"
     >
-      <span className="bold-screen-asked">Asked you at {clock(approval.createdAt)}</span>
+      <span className="bold-screen-asked">
+        <b>
+          {agentDisplayName(agent)} needs you · {approval.command ? 'Command' : 'Question'}
+        </b>
+        <span>Asked you at {clock(approval.createdAt)}</span>
+      </span>
       <span className="watch-approval__text">
-        {approval.subagentId ? (
-          <>
-            A subagent of {agentDisplayName(agent)} wants to run this
-            {approval.command ? (
-              <>
-                : <code>{approval.command}</code>
-              </>
-            ) : (
-              <>: {approval.title}</>
-            )}
-          </>
-        ) : (
-          <>
-            {agentDisplayName(agent)} stopped
-            {approval.command ? (
-              <>
-                {' '}
-                before <code>{approval.command}</code>
-              </>
-            ) : (
-              <>: {approval.title}</>
-            )}{' '}
-            and is waiting for you
-          </>
-        )}
+        {approval.subagentId
+          ? `A subagent of ${agentDisplayName(agent)} wants to run this`
+          : `${agentDisplayName(agent)} stopped and is waiting for you`}
+        {': '}
+        {approval.command ? <code>{approval.command}</code> : approval.title}
         {sending && <span className="bold-screen-answer"> Sending…</span>}
         {retrying && (
           <span className="bold-screen-answer"> Couldn’t deliver your answer. Try again.</span>

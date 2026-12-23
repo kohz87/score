@@ -183,13 +183,11 @@ for (const size of sizes) {
       await page.goto('/b/watch/builder')
       await expect(page).toHaveURL(/\/b\/screen\/builder$/)
       await inFrame(page)
-      await expect(page.getByRole('heading', { name: 'builder’s screen', level: 1 })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s desktop', level: 1 })).toBeVisible()
       // The approval is a decision surface: still visible and protected inside the frame.
       const approval = page.getByRole('group', { name: 'Approval needed' })
       await expect(approval).toContainText('npm install ws@8')
-      await expect(page.getByRole('region', { name: 'Live screen' })).toContainText(
-        'The screen is off.',
-      )
+      await expect(page.getByText(/^The screen is off\./)).toBeVisible()
       await noSideScroll(page)
       await expect(page).toHaveScreenshot(`bold-screen-${size.name}.png`, {
         animations: 'disabled',
@@ -342,7 +340,11 @@ for (const mode of ['light', 'dark'] as const) {
     await expectGuardKeptTheme(page)
     const bar = page.getByRole('group', { name: 'Approval needed' })
     await expect(bar).toHaveAttribute('data-protected', /.+/)
+    // Every word of the card, not only its sentence (RT.U1-16).
     await expectAA(bar.locator('.watch-approval__text'))
+    await expectAA(bar.locator('.watch-approval__text code'))
+    await expectAA(bar.locator('.bold-screen-asked > b'))
+    await expectAA(bar.locator('.bold-screen-asked > span'))
     await expectAA(bar.getByRole('button', { name: 'Approve' }))
     await expectAA(bar.getByRole('button', { name: 'Deny' }))
   })

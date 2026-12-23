@@ -1,70 +1,88 @@
-import type { AgentSummary, WatchMarker } from '@score/contract'
+import type { AgentSummary, WatchOverviewItem } from '@score/contract'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AgentGlyph } from '../components/AgentGlyph.tsx'
-import { agentDisplayName, agentMood, agentStateLabel } from './bold-agents.ts'
+import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
+import { agentDisplayName, canTalkTo } from './bold-agents.ts'
+import { boldAgentScreenLink } from './bold-links.ts'
 
+export type ScreenAction = { label: string; run: () => void; disabled?: boolean }
+
+/** The head of an opened screen (prototype `.subhead`): the way back, whose desktop, the chip, then what can be done. */
 export function BoldScreenHeader({
   agent,
-  paused,
-  pause,
-  from,
-  markers,
-  gaps,
+  chip,
+  control,
+  onFullScreen,
+  actions,
+  others,
 }: {
   agent: AgentSummary
-  paused: boolean
-  pause: { pending: boolean; failed: boolean; onToggle: () => void } | undefined
-  from: number | null
-  markers: WatchMarker[]
-  gaps: number
+  chip: ReactNode
+  /** Take over, or Give back control. */
+  control: ReactNode
+  onFullScreen: () => void
+  /** What the ⋯ menu does, in order. */
+  actions: ScreenAction[]
+  others: WatchOverviewItem[]
 }) {
+  const name = agentDisplayName(agent)
   return (
-    <>
-      <div className="pagehead bold-screen-head">
-        <Link className="link" to="/b">
-          Team room
-        </Link>
-        <span className="muted bold-screen-slash" aria-hidden>
-          /
-        </span>
-        <AgentGlyph agent={agent} size="lg" decorative mood={agentMood(agent)} />
-        <div className="bold-screen-title">
-          <h1 id="bold-screen-title">{agentDisplayName(agent)}’s screen</h1>
-          <span className="muted">{agentStateLabel(agent)}</span>
-        </div>
-        <div className="bold-screen-actions">
-          {pause && (
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={pause.pending}
-              onClick={pause.onToggle}
-            >
-              {paused ? 'Resume' : 'Pause'} {agentDisplayName(agent)}
-            </button>
-          )}
-          <Link className="btn ghost bold-screen-terminal" to="/terminal">
-            Open in terminal
+    <header className="bold-screen-head">
+      <Link className="btn ghost bold-screen-back" to="/b/screens" aria-label="Back to Screens">
+        ← Screens
+      </Link>
+      <h1 id="bold-screen-title">{name}’s desktop</h1>
+      {chip}
+      <div className="bold-screen-actions">
+        {control}
+        {canTalkTo(agent) && (
+          <Link className="btn ghost" to={`/b?with=${encodeURIComponent(agent.id)}`}>
+            Message {name}
           </Link>
-        </div>
+        )}
+        <button
+          type="button"
+          className="btn ghost"
+          aria-label="Full screen"
+          title="Full screen"
+          onClick={onFullScreen}
+        >
+          ⤢ <span className="bold-screen-words">Full screen</span>
+        </button>
+        <AgentMoreMenu>
+          {(close) => (
+            <>
+              {actions.map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  role="menuitem"
+                  disabled={action.disabled}
+                  onClick={() => {
+                    close()
+                    action.run()
+                  }}
+                >
+                  {action.label}
+                </button>
+              ))}
+              <Link role="menuitem" to="/terminal" onClick={close}>
+                Open in terminal
+              </Link>
+              {others.map((item) => (
+                <Link
+                  key={item.agent.id}
+                  role="menuitem"
+                  to={boldAgentScreenLink(item.agent.id)}
+                  onClick={close}
+                >
+                  {agentDisplayName(item.agent)}’s desktop
+                </Link>
+              ))}
+            </>
+          )}
+        </AgentMoreMenu>
       </div>
-      {pause?.failed && (
-        <p className="bold-screen-state" role="alert">
-          Couldn’t {paused ? 'resume' : 'pause'} {agentDisplayName(agent)}. Try again.
-        </p>
-      )}
-      {from !== null && markers.length > 0 && from < markers[0]!.seq && (
-        <p className="bold-screen-state" role="status">
-          That moment is older than the history Score keeps, so the replay starts at the earliest
-          one available.
-        </p>
-      )}
-      {gaps > 0 && (
-        <p className="bold-screen-state" role="status">
-          Score missed some events ({gaps} gap{gaps === 1 ? '' : 's'}), so this replay may have
-          holes.
-        </p>
-      )}
-    </>
+    </header>
   )
 }

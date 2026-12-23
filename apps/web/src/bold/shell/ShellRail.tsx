@@ -1,6 +1,5 @@
 import { Fragment, type RefObject } from 'react'
 import type { View } from '../bold-shell-model.ts'
-import { GearIcon, SearchIcon, TerminalIcon } from '../BoldIcons.tsx'
 import { RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
 import { RailIcon } from './RailIcon.tsx'
 
@@ -9,10 +8,8 @@ export type NavProps = {
   badge: string | null
   needsLabel: string
   inert: boolean
-  terminal: { on: boolean; toggle: () => void } | null // null: the server offers none
-  searchOpen: boolean
-  onSearch: () => void
-  searchRef: RefObject<HTMLButtonElement | null>
+  /** The phone bar's More: Search lives in it there, so focus comes back to it when Search closes. */
+  moreRef: RefObject<HTMLButtonElement | null>
   onGo: (to: string) => void
   // Added to the brief's props: the phone bar's More button needs to open and report the sheet.
   moreOpen: boolean
@@ -76,34 +73,6 @@ function TabButton({ item, props }: { item: RailItem; props: NavProps }) {
   )
 }
 
-// The ref comes in on its own: reading it off the whole props object counts as a ref read during render.
-function SearchButton({
-  searchRef,
-  open,
-  onSearch,
-}: {
-  searchRef: NavProps['searchRef']
-  open: boolean
-  onSearch: () => void
-}) {
-  return (
-    <button
-      type="button"
-      className="bold-rail-item"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      title="Search (⌘K)"
-      ref={searchRef}
-      onClick={onSearch}
-    >
-      <span className="bold-rail-ico">
-        <SearchIcon size={16} />
-      </span>
-      Search
-    </button>
-  )
-}
-
 export function ShellRail(props: NavProps) {
   return (
     <nav className="bold-rail" aria-label="Main" inert={props.inert}>
@@ -125,26 +94,6 @@ export function ShellRail(props: NavProps) {
           </Fragment>
         ))}
         <span className="bold-rail-space" />
-        <SearchButton
-          searchRef={props.searchRef}
-          open={props.searchOpen}
-          onSearch={props.onSearch}
-        />
-        {props.terminal && (
-          <button
-            type="button"
-            className={`bold-rail-item bold-terminal-btn${props.terminal.on ? ' on' : ''}`}
-            aria-pressed={props.terminal.on}
-            title="Terminal (Ctrl+`)"
-            aria-keyshortcuts="Control+` Meta+`"
-            onClick={props.terminal.toggle}
-          >
-            <span className="bold-rail-ico">
-              <TerminalIcon size={16} />
-            </span>
-            Terminal
-          </button>
-        )}
       </div>
       {BOTTOM_GROUPS.map((group) =>
         group.map((item) => <RailButton key={item.to} item={item} props={props} />),
@@ -154,8 +103,8 @@ export function ShellRail(props: NavProps) {
 }
 
 export function ShellTabBar(props: NavProps) {
-  // On a phone More is where Search lives, so focus comes back to it when Search closes.
-  const { searchRef } = props
+  // Read apart: a ref read off the whole props object counts as read during render.
+  const { moreRef } = props
   return (
     <nav className="bold-tabbar" aria-label="Main" inert={props.inert}>
       {PHONE_ITEMS.map((item) => (
@@ -167,15 +116,11 @@ export function ShellTabBar(props: NavProps) {
         aria-haspopup="dialog"
         aria-expanded={props.moreOpen}
         data-protected="raised"
-        ref={searchRef}
+        ref={moreRef}
         onClick={props.onMore}
       >
         <span className="bold-rail-ico">
-          <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="12" r="2" />
-            <circle cx="12" cy="12" r="2" />
-            <circle cx="19" cy="12" r="2" />
-          </svg>
+          <RailIcon view="more" />
         </span>
         More
       </button>
@@ -187,7 +132,7 @@ export function ShellTabBar(props: NavProps) {
         onClick={() => props.onGo('/b/settings')}
       >
         <span className="bold-rail-ico">
-          <GearIcon size={16} />
+          <RailIcon view="settings" />
         </span>
         Settings
       </button>

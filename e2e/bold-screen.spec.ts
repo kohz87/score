@@ -1,13 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
+import { chooseMore } from './shell.ts'
 
-/** The step list shows the five newest; older steps sit behind "Full history" (the shared server may hold more). */
+/** The step list shows the five newest; older steps are behind "Full history" in the ⋯ menu. */
 async function fullHistory(page: Page) {
   const steps = page.getByRole('region', { name: 'What builder did' })
-  // Wait for the list itself, then open the history only when there is more than the newest few.
   await steps.getByRole('listitem').first().waitFor()
-  const more = steps.getByRole('button', { name: 'Full history' })
-  if (await more.count()) await more.click()
+  await chooseMore(page, 'Full history')
 }
 
 // 2.6.0: Watch is the replay on the agent's screen page (board D) on the seeded fake team.
@@ -32,7 +31,7 @@ for (const size of sizes) {
     }) => {
       await page.goto('/b/watch/builder?x=1')
       await expect(page).toHaveURL(/\/b\/screen\/builder\?x=1$/)
-      await expect(page.getByRole('heading', { name: 'builder’s screen' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
       await page.goto('/watch/builder')
       await expect(page).toHaveURL(/\/b\/screen\/builder$/)
     })
@@ -41,32 +40,48 @@ for (const size of sizes) {
       page,
     }) => {
       await page.goto('/b/screen/builder')
-      await expect(page.getByRole('heading', { name: 'builder’s screen' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
       // Never a remote desktop: nothing on the page types into the agent.
       await expect(page.locator('input:not([type="range"]), textarea')).toHaveCount(0)
-      await expect(page.getByRole('group', { name: 'Other windows' })).toBeVisible()
-      await expect(page.locator('.bold-screen-badge', { hasText: 'Live' })).toBeVisible()
+      await expect(page.getByText('Watching · read-only')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Back to live', pressed: true })).toBeVisible()
+      // One desktop: the live picture, and no recorded window beside it.
+      await expect(page.getByAltText('builder’s screen, live')).toBeVisible()
+      await expect(page.getByRole('group', { name: 'Terminal' })).toHaveCount(0)
 
       await fullHistory(page)
       await page
         .getByRole('region', { name: 'What builder did' })
         .getByRole('button', { name: /Opened the activity feed/ })
         .click()
-      await expect(page.getByText(/^Replaying /)).toBeVisible()
-      await page.getByRole('button', { name: 'Back 30 seconds' }).click()
-      await expect(page.getByText(/^Replaying /)).toBeVisible()
+      await expect(page.getByText(/^replay · step \d+ of \d+$/)).toBeVisible()
+      await expect(page.getByAltText('builder’s screen, live')).toHaveCount(0)
+      // The group has no box of its own: its windows stand on the desktop.
+      await expect(
+        page.getByRole('group', { name: 'Other windows' }).getByRole('button').first(),
+      ).toBeVisible()
+      await chooseMore(page, 'Back 30 seconds')
+      await expect(page.getByText(/^replay · step \d+ of \d+$/)).toBeVisible()
+      // The slider is worked with the keys alone, and End is live.
+      const slider = page.getByRole('slider', { name: 'Recorded steps' })
+      await slider.press('Home')
+      await expect(page.getByText(/^replay · step 1 of \d+$/)).toBeVisible()
+      await slider.press('End')
+      await expect(page.getByAltText('builder’s screen, live')).toBeVisible()
+      await page
+        .getByRole('region', { name: 'What builder did' })
+        .getByRole('button', { name: /Opened the activity feed/ })
+        .click()
 
       const small = page.getByRole('group', { name: 'Other windows' }).getByRole('button').first()
-      if (await small.isEnabled()) {
-        const name = (await small.getAttribute('aria-label')) ?? ''
-        await small.click()
-        await expect(
-          page.getByRole('group', { name: 'Other windows' }).getByRole('button', { name }),
-        ).toHaveCount(0)
-      }
+      const name = (await small.getAttribute('aria-label')) ?? ''
+      await small.click()
+      await expect(
+        page.getByRole('group', { name: 'Other windows' }).getByRole('button', { name }),
+      ).toHaveCount(0)
 
       await page.getByRole('button', { name: 'Back to live' }).click()
-      await expect(page.locator('.bold-screen-badge', { hasText: 'Live' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Back to live', pressed: true })).toBeVisible()
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(1)
@@ -76,17 +91,20 @@ for (const size of sizes) {
       page,
     }) => {
       await page.goto('/b/screen/builder')
-      await page.getByRole('button', { name: 'Pause builder' }).click()
-      await expect(page.getByRole('button', { name: 'Resume builder' })).toBeVisible()
-      await page.getByRole('button', { name: 'Resume builder' }).click()
-      await expect(page.getByRole('button', { name: 'Pause builder' })).toBeVisible()
+      await chooseMore(page, 'Pause builder')
+      await chooseMore(page, 'Resume builder')
+      await page.getByRole('button', { name: 'More actions' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Pause builder' })).toBeVisible()
+      await page.keyboard.press('Escape')
 
-      await page.getByRole('button', { name: /Copy the command to continue/ }).click()
+      await chooseMore(page, /Copy the command to continue/)
       await expect(page.getByRole('status').filter({ hasText: 'hermes -p builder' })).toBeVisible()
 
-      const chips = page.getByRole('navigation', { name: 'Other screens' }).getByRole('link')
-      await expect(chips.first()).toBeVisible()
-      await chips.first().click()
+      await page.getByRole('button', { name: 'More actions' }).click()
+      await page
+        .getByRole('menuitem', { name: /’s desktop$/ })
+        .first()
+        .click()
       await expect(page).toHaveURL(/\/b\/screen\/(?!builder$)[^/]+$/)
     })
   })

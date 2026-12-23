@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import {
   builder,
+  choose,
   editorFrame,
   editorMarker,
   frames,
@@ -28,7 +29,8 @@ test('the editor is the large frame; the terminal and browser are small and swap
   expect(within(small).getAllByRole('button')).toHaveLength(2)
   fireEvent.click(within(small).getByRole('button', { name: /^Browser, localhost:5173/ }))
   expect(screen.queryByLabelText('Changes to api/events.py')).toBeNull()
-  expect(screen.getByText('Browser, localhost:5173')).toBeDefined()
+  expect(screen.getByRole('group', { name: 'Browser' })).toBeDefined()
+  expect(screen.getByText('http://localhost:5173/feed')).toBeDefined()
   expect(within(small).getByRole('button', { name: /^Editor, api\/events.py/ })).toBeDefined()
 })
 
@@ -45,7 +47,7 @@ test('pause and resume, with the failure said plainly', () => {
       />
     </MemoryRouter>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Pause builder' }))
+  choose('Pause builder')
   expect(onToggle).toHaveBeenCalledTimes(1)
   rerender(
     <MemoryRouter>
@@ -58,7 +60,8 @@ test('pause and resume, with the failure said plainly', () => {
       />
     </MemoryRouter>,
   )
-  expect(screen.getByRole('button', { name: 'Resume builder' })).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.getByRole('menuitem', { name: 'Resume builder' })).toBeDefined()
   expect(screen.getByRole('alert').textContent).toContain('Couldn’t resume builder')
 })
 
@@ -76,7 +79,7 @@ test('copies the command that continues the agent’s session', async () => {
       />
     </MemoryRouter>,
   )
-  fireEvent.click(screen.getByRole('button', { name: /Copy the command to continue/ }))
+  choose(/Copy the command to continue/)
   const status = await screen.findByText(/Copied/)
   expect(status.textContent).toContain('hermes -p builder --resume session-1')
   expect(write).toHaveBeenCalledWith('hermes -p builder --resume session-1')
@@ -88,7 +91,7 @@ test('a from moment opens the replay there, and an older one says so', () => {
       <BoldScreenView agent={builder} frames={frames} markers={markers} approvals={[]} from={2} />
     </MemoryRouter>,
   )
-  expect(screen.getByText('Replaying 09:14')).toBeDefined()
+  expect(screen.getByText('replay · step 2 of 3').title).toMatch(/^Browser at 09:14/)
   rerender(
     <MemoryRouter>
       <BoldScreenView
@@ -106,7 +109,7 @@ test('a from moment opens the replay there, and an older one says so', () => {
   expect(screen.getByText(/Score missed some events \(2 gaps\)/)).toBeDefined()
 })
 
-test('other screens are chips that open each agent’s screen', () => {
+test('the ⋯ menu opens the other agents’ screens', () => {
   render(
     <MemoryRouter>
       <BoldScreenView
@@ -114,9 +117,8 @@ test('other screens are chips that open each agent’s screen', () => {
         frames={frames}
         markers={markers}
         approvals={[]}
-        others={{
-          failed: false,
-          items: [
+        others={
+          [
             { agent: builder, status: 'working', live: true, surface: 'terminal', thumbnail: null },
             {
               agent: { ...builder, id: 'reviewer', name: 'reviewer' },
@@ -125,13 +127,13 @@ test('other screens are chips that open each agent’s screen', () => {
               surface: null,
               thumbnail: null,
             },
-          ] as never,
-        }}
+          ] as never
+        }
       />
     </MemoryRouter>,
   )
-  const nav = screen.getByRole('navigation', { name: 'Other screens' })
-  const links = within(nav).getAllByRole('link')
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  const links = screen.getAllByRole('menuitem', { name: /’s desktop$/ })
   expect(links).toHaveLength(1)
   expect(links[0]!.getAttribute('href')).toBe('/b/screen/reviewer')
 })
@@ -162,7 +164,7 @@ function many(count: number): { frames: WatchFrame[]; markers: WatchMarker[] } {
   }
 }
 
-test('the step list is newest first, shows the five newest, and opens the full history', () => {
+test('the step list ends with the newest, shows the five newest, and opens the full history', () => {
   const { frames: many8, markers: markers8 } = many(8)
   render(
     <MemoryRouter>
@@ -172,11 +174,12 @@ test('the step list is newest first, shows the five newest, and opens the full h
   const log = screen.getByRole('region', { name: 'What builder did' })
   const rows = within(log).getAllByRole('button', { name: /Did step/ })
   expect(rows).toHaveLength(5)
-  expect(rows[0]!.textContent).toContain('Did step 8')
-  expect(within(rows[0]!).getByRole('img', { name: 'Command' })).toBeDefined()
-  fireEvent.click(within(log).getByRole('button', { name: 'Full history' }))
+  expect(rows.map((row) => row.textContent)).toEqual(
+    [4, 5, 6, 7, 8].map((step) => `${step}Command: Did step ${step}`),
+  )
+  choose('Full history')
   expect(within(log).getAllByRole('button', { name: /Did step/ })).toHaveLength(8)
-  fireEvent.click(within(log).getByRole('button', { name: 'Show less' }))
+  choose('Newest steps only')
   expect(within(log).getAllByRole('button', { name: /Did step/ })).toHaveLength(5)
 })
 
@@ -219,7 +222,7 @@ test('sub-agent steps are grouped', () => {
 
 test('the stage and scrubber come before the step list in the page order', () => {
   renderScreen()
-  const stage = screen.getByRole('group', { name: 'Replay timeline' })
+  const stage = screen.getByRole('group', { name: 'Replay' })
   const log = screen.getByRole('region', { name: 'What builder did' })
   expect(stage.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
@@ -241,7 +244,7 @@ test('swapping a small card keeps focus on that button and announces the swap', 
   fireEvent.click(button)
   expect(document.activeElement).toBe(button)
   expect(button.getAttribute('aria-label')).toMatch(/^(Terminal|Editor), /)
-  expect(within(small).getByRole('status').textContent).toBe('Browser is now the large screen.')
+  expect(screen.getByText('Browser is now the large screen.').getAttribute('role')).toBe('status')
 })
 
 test('live, the large slot follows the newest frame; a click holds until a newer frame on another surface', () => {
@@ -273,6 +276,6 @@ test('replay start is announced once, not on every scrub tick', () => {
     [...document.querySelectorAll('.sr-only[role="status"]')].map((node) => node.textContent)
   expect(status()).toContain('Live')
   fireEvent.click(screen.getByRole('button', { name: /Opened the activity feed/ }))
-  expect(screen.getByText(/^Replaying /).getAttribute('role')).toBeNull()
+  expect(screen.getByText(/^replay · step/).getAttribute('role')).toBeNull()
   expect(status()).toContain('Replaying')
 })

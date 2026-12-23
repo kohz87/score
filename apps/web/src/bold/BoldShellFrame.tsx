@@ -21,6 +21,7 @@ import { useLook } from '../themes/use-look.ts'
 import { BoldSearch } from './BoldSearch.tsx'
 import { MoreSheet } from './shell/MoreSheet.tsx'
 import { needsBadge, needsName } from './shell/needs-badge.ts'
+import { ShellToolsContext } from './shell/shell-tools.ts'
 import { ShellRail, ShellTabBar, type NavProps } from './shell/ShellRail.tsx'
 import { useTerminalAvailable } from '../shell/TerminalButton.tsx'
 import { isTerminalShortcut } from './terminal-shortcut.ts'
@@ -93,7 +94,7 @@ export function BoldShellFrame() {
   const startContext = useMemo(() => ({ openStartJob }), [openStartJob])
   const [sheetOpen, setSheetOpen] = useState(false)
   const commandTrigger = useRef<HTMLElement | null>(null)
-  const searchTrigger = useRef<HTMLButtonElement>(null)
+  const moreTrigger = useRef<HTMLButtonElement>(null)
   // The room fills the window: body.fit stops the page scrolling and lets the room and side panel scroll inside. Only
   // the room: Agents, Knowledge and Settings are ordinary pages, and a fixed-height frame clipped them below the fold on phones.
   // The player screen is an ordinary page, even though it belongs to Room in the navigation.
@@ -127,7 +128,7 @@ export function BoldShellFrame() {
       active !== document.body &&
       active !== document.documentElement
         ? active
-        : searchTrigger.current
+        : moreTrigger.current
     setCommandOpen(true)
   }, [commandOpen])
   const closeCommand = useCallback(() => {
@@ -175,17 +176,29 @@ export function BoldShellFrame() {
     badge,
     needsLabel,
     inert: sheetOpen,
-    terminal: terminalOffered ? { on: onTerminal, toggle: toggleTerminal } : null,
-    searchOpen: commandOpen,
-    onSearch: openCommand,
-    searchRef: searchTrigger,
+    moreRef: moreTrigger,
     onGo: go,
     moreOpen: moreAt !== null,
     onMore: () => setMoreAt(location.key),
   }
-  // Tool screens (the room, Knowledge's notes and editor) and Settings, whose list stands beside the rail, keep the full
+  const tools = useMemo(
+    () =>
+      phone
+        ? null
+        : {
+            searchOpen: commandOpen,
+            openSearch: openCommand,
+            openTerminal: terminalOffered ? toggleTerminal : null,
+          },
+    [phone, commandOpen, openCommand, terminalOffered, toggleTerminal],
+  )
+  // Tool screens (the room, Knowledge's notes and editor, an open screen) and Settings, whose list stands beside the rail, keep the full
   // width; other pages sit in the centred frame.
-  const wide = fit || view === 'knowledge' || location.pathname.startsWith('/b/settings')
+  const wide =
+    fit ||
+    view === 'knowledge' ||
+    location.pathname.startsWith('/b/settings') ||
+    location.pathname.startsWith('/b/screen/')
 
   return (
     <StartJobContext value={startContext}>
@@ -205,7 +218,9 @@ export function BoldShellFrame() {
             {!preview && <NotificationBridge />}
             {!preview && <UpdateBanner />}
             <BoldFrameContext value={frame}>
-              <Outlet context={{ sheetOpen, setSheetOpen } satisfies BoldSheetState} />
+              <ShellToolsContext value={tools}>
+                <Outlet context={{ sheetOpen, setSheetOpen } satisfies BoldSheetState} />
+              </ShellToolsContext>
             </BoldFrameContext>
           </main>
 

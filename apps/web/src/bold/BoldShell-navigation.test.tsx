@@ -4,11 +4,11 @@ import { open, shellState } from './BoldShell-helpers.tsx'
 
 test('the Terminal button shows only when the server offers a terminal, and Back returns', async () => {
   shellState.terminalFixture = { terminal: true, terminalUnavailable: null }
-  const router = open('/b/agents')
+  const router = open('/b')
   fireEvent.click(await screen.findByRole('button', { name: 'Terminal' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/b/terminal'))
   fireEvent.click(await screen.findByRole('button', { name: '← Back' }))
-  await waitFor(() => expect(router.state.location.pathname).toBe('/b/agents'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/b'))
 })
 
 test('no Terminal button when the terminal is off or unavailable', async () => {
@@ -26,8 +26,11 @@ test('no Terminal button when the terminal is off or unavailable', async () => {
 
 test('Ctrl+` opens the terminal and returns, but not while typing', async () => {
   shellState.terminalFixture = { terminal: true, terminalUnavailable: null }
-  const router = open('/b/agents')
+  const router = open('/b')
+  // The chat list's button says that the server offers one; the keys are for every page.
   await screen.findByRole('button', { name: 'Terminal' })
+  fireEvent.click(screen.getByRole('button', { name: 'Agents' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/b/agents'))
   const field = document.body.appendChild(document.createElement('input'))
   fireEvent.keyDown(field, { key: '`', ctrlKey: true })
   expect(router.state.location.pathname).toBe('/b/agents')
@@ -40,7 +43,7 @@ test('Ctrl+` opens the terminal and returns, but not while typing', async () => 
 
 test('Ctrl+` pressed the moment Back has left the terminal opens it again', async () => {
   shellState.terminalFixture = { terminal: true, terminalUnavailable: null }
-  const router = open('/b/agents')
+  const router = open('/b')
   fireEvent.click(await screen.findByRole('button', { name: 'Terminal' }))
   await screen.findByRole('button', { name: '← Back' })
   // As in a browser: act() would run every effect before the key, and hide a listener that is a step behind the page.
