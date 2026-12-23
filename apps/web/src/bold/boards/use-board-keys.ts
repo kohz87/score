@@ -25,6 +25,8 @@ export interface BoardKeys {
   undo(): void
   add(kind: BoardItemKind): void
   zoomTo(to: 'in' | 'out' | 'whole'): void
+  /** The list of the keys. */
+  help(): void
 }
 
 /** The keys of the canvas, for its `onKeyDown` and `onBlur`: they work only while it has the focus itself. */
@@ -106,6 +108,8 @@ export function useBoardKeys(board: BoardKeys) {
         return board.add(act.kind)
       case 'zoom':
         return board.zoomTo(act.to)
+      case 'help':
+        return board.help()
     }
   }
   return {

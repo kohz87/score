@@ -50,4 +50,4 @@ export const joinedWords = (known: Known, from: string, to: string): string =>
   `Connected ${textOf(known, from)} to ${textOf(known, to)}`
 
 export const KEYS_HELP =
-  'Tab goes to the next card, arrows move it, Enter edits its text, Delete deletes it. C connects it with another card. S, B and F make a sticky, a box or a frame. Control Z undoes. Shift F10 opens the menu of the card. Escape, then Tab, leaves the board.'
+  'Tab goes to the next card, arrows move it, Enter edits its text, Delete deletes it. C connects it with another card. S, B and F make a sticky, a box or a frame. Control Z undoes. Shift F10 opens the menu of the card. Escape, then Tab, leaves the board. Question mark lists the keys.'

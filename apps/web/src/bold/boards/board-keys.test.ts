@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { keyAct, type KeyAct, type KeyPress, type KeyState } from './board-keys.ts'
+import { capsOf, KEYS, keyAct, type KeyAct, type KeyPress, type KeyState } from './board-keys.ts'
 
 // U2-5a: every key in every state, and a key for everything the mouse does.
 
@@ -22,7 +22,19 @@ const STATES: KeyState[] = yesNo.flatMap((editing) =>
     ),
   ),
 )
-const ALONE = ['s', 'b', 'f', 'c', 'Enter', 'Escape', 'Delete', 'Backspace', 'ContextMenu', 'F10']
+const ALONE = [
+  's',
+  'b',
+  'f',
+  'c',
+  'Enter',
+  'Escape',
+  'Delete',
+  'Backspace',
+  'ContextMenu',
+  'F10',
+  '?',
+]
 const HELD = ['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', '−', '0']
 const OTHERS = ['z', 'a', 'x', ' ', '1', 'Home', 'PageDown', 'F5', 'Shift', 'Dead', 'Unidentified']
 
@@ -55,6 +67,7 @@ function wanted({ key, shift, again }: KeyPress, now: KeyState): KeyAct | null {
     '0': () => ({ does: 'zoom', to: 'whole' }),
     ContextMenu: () => once(card ? { does: 'menu' } : null),
     F10: () => once(card && shift ? { does: 'menu' } : null),
+    '?': () => once({ does: 'help' }),
   }
   return table[key]?.() ?? null
 }
@@ -115,7 +128,43 @@ test('everything the mouse does on a board has a key', () => {
     'press Undo': [press('z', { control: true }), state(), 'undo'],
     'press − ': [press('-'), state(), 'zoom'],
     'press +': [press('+', { shift: true }), state(), 'zoom'],
+    'press Keys': [press('?', { shift: true }), state(), 'help'],
   }
   for (const [act, [key, now, does]] of Object.entries(mouse))
     expect(keyAct(key, now)?.does, act).toBe(does)
+})
+
+// U2-7a: the list a person reads and the keys that work are the same.
+
+/** What stands on a key, read back by somebody who only sees the list. */
+const NAMED: Record<string, string> = {
+  ...{ '←': 'ArrowLeft', '→': 'ArrowRight', '↑': 'ArrowUp', '↓': 'ArrowDown' },
+  ...{ Esc: 'Escape', '−': '-' },
+}
+const readBack = (caps: readonly string[]): KeyPress[] => {
+  const [shift, control] = [caps.includes('Shift'), caps.includes('Ctrl')]
+  return caps
+    .filter((cap) => cap !== 'Shift' && cap !== 'Ctrl')
+    .flatMap((cap) => cap.split(' '))
+    .map((cap) => press(NAMED[cap] ?? cap, { shift, control }))
+}
+const actsOf = (one: KeyPress) =>
+  STATES.map((now) => JSON.stringify(keyAct(one, now))).filter((act) => act !== 'null')
+
+test('every key of the list does something, and nothing two rows say is the same', () => {
+  for (const row of KEYS)
+    for (const one of readBack(capsOf(row)))
+      expect(new Set(actsOf(one)).size, `${row.words}: ${one.key}`).toBeGreaterThan(0)
+  expect(new Set(KEYS.map(({ words }) => words)).size).toBe(KEYS.length)
+  const said = KEYS.map((row) => capsOf(row).join(' '))
+  expect(new Set(said).size).toBe(said.length)
+})
+
+test('every act a key does is done by a key of the list too', () => {
+  const listed = new Set(KEYS.flatMap((row) => readBack(capsOf(row)).flatMap(actsOf)))
+  for (const key of [...ALONE, ...HELD, ...OTHERS])
+    for (const shift of yesNo)
+      for (const control of yesNo)
+        for (const act of actsOf(press(key, { shift, control })))
+          expect(listed.has(act), `${key} ${act}`).toBe(true)
 })
