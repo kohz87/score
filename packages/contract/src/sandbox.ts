@@ -6,9 +6,13 @@ import { z } from 'zod'
 export const SandboxKindSchema = z.enum(['docker', 'local'])
 export type SandboxKind = z.infer<typeof SandboxKindSchema>
 
+/** Where one call runs: as the agent's commands do, or in a browser on its own screen or on the shared one (RT.R6). */
+export const ApprovalPlaceKindSchema = z.enum(['docker', 'local', 'desk', 'shared-desk'])
+export type ApprovalPlaceKind = z.infer<typeof ApprovalPlaceKindSchema>
+
 /** Where a call that waits for a person would run. `kind` null: not known, so nobody can approve it. */
 export const ApprovalPlaceSchema = z.object({
-  kind: SandboxKindSchema.nullable(),
+  kind: ApprovalPlaceKindSchema.nullable(),
   network: z.boolean(),
   folder: z.string().nullable(),
 })
@@ -20,6 +24,8 @@ export const SandboxStatusSchema = z.object({
   docker: ReadySchema,
   /** `note`: what is weaker here although it is ready, as a sentence. */
   local: ReadySchema.extend({ note: z.string().nullable() }),
+  /** Screens with a browser for Score's own agents. */
+  desk: ReadySchema,
 })
 export type SandboxStatus = z.infer<typeof SandboxStatusSchema>
 

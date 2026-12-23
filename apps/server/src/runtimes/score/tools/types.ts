@@ -4,7 +4,8 @@ import type { Allowed } from './allowed.ts'
 
 /** Where a call runs. A change of any field makes an earlier permission void. */
 export interface Place {
-  sandbox: 'docker' | 'local'
+  /** `desk`: in the browser on the agent's own screen; `shared-desk`: in the one with the person's sign-ins. */
+  sandbox: 'docker' | 'local' | 'desk' | 'shared-desk'
   network: boolean
   /** The workspace, as a real path. */
   folder: string
@@ -41,11 +42,31 @@ export type CheckedCall =
       args: Record<string, unknown>
     }
   | { tool: 'own'; name: string; args: Record<string, unknown> }
+  /** `site`: `hostKeyOf` of the page it acts on, or opens. */
+  | { tool: 'browser'; desk: 'own' | 'shared'; action: BrowserAction; site: string }
+
+// prettier-ignore
+export const BROWSER_KEYS = [
+  'Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'Home', 'End', 'PageUp', 'PageDown', 'Space',
+] as const
+export type BrowserKey = (typeof BROWSER_KEYS)[number]
+
+/** `ref` names an element of the last reading; `target` is what it said there, for the card and to see that it is the same. */
+export type BrowserAction =
+  | { do: 'open'; url: string }
+  | { do: 'read' | 'look' | 'back' }
+  | { do: 'scroll'; by: number }
+  | { do: 'click'; ref: string; target: string }
+  | { do: 'type'; ref: string; target: string; text: string; enter: boolean }
+  | { do: 'key'; key: BrowserKey }
 
 /** `unknown`: it was started, and nobody can say whether it was done. It is never started again. */
 export interface ToolResult {
   state: 'ok' | 'error' | 'unknown'
   text: string
+  /** What the tool saw, kept in the media store; the model gets it as a picture where it can read one. */
+  picture?: { mediaId: string }
 }
 
 /** Runs one kind of tool. The first line of every `run` is `take(allowed)`. */
