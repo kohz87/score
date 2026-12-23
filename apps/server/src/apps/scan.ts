@@ -1,7 +1,7 @@
 /**
- * Reads the HTML of an app far enough to find its scripts (RT.U3-1), by the rules of the HTML standard. It needn't be
- * right for safety: only a script it found runs, and only as `script` gave it back (page.ts). Where it reads a page
- * differently from the browser, a script stays off.
+ * Reads the HTML of an app far enough to find its scripts (RT.U3-1), by the rules of the HTML standard. Where it reads a page
+ * differently from the browser, a script stays off: only one it found runs, and only as `script` gave it back (page.ts).
+ * That rests on both policies of page.ts. With the hashes alone, a script it missed could come from an address.
  */
 export interface Attribute {
   name: string
@@ -59,6 +59,7 @@ export function rewrite(html: string, { script, keeps }: Visitor): string {
   const out: string[] = []
   let done = 0
   let at = 0
+  let drawing = false
   for (;;) {
     const mark = from(MARK, html, at)
     if (!mark) break
@@ -90,6 +91,13 @@ export function rewrite(html: string, { script, keeps }: Visitor): string {
       at = ATTRIBUTE.lastIndex
     }
     at = TAG_END.lastIndex
+    if (/^(?:svg|math)$/i.test(name)) drawing = !closing
+    // Only there does a script end itself.
+    if (isScript && drawing && tag.endsWith('/>')) {
+      out.push(html.slice(done, mark.index), script([...attributes.values()], ''))
+      done = at
+      continue
+    }
     if (!isScript) {
       out.push(html.slice(done, mark.index), tag)
       done = at

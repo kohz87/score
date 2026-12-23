@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { oneLine, storable } from './texts.ts'
 
 // Contract section 28 (RT.U2): boards on which people and agents draw at the same moment. A board is never saved whole: every
 // act is one small change, and the server gives each its number (`seq`), which counts up by one on that board.
@@ -8,16 +9,8 @@ export const BOARD_CHANGES_PER_REQUEST = 50
 /** `GET …/changes` gives at most this many; a browser that missed more loads the board anew. */
 export const BOARD_CHANGES_PER_PAGE = 500
 
-/** Half a character pair and U+0000 don't come back from the database as they went in, so the copies would differ. */
-const storable = (text: string) => text.replaceAll('\0', '').toWellFormed()
-
 export const BoardIdSchema = z.string().min(1).max(100)
-export const BoardNameSchema = z
-  .string()
-  .overwrite((name) => storable(name).replace(/\p{Cc}+/gu, ' '))
-  .trim()
-  .min(1)
-  .max(120)
+export const BoardNameSchema = z.string().overwrite(oneLine).trim().min(1).max(120)
 export const BoardTextSchema = z.string().overwrite(storable).max(BOARD_TEXT_MAX)
 export const BoardSeqSchema = z.int().positive()
 

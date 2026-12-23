@@ -11,6 +11,7 @@ import { RoomDeletedSchema, SessionCompactedSchema } from './compaction.ts'
 import { GlobalFenceSchema, OrchestrationSummarySchema } from './orchestration.ts'
 import { WorkflowRunSummarySchema } from './workflows.ts'
 import { LookChangedSchema } from './themes.ts'
+import { AppDataChangedSchema, AppUpsertedSchema } from './apps.ts'
 import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
 import {
@@ -206,6 +207,9 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   // Boards (RT.U2, section 28).
   StreamEnvelopeSchema.extend({ type: z.literal('board.changed'), data: BoardChangedSchema }),
   StreamEnvelopeSchema.extend({ type: z.literal('board.upserted'), data: BoardUpsertedSchema }),
+  // Apps (RT.U3, section 29).
+  StreamEnvelopeSchema.extend({ type: z.literal('app.upserted'), data: AppUpsertedSchema }),
+  StreamEnvelopeSchema.extend({ type: z.literal('app.data.changed'), data: AppDataChangedSchema }),
 ])
 export type StreamEvent = z.infer<typeof StreamEventSchema>
 
