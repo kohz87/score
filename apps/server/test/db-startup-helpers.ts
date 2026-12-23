@@ -87,6 +87,10 @@ vi.mock('../src/hermes/index.ts', () => ({
   RewindBroker: class {},
   FakePort: class {},
   attachFakeLead: vi.fn(),
+  // Moving an agent away from Hermes has its own tests (test/hermes-copy); startup only hands the reader on.
+  createHermesCopySource: vi.fn(() => ({})),
+  jobsOfPort: vi.fn(() => ({})),
+  hermesPlaces: () => 'Hermes: made up',
   resolveHermesHome: () => `${startup.home}/hermes-home`,
 }))
 vi.mock('../src/hub/retention.ts', () => ({ pruneEvents: mocks.pruneEvents }))
