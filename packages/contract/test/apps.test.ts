@@ -49,7 +49,7 @@ test('no message and no request names an app, a chat, an address, an author or t
     [contract.AppPatchSchema, { asksModel: true }] as const,
     [contract.AppStateRequestSchema, { state: 1 }] as const,
     [contract.AppRefreshRequestSchema, { why: 'asked' }] as const,
-    [contract.AppAskRequestSchema, { prompt: 'x' }] as const,
+    [contract.AppAskRequestSchema, { version: 1, prompt: 'x' }] as const,
   ]
   for (const [schema, value] of requests) {
     expect(takes(schema, value)).toBe(true)
@@ -85,7 +85,7 @@ test('the limits hold at both ends', () => {
   at(contract.AppStateValueSchema, ['x'.repeat(65_534), 'ä'.repeat(32_767)], ['x'.repeat(65_535), 'ä'.repeat(32_768)]) // prettier-ignore
   at(contract.AppDataValueSchema, ['x'.repeat(1_048_574)], ['x'.repeat(1_048_575)])
   at(contract.AppStateValueSchema, [nested(100)], [nested(101), nested(30_000)])
-  at(contract.AppAskRequestSchema, [{ prompt: 'x'.repeat(16_000) }], [{ prompt: 'x'.repeat(16_001) }]) // prettier-ignore
+  at(contract.AppAskRequestSchema, [{ version: 1, prompt: 'x'.repeat(16_000) }], [{ version: 1, prompt: 'x'.repeat(16_001) }, { version: 1, prompt: ' \n' }, { version: 0, prompt: 'x' }]) // prettier-ignore
   at(contract.AppNameSchema, ['x'.repeat(80)], ['x'.repeat(81), ''])
   const limit = (tokensPerDay: unknown, moneyPerDay: unknown = null) => ({
     tokensPerDay,

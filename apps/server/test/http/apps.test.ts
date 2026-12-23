@@ -49,7 +49,7 @@ test('an app is saved from an agent’s folder, renamed, deleted and brought bac
   expect(changed).toMatchObject({ ...patch, name: 'Daily timer' })
   expect(detailOf(await server.send('PATCH', at, { model: null })).model).toBe(null)
   expect((await server.send('PATCH', at, {})).statusCode).toBe(400)
-  // Until RT.U3-5 gives the jobs.
+  // Without what renews apps, all of the change is refused.
   const daily = { refresh: { schedule: '0 8 * * *', timezone: 'UTC' }, name: 'Lost' }
   expect((await server.send('PATCH', at, daily)).statusCode).toBe(409)
   expect(server.apps.read(made.id).name).toBe('Daily timer')
@@ -107,6 +107,7 @@ test('a browser that isn’t paired gets 401 from every route, the page too', as
     ['POST', `${at}/versions`, body], ['POST', `${at}/versions/1/accept`], ['POST', `${at}/versions/1/decline`],
     ['POST', `${at}/versions/1/restore`], ['DELETE', `${at}/versions/1`], ['GET', `${at}/versions/1/page`],
     ['GET', `${at}/data`], ['PUT', `${at}/state`, { state: 1 }],
+    ['POST', `${at}/refresh`, { why: 'opened' }],
   ] as const // prettier-ignore
   // All there are: a new route has to be added here.
   const known = server.app.printRoutes({ commonPrefix: false }).match(/\b(GET|POST|PATCH|PUT|DELETE)\b/g)! // prettier-ignore
@@ -188,6 +189,9 @@ test('a schedule is made, ended and named in the transaction of the app', async 
       return { refresh: typeof wish === 'string' ? wish : { job: 'job-1' }, drafts: [] }
     },
     deleted: (_, app, deleted) => (calls.push([app.refresh, deleted]), []),
+    renamed: (_, app, before) => (calls.push([before, app.name]), []),
+    start: () => ({ answer: { started: true }, drafts: [] }),
+    dispatch: () => {},
     problem: () => 'The last refresh failed.',
   }
   const server = desk({ renewal })
@@ -202,6 +206,7 @@ test('a schedule is made, ended and named in the transaction of the app', async 
   await server.apps.undelete(id)
   const job = { job: 'job-1' }
   expect(calls).toEqual([
+    ['standup timer', 'Costs'],
     ['Costs', 'never', wish],
     [job, true],
     [job, false],

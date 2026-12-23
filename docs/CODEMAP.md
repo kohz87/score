@@ -1107,7 +1107,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
-- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`, `http/app-ask.ts`), `createAsker` and `tidy.ts` aren't started by the server yet (RT.U3-8).
+- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`, `http/app-ask.ts`), `createAsker`, `createRenewal`, the `apps.*` tools and `tidy.ts` aren't started by the server yet (RT.U3-8).
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1167,7 +1167,7 @@ likely to be the entry point for a change.
 - `apps/server/src/knowledge/` — vault files, notes, document index/uploads/scanning/zip, links, extraction, export and staging.
 - `apps/server/src/locks/` — OS-level lock helpers.
 - `apps/server/src/mcp/` — MCP access control, routes, and the server that checks switches and limits.
-- `apps/server/src/mcp/handlers/` — Score's own tools (rooms, tasks, orchestration, knowledge, boards), one list in `index.ts`.
+- `apps/server/src/mcp/handlers/` — Score's own tools (rooms, tasks, orchestration, knowledge, boards, apps), one list in `index.ts`.
 - `apps/server/src/mcp/handlers/boards.ts` — agents read boards and draw on them (RT.U2-3): the three tools, the run, the limits, the answers in words; `board-plan.ts` turns what an agent asks for into changes, `board-memory.ts` keeps which texts a run has read.
 - `apps/server/test/mcp/boards-tools.test.ts` — those tools by both ways in; `apps/server/test/score/boards-own-tools.property.test.ts` — author, run and unread texts under random calls.
 - `apps/server/test/mcp/mcp-listing.test.ts` — the tool listing and refusals, against `apps/server/test/fixtures/mcp/tools-list.json`.
@@ -1345,12 +1345,15 @@ likely to be the entry point for a change.
 - `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
 - `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`); add a newer one here when the reach test says so.
 - `apps/server/src/apps/own-script.ts` — Score's own script in an app's page: takes the port only from `top`, answers `ping`, gives the app `scoreApp`.
-- `apps/server/src/apps/apps.ts` — `createApps`: the way in to stored apps for routes and tools; all of it is the person's, but for `propose`, an agent's version that waits.
+- `apps/server/src/apps/apps.ts` — `createApps`: the way in to stored apps for routes and tools; all of it is the person's, but for `propose`, an agent's version that waits, and `renew`, its new data.
 - `apps/server/src/apps/versions.ts` — who makes a version and what then runs, pure.
 - `apps/server/src/apps/store.ts` — the only SQL on `apps` and `app_versions`; `tidy.ts` takes away what was deleted 30 days ago, `today.ts` sums a day of `app_calls`.
 - `apps/server/src/apps/source.ts` — reads the page an app is made from: a workspace file, an upload or a page typed into the chat; `names.ts` names it.
 - `apps/server/src/apps/problems.ts` — what of a page won't work as an app, in sentences.
-- `apps/server/src/apps/renewal.ts` — what RT.U3-5 gives: the job behind an app's schedule.
+- `apps/server/src/apps/renewal.ts` — what the store of apps needs of a refresh, as an interface.
+- `apps/server/src/apps/refresh.ts` — `createRenewal` (RT.U3-5): "Keeping it fresh". The repeating job of an app, the one turn that opening it starts, why nothing renews it, and which agents may (`renewersOf`).
+- `apps/server/src/mcp/handlers/apps.ts` — agents read apps in pieces, renew their data and bring versions that wait: the four tools, and who may use them.
+- `apps/server/test/apps/refresh*.test.ts`, `refresh-helpers.ts` — refreshes choice by choice, and two apps under random openings, ticks and choices; the tools are in `apps/server/test/mcp/apps-tools.test.ts`.
 - `apps/server/src/apps/ask.ts` — `createAsker`: an app's one question to a model, with its checks, time limit, places and what the app hears; making it ends what an earlier run of the server left open.
 - `apps/server/src/apps/ask-limit.ts` — the limit of a day, kept before each call, and the only SQL that writes `app_calls`.
 - `apps/server/src/apps/ask-report.ts` — what the questions of each app cost in a window, for Usage (joined by RT.U3-8).
