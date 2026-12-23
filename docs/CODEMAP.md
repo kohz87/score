@@ -1420,7 +1420,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/hermes-copy/preview.ts` — reads, plans, digest, what the browser gets.
 - `apps/server/src/domain/hermes-copy/blockers.ts` — Score's own blockers and the commands for Hermes.
 - `apps/server/src/domain/hermes-copy/standard-texts.ts` — hashes of Hermes' own `SOUL.md` texts.
-- `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original.
+- `apps/server/src/domain/hermes-copy/map-job.ts` — what becomes of a job; `map-task.ts` of a task; `provider-match.ts` finds the same provider in Score; `copied-work.ts` writes and undoes them; `copy-notes.ts` knows which copy belongs to which original; `copy-by-hand.ts` is one job given to another agent.
 - `apps/server/src/domain/hermes-copy/apply.ts` — the move; `around.ts` jobs and tasks for preview and move; `folder.ts` its folder; `moved-rows.ts` its rows.
 - `apps/server/src/domain/hermes-copy/back.ts` — the way back; `leave.ts` leaving, taking back, noting a removal.
 - `apps/server/src/hermes/live/subagent-setup.ts` — whether each profile is set up for subagents, and Apply.

@@ -1,20 +1,18 @@
 import {
-  ModelNameSchema,
   type CopyBlocker,
   type CopyItem,
   type CopyPart,
   type HermesCopyPreview,
   type HermesCopyTarget,
   type ModelChoice,
-  type ModelProviderKind,
   type ModelRef,
 } from '@score/contract'
 import { isCodingRuntime } from '../../engines/engine-of.ts'
-import { PRESETS, presetOf } from '../../runtimes/score/presets.ts'
 import { idMaker, itemOf, type Mapped, type Parts } from './plan-items.ts'
 import { planNotes, type PlannedNote } from './plan-notes.ts'
 import { planSkills, type FoundSkill, type PlannedSkill } from './plan-skills.ts'
 import { planTexts, type PlannedTexts } from './plan-texts.ts'
+import { modelAt, type ScoreProvider } from './provider-match.ts'
 import type { HermesJob, HermesSource, HermesTask } from './types.ts'
 
 // What a move from Hermes would do, from what was read alone (RT.R7-3). The preview shows it, and the move does exactly this.
@@ -29,7 +27,7 @@ export type Found = {
 /** What Score has already, and what it can take. */
 export interface Have {
   agentId: string
-  providers: readonly { id: string; kind: ModelProviderKind; origin: string; hasKey: boolean }[]
+  providers: readonly ScoreProvider[]
   /** Null: Codex didn't say what it offers. */
   codexModels: readonly string[] | null
   skills: readonly { name: string; digest: string }[]
@@ -69,29 +67,7 @@ export interface CopyPlan {
   blockers: CopyBlocker[]
 }
 
-/** (unverified) Hermes' names for the providers whose addresses Score knows. Any other one is never guessed. */
-const PRESET_OF: ReadonlyMap<string, string> = new Map([
-  ...PRESETS.map(({ id }) => [id, id] as const),
-  ['openai-api', 'openai'],
-  ['gemini', 'google'],
-  ['nano-gpt', 'nanogpt'],
-])
-
 const EMPTY = { role: '', persona: '', instructions: '' }
-
-function modelAt(ref: ModelRef, have: Have): { choice: ModelChoice } | { why: string } {
-  const preset = PRESET_OF.get(ref.provider)
-  const label = PRESETS.find(({ id }) => id === preset)?.label ?? ref.provider
-  const provider = have.providers.find(
-    ({ kind, origin, hasKey }) =>
-      hasKey && preset !== undefined && presetOf(kind, origin)?.id === preset,
-  )
-  if (!provider) return { why: `Score has no key for ${label}.` }
-  const model = ModelNameSchema.safeParse(ref.model)
-  return model.success
-    ? { choice: { providerId: provider.id, model: model.data } }
-    : { why: 'Score can’t use a model with this name.' }
-}
 
 type FoundModel = Awaited<ReturnType<HermesSource['model']>>
 
@@ -123,7 +99,7 @@ function planModel(found: FoundModel, have: Have, coding: boolean) {
   const at =
     found.signIn === 'chatgpt'
       ? { why: 'It uses your ChatGPT sign-in, which only Codex can use.' }
-      : modelAt(found, have)
+      : modelAt(found, have.providers)
   const model = 'choice' in at ? at.choice : null
   const same = (a: ModelChoice, b: ModelChoice | null) =>
     a.providerId === b?.providerId && a.model === b.model
@@ -132,7 +108,7 @@ function planModel(found: FoundModel, have: Have, coding: boolean) {
     'choice' in at ? itemOf(main, 'copied') : itemOf(main, 'left', [at.why, 'Pick a model.']),
     ...found.fallbacks.map((ref) => {
       const spare = shown('spare', ref)
-      const there = modelAt(ref, have)
+      const there = modelAt(ref, have.providers)
       if ('why' in there) return itemOf(spare, 'left', [there.why])
       if ([model, ...fallbacks].some((one) => same(there.choice, one)))
         return itemOf(spare, 'left', ['The agent has this model already.'])
@@ -188,8 +164,8 @@ export function inOrder(found: Found): Found {
   }
 }
 
-export function planCopy(given: Found, to: HermesCopyTarget, have: Have): CopyPlan {
-  const found = inOrder(given)
+/** `found`: `inOrder`, so that the plan doesn't depend on how it was read. */
+export function planCopy(found: Found, to: HermesCopyTarget, have: Have): CopyPlan {
   const coding = isCodingRuntime(to)
   const blockers: CopyBlocker[] = []
   const parts = {} as Parts
@@ -265,6 +241,9 @@ export function planCopy(given: Found, to: HermesCopyTarget, have: Have): CopyPl
     const mine = task.assignee === have.agentId
     const running = task.status === 'running'
     if (running && mine) blockers.push({ kind: 'hermes_task', id: task.id, label: task.title })
+    // Its copy is off, but Hermes starts the original by itself: the work would be done and paid for twice.
+    if (task.status === 'ready' && mine)
+      blockers.push({ kind: 'hermes_ready', id: task.id, label: task.title })
     const why = running
       ? 'This task is running in Hermes.'
       : coding

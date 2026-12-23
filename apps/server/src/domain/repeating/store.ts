@@ -152,7 +152,8 @@ function firstTime(
   return next.toISOString()
 }
 
-const hostZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+/** The computer's zone, for a job that names none. */
+export const hostZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const stored = (model: unknown) => (model ? JSON.stringify(model) : null)
 
 export function createRepeating(

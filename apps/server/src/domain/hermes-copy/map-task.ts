@@ -1,4 +1,4 @@
-import { cut, leftInWords } from './map-job.ts'
+import { cut, notCopied } from './map-job.ts'
 import type { HermesTask } from './types.ts'
 
 // A task of Hermes as one of Score's (RT.R7-5). Pure. No copy is ready, running or wanted, so nothing starts by itself. What
@@ -164,7 +164,7 @@ export function mapTask(task: HermesTask, have: TaskHave): MappedTask {
     .flatMap((comment, index) =>
       inLines(comment.text).map((line) => ({ ...comment, n: first + index, text: line })),
     )
-  if (task.left.length) why.push(`Not copied: ${leftInWords(task.left)}.`)
+  why.push(...notCopied(task.left))
   return {
     result: why.length ? 'changed' : 'copied',
     why: why.length ? why.join(' ') : null,

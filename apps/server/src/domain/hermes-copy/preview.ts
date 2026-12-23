@@ -19,6 +19,7 @@ import {
   assertOnHermes,
   commandsFor,
   gatewaysToStop,
+  holdCommand,
   othersOnHermes,
   ownBlockers,
   pauseCommand,
@@ -263,17 +264,28 @@ export function judgeCopy(
     id,
     state: id === agentId ? own : (shared ?? 'unknown'),
   }))
+  const tasks = 'error' in found.tasks ? [] : found.tasks.value
+  /** Without a command for it, its name says what to do. */
+  const byHand = (blocker: CopyPlan['blockers'][number]) => {
+    const { kind, id, label } = blocker
+    if (kind === 'hermes_job' && pauseCommand(agentId, id) === null)
+      return { ...blocker, label: `${label}: turn it off in Hermes by hand` }
+    const task = kind === 'hermes_ready' && tasks.find((one) => one.id === id)
+    return task && holdCommand(task) === null
+      ? { ...blocker, label: `${label}: hold it in Hermes by hand` }
+      : blocker
+  }
   const preview = HermesCopyPreviewSchema.parse({
     ...{ agentId, to, digest, parts: shownParts(plan, whole), changedInScore: changed },
-    blockers: [
-      ...ownBlockers(sqlite, agentId, to),
-      ...plan.blockers.map((blocker) =>
-        blocker.kind === 'hermes_job' && pauseCommand(agentId, blocker.id) === null
-          ? { ...blocker, label: `${blocker.label}: turn it off in Hermes by hand` }
-          : blocker,
-      ),
-    ],
-    first: commandsFor(agentId, 'error' in found.jobs ? [] : found.jobs.value, gateways),
+    blockers: [...ownBlockers(sqlite, agentId, to), ...plan.blockers.map(byHand)],
+    first: commandsFor(
+      agentId,
+      {
+        jobs: 'error' in found.jobs ? [] : found.jobs.value,
+        tasks,
+      },
+      gateways,
+    ),
     model: { suggested: profile.model, signIn },
   })
   return { plan, sources, preview }

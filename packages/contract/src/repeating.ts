@@ -153,8 +153,12 @@ export const PatchRepeatingJobSchema = z
 export type PatchRepeatingJob = z.infer<typeof PatchRepeatingJobSchema>
 
 /** `POST /api/routines/:id/move`: create the job for another agent, then remove it from this one. Answers with the new
- * job; when the removal fails, `leftBehind` is the old id (both exist; the person removes one). */
-export const MoveRepeatingJobSchema = z.object({ agentId: AgentIdSchema }).strict()
+ * job; when the removal fails, `leftBehind` is the old id (both exist; the person removes one). A job that can't come along
+ * whole is refused first (`409 job_changes`, `RepeatingJobChanges` in `details`); `accepts` sends these words back. */
+export const MoveRepeatingJobSchema = z
+  .object({ agentId: AgentIdSchema, accepts: z.string().min(1).max(20_000).optional() })
+  .strict()
+export const RepeatingJobChangesSchema = z.object({ why: z.string().min(1) })
 export const MovedRepeatingJobSchema = z.object({
   job: RepeatingJobSchema,
   leftBehind: z.string().min(1).nullable(),

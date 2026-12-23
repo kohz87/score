@@ -3274,7 +3274,7 @@ profile). **RT.R5-1 adds the shapes only: until RT.R5-7 every agent's job is sti
 | `GET /api/routines` | | | `RepeatingJobsResponse` `{ items: RepeatingJob[], unreadable: AgentId[] }`: every agent's repeating jobs |
 | `POST /api/agents/:agentId/routines` | paired browser, Idempotency-Key | `CreateRepeatingJob` `{ title, schedule, prompt, timezone?, model?, deliverTo?, spendCapUsd? }` | `RepeatingJob` |
 | `PATCH /api/routines/:id` | paired browser | `PatchRepeatingJob` (any of `enabled, title, schedule, prompt, timezone, model, deliverTo, spendCapUsd`; `model: null` unpins, `deliverTo: null` sends nowhere, `spendCapUsd: null` takes the cap away) | `RepeatingJob` |
-| `POST /api/routines/:id/move` | paired browser, Idempotency-Key | `{ agentId }` | `MovedRepeatingJob` `{ job, leftBehind }`: created for the other agent, then removed from this one; `leftBehind` is the old id when its removal failed (both exist) |
+| `POST /api/routines/:id/move` | paired browser, Idempotency-Key | `{ agentId, accepts? }` | `MovedRepeatingJob` `{ job, leftBehind }`: created for the other agent, then removed from this one; `leftBehind` is the old id when its removal failed (both exist); `409 job_changes` with `{ why }` in `details` when not all of a Hermes job comes along |
 | `GET /api/recipe-schedules` | | | `RecipeSchedulesResponse` |
 | `PUT /api/workflows/:workflowId/schedule` | paired browser | `RecipeScheduleRequest` `{ schedule, timezone, roomId, enabled }` | `RecipeSchedule` |
 | `DELETE /api/workflows/:workflowId/schedule` | paired browser | | `{ workflowId }` |
@@ -3286,6 +3286,10 @@ profile). **RT.R5-1 adds the shapes only: until RT.R5-7 every agent's job is sti
   that chat as the agent's message, redacted, once. A job without it keeps its output in the agent's runs.
 - Moving a job: Score creates it for the other agent (same title, schedule, prompt, pinned model, results), then removes the old
   one; past runs stay with the first agent.
+- Moving a job of Hermes makes a copy in Score that is off; the old one stays (`leftBehind`). What doesn't come along is said first:
+  `409 job_changes` with the sentences in `details.why`, and nothing is made. The same request with `accepts` set to exactly these
+  sentences makes the copy; other words than the ones that hold now are refused the same way. A job that can't be copied (only a
+  script, for example), or that has a copy with another agent already, is `409 conflict`.
 - A recipe's schedule is Score's: one run per fire, started as a job in its chat (`roomId`). Score has to be running at that
   time; a fire it missed is recorded as `missed` and never run late on its own (Run now starts it). A fire Score can't start
   (the recipe was archived, the chat is gone, work is paused) is `failed` with a reason.
@@ -3489,8 +3493,8 @@ change there the person does with a command that is shown.
 - An item `{ id, label, text, bytes, result, why }` is `copied`, `changed` or `left`; `why` is a sentence, and null only for `copied`. Keys are
   taken out of every string that comes from Hermes: each `text`, `label`, `why` and `failed`, the blockers, the commands, and the `title` in
   `onTwice`.
-- `blockers` are those of §24, and `hermes_job` (still on in Hermes), `hermes_task` (running there) and `hermes_part` (a part that couldn't
-  be read or doesn't fit; `id` is its name). `first` `{ why, command }[]` is what the person does in Hermes.
+- `blockers` are those of §24, and `hermes_job` (still on in Hermes), `hermes_task` (running there), `hermes_ready`
+  (a task of this agent that Hermes can start at any time) and `hermes_part` (a part that couldn't be read or doesn't fit; `id` is its name). `first` `{ why, command }[]` is what the person does in Hermes.
 - `model` `{ suggested, signIn }`; `signIn` is `key`, `chatgpt` or `other`.
 - `notes`, `skills`, `jobs` and `tasks` in the request are the ids of the ticked items; nothing else of the browser is used. `keep` names
   the texts of `changedInScore` that stay as they are in Score; Hermes' text is taken for the others.

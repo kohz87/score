@@ -1,7 +1,13 @@
-import type { AgentSummary, RepeatingJob, Room } from '@score/contract'
+import {
+  RepeatingJobChangesSchema,
+  type AgentSummary,
+  type RepeatingJob,
+  type Room,
+} from '@score/contract'
 import { useState } from 'react'
+import { ApiError } from '../../data/api.ts'
 import { agentDisplayName } from '../bold-agents.ts'
-import { DeleteConfirm, LeftBehindNote, MoveNote } from './RepeatingNotes.tsx'
+import { ChangesNote, DeleteConfirm, LeftBehindNote, MoveNote } from './RepeatingNotes.tsx'
 import { AssignField } from './RepeatingAssignField.tsx'
 import { ModelField } from './RepeatingModelField.tsx'
 import { ResultsField } from './RepeatingResultsField.tsx'
@@ -22,6 +28,12 @@ import { useRepeatingActions } from './repeating-queries.ts'
 // agent moves the job first (contract §22), then the rest goes to the job's new id.
 
 type Base = { job: RepeatingJob; form: RepeatingForm; target: string | null }
+
+/** The server's words for what a move would lose; null for any other error. */
+const changesIn = (error: unknown): string | null =>
+  error instanceof ApiError && error.code === 'job_changes'
+    ? (RepeatingJobChangesSchema.safeParse(error.details).data?.why ?? null)
+    : null
 
 const say = (error: unknown, fallback: string) =>
   error instanceof Error && 'code' in error && error.code !== 'request_failed' && error.message
@@ -62,6 +74,8 @@ export function RepeatingPanel({
   const [recipes, setRecipes] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState<{ id: string; agentId: string } | null>(null)
+  /** For one agent: the next one may lose something else. */
+  const [changes, setChanges] = useState<{ agentId: string; why: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const busy = Object.values(actions).some((action) => action.isPending)
   const change = (patch: Partial<RepeatingForm>) => setForm((now) => ({ ...now, ...patch }))
@@ -80,10 +94,11 @@ export function RepeatingPanel({
     chats.push({ id: saved.roomId, name: saved.roomName })
   const moving = base !== null && form.agentId !== base.form.agentId
 
-  async function save() {
+  async function save(accepts?: string) {
     const problem = formProblem(form, directId)
     if (problem) return setError(problem)
     setError(null)
+    setChanges(null)
     try {
       if (!base) {
         await actions.create.mutateAsync({
@@ -99,6 +114,7 @@ export function RepeatingPanel({
           id: current.id,
           agentId: form.agentId,
           from: before.agentId,
+          ...(accepts === undefined ? {} : { accepts }),
         })
         current = moved.job
         leftBehind = moved.leftBehind
@@ -112,7 +128,9 @@ export function RepeatingPanel({
       setBase({ job: current, form, target: deliverId(form, directId) })
       if (!leftBehind) onClose()
     } catch (caught) {
-      setError(say(caught, 'Couldn’t save that. Try again.'))
+      const why = changesIn(caught)
+      if (why === null) setError(say(caught, 'Couldn’t save that. Try again.'))
+      else setChanges({ agentId: form.agentId, why })
     }
   }
 
@@ -189,6 +207,9 @@ export function RepeatingPanel({
         onRoom={(roomId) => change({ roomId })}
       />
       {moving && <MoveNote from={nameOf(base.form.agentId)} to={nameOf(form.agentId)} />}
+      {changes?.agentId === form.agentId && (
+        <ChangesNote why={changes.why} busy={busy} onAccept={() => void save(changes.why)} />
+      )}
       {left && (
         <LeftBehindNote
           agent={nameOf(left.agentId)}

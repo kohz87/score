@@ -1,8 +1,10 @@
 import { ENGINE_CAPABILITIES, type RoutineSummary, type TaskDetail } from '@score/contract'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { deriveTaskEvents } from '../../src/domain/tasks.ts'
-import { ownWork } from '../../src/engines/own-work.ts'
+import type { HermesJob } from '../../src/domain/hermes-copy/types.ts'
+import { ownWork, type OwnWorkDeps } from '../../src/engines/own-work.ts'
 import { enginePort, type EnginePort } from '../../src/engines/registry.ts'
+import { jobsOfPort } from '../../src/hermes/fake/copy-source.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { storeAgent, storeProfile, type Call } from './engines-helpers.ts'
@@ -23,12 +25,13 @@ export function withOwnWork(
   port: HermesPort | EnginePort,
   { db, ingest, clock }: { db: ScoreDb; ingest: Pick<Ingest, 'submit'>; clock?: () => number },
   wake: () => void = () => undefined,
+  source: OwnWorkDeps['source'] = jobsOfPort(port),
 ): EnginePort {
   const guarded = enginePort({ port, db })
   return enginePort({
     port: guarded,
     own: ownWork({
-      ...{ db, ingest, guarded, wake, ...(clock ? { clock } : {}) },
+      ...{ db, ingest, guarded, wake, source, ...(clock ? { clock } : {}) },
       engineOf: guarded.engines.engineOf,
     }),
   })
@@ -92,6 +95,17 @@ export function ownWorld(db: ScoreDb) {
   )
   const ingest = createIngest(db, { clock: () => NOW, deriveEvents: deriveTaskEvents })
   let woken = 0
-  const port = withOwnWork(hermes.port, { db, ingest, clock: () => NOW }, () => void (woken += 1))
-  return { hermes, ingest, port, woken: () => woken }
+  /** What a job in Hermes has that its list doesn't say, by the id in that list. */
+  const more = new Map<string, Partial<HermesJob>>()
+  // Read from the files in live mode, so it is no call of the port.
+  const listed = jobsOfPort({
+    listRoutines: async (agentId) => hermes.jobs.filter((one) => one.id.startsWith(`${agentId}:`)),
+  })
+  const source = {
+    jobs: async (agentId: string) =>
+      (await listed.jobs(agentId)).map((job) => ({ ...job, ...more.get(`${agentId}:${job.id}`) })),
+  }
+  const wake = () => void (woken += 1)
+  const port = withOwnWork(hermes.port, { db, ingest, clock: () => NOW }, wake, source)
+  return { hermes, ingest, more, port, woken: () => woken }
 }

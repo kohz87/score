@@ -49,13 +49,14 @@ test('a move to the agent that has it changes nothing', async () => {
   expect(count('score_repeating')).toBe(0)
 })
 
+const NOT_WHOLE = 'Score can’t read this job’s whole text. Write it again here.'
 test.each([
-  ['cut', { descriptionComplete: false }],
-  ['empty', { description: '' }],
-])('a job whose text is %s is never copied', async (_, change) => {
+  ['cut', { descriptionComplete: false }, NOT_WHOLE],
+  ['empty', { description: '' }, 'Score can’t copy this job. It has no text for the agent.'],
+])('a job whose text is %s is never copied', async (_, change, message) => {
   hermes.jobs = [hermesJob('builder:j1', change)]
   await expect(port.moveRoutine('builder:j1', 'reviewer', 'k1')).rejects.toMatchObject({
-    message: 'Score can’t read this job’s whole text. Write it again here.',
+    message,
   })
   expect(count('score_repeating')).toBe(0)
 })

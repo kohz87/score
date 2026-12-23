@@ -57,6 +57,8 @@ export const repeating = {
   unreadable: [] as string[],
   schedules: [] as Record<string, unknown>[],
   moveLeftBehind: null as string | null,
+  /** What the server says a moved job loses, by the agent it goes to. */
+  moveChanges: {} as Record<string, string>,
   fail: new Set<string>(),
   /** `METHOD path`s whose next request is lost on the way (a network error), once each. */
   drop: new Set<string>(),
@@ -98,6 +100,7 @@ beforeEach(() => {
     unreadable: [],
     schedules: [],
     moveLeftBehind: null,
+    moveChanges: {},
     fail: new Set<string>(),
     drop: new Set<string>(),
     phone: false,
@@ -208,7 +211,12 @@ beforeEach(() => {
           }),
         )
       if (method === 'POST' && path.endsWith('/move')) {
-        const to = (body as { agentId: string }).agentId
+        const { agentId: to, accepts } = body as { agentId: string; accepts?: string }
+        const why = repeating.moveChanges[to]
+        if (why !== undefined && why !== accepts)
+          return Promise.resolve(
+            json({ error: { code: 'job_changes', message: why, details: { why } } }, 409),
+          )
         const old = repeating.jobs.find((item) => path.includes(`/${item.id}/`))!
         return Promise.resolve(
           json({

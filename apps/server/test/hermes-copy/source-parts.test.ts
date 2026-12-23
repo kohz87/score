@@ -18,6 +18,7 @@ describe('skills', () => {
   test('every file of a skill is among its files or named with a reason (property)', async () => {
     const name = fc.constantFrom(
       ...['a.md', 'b.sh', 'c.bin', '.hidden', 'auth.json', 'my-secret.txt', 'big.md', 'x.pem'],
+      ...['token.json', 'prod.env', 'Cookies.txt'],
     )
     const folder = fc.constantFrom('', 'scripts/', 'references/deep/', 'secrets/', '.git/')
     const contentOf = (path: string) => {

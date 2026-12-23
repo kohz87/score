@@ -5,7 +5,16 @@ import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 import { button, field, refusal } from '../providers/providers-test-utils.tsx'
 import { disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
-import { builder, designer, digestOf, leadBlocked, leadFree, PAUSE, STOP } from './move-fixtures.ts'
+import {
+  builder,
+  designer,
+  digestOf,
+  leadBlocked,
+  leadFree,
+  HOLD,
+  PAUSE,
+  STOP,
+} from './move-fixtures.ts'
 import { answer, moved, next, openMove, toLast, fakeDialogs } from './move-test-utils.tsx'
 import { NO_CHANGES, NO_CHOICES } from './move-model.ts'
 import { MoveParts } from './MoveParts.tsx'
@@ -131,11 +140,13 @@ test('blockers, the commands exactly as the server wrote them, and looking again
   const link = await within(blockers).findByRole('link', { name: 'Team room' })
   expect(link.getAttribute('href')).toBe('/b?room=room-1')
   expect(blockers.textContent).toContain('Morning overview: this job is still on in Hermes')
+  expect(blockers.textContent).toContain('Read the plan: Hermes can start this task at any time')
   expect(button('Next').disabled).toBe(true)
   const commands = screen.getByRole('list', { name: 'Commands for Hermes' })
   expect(commands.getAttribute('data-protected')).toBe('block')
   expect([...commands.querySelectorAll('code')].map((code) => code.textContent)).toEqual([
     PAUSE.command,
+    HOLD.command,
     STOP.command,
   ])
   fireEvent.click(within(commands).getAllByRole('button', { name: 'Copy' })[0]!)

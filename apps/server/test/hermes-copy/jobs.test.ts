@@ -22,7 +22,13 @@ import { goBack, hermesJob, moveOver } from './copied-work-helpers.ts'
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 const have = (change: Partial<JobHave> = {}): JobHave => ({
-  ...{ now: iso(T0), hostZone: 'UTC', shownZone: 'UTC', providers: new Set(['openrouter']) },
+  ...{ now: iso(T0), hostZone: 'UTC', shownZone: 'UTC' },
+  providers: [
+    {
+      ...{ id: 'openrouter', kind: 'openai-compatible', hasKey: true },
+      origin: 'https://openrouter.ai',
+    },
+  ],
   ...change,
 })
 
@@ -420,6 +426,8 @@ describe('in Score', () => {
     add.run('with-key', 0, 'sealed', '1234')
     add.run('no-key', 0, null, null)
     add.run('local', 1, null, null)
-    expect([...jobHave(r.db.sqlite, r.at()).providers]).toEqual(['local', 'with-key'])
+    const { providers } = jobHave(r.db.sqlite, r.at())
+    const usable = providers.filter(({ hasKey }) => hasKey)
+    expect(usable.map(({ id }) => id)).toEqual(['local', 'with-key'])
   })
 })

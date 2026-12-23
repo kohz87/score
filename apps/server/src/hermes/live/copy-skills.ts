@@ -13,8 +13,17 @@ type Skill = Awaited<ReturnType<HermesSource['skills']>>[number]
 /** Enough to say "too many"; a folder without end is never walked to its end. */
 const MAX_SEEN = 5000
 const MAX_DEPTH = 8
-/** Files that hold sign-ins, wherever they lie. Never opened; hidden ones aren't either. */
-const SECRET_FILE = /^auth\.json$|^state\.db|credential|secret|\.(?:pem|key|p12|pfx)$/i
+/**
+ * Files that hold sign-ins, wherever they lie. Never opened; hidden ones aren't either. By name only, so rather one too many
+ * (`tokens.css`): it is named as left behind. `tokenizer` is a word of its own.
+ */
+const SECRET_FILE = new RegExp(
+  [
+    ...['^auth\\.json$', '^state\\.db', '^id_', '^env(?:\\.|$)', 'credential', 'secret', 'cookie'],
+    ...['token(?!i[sz])', 'service.?account', '\\.(?:env|pem|key|p12|pfx)(?:\\.|$)'],
+  ].join('|'),
+  'i',
+)
 const SECRET_FOLDER = /^(?:credentials?|secrets?)$/i
 const LINK = 'It is a link. Score doesn’t follow links.'
 const SECRET = 'It may hold a sign-in, so Score didn’t open it.'

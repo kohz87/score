@@ -190,6 +190,21 @@ test('a planted key leaves in no part, and the text around it stays (property)',
   )
 })
 
+/** Names of files with a sign-in that no key of a known form gives away, in the letters people use. */
+const KEY_FILES = [
+  ...[
+    'token.json',
+    'google_token.json',
+    'refreshToken.txt',
+    'prod.env',
+    'PROD.ENV.local',
+    'env.sh',
+  ],
+  ...['id_rsa', 'ID_ED25519.pub', 'service-account.json', 'ServiceAccount.json', 'cookies.txt'],
+  ...['Cookies', 'server.pem', 'SERVER.PEM.bak', 'tls.Key', 'client.p12', 'Credentials.json'],
+]
+const PLAIN = ['environment.md', 'keyboard.md', 'tokenizer.md', 'valid_id.md']
+
 test('secret files are never opened, and nothing in the folder changes', async () => {
   plant('Nothing special.')
   const db = hermes.board()
@@ -197,28 +212,33 @@ test('secret files are never opened, and nothing in the folder changes', async (
   db.close()
   for (const folder of ['', '../../', 'skills/team/plan/'])
     for (const name of ['.env', 'auth.json', 'state.db']) hermes.write(`${folder}${name}`, 'trap')
+  for (const name of KEY_FILES) hermes.write(`skills/team/plan/${name}`, 'trap')
+  for (const name of PLAIN) hermes.write(`skills/team/plan/${name}`, 'Text.')
   hermes.write('sessions/s1.json', 'trap')
   const opened: string[] = []
   for (const name of ['openSync', 'readFileSync', 'open', 'readFile'] as const) {
     const real = fs[name] as (...args: unknown[]) => unknown
     vi.spyOn(fs, name).mockImplementation(((path: unknown, ...rest: unknown[]) => {
       opened.push(String(path).slice(hermes.home.length + 1))
-      if (/\.env|auth\.json|state\.db|s1\.json/.test(String(path)))
+      if (
+        /\.env|auth\.json|state\.db|s1\.json/.test(String(path)) ||
+        KEY_FILES.some((name) => String(path).endsWith(`/${name}`))
+      )
         throw new Error('A trap was opened')
       return real.call(fs, path, ...rest)
     }) as never)
   }
   const read = await everything(hermes.source())
   vi.restoreAllMocks()
-  expect(opened.sort()).toEqual([
-    ...['AGENTS.md', 'SOUL.md', 'cron/jobs.json', 'memories/MEMORY.md', 'memories/USER.md'],
-    ...['profile.yaml', 'skills/team/plan/SKILL.md'],
-  ])
-  expect(read.skills[0]!.left.map(({ path }) => path).sort()).toEqual([
-    '.env',
-    'auth.json',
-    'state.db',
-  ])
+  expect(opened.sort()).toEqual(
+    [
+      ...['AGENTS.md', 'SOUL.md', 'cron/jobs.json', 'memories/MEMORY.md', 'memories/USER.md'],
+      ...['profile.yaml', ...['SKILL.md', ...PLAIN].map((name) => `skills/team/plan/${name}`)],
+    ].sort(),
+  )
+  expect(read.skills[0]!.left.map(({ path }) => path).sort()).toEqual(
+    ['.env', 'auth.json', 'state.db', ...KEY_FILES].sort(),
+  )
   const before = treeOf(hermes.root)
   await everything(hermes.source())
   expect(treeOf(hermes.root)).toEqual(before)

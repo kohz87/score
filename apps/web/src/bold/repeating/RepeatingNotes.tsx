@@ -1,5 +1,5 @@
-// Tasks › Repeating (TR.2): the three notes that ask the person to decide something, so each is a protected surface:
-// the move note (mock-up 28-tasks-edit), "still has it" after a move that couldn't remove the old job, and Delete.
+// Tasks › Repeating (TR.2): the notes that ask the person to decide something, so each is a protected surface:
+// the move note (mock-up 28-tasks-edit), what a moved job loses, "still has it" after a move that couldn't remove the old job, and Delete.
 
 export function MoveNote({ from, to }: { from: string; to: string }) {
   return (
@@ -9,6 +9,27 @@ export function MoveNote({ from, to }: { from: string; to: string }) {
         Score creates the job for {to} and then removes {from}’s. {from}’s past runs stay in {from}
         ’s history. If one step fails, nothing is lost: the card says which agent has it.
       </span>
+    </div>
+  )
+}
+
+/** What of a Hermes job doesn't come along: said before anything is made. */
+export function ChangesNote({
+  why,
+  busy,
+  onAccept,
+}: {
+  why: string
+  busy: boolean
+  onAccept: () => void
+}) {
+  return (
+    <div className="bold-rj-note" role="alert" data-protected="block">
+      <b>Not all of it comes along</b>
+      <span>{why}</span>
+      <button type="button" disabled={busy} onClick={onAccept}>
+        Move it like this
+      </button>
     </div>
   )
 }

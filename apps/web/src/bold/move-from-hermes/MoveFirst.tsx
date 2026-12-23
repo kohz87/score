@@ -14,6 +14,7 @@ const WORDS: Readonly<Record<CopyBlocker['kind'], string | null>> = {
   run: 'this isn’t finished',
   hermes_job: 'this job is still on in Hermes',
   hermes_task: 'this task is running in Hermes',
+  hermes_ready: 'Hermes can start this task at any time, so hold it there first',
   // Its label says it all.
   hermes_part: null,
 }
