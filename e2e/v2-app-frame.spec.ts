@@ -111,8 +111,9 @@ test('an app that hangs is told, at its start and later, and Score goes on and c
   const hang = `<button id="go">Go</button><script>document.getElementById('go').addEventListener('click',()=>setTimeout(()=>{for(;;);},50))</script>`
   await show(page, { later: { html: hang } })
   await inside(page, 'later').getByRole('button').click()
+  // Ten seconds at most, and five more each time that a busy machine was late itself.
   await expect(row(page, 'later')).toHaveText('This app has stopped answering.', {
-    timeout: 15_000,
+    timeout: 25_000,
   })
   await page.getByRole('button', { name: 'Load it again' }).click()
   await expect(inside(page, 'later').getByRole('button')).toBeVisible()

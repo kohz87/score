@@ -27,6 +27,7 @@ import {
   decideVersion,
   deleteApp,
   freeAppName,
+  isDeletedApp,
   listApps,
   makerOf,
   makersModel,
@@ -78,6 +79,8 @@ export interface Apps {
   change(id: string, patch: AppPatch): Promise<App>
   /** A person opened it, or pressed the button. */
   refresh(id: string, why: AppRefreshRequest['why']): Promise<AppRefreshResponse>
+  /** Tells the open pages of each app whose refresh went wrong, or right again, since this was last asked. */
+  tellRefreshes(): Promise<void>
   remove(id: string): Promise<void>
   undelete(id: string): Promise<App>
   saveState(id: string, state: AppJson): void
@@ -135,6 +138,9 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
       const value = act(sqlite, now)
       return { value, drafts: value ? [upserted(sqlite, id)] : [] }
     })
+
+  /** What was wrong with the refresh of each app when the open pages were last told. */
+  let toldOf: ReadonlyMap<string, string | null> = new Map()
 
   // Reading a page of 2 MB takes a while, and its text never changes.
   const known = new Map<string, Found>()
@@ -248,6 +254,21 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
       })
       if (answer.started) renewal?.dispatch()
       return answer
+    },
+    async tellRefreshes() {
+      const now = db.read((sqlite) =>
+        listApps(sqlite).map(({ id }) => [id, renewal?.problem(sqlite, id) ?? null] as const),
+      )
+      // One that is new here is told of only when something is wrong.
+      const changed = now.filter(([id, problem]) => problem !== (toldOf.get(id) ?? null))
+      if (changed.length > 0)
+        await write((sqlite) => ({
+          value: undefined,
+          drafts: changed
+            .filter(([id]) => !isDeletedApp(sqlite, id))
+            .map(([id]) => upserted(sqlite, id)),
+        }))
+      toldOf = new Map(now)
     },
     remove: (id) =>
       write((sqlite, now) => {

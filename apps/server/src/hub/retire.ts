@@ -12,6 +12,10 @@ export function retireMedia(media: MediaStore): {
   return media.sweep()
 }
 
+/**
+ * Score's own changes: each has an identity that never comes again, so its key is only worth something for a moment. A new
+ * source belongs here or, with a reason, in the list of `retention-sources.test.ts`, which finds every one in the code.
+ */
 export const INTERNAL_OBSERVATION_SOURCES = [
   'approval-sweep',
   'approval-expiry',
@@ -29,6 +33,26 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'boards',
   'apps',
   'code',
+  'agent-engine',
+  'agent-fallback',
+  'agent-file',
+  'agent-model',
+  'agent-rules',
+  'agent-style',
+  'agent-tabs',
+  'knowledge',
+  'look',
+  'mcp',
+  'own-work',
+  'profile-description',
+  'questions',
+  'repeating',
+  'score-agents',
+  'shared-browser',
+  'team-rules',
+  'triggers',
+  'workflows',
+  'workspaces',
   'fake',
 ] as const
 

@@ -35,7 +35,8 @@ export async function readData(id: string) {
   return AppDataSchema.parse(await apiFetch(path(id, 'data')))
 }
 
-export const askModel = async (id: string, prompt: string) =>
+/** `version`: the one whose page asks. A page that runs no more can't spend anything (contract section 29). */
+export const askModel = async (id: string, version: number, prompt: string) =>
   AppAskResponseSchema.parse(
-    await apiFetch(path(id, 'ask'), { method: 'POST', body: JSON.stringify({ prompt }) }),
+    await apiFetch(path(id, 'ask'), { method: 'POST', body: JSON.stringify({ version, prompt }) }),
   )

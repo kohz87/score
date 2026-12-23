@@ -71,12 +71,34 @@ export function dayTitle(date: string): string {
 type SpendRow = Reports['byAgent'][number]
 
 /** What the spend of these rows leaves out, in words; empty when nothing is missing. */
-export function spendGap(rows: readonly SpendRow[]): string {
+export function spendGap(rows: readonly SpendRow[], apps: Reports['byApp'] = []): string {
   const unknown = rows.reduce((total, row) => total + (row.spendUnknownRuns ?? 0), 0)
   const open = rows.reduce((total, row) => total + (row.spendOpenRuns ?? 0), 0)
   // Hermes says only that something is unknown, never how many runs, so its count is no number to show.
   const uncounted = rows.some((row) => row.spendUnknownRuns && runtimeLabel(row.runtime) === null)
-  return missing(unknown, open, uncounted)
+  return [missing(unknown, open, uncounted), appGap(apps)].filter(Boolean).join(' · ')
+}
+
+/** The same for what apps asked a model. */
+function appGap(apps: NonNullable<Reports['byApp']>): string {
+  const count = (of: 'spendUnknownQuestions' | 'spendOpenQuestions') =>
+    apps.reduce((total, app) => total + (app[of] ?? 0), 0)
+  const [unknown, open] = [count('spendUnknownQuestions'), count('spendOpenQuestions')]
+  return [
+    unknown && `${unknown} ${unknown === 1 ? 'question' : 'questions'} of apps not known`,
+    open && `${open} still being answered`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** An app's spend, never without what it leaves out. */
+export function appSpendText(
+  app: NonNullable<Reports['byApp']>[number],
+  money: (usd: number | null) => string,
+): string {
+  const amount = app.spendUsd === null ? '' : money(app.spendUsd)
+  return [amount, appGap([app])].filter(Boolean).join(' · ')
 }
 
 const missing = (unknown: number, open: number, uncounted = false): string =>

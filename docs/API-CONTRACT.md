@@ -399,7 +399,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `look.changed`          | `{ activeTheme, mode, resetGeneration }` (§16)                                                                                                                                                                                                                                                                                      | Every open device: switch to the shared look                                                              |
 | `board.changed` | `{ boardId, changes: StoredBoardChange[] }` (§28; 1 to 50, in the order of their numbers) | An open board: apply them by their numbers |
 | `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
-| `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left |
+| `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left. Also when a refresh failed or worked again: read the app for its `refreshProblem` |
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
 | `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
 | `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
@@ -1604,6 +1604,15 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
+    byApp?: {
+      appId: string
+      name: string /* "App: cost dashboard" */
+      questions: number
+      tokens: number /* of the questions whose use is known */
+      spendUsd: number | null
+      spendUnknownQuestions?: number
+      spendOpenQuestions?: number
+    }[] /* RT.U3: apps that asked a model in the range; absent when none did */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1662,6 +1671,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+
+  **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
+  Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
+  `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
+  each after the agents, the questions under `Runs`.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes

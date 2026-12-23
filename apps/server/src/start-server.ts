@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSecureContext, type SecureContextOptions, type TlsOptions } from 'node:tls'
@@ -31,7 +31,6 @@ import {
 import { buildGuideApp } from './http/https-guide.ts'
 import { loadWebAssets, type WebAssets } from './http/web-assets.ts'
 import { KnowledgeAgentApi } from './knowledge/agent-api.ts'
-import { KnowledgeVault } from './knowledge/vault.ts'
 import { McpAccessStore } from './mcp/access.ts'
 import { MediaStore } from './media/store.ts'
 import { CodingRuntime } from './runtimes/coding/service.ts'
@@ -39,8 +38,10 @@ import { locatorForMode } from './runtimes/coding/cli.ts'
 import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/unit-backend.ts'
 import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
 import { enginePort } from './engines/registry.ts'
+import { buildServerApps } from './start-server-apps.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { buildDesks } from './start-server-desks.ts'
+import { startKnowledge } from './start-server-knowledge.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { buildScoreParts } from './start-server-score.ts'
@@ -50,7 +51,6 @@ import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
 import { homedir, tmpdir } from 'node:os'
-import { randomUUID } from 'node:crypto'
 
 export { startGuideServer } from './start-server-guide.ts'
 
@@ -302,47 +302,29 @@ export async function startServer(
             rewind: rewindBroker,
           }
         : undefined
-    // Fake mode (tests, e2e, demos) gets a throwaway seeded vault unless SCORE_VAULT names one.
-    let fakeVaultDir: string | undefined
-    if (config.mode === 'fake' && !config.vault) {
-      fakeVaultDir = mkdtempSync(join(tmpdir(), 'score-fake-vault-'))
-      lifecycle.fakeVaultDir = fakeVaultDir
-    }
-    const knowledgeIngest = ingest
-    let knowledge: KnowledgeVault | undefined = new KnowledgeVault({
-      vault: config.vault ?? fakeVaultDir ?? join(homedir(), 'score-vault'),
-      db: database,
-      emit: (change) =>
-        knowledgeIngest.submit({
-          source: 'knowledge',
-          identity: randomUUID(),
-          apply: () => [{ type: 'knowledge.changed', data: change }],
-        }),
-      log: { warn: (object, message) => app?.log.warn(object, message) },
-      seed: fakeVaultDir !== undefined,
-      stateDir: join(config.home, 'knowledge'),
+    const { knowledge, vaultIsNew } = await startKnowledge({
+      ...{ config, db: database, ingest, lifecycle },
+      warn: (object, message) => app?.log.warn(object, message),
     })
-    lifecycle.knowledge = knowledge
-    try {
-      await knowledge.start()
-    } catch (error) {
-      // A vault that cannot be created (permissions, read-only disk) must not stop the rest of Score.
-      process.stderr.write(`Knowledge is unavailable: ${String(error)}\n`)
-      await knowledge.close()
-      knowledge = undefined
-      lifecycle.knowledge = undefined
-    }
     const notes = knowledge ? { knowledge: new KnowledgeAgentApi(knowledge, database) } : {}
     const bridge = liveBridge && { ...liveBridge, ...notes }
     // One object for everybody: what an agent has read on a board is remembered beside it.
     const boards = createBoards({ db: database, ingest })
+    const apps = buildServerApps({
+      ...{ config, db: database, ingest, media, port: composite, asks: score.asks },
+      frozen: () => fenceStore.frozenNotice(),
+      app: () => app,
+      onError: (error) => app?.log.error({ err: error }, 'Apps failed'),
+    })
+    lifecycle.apps = apps
     // Nothing is admitted yet, so no turn can miss them.
-    score.tools.connect({ port: composite, orchestrator: executor, boards, ...notes })
+    const parts = { port: composite, orchestrator: executor, boards, apps: apps.tools, ...notes }
+    score.tools.connect(parts)
     app = buildApp({
       config,
       port: composite,
       coding,
-      ...{ score, desks, work, boards },
+      ...{ score, desks, work, boards, apps },
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),
       outbox,
@@ -369,7 +351,7 @@ export async function startServer(
           db: database,
           access: new McpAccessStore(database),
           ingest,
-          ...{ port: composite, orchestrator: executor, boards, ...notes },
+          ...parts,
         },
       )
       lifecycle.bridgeApp = bridgeApp
@@ -412,8 +394,15 @@ export async function startServer(
     // Fake mode's boards load straight after start, so wait for the seed; live warming stays off the startup path.
     if (config.mode === 'fake') await warmTeam
     if (config.demoSamples && port instanceof FakePort) {
-      const vault = { vault: knowledge, vaultIsNew: fakeVaultDir !== undefined }
-      await seedDemo({ db: database, media, port, orchestrator: executor, ...vault })
+      const vault = { vault: knowledge, vaultIsNew }
+      await seedDemo({
+        db: database,
+        media,
+        port,
+        apps: apps.store,
+        orchestrator: executor,
+        ...vault,
+      })
     }
     await outbox.start()
     startBackgroundServices({
@@ -426,6 +415,7 @@ export async function startServer(
       lifecycle,
     })
     work.start(app)
+    apps.start()
     return {
       app,
       bridgeApp,

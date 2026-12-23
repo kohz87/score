@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from 'vitest'
 import { computeTrend } from '../../src/domain/reports-trend.ts'
+import type { RunSpend } from '../../src/domain/run-spend.ts'
 
 const now = Date.parse('2026-03-10T12:00:00Z')
 
@@ -61,4 +62,21 @@ test('an agent whose costs could not be read makes every day unknown, never a pa
     computeTrend({ ...common, costs: { a: [], b: [] }, agentIds: ['a', 'b'] }).at(-1)!.spendUsd,
   ).toBe(0)
   sqlite.close()
+})
+
+test('what apps asked counts in its day, by the rule of a run', () => {
+  const asked = (knownUsd: number, unknownRuns: number): RunSpend[] => [
+    { agentId: 'app', knownUsd, unknownRuns, openRuns: 0, basis: 'reported' },
+  ]
+  const trend = computeTrend({
+    ...{ now, tz: 'UTC', runs: [] },
+    ownSpend: () => [],
+    appSpend: (day) =>
+      day === '2026-03-10' ? asked(0.5, 0) : day === '2026-03-09' ? asked(0.25, 2) : [],
+  })
+  const without = computeTrend({ now, tz: 'UTC', runs: [], ownSpend: () => [] })
+  // Hermes gave no costs here, which is one of the unknown ones.
+  expect(trend.at(-1)).toEqual({ ...without.at(-1), spendUsd: 0.5, spendUnknownRuns: 1 })
+  expect(trend.at(-2)).toEqual({ ...without.at(-2), spendUsd: 0.25, spendUnknownRuns: 3 })
+  expect(trend.slice(0, -2)).toEqual(without.slice(0, -2))
 })

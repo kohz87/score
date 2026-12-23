@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import type { RunSpend } from '../domain/run-spend.ts'
 import type { ReportWindow } from '../domain/reports-types.ts'
 
 /** What an app's questions cost in a window. As with `RunSpend`, the amount never stands alone. */
@@ -40,3 +41,15 @@ export const appSpendInWindow = (
       )
       .all(days[0] ?? '', days.at(-1) ?? ''),
   )
+
+/** The same in the shape of a run's spend, so that totals and days add both up by one rule. */
+export const asRunSpend = ({
+  appId,
+  calls,
+  knownUsd,
+  unknownCalls,
+  openCalls,
+}: AppSpend): RunSpend => ({
+  ...{ agentId: appId, knownUsd, unknownRuns: unknownCalls, openRuns: openCalls },
+  basis: calls === unknownCalls + openCalls ? 'unknown' : 'reported',
+})

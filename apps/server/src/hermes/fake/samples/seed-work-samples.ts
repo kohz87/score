@@ -14,9 +14,9 @@ import { createWorkflow } from '../../../domain/workflows/definitions.ts'
 import { isIdTaken } from '../../../engines/engine-of.ts'
 import type { KnowledgeVault } from '../../../knowledge/vault.ts'
 import { McpAccessStore } from '../../../mcp/access.ts'
-import type { MediaStore } from '../../../media/store.ts'
 import type { FakePort } from '../fake-port.ts'
 import { iso } from '../team-seed-helpers.ts'
+import { seedApps, type AppSampleDeps } from './seed-apps.ts'
 import { seedSamples } from './seed-samples.ts'
 import { NOTE_FOLDERS, SAMPLE_FILE, SAMPLE_NOTES } from './sample-notes.ts'
 import { SAMPLE_WORKFLOWS } from './sample-workflows.ts'
@@ -173,9 +173,10 @@ export async function seedWorkSamples(deps: WorkSampleDeps, nowMs = Date.now()):
   return true
 }
 
-/** Everything SCORE_DEMO_SAMPLES=1 shows: the chats, then the work. */
-export async function seedDemo(deps: WorkSampleDeps & { media: MediaStore }): Promise<void> {
+/** Everything SCORE_DEMO_SAMPLES=1 shows: the chats, the work, then the apps, one of them by the agent made with the work. */
+export async function seedDemo(deps: WorkSampleDeps & AppSampleDeps): Promise<void> {
   deps.port.botTakeovers.showDemoDesktops()
   await seedSamples(deps)
   await seedWorkSamples(deps)
+  await seedApps(deps)
 }
