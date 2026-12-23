@@ -22,6 +22,7 @@ export function MessageItem({
   importedLabel,
   versionControl,
   approvalPointerIds,
+  editor,
 }: {
   message: Message
   agents: AgentSummary[]
@@ -37,6 +38,8 @@ export function MessageItem({
   versionControl?: ReactNode
   /** Pending approvals that live in the bold strip: their message part is a pointer, not a second decision card. */
   approvalPointerIds?: ReadonlySet<string>
+  /** The message as a text box (RT.U1-19), in place of its words and its row. */
+  editor?: ReactNode
 }) {
   const here = useMessagePlace(message)
   const imported = message.id.startsWith('import:')
@@ -78,7 +81,7 @@ export function MessageItem({
   return (
     <article
       id={`message-${message.id}`}
-      className={`chat-message${you ? ' chat-message--you' : ''}${message.editedBy ? ' chat-message--edited' : ''}${readOnly ? ' chat-message--previous' : ''}${bold && sharedAgent ? ' bold-shared' : ''}`}
+      className={`chat-message${you ? ' chat-message--you' : ''}${message.editedBy ? ' chat-message--edited' : ''}${readOnly ? ' chat-message--previous' : ''}${bold && sharedAgent ? ' bold-shared' : ''}${editor ? ' chat-message--editing' : ''}`}
       aria-label={`Message from ${shownName}`}
       tabIndex={-1}
       data-protected={bold && sharedAgent ? 'block' : undefined}
@@ -108,65 +111,67 @@ export function MessageItem({
             <span className="chat-imported-chip">from {importedLabel}</span>
           )}
         </div>
-        <div
-          className="chat-message-parts"
-          aria-live={message.streaming ? 'polite' : 'off'}
-          aria-atomic="false"
-          style={{ '--step-color': stepColor ?? 'var(--agent-unknown)' } as CSSProperties}
-        >
-          {cards >= 3 && (
-            <button
-              type="button"
-              className="chat-expand-all"
-              onClick={() =>
-                setExpansion((current) => ({
-                  open: current.version === 0 ? true : !current.open,
-                  version: current.version + 1,
-                }))
-              }
-            >
-              {expansion.version > 0 && expansion.open ? 'Collapse all' : 'Expand all'}
-            </button>
-          )}
-          <MessagePlaceContext value={here}>
-            {message.parts.map((part, index) => {
-              if (part.kind === 'tool' && nesting.hidden.has(part)) return null
-              const place = places.get(index)
-              // The head and the part keep fixed slots under the part's own key: nothing wraps a run, so a step
-              // that stops or starts being first is not remounted and stays open.
-              return (
-                <Fragment key={partKey(message.parts, index)}>
-                  {place?.first && (
-                    <StepHead
-                      name={shownName}
-                      color={stepColor ? agentTextColor(stepColor) : 'inherit'}
+        {editor ?? (
+          <div
+            className="chat-message-parts"
+            aria-live={message.streaming ? 'polite' : 'off'}
+            aria-atomic="false"
+            style={{ '--step-color': stepColor ?? 'var(--agent-unknown)' } as CSSProperties}
+          >
+            {cards >= 3 && (
+              <button
+                type="button"
+                className="chat-expand-all"
+                onClick={() =>
+                  setExpansion((current) => ({
+                    open: current.version === 0 ? true : !current.open,
+                    version: current.version + 1,
+                  }))
+                }
+              >
+                {expansion.version > 0 && expansion.open ? 'Collapse all' : 'Expand all'}
+              </button>
+            )}
+            <MessagePlaceContext value={here}>
+              {message.parts.map((part, index) => {
+                if (part.kind === 'tool' && nesting.hidden.has(part)) return null
+                const place = places.get(index)
+                // The head and the part keep fixed slots under the part's own key: nothing wraps a run, so a step
+                // that stops or starts being first is not remounted and stays open.
+                return (
+                  <Fragment key={partKey(message.parts, index)}>
+                    {place?.first && (
+                      <StepHead
+                        name={shownName}
+                        color={stepColor ? agentTextColor(stepColor) : 'inherit'}
+                        place={place}
+                        cut={index === cutHead}
+                        live={message.streaming}
+                      />
+                    )}
+                    <Part
+                      approvalPointerIds={approvalPointerIds}
+                      nested={
+                        part.kind === 'tool' && part.callId
+                          ? (nesting.children.get(part.callId) ?? [])
+                          : []
+                      }
                       place={place}
-                      cut={index === cutHead}
-                      live={message.streaming}
+                      part={part}
+                      agents={agents}
+                      message={message}
+                      expansion={expansion}
+                      authorName={name}
+                      readOnly={readOnly || locked}
+                      previous={readOnly}
+                      bold={bold}
                     />
-                  )}
-                  <Part
-                    approvalPointerIds={approvalPointerIds}
-                    nested={
-                      part.kind === 'tool' && part.callId
-                        ? (nesting.children.get(part.callId) ?? [])
-                        : []
-                    }
-                    place={place}
-                    part={part}
-                    agents={agents}
-                    message={message}
-                    expansion={expansion}
-                    authorName={name}
-                    readOnly={readOnly || locked}
-                    previous={readOnly}
-                    bold={bold}
-                  />
-                </Fragment>
-              )
-            })}
-          </MessagePlaceContext>
-        </div>
+                  </Fragment>
+                )
+              })}
+            </MessagePlaceContext>
+          </div>
+        )}
         {writing && <ReplyStatus message={message} />}
         {!readOnly && message.streaming && !you && !message.id.startsWith('pending-') && (
           <StopReply message={message} name={name} />
@@ -184,7 +189,7 @@ export function MessageItem({
             see the new version
           </button>
         )}
-        {(versionControl || (!readOnly && !locked && showActions)) && (
+        {!editor && (versionControl || (!readOnly && !locked && showActions)) && (
           <div className="chat-message-foot">
             {versionControl}
             {!readOnly && !locked && showActions && (

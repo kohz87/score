@@ -142,10 +142,13 @@ test('the tools are there only for a turn that can hand work on, and refuse one 
     const turn = h.start('builder')
     expect(names(turn)).toEqual([])
     set(`UPDATE runs SET runtime = 'score', score_turn_id = '${turn.turnId}'`)
-    expect(names(turn)).toEqual(HAND_OFF_NAMES)
+    // Nobody asked it anything: no tool to mark an answer with.
+    expect(names(turn)).toEqual(HAND_OFF_NAMES.filter((name) => name !== 'score_reply'))
     for (const [without, again] of [
       ['UPDATE message_runs SET plan_first = 1', 'UPDATE message_runs SET plan_first = 0'],
       ["UPDATE rooms SET routing = 'mentions'", "UPDATE rooms SET routing = 'exchanges'"],
+      // A one-to-one chat: there is nobody to hand anything to.
+      ["UPDATE rooms SET kind = 'direct'", "UPDATE rooms SET kind = 'room'"],
     ] as const) {
       set(without)
       expect(names(turn), without).toEqual([])
@@ -161,4 +164,41 @@ test('the tools are there only for a turn that can hand work on, and refuse one 
   } finally {
     h.close()
   }
+})
+
+test('score_reply is offered exactly in the turns where it is taken, and no word of it elsewhere', async () => {
+  const seen = { offered: 0, not: 0 }
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.option(action, { freq: 8 }), { minLength: 1, maxLength: 6 }),
+      async (actions) => {
+        const team: Team = Object.fromEntries(AGENTS.map((id) => [id, 'score']))
+        const h = room(team)
+        try {
+          h.ask('builder', 'Build the feed.')
+          for (const next of actions) {
+            const agentId = h.pending()[0]?.agent_id
+            if (agentId === undefined) break
+            const turn = h.start(agentId)
+            h.db.sqlite
+              .prepare("UPDATE runs SET runtime = 'score', score_turn_id = ? WHERE id = ?")
+              .run(turn.turnId, turn.runId)
+            const specs = h.db.read((sqlite) => handOffSpecs(sqlite, turn))
+            const offered = specs.some(({ name }) => name === 'score_reply')
+            expect(JSON.stringify(specs).includes('score_reply')).toBe(offered)
+            const taken = await call(h, turn, { action: 'reply', text: 'Blue' }, `${turn.runId}:r`)
+            expect(taken.state).toBe(offered ? 'ok' : 'error')
+            seen[offered ? 'offered' : 'not'] += 1
+            if (next && next.action !== 'reply') await call(h, turn, next, `${turn.runId}:n`)
+            h.finish(turn, 'Done.')
+          }
+        } finally {
+          h.close()
+        }
+      },
+    ),
+    { numRuns: 60 },
+  )
+  expect(seen.offered).toBeGreaterThan(5)
+  expect(seen.not).toBeGreaterThan(20)
 })

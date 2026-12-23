@@ -4,7 +4,6 @@ import { sendsOnKey } from '../../data/send-key.ts'
 import { WorkspacePicker } from './WorkspacePicker.tsx'
 import { ComposerAttachControls } from './ComposerAttachControls.tsx'
 import { ComposerAttachments } from './ComposerAttachments.tsx'
-import { ComposerEditing } from './ComposerEditing.tsx'
 import { ComposerMenu } from './ComposerMenu.tsx'
 import { ComposerNotice } from './ComposerNotice.tsx'
 import { ComposerSendControls } from './ComposerSendControls.tsx'
@@ -14,7 +13,6 @@ import { loadDraft, saveDraft } from './composer-model.ts'
 import { createLocalCommandRunner } from './composer-local-command.ts'
 import { useComposerSend } from './composer-send.ts'
 import type { ComposerProps, Notice } from './composer-types.ts'
-import { useComposerEditing } from './use-composer-editing.ts'
 import { useComposerMenu } from './use-composer-menu.ts'
 import { useComposerRoom } from './use-composer-room.ts'
 import { useComposerUploads } from './use-composer-uploads.ts'
@@ -58,7 +56,6 @@ export function Composer({
   const latestSend = useRef<(force?: boolean) => Promise<void>>(async () => {})
   // The box's first row (who gets it): the footer draws it in here, above the text (RT.U1-8).
   const [head, setHead] = useState<HTMLDivElement | null>(null)
-  const latest = useRef({ leaveEdit: () => {} })
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -86,38 +83,6 @@ export function Composer({
   } = uploads
 
   const {
-    editing,
-    editId,
-    stash,
-    setStash,
-    editSession,
-    rewoundEdit,
-    rewindKey,
-    rewinding,
-    setRewinding,
-    leaveEdit,
-    markRewound,
-    confirmEdit,
-    setConfirmEdit,
-    setLoadedEdit,
-  } = useComposerEditing({
-    roomId,
-    text,
-    to,
-    attachments,
-    setText,
-    setCaret,
-    setTo,
-    setAttachments,
-    setPlanFirst,
-    setNotice,
-    textarea,
-  })
-  useEffect(() => {
-    latest.current = { leaveEdit }
-  })
-
-  const {
     roomMessagesKey,
     writing,
     stopping,
@@ -138,8 +103,8 @@ export function Composer({
 
   const { voice, toggleVoice } = useComposerVoice({ text, setText, setCaret, textarea })
   useEffect(() => {
-    if (!editId) saveDraft(draftScope ?? roomId, text)
-  }, [draftScope, roomId, text, editId])
+    saveDraft(draftScope ?? roomId, text)
+  }, [draftScope, roomId, text])
 
   const {
     commands,
@@ -199,7 +164,6 @@ export function Composer({
     onSent,
     onClosedJob,
     text,
-    editing,
     pending,
     uploading,
     attachments,
@@ -209,25 +173,15 @@ export function Composer({
     planFirst,
     setText,
     setCaret,
-    setTo,
     setAttachments,
     setPending,
-    setRewinding,
     setNotice,
-    setConfirmEdit,
-    setLoadedEdit,
-    setStash,
-    stash,
-    editSession,
-    rewoundEdit,
-    rewindKey,
     sendKey,
     roomMessagesKey,
     queryClient,
     commands: commands.data,
     runLocalCommand,
     saveSentToKnowledge,
-    latest,
     latestSend,
     mounted,
     live,
@@ -286,21 +240,6 @@ export function Composer({
         index={index}
         optionId={optionId}
         select={select}
-      />
-      <ComposerEditing
-        editing={editing}
-        confirmEdit={confirmEdit}
-        roomId={roomId}
-        roomMode={roomMode}
-        agents={agents}
-        rewinding={rewinding}
-        onClose={() => setConfirmEdit(false)}
-        onDone={(messageId) => {
-          markRewound(messageId)
-          setConfirmEdit(false)
-          void send()
-        }}
-        onCancel={leaveEdit}
       />
       {pickingWorkspace && (
         <WorkspacePicker
@@ -413,7 +352,6 @@ export function Composer({
             compactSignal={compactSignal}
             writingCount={writing.length}
             text={text}
-            editing={Boolean(editing)}
             stopping={stopping}
             hold={hold}
             pending={pending}

@@ -6,7 +6,8 @@ export const FOLLOW_SLACK = 80
 /**
  * Keeps a scrolling message stream at its end: a room or job opened from another starts there, and new, growing or
  * highlighting messages follow a reader who is still at the end. Someone who scrolled up to read is left alone, and
- * `paused` (a link seeking to one message) leaves the scroll to that seek.
+ * `paused` (a link seeking to one message) leaves the scroll to that seek. While a message is being edited nothing is
+ * followed: the text the person is in stays where it is, and closing the box moves nothing either.
  * Returns the ref callback for the scrolling element.
  */
 export function useFollowEnd(
@@ -45,7 +46,19 @@ export function useFollowEnd(
     const leave = () => {
       following.current = false
     }
+    let edited = false
     const toEnd = () => {
+      const was = edited
+      // From the moment the person is in the box until it closes; one kept from an earlier visit holds nothing yet.
+      const box = element.querySelector('.bold-edit')
+      edited = box !== null && (was || box.contains(document.activeElement))
+      if (edited || was) {
+        // Closed again: whoever is at the end now is followed from here on.
+        following.current =
+          !edited && element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK
+        remember()
+        return
+      }
       if (movedUp()) following.current = false
       if (following.current && !paused) element.scrollTop = element.scrollHeight
       remember()
@@ -79,7 +92,7 @@ export function useFollowEnd(
     }
     const mutations = new MutationObserver((records) => {
       // Only content that grew the stream moves it; a change that adds no height (a focus ring, a swapped label) never does.
-      if (!records.some(isContent) || element.scrollHeight <= lastHeight) {
+      if (!edited && (!records.some(isContent) || element.scrollHeight <= lastHeight)) {
         if (movedUp()) following.current = false
         remember()
         return

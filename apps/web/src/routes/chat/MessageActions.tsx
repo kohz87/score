@@ -5,7 +5,6 @@ import { copyText } from '../../data/clipboard.ts'
 import { newId } from '../../data/ids.ts'
 import { SaveToKnowledge, saveCandidates } from '../knowledge/SaveToKnowledge.tsx'
 import { requestDelete } from './message-deletion.ts'
-import { startEdit } from './message-edit.ts'
 import { RewindDialog } from './RewindDialog.tsx'
 
 function Icon({ children }: { children: ReactNode }) {
@@ -18,11 +17,6 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 const ICONS = {
-  edit: (
-    <Icon>
-      <path d="M2.5 13.5 L3 10.5 L10.8 2.7 A1.4 1.4 0 0 1 12.8 4.7 L5 12.5 Z" />
-    </Icon>
-  ),
   copy: (
     <Icon>
       <rect x="5.5" y="5.5" width="8" height="8" rx="1.8" />
@@ -77,7 +71,7 @@ function Action({
   )
 }
 
-/** Actions under a finished message (PLAN 5.24): Edit/Copy/Delete on yours, Copy/Retry/Delete on an agent reply. */
+/** Actions under a finished message (PLAN 5.24): Copy/Delete on yours, Copy/Retry/Delete on an agent reply. */
 export function MessageActions({
   message,
   name,
@@ -133,15 +127,6 @@ export function MessageActions({
       role="group"
       aria-label={`Actions for message from ${name}`}
     >
-      {you && !imported && !message.editedBy && (
-        <Action
-          label="Edit"
-          name={`Edit message from ${name}`}
-          icon="edit"
-          title="Edit and send again"
-          onClick={() => startEdit(message)}
-        />
-      )}
       {text && (
         <Action
           label={copied ? 'Copied' : 'Copy'}

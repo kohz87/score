@@ -7,6 +7,7 @@ import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
 import { beginJobUndo } from './job-undo.ts'
 import { jobLifecycleError } from './RoomMenus.tsx'
+import { reopenJob } from './reopen-job.ts'
 import { changeCachedJob } from './room-queries.ts'
 
 type LifecycleNotice = {
@@ -153,14 +154,7 @@ export function useRoomJobLifecycle({
   }
 
   async function reopenForComposer(jobId: string) {
-    const reopened = JobSchema.parse(
-      await apiFetch(`jobs/${encodeURIComponent(jobId)}/reopen`, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': newId() },
-        body: '{}',
-      }),
-    )
-    changeCachedJob(queryClient, reopened, 'upsert')
+    await reopenJob(queryClient, jobId)
     // The composer retries the message after this resolves. Keep this job selected so
     // the retry still goes into it instead of falling back to the room's default thread.
     if (selectedJob !== jobId) selectJob(jobId)

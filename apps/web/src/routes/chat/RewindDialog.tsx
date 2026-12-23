@@ -1,6 +1,6 @@
 import type { AgentSummary, RewindMode, RewindSkipReason } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useRevokeShare, useRoomShares } from '../../data/shares.ts'
@@ -16,6 +16,7 @@ function plural(count: number, one: string, many: string) {
 /**
  * Confirmation before an edit or a delete of your own message (PLAN 5.33): says what is hidden, which agents are
  * rewound by how many turns, what is not rewound, and offers "Hide in Score only" when an agent cannot be rewound.
+ * A delete asks in a dialog; an edit asks at the message, where its text box is (RT.U1-19).
  */
 export function RewindDialog({
   roomId,
@@ -33,6 +34,8 @@ export function RewindDialog({
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const inline = useRef<HTMLDivElement>(null)
+  const titleId = useId()
   const plan = useQuery({
     queryKey: ['chat', 'rewind-plan', roomId, messageId],
     queryFn: () => fetchRewindPlan(roomId, messageId),
@@ -50,6 +53,7 @@ export function RewindDialog({
   const keys = useRef({ rewind: newId(), scoreOnly: newId() })
   useEffect(() => {
     dialog.current?.showModal?.()
+    inline.current?.focus({ preventScroll: true })
   }, [])
   const name = (id: string) => agents.find((agent) => agent.id === id)?.name ?? id
 
@@ -94,18 +98,9 @@ export function RewindDialog({
       neverRewinds(agents.find((agent) => agent.id === agentId) ?? {}),
     )
   const title = mode === 'edit' ? 'Edit and send again?' : 'Delete this message?'
-  return (
-    <dialog
-      ref={dialog}
-      open={typeof HTMLDialogElement.prototype.showModal !== 'function'}
-      className="chat-rewind-dialog"
-      aria-labelledby="rewind-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!busy) onClose()
-      }}
-    >
-      <h2 id="rewind-title">{title}</h2>
+  const question = (
+    <>
+      <h2 id={titleId}>{title}</h2>
       {plan.isPending && <p role="status">Checking what this changes…</p>}
       {plan.isError && (
         <p role="alert">Couldn’t check what this changes. Close this and try again.</p>
@@ -180,7 +175,7 @@ export function RewindDialog({
       )}
       <div className="chat-rewind-actions">
         <button type="button" onClick={onClose} disabled={busy}>
-          Cancel
+          {mode === 'edit' ? 'Keep editing' : 'Cancel'}
         </button>
         {!onlyHide && cannot && cannot.length > 0 && (
           <button type="button" disabled={busy || !data} onClick={() => void confirm(true)}>
@@ -206,6 +201,38 @@ export function RewindDialog({
                 : 'Rewind and delete'}
         </button>
       </div>
+    </>
+  )
+  if (mode === 'edit')
+    return (
+      <div
+        ref={inline}
+        className="chat-rewind-inline"
+        role="alertdialog"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          if (!busy) onClose()
+        }}
+      >
+        {question}
+      </div>
+    )
+  return (
+    <dialog
+      ref={dialog}
+      open={typeof HTMLDialogElement.prototype.showModal !== 'function'}
+      className="chat-rewind-dialog"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!busy) onClose()
+      }}
+    >
+      {question}
     </dialog>
   )
 }

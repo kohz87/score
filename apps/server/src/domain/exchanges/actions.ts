@@ -95,6 +95,25 @@ function refusal(action: ExchangeAction, commandId: string, code: string, messag
   })
 }
 
+/** The paused exchange this turn is there to decide on, if any. */
+const decidesOn = (sqlite: DatabaseSync, turnId: string) =>
+  sqlite
+    .prepare("SELECT id FROM exchanges WHERE decider_turn_id = ? AND state = 'paused_budget'")
+    .get(turnId) as { id: string } | undefined
+
+/** Whether the turn is there to answer another agent's question: only then is there something to mark as the answer. */
+export function answersQuestion(
+  sqlite: DatabaseSync,
+  turn: Pick<Turn, 'turn_id' | 'agent_id'> & { exchange_id?: string | null | undefined },
+): boolean {
+  const exchange = turn.exchange_id ? exchangeRow(sqlite, turn.exchange_id) : null
+  return (
+    exchange?.kind === 'ask' &&
+    exchange.to_agent_id === turn.agent_id &&
+    !decidesOn(sqlite, turn.turn_id)
+  )
+}
+
 /** Why this agent may not take this action in this turn, or null. */
 function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [string, string] | null {
   const routing = z
@@ -104,9 +123,7 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
     return ['not_allowed', 'This room hands work on with @mentions, not with actions.']
   const exchange = turn.exchange_id ? exchangeRow(sqlite, turn.exchange_id) : null
   // The lead's turn deciding a budget pause may only extend or stop that exchange, and nothing else may.
-  const deciding = sqlite
-    .prepare("SELECT id FROM exchanges WHERE decider_turn_id = ? AND state = 'paused_budget'")
-    .get(turn.turn_id) as { id: string } | undefined
+  const deciding = decidesOn(sqlite, turn.turn_id)
   if (actionGroup(action.action) === 'decision') {
     if (!deciding)
       return [
@@ -138,7 +155,7 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
     case 'send_back':
       return reviewing ? null : ['not_allowed', 'Only the reviewer of an open review can do that.']
     case 'reply':
-      return exchange?.kind === 'ask' && exchange.to_agent_id === turn.agent_id
+      return answersQuestion(sqlite, turn)
         ? null
         : ['not_allowed', 'There is no question to you to reply to in this turn.']
     case 'review': {

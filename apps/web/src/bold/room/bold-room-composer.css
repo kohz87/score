@@ -258,19 +258,6 @@
   color: var(--muted);
 }
 
-[data-ui='bold'] .bold-room-composer .chat-editing {
-  color: var(--warn);
-  padding: 0 calc(10px * var(--bold-d, 1));
-}
-
-[data-ui='bold'] .bold-room-composer .chat-editing-cancel,
-[data-ui='bold'] .bold-room-composer .chat-editing .link {
-  color: var(--ink);
-  background: none;
-  border: 0;
-  text-decoration: underline;
-}
-
 [data-ui='bold'] .bold-room-composer .chat-composer-notice {
   margin: 0 0 6px;
   border-radius: calc(16px * var(--bold-r, 1));

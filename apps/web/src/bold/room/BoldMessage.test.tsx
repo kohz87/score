@@ -2,7 +2,7 @@ import type { Message } from '@score/contract'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { useEditing, stopEdit } from '../../routes/chat/message-edit.ts'
+import { resetEdits, useIsEditing } from '../message-edit/edit-store.ts'
 import { authorName, BoldMessage, retryableIds } from './BoldMessage.tsx'
 import {
   agents,
@@ -14,7 +14,7 @@ import {
 } from './room-test-utils.tsx'
 
 afterEach(() => {
-  stopEdit()
+  resetEdits()
   disposeRoomTest()
   vi.unstubAllGlobals()
 })
@@ -33,14 +33,10 @@ test('a message of a removed agent keeps the name it carries', () => {
 })
 
 function EditingProbe() {
-  const editing = useEditing()
-  return <output data-testid="editing">{editing?.messageId ?? ''}</output>
+  return <output data-testid="editing">{useIsEditing('mine-1') ? 'mine-1' : ''}</output>
 }
 
-function renderMessage(
-  message: Message,
-  extra: { pinned?: boolean; canRetry?: boolean; onEdit?: () => void } = {},
-) {
+function renderMessage(message: Message, extra: { pinned?: boolean; canRetry?: boolean } = {}) {
   const fetchMock = mockFetch((_url, init) =>
     init.method === 'POST' ? jsonResponse({}) : new Response(null, { status: 204 }),
   )
@@ -58,7 +54,7 @@ function renderMessage(
         onTogglePin={onTogglePin}
         className="bold-dm-message"
         canRetry={extra.canRetry ?? false}
-        {...(extra.onEdit ? { onEdit: extra.onEdit } : {})}
+        editor={<p>its text box</p>}
       />
       <EditingProbe />
     </>,
@@ -120,10 +116,13 @@ test('a message still being written has no action row', () => {
   expect(document.querySelector('.bold-acts')).toBeNull()
 })
 
-test('Edit hands your message to the composer state', () => {
+test('Edit opens your message as a text box in its place', () => {
   renderMessage(mine)
+  expect(screen.queryByText('its text box')).toBeNull()
   fireEvent.click(act('Edit message from You'))
   expect(screen.getByTestId('editing').textContent).toBe('mine-1')
+  expect(screen.getByRole('article').contains(screen.getByText('its text box'))).toBe(true)
+  expect(screen.queryByText('Add ws.')).toBeNull()
 })
 
 test('Pin calls the place’s toggle and shows the pressed state', () => {
@@ -182,14 +181,6 @@ test('a 409 on Try another is worded neutrally', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe(
     'This reply can’t be tried again right now.',
   )
-})
-
-test('Edit runs the place’s onEdit hook after loading the composer', () => {
-  const onEdit = vi.fn()
-  renderMessage(mine, { onEdit })
-  fireEvent.click(act('Edit message from You'))
-  expect(onEdit).toHaveBeenCalledOnce()
-  expect(screen.getByTestId('editing').textContent).toBe('mine-1')
 })
 
 describe('retryableIds', () => {

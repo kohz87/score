@@ -18,6 +18,7 @@ import { NeedsSlot, NeedsSlotsProvider, slotIds } from './needs-slots.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
 import { DeleteJobDialog, JobMenu, RenameJobDialog } from './RoomMenus.tsx'
 import { useFollowEnd } from './follow-end.ts'
+import { useEditedMessages } from '../message-edit/edit-store.ts'
 import {
   activeJobs,
   holdsSeveralJobs,
@@ -188,7 +189,10 @@ export function LoadedTeamRoom({
   })
 
   const namedJobs = allJobs.filter((job) => !job.isDefault)
+  // Its first message may be being edited: that one is taken back before the new one is there, and its box needs a place.
+  const editing = useEditedMessages(room.id).length > 0
   const empty =
+    !editing &&
     jobsStatus === 'success' &&
     namedJobs.length === 0 &&
     baseMessages.status === 'success' &&
@@ -197,7 +201,6 @@ export function LoadedTeamRoom({
     !showDeleted &&
     // An older or imported phone room is still a chat: its one job must be reachable even before any message.
     !(phone && room.role !== 'team')
-  const job = picked
   const lead = agents.find((agent) => agent.id === room.leadAgentId)
   // Removed agents stay in `agents` for the history's names; @ and To offer only agents that can take a message (3.7.10).
   const talkable = useMemo(() => agents.filter(canTalkTo), [agents])
@@ -329,7 +332,7 @@ export function LoadedTeamRoom({
         </p>
       ) : (
         <div className="stream" id="bold-room-stream" ref={streamRef}>
-          {job && <StartedBy job={job} />}
+          {picked && <StartedBy job={picked} />}
           {/* On a phone the capsule (and its Take it aside) sits in the open job's chat, as the prototype shows it. */}
           {(!phone || phoneJob) && (
             <RoomCapsules jobs={allJobs} agents={agents} onOpenThread={onOpenThread} />
@@ -390,12 +393,7 @@ export function LoadedTeamRoom({
           messagesKey={baseMessagesDefinition.key}
           initialText={command ? `/${command} ` : undefined}
           onClosedJob={reopenForComposer}
-          onSent={() => {
-            if (!params.has('message')) return
-            const next = new URLSearchParams(params)
-            next.delete('message')
-            setParams(next, { replace: true, state: location.state })
-          }}
+          onSent={clearSeek}
         />
       </div>
       {busyStart && (

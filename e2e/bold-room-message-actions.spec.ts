@@ -65,14 +65,16 @@ forEachRoomViewport((at, viewport) => {
     const own = message(page, 'message-action')
     await own.hover()
     await own.getByRole('button', { name: 'Edit message from You' }).click()
-    const composer = page.getByRole('combobox', { name: /^Message Team room/ })
-    await expect(composer).toHaveValue('Please add pagination.')
-    await expect(page.getByText(/Sending replaces it and rewinds/)).toBeVisible()
-    await composer.fill('Please add pagination, newest first.')
-    await page.getByRole('button', { name: 'Send correction', exact: true }).click()
+    // RT.U1-19: in the message's own place; the message box below has no part in it.
+    const box = own.getByRole('textbox', { name: 'Your message' })
+    await expect(box).toHaveValue('Please add pagination.')
+    await expect(page.getByRole('combobox', { name: /^Message Team room/ })).toHaveValue('')
+    await expect(own.getByText(/Replaces this message and all after it/)).toBeVisible()
+    await box.fill('Please add pagination, newest first.')
+    await own.getByRole('button', { name: 'Save and send', exact: true }).click()
 
     // 2.0.12: Send rewinds and posts by itself when every agent can be rewound.
-    await expect(page.getByRole('dialog', { name: 'Edit and send again?' })).toHaveCount(0)
+    await expect(page.getByRole('alertdialog', { name: 'Edit and send again?' })).toHaveCount(0)
 
     await expect
       .poll(() =>

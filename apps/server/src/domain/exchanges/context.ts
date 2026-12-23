@@ -7,6 +7,7 @@ import { agentText } from '../message-text.ts'
 import { HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
+import { answersQuestion } from './actions.ts'
 import { crossContext } from './sharing.ts'
 import { missedByLastTurn } from './step-ins.ts'
 import { exchangeRow, jobRow } from './store.ts'
@@ -48,10 +49,12 @@ function role(sqlite: DatabaseSync, turn: MessageRun): string {
   return `${other} handed this work to you.`
 }
 
-function howToAct(coding: boolean, inProcess: boolean): string {
+/** `reply`: the turn has a question to answer. Score's own agents are offered that tool only then, and told of it only then. */
+function howToAct(coding: boolean, inProcess: boolean, reply: boolean): string {
   const actions =
     'handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} ' +
-    '(when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); ' +
+    '(when you have the work), approve {note} / send_back {note} (when you review)' +
+    `${reply ? ', reply {text} (marks your answer)' : ''}; ` +
     'review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files'
   const mention = 'Writing @name only mentions someone; it does not hand anything off.'
   if (coding)
@@ -61,8 +64,11 @@ function howToAct(coding: boolean, inProcess: boolean): string {
       'Asked to decide on a paused exchange, use extend {turns, note} or stop_exchange {note} the same way.',
       `No block = no action. ${mention}`,
     ].join('\n')
+  const tools = reply
+    ? 'score_approve, score_send_back or score_reply'
+    : 'score_approve or score_send_back'
   return [
-    `To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (${actions}). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.`,
+    `To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, ${tools} (${actions}). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.`,
     // Tools that run inside Score know the turn they are called from.
     !inProcess
       ? `Pass this capability exactly: ${XTC_CAPABILITY_PLACEHOLDER}. Never write it anywhere else.`
@@ -197,7 +203,9 @@ export function jobRunInput(
     role(sqlite, turn),
     turnsLine(sqlite, turn.exchange_id),
     // Score's own agents have no such tools in a one-to-one chat: there is nobody to hand anything to.
-    actions && !(inProcess && room.kind === 'direct') && howToAct(coding, inProcess),
+    actions &&
+      !(inProcess && room.kind === 'direct') &&
+      howToAct(coding, inProcess, !inProcess || answersQuestion(sqlite, turn)),
     // Score's own agents have it in their system text, in every chat.
     actions && !inProcess ? subagentRule(sqlite, turn.agent_id, job.id) : '',
   ]

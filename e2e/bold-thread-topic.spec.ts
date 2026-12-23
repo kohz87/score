@@ -79,8 +79,7 @@ for (const viewport of sizes) {
         .toEqual(['/api/rooms/team-room/messages/t-2'])
       await own.hover()
       await own.getByRole('button', { name: 'Edit message from You' }).click()
-      await expect(page.locator('.bold-room-composer textarea')).toBeFocused()
-      await expect(page.getByText('Editing your message')).toBeVisible()
+      await expect(own.getByRole('textbox', { name: 'Your message' })).toBeFocused()
     })
 
     test(`a job-limit pause says so in Info at ${size}`, async ({ page }) => {

@@ -2,7 +2,7 @@ import { ExchangeActionSchema, type ExchangeAction } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
-import { stageAction, turnById } from '../../../domain/exchanges/actions.ts'
+import { answersQuestion, stageAction, turnById } from '../../../domain/exchanges/actions.ts'
 import { joinsRooms } from '../../../domain/room-agents.ts'
 import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool } from '../tool-specs.ts'
@@ -21,7 +21,9 @@ const COMMON =
   'Use this for your current turn in a Score exchange. The action takes effect when the turn ends, and only if the turn ' +
   'completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back); to replace a second ' +
   "one, pass replaces with the first action's command id. score_approve and score_send_back are only for the reviewer of " +
-  'an open review. score_reply marks the answer to a question you were asked; otherwise the whole final reply is the answer.'
+  'an open review.'
+const REPLY =
+  ' score_reply marks the answer to a question you were asked; otherwise the whole final reply is the answer.'
 const DECIDE =
   'Only when Score asked you, as the lead, to decide on a paused exchange; once per exchange.'
 const WORDS: Record<Kind, string> = {
@@ -48,7 +50,7 @@ const FIELDS: Record<string, string> = {
 interface HandOff {
   action: Kind
   input: z.ZodObject
-  spec: OwnTool
+  spec: Omit<OwnTool, 'description'>
 }
 /** The contract's own schema of each action, without the field that names it. */
 const TOOLS: ReadonlyMap<string, HandOff> = new Map(
@@ -64,11 +66,7 @@ const TOOLS: ReadonlyMap<string, HandOff> = new Map(
       ),
     )
     const name = `score_${action!}`
-    const description = `${COMMON} ${WORDS[action!]}`
-    return [
-      name,
-      { action: action!, input, spec: { name, description, parameters: parametersOf(input) } },
-    ]
+    return [name, { action: action!, input, spec: { name, parameters: parametersOf(input) } }]
   }),
 )
 
@@ -95,11 +93,22 @@ export const handOffRight = (
 ): GateFacts['own'] =>
   TOOLS.has(name) ? (actingTurn(sqlite, agentId, null) ? 'allowed' : 'not_allowed') : null
 
-export const handOffSpecs = (
+/** The tools of this turn. `score_reply` and the words about it are there only when the turn has a question to answer. */
+export function handOffSpecs(
   sqlite: DatabaseSync,
   { agentId, runId }: { agentId: string; runId: string },
-): OwnTool[] =>
-  actingTurn(sqlite, agentId, runId) ? [...TOOLS.values()].map(({ spec }) => spec) : []
+): OwnTool[] {
+  const turnId = actingTurn(sqlite, agentId, runId)
+  const turn = turnId === null ? null : turnById(sqlite, turnId)
+  if (!turn) return []
+  const reply = answersQuestion(sqlite, turn)
+  return [...TOOLS.values()]
+    .filter(({ action }) => reply || action !== 'reply')
+    .map(({ action, spec }) => ({
+      ...spec,
+      description: `${COMMON}${reply ? REPLY : ''} ${WORDS[action]}`,
+    }))
+}
 
 export const HAND_OFF_NAMES: readonly string[] = [...TOOLS.keys()]
 

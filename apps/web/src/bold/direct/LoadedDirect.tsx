@@ -1,8 +1,7 @@
-import { JobSchema, type Job, type Room } from '@score/contract'
+import type { Job, Room } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { Composer } from '../../routes/chat/Composer.tsx'
@@ -13,10 +12,12 @@ import { boldAsideLink, boldChatLink, boldOneToOneLink } from '../bold-links.ts'
 import { useBoldTeamRoom } from '../bold-search-queries.ts'
 import { dropFile } from '../chats/files-model.ts'
 import { ContextBar } from '../room/ContextBar.tsx'
+import { useEditedMessages } from '../message-edit/edit-store.ts'
 import { useFollowEnd } from '../room/follow-end.ts'
 import { beginJobUndo } from '../room/job-undo.ts'
 import { ChatMenu, ClearChatDialog, DeleteChatDialog } from '../room/RoomMenus.tsx'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../room/needs-slots.tsx'
+import { reopenJob } from '../room/reopen-job.ts'
 import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
 import { changeCachedJob, roomChatMessagesQuery } from '../room/room-queries.ts'
@@ -136,20 +137,12 @@ export function LoadedDirect({
     return job.id
   }
 
-  async function reopenForComposer(jobId: string) {
-    const reopened = JobSchema.parse(
-      await apiFetch(`jobs/${encodeURIComponent(jobId)}/reopen`, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': newId() },
-        body: '{}',
-      }),
-    )
-    changeCachedJob(queryClient, reopened, 'upsert')
-  }
-
   // The composer writes its optimistic message into this page, so the welcome gives way the moment something is sent.
   const baseMessages = useStreamQuery(baseMessagesDefinition)
+  // A chat whose first message is being edited has none left once that one is taken back: its text box still has a place.
+  const editing = useEditedMessages(room.id).length > 0
   const empty =
+    !editing &&
     !showDeleted &&
     !aside &&
     chats.every((chat) => chat.isDefault) &&
@@ -287,7 +280,7 @@ export function LoadedDirect({
               onChatInfo={onChatInfo}
             />
           )}
-          onClosedJob={reopenForComposer}
+          onClosedJob={(jobId) => reopenJob(queryClient, jobId)}
           onSent={() => {
             if (aside && made.current) {
               navigate(boldChatLink(agent.id, made.current), { replace: true })

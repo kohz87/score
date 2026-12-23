@@ -154,3 +154,46 @@ test('the stream box getting shorter keeps the end while following, and leaves a
     globalThis.ResizeObserver = previous
   }
 })
+
+test('while the person is in the edit box nothing follows, closing it moves nothing, and then it follows again', async () => {
+  const view = render(<Stream />)
+  const el = view.getByTestId('stream')
+  let height = 1000
+  geometry(el, () => height)
+  await act(tick)
+  // A box kept from an earlier visit, with the person elsewhere, holds nothing: the chat still opens at its end.
+  const box = document.createElement('div')
+  box.className = 'bold-edit'
+  const text = document.createElement('textarea')
+  box.append(text)
+  height = 1200
+  el.append(box)
+  await act(tick)
+  expect(el.scrollTop).toBe(1200)
+  el.scrollTop = 1100
+  el.dispatchEvent(new Event('scroll'))
+  // In the box: an answer that streams in below leaves the text where it is, also once the focus is on a button.
+  text.focus()
+  height = 1500
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1100)
+  text.blur()
+  height = 1700
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1100)
+  // Closing swaps the box for the message, a little taller here.
+  height = 1720
+  box.remove()
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1100)
+  // Back at the end, new messages are followed as ever.
+  el.scrollTop = 1620
+  el.dispatchEvent(new Event('scroll'))
+  height = 1800
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1800)
+})

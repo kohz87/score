@@ -1,0 +1,188 @@
+/* A person's own message as a text box in its place (RT.U1-19): the ground and corners of the message, wider, with one
+   quiet line and two buttons under it. */
+[data-ui='bold'] .bold-message .chat-message--editing .chat-message-body {
+  flex: 1 1 0;
+  max-width: min(680px, 100%);
+}
+
+[data-ui='bold'] .bold-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: 100%;
+  min-width: 0;
+}
+
+/* The text is drawn a second time, unseen, in the same cell: the box is always as tall as its text, and nothing is measured,
+   so the chat never jumps while the person writes. */
+[data-ui='bold'] .bold-edit-field {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  max-height: var(--edit-max, none);
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+[data-ui='bold'] .bold-edit-field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+[data-ui='bold'] .bold-edit-field::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+
+[data-ui='bold'] .bold-edit-field::after,
+[data-ui='bold'] .bold-edit-field > textarea {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: var(--s3) var(--s4);
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+[data-ui='bold'] .bold-edit-field > textarea {
+  width: 100%;
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  resize: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-edit-field > textarea:read-only {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-edit-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-edit-files > li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  min-width: 0;
+  padding-left: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .bold-edit-files span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-edit-files img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+[data-ui='bold'] .bold-edit-files button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-edit-foot,
+[data-ui='bold'] .bold-edit-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+[data-ui='bold'] .bold-edit-foot > p,
+[data-ui='bold'] .bold-edit-question > p {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-quiet);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-edit-question > p {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-edit-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-left: auto;
+}
+
+[data-ui='bold'] .bold-edit .chat-composer-notice,
+[data-ui='bold'] .bold-message > .chat-composer-notice {
+  margin: 0;
+  border-radius: var(--r-in);
+  background: var(--panel);
+  color: var(--ink2);
+}
+
+/* What the rewind can't do, asked in the message's own column. */
+[data-ui='bold'] .bold-edit .chat-rewind-inline {
+  padding: var(--s4);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  outline: none;
+}
+
+[data-ui='bold'] .bold-edit .chat-rewind-inline h2 {
+  margin: 0 0 var(--s2);
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .bold-edit-files button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* While a phone's keyboard is up the shell ends above it, and the tab bar and the message box below give their place to the
+   text being edited. That box stays as it was, unseen, and is back when the keyboard goes. */
+html[data-keyboard] body.fit [data-ui='bold'].bold-shell {
+  height: calc(100dvh - var(--keyboard, 0px));
+  min-height: 0;
+}
+
+html[data-keyboard] [data-ui='bold'] .bold-tabbar,
+html[data-keyboard] [data-ui='bold'] .roomcol:has(.bold-edit :focus) > .bold-room-composer {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  html[data-keyboard] [data-ui='bold'] .main:has(> .roomgrid.bold-chats) {
+    padding-bottom: 0;
+  }
+}
