@@ -23,17 +23,26 @@ export async function goTo(page: Page, label: string) {
     .click()
 }
 
-// Opens Search: the rail's button on desktop, or the Search tile in More on a phone.
+// Opens Search (RT.U1-16: it isn't on the rail): the button at the head of the chats, the Search tile in More on a phone, or
+// Ctrl+K on a page that has neither.
 export async function openSearch(page: Page) {
   await shellNav(page).waitFor()
-  const button = shellNav(page).getByRole('button', { name: 'Search', exact: true })
-  if ((await button.count()) > 0) {
-    await button.first().click()
+  const more = shellNav(page).getByRole('button', { name: 'More' })
+  if ((await more.count()) === 0) {
+    const button = page.getByRole('button', { name: 'Search', exact: true })
+    if (/\/b\/?$/.test(new URL(page.url()).pathname)) await button.first().click()
+    else await page.keyboard.press('Control+k')
     return
   }
-  await shellNav(page).getByRole('button', { name: 'More' }).click()
+  await more.click()
   await page
     .getByRole('dialog', { name: 'Go to' })
     .getByRole('button', { name: 'Search', exact: true })
     .click()
+}
+
+// Chooses an item of the ⋯ menu of an agent's screen or page.
+export async function chooseMore(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name }).click()
 }

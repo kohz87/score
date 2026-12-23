@@ -1,12 +1,6 @@
-/* What the recorded screens (routes/watch) and the notes read from the panel around them. */
+/* What the notes read from the panel around them. */
 [data-ui='bold'] .bold-panel-file {
   --font-code: var(--font-m);
-  --watch-text: var(--code-ink);
-  --watch-bright: #e8eaf0;
-  --watch-faint: #8a8f9c;
-  --watch-tree: #171922;
-  --watch-window-bar: #20232c;
-  --watch-window-dot: #3a3e4a;
   --rules-go: #5ee3bf;
   --rules-never: #ff97ae;
   --rules-ask: #ffc94d;

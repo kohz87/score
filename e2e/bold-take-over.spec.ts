@@ -36,10 +36,8 @@ async function takeOver(page: Page) {
   // Setting the password unlocked this session; lock it so the card asks for the password.
   await page.request.post('/api/session/security/lock', { headers: web })
   await page.goto('/b/screen/builder')
-  await expect(
-    page.getByRole('region', { name: 'Live screen' }).getByText('Read-only'),
-  ).toBeVisible()
-  await page.getByRole('button', { name: 'Take over…' }).click()
+  await expect(page.getByText('Watching · read-only')).toBeVisible()
+  await page.getByRole('button', { name: 'Take over' }).click()
   const confirm = page.getByRole('form', { name: 'Take over builder’s desktop?' })
   await expect(confirm).toHaveAttribute('data-protected', 'block')
   await confirm.getByLabel('Security password').fill('not it')
@@ -49,14 +47,14 @@ async function takeOver(page: Page) {
   await confirm.getByRole('button', { name: 'Take over' }).click()
   const screen = page.getByRole('application', { name: 'builder’s desktop: you have control' })
   await expect(screen).toBeVisible()
-  await expect(page.getByText('You have control', { exact: true })).toBeVisible()
+  await expect(page.locator('.bold-to-pill')).toHaveText('You have control')
   return screen
 }
 
 /** A failed test must not leave builder's screen held: the next test would be told it is busy. */
 async function handBackIfHeld(page: Page) {
   await page
-    .getByRole('button', { name: 'Hand back to builder' })
+    .getByRole('button', { name: 'Give back control' })
     .click({ timeout: 2_000 })
     .catch(() => undefined)
 }
@@ -82,7 +80,7 @@ for (const viewport of [
       await page.keyboard.type('hello')
       await accepted
       await expect(screen).toBeVisible()
-      await expect(page.getByText(/Hands back to builder in/)).toBeVisible()
+      await expect(page.getByText(/builder waits until you give it back/)).toBeVisible()
 
       if (viewport.width < 600) {
         const overflow = await page.evaluate(
@@ -91,9 +89,9 @@ for (const viewport of [
         expect(overflow).toBe(false)
       }
 
-      await page.getByRole('button', { name: 'Hand back to builder' }).click()
+      await page.getByRole('button', { name: 'Give back control' }).click()
       await expect(page.getByText(/You handed control back at/)).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Take over…' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Take over' })).toBeVisible()
       await expect(screen).toHaveCount(0)
     } finally {
       await handBackIfHeld(page)
@@ -116,7 +114,7 @@ test('a second browser sees "Someone else took over" while the first holds it', 
     await other.page.goto('/b/screen/builder')
     await expect(other.page.getByText('Someone else took over in the Hermes app')).toBeVisible()
     await expect(other.page.getByRole('application')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Hand back to builder' }).click()
+    await page.getByRole('button', { name: 'Give back control' }).click()
     await expect(page.getByText(/You handed control back at/)).toBeVisible()
   } finally {
     await handBackIfHeld(page)

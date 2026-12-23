@@ -1,0 +1,251 @@
+/* RT.U1-16: a desktop with a window on it, as the prototype draws one (style.css "screens"). The desktop and its windows
+   keep their colours in both looks, as a picture of a screen does. */
+[data-ui='bold'] .bold-desk {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 420px;
+  border-radius: calc(10px * var(--bold-r, 1));
+  overflow: hidden;
+  background: #2a3242;
+  color: #e8eaee;
+  text-align: left;
+}
+
+[data-ui='bold'] .bold-desk.small {
+  height: 150px;
+}
+
+/* A live picture keeps its own shape and is seen whole: as wide as the column, no higher than the window. The recorded
+   steps of the same desktop stand in the same box, so nothing jumps under the slider. */
+[data-ui='bold'] .bold-desk.sized {
+  width: min(100%, calc(max(260px, 100dvh - 190px) * var(--desk-ratio)));
+  height: auto;
+  aspect-ratio: var(--desk-ratio);
+  margin: 0 auto;
+}
+
+[data-ui='bold'] .bold-desk-line {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  color: #c3c8d1;
+  font-size: 13px;
+  text-align: center;
+}
+
+[data-ui='bold'] .bold-desk-win {
+  position: absolute;
+  left: 6%;
+  top: 9%;
+  width: 66%;
+  height: 76%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #3a404c;
+  border-radius: 8px;
+  background: #0f1115;
+  color: #e8eaee;
+  font: 12px/1.45 var(--font-m);
+}
+
+[data-ui='bold'] .bold-desk-win.light {
+  background: #ffffff;
+  color: #1d1f24;
+}
+
+[data-ui='bold'] .bold-desk-bar {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  padding: 6px 10px;
+  background: #1a1d24;
+  color: #9aa1ad;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-desk-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-ui='bold'] .bold-desk-text {
+  flex: 1;
+  min-height: 0;
+  display: block;
+  margin: 0;
+  padding: 2px 12px 10px;
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-desk-dim {
+  color: #9aa1ad;
+}
+
+[data-ui='bold'] .bold-desk-error {
+  color: #ff97ae;
+}
+
+[data-ui='bold'] .bold-desk-paused {
+  color: #ffc94d;
+}
+
+[data-ui='bold'] .bold-desk-caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  background: #e8eaee;
+  vertical-align: text-bottom;
+}
+
+[data-ui='bold'] .bold-desk-diff {
+  padding-inline: 0;
+  white-space: pre;
+}
+
+[data-ui='bold'] .bold-desk-row {
+  display: block;
+  color: #c3c8d1;
+}
+
+[data-ui='bold'] .bold-desk-diff .bold-desk-row {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+[data-ui='bold'] .bold-desk-row.add {
+  background: #143226;
+  color: #9de3c6;
+}
+
+[data-ui='bold'] .bold-desk-row.del {
+  background: #3a1f26;
+  color: #f2a3b0;
+}
+
+[data-ui='bold'] .bold-desk-number {
+  flex: none;
+  width: 24px;
+  color: #9aa1ad;
+  text-align: right;
+}
+
+[data-ui='bold'] .bold-desk-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 24px 28px;
+  color: #6b7079;
+  font: 14px/1.5 var(--font-b);
+}
+
+[data-ui='bold'] .bold-desk-page b {
+  color: #1d1f24;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+[data-ui='bold'] .bold-desk-shot {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* The sheet beside the window (prototype `.paperwin`): the agent's other window, with its own text. */
+[data-ui='bold'] .bold-desk-paper {
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  width: 22%;
+  height: 38%;
+  box-sizing: border-box;
+  display: block;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f4f2ee;
+  color: #3d424c;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-desk-behind > .bold-desk-paper:nth-child(2) {
+  top: 9%;
+  bottom: auto;
+}
+
+[data-ui='bold'] .bold-desk-glimpse {
+  display: block;
+  font: 11px/1.45 var(--font-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-desk-paper:focus-visible {
+  outline: 2px solid #e8eaee;
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-win {
+  font-size: 7px;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-bar {
+  gap: 10px;
+  padding: 2px 6px;
+  font-size: 6px;
+}
+
+[data-ui='bold'] .bold-desk.small :is(.bold-desk-text, .bold-desk-glimpse) {
+  overflow: hidden;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-text {
+  padding: 2px 8px;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-paper {
+  padding: 5px;
+  cursor: inherit;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-glimpse {
+  font-size: 5px;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-page {
+  padding: 10px 14px;
+}
+
+[data-ui='bold'] .bold-desk.small .bold-desk-page b {
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-desk:not(.small, .sized) {
+    height: 260px;
+  }
+
+  /* A finger needs 44px, however low the desktop is. */
+  [data-ui='bold'] .bold-desk:not(.small) .bold-desk-paper {
+    min-height: 44px;
+  }
+}

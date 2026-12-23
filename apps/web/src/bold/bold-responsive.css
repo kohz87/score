@@ -121,18 +121,14 @@
       .cz-btn,
       .cz-seg-option,
       .wf-inputs-editor button,
-      .bold-screen-more,
       .cz-tab,
       .cz-back,
-      .watch-replay__live,
       select.field
     ) {
     min-height: 44px;
   }
 
-  [data-ui='bold']
-    .main
-    :is(.rules-link, .settings-link, .bold-agentcard-name a, .cz-back, .watch-replay__live) {
+  [data-ui='bold'] .main :is(.rules-link, .settings-link, .bold-agentcard-name a, .cz-back) {
     display: inline-flex;
     align-items: center;
   }
@@ -140,17 +136,5 @@
   [data-ui='bold'] :is(.main, .dialog) summary {
     min-height: 44px;
     align-content: center;
-  }
-}
-
-/* A replay mark is a 12px dot; what a finger hits is 44px round it, on a track as high. */
-@media (max-width: 600px), (pointer: coarse) {
-  [data-ui='bold'] .bold-screen .watch-track {
-    height: 44px;
-  }
-
-  [data-ui='bold'] .bold-screen .watch-marker::after {
-    /* From inside the dot's 2px edge: 8px and 18 on each side. */
-    inset: -18px;
   }
 }

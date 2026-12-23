@@ -42,6 +42,8 @@ let overview: unknown[]
 let overviewFails = false
 let bots: Record<string, unknown>
 let agentList: unknown[]
+let steps: Record<string, unknown[]>
+let stepReads: string[]
 const disposers: (() => void)[] = []
 
 beforeEach(() => {
@@ -49,6 +51,8 @@ beforeEach(() => {
   overviewFails = false
   bots = {}
   agentList = agents
+  steps = {}
+  stepReads = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
@@ -60,6 +64,21 @@ beforeEach(() => {
             ? json({ error: { code: 'internal', message: 'no' } }, 500)
             : json({ items: overview }),
         )
+      const watched = /^\/api\/agents\/([^/]+)\/watch\?limit=30$/.exec(url)?.[1]
+      if (watched) {
+        stepReads.push(watched)
+        return Promise.resolve(
+          json({
+            asOfSeq: 1,
+            agent: agents.find((entry) => entry.id === watched),
+            sessionId: null,
+            live: false,
+            frames: steps[watched] ?? [],
+            markers: [],
+            gaps: [],
+          }),
+        )
+      }
       const id = /^\/api\/agents\/([^/]+)\/bot-screen$/.exec(url)?.[1]
       if (id && bots[id] === 'pending') return new Promise<Response>(() => undefined)
       if (id) return Promise.resolve(json(bots[id] ?? { state: 'off' }))
@@ -102,30 +121,63 @@ function mount() {
 const card = (name: string) =>
   screen.findByRole('link', { name: new RegExp(`^${name}, .*Open screen$`) })
 
-test('a card per agent with its doing line; the whole card opens the screen', async () => {
-  overview = agents.map((entry) => item(entry.id))
+const step = (agentId: string, body: Record<string, unknown>) => ({
+  seq: 7,
+  at: '2026-10-24T09:08:00.000Z',
+  agentId,
+  runId: null,
+  caption: 'Did it',
+  ...body,
+})
+
+test('a card per desktop with its line; the whole card opens the screen', async () => {
+  overview = agents.map((entry) => item(entry.id, { surface: 'terminal' }))
   mount()
   for (const entry of agents) {
     const link = await card(entry.id)
     const view = within(link)
-    expect(view.getByText(`${entry.id} is doing things`)).toBeDefined()
+    expect(view.getByText(`${entry.id}’s desktop`)).toBeDefined()
+    expect(view.getByText(`Terminal · ${entry.id} is doing things`)).toBeDefined()
     expect(link.getAttribute('href')).toBe(`/b/screen/${entry.id}`)
-    expect(view.getByText('Idle')).toBeDefined()
-    expect(view.getByText('Nothing on screen')).toBeDefined()
+    expect(view.getByText('idle')).toBeDefined()
   }
 })
 
-test('a running desktop shows its frame and the Live badge', async () => {
+test('an agent that never opened anything has no empty box: a line names it and leads to its page', async () => {
+  overview = [item('builder', { surface: 'terminal' }), item('lead')]
+  agentList = [agents[0], agents[2]]
+  mount()
+  await card('builder')
+  expect(screen.queryByRole('link', { name: /^lead, / })).toBeNull()
+  const link = screen.getByRole('link', { name: 'lead' })
+  expect(link.getAttribute('href')).toBe('/b/screen/lead')
+  expect(link.closest('p')!.textContent).toMatch(/^No desktop yet: lead\. /)
+})
+
+test('the shared browser and this computer are there and say truly that they are off', async () => {
+  mount()
+  const computer = await screen.findByRole('link', { name: /^This computer, off/ })
+  expect(computer.getAttribute('href')).toBe('/b/settings/computer')
+  expect(within(computer).getByText('off')).toBeDefined()
+  expect(within(computer).getByText('Off. Agents can’t use your own desktop yet.')).toBeDefined()
+  const browser = screen.getByText('Shared browser').closest('.bold-sc-card')!
+  expect(browser.querySelector('.bold-sc-chip')!.textContent).toBe('off')
+  // Nothing to press while it doesn't exist.
+  expect(browser.closest('a, button')).toBeNull()
+})
+
+test('a running desktop shows its frame and the live chip, and reads no steps for it', async () => {
   overview = [item('builder')]
   bots = { builder: { state: 'running', width: 1280, height: 800, frameSeq: 4 } }
   mount()
   const view = within(await card('builder'))
   const img = await view.findByAltText('builder’s desktop, live')
   expect(img.getAttribute('src')).toBe('/api/agents/builder/bot-screen/frame?seq=4')
-  expect(view.getByText('Live')).toBeDefined()
+  expect(view.getByText('live')).toBeDefined()
+  expect(stepReads).toEqual([])
 })
 
-test('a held desktop shows no picture, the red protected badge and the hidden line', async () => {
+test('a held desktop shows no picture, the protected badge and the hidden line', async () => {
   overview = [item('reviewer', { thumbnail: '/api/media/secret' })]
   bots = { reviewer: { state: 'human' } }
   mount()
@@ -137,21 +189,37 @@ test('a held desktop shows no picture, the red protected badge and the hidden li
   ).toBeDefined()
   expect(view.queryByRole('img')).toBeNull()
   expect(document.querySelector('img[src="/api/media/secret"]')).toBeNull()
+  expect(stepReads).toEqual([])
 })
 
-test('without a desktop: the screenshot, else a drawing of the surface, with a Working badge', async () => {
+test('without a running desktop the card draws the last recorded step, and only its own words', async () => {
   overview = [
-    item('builder', { thumbnail: '/api/media/shot', live: true, surface: 'browser' }),
+    item('builder', { live: true, surface: 'browser' }),
     item('reviewer', { live: true, surface: 'terminal' }),
   ]
+  steps = {
+    builder: [
+      step('builder', {
+        surface: 'browser',
+        browser: { url: 'http://localhost:5173/', title: 'Feed', imageUrl: '/api/media/shot' },
+      }),
+    ],
+    reviewer: [
+      step('reviewer', {
+        surface: 'terminal',
+        terminal: { cwd: '~', command: 'git status', output: 'clean\n', status: 'ok' },
+      }),
+    ],
+  }
   mount()
-  const shot = within(await card('builder'))
-  expect(shot.getByText('Working')).toBeDefined()
-  expect(document.querySelector('img[src="/api/media/shot"]')).not.toBeNull()
-  const drawn = within(await card('reviewer'))
-  expect(drawn.getByText('Working')).toBeDefined()
-  expect(drawn.getByText('Terminal · reviewer is doing things')).toBeDefined()
-  expect(drawn.getByText('$ pnpm test')).toBeDefined()
+  const shot = await card('builder')
+  expect(within(shot).getByText('live')).toBeDefined()
+  await vi.waitFor(() =>
+    expect(document.querySelector('img[src="/api/media/shot"]')).not.toBeNull(),
+  )
+  const drawn = await card('reviewer')
+  expect(within(drawn).getByText('Terminal · reviewer is doing things')).toBeDefined()
+  expect(drawn.querySelector('.bold-desk-text')!.textContent).toBe('$ git status\nclean')
 })
 
 test('the overview failing says so but the cards still render', async () => {
@@ -175,4 +243,5 @@ test('no picture of any kind while the desktop’s state is still unknown', asyn
   const unknown = within(await card('builder'))
   expect(unknown.getByText('Checking the screen…')).toBeDefined()
   expect(document.querySelector('img[src="/api/media/shot"]')).toBeNull()
+  expect(stepReads).toEqual([])
 })

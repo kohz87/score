@@ -1,5 +1,6 @@
 import { useCallback, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { ChatTools } from '../shell/ChatTools.tsx'
 import { ChatSelect } from './ChatSelect.tsx'
 import { chatAddress, type ChatLists } from './chat-model.ts'
 
@@ -20,22 +21,25 @@ export function useChatPicker(
   }, [])
   if (!shown) return null
   return (
-    <span
-      className="bold-chat-picker"
-      ref={restore}
-      onBlur={(event) => {
-        // A removed head blurs to nowhere; only a move to another control gives the picker up.
-        if (event.relatedTarget) wanted.current = false
-      }}
-    >
-      <ChatSelect
-        lists={lists}
-        selected={selected}
-        onPick={(entry) => {
-          wanted.current = true
-          void navigate(chatAddress(entry))
+    <>
+      <span
+        className="bold-chat-picker"
+        ref={restore}
+        onBlur={(event) => {
+          // A removed head blurs to nowhere; only a move to another control gives the picker up.
+          if (event.relatedTarget) wanted.current = false
         }}
-      />
-    </span>
+      >
+        <ChatSelect
+          lists={lists}
+          selected={selected}
+          onPick={(entry) => {
+            wanted.current = true
+            void navigate(chatAddress(entry))
+          }}
+        />
+      </span>
+      <ChatTools compact />
+    </>
   )
 }

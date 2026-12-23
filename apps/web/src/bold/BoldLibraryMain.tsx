@@ -11,7 +11,7 @@ import type {
   useKnowledgeInfo,
   useKnowledgeTree,
 } from '../routes/knowledge/knowledge-queries.ts'
-import { BookIcon } from './BoldIcons.tsx'
+import { RailIcon } from './shell/RailIcon.tsx'
 import { KnowledgeUsedIn } from './KnowledgeUsedIn.tsx'
 import type { Dialog } from './bold-library-model.ts'
 
@@ -163,7 +163,7 @@ export function BoldLibraryMain({
         )
       ) : (
         <div className="bold-library-blank">
-          <BookIcon size={34} />
+          <RailIcon view="knowledge" size={34} />
           <b>{tree.data?.notes.length === 0 ? 'Knowledge is empty' : 'Pick a note'}</b>
           <span>
             {tree.data?.notes.length === 0

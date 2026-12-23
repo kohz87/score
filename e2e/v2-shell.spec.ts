@@ -108,7 +108,6 @@ async function keyboard(page: Page, width: number) {
       'Screens',
       'Agents',
       'Reports',
-      'Search',
       'Connectors',
       'Settings',
     ])
@@ -268,7 +267,7 @@ test.describe('a short window', () => {
     await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
     const settings = shellNav(page).getByRole('button', { name: 'Settings' })
     await expect(settings).toBeInViewport({ ratio: 1 })
-    expect(await isOnTop(shellNav(page).getByRole('button', { name: 'Search' }))).toBe(true)
+    expect(await isOnTop(shellNav(page).getByRole('button', { name: 'Connectors' }))).toBe(true)
     await settings.click({ trial: true })
     const box = (await settings.boundingBox())!
     expect(box.y + box.height).toBeLessThanOrEqual(390)

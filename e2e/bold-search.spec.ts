@@ -273,11 +273,11 @@ for (const size of sizes) {
       const alpha = (await makeChat(page, `${prefix} alpha`, 'first note')).chat
       const beta = (await makeChat(page, `${prefix} beta`, 'second note')).chat
 
-      // The rail has Search; on a phone it is inside More, so More is where focus comes back to.
-      const trigger = shellNav(page).getByRole('button', {
-        name: size.viewport.width <= 600 ? 'More' : 'Search',
-        exact: true,
-      })
+      // The chats have Search; on a phone it is inside More, so More is where focus comes back to.
+      const trigger =
+        size.viewport.width <= 600
+          ? shellNav(page).getByRole('button', { name: 'More', exact: true })
+          : page.getByRole('button', { name: 'Search', exact: true })
       await trigger.focus()
       await page.keyboard.press('Control+K')
       const input = page.getByRole('combobox', { name: 'Search or run a command' })

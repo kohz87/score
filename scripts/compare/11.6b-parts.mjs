@@ -19,9 +19,4 @@ export const replayParts = [
     selectors: { prototype: '.page .term', app: '.bold-screen-stage' },
     props: ['minHeight', 'borderRadius', 'padding', 'fontFamily', 'fontSize', 'backgroundColor'],
   },
-  {
-    name: 'Badge',
-    selectors: { prototype: '.page .badge', app: '.bold-screen-badge' },
-    props: ['padding', 'borderRadius', 'fontSize', 'fontWeight', 'color', 'backgroundColor'],
-  },
 ]

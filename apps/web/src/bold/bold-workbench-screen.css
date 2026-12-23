@@ -1,32 +1,12 @@
-/* Screen: the classic frame renderers, read-only, inside the panel. */
+/* Screen: the desktop of screens/desk.css inside the panel, where the window takes more of its narrow width. */
 [data-ui='bold'] .bold-bench-screen {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
 }
 
-[data-ui='bold'] .bold-bench-screen-frame {
-  min-height: 340px;
-  height: min(54vh, 440px);
-  border-radius: var(--r-card);
-  overflow: hidden;
-  background: var(--code-bg);
-  display: flex;
-  flex-direction: column;
-}
-
-[data-ui='bold'] .bold-bench-screen-frame > .watch-window__bar,
-[data-ui='bold'] .bold-screen-stage > .watch-window__bar {
-  height: 32px;
-  flex: 0 0 32px;
-  background: var(--watch-window-bar);
-}
-
-[data-ui='bold'] .bold-bench-screen-frame .watch-terminal,
-[data-ui='bold'] .bold-bench-screen-frame .watch-editor,
-[data-ui='bold'] .bold-bench-screen-frame .watch-browser {
-  flex: 1;
-  min-height: 0;
+[data-ui='bold'] .bold-bench-screen .bold-desk-win {
+  width: 88%;
 }
 
 [data-ui='bold'] .bold-bench-caption {

@@ -316,7 +316,11 @@ test('a name’s 44px on a phone doesn’t push the role off it', () => {
   expect(touch).toMatch(/\.bold-agentcard-name a \{\s*margin: -12px 0/)
 })
 
-test('“What … did” stands off the request above it', () => {
-  const css = readFileSync(join(import.meta.dirname, 'bold-screen-log.css'), 'utf8')
-  expect(css).toMatch(/\.bold-screen-ask:not\(:empty\) \{\s*margin-bottom: var\(--s5\)/)
+test('the steps and the request beside a screen stand off each other', () => {
+  const css = readFileSync(join(import.meta.dirname, 'bold-screen.css'), 'utf8')
+  // Each card of the column has its own room above it, and an empty place takes none.
+  expect(css).toMatch(
+    /:is\(\.bold-screen-ask, \.bold-screen-control, \.bold-screen-card\) \{\s*position: relative;\s*min-width: 0;\s*margin: 12px 12px 0/,
+  )
+  expect(css).toMatch(/:is\(\.bold-screen-ask, \.bold-screen-control\):empty \{\s*display: none/)
 })

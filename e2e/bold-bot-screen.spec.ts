@@ -19,7 +19,7 @@ test('builder shows a live, updating image', async ({ page }) => {
 test('reviewer’s screen is off', async ({ page }) => {
   await pair(page)
   await page.goto('/b/screen/reviewer')
-  await expect(page.getByText('The screen is off.')).toBeVisible()
+  await expect(page.getByText(/^The screen is off\./)).toBeVisible()
 })
 
 test('no horizontal scroll on a phone', async ({ page }) => {

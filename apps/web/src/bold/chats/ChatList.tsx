@@ -5,7 +5,8 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentMood } from '../bold-agents.ts'
 import { NewTeamDialog } from '../room/TeamDialogs.tsx'
 import { chatAddress, filterEntries, type ChatEntry, type ChatLists } from './chat-model.ts'
-import { PlusIcon, SearchIcon } from '../BoldIcons.tsx'
+import { FilterIcon, PlusIcon } from '../BoldIcons.tsx'
+import { ChatTools } from '../shell/ChatTools.tsx'
 import './chats.css'
 
 function Mark({ entry }: { entry: ChatEntry }) {
@@ -67,7 +68,7 @@ export function ChatList({
   covered?: boolean
 }) {
   const [search, setSearch] = useState('')
-  // The search box is one press away (the magnifier beside New room), so it does not push the list down.
+  // The search box is one press away (beside New room), so it does not push the list down.
   const [searching, setSearching] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const closeSearch = () => {
@@ -83,6 +84,7 @@ export function ChatList({
 
   return (
     <aside className="bold-chat-list" aria-label="Chats" hidden={hidden} inert={covered}>
+      <ChatTools />
       {searching && (
         <input
           type="search"
@@ -118,7 +120,7 @@ export function ChatList({
               aria-expanded={searching}
               onClick={() => (searching ? closeSearch() : setSearching(true))}
             >
-              <SearchIcon size={16} />
+              <FilterIcon size={16} />
             </button>
             <button
               type="button"

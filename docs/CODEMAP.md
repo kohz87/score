@@ -63,9 +63,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-team-responsive.css` — the head of an agent's page under 860px.
 - `apps/web/src/bold/bold-team-status.css` — where-it-works badges, removal panel and setup/removal status cards.
 - `apps/web/src/bold/bold-workbench.css` — style entry of an open file in the panel; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-workbench-head.css` — the tokens recorded screens and notes read from the panel, and the Live mark.
+- `apps/web/src/bold/bold-workbench-head.css` — the tokens notes read from the panel, and the Live mark.
 - `apps/web/src/bold/bold-workbench-code.css` — code view, authorship, cursors, comments and loose notes.
-- `apps/web/src/bold/bold-workbench-screen.css` — read-only screen frame and caption.
+- `apps/web/src/bold/bold-workbench-screen.css` — that desktop inside the panel, and its caption.
 - `apps/web/src/bold/bold-workbench-file.css` — an open file: its bar and footer, and page, picture, table, text and source.
 - `apps/web/src/bold/bold-workbench-responsive.css` — reduced-motion caret.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, recipe test suites and other bold-only styles.
@@ -203,7 +203,12 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/skills/skill-queries.ts` — reads and changes of `/api/skills`.
 - `apps/web/src/routes/orchestrations/limit-subagents.test.tsx` — "Allow 10 more" at a subagent total, sent as the limits decision.
 - `apps/web/src/bold/room/use-edit-room-params.ts` — changes the room's URL query in place (job, message, command offers).
-- `apps/web/src/bold/take-over/` — leased Hermes bot desktop screen and input handling.
+- `apps/web/src/bold/take-over/` — take-over: the question, the keys card, input to the desktop and the control session.
+- `apps/web/src/bold/screens/` — the parts of a desktop that Screens, an opened screen and the panel share.
+- `apps/web/src/bold/screens/Desk.tsx` — the desktop: recorded windows large (`RecordedDesk`) and on a card (`SmallDesk`).
+- `apps/web/src/bold/screens/desk-lines.ts` — which window is in front at a step, and a card’s last lines.
+- `apps/web/src/bold/screens/use-live-screen.ts` — a live desktop’s state and control; `liveView` says what stands on the desktop.
+- `apps/web/src/bold/screens/desk.css` — the desktop, its windows and the sheet beside them.
 - `apps/web/src/bold/triggers/` — trigger cards, secret display and the four-step trigger wizard.
 - `apps/web/src/components/` — shared UI: agent identity, glyphs, model pickers, editor and uploads.
 - `apps/web/src/components/flow-layout/` — workflow node placement helpers.
@@ -241,7 +246,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/settings/` — settings sections for providers, logs, backup and notifications, and their split area stylesheets.
 - `apps/web/src/routes/team/` — team and agent pages, coding agent cards, workspace tab, and ordered stylesheets.
 - `apps/web/src/routes/terminal/` — browser terminal page and key handling.
-- `apps/web/src/routes/watch/` — watch replay timeline, stage, panes, approval and ordered stylesheets.
+- `apps/web/src/routes/watch/` — the replay model and the reads of recorded steps and live desktops.
 - `apps/web/src/routes/workflows/` — workflow editor, nodes, runs, recipes and previews.
 - `apps/web/src/shell/` — classic-shell navigation and frame helpers.
 - `apps/web/src/styles/` — global tokens, select and protected styles, built-in packs.
@@ -261,8 +266,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldLibrarySearchResults.tsx` — Library search results list.
 - `apps/web/src/bold/BoldLibrary-helpers.tsx` — shared Library test harness: state, fetch fixtures, mounting and cleanup.
 - `apps/web/src/bold/BoldLibrary-*.test.tsx` — Library suites split by feature: notes/editor and folders/files.
-- `apps/web/src/bold/BoldScreen-helpers.tsx` — shared agent-screen test harness: agents, frames, approvals and cleanup.
-- `apps/web/src/bold/BoldScreen-*.test.tsx` — agent-screen suites split by feature: approvals and replay/stage.
+- `apps/web/src/bold/BoldScreen-helpers.tsx` — shared agent-screen test harness: agents, frames, approvals, a live desktop, the ⋯ menu.
+- `apps/web/src/bold/BoldScreen-*.test.tsx` — agent-screen suites split by feature: approvals, replay, slider.
 - `apps/web/src/bold/BoldSettings-helpers.tsx` — shared Settings test harness: API fixtures, router mounting and cleanup.
 - `apps/web/src/bold/BoldSettings-*.test.tsx` — Settings suites split by feature: sections, system, security and recipes.
 - `apps/web/src/bold/bold-library-model.ts` — Knowledge page types, width steps, folder chips, the folder in force and the list's rows.
@@ -300,9 +305,12 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/without-hermes.test.tsx` — the app in a home without a Hermes or an agent: first page, Settings, Add an agent, empty pages, the true notice.
 - `apps/web/src/bold/shell/rail-items.ts` — the rail's items (view, label, address, group, phone flag) and the group split.
 - `apps/web/src/bold/shell/rail-items.test.ts` — property test: grouping keeps every rail item once, in group order.
-- `apps/web/src/bold/shell/RailIcon.tsx` — the icon for each rail view (a table over every view; Tasks has its own grid icon).
-- `apps/web/src/bold/shell/ShellRail.tsx` — the desktop icon rail (`ShellRail`) and the phone tab bar (`ShellTabBar`): items, badge, Search, Terminal, Settings.
-- `apps/web/src/bold/shell/ShellRail.test.tsx` — rail and tab bar: order, active item, badge, protected Settings, Terminal and More.
+- `apps/web/src/bold/shell/RailIcon.tsx` — every destination’s icon, drawn as SVG: the only place they are; rail, phone bar, More and pages use it.
+- `apps/web/src/bold/shell/RailIcon.test.tsx` — each icon is drawn, and no page writes one as a character.
+- `apps/web/src/bold/shell/ChatTools.tsx` — Search and Terminal at the head of the chat list, or beside the chat picker.
+- `apps/web/src/bold/shell/shell-tools.ts` — the context that hands those two to the chats.
+- `apps/web/src/bold/shell/ShellRail.tsx` — the desktop icon rail (`ShellRail`) and the phone tab bar (`ShellTabBar`): items, badge, Settings.
+- `apps/web/src/bold/shell/ShellRail.test.tsx` — rail, tab bar, More and the chat list’s Search and Terminal.
 - `apps/web/src/bold/shell/MoreSheet.tsx` — the phone's "Go to" sheet: every destination, Search and Terminal in a 4-column grid.
 - `apps/web/src/bold/shell/shell-rail.css` — rail, tab bar and More sheet styles under `[data-ui='bold']`; the tab bar and the phone rules at 600px.
 - `apps/web/src/bold/shell/needs-badge.ts` — the Needs you count and the button name that explains it.
@@ -413,13 +421,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldRoomSidePanel.tsx` — the side panel: its Results, Activity, Info, Graph and File tabs and the Elsewhere view, beside the chat or as a sheet; what Results and Activity read.
 - `apps/web/src/bold/BoldRoomSidePanel.test.tsx` — which form of the panel reads the messages, and how often.
 - `apps/web/src/bold/bold-room-types.ts` — what the side panel shows: one of its tabs, or Elsewhere.
-- `apps/web/src/bold/BoldScreen.tsx` — agent screen page data, replay state and composition.
-- `apps/web/src/bold/BoldScreenApproval.tsx` — screen approval bar and needs-you ask panel.
-- `apps/web/src/bold/BoldScreenHeader.tsx` — screen header, pause control and replay notices.
-- `apps/web/src/bold/BoldScreenLog.tsx` — replay step log and resume command.
-- `apps/web/src/bold/BoldScreenOtherScreens.tsx` — links to the team's other agent screens.
-- `apps/web/src/bold/BoldScreenStage.tsx` — replayed screen panes, small-screen switcher and read-only badge.
-- `apps/web/src/bold/BoldScreenSteps.tsx` — grouped activity step list with history expansion.
+- `apps/web/src/bold/BoldScreens.tsx` — the Screens grid: a card per desktop, the two that are off, and who has none (`bold-screens.css`).
+- `apps/web/src/bold/BoldScreen.tsx` — an opened screen: replay position, the one desktop, its notes, and what the ⋯ menu does.
+- `apps/web/src/bold/BoldScreenPage.tsx` — the address `/b/screen/<agent>`: its reads, `?from=`, loading and missing agent.
+- `apps/web/src/bold/BoldScreenReplay.tsx` — ● Live, the slider through the recorded steps and where it stands.
+- `apps/web/src/bold/BoldLiveScreen.tsx` — the live desktop’s chip, button, picture and the card beside it.
+- `apps/web/src/bold/BoldScreenApproval.tsx` — the request beside a screen (protected), and "Needs you — go live" in a replay.
+- `apps/web/src/bold/BoldScreenHeader.tsx` — the head of an opened screen: way back, title, chip, buttons and ⋯ menu.
+- `apps/web/src/bold/BoldScreenSteps.tsx` — the Steps card: numbered as the slider counts, newest last, sub-agents grouped, full history.
 - `apps/web/src/bold/BoldSearch.tsx` — search and command palette state, commands and keyboard navigation.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
@@ -436,14 +445,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-glyph.css` — the new shell's borderless agent glyphs (no tile; the body fills the box) and the Tasks filter glyphs.
 - `apps/web/src/bold/bold-responsive.css` — phone touch targets (600px), the panel sheet (900px), tablet widths and touch screens.
 - `apps/web/src/bold/bold-notices.css` — fence and update notices, project and archive surfaces, and the classic primary-button fix.
-- `apps/web/src/bold/bold-screen.css` — Agent screen style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-screen-shell.css` — Agent screen page frame, title, actions and terminal link.
-- `apps/web/src/bold/bold-screen-frames.css` — Screen frame grid, small-window previews, other-screen chips and command card.
-- `apps/web/src/bold/bold-screen-log.css` — Screen layout, ask column, replay log, step rows and paging.
-- `apps/web/src/bold/bold-screen-stage.css` — Main stage, window chrome, empty/status states, approval and needs-live control.
-- `apps/web/src/bold/bold-screen-replay.css` — Reused classic replay timeline theme.
-- `apps/web/src/bold/bold-screen-responsive.css` — Narrow-layout and reduced-motion overrides for the screen.
-- `apps/web/src/bold/bold-screen-live.css` — Live screen card and its screen-off/error lines.
+- `apps/web/src/bold/bold-screen.css` — the opened screen: head, stage and side column, slider, steps, request.
 - `apps/web/src/bold/bold-tasks.css` — Tasks board style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/bold-tasks-board.css` — Tasks page head, the small choices, the four columns and where a dragged card may land.
 - `apps/web/src/bold/bold-tasks-cards.css` — task cards and badges.
@@ -553,7 +555,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldWorkbenchCursorMark.tsx` — an agent cursor and its caret.
 - `apps/web/src/bold/BoldWorkbenchCodeView.tsx` — file lines, authorship, cursors and comments.
 - `apps/web/src/bold/BoldWorkbenchLooseComments.tsx` — notes on files the job did not change.
-- `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and caption.
+- `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — the panel’s Screen: the desktop of `screens/` with its caption.
 - `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a sandboxed frame), with Preview, Source, Copy, Download and the workspace link; says when it isn’t there.
 - `apps/web/src/bold/PanelFile.tsx` — the panel's File tab: the way back, and the changed file, handed-over file, agent's file or screen the address names.
 - `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a frame that runs no scripts, and says so), with Preview, Source, Copy, Download and the workspace link.
@@ -973,13 +975,6 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/knowledge/knowledge-cell-editing.css` — version-body sizing, in-place table-cell editing and editor focus.
 - `apps/web/src/routes/knowledge/knowledge-upload.css` — upload progress card.
 - `apps/web/src/routes/watch/watch-model.ts` — watch timeline and replay model.
-- `apps/web/src/routes/watch/watch.css` — ordered entry for the watch stylesheets.
-- `apps/web/src/routes/watch/watch-stage.css` — stage bar, banners and overlapping window frames.
-- `apps/web/src/routes/watch/watch-panes.css` — terminal, editor, diff and browser pane contents.
-- `apps/web/src/routes/watch/watch-cursor.css` — the agent cursor over the stage.
-- `apps/web/src/routes/watch/watch-approval.css` — protected approval bar and its actions.
-- `apps/web/src/routes/watch/watch-replay.css` — replay controls, scrub track, markers and legend.
-- `apps/web/src/routes/watch/watch-responsive.css` — phone layout overrides for the stage and approval bar.
 - `apps/web/src/routes/workflows/workflows-test-helpers.tsx` — shared fetch, stream, mount and fixture helpers for the split workflow tests.
 - `apps/web/src/themes/guard.ts` — protected-surface and theme guard.
 - `apps/web/src/themes/guard-overlays.ts` — Score's own overlays and dialog backdrops, and their hit-test exception.
@@ -1048,6 +1043,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/bridge/translate-tools.ts` — tool-call translation into shared tool state and Watch frames.
 - `apps/server/src/hermes/bridge/translate-approvals.ts` — approval-signal persistence and application.
 - `apps/server/src/hermes/bridge/translate-system.ts` — session deletion, compaction, bridge gaps and system/message logs.
+- `apps/server/src/hermes/fake/fake-bot-screen.ts` — the made-up desktops, their steps and a fake take-over; pictures in `apps/server/src/hermes/fake/desktops/`, drawn by `scripts/fake-desktops.mjs`.
 - `apps/server/src/hermes/fake/` — scripted fake Hermes for development, tests and e2e: state, providers, settings, agents, tasks, runs, run control, the demo timeline and team-room seed.
 - `apps/server/src/hermes/live/` — live Hermes adapter: gateway, SQLite, CLI, profiles, profile setup/import/export/removal and tasks.
 - `apps/server/src/hermes/live/kanban-attempts/` — read, project and associate Kanban attempts.

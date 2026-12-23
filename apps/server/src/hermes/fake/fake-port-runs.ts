@@ -15,11 +15,13 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { type HermesPort } from '../port.ts'
 import { notDispatched } from '../../domain/engine/dispatch-marks.ts'
+import { FakeBotTakeovers } from './fake-bot-screen.ts'
 import { demoQuestion, demoReply } from './fake-port-demo.ts'
 import { FakePortTasks } from './fake-port-tasks.ts'
 import { exampleRun } from './scenario.ts'
 
 export abstract class FakePortRuns extends FakePortTasks {
+  readonly botTakeovers = new FakeBotTakeovers()
   /**
    * Scripted agents for tests and e2e (PLAN 7.5a): called when a run starts, with the input as Hermes would receive it
    * (an orchestration capability included). May return the reply text; the run completes afterwards.
@@ -161,6 +163,10 @@ export abstract class FakePortRuns extends FakePortTasks {
                   stream(index + 1)
                 } else {
                   const complete = async (): Promise<void> => {
+                    // With the samples, the last step is the one the agent's made-up desktop shows.
+                    const shown = response.tools.length
+                      ? this.botTakeovers.demoStep(req.agentId)
+                      : undefined
                     await this.requireSink().submit({
                       source: 'fake',
                       identity: `${this.sessionId}:tools:${runId}`,
@@ -238,6 +244,11 @@ export abstract class FakePortRuns extends FakePortTasks {
                                 ...draft,
                               }),
                             })
+                        }
+                        if (shown) {
+                          const at = { agentId: req.agentId, runId, at: now, callKey: null }
+                          const data = recordFrame(sqlite, { ...at, ...shown })
+                          frames.push({ type: 'watch.frame', data })
                         }
                         return frames
                       },

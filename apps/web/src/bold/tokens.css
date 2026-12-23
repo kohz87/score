@@ -16,6 +16,9 @@
      quiet button's edge. The edges are 3:1 and the words 4.5:1 on their ground in both looks (need-contrast.test.ts). */
   --tag-bg: #3a2f14;
   --tag-ink: #f0c66a;
+  /* The quiet chip of what is live (prototype .okchip). */
+  --live-chip-bg: #1c3a30;
+  --live-chip-ink: #9de3c6;
   --need-bg: #221d12;
   --need-line: #8a6d22;
   --need-title: #e0a526;
@@ -80,6 +83,8 @@
   --line2: #e3e6ec;
   --tag-bg: #fbeccb;
   --tag-ink: #7a5200;
+  --live-chip-bg: #dcf3e8;
+  --live-chip-ink: #1d7a52;
   --need-bg: #fff8e6;
   --need-line: #9a7413;
   --need-title: #7a5200;

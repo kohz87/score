@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
+import { chooseMore } from './shell.ts'
 
-/** The step list shows the five newest; older steps sit behind "Full history" (the shared server may hold more). */
+/** The step list shows the five newest; older steps sit behind "Full history" in the ⋯ menu (the shared server may hold more). */
 // The fake scenario loop asks builder its own approval for about a second each cycle (and approves it itself). The screen
 // shows builder's newest pending approval, so wait until only the seeded ask is pending before it opens.
 async function onlySeededApproval(page: Page) {
@@ -19,10 +20,9 @@ async function onlySeededApproval(page: Page) {
 
 async function fullHistory(page: Page) {
   const steps = page.getByRole('region', { name: 'What builder did' })
-  // Wait for the list itself, then open the history only when there is more than the newest few.
+  // Wait for the list itself, then open the history from the ⋯ menu.
   await steps.getByRole('listitem').first().waitFor()
-  const more = steps.getByRole('button', { name: 'Full history' })
-  if (await more.count()) await more.click()
+  await chooseMore(page, 'Full history')
 }
 import { visualHello } from './visual-fixtures.ts'
 
@@ -192,7 +192,7 @@ for (const size of sizes) {
       await expect(open).toHaveCount(0)
       // Escape went back to the list: the panel (a phone's sheet too) is still there.
       await expect(files).toBeVisible()
-      const screenRow = files.locator('[data-files-row^="screen:"]').first()
+      const screenRow = files.locator('[data-files-row="screen:builder"]')
       await expect(screenRow).toHaveAttribute('href', /work=screen/)
       await screenRow.click()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBe('screen')
@@ -224,7 +224,7 @@ for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/b/screen/builder')
-      await expect(page.getByRole('heading', { name: 'builder’s screen' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
 
       const log = page.getByRole('region', { name: 'What builder did' })
       await fullHistory(page)
@@ -240,10 +240,12 @@ for (const size of sizes) {
       await expect(bar).toContainText('npm install ws@8')
       await expect(bar.getByRole('button', { name: 'Approve' })).toBeVisible()
       await expect(bar.getByRole('button', { name: 'Deny' })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Open in terminal' })).toHaveAttribute(
+      await page.getByRole('button', { name: 'More actions' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Open in terminal' })).toHaveAttribute(
         'href',
         '/terminal',
       )
+      await page.keyboard.press('Escape')
       await page.screenshot({
         path: testInfo.outputPath(`agent-screen-${size.name}.png`),
         fullPage: false,
@@ -258,7 +260,7 @@ for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/b/screen/builder')
-      await expect(page.getByRole('heading', { name: 'builder’s screen' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
 
       const bar = page.getByRole('group', { name: 'Approval needed' })
       await expect(bar).toBeVisible()

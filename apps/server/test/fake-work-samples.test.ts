@@ -33,7 +33,8 @@ async function start(samples = true) {
   const cookie = paired.headers['set-cookie']!.toString().split(';')[0]!
   const headers = { 'x-score-client': 'web', cookie }
   const get = async <T>(url: string) => (await server.app.inject({ url, headers })).json<T>()
-  return { get, stop: async () => servers.splice(0)[0]?.close() }
+  const raw = async (url: string) => (await server.app.inject({ url, headers })).rawPayload
+  return { get, raw, stop: async () => servers.splice(0)[0]?.close() }
 }
 type Get = Awaited<ReturnType<typeof start>>['get']
 interface Task {
@@ -94,6 +95,38 @@ test('the pages have something in them: also in a folder that was used before, a
   // Without SCORE_VAULT the notes last as long as the server, so they are there again.
   expect(await notes(again.get)).toContain('Release 2.4')
 }, 90_000)
+
+test('three desktops run with the samples and only builder’s without; each last step is what its picture shows', async () => {
+  const states = async (get: Get) => {
+    // A desktop is read from Score's own list of the team, which reading the agents fills.
+    await get('/api/agents')
+    return Promise.all(
+      ['builder', 'designer', 'reviewer', 'lead'].map(
+        async (id) => (await get<{ state: string }>(`/api/agents/${id}/bot-screen`)).state,
+      ),
+    )
+  }
+  const plain = await start(false)
+  expect(await states(plain.get)).toEqual(['running', 'off', 'off', 'off'])
+  await plain.stop()
+
+  const { get, raw } = await start()
+  await expect
+    .poll(() => states(get), { timeout: 20_000 })
+    .toEqual(['running', 'running', 'running', 'off'])
+  const pictures = await Promise.all(
+    ['builder', 'designer', 'reviewer'].map((id) => raw(`/api/agents/${id}/bot-screen/frame`)),
+  )
+  for (const png of pictures) expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
+  expect(new Set(pictures.map((png) => png.toString('base64'))).size).toBe(3)
+  for (const [id, caption] of [
+    ['designer', 'Saved banner.png, 1200×630'],
+    ['reviewer', 'Opened the activity feed'],
+  ])
+    await expect
+      .poll(async () => JSON.stringify(await get(`/api/agents/${id}/watch`)), { timeout: 20_000 })
+      .toContain(caption)
+}, 60_000)
 
 test('live mode never has them, whatever the variable says', () => {
   const config = loadConfig({ SCORE_HOME: home, SCORE_MODE: 'live', SCORE_DEMO_SAMPLES: '1' })

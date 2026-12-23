@@ -21,11 +21,12 @@ for (const viewport of [
     await pair(page)
     await page.setViewportSize(viewport)
     await offerTerminal(page, true, null)
-    await page.goto('/b/agents')
-    // A desktop has it on the rail; a phone has it in More.
+    // A desktop has it at the head of the chats; a phone has it in More.
     const phone = viewport.width <= 600
+    const from = phone ? '/b/agents' : '/b'
+    await page.goto(from)
     if (phone) await shellNav(page).getByRole('button', { name: 'More' }).click()
-    const holder = phone ? page.getByRole('dialog', { name: 'Go to' }) : shellNav(page)
+    const holder = phone ? page.getByRole('dialog', { name: 'Go to' }) : page
     const icon = holder.getByRole('button', { name: 'Terminal' })
     await expect(icon).toBeVisible()
     const box = await icon.boundingBox()
@@ -36,7 +37,7 @@ for (const viewport of [
     await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.getByRole('button', { name: '← Back' }).click()
-    await expect(page).toHaveURL(/\/b\/agents$/)
+    await expect(page).toHaveURL(new RegExp(`${from}(\\?.*)?$`))
 
     await expect(page.getByRole('heading', { name: 'Terminal' })).toHaveCount(0)
     // Ctrl+` toggles too, and the classic address lands in the frame.
@@ -44,7 +45,7 @@ for (const viewport of [
     await expect(page).toHaveURL(/\/b\/terminal$/)
     await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
     await page.keyboard.press('Control+Backquote')
-    await expect(page).toHaveURL(/\/b\/agents$/)
+    await expect(page).toHaveURL(new RegExp(`${from}(\\?.*)?$`))
     await page.goto('/terminal')
     await expect(page).toHaveURL(/\/b\/terminal$/)
   })

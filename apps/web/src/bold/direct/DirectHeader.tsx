@@ -2,7 +2,7 @@ import type { AgentSummary } from '@score/contract'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { agentDisplayName, agentNameColor } from '../bold-agents.ts'
-import { ScreenIcon } from '../BoldIcons.tsx'
+import { RailIcon } from '../shell/RailIcon.tsx'
 import { boldAgentScreenLink } from '../bold-links.ts'
 import { AgentChips } from '../chats/AgentChips.tsx'
 import { RoomHead } from '../chats/RoomHead.tsx'
@@ -25,7 +25,7 @@ export function ScreenShortcut({ agent }: { agent: AgentSummary }) {
       aria-label={`Look at ${agentDisplayName(agent)}'s screen`}
       title={`Look at ${agentDisplayName(agent)}'s screen`}
     >
-      <ScreenIcon />
+      <RailIcon view="screens" />
     </Link>
   )
 }

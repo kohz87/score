@@ -19,7 +19,7 @@ const routes = [
     ready: '.usage-stats, [aria-label="Usage in numbers"]',
   },
   { name: 'journey', path: '/b/reports?tab=journey', ready: '.journey__row' },
-  { name: 'screen', path: '/b/screen/builder', ready: '.bold-screen-badge' },
+  { name: 'screen', path: '/b/screen/builder', ready: '.bold-screen-replay' },
 ] as const
 
 async function open(page: Page, where: (typeof routes)[number], width: number) {
