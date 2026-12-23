@@ -12,6 +12,7 @@ import { BoldTeam } from './bold/BoldTeam.tsx'
 import { BoldKnowledgePage } from './bold/BoldKnowledge.tsx'
 import { AppsPage } from './bold/apps/AppsPage.tsx'
 import { BoardsPage } from './bold/boards/BoardsPage.tsx'
+import { CodePage } from './bold/code/CodePage.tsx'
 import { PairPage, pairBrowser } from './routes/pair/PairPage.tsx'
 import { BoldRecipesPage } from './bold/BoldRecipes.tsx'
 import { BoldTasksPage } from './bold/BoldTasks.tsx'
@@ -108,6 +109,8 @@ export const appRoutes: RouteObject[] = [
           { path: 'agents', Component: BoldTeam },
           { path: 'agents/:agentId', Component: BoldAgentPage },
           { path: 'knowledge', Component: BoldKnowledgePage },
+          { path: 'code', Component: CodePage },
+          { path: 'code/:ref', Component: CodePage },
           { path: 'boards', Component: BoardsPage },
           { path: 'boards/:boardId', Component: BoardsPage },
           { path: 'apps', Component: AppsPage },

@@ -10,7 +10,6 @@ import {
 import { checkCards, checkEdges, checkGaps, checkLists, checkRows } from './alignment-checks.ts'
 import { exceptions } from './alignment-exceptions.ts'
 import { installGeometry } from './alignment-geometry.ts'
-import { buildWithCode, dropBuild } from './apps-build.ts'
 import { serveCode } from './code-app.ts'
 import { pair } from './pair.ts'
 
@@ -18,17 +17,12 @@ import { pair } from './pair.ts'
 // SCORE_CODE_OUT=<folder> keeps the pictures.
 
 test.use({ channel: 'chromium', serviceWorkers: 'block', reducedMotion: 'reduce' })
-let built: string
-test.beforeAll(async () => {
-  built = await buildWithCode()
-})
-test.afterAll(() => dropBuild(built))
 const out = process.env.SCORE_CODE_OUT
 const PAGE = '/b/code/project%3Ascore'
 
 async function start(page: Page, path: string | null = FEED_PATH, sample = sampleCode()) {
   await pair(page)
-  const { tell } = await serveCode(page, sample.code, built)
+  const { tell } = await serveCode(page, sample.code)
   await page.goto(path === null ? PAGE : `${PAGE}?path=${encodeURIComponent(path)}`)
   if (path) await expect(text(page, path)).toBeVisible()
   const changed = () => tell('code.folder.changed', { folder: 'project:score' })

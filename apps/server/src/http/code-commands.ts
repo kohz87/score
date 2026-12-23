@@ -8,10 +8,10 @@ import {
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { humanGuard, requirePaired } from '../auth/human.ts'
 import type { CodeAsks } from '../code/asks.ts'
 import type { CodeCommands } from '../code/command.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { codeRoutes } from './code-guard.ts'
 import { requestIdempotency } from './idempotency.ts'
 
 const RefParams = z.object({ ref: FolderRefSchema })
@@ -27,14 +27,7 @@ export function registerCodeCommandRoutes(
   deps: { db: ScoreDb; commands: CodeCommands; asks: CodeAsks; clock?: () => number },
 ): void {
   const { db, commands, asks, clock } = deps
-  void app.register(async (scope) => {
-    // onRequest: before a body is read.
-    scope.addHook('onRequest', async (request, reply) => {
-      requirePaired(app.pairing, request.headers.cookie)
-      void reply.header('Cache-Control', 'no-store')
-    })
-    // And once the body is there: a browser that was removed meanwhile could have held it back.
-    scope.addHook('preHandler', humanGuard(app.pairing))
+  codeRoutes(app, (scope) => {
     const once = requestIdempotency(db, clock, ASK_MAX_BYTES)
 
     const base = '/api/code/folders/:ref/commands'

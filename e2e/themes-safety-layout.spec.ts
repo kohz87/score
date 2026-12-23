@@ -159,6 +159,7 @@ test.describe('layout options never weaken a protected surface', () => {
         'Tasks',
         'Workflows',
         /^Needs you/,
+        'Code',
         'Knowledge',
         'Boards',
         'Apps',
