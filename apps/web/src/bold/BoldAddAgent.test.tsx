@@ -1,114 +1,179 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { BoldAddAgent } from './BoldAddAgent.tsx'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import {
+  chooseCodex,
+  codexAgent,
+  codexInfo,
+  moreOptions,
+  openAdd,
+  opened,
+  type,
+  where,
+} from './add-agent-test-helpers.tsx'
+import { button, field, refusal } from './providers/providers-test-utils.tsx'
 
-const runtime = (name: string, label: string, extra: object = {}) => ({
-  runtime: name,
-  label,
-  state: 'ready',
-  version: '1.0.0',
-  testedVersions: ['1.0.0'],
-  quota: `${label} quota note.`,
-  message: null,
-  unverifiedPermissions: [],
-  warning: null,
-  ...extra,
+// Add an agent (RT.CX-2) with Codex: its state in one line, what it can read, and what it may change.
+
+const SIGN_IN = 'GET coding-agents/runtimes/codex/sign-in'
+const RUNTIMES = 'GET coding-agents/runtimes'
+const accept = () =>
+  screen.getByRole<HTMLInputElement>('checkbox', { name: /Codex can read any file my account can/ })
+const made = (cli = {}) => ({
+  'POST coding-agents': (body: unknown) =>
+    Response.json(codexAgent((body as { id: string }).id, cli), { status: 201 }),
 })
-const runtimes = [
-  runtime('claude-code', 'Claude Code'),
-  runtime('codex', 'Codex'),
-  runtime('antigravity', 'Antigravity (agy)', {
-    unverifiedPermissions: ['full'],
-    warning:
-      'Antigravity can also browse the web, generate images, schedule work and run sub-agents.',
-  }),
-]
-const quota = {
-  quota: {
-    runtime: 'antigravity',
-    seenAt: '2026-10-11T00:00:00.000Z',
-    source: 'usage',
-    windows: [
-      { name: '5 hours', group: 'Gemini Pro', usedPercent: 18, resetsAt: null },
-      { name: 'week', group: 'Gemini Pro', usedPercent: 36, resetsAt: null },
-    ],
-  },
-}
-let posted: unknown[]
-beforeEach(() => {
-  posted = []
-  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
-    if (init?.method === 'POST') {
-      posted.push(JSON.parse(String(init.body)))
-      return new Response('{"error":{"code":"x","message":"stop here"}}', { status: 400 })
-    }
-    const body = path.endsWith('/quota') ? quota : { items: runtimes }
-    return new Response(JSON.stringify(body), {
-      headers: { 'Content-Type': 'application/json' },
-    })
+
+test('Codex takes a name and one tick; nothing it doesn’t need is sent', async () => {
+  const { by, router } = openAdd(made())
+  await chooseCodex()
+  type('Name', 'rev')
+  expect(button('Add agent').disabled).toBe(true)
+  // The tick stands directly above the button, where no look can hide it.
+  const consent = accept().closest('label')!
+  expect(consent.hasAttribute('data-protected')).toBe(true)
+  expect(consent.nextElementSibling).toBe(button('Add agent').closest('footer'))
+  fireEvent.click(accept())
+  fireEvent.click(button('Add agent'))
+  await opened(router, 'rev')
+  expect(by('POST')[0]!.body).toEqual({
+    ...{ id: 'rev', name: 'rev', runtime: 'codex', permission: 'workspace-write' },
+    style: { color: '#6b8cff', shape: expect.any(String) },
+    acknowledgeReads: true,
   })
 })
-afterEach(() => {
+
+test('what was chosen is sent: what it does, model, folder, level and look', async () => {
+  const { by, router } = openAdd(made())
+  await chooseCodex()
+  type('Name', 'rev')
+  type('What it does', ' Reviewer ')
+  moreOptions()
+  await screen.findByRole('option', { name: 'Codex’s own choice', selected: true })
+  type('Model', 'fast')
+  type('Folder', ' /home/you/code ')
+  type('What it may change', 'read-only')
+  fireEvent.click(screen.getByRole('radio', { name: 'ball' }))
+  fireEvent.click(accept())
+  fireEvent.click(button('Add agent'))
+  await opened(router, 'rev')
+  expect(by('POST')[0]!.body).toMatchObject({
+    ...{ role: 'Reviewer', model: 'fast', workspace: '/home/you/code', permission: 'read-only' },
+    acknowledgeReads: true,
+  })
+})
+
+test('full access opens the options and takes the security password, which goes with its field', async () => {
+  const answers = [
+    () => refusal('wrong_password', 403, undefined, 'That isn’t the security password.'),
+    () => Response.json(codexAgent('rev'), { status: 201 }),
+  ]
+  const { by, router } = openAdd({ 'POST coding-agents': () => answers.shift()!() })
+  await chooseCodex()
+  type('Name', 'rev')
+  moreOptions()
+  type('What it may change', 'full')
+  expect(screen.getByRole('alert').textContent).toMatch(/turns Codex’s own sandbox off/)
+  // No look can hide Codex's state, the level or the password.
+  for (const [surface, kind] of [
+    ['coding-add-context', 'block'],
+    ['team-coding-permission', 'flex'],
+    ['security-password', 'any'],
+  ] as const)
+    expect(document.querySelector(`.${surface}`)?.getAttribute('data-protected')).toBe(kind)
+  fireEvent.click(accept())
+  expect(button('Add agent').disabled).toBe(true)
+  type('Security password', 'wrong one')
+  expect(document.body.innerHTML).not.toContain('wrong one')
+  // Looking at another engine forgets it.
+  type('Engine', 'score')
+  await chooseCodex()
+  expect(field('Security password').value).toBe('')
+  expect(button('Add agent').disabled).toBe(true)
+  type('Security password', 'wrong one')
+  fireEvent.click(button('Add agent'))
+  expect(await screen.findByText('That isn’t the security password.')).toBeDefined()
+  expect(field('Security password').value).toBe('')
+  type('Security password', 'right one')
+  fireEvent.click(button('Add agent'))
+  await opened(router, 'rev')
+  expect(by('POST').map(({ body }) => (body as { password: string }).password)).toEqual([
+    ...['wrong one', 'right one'],
+  ])
+})
+
+test('a level Score hasn’t verified can’t be chosen, and one already chosen opens the options', async () => {
+  openAdd({
+    [RUNTIMES]: () =>
+      Response.json({ items: [codexInfo({ unverifiedPermissions: ['workspace-write'] })] }),
+  })
+  await chooseCodex()
+  type('Name', 'rev')
+  fireEvent.click(accept())
+  const level = await screen.findByRole<HTMLOptionElement>('option', { name: /not verified/ })
+  expect(level.disabled).toBe(true)
+  expect(screen.getByRole('alert').textContent).toMatch(/hasn’t verified this level/)
+  expect(button('Add agent').disabled).toBe(true)
+  type('What it may change', 'read-only')
+  expect(button('Add agent').disabled).toBe(false)
+})
+
+test('Codex that isn’t signed in offers the sign-in in place; one that isn’t there can be looked for again', async () => {
+  const { sent } = openAdd({ [SIGN_IN]: () => Response.json({ status: 'signed_out', run: null }) })
+  type('Engine', 'codex')
+  expect(await screen.findByText('Not signed in')).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'Sign in with ChatGPT' })).toBeDefined()
+  // Nothing about Codex is asked before it is chosen.
+  expect(sent.findIndex(({ path }) => path.startsWith('coding-agents'))).toBeGreaterThan(0)
   cleanup()
-  vi.unstubAllGlobals()
+
+  let items = [codexInfo({ state: 'not_installed', version: null, message: 'Install it first.' })]
+  openAdd({ [RUNTIMES]: () => Response.json({ items }) })
+  type('Engine', 'codex')
+  expect(await screen.findByText('Not installed')).toBeDefined()
+  expect(screen.getByText('Install it first.')).toBeDefined()
+  type('Name', 'rev')
+  fireEvent.click(accept())
+  expect(button('Add agent').disabled).toBe(true)
+  items = [codexInfo()]
+  fireEvent.click(button('Check again'))
+  expect(await screen.findByText('Ready · uses your ChatGPT plan')).toBeDefined()
+  expect(button('Add agent').disabled).toBe(false)
 })
 
-async function openCodingForm() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/b/agents?add=agent']}>
-        <BoldAddAgent agents={[]} phone={false} />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-  const from = await screen.findByRole('radiogroup', { name: 'Start from' })
-  fireEvent.click(within(from).getByRole('radio', { name: /coding/i }))
-  await screen.findByRole('radio', { name: 'Claude Code' }, { timeout: 10_000 })
-}
-
-test('coding tool Antigravity: warning, quota, unverified level disabled, no read acknowledgement inside the sandbox, argv-free request', async () => {
-  await openCodingForm()
-  fireEvent.click(screen.getByRole('radio', { name: 'Antigravity (agy)' }))
-  expect(
-    await screen.findByText(/browse the web, generate images/, {}, { timeout: 10_000 }),
-  ).toBeDefined()
-  expect(
-    await screen.findByText(
-      /Gemini Pro 5 hours 82% left · Gemini Pro week 64% left/,
-      {},
-      { timeout: 10_000 },
-    ),
-  ).toBeDefined()
-  const full = screen.getByRole('radio', { name: /Full access/ })
-  expect((full as HTMLInputElement).disabled).toBe(true)
-  expect(screen.getByText(/not verified for agy yet/)).toBeDefined()
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'agy1' } })
-  // Below full access the sandbox keeps Antigravity inside its workspace: the box says so and no acknowledgement is asked.
-  expect(screen.getByText(/sandbox keeps it inside its workspace/)).toBeDefined()
-  expect(screen.queryByRole('checkbox', { name: /can read any file/ })).toBeNull()
-  const submit = screen.getByRole('button', { name: 'Add coding agent' }) as HTMLButtonElement
-  expect(submit.disabled).toBe(false)
-  fireEvent.click(submit)
-  await waitFor(() => expect(posted.length).toBe(1))
-  expect(posted[0]).toMatchObject({ runtime: 'antigravity', permission: 'workspace-write' })
-  expect(posted[0]).not.toHaveProperty('acknowledgeReads')
-  expect(posted[0]).not.toHaveProperty('argv')
+test('a newer version is no warning; what the check found in it is said', async () => {
+  const newer = { state: 'untested_version' as const, version: '0.170.0' }
+  let agents: unknown[] = []
+  const answers = {
+    [RUNTIMES]: () => Response.json({ items: [codexInfo(newer)] }),
+    'GET coding-agents': () => Response.json({ items: agents }),
+  }
+  openAdd(answers)
+  await chooseCodex()
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/tested|0\.170/)
+  cleanup()
+  agents = [codexAgent('old', { ...newer, problem: 'Codex 0.170.0 dropped --sandbox.' })]
+  openAdd(answers)
+  type('Engine', 'codex')
+  expect(await screen.findByText('Codex 0.170.0 dropped --sandbox.')).toBeDefined()
+  expect(screen.queryByText('Ready · uses your ChatGPT plan')).toBeNull()
 })
 
-test('coding tool: the optional role is sent only when filled in', async () => {
-  await openCodingForm()
-  // The form starts on Codex (RT.E1), which reads outside its workspace: that is confirmed first.
-  expect((screen.getByRole('radio', { name: 'Codex' }) as HTMLInputElement).checked).toBe(true)
-  fireEvent.click(screen.getByRole('checkbox', { name: /can read any file/ }))
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'rev' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add coding agent' }))
-  await waitFor(() => expect(posted.length).toBe(1))
-  expect(posted[0]).not.toHaveProperty('role')
-  fireEvent.change(screen.getByLabelText('What does it do?'), { target: { value: 'Reviewer' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add coding agent' }))
-  await waitFor(() => expect(posted.length).toBe(2))
-  expect(posted[1]).toMatchObject({ id: 'rev', role: 'Reviewer' })
+test('a new agent that can’t work yet says why before its page opens; a taken name stands at the name', async () => {
+  const answers = [
+    () => refusal('conflict'),
+    () => Response.json(codexAgent('rev', { problem: 'It dropped --sandbox.' }), { status: 201 }),
+  ]
+  const { router } = openAdd({ 'POST coding-agents': () => answers.shift()!() })
+  await chooseCodex()
+  type('Name', 'old')
+  fireEvent.click(accept())
+  fireEvent.click(button('Add agent'))
+  expect(await screen.findByText('This name is taken. Choose another.')).toBeDefined()
+  expect(field('Name').getAttribute('aria-invalid')).toBe('true')
+  type('Name', 'rev')
+  fireEvent.click(button('Add agent'))
+  expect(await screen.findByText('It can’t work yet. It dropped --sandbox.')).toBeDefined()
+  expect(where(router).pathname).toBe('/b/agents')
+  fireEvent.click(screen.getByRole('link', { name: 'Open rev' }))
+  await waitFor(() => expect(where(router).pathname).toBe('/b/agents/rev'))
 })

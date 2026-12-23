@@ -1427,6 +1427,18 @@ section describes every runtime the schemas name.
 - `GET /api/coding-agents/runtimes` → `{ items: CodingRuntimeInfo[] }`: `{ runtime: 'claude-code'|'codex'|'antigravity'; label; state:
 'ready'|'not_installed'|'not_supported'|'untested_version'; version: string|null; testedVersions: string[]; quota: string; message:
 string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; warning: string|null }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on (Claude Code, Codex; Antigravity has no help check and simply runs).
+- **Signing Codex in (RT.CX-1; schemas in `packages/contract/src/coding-sign-in.ts`).** Three routes, each for a paired person (`401 not_paired`), each answering `CodingSignIn` with
+  `Cache-Control: no-store`; `:runtime` is an offered one (`codex`, else `400`):
+  - `GET /api/coding-agents/runtimes/:runtime/sign-in[?fresh=1]` → `{ status: 'signed_in'|'signed_out'|'unknown'; run: CodingSignInRun | null }`. `status` is read with `codex login status`: exit code and
+    phrase must both be known and agree, anything else is `unknown`; the text itself never leaves the server. It is reused for a minute (`fresh=1` asks again) and not asked while a sign-in runs.
+  - **H** `POST …/sign-in` `{ password }` → `202`. Needs the security password (`409 password_not_set`, `403 wrong_password`, `429`), like a key and like moving an agent to Codex: it decides whose ChatGPT account
+    gets what Codex agents read. Starts `codex login --device-auth`, or finds the one that runs: there is one at a time, so `Idempotency-Key` is not used and no receipt is stored. `409 conflict` when Codex is signed in already
+    (Codex signs out before it signs in) or when an earlier program couldn't be stopped; `422 cli_not_installed`; `503 shutting_down`.
+  - **H** `DELETE …/sign-in/:id` → ends that sign-in; another or an ended id changes nothing.
+  - `CodingSignInRun` is `{ id, state: 'starting' }`, `{ id, state: 'waiting', address, code, secondsLeft: number|null }`, `{ id, state: 'ending' }` or `{ id, state: 'ended', outcome }` (kept for 10 minutes) with `outcome`
+    `signed_in` (its own status says so), `unconfirmed` (ended well, status doesn't say so), `cancelled`, `expired`, `refused` (device code login isn't allowed), `unrecognised`, `failed`. `address` is always
+    `https://auth.openai.com/<path>` without user, port, query or fragment. No code within 60 seconds is `unrecognised`; the whole takes 16 minutes at most.
+  - The address and the code are in these answers only: never in `/api/stream` (an unpaired browser on this computer can read it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
 - `GET /api/coding-agents` → `{ items: CodingAgent[] }`: `{ id; name; role; instructions: string; instructionsEtag: string; runtime; workspace; permission: 'read-only'|'workspace-write'|'full';
 model: string|null; style; quota; quotaFloorPercent: number; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `quotaFloorPercent` (0–50, default **10**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
 - `GET /api/coding-agents/backend` → `CodingBackend` `{ kind: 'unit'|'process-group'; note: string; checks: { name; ok; detail }[]; checkedAt }` (7.7a): how coding runs launch now. `unit` = each run is a supervised systemd user service whose end Score proves from the service's cgroup; `process-group` = the fallback (the CLI dies with Score, tools it started may keep running until Score restarts and stops them). `checks` is the capability check behind the choice (manager reachable, cgroup v2, linger, socket path, unit properties accepted, Python, notify socket). **H** `POST /api/coding-agents/backend/check` `{}` → the same shape after rerunning the check ("Check again"); new runs follow it, a run already started keeps its backend. In `heldGroups`, a held supervised run has `pgid: 0` and `unit` set; `canRelease` is true once Score cannot read the service at all (releasing records a waiver, signals nothing).
@@ -3654,11 +3666,11 @@ without gaps), stores it with its author and tells everybody. All of these need 
 | **H** `GET /api/boards/:id` | → `Board` `{ id, name, seq, items: BoardItem[], links: BoardLink[] }`, read in one transaction |
 | **H** `GET /api/boards/:id/changes?since=` | → `BoardChanges` `{ seq, reset, changes }`: every change after that number. `reset: true` (and no changes) when more than 500 are missing or `since` is ahead of the board: load it anew |
 | **H** `POST /api/boards/:id/changes` `{ changes }` | 1 to 50 × `{ changeId, change }` → `{ seq, results }`, one result each, in order |
-| **H** `POST /api/boards/:id/undo` `{ changeId, seq }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
+| **H** `POST /api/boards/:id/undo` `{ changeId, seq }`, `{ changeId, seqs }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
 
 `404 not_found` for a board that isn't there or was deleted.
 
-- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, within?, by }`: whole numbers, `x` and `y` 0 to
+- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame'|'image', x, y, w, h, colour, text, image?, textRev, layer, within?, by }`: whole numbers, `x` and `y` 0 to
   20,000, `w` and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
   text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one. A new frame lies
   behind all others, any other new card in front of them. A frame that is drawn wholly inside an older one (edges may touch) lies just
@@ -3667,9 +3679,19 @@ without gaps), stores it with its author and tells everybody. All of these need 
   `[...within, layer]`, number by number, a shorter list first: `compareBoardLayers` of the contract, on both sides. "Front" and
   "back" take `within` away.
   `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
+- **An image** (RT.U2-8) has `image { mediaId, w, h }`, and no other kind has it: a file of Score's own media store
+  (`POST /api/media`, section 5) and the size of the picture in pixels, 1 to 100,000 each way. Its `text` is its name, which a
+  screen reader hears. Its size on the board is always in the proportion of the picture: `boardImageSize(image, wide)` of the contract
+  gives it, on both sides, and an `add` with any other size is refused (`400`). A picture more than 200 times as long as it is wide
+  (or the other way round) lies in a card of 4,000 by 20 with empty room beside it. An `add` is `refused` with a sentence when the
+  file isn't in Score any more, when it isn't a PNG, JPEG, GIF or WebP, and when an agent asks for it: only a person adds one.
+  Nobody can put an address there. The browser reads the picture at `GET /api/media/:id`, under the rules it has for every file.
+  While a row of the board names a file, the clean-up of the media store and a full store leave it: on a board, deleted from it (an
+  undo may bring it back), or on a deleted board until that goes for good, 30 days later.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
-- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `text { id, text, baseRev }`,
+- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `size { id, w }` (of an image only, otherwise
+  `refused`; the height follows), `text { id, text, baseRev }`,
   `layer { id, to: 'front'|'back' }`, `delete { id }`, `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and
   the ids of new items and connections (UUIDs), and never uses one twice. The same `changeId` again gets the first answer and changes nothing (an answer other than `applied`, and the
   `stayed` of an undo, are kept for a day).
@@ -3683,7 +3705,8 @@ without gaps), stores it with its author and tells everybody. All of these need 
 - `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, within?, runId, at, undoes }`. `layer` is the change's `seq` for an
   `add` and for `to: 'front'`, the same with a minus for the `add` of a frame and for `to: 'back'`, the old layer when an undo gives it back, and
   null for the other changes. `within` goes with it, and comes back with the old layer. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
-- **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
+- **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `seqs` (1 to
+  2,000) all changes of one act of theirs, such as a paste of many cards, newest first; `runId` all that an
   agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its
   connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
   request's `changeId`, the others that id with `.2`, `.3` and so on. An undo can't be taken back itself, and a change only
@@ -3780,7 +3803,7 @@ Under `/api/code/folders`:
 
 | Endpoint | Does |
 | --- | --- |
-| **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, git, box, writable }[] }` |
+| **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, root, git, box, writable }[] }` |
 | **H** `GET …/:ref/tree`, `GET`, `PUT …/:ref/file`, `POST`, `DELETE …/:ref/entries`, `POST …/:ref/move` | as `/api/agents/:agentId/workspace/…` in section 8: the same limits, secret names, `etag` and `412` with the current one |
 | **H** `POST …/:ref/commands` `{ line }` | → `201` `CodeCommand`: `running`, `asking` (its ask is `askId`) or `refused` with a `note` |
 | **H** `GET …/:ref/commands` | → `CodeCommandList`, the last 50, the oldest first |
@@ -3811,6 +3834,12 @@ And beside them:
 
 - **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and
   nothing was done. `entry` is a word of the server's that nobody reads.
+- `root` of a folder is its real path, null when it can't be opened. A page sends it back as `?root=` with every request for that
+  folder's files and Git: when the folder is another one by now the answer is `409 workspace_changed` with the current root.
+- Discard takes a file back to the last commit, staged or not. A copy is stored before anything is touched. `403 blocked`: a file whose
+  name says that it holds a key has no diff here and isn't discarded. `502 git_unclear`: Git was stopped or failed on the way, and a
+  part may be done; read the state again. `502 git_failed`: nothing was done. A `POST` repeated with its `Idempotency-Key` isn't done
+  again; its answer has today's `GitState`.
 - `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
   `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
 - `GitState` `{ branch, branches, head, ahead, behind, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by

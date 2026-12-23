@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { ON_A_BOARD } from '../domain/boards/pictures.ts'
 import { releaseEndedShareMedia } from '../domain/media-refs.ts'
 import { HttpError } from '../errors.ts'
 import { declaredMatches, isImageType, MEDIA_TYPES, sniffMedia, type MediaType } from './sniff.ts'
@@ -40,6 +41,9 @@ const RowSchema = z.object({
   refs: z.int().nonnegative(),
   verified_at: z.string().nullable(),
 })
+/** With what no counter holds: whether a board has it. Such a file is as safe as one with references. */
+const HELD = `(refs > 0 OR ${ON_A_BOARD}) AS held`
+const HeldRowSchema = RowSchema.extend({ held: z.literal([0, 1]) })
 const TotalSchema = z.object({ total: z.int().nonnegative() })
 const SHA_FILE = /^[0-9a-f]{64}$/
 
@@ -226,11 +230,11 @@ export class MediaStore {
       // Least recently verified first (never verified = first), so every row gets its turn over several sweeps.
       const rows = sqlite
         .prepare(
-          'SELECT * FROM media ORDER BY verified_at IS NOT NULL, verified_at, created_at, id',
+          `SELECT *, ${HELD} FROM media ORDER BY verified_at IS NOT NULL, verified_at, created_at, id`,
         )
         .all()
       for (const raw of rows) {
-        const row = RowSchema.parse(raw)
+        const row = HeldRowSchema.parse(raw)
         // Content is re-hashed within a per-sweep byte budget; the rest is covered by later sweeps and by reads.
         let verify = hashed.get(row.sha256)
         if (verify === undefined) {
@@ -241,12 +245,12 @@ export class MediaStore {
         if (verify)
           sqlite.prepare('UPDATE media SET verified_at = ? WHERE id = ?').run(nowIso, row.id)
         if (!this.intact(row.sha256, row.size, verify)) {
-          // A referenced row keeps its id (a message still points at it; a re-upload repairs the blob).
-          if (row.refs === 0) {
+          // A referenced row keeps its id (a message or a board still points at it; a re-upload repairs the blob).
+          if (!row.held) {
             sqlite.prepare('DELETE FROM media WHERE id = ?').run(row.id)
             missing += 1
           }
-        } else if (row.refs === 0 && row.last_used_at <= cutoff) {
+        } else if (!row.held && row.last_used_at <= cutoff) {
           sqlite.prepare('DELETE FROM media WHERE id = ?').run(row.id)
           if (!blobShared(sqlite, row.sha256)) removed.push(row.sha256)
         }
@@ -305,7 +309,9 @@ function evictFor(
     .array(RowSchema)
     .parse(
       sqlite
-        .prepare('SELECT * FROM media WHERE refs = 0 ORDER BY last_used_at, created_at, id')
+        .prepare(
+          `SELECT * FROM media WHERE refs = 0 AND NOT ${ON_A_BOARD} ORDER BY last_used_at, created_at, id`,
+        )
         .all(),
     )
   for (const row of candidates) {

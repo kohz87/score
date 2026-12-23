@@ -1,13 +1,17 @@
 import {
+  ModelChoiceSchema,
   OfferedShapes,
   RunsOnSchema,
   type AgentStyle,
   type AgentSummary,
+  type ModelChoice,
+  type ModelProvider,
   type RunsOn,
   type Shape,
 } from '@score/contract'
 import { drawnShape } from '../components/agent-shapes.ts'
 import { apiFetch } from '../data/api.ts'
+import { canAnswer } from './providers/providers-model.ts'
 
 /** The prototype's four open colours; the colours already on the team are listed after them and faded. */
 const addAgentPalette = ['#6b8cff', '#2bb3c0', '#ff8a3d', '#8bd450'] as const
@@ -75,6 +79,47 @@ export function availableStyle(agents: AgentSummary[]): AgentStyle {
   if (firstFree) return { color: firstFree.colour, shape }
   const taken = new Set(choices.map((choice) => choice.colour))
   return { color: generatedColours(taken, 1)[0] ?? addAgentPalette[0], shape }
+}
+
+/**
+ * The look of the new agent: what the person picked, else a free one. A colour somebody has by now is never kept: the
+ * dialog can open before the list of agents is there.
+ */
+export function freeStyle(agents: AgentSummary[], picked: AgentStyle | null): AgentStyle {
+  const free = availableStyle(agents)
+  if (!picked) return free
+  const taken = colourChoices(agents).some(
+    ({ colour, takenBy }) => takenBy !== null && colour === picked.color.toLowerCase(),
+  )
+  return taken ? { color: free.color, shape: picked.shape } : picked
+}
+
+const LAST_MODEL = 'score.add-agent.model'
+/** The endpoint and model of the last agent added on this device. */
+export function lastModel(): ModelChoice | null {
+  try {
+    const read = ModelChoiceSchema.safeParse(
+      JSON.parse(window.localStorage.getItem(LAST_MODEL) ?? 'null'),
+    )
+    return read.success ? read.data : null
+  } catch {
+    return null
+  }
+}
+export function keepLastModel(choice: ModelChoice): void {
+  try {
+    window.localStorage.setItem(LAST_MODEL, JSON.stringify(choice))
+  } catch {
+    // Without storage it is chosen again next time.
+  }
+}
+/** The last one while its endpoint is there, else an endpoint that can answer. */
+export function firstModel(
+  providers: readonly ModelProvider[],
+  last: ModelChoice | null,
+): ModelChoice {
+  if (last && providers.some(({ id }) => id === last.providerId)) return last
+  return { providerId: (providers.find(canAnswer) ?? providers[0])?.id ?? '', model: '' }
 }
 
 /** Decision 184: one of the nine shapes Score draws, the first no visible agent is drawn as (pebble when all are). */

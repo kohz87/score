@@ -12,10 +12,6 @@ import { CodingDanger } from './CodingDanger.tsx'
 import { codingAgentsQuery } from './coding-agent-queries.ts'
 import { turnedOffReason } from './turned-off.ts'
 
-export { readsOutsideWorkspace } from './coding-agent-permissions.ts'
-export { ReadAccessWarning, PermissionPicker } from './CodingPermission.tsx'
-export { useCodingAgentDraft } from './useCodingAgentDraft.ts'
-
 export function CodingOverview({
   agent,
   teamPath = '/team',

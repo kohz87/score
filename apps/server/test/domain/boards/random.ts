@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { Board, BoardChange } from '@score/contract'
+import { boardImageSize, type Board, type BoardChange } from '@score/contract'
 import fc from 'fast-check'
-import { card } from './helpers.ts'
+import { card, PICTURES } from './helpers.ts'
 
 /** What to do, before it is known which cards there are: numbers that pick among them. */
 export interface Wish {
@@ -15,6 +15,7 @@ export const wishes: fc.Arbitrary<Wish> = fc.record({
   kind: fc.oneof(
     { weight: 3, arbitrary: fc.constant('add' as const) },
     { weight: 2, arbitrary: fc.constantFrom('move' as const, 'text' as const, 'layer' as const) },
+    { weight: 2, arbitrary: fc.constant('size' as const) },
     { weight: 2, arbitrary: fc.constant('connect' as const) },
     { weight: 1, arbitrary: fc.constantFrom('delete' as const, 'disconnect' as const) },
   ),
@@ -51,6 +52,14 @@ export function changeOf(
   if (kind === 'add') {
     // Now and then an id that was used before.
     const again = a % 11 === 0 ? ids.cards[b % (ids.cards.length || 1)] : undefined
+    // Only a person adds an image; its width says who set it, like `x`.
+    if (mark === 0 && a % 3 === 0) {
+      const image = PICTURES[b % PICTURES.length]!
+      const size = boardImageSize(image, widthOf(n, mark))
+      const item = { ...{ id: again ?? randomUUID(), kind: 'image' as const, x, y: b }, ...size }
+      if (!again) ids.cards.push(item.id)
+      return { type: 'add', item: card({ ...item, image, text: `${mark}: ${n}` }) }
+    }
     const kind = a % 4 === 1 ? 'frame' : 'sticky'
     // Of three sizes, so that some are opened inside another.
     const size = kind === 'frame' ? [180, 1_500, 4_000][n % 3]! : 180
@@ -69,11 +78,15 @@ export function changeOf(
     )
     return id === undefined ? undefined : { type: 'disconnect', id }
   }
-  const id = pick(items, ids.cards, a)
+  // Mostly an image: for any other card a new size is refused.
+  const images = seen.items.filter((item) => item.image).map((item) => item.id)
+  const id = pick(kind === 'size' && a % 4 ? images : items, ids.cards, a)
   if (id === undefined) return undefined
   switch (kind) {
     case 'move':
       return { type: 'move', id, x, y: b }
+    case 'size':
+      return { type: 'size', id, w: widthOf(n, mark) }
     case 'text': {
       const baseRev = seen.items.find((item) => item.id === id)?.textRev ?? 1
       return { type: 'text', id, text: `${mark}: ${n}`, baseRev }
@@ -92,4 +105,6 @@ export function changeOf(
     }
   }
 }
+/** Inside what each of the pictures can have, so that it comes out as it was asked. */
+const widthOf = (n: number, mark: number) => 200 + (n % 100) * 10 + mark
 export const markOf = (text: string) => Number(text.split(':', 1)[0])

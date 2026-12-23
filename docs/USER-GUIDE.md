@@ -233,9 +233,18 @@ versions and **Delete recipe** (only for a recipe nothing has run). While a copy
 ## An agent's page and screen
 
 **Team** lists the agents with their state and role; **Pause everyone** (and Resume everyone) sits at the top. **Add an
-agent** offers **New agent**, **Bring in a Hermes profile** (from an archive) and **A coding tool**. Each previews its
-changes first and asks where the agent runs (this machine as you, Docker, or another machine over SSH). Reusing a removed
-agent's name asks you to tick that.
+agent** asks for a **Name**, **What it does** and an **Engine**:
+
+- **Score runtime**: choose an endpoint and a model. The ones you used last are chosen already.
+- **Codex**: one line says whether it is ready, and lets you sign in there if it isn't.
+- **Hermes**, while you have one: choose a model, press **Preview changes**, read what would change, then **Add agent**.
+
+![Add an agent, with Codex ready](screenshots/add-agent.png)
+
+**More options** holds what has a good answer already: the folder, the look, for Codex its model and what it may change, for
+Hermes which agent to copy from and where it works (this machine as you, Docker, or another machine over SSH). Changing the
+engine keeps what you typed. When the agent is added, its page opens. **Bring in a Hermes profile** at the bottom, shown
+while you have a Hermes, adds an agent from an archive. Reusing a removed Hermes agent's name asks you to tick that.
 
 ![An agent's page: personality, runs on, model and fallback models](screenshots/agent.png)
 
@@ -365,14 +374,26 @@ If a theme fails to load or damages a protected part such as an approval, Score 
 
 ## Coding agents
 
-Codex can join the team next to your Hermes agents: **Team › Add an agent › A coding tool**. It uses your own CLI login
-and plan quota, so install and sign in to the CLI first. Choose a name, a workspace folder and a permission level (the form
-shows whether Codex is installed and whether Score has tested its version):
+Codex can join the team next to your other agents: **Agents › Add an agent**, then **Codex** as the engine. It uses your
+ChatGPT plan, so install Codex first and sign it in (below). A name and a tick for what Codex can read are enough. **More
+options** has the model, the folder and **What it may change**:
 
 - **Read only**: looks at files, changes nothing;
 - **Workspace write**: edits files in its workspace (the default);
 - **Full access**: no sandbox, anything it is told runs as your user. It needs the security password, and so does raising
   an agent to it later.
+
+**Signing Codex in.** **Settings › Connections › Engines** says whether Codex is signed in, and so does the form above. If it
+isn't, press **Sign in with ChatGPT**, type your security password and press **Get a code**. Open the page Score shows, sign in to
+ChatGPT there and type the code. Score sees when it is done; you can close the window meanwhile and find the sign-in again in
+either place. **Cancel** ends it. Codex agents then use that ChatGPT account and its plan. Never type a code someone else sent you, and
+give yours to nobody.
+
+- *ChatGPT or Score says it isn't allowed:* turn on device code login in ChatGPT's security settings and start again. In a company or
+  school workspace, its admin has to allow it.
+- *Codex answered in a way Score doesn't know:* run `codex login` in a terminal on the computer Score runs on, then press **Check
+  again**.
+- To sign out, run `codex logout` in a terminal there.
 
 Claude Code and Antigravity are turned off in this version. An agent you already made with one keeps its page, its history
 and its spend, says **Turned off**, takes no new work, and can be removed.

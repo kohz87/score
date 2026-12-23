@@ -20,6 +20,10 @@ export const newItem = {
   colour: '#ffd666',
   text: 'Draft notes',
 } satisfies Contract.BoardNewItem
+export const newImage = {
+  ...{ ...newItem, kind: 'image', w: 480, h: 270, text: 'Screenshot' },
+  image: { mediaId: boardIds.second, w: 1_920, h: 1_080 },
+} satisfies Contract.BoardNewItem
 const item = { ...newItem, textRev: 1, layer: 1, by: builder } satisfies Contract.BoardItem
 const link = {
   id: boardIds.link,
@@ -31,6 +35,7 @@ const link = {
 export const boardChanges = [
   { type: 'add', item: newItem },
   { type: 'move', id: boardIds.first, x: 0, y: 20_000 },
+  { type: 'size', id: boardIds.first, w: 20 },
   { type: 'text', id: boardIds.first, text: '', baseRev: 1 },
   { type: 'layer', id: boardIds.first, to: 'back' },
   { type: 'delete', id: boardIds.first },
@@ -65,6 +70,7 @@ export const boardCases = [
   ['BoardColourSchema', '#2a2f39', 'red;background:url(//x)'],
   ['BoardLayerSchema', -3, 0.5],
   ['BoardAuthorSchema', you, { kind: 'server', id: 'x', name: 'X' }],
+  ['BoardImageSchema', newImage.image, { ...newImage.image, url: 'https://x.example/a.png' }],
   ['BoardNewItemSchema', newItem, { ...newItem, by: builder }],
   ['BoardItemSchema', item, newItem],
   ['BoardLinkSchema', link, { ...link, by: undefined }],

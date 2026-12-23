@@ -1,11 +1,13 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   BoardChangedSchema,
+  boardImageSize,
   BoardSchema,
   type Board,
   type BoardChange,
   type BoardChangeRequest,
   type BoardColour,
+  type BoardImage,
   type BoardNewItem,
   type StoredBoardChange,
 } from '@score/contract'
@@ -14,14 +16,21 @@ import { migrate, type ScoreDb } from '../../../src/db/index.ts'
 import { createBoards, type Boards } from '../../../src/domain/boards/boards.ts'
 import { PERSON, type Who } from '../../../src/domain/boards/apply.ts'
 import { createIngest, type Ingest } from '../../../src/hub/ingest.ts'
-import { migrationDir, open } from '../../db-helpers.ts'
+import { insertRow, migrationDir, open } from '../../db-helpers.ts'
 import { storeProfile } from '../../engines/engines-helpers.ts'
 
 export const YOU = PERSON
 export const BUILDER: Who = { kind: 'agent', id: 'builder' }
 export const DESIGNER: Who = { kind: 'agent', id: 'designer' }
 export const WRITERS = [YOU, BUILDER, DESIGNER]
-export const START = Date.parse('2026-12-23T08:00:00.000Z')
+const AT = '2026-12-23T08:00:00.000Z'
+export const START = Date.parse(AT)
+
+/** Pictures that are in the media store of every desk; the rows alone, for no test here reads a file. */
+export const PICTURES: readonly BoardImage[] = [
+  { mediaId: '00000000-0000-4000-a000-000000000001', w: 1_600, h: 900 },
+  { mediaId: '00000000-0000-4000-a000-000000000002', w: 900, h: 1_600 },
+]
 
 export interface Desk {
   db: ScoreDb
@@ -45,6 +54,11 @@ export function desk(): Desk {
   migrate(db, migrationDir)
   storeProfile(db, 'builder', 'score')
   storeProfile(db, 'designer', 'score')
+  for (const { mediaId: id } of PICTURES)
+    insertRow(db.sqlite, 'media', {
+      ...{ id, sha256: createHash('sha256').update(id).digest('hex'), content_type: 'image/png' },
+      ...{ size: 9, created_at: AT, last_used_at: AT, refs: 0 },
+    })
   const clock = { now: START }
   const ingest = createIngest(db, { clock: () => clock.now })
   openIngests.push(ingest)
@@ -122,6 +136,9 @@ export class Copy {
         break
       case 'move':
         this.set(change.id, { x: change.x, y: change.y })
+        break
+      case 'size':
+        this.set(change.id, boardImageSize(this.items.get(change.id)!.image!, change.w))
         break
       case 'text':
         this.set(change.id, { text: change.text, textRev: seq })

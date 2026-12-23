@@ -85,16 +85,6 @@ export function QuotaMeters({
   )
 }
 
-/** One short line for the add-agent form: "5 hours 94% left · week 22% left". */
-export function quotaLine(quota: CodingQuota): string {
-  return quota.windows
-    .map((window) => {
-      const left = leftPercent(window)
-      return `${windowLabel(window).replace(', ', ' ')} ${left === null ? '?' : `${left}%`} left`
-    })
-    .join(' · ')
-}
-
 export const codingAgentQuotaPath = (agentId: string) =>
   `coding-agents/${encodeURIComponent(agentId)}/quota`
 
@@ -147,30 +137,4 @@ export function AgentQuota({
   if (quota.error)
     return <p className="team-muted">Couldn’t read the limits: {quota.error.message}</p>
   return <QuotaMeters runtime={runtime} quota={quota.data} {...(floor ? { floor } : {})} />
-}
-
-/** The compact line in the add-agent form: the latest reading for the chosen kind of coding agent. */
-export function RuntimeQuotaLine({ runtime }: { runtime: CodingRuntime }) {
-  const quota = useCodingQuota(`coding-agents/runtimes/${runtime}/quota`, ['runtime', runtime])
-  if (quota.isPending)
-    return <p className="team-muted">Reading the {runtimeLabel(runtime) ?? runtime} limits…</p>
-  if (quota.error)
-    return (
-      <p className="team-muted">
-        {runtimeLabel(runtime) ?? runtime} limits unavailable: {quota.error.message}
-      </p>
-    )
-  if (quota.data === null || quota.data.windows.length === 0)
-    return runtime === 'antigravity' ? (
-      <p className="team-muted">Antigravity didn’t report its limits.</p>
-    ) : null
-  return (
-    <p
-      className="team-muted"
-      role="group"
-      aria-label={`${runtimeLabel(runtime) ?? runtime} limits`}
-    >
-      Limits left: {quotaLine(quota.data)}
-    </p>
-  )
 }

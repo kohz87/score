@@ -12,6 +12,8 @@ export interface Act {
   seq?: number | undefined
   /** Of a connection: its id. The server answers a second connection of two cards with the number of the first, which may be somebody else's. */
   link?: string | undefined
+  /** What was done in one act has one id here, and is taken back together: cards that were pasted, or deleted. */
+  step?: string | undefined
   /** It is to be taken back: the id under which that is asked. */
   undoId?: string | undefined
 }
@@ -26,12 +28,16 @@ export interface DrawnRun {
 
 export const ACTS_KEPT = 30
 
-/** `instead`: an act that never left and is part of this one now. */
-export function noted(acts: readonly Act[], act: Act, instead?: string): Act[] {
-  const list = [...acts.filter(({ changeId }) => changeId !== instead), act]
+/** `more`: one act, or all of one step. `instead`: an act that never left and is part of this one now. */
+export function noted(acts: readonly Act[], more: readonly Act[], instead?: string): Act[] {
+  const list = [...acts.filter(({ changeId }) => changeId !== instead), ...more]
   const open = list.filter(({ undoId }) => undoId === undefined)
-  return open.length > ACTS_KEPT ? list.filter((one) => one !== open[0]) : list
+  if (open.length <= ACTS_KEPT || new Set(open.map(stepOf)).size <= ACTS_KEPT) return list
+  const first = stepOf(open[0]!)
+  return list.filter((one) => one.undoId !== undefined || stepOf(one) !== first)
 }
+
+const stepOf = ({ step, changeId }: Act) => step ?? changeId
 
 /** After each answer and event: the numbers that came, without the acts that changed nothing. `waiting` as it was before the copy's own were taken out. */
 export function numbered(
@@ -61,22 +67,31 @@ export const forgotten = (acts: readonly Act[], known: number): Act[] =>
 export const hiddenOf = ({ acts }: Pick<BoardModel, 'acts'>): ReadonlySet<string> =>
   new Set(acts.flatMap(({ changeId, undoId }) => (undoId === undefined ? [] : [changeId])))
 
+/** The undos that the server hasn't answered yet. What is done after one has to come after it there, too. */
+export const undosAsked = ({ acts }: Pick<BoardModel, 'acts'>): string[] => [
+  ...new Set(acts.flatMap(({ undoId }) => undoId ?? [])),
+]
+
 export const canUndo = ({ acts }: Pick<BoardModel, 'acts'>): boolean =>
   acts.some(({ undoId }) => undoId === undefined)
 
-/** Takes back one's own last act: here when it never left, and otherwise by asking the server under this id. */
+/** Takes back one's own last act, all of its step: here what never left, and the rest by asking the server under this id. */
 export function takenBack(model: BoardModel, undoId: string): BoardModel {
   const act = model.acts.findLast((one) => one.undoId === undefined)
   if (!act) return model
-  const { changeId } = act
-  const never = model.waiting.some((one) => one.changeId === changeId && !one.sent)
+  const step = stepOf(act)
+  const mine = (one: Act) => one.undoId === undefined && stepOf(one) === step
+  const ids = new Set(model.acts.filter(mine).map(({ changeId }) => changeId))
+  const never = new Set(
+    model.waiting.flatMap((one) => (ids.has(one.changeId) && !one.sent ? [one.changeId] : [])),
+  )
   return {
     ...model,
     notice: null,
-    waiting: never ? model.waiting.filter((one) => one.changeId !== changeId) : model.waiting,
-    acts: never
-      ? model.acts.filter((one) => one !== act)
-      : model.acts.map((one) => (one === act ? { ...act, undoId } : one)),
+    waiting: model.waiting.filter((one) => !never.has(one.changeId)),
+    acts: model.acts.flatMap((one) =>
+      never.has(one.changeId) ? [] : [mine(one) ? { ...one, undoId } : one],
+    ),
   }
 }
 
@@ -93,8 +108,12 @@ export function nextUndo({
   acts,
   runs,
 }: Pick<BoardModel, 'acts' | 'runs'>): BoardUndoRequest | null {
-  const act = acts.findLast(({ undoId }) => undoId !== undefined)
-  if (act) return act.seq === undefined ? null : { changeId: act.undoId!, seq: act.seq }
+  const undoId = acts.findLast((one) => one.undoId !== undefined)?.undoId
+  if (undoId !== undefined) {
+    const seqs = acts.flatMap((one) => (one.undoId === undoId ? [one.seq] : []))
+    if (!seqs.every((seq) => seq !== undefined)) return null
+    return seqs.length > 1 ? { changeId: undoId, seqs } : { changeId: undoId, seq: seqs[0]! }
+  }
   const run = runs.find(({ undoId }) => undoId !== undefined)
   return run ? { changeId: run.undoId!, runId: run.runId } : null
 }

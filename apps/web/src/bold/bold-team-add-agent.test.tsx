@@ -4,9 +4,19 @@ import { expect, test, vi } from 'vitest'
 import { builder } from './bold-team-fixtures.ts'
 import { open, teamState } from './bold-team-helpers.tsx'
 
-test('?add=agent opens the Add an agent dialog with the nine offered shapes and taken colours disabled', async () => {
-  open('/b/agents?add=agent')
+/** The dialog, once Score has said that there is a Hermes. */
+async function openDialog(engine?: 'hermes') {
+  const { router } = open('/b/agents?add=agent')
   const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  await within(dialog).findByRole('option', { name: 'Hermes' })
+  if (engine)
+    fireEvent.change(within(dialog).getByLabelText('Engine'), { target: { value: engine } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'More options' }))
+  return { dialog, router }
+}
+
+test('?add=agent opens the Add an agent dialog with the nine offered shapes and taken colours disabled', async () => {
+  const { dialog } = await openDialog()
 
   const shapes = within(dialog).getByRole('radiogroup', { name: 'Shape' })
   expect(within(shapes).getAllByRole('radio')).toHaveLength(9)
@@ -36,8 +46,7 @@ test('a full palette starts a new agent on an enabled generated colour', async (
         style: { color, shape: 'hexagon' },
       })),
     })
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  const { dialog } = await openDialog()
   const colours = within(dialog).getByRole('radiogroup', { name: 'Colour' })
   const radios = within(colours).getAllByRole('radio') as HTMLInputElement[]
   const selected = await waitFor(() => {
@@ -53,10 +62,9 @@ test('a full palette starts a new agent on an enabled generated colour', async (
 })
 
 test('the bold dialog reuses the classic preview hash and inheritance confirmation when copying', async () => {
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  const { dialog } = await openDialog('hermes')
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'researcher' } })
-  fireEvent.change(within(dialog).getByLabelText('What does it do?'), {
+  fireEvent.change(within(dialog).getByLabelText('What it does'), {
     target: { value: 'Finds and compares options.' },
   })
   fireEvent.change(within(dialog).getByLabelText('Model'), { target: { value: 'fake-model' } })
@@ -68,43 +76,18 @@ test('the bold dialog reuses the classic preview hash and inheritance confirmati
   expect(await within(dialog).findByRole('heading', { name: 'Review changes' })).toBeDefined()
   expect(within(dialog).getByText('Create profile researcher')).toBeDefined()
   expect(within(dialog).getByText('Release notes go through reviewer first.')).toBeDefined()
-  expect(
-    within(dialog).getByRole('button', { name: 'Add researcher' }).hasAttribute('disabled'),
-  ).toBe(true)
+  expect(within(dialog).getByRole('button', { name: 'Add agent' }).hasAttribute('disabled')).toBe(
+    true,
+  )
   fireEvent.click(within(dialog).getByRole('checkbox', { name: /what this agent inherits/ }))
-  expect(
-    within(dialog).getByRole('button', { name: 'Add researcher' }).hasAttribute('disabled'),
-  ).toBe(false)
-})
-
-test('the coding tool shows install state and checks the CLI version again', async () => {
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
-  fireEvent.click(within(dialog).getByRole('radio', { name: /A coding tool/ }))
-  expect(await within(dialog).findByText(/Installed · version 0\.160\.1/)).toBeDefined()
-  expect(within(dialog).queryByLabelText('Works on')).toBeNull()
-  expect(within(dialog).getByText('Runs on this machine as you.')).toBeDefined()
-  expect(
-    (within(dialog).getByRole('radio', { name: 'Claude Code' }) as HTMLInputElement).type,
-  ).toBe('radio')
-
-  const initialCalls = teamState.runtimeCalls
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Check version again' }))
-  await waitFor(() => expect(teamState.runtimeCalls).toBeGreaterThan(initialCalls))
-
-  fireEvent.click(within(dialog).getByRole('radio', { name: 'Antigravity (agy)' }))
-  expect(
-    await within(dialog).findByText(/Antigravity \(agy\) is not installed/, { exact: false }),
-  ).toBeDefined()
-
-  fireEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }))
-  expect(await within(dialog).findByRole('checkbox', { name: /can read any file/ })).toBeDefined()
+  expect(within(dialog).getByRole('button', { name: 'Add agent' }).hasAttribute('disabled')).toBe(
+    false,
+  )
 })
 
 test('the import size hint follows the contract maximum', async () => {
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
-  fireEvent.click(within(dialog).getByRole('radio', { name: /Bring in a Hermes profile/ }))
+  const { dialog } = await openDialog()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Bring in a Hermes profile' }))
   const megabytes = Math.round(PROFILE_IMPORT_MAX_BYTES / (1024 * 1024))
   expect(within(dialog).getByText(`Profile export (.tar.gz, up to ${megabytes} MB)`)).toBeDefined()
 })
@@ -114,10 +97,9 @@ test('while setup is running Escape and the backdrop leave the dialog open and t
   teamState.previewHold = new Promise<void>((resolve) => {
     releasePreview = resolve
   })
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  const { dialog } = await openDialog('hermes')
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'busy-agent' } })
-  fireEvent.change(within(dialog).getByLabelText('What does it do?'), {
+  fireEvent.change(within(dialog).getByLabelText('What it does'), {
     target: { value: 'Waits for the preview.' },
   })
   fireEvent.change(within(dialog).getByLabelText('Model'), { target: { value: 'fake-model' } })
@@ -155,10 +137,9 @@ test('a non-local Works on choice is saved after setup and a 409 reason is shown
       },
       { status: 409 },
     )
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  const { dialog, router } = await openDialog('hermes')
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'runs-agent' } })
-  fireEvent.change(within(dialog).getByLabelText('What does it do?'), {
+  fireEvent.change(within(dialog).getByLabelText('What it does'), {
     target: { value: 'Runs checks in a box.' },
   })
   fireEvent.change(within(dialog).getByLabelText('Model'), { target: { value: 'fake-model' } })
@@ -166,7 +147,7 @@ test('a non-local Works on choice is saved after setup and a 409 reason is shown
   fireEvent.change(within(dialog).getByLabelText('Works on'), { target: { value: 'docker' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Preview changes' }))
   await within(dialog).findByRole('heading', { name: 'Review changes' })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Add runs-agent' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add agent' }))
 
   expect(
     await within(dialog).findByText('Docker isn’t installed or its daemon is not running.'),
@@ -183,15 +164,16 @@ test('a non-local Works on choice is saved after setup and a 409 reason is shown
 
   teamState.runsOnReply = null
   fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
-  expect(
-    await within(dialog).findByRole('heading', { name: 'runs-agent joined the team' }),
-  ).toBeDefined()
+  // Its page opens and says once where it runs and what that keeps apart.
+  await waitFor(() => expect(router.state.location.pathname).toBe('/b/agents/runs-agent'))
   expect(calls()).toHaveLength(2)
-  expect(within(dialog).getByText(/Docker · Partly separated/)).toBeDefined()
-  expect(within(dialog).getByText(/Commands run as root inside the container\./)).toBeDefined()
-  expect(within(dialog).getByRole('link', { name: 'Where it works' }).getAttribute('href')).toBe(
-    '/b/agents/runs-agent#agent-where',
-  )
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add an agent' })).toBeNull())
+  expect(router.state.location.state).toEqual({
+    joined: {
+      name: 'runs-agent',
+      note: 'Docker · Partly separated: Commands run as root inside the container.',
+    },
+  })
 })
 
 test('continuing past a failed Works on write says the agent runs on this machine, with the reason', async () => {
@@ -205,17 +187,16 @@ test('continuing past a failed Works on write says the agent runs on this machin
       },
       { status: 409 },
     )
-  open('/b/agents?add=agent')
-  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  const { dialog } = await openDialog('hermes')
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'runs-agent' } })
-  fireEvent.change(within(dialog).getByLabelText('What does it do?'), {
+  fireEvent.change(within(dialog).getByLabelText('What it does'), {
     target: { value: 'Runs checks in a box.' },
   })
   fireEvent.change(within(dialog).getByLabelText('Model'), { target: { value: 'fake-model' } })
   fireEvent.change(within(dialog).getByLabelText('Works on'), { target: { value: 'docker' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Preview changes' }))
   await within(dialog).findByRole('heading', { name: 'Review changes' })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Add runs-agent' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add agent' }))
 
   expect(
     await within(dialog).findByText('Docker isn’t installed or its daemon is not running.'),

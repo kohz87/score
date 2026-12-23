@@ -19,7 +19,7 @@ const attemptsSpec = /attempts\.spec\.ts$/
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
 const scoreAgentSpec =
-  /(?:score-(?:agent|pages|code|made-files|screen|tools|team|card|settings|memory-skills|helpers|tasks|repeating)|v2-boards|v2-apps-use)\.spec\.ts$/
+  /(?:score-(?:agent|pages|code|made-files|screen|tools|team|card|settings|memory-skills|helpers|tasks|repeating)|v2-boards|v2-boards-images|v2-apps-use)\.spec\.ts$/
 // The screens that make endpoints, keys and a Score agent: the same, and it sets a security password.
 const providersPort = String(Number(webPort) + 3)
 const providersURL = `http://127.0.0.1:${providersPort}`
@@ -164,7 +164,7 @@ export default defineConfig({
           timeout: 300_000,
         },
         {
-          command: `rm -rf ${providersHome}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'v2-providers.log')}`,
+          command: `rm -rf ${providersHome} ${join(runDir, 'v2-providers-codex-home')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'v2-providers.log')}`,
           env: {
             SCORE_HOME: providersHome,
             TMPDIR: scratch,

@@ -1,11 +1,185 @@
-/* PLAN 11.8c: Add an agent. Values are copied from prototype.html's mAdd() and .dialog/.seg/.field rules. */
-/* Split by form area for the 450-line limit; keep this import order: later rules still override earlier ones. */
-
-@import './bold-add-agent-dialog.css';
+/* Add an agent (RT.CX-2): one small dialog, docs/design/v2/prototype/watch.js (ACT.addagent). */
 @import './bold-add-agent-appearance.css';
-@import './bold-add-agent-fields.css';
-@import './bold-add-agent-sections.css';
-@import './bold-add-agent-responsive.css';
-@import './bold-add-agent-outcomes.css';
-@import './bold-add-agent-narrow.css';
-@import './bold-add-agent-blockers.css';
+@import './bold-add-agent-hermes.css';
+
+[data-ui='bold'] .bold-add-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-add-dialog::backdrop {
+  background: rgb(5 6 9 / 62%);
+}
+
+[data-ui='bold'] .bold-add-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  border-bottom: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-add-head h2 {
+  font-size: 18px;
+}
+
+[data-ui='bold'] .bold-add-dialog > :not(header) {
+  margin: var(--s5);
+}
+
+[data-ui='bold'] .bold-add-dialog p {
+  margin: 0;
+}
+
+[data-ui='bold'] :is(.bold-add-form, .bold-add-fields, .bold-add-options) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+[data-ui='bold']
+  :is(
+    .bold-add-fields,
+    .bold-add-options,
+    .bold-add-options .team-coding-permission,
+    .bold-add-works,
+    .bold-add-ssh
+  )
+  > label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-add-dialog .lab {
+  margin: 0;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-add-namerow {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-add-namerow .field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One line that grows with what is typed, so nothing scrolls inside it. */
+[data-ui='bold'] .bold-add-dialog textarea.field {
+  min-height: 44px;
+  padding-block: 10px;
+  resize: none;
+  field-sizing: content;
+}
+
+/* The older pickers bring labels, inputs and selects without the classes of a field. */
+[data-ui='bold'] .bold-add-options > label:not(:has(> .lab)),
+[data-ui='bold'] .bold-add-fields .model-picker > label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-add-options > label > :is(select, input):not(.field),
+[data-ui='bold'] .bold-add-fields .model-picker input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+[data-ui='bold'] .bold-add-dialog .coding-add-context {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .bold-add-more {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .bold-add-options .team-coding-permission {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-add-dialog .bold-password-field {
+  max-width: none;
+}
+
+[data-ui='bold'] .bold-add-dialog .check input {
+  flex: none;
+  accent-color: var(--ink);
+}
+
+[data-ui='bold'] .bold-add-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-add-confirm {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  border-radius: var(--r-in);
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-add-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-add-added {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+  text-align: center;
+}
+
+[data-ui='bold'] .bold-add-added h2 {
+  font-size: 18px;
+}
+
+[data-ui='bold'] .bold-add-joined-runs {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--deep);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-add-dialog :is(.link, .btn) {
+    min-height: 44px;
+  }
+
+  /* A line to tap is as tall as a button already: it needs no further distance. */
+  [data-ui='bold'] :is(.bold-add-more, .bold-add-form .bold-provider-model-notes .link) {
+    margin-block: calc(-1 * var(--s3));
+  }
+}

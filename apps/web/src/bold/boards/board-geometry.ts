@@ -1,4 +1,11 @@
-import type { BoardColour, BoardItemKind, BoardLink, BoardNewItem } from '@score/contract'
+import {
+  boardImageSize,
+  type BoardColour,
+  type BoardImage,
+  type BoardItemKind,
+  type BoardLink,
+  type BoardNewItem,
+} from '@score/contract'
 
 // Places and sizes on a board, from the prototype (make.js, "Boards"). Pure.
 
@@ -15,7 +22,7 @@ export interface Point {
 
 export const BOARD_SIZE = { w: 1400, h: 900 }
 /** The contract's furthest place. */
-const PLACE_MAX = 20_000
+export const PLACE_MAX = 20_000
 /** Room beyond the outermost card, for its own menu and for a card to be dragged further. */
 const MARGIN = 200
 export const DRAG_FROM = 3
@@ -46,22 +53,45 @@ const place = (at: number) => Math.min(PLACE_MAX, Math.max(0, Math.round(at)))
 /** Whole numbers, never under 0. */
 export const placed = ({ x, y }: Point): Point => ({ x: place(x), y: place(y) })
 
+/** These cards moved together: as far as the board's edges let all of them go, so that they lie to each other as before. */
+export function shifted(from: ReadonlyMap<string, Point>, by: Point): Map<string, Point> {
+  const along = (side: 'x' | 'y') => {
+    let [first, last] = [PLACE_MAX, 0]
+    for (const at of from.values()) {
+      first = Math.min(first, at[side])
+      last = Math.max(last, at[side])
+    }
+    return Math.min(PLACE_MAX - last, Math.max(-first, Math.round(by[side])))
+  }
+  const [x, y] = [along('x'), along('y')]
+  return new Map([...from].map(([id, at]) => [id, { x: at.x + x, y: at.y + y }]))
+}
+
+/** The box between two corners, whichever they are. */
+export const between = (a: Point, b: Point): Box => ({
+  ...{ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+  ...{ w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) },
+})
+export const covers = (outer: Box, { x, y, w, h }: Box): boolean =>
+  x >= outer.x && y >= outer.y && x + w <= outer.x + outer.w && y + h <= outer.y + outer.h
+
 export const zoomed = (zoom: number, by: number): number =>
   Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round((zoom + by) * 10) / 10))
 
-const NEW: Record<BoardItemKind, Pick<BoardNewItem, 'w' | 'h' | 'text'> & { colour: BoardColour }> =
-  {
-    sticky: { w: 170, h: 80, colour: '#ffd666', text: 'New card' },
-    box: { w: 170, h: 80, colour: '#2f6fe0', text: 'New card' },
-    frame: { w: 260, h: 200, colour: '#2a2f39', text: 'Frame' },
-  }
+/** An image needs its picture first (board-uploads.ts). */
+export type DrawnKind = Exclude<BoardItemKind, 'image'>
+const NEW: Record<DrawnKind, Pick<BoardNewItem, 'w' | 'h' | 'text'> & { colour: BoardColour }> = {
+  sticky: { w: 170, h: 80, colour: '#ffd666', text: 'New card' },
+  box: { w: 170, h: 80, colour: '#2f6fe0', text: 'New card' },
+  frame: { w: 260, h: 200, colour: '#2a2f39', text: 'Frame' },
+}
 
 /**
  * A new card where the prototype puts it, or in the middle of what is in sight when that place isn't. A little further each
  * time, so that two don't cover each other.
  */
 export function newCard(
-  kind: BoardItemKind,
+  kind: DrawnKind,
   id: string,
   sight: Box,
   random: () => number = Math.random,
@@ -80,6 +110,12 @@ export function newCard(
       y: sight.y + (sight.h - h) / 2 + by.y - 30,
     }
   return { id, kind, ...placed(at), w, h, colour, text }
+}
+
+/** How wide an image is when its lower right corner was pulled this far: along its diagonal, so always in proportion. */
+export function pulled(image: BoardImage, { w, h }: Pick<Box, 'w' | 'h'>, by: Point): number {
+  const along = (by.x * w + by.y * h) / (w * w + h * h)
+  return boardImageSize(image, w + along * w).w
 }
 
 /** Dark letters on the light colours and white ones on the others, whatever kind of card an agent gives a colour. */

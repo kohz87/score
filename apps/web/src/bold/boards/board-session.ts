@@ -1,5 +1,6 @@
 import {
   BOARD_CHANGES_PER_REQUEST,
+  boardImageSize,
   type Board,
   type BoardChangeRequest,
   type BoardChanges,
@@ -11,10 +12,10 @@ import {
 } from '@score/contract'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
-import { placed, type Point } from './board-geometry.ts'
+import { shifted, type Box, type Point } from './board-geometry.ts'
+import { dropped } from './board-group.ts'
 import {
   answered,
-  dropped,
   ended,
   loaded,
   marked,
@@ -75,6 +76,14 @@ const isRefusal = (error: unknown): error is ApiError =>
   error instanceof ApiError && [400, 413, 422].includes(error.status)
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
 
+interface Nudged {
+  /** Which cards, and whether it is a size that changes. */
+  what: string
+  from: ReadonlyMap<string, Box>
+  end: () => void
+  done: () => void
+}
+
 export type BoardSession = ReturnType<typeof createBoardSession>
 
 export function createBoardSession(
@@ -100,8 +109,8 @@ export function createBoardSession(
   let retry: (() => void) | undefined
   let late: (() => void) | undefined
   let release: (() => void)[] = []
-  /** The card that arrow keys are moving, and where it was. */
-  let nudged: { id: string; from: Point; end: () => void; done: () => void } | undefined
+  /** The cards that keys are moving, or the image they make larger or smaller, and how they were. */
+  let nudged: Nudged | undefined
   /** Told when an undo went through. */
   const undone = new Map<string, () => void>()
   const runs = new Map<string, { seq: number; end: () => void }>()
@@ -129,7 +138,8 @@ export function createBoardSession(
   }
 
   function tryLater() {
-    if (!live || retry) return
+    // A page that was left goes on only for what isn't on the server yet.
+    if (retry || (!live && !state.model?.waiting.some(({ seq }) => seq === undefined))) return
     retry = later(
       () => {
         retry = undefined
@@ -139,6 +149,7 @@ export function createBoardSession(
     )
   }
   async function again() {
+    if (!live) return flush()
     if (state.phase === 'ready') {
       await Promise.all([ask(), flush()])
     } else if (state.phase !== 'deleted') await load()
@@ -154,7 +165,8 @@ export function createBoardSession(
     const mine = (loading = run)
     try {
       const board = await api.load(boardId)
-      if (mine !== run) return
+      // Somebody may have deleted it while it was on its way.
+      if (mine !== run || state.phase === 'deleted') return
       const known = state.model
       // Events may have overtaken it.
       const model = known
@@ -347,7 +359,11 @@ export function createBoardSession(
     /** The page goes: what was typed is saved, and what waits is still sent, but nothing is listened to any more. */
     stop() {
       letGo()
-      change((model) => ({ ...ended(model), drag: null }))
+      // What waits is sent from here now, so the page that comes next can't treat it as something that never left.
+      change((model) => {
+        const { waiting, ...next } = ended(model)
+        return { ...next, drag: null, waiting: waiting.map((one) => ({ ...one, sent: true })) }
+      })
       live = false
       run++
       release.forEach((end) => end())
@@ -369,18 +385,29 @@ export function createBoardSession(
       change(act)
       void flush()
     },
-    /** An arrow key: the card goes there at once, and is let go when no other key follows. */
-    nudge(id: string, { x, y }: Point, done: () => void) {
-      if (nudged && nudged.id !== id) letGo()
-      const card = state.view?.byId.get(id)
-      if (!card) return
+    /** A key moves the cards, or makes one image wider by `w`: at once, and they are let go when no other key follows. */
+    nudge(ids: Iterable<string>, by: Point | { w: number }, done: () => void) {
+      const now = new Map(
+        [...ids].flatMap((id) => {
+          const card = state.view?.byId.get(id)
+          return card ? [[id, card] as const] : []
+        }),
+      )
+      const what = JSON.stringify(['w' in by, ...now.keys()])
+      if (nudged && nudged.what !== what) letGo()
+      const [card] = now.values()
+      if (!card || ('w' in by && (!card.image || now.size > 1))) return
       nudged?.end()
       const end = later(() => {
         letGo()
         void flush()
       }, NUDGE_ENDS)
-      nudged = { id, from: nudged?.from ?? { x: card.x, y: card.y }, end, done }
-      change((model) => ({ ...model, drag: { id, ...placed({ x: card.x + x, y: card.y + y }) } }))
+      nudged = { what, from: nudged?.from ?? now, end, done }
+      const drag =
+        'w' in by
+          ? { id: card.id, w: boardImageSize(card.image!, card.w + by.w).w }
+          : { places: shifted(now, by) }
+      change((model) => ({ ...model, drag }))
     },
     /** Takes back one's own last act; what is still being typed or moved is that act. `done` when it is taken back. */
     undo(done: () => void) {

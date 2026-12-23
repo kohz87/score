@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { open, settingsState } from './BoldSettings-helpers.tsx'
 
@@ -80,20 +80,11 @@ test('Settings has no Hermes in its list, its engines, its updates and its versi
 
 test('Add an agent starts at Score’s own engine and offers nothing of Hermes', async () => {
   open('/b/agents?add=agent')
-  const from = await screen.findByRole('radiogroup', { name: 'Start from' })
-  await waitFor(() =>
-    expect(
-      within(from)
-        .getAllByRole('radio')
-        .map((one) => one.textContent?.trim()),
-    ).toEqual(['A coding tool', expect.stringMatching(/^Score runtime/)]),
-  )
-  expect(
-    within(from)
-      .getByRole('radio', { name: /^Score runtime/ })
-      .getAttribute('aria-checked'),
-  ).toBe('true')
-  fireEvent.click(within(from).getByRole('radio', { name: 'A coding tool' }))
+  const engine = await screen.findByLabelText<HTMLSelectElement>('Engine')
+  await screen.findByRole('heading', { name: 'No agents yet' })
+  expect([...engine.options].map(({ text }) => text)).toEqual(['Score runtime', 'Codex'])
+  expect(engine.value).toBe('score')
+  fireEvent.change(engine, { target: { value: 'codex' } })
   expect(screen.getByRole('dialog', { name: 'Add an agent' }).textContent).not.toMatch(/Hermes/)
 })
 

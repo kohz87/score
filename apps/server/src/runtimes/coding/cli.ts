@@ -5,7 +5,9 @@ import {
   type CodingPermission,
   type CodingRuntime,
   type CodingRuntimeInfo,
+  type CodingSignedIn,
 } from '@score/contract'
+import { signedInFrom } from './codex-login-output.ts'
 import { DRIVERS, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
@@ -117,8 +119,25 @@ export class CliLocator {
    * The CLI's help text (3.7.7), for the version check only: `args` are a declaration's help arguments, never a prompt.
    * Null when it can't be read; the caller never shows or stores the text.
    */
-  help(driver: CodingDriver, args: readonly string[]): Promise<string | null> {
-    if (this.options.disabled || !this.offers(driver)) return Promise.resolve(null)
+  async help(driver: CodingDriver, args: readonly string[]): Promise<string | null> {
+    const answer = await this.ask(driver, args)
+    return answer?.exitCode === 0 ? answer.stdout : null
+  }
+
+  /** Whether Codex says it is signed in (RT.CX-1). Its text can quote a part of a key: only the state leaves here. */
+  async signedIn(driver: CodingDriver, signal?: AbortSignal): Promise<CodingSignedIn> {
+    const answer = await this.ask(driver, ['login', 'status'], signal)
+    return answer ? signedInFrom(answer.exitCode, `${answer.stdout}\n${answer.stderr}`) : 'unknown'
+  }
+
+  /** One short question that is never a prompt; null when the program can't be asked. */
+  private ask(
+    driver: CodingDriver,
+    args: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<{ exitCode: number | null; stdout: string; stderr: string } | null> {
+    if (this.options.disabled || !this.offers(driver) || signal?.aborted)
+      return Promise.resolve(null)
     const command = this.command(driver)
     const file = this.fake
       ? command.file
@@ -133,8 +152,12 @@ export class CliLocator {
           timeout: this.options.probeTimeoutMs ?? (this.fake ? 60_000 : 10_000),
           maxBuffer: 512 * 1024,
           windowsHide: true,
+          ...(signal ? { signal } : {}),
         },
-        (error, stdout) => resolve(error ? null : stdout),
+        (error, stdout, stderr) => {
+          const code = error === null ? 0 : error.code
+          resolve({ exitCode: typeof code === 'number' ? code : null, stdout, stderr })
+        },
       )
     })
   }

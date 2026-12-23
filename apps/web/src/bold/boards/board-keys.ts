@@ -1,4 +1,4 @@
-import type { BoardItemKind } from '@score/contract'
+import type { DrawnKind } from './board-geometry.ts'
 
 // The keys of the canvas (RT.U2-5): a key and what is going on give an act. Pure. The canvas asks only while it has the focus
 // itself, so no key works on another page, in a dialog or in a field.
@@ -10,7 +10,8 @@ export interface KeyState {
   dialog: boolean
   /** Which end of a new connection is waited for. */
   connecting: 'first' | 'second' | null
-  chosen: 'item' | 'link' | null
+  /** An image is a card that also has a size of its own. */
+  chosen: 'item' | 'image' | 'several' | 'link' | null
   /** Nothing is on the board. */
   empty: boolean
   /** Escape was pressed last, so Tab goes on to the next part of the page. */
@@ -28,8 +29,12 @@ export interface KeyPress {
 export type KeyAct =
   | { does: 'reach'; by: 1 | -1 }
   | { does: 'move'; x: number; y: number }
+  | { does: 'size'; by: number }
   | { does: 'edit' | 'pick' | 'connect' | 'leave connect' | 'let go' | 'delete' | 'menu' | 'undo' }
-  | { does: 'add'; kind: BoardItemKind }
+  | { does: 'keep' | 'choose all' | 'add images' | 'duplicate' }
+  /** The browser does these itself: its own events follow the key, and only they may use the clipboard. */
+  | { does: 'copy' | 'cut' | 'paste' }
+  | { does: 'add'; kind: DrawnKind }
   | { does: 'zoom'; to: 'in' | 'out' | 'whole' }
   | { does: 'help' }
 
@@ -59,14 +64,25 @@ const reach =
   (by: 1 | -1): KeyRow['act'] =>
   ({ empty, leaving }) =>
     empty || leaving ? null : { does: 'reach', by }
+const isCard = ({ chosen }: KeyState) => chosen === 'item' || chosen === 'image'
+const size =
+  (by: number): KeyRow['act'] =>
+  ({ chosen, connecting }) =>
+    chosen === 'image' && !connecting ? { does: 'size', by } : null
+/** For one card or several, while no connection is being made. */
+const cards =
+  (does: 'keep' | 'copy' | 'cut' | 'duplicate'): KeyRow['act'] =>
+  (now) =>
+    (isCard(now) || now.chosen === 'several') && !now.connecting ? { does } : null
 const move =
   (step: number): KeyRow['act'] =>
-  ({ chosen, connecting }, key) => {
+  (now, key) => {
     const [x, y] = ARROWS[key]!
-    return chosen === 'item' && !connecting ? { does: 'move', x: x * step, y: y * step } : null
+    const moves = isCard(now) || now.chosen === 'several'
+    return moves && !now.connecting ? { does: 'move', x: x * step, y: y * step } : null
   }
 const add =
-  (kind: BoardItemKind): KeyRow['act'] =>
+  (kind: DrawnKind): KeyRow['act'] =>
   ({ connecting }) =>
     connecting ? null : { does: 'add', kind }
 const zoom = (to: 'in' | 'out' | 'whole') => (): KeyAct => ({ does: 'zoom', to })
@@ -74,13 +90,27 @@ const zoom = (to: 'in' | 'out' | 'whole') => (): KeyAct => ({ does: 'zoom', to }
 export const KEYS: readonly KeyRow[] = [
   { keys: ['Tab'], shift: false, held: true, words: 'Next card or connection', act: reach(1) },
   { keys: ['Tab'], shift: true, held: true, words: 'Previous one', act: reach(-1) },
-  { keys: Object.keys(ARROWS), shift: false, held: true, words: 'Move the card', act: move(10) },
+  { keys: [' '], words: 'Choose another one too', act: cards('keep') },
+  {
+    keys: ['a'],
+    ...{ shift: false, control: true },
+    words: 'Choose all cards',
+    act: ({ empty, connecting }) => (empty || connecting ? null : { does: 'choose all' }),
+  },
+  {
+    keys: Object.keys(ARROWS),
+    shift: false,
+    held: true,
+    words: 'Move what is chosen',
+    act: move(10),
+  },
   { keys: Object.keys(ARROWS), shift: true, held: true, words: 'Move it a little', act: move(1) },
+  { keys: ['.'], also: ['>'], held: true, words: 'Make an image larger', act: size(20) },
+  { keys: [','], also: ['<'], held: true, words: 'Make it smaller', act: size(-20) },
   {
     keys: ['Enter'],
     words: 'Edit, or pick to connect',
-    act: ({ chosen, connecting }) =>
-      chosen === 'item' ? { does: connecting ? 'pick' : 'edit' } : null,
+    act: (now) => (isCard(now) ? { does: now.connecting ? 'pick' : 'edit' } : null),
   },
   {
     keys: ['Delete'],
@@ -93,7 +123,7 @@ export const KEYS: readonly KeyRow[] = [
     shift: true,
     also: ['ContextMenu'],
     words: 'Menu of the card',
-    act: ({ chosen, connecting }) => (chosen === 'item' && !connecting ? { does: 'menu' } : null),
+    act: (now) => (isCard(now) && !now.connecting ? { does: 'menu' } : null),
   },
   {
     keys: ['Escape'],
@@ -104,10 +134,24 @@ export const KEYS: readonly KeyRow[] = [
   { keys: ['b'], words: 'New box', act: add('box') },
   { keys: ['f'], words: 'New frame', act: add('frame') },
   {
+    keys: ['i'],
+    words: 'Add images',
+    act: ({ connecting }) => (connecting ? null : { does: 'add images' }),
+  },
+  {
     keys: ['c'],
     words: 'Connect two cards',
     act: ({ connecting }) => ({ does: connecting ? 'leave connect' : 'connect' }),
   },
+  { keys: ['c'], ...{ shift: false, control: true }, words: 'Copy', act: cards('copy') },
+  { keys: ['x'], ...{ shift: false, control: true }, words: 'Cut', act: cards('cut') },
+  {
+    keys: ['v'],
+    ...{ shift: false, control: true },
+    words: 'Paste',
+    act: ({ connecting }) => (connecting ? null : { does: 'paste' }),
+  },
+  { keys: ['d'], ...{ shift: false, control: true }, words: 'Duplicate', act: cards('duplicate') },
   {
     keys: ['z'],
     ...{ shift: false, control: true, held: true },
@@ -122,7 +166,7 @@ export const KEYS: readonly KeyRow[] = [
 
 const CAPS: Record<string, string> = {
   ...{ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' },
-  ...{ Escape: 'Esc', '-': '−' },
+  ...{ Escape: 'Esc', '-': '−', ' ': 'Space' },
 }
 /** What stands on the keys of a row, those that are pressed together one by one. */
 export const capsOf = ({ keys, shift, control }: KeyRow): string[] => [
