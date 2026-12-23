@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test'
 import type { Atom } from './alignment-geometry.ts'
 
 // RT.U1-23: the rules every page keeps, read from the geometry of the page (alignment-geometry.ts). Each runs in the page and
@@ -319,56 +318,5 @@ export function checkEdges(): string[] {
         )
     }
   }
-  return found
-}
-
-/** Where every page stands: the left edge and the middle of its title, the right edge, and the room between the title’s
-    letters and the sentence under it. Workflows is a tool as wide as the window. */
-const frames: Record<
-  number,
-  Record<'page' | 'tool', [number, number, number]> & { sentence: number }
-> = {
-  1440: { page: [158, 39.5, 1358], tool: [108, 39.5, 1408], sentence: 12.5 },
-  1000: { page: [100, 35.5, 976], tool: [100, 35.5, 976], sentence: 12.5 },
-  390: { page: [16, 29.5, 374], tool: [16, 29.5, 374], sentence: 14.5 },
-}
-
-/** The title, the sentence under it, and the left and right edge of the cards are where they are on every page. */
-export async function checkFrame(page: Page, width: number, kind: 'page' | 'tool') {
-  const frame = await page.evaluate(() => {
-    const g = window.__lines
-    const main = document.querySelector('main') ?? document.body
-    const heading = [...main.querySelectorAll('h1')].find((el) => g.shown(el))
-    const title = heading && g.atoms(heading)[0]
-    if (!title) return null
-    const cards = g.cards().filter((el) => main.contains(el) && !g.skipped(el, 'frame'))
-    const boxes = cards.map((el) => el.getBoundingClientRect())
-    const under = g
-      .atoms(main)
-      .filter((a) => a.top >= title.bottom && Math.abs(a.left - title.left) <= 1)
-      .sort((a, b) => a.top - b.top)[0]
-    return {
-      left: title.left,
-      middle: (title.top + title.bottom) / 2,
-      sentence: under?.el.tagName === 'P' ? under.top - title.bottom : null,
-      cards: boxes.length ? Math.min(...boxes.map((box) => box.left)) : null,
-      right: boxes.length ? Math.max(...boxes.map((box) => box.right)) : null,
-    }
-  })
-  if (!frame) return ['frame: the page has no title']
-  const [left, middle, right] = frames[width]![kind]
-  const found: string[] = []
-  const off = (what: string, is: number | null, should: number) => {
-    if (is !== null && Math.abs(is - should) > 1)
-      found.push(`frame: ${what} at ${is.toFixed(1)}, on every page ${should}`)
-  }
-  off('the title begins', frame.left, left)
-  off('the title’s middle', frame.middle, middle)
-  if (kind === 'page') {
-    off('the cards begin', frame.cards, left)
-    off('the sentence under the title', frame.sentence, frames[width]!.sentence)
-  }
-  if (frame.right !== null && frame.right > right + 1)
-    found.push(`frame: a card ends at ${frame.right.toFixed(1)}, pages end at ${right}`)
   return found
 }

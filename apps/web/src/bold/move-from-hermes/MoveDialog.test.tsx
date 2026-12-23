@@ -51,6 +51,10 @@ test('lead: every step, what is sent, and what is left to do', async () => {
   fireEvent.click(tick(/Prefers short answers/))
   await next('First, in Hermes')
   expect(screen.getByText('Score never changes your Hermes.')).toBeDefined()
+  // R7-5g: what waits there can still start, and how to stop it.
+  expect(screen.getByText(/can still start after the move/).textContent).toMatch(
+    /^Its tasks also stay in Hermes\..*Hold it there with its command, or archive it there/,
+  )
   await next('Move')
   expect(screen.getByText(/lead will run on Score with small\./).textContent).toContain(
     'its role, persona and instructions, 1 note, 1 skill, 1 repeating job (turned off) and 1 task',

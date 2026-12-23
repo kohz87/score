@@ -2,9 +2,9 @@
    top bar, dock and tab bar; only the main column changes. */
 [data-ui='bold'] .bold-first-run {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--frame);
   margin: 0 auto;
-  padding-block: calc(56px * var(--bold-d, 1));
+  padding-bottom: var(--s7);
 }
 
 /* First run lives at /b, where the shell fixes the window to the room's height (body.fit): scroll inside it, and stop
@@ -65,7 +65,7 @@ body.fit [data-ui='bold'] .bold-first-run {
 
 [data-ui='bold'] .bold-first-run-steps {
   flex: 1 1 480px;
-  max-width: 620px;
+  max-width: 760px;
   min-width: 0;
 }
 
@@ -104,7 +104,7 @@ body.fit [data-ui='bold'] .bold-first-run {
 
 [data-ui='bold'] .bold-first-run-hermes {
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--s4);
 }
 
@@ -160,7 +160,7 @@ body.fit [data-ui='bold'] .bold-first-run {
   gap: var(--s3);
   background: var(--field);
   border-radius: var(--r-in);
-  padding: var(--s2) var(--s3);
+  padding: var(--s2) var(--s4);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -196,15 +196,14 @@ body.fit [data-ui='bold'] .bold-first-run {
   background: var(--code-bg);
   color: var(--code-ink);
   border-radius: var(--r-in);
-  padding: var(--s3) var(--s3);
+  padding: var(--s3) var(--s4);
 }
 
 [data-ui='bold'] .bold-first-run-command code {
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   font-size: 13.5px;
-  white-space: nowrap;
 }
 
 [data-ui='bold'] .bold-first-run-command .btn {
@@ -228,7 +227,7 @@ body.fit [data-ui='bold'] .bold-first-run {
   gap: var(--s3);
   background: var(--field);
   border-radius: var(--r-in);
-  padding: var(--s3) var(--s3);
+  padding: var(--s3) var(--s4);
   cursor: pointer;
 }
 
@@ -277,7 +276,7 @@ body.fit [data-ui='bold'] .bold-first-run {
 
 @media (max-width: 860px) {
   [data-ui='bold'] .bold-first-run {
-    padding-block: var(--s6) var(--s5);
+    padding-bottom: var(--s5);
   }
 
   [data-ui='bold'] .bold-first-run-grid {

@@ -78,7 +78,16 @@ test('a key in a file, a command’s output, a page or an outside server’s ans
           >
           const length = Buffer.byteLength(said)
           const hash = 'a'.repeat(64)
-          const head = { ok: true, op, firstLine: 1, lastLine: 1, bytes: length, hash, length }
+          const head = {
+            ok: true,
+            op,
+            firstLine: 1,
+            lastLine: 1,
+            bytes: length,
+            hash,
+            mode: 0o644,
+            length,
+          }
           const answer = Buffer.from(`${word} ${JSON.stringify(head)}\n${said}`)
           return { ms: 5, code: 0, output: [['out', answer]] }
         }

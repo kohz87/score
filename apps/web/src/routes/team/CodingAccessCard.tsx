@@ -2,7 +2,7 @@ import type { CodingAgent } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PermissionPicker, ReadAccessWarning } from './CodingPermission.tsx'
-import { permissionMeaning, permissionNames } from './coding-agent-permissions.ts'
+import { levelMeaning, permissionNames } from './coding-agent-permissions.ts'
 import { isSwitchedRuntime } from '../../bold/providers/switch-model.ts'
 import { codingRuntimesQuery, useCodingPatch } from './coding-agent-queries.ts'
 
@@ -25,7 +25,7 @@ export function CodingAccessCard({
         <>
           <p className="team-model-name">{permissionNames[coding.permission]}</p>
           <p className="team-muted-strong">
-            {permissionMeaning[coding.permission]}{' '}
+            {levelMeaning(coding.runtime, coding.permission)}{' '}
             {coding.quotaFloorPercent > 0
               ? `Runs stop using it below ${coding.quotaFloorPercent}% of a limit left.`
               : 'Runs keep using it whatever its limits show.'}
@@ -34,10 +34,10 @@ export function CodingAccessCard({
             <p className="team-muted-strong">
               {coding.maySchedule
                 ? 'May work on schedules.'
-                : 'Works only when you ask it to: repeating jobs don’t start it.'}
+                : 'Works only when you ask it to, also with “Run now”: schedules don’t start it.'}
             </p>
           )}
-          <ReadAccessWarning runtime={coding.runtime} permission={coding.permission} brief />
+          <ReadAccessWarning runtime={coding.runtime} brief />
           <button type="button" className="team-text-action" onClick={() => setEditing(true)}>
             Change access
           </button>
@@ -138,7 +138,7 @@ function AccessEditor({
           </p>
         </div>
       )}
-      <ReadAccessWarning runtime={coding.runtime} permission={permission} />
+      <ReadAccessWarning runtime={coding.runtime} />
       {save.error && <p role="alert">{save.error.message}</p>}
       <div className="team-file-actions">
         <button

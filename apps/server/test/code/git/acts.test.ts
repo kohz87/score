@@ -35,6 +35,28 @@ test('the state: branches, changes of every kind, history and address', async ()
   expect((await at.state()).branch).toBe(null)
 })
 
+test('whether the remote has this branch, as far as the folder knows; a similar name doesn’t count', async () => {
+  const at = work(dir)
+  at.run('config', 'remote.origin.url', 'https://git.example/team/app')
+  at.run('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*')
+  const seenThere = async () => (await at.state()).atRemote
+  expect(await seenThere()).toBe(false)
+  at.run('update-ref', 'refs/remotes/origin/feed/main', 'HEAD')
+  expect(await seenThere()).toBe(false)
+  // Pushed in a terminal, without following it.
+  at.run('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  expect(await seenThere()).toBe(true)
+  at.run('checkout', '-q', '-b', 'größe.1/x')
+  expect(await seenThere()).toBe(false)
+  at.run('update-ref', 'refs/remotes/origin/größe.1/x', 'HEAD')
+  expect(await seenThere()).toBe(true)
+  // It follows another branch, and a push goes to its own (RT.U4-11).
+  at.run('checkout', '-q', '-b', 'other', '--track', 'origin/main')
+  expect(await seenThere()).toBe(false)
+  at.run('checkout', '-q', '--detach')
+  expect(await seenThere()).toBe(false)
+})
+
 test('hooks are shown: those of the folder and those a setting names, not the samples', async () => {
   const at = work(dir)
   expect((await at.state()).hooks).toBe(false)
@@ -314,12 +336,37 @@ test('more changes than are shown: the first 5,000, the others counted, and no c
   at.run('add', '.')
   const all = { ...staged(await at.state()), message: 'All' }
   expect(await refusal(at.git.commit(at.folder, all, AUTHOR))).toMatch(
-    /^409 conflict: There are staged files that can’t be shown/,
+    /^409 conflict: More than 5,000 files are staged.*Untick All until Commit works/,
   )
   const from = performance.now()
   const next = await at.git.unstage(at.folder, { head: all.head, files: all.files })
   console.info(`unstage of 5,000 files: ${Math.round(performance.now() - from)} ms`)
-  expect(next.changes.filter((change) => change.staged)).toHaveLength(100)
+  // U4-11j: the staged ones stand first, so that what the sentence says works.
+  const rest = staged(next)
+  expect(rest.files).toHaveLength(100)
+  const first = await at.git.commit(at.folder, { ...rest, message: 'Rest' }, AUTHOR)
+  const shown = seen(first.git, ...first.git.changes.map(({ path: name }) => name))
+  const last = { ...staged(await at.git.stage(at.folder, shown)), message: 'All' }
+  const { git } = await at.git.commit(at.folder, last, AUTHOR)
+  expect([git.changes, git.notShown]).toEqual([[], 0])
+})
+
+test('U4-11j: in a list that is cut the staged files stand first, wherever their names do', async () => {
+  const at = work(dir)
+  for (let n = 0; n < 5001; n += 1) at.put(`many/${n}.txt`, 'old')
+  at.run('add', '.')
+  at.run('commit', '-q', '-m', 'Many')
+  for (let n = 0; n < 5001; n += 1) at.put(`many/${n}.txt`, 'newer')
+  at.put('zz.txt', 'mine')
+  at.run('add', 'zz.txt')
+  const state = await at.state()
+  expect([state.changes[0]!.path, state.changes.length, state.notShown]).toEqual([
+    'zz.txt',
+    5000,
+    2,
+  ])
+  const done = await at.git.commit(at.folder, { ...staged(state), message: 'Mine' }, AUTHOR)
+  expect(done.git.changes.some(({ path: name }) => name === 'zz.txt')).toBe(false)
 })
 
 test('U4-4c: what an agent writes between two commands of a discard or an undo stays', async () => {

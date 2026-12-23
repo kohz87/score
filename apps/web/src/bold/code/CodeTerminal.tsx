@@ -1,9 +1,9 @@
 import type { CodeCommand, CodeFolder } from '@score/contract'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { endOf, linesGiven, recalled, type Recall } from './terminal-model.ts'
 import { useTerminal } from './use-terminal.ts'
-import { written } from './code-words.ts'
+import { NO_KEYS, written } from './code-words.ts'
 
 /** Near enough to the end that new output is followed. */
 const AT_END = 24
@@ -13,13 +13,17 @@ export function CodeTerminal({
   folder,
   branch,
   askCard,
+  onAsked,
 }: {
   folder: CodeFolder
   branch: string | null
-  /** RT.U4-8: the card of a command that asks first. Without one a sentence says that it waits. */
+  /** The ask of a command, once it was read. Without one a sentence says that it waits. */
   askCard?: ((askId: string) => ReactNode) | undefined
+  /** A command given here asks first. */
+  onAsked?: (askId: string) => void
 }) {
   const on = folder.root !== null && folder.box.state === 'ready'
+  const hint = useId()
   const terminal = useTerminal(folder.ref, on)
   const { commands, shown, underWay, sending } = terminal
   const [field, setField] = useState('')
@@ -41,7 +45,7 @@ export function CodeTerminal({
     // The line stays: it can go once the other one is over.
     if (underWay && line.trim() !== 'clear') return setWaitsFor(underWay.id)
     follows.current = true
-    if (!(await terminal.run(line))) return
+    if (!(await terminal.run(line, onAsked))) return
     setField((now) => (now === line ? '' : now))
     setRecall({ back: 0, own: '' })
   }
@@ -119,6 +123,7 @@ export function CodeTerminal({
             <span aria-hidden="true">$</span>
             <input
               aria-label="Command"
+              aria-describedby={hint}
               placeholder="git status, pnpm test, ls, clear"
               autoComplete="off"
               autoCapitalize="off"
@@ -140,6 +145,9 @@ export function CodeTerminal({
                 setField(next.field)
               }}
             />
+            <span id={hint} className="code-quiet">
+              {NO_KEYS}
+            </span>
           </form>
         </>
       )}

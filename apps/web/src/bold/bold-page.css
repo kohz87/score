@@ -24,10 +24,63 @@
   color: var(--muted);
 }
 
+/* However wide the page, a line of text stays readable. No weight: a paragraph that is a box of its own says so. The Designer is a
+   tool: its line under the name stays one line. */
+:where([data-ui='bold'] :is(.page, .bold-page:not(.bold-wfp-tool)) p) {
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+/* So does the hint under an option or a field, wherever it stands. */
+:where([data-ui='bold'])
+  :where(
+    .small.muted,
+    .setrow-text > span,
+    .rules-option small,
+    .bold-rj-hint,
+    .bold-start-voters-copy
+  ) {
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+/* A page with nothing on it yet, or that couldn't be read: its sentence and its one button in the middle of the room
+   that is left, and every box around them grows to that room. */
+[data-ui='bold'] .main:has(:is(.page-empty, .apps-page > [role='alert']:last-child)),
+[data-ui='bold'] .main :has(.page-empty),
+[data-ui='bold'] .main .apps-page:has(> [role='alert']:last-child) {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .main :has(.page-empty),
+[data-ui='bold'] .main .apps-page:has(> [role='alert']:last-child) {
+  flex: 1 0 auto;
+}
+
+[data-ui='bold'] :is(.page-empty, .apps-page > [role='alert']:last-child) {
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+  padding: var(--s6) 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+[data-ui='bold'] .page-empty h2 {
+  color: var(--ink);
+  font-size: 18px;
+}
+
 /* The sentence under a title. */
 [data-ui='bold'] .bold-lede {
   margin: 0;
-  max-width: 720px;
+  max-width: var(--measure);
   color: var(--muted);
 }
 

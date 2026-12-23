@@ -26,7 +26,8 @@ import { resolveOnPath } from './native-exec.ts'
 import { quotaFromUsage, readCodexQuota } from './quota.ts'
 import { CodingRuntimeProcesses } from './service-processes.ts'
 import type { ActiveRun } from './service-types.ts'
-import type { CliLocator } from './cli.ts'
+import type { CliLocator, DetectedCli } from './cli.ts'
+import type { CodingDriver } from './types.ts'
 import {
   forgetCliSession,
   getCodingAgent,
@@ -37,6 +38,8 @@ import {
   type StoredCodingAgent,
 } from './store.ts'
 import { turnedOff } from './cli.ts'
+
+const USAGE_REFUSED_MS = 10 * 60_000
 
 export class CodingRuntimeViews extends CodingRuntimeProcesses {
   /** The sentence for an agent whose engine is turned off (RT.E1): its chat settings are refused with it. */
@@ -61,6 +64,8 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     if (!agent) return null
     const driver = driverFor(agent.runtime)
     if (!this.deps.locator.offers(driver)) return null
+    // A session in a terminal would run outside Score's lock (RT.CC-4).
+    if (driver.onlyLocked) return null
     const file = resolveOnPath(driver.executable, this.deps.locator.childEnv().PATH)
     if (!file) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)
@@ -165,6 +170,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     this.deps.locator.invalidate()
     this.modelsCache.delete(runtime)
     this.usageCache.delete(runtime)
+    this.usageRefused.delete(runtime)
     this.places.look()
   }
 
@@ -292,9 +298,23 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     }
   }
 
+  /** A version Score wasn't tested with is asked for its limits or models only once its help reads as declared. */
+  private async asDocumented(driver: CodingDriver, cli: DetectedCli): Promise<void> {
+    const problem = await this.problemOf(driver, cli)
+    if (problem) throw new HttpError(422, 'untested_cli_version', problem)
+  }
+
+  /** Why an untested version won't run, for the page of the switches; null when nothing speaks against it. */
+  async problemOf(driver: CodingDriver, cli: DetectedCli): Promise<string | null> {
+    return cli.state === 'untested_version' && cli.version !== null
+      ? this.versionProblemShown(driver, cli.version)
+      : null
+  }
+
   /**
-   * The CLI's own quota (Antigravity `/usage`): one short process, no model turn, cached for a minute. The tested
-   * version is required, like for a turn.
+   * The CLI's own quota (Antigravity `/usage`): one short process, no model turn, cached for a minute. A new
+   * version passes the help check first, like for a turn. After an answer that is no reading it isn't asked again for ten
+   * minutes: a version that took "/usage" for a question would spend the person's plan each time.
    */
   async usage(runtime: RuntimeId): Promise<CodingUsage> {
     const driver = driverFor(runtime)
@@ -302,9 +322,13 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       throw new HttpError(409, 'unsupported', `${driver.label} has no quota reading.`)
     const cached = this.usageCache.get(runtime)
     if (cached && Date.now() - cached.at < 60_000) return cached.value
+    const refused = this.usageRefused.get(runtime)
+    if (refused !== undefined && Date.now() - refused < USAGE_REFUSED_MS)
+      throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
     const cli = await this.deps.locator.detect(driver, { fresh: true })
     if (cli.state === 'not_installed' || cli.state === 'not_supported')
       throw new HttpError(422, 'cli_not_installed', cli.message ?? 'The CLI isn’t available.')
+    await this.asDocumented(driver, cli)
     const { file, args } = this.deps.locator.command(driver)
     const cwd = join(this.deps.home, 'coding')
     mkdirSync(cwd, { recursive: true, mode: 0o700 })
@@ -319,8 +343,10 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
     })
     const reading = driver.usage.parse(output)
-    if (!reading.text)
+    if (!reading.text) {
+      this.usageRefused.set(runtime, Date.now())
       throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
+    }
     const value: CodingUsage = {
       runtime,
       fetchedAt: new Date().toISOString(),
@@ -351,6 +377,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
         else if (runtime === 'codex')
           value = readCodexModels(this.deps.locator.childEnv().CODEX_HOME)
         else if (runtime === 'antigravity') {
+          await this.asDocumented(driver, cli)
           const { file, args } = this.deps.locator.command(driver)
           const cwd = join(this.deps.home, 'coding')
           mkdirSync(cwd, { recursive: true, mode: 0o700 })

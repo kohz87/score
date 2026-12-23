@@ -106,7 +106,7 @@ describe('readiness', () => {
         join(import.meta.dirname, '../fixtures/coding/help/claude-code.txt'),
         'utf8',
       ).replace(
-        'ignoring all other MCP configurations',
+        /ignoring all other\s+MCP configurations/,
         'merged with your other MCP configurations',
       ),
     )

@@ -291,14 +291,16 @@ test('the row of links scrolls sideways inside itself, 44px high on a phone, and
   expect(desktop).not.toMatch(/100vh/)
   expect(desktop).toMatch(/\.bold-agent-menu a,[^}]*white-space: nowrap/)
   const phone = agentPageCss.slice(agentPageCss.indexOf('@media (max-width: 860px)'))
-  expect(phone).toMatch(/\.bold-agent-menu a,[\s\S]*?min-height: 44px/)
+  expect(phone).toMatch(/\.bold-agent-menu a \{[^}]*min-height: 44px/)
   // Profile and Runs on stand under each other there.
   expect(phone).toMatch(/\.bold-agent-sections \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
 })
 
-test('on a phone the four sections fit the row: “Work” was cut at its edge', () => {
+test('on a phone the four sections fit the row: “Work” was cut at its edge, and Remove stood past it', () => {
   const phone = agentPageCss.slice(agentPageCss.indexOf('@media (max-width: 860px)'))
-  expect(phone).toMatch(/\.bold-agent-menu-remove \{[^}]*padding: 0 var\(--s3\)/)
+  expect(phone).toMatch(/\.bold-agent-menu a \{[^}]*padding: 0 var\(--s3\)/)
+  // The page's ⋯ menu has it.
+  expect(phone).toMatch(/\.bold-agent-menu-remove \{[^}]*display: none/)
   expect(phone).toMatch(/\.bold-agent-menu \{[^}]*gap: 0/)
 })
 

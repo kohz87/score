@@ -2,7 +2,8 @@ import type { AgentSummary, CodingPermission } from '@score/contract'
 import { useId, useState } from 'react'
 import {
   fullTurnsOff,
-  permissionMeaning,
+  levelMeaning,
+  levelsOf,
   permissionNames,
 } from '../routes/team/coding-agent-permissions.ts'
 import { ModelPicker as ProgramModelPicker } from '../routes/team/ModelPicker.tsx'
@@ -76,7 +77,7 @@ function ProgramOptions({ draft }: { draft: ProgramDraft }) {
             value={permission}
             onChange={(event) => draft.setPermission(event.target.value as CodingPermission)}
           >
-            {(Object.keys(permissionNames) as CodingPermission[]).map((level) => (
+            {levelsOf(runtime, permission).map((level) => (
               <option key={level} value={level} disabled={unverified.includes(level)}>
                 {permissionNames[level]}
                 {unverified.includes(level) && ` (not verified for ${label} yet)`}
@@ -92,7 +93,7 @@ function ProgramOptions({ draft }: { draft: ProgramDraft }) {
             runs as your user.
           </p>
         ) : (
-          <p className="small muted">{permissionMeaning[permission]}</p>
+          <p className="small muted">{levelMeaning(runtime, permission)}</p>
         )}
         {draft.full && (
           <div className="security-password" data-protected="any">

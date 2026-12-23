@@ -1,5 +1,5 @@
 import type { AgentSummary, Job, Message } from '@score/contract'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import './bold-thread.css'
 import { type VersionView } from '../../routes/chat/versions.tsx'
@@ -21,15 +21,10 @@ import { QuestionNote } from './QuestionCard.tsx'
 import { questionNeedsYou, questionsQuery } from '../../data/question-queries.ts'
 import { useMessageTools } from './use-message-tools.ts'
 import { NeedsSlot, slotIds } from './needs-slots.tsx'
-import {
-  MessagePageCollector,
-  MessageSeekCollector,
-  pageKey,
-  seekMarker,
-} from './room-message-pages.tsx'
-import { useMessagePages } from './use-message-pages.ts'
+import { MissingRow } from './MissingRow.tsx'
+import { useChatRun } from './use-chat-run.tsx'
+import { isNewer, isSending } from '../../routes/chat/page-bound.ts'
 import { useMessageEdits } from '../message-edit/use-message-edits.tsx'
-import { useReportOlder } from '../chats/loaded-pages.ts'
 import { RoomFilesProvider } from '../chats/RoomFilesProvider.tsx'
 import { RoomTyping } from './RoomTyping.tsx'
 import { useRoomLiveCards } from './use-room-live-cards.ts'
@@ -79,7 +74,6 @@ export function RoomMessageStream({
     info: { lastReply: boolean },
   ) => { actions?: ReactNode; below?: ReactNode } | undefined
 }) {
-  const defaultJob = jobs.find((job) => job.isDefault)?.id ?? null
   const liveCards = useRoomLiveCards(jobs)
   const runCard = (job: Job) =>
     job.recipe && onShowGraph ? (
@@ -91,8 +85,8 @@ export function RoomMessageStream({
         onShowGraph={onShowGraph}
       />
     ) : null
-  const [older, setOlder] = useState<string[]>([])
-  useReportOlder(roomId, older)
+  const chat = useChatRun(roomId, jobs, seek)
+  const { status, states, items, allItems, gaps, later } = chat
   const seeked = useRef<string | null>(null)
   const [messageNotice, setMessageNotice] = useState('')
   // The newest message time seen so far: only agent messages after it are news. Ids alone would call a tab switch, an
@@ -108,22 +102,6 @@ export function RoomMessageStream({
     [],
   )
 
-  const pageRefs = useMemo(() => [null, ...older], [older])
-
-  const allRefs = useMemo(
-    () => (seek ? [...pageRefs, seekMarker(seek)] : pageRefs),
-    [pageRefs, seek],
-  )
-
-  // The merged conversation shows every topic, closed ones too: their divider says how they ended.
-  const { pages: pageStates, onPage: reportPage, allItems, items } = useMessagePages(allRefs)
-  const states = allRefs.map((ref) => pageStates[pageKey(ref)])
-  const status = states.some((state) => state?.status === 'success')
-    ? 'success'
-    : states.some((state) => state?.status === 'error')
-      ? 'error'
-      : 'pending'
-
   const retryable = useMemo(() => retryableIds(allItems), [allItems])
   const { versions, isPinned, pinBusy, pinError, togglePin } = useMessageTools(roomId)
   const edits = useMessageEdits({
@@ -132,8 +110,8 @@ export function RoomMessageStream({
     versions,
     items,
     loaded: status === 'success',
-    more: pageStates[pageKey(older.at(-1) ?? null)]?.data?.nextCursor != null,
-    defaultJobId: defaultJob,
+    more: chat.more,
+    defaultJobId: chat.defaultJobId,
   })
   const lastReplyId = useMemo(
     () =>
@@ -183,21 +161,12 @@ export function RoomMessageStream({
     noticeTimer.current = setTimeout(announce, delay)
   }, [agents, items, status])
 
-  const addOlder = useCallback((cursor: string) => {
-    setOlder((current) => (current.includes(cursor) ? current : [...current, cursor]))
-  }, [])
-
-  // "Load earlier" walks backwards through the chat's one chain.
-  const historyLast = pageStates[pageKey(older.at(-1) ?? null)]
-  const historyCursor =
-    historyLast?.status === 'success' ? (historyLast.data?.nextCursor ?? null) : null
-
   useEffect(() => {
     if (seek) return
     seeked.current = null
   }, [seek])
 
-  const seekPage = seek ? pageStates[pageKey(seekMarker(seek))] : undefined
+  const seekPage = chat.sought
   const seekFound = seek ? allItems.some((message) => message.id === seek) : false
   // The seek query walks the history itself; these outcomes are derived from its one result rather than set by an
   // effect that pages backwards.
@@ -332,12 +301,40 @@ export function RoomMessageStream({
       ].sort((a, b) => a.at.localeCompare(b.at))
       let run: Message[] = []
       let next = 0
+      // The places where the pages don't meet, and the end of a full page when your own message already stands after it.
+      const holes: { at: (message: Message) => boolean; node: ReactNode }[] = [
+        ...gaps.map((gap) => ({
+          at: (message: Message) => !isNewer(gap.above, message),
+          node: <MissingRow key={`missing-${gap.cursor}`} gap={gap} onLoad={chat.loadGap} />,
+        })),
+        ...(later
+          ? [
+              {
+                at: (message: Message) => isSending(message) || isNewer(message, later),
+                node: (
+                  <button
+                    key="later"
+                    type="button"
+                    className="bold-history"
+                    onClick={chat.showNewest}
+                  >
+                    Show newer messages
+                  </button>
+                ),
+              },
+            ]
+          : []),
+      ]
       const flush = (tail: boolean) => {
         // The final run is always built: it also places the ended-question notes that came after the last message.
         if (run.length || tail) built.nodes.push(...build(run, tail).nodes)
         run = []
       }
       for (const message of edits.shown) {
+        while (holes[0]?.at(message)) {
+          flush(false)
+          built.nodes.push(holes.shift()!.node)
+        }
         while (next < marks.length && marks[next]!.at <= message.createdAt) {
           flush(false)
           built.nodes.push(marks[next++]!.node)
@@ -356,6 +353,7 @@ export function RoomMessageStream({
       }
       flush(true)
       for (; next < marks.length; next += 1) built.nodes.push(marks[next]!.node)
+      built.nodes.push(...holes.map((hole) => hole.node))
     } else built = build(edits.shown)
     nodes = built.nodes
   }
@@ -380,20 +378,11 @@ export function RoomMessageStream({
   )
 
   return (
-    <div className="bold-stream" aria-label="Team room messages">
+    <div className="bold-stream" aria-label="Team room messages" ref={chat.root}>
       <span className="bold-sr-only" role="status" aria-live="polite">
         {messageNotice}
       </span>
-      {pageRefs.map((ref) => (
-        <MessagePageCollector
-          key={pageKey(ref)}
-          roomId={roomId}
-          before={ref}
-          defaultJobId={defaultJob}
-          onPage={reportPage}
-        />
-      ))}
-      {seek && <MessageSeekCollector roomId={roomId} seek={seek} onPage={reportPage} />}
+      {chat.readers}
       {status === 'pending' && (
         <p className="bold-stream-note" role="status">
           Loading messages…
@@ -414,13 +403,14 @@ export function RoomMessageStream({
           {seekError}
         </p>
       )}
-      {status === 'success' && historyCursor && (
-        <button type="button" className="bold-history" onClick={() => addOlder(historyCursor)}>
+      {status === 'success' && chat.loadEarlier && (
+        <button type="button" className="bold-history" onClick={chat.loadEarlier}>
           Load earlier
         </button>
       )}
       {status === 'success' &&
         edits.shown.length === 0 &&
+        !chat.more &&
         !showDeleted &&
         // A topic with a run card is not empty (3.23.0): its card shows even before its first message.
         !(onShowGraph && jobs.some((job) => job.recipe)) && (

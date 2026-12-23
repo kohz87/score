@@ -9,6 +9,7 @@ import { localPrograms } from './runtimes/confine/open-bound.ts'
 import { confinementState, testConfinement } from './runtimes/confine/state.ts'
 import { createFolderWatch, type FolderWatch } from './runtimes/score/made-files/watch.ts'
 import { cleanUp } from './runtimes/score/sandbox/cleanup.ts'
+import { createDiskGuard, WORKSPACE_MAX_GB } from './runtimes/score/sandbox/disk-guard.ts'
 import { inTime, type StartDocker } from './runtimes/score/sandbox/docker-client.ts'
 import { dockerProbe, type DockerProbe } from './runtimes/score/sandbox/docker-probe.ts'
 import { createDockerSandbox } from './runtimes/score/sandbox/docker-run.ts'
@@ -112,6 +113,8 @@ export interface LiveSandboxDeps {
   installationId: string | null
   policy: RootPolicy
   clock: Clock
+  /** Of a folder that commands run in; 5 when nobody chose. */
+  workspaceMaxGb?: number | undefined
   programs?: SandboxPrograms | undefined
   onError(this: void, error: unknown): void
 }
@@ -120,6 +123,8 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
   const { db, home, installationId, policy, clock, onError, programs = REAL } = deps
   const closed = new AbortController()
   const watch = createFolderWatch({ db, clock, onError })
+  const maxBytes = (deps.workspaceMaxGb ?? WORKSPACE_MAX_GB) * 1024 ** 3
+  const guard = createDiskGuard({ clock, onError, maxBytes })
   const now = () => clock.now()
   let docker: DockerSandbox | null = null
   let local: DockerSandbox | null = null
@@ -190,6 +195,7 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       commandIsOpen,
       fileProgram,
       watch,
+      guard,
     })
     // What a person's command left keeps no agent waiting.
     const waits = store.open().some(({ agentId }) => agentId !== undefined)
@@ -217,7 +223,7 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       ...{ start: programs.startHeld, confinement: confine.state, bwrap: () => findBwrap() },
       ...{ python: () => pdeathsigSupport().python, forbidden, programs: localPrograms() },
       ...{ checkRoot: root, runIsOpen, leftoversListed: () => localListed() },
-      ...{ store, processes, units, clock, watch },
+      ...{ store, processes, units, clock, watch, guard },
     })
     const waits = store.open().length > 0
     const cleaned = cleanUpLocal({

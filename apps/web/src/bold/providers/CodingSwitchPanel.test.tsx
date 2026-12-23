@@ -135,3 +135,30 @@ test('how many turns run at once is changed without a password', async () => {
   await waitFor(() => expect(by('PATCH').map(({ body }) => body)).toEqual([{ atOnce: 2 }]))
   await waitFor(() => expect(choice.value).toBe('2'))
 })
+
+// RT.CC-2
+test('Antigravity has its own switch beside it, which says whose plan it uses and who may read what is sent', async () => {
+  const items: CodingSwitch[] = [
+    claude(),
+    {
+      ...{ runtime: 'antigravity', label: 'Antigravity', on: true, atOnce: 1 },
+      program: { ...found('unknown'), version: '1.4.0' },
+    },
+  ]
+  open(claude(), {
+    'GET coding-agents/switches': () => Response.json({ items }),
+    'GET coding-agents/runtimes': () =>
+      Response.json({ items: [codexInfo({ runtime: 'antigravity', label: 'Antigravity' })] }),
+  })
+  const its = await screen.findByRole<HTMLInputElement>('switch', {
+    name: 'Use Antigravity on this computer',
+  })
+  expect([its.checked, (await toggle()).checked]).toEqual([true, false])
+  expect(its.closest('form')?.textContent).toContain(
+    'It uses your own Google sign-in and plan. On a personal account Google may use what you send, and people may read it: turn that off in Antigravity’s settings, and keep client data out.',
+  )
+  const line = await screen.findByRole('row', { name: /^Antigravity/ })
+  await waitFor(() => expect(line.textContent).toContain('Couldn’t check'))
+  expect(line.textContent).toContain('Sign in by running agy in a terminal.')
+  expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull()
+})

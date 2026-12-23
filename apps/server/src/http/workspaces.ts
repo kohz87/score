@@ -177,6 +177,9 @@ export function registerWorkspacesRoutes(
         return events
       },
     })
+    void app.code?.tidy().catch((error: unknown) => {
+      request.log.error({ err: error }, 'Code could not tidy up after a removed project')
+    })
     return reply.code(204).send()
   })
 

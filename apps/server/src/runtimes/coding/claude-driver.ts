@@ -68,7 +68,8 @@ export const claudeDriver: CodingDriver = {
   // decision 77.
   // 2.1.301: real read-only turn on 2026-10-16 (owner-approved), record shapes unchanged. 2.1.302: a read-only turn and a
   // workspace-write turn with a sub-agent on 2026-10-17 (decision 95), both replayed without loss.
-  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302'],
+  // 2.1.355: both levels, resuming, two at once and turned off, with the real program (docs/runbooks/RT.CC-real-check.md).
+  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355'],
   supported: true,
   quota: 'Uses your Claude plan quota (the CLI’s own login).',
   promptVia: 'stdin',
@@ -103,8 +104,9 @@ export const claudeDriver: CodingDriver = {
         break
     }
     if (options.settingsPath) args.push('--settings', options.settingsPath)
-    // A worker uses no MCP server the person configured for their own sessions (7.7b §3).
-    if (options.worker) args.push('--strict-mcp-config')
+    // No agent uses an MCP server the person connected for their own sessions (7.7b §3; chats too since RT.CC-4: with
+    // 2.1.355 a server of the person's account was among the tools of an agent that may write).
+    args.push('--strict-mcp-config')
     args.push(
       '--disallowed-tools',
       [
@@ -132,7 +134,9 @@ export const claudeDriver: CodingDriver = {
     // `--permission-mode` still offers dontAsk, acceptEdits and bypassPermissions (it adds auto and manual, never sent);
     // `--tools`, `--disallowed-tools`, `--settings`, `--system-prompt-snapshot`, `--resume` unchanged. New opt-in flags
     // (`--restricted`, `--safe-mode`) aren't used.
-    versions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.311'],
+    // 2.1.355 (2026-12-24, the real program with an agent's own arguments): with `--strict-mcp-config` no tool of any MCP
+    // server was among its tools; without it one of the person's account was.
+    versions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.311', '2.1.355'],
     neutralised: [
       {
         source: 'MCP servers (user, project, local and managed)',
@@ -159,11 +163,17 @@ export const claudeDriver: CodingDriver = {
     },
     help: {
       args: ['--help'],
-      // The wording of 2.1.311 (2026-10-27). Lists that grow (permission modes) are checked for the entries Score uses.
+      // The wording of 2.1.311 (2026-10-27) and, where it differs, of 2.1.355 (2026-12-24). There "--strict-mcp-config" keeps
+      // the servers that are built in; what the person configured is ignored as before. By their documentation both levels of a
+      // worker refuse a tool of such a server (it would prompt); that wasn't tried.
+      // Lists that grow (permission modes) are checked for the entries Score uses.
       flags: [
         { flag: '--print', phrases: ['Print response and exit'] },
         { flag: '--output-format', phrases: ['"stream-json" (realtime streaming)'] },
-        { flag: '--verbose', phrases: ['Override verbose mode setting from config'] },
+        {
+          flag: '--verbose',
+          phrases: [['Override verbose mode setting from config', 'Override the verbose setting']],
+        },
         { flag: '--model', phrases: ['Model for the current session.'] },
         { flag: '--resume', phrases: ['Resume a conversation by session ID'] },
         {
@@ -177,7 +187,10 @@ export const claudeDriver: CodingDriver = {
         {
           flag: '--tools',
           phrases: [
-            'Specify the list of available tools from the built-in set. Use "" to disable all tools',
+            [
+              'Specify the list of available tools from the built-in set. Use "" to disable all tools',
+              'Built-in tools to make available: "" for none',
+            ],
           ],
         },
         { flag: '--disallowed-tools', phrases: ['list of tool names to deny'] },
@@ -185,7 +198,10 @@ export const claudeDriver: CodingDriver = {
         {
           flag: '--settings',
           phrases: [
-            'Path to a settings JSON file or a JSON string to load additional settings from',
+            [
+              'Path to a settings JSON file or a JSON string to load additional settings from',
+              'Settings file or JSON string to load more settings from',
+            ],
           ],
         },
         {
@@ -195,7 +211,10 @@ export const claudeDriver: CodingDriver = {
         {
           flag: '--strict-mcp-config',
           phrases: [
-            'Only use MCP servers from --mcp-config, ignoring all other MCP configurations',
+            [
+              'Only use MCP servers from --mcp-config, ignoring all other MCP configurations',
+              'Only use built-in MCP servers and those from --mcp-config, ignoring all other MCP configurations',
+            ],
           ],
         },
       ],

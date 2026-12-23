@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { composerOf, makeDirectChat, showInfo, streamOf } from './bold-chat-helpers.ts'
+import type { FrameKind } from './alignment-frame.ts'
 import { approval, exchange, roomJobs } from './bold-needs-you-helpers.ts'
 import { openBoldRoomWith } from './bold-room-fixtures.ts'
 import { makeWorker, send } from './score-worker.ts'
@@ -12,8 +13,8 @@ import { panel } from './v2-panel-helpers.ts'
 export interface Place {
   name: string
   open(page: Page): Promise<unknown>
-  /** A page with a title of its own, which stands where every page's title stands. */
-  frame?: 'page' | 'tool'
+  /** How it stands in the window (alignment-frame.ts). Without it: a chat, a dialog, a screen or the Knowledge columns. */
+  frame?: FrameKind
 }
 
 const go = (path: string, ready?: (page: Page) => Promise<unknown>) => async (page: Page) => {
@@ -83,6 +84,58 @@ async function tab(page: Page, name: string) {
   if ((await chosen.getAttribute('aria-selected')) !== 'true') await chosen.click()
 }
 
+const everyTaskGone = async (page: Page) => {
+  await page.route('**/api/tasks**', async (route) => {
+    const snapshot = await (await route.fetch()).json()
+    const columns = Object.fromEntries(Object.keys(snapshot.columns).map((id) => [id, []]))
+    await route.fulfill({ json: { ...snapshot, columns } })
+  })
+  await go('/b/tasks', heading('Tasks'))(page)
+}
+/** A page with nothing on it, by the empty answer of one address. */
+const without = (path: string, api: string, json: object, name: string) => async (page: Page) => {
+  await page.route(api, (route) => route.fulfill({ json }))
+  await go(path, heading(name))(page)
+  await expect(page.locator('.page-empty, .board-note').first()).toBeVisible()
+}
+const empty: Place[] = [
+  {
+    name: 'apps-unpaired',
+    open: async (page) => {
+      const json = { error: { code: 'not_paired', message: 'Pair this browser first.' } }
+      await page.route('**/api/apps', (route) => route.fulfill({ status: 401, json }))
+      await go('/b/apps', heading('Apps'))(page)
+      await expect(page.getByText('Pair this browser with Score')).toBeVisible()
+    },
+    frame: 'page',
+  },
+  {
+    name: 'apps-empty',
+    open: without('/b/apps', '**/api/apps', { apps: [], scripts: { run: true } }, 'Apps'),
+    frame: 'page',
+  },
+  {
+    name: 'scheduled-empty',
+    open: async (page) => {
+      await page.route('**/api/recipe-schedules', (route) => route.fulfill({ json: { items: [] } }))
+      const none = { items: [], unreadable: [] }
+      await without('/b/workflows/scheduled', '**/api/routines', none, 'Workflows')(page)
+    },
+    frame: 'tool',
+  },
+  { name: 'tasks-empty', open: everyTaskGone, frame: 'page' },
+  {
+    name: 'agents-empty',
+    open: without('/b/agents', '**/api/agents', { asOfSeq: 1, items: [] }, 'Agents'),
+    frame: 'page',
+  },
+  {
+    name: 'boards-empty',
+    open: without('/b/boards', '**/api/boards', { boards: [] }, 'Boards'),
+    frame: 'tool',
+  },
+]
+
 const settings = [
   'connections',
   'workspaces',
@@ -98,6 +151,7 @@ const settings = [
     open: go(`/b/settings/${section}`, (page) =>
       expect(page.locator('.setmain').getByRole('heading').first()).toBeVisible(),
     ),
+    frame: 'settings',
   }))
 
 export const samplePlaces: Place[] = [
@@ -126,6 +180,7 @@ export const samplePlaces: Place[] = [
     open: go('/b/agents/builder', (page) =>
       expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible(),
     ),
+    frame: 'under',
   },
   {
     name: 'agent-adding',
@@ -163,8 +218,9 @@ export const samplePlaces: Place[] = [
         await route.fulfill({ json: { ...snapshot, columns } })
       })
       await page.goto('/b/needs-you')
-      await expect(page.getByRole('dialog', { name: 'Needs you' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible()
+      // The chat behind the panel has the same card, when it is drawn by then.
+      const waiting = page.getByRole('dialog', { name: 'Needs you' })
+      await expect(waiting.getByRole('button', { name: 'Unblock' })).toBeVisible()
     },
   },
   { name: 'knowledge', open: go('/b/knowledge', heading('Knowledge')) },
@@ -197,6 +253,8 @@ export const samplePlaces: Place[] = [
   { name: 'connectors', open: go('/b/connectors', heading('Connectors')), frame: 'page' },
   { name: 'search', open: async (page) => (await page.goto('/b'), await openSearch(page)) },
   ...settings,
+  ...empty,
+  { name: 'first-run', open: go('/b?first=run', heading(/Run a team/)) },
   { name: 'customizer', open: go('/b/settings/look/customize') },
 ]
 
@@ -276,6 +334,7 @@ export const ownPlaces: Place[] = [
       await own(({ agent }) => `/b/agents/${agent}`)(page)
       await expect(page.getByRole('heading', { name: 'Safety', exact: true })).toBeVisible()
     },
+    frame: 'under',
   },
   {
     name: 'agent-coding',
@@ -283,6 +342,7 @@ export const ownPlaces: Place[] = [
       await own(({ coder }) => `/b/agents/${coder}`)(page)
       await expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible()
     },
+    frame: 'under',
   },
   {
     name: 'agent-adding-score',
@@ -311,8 +371,28 @@ export const ownPlaces: Place[] = [
       await page.getByRole('button', { name: 'Add your own' }).click()
       await expect(page.getByRole('form', { name: 'Add a connector' })).toBeVisible()
     },
+    frame: 'page',
   },
-  { name: 'connector', open: own(() => '/b/connectors?connector=tickets') },
-  { name: 'settings-connections-own', open: own(() => '/b/settings/connections') },
-  { name: 'settings-computer-own', open: own(() => '/b/settings/computer') },
+  {
+    name: 'connector',
+    open: async (page) => {
+      await own(() => '/b/connectors?connector=tickets')(page)
+      await heading('Tickets')(page)
+    },
+    frame: 'under',
+  },
+  {
+    name: 'apps',
+    open: async (page) => {
+      await own(() => '/b/apps')(page)
+      await heading('Apps')(page)
+    },
+    frame: 'page',
+  },
+  {
+    name: 'settings-connections-own',
+    open: own(() => '/b/settings/connections'),
+    frame: 'settings',
+  },
+  { name: 'settings-computer-own', open: own(() => '/b/settings/computer'), frame: 'settings' },
 ]

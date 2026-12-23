@@ -19,11 +19,15 @@ const attemptsSpec = /attempts\.spec\.ts$/
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
 const scoreAgentSpec =
-  /(?:score-(?:agent|pages|code|made-files|screen|tools|team|card|settings|memory-skills|helpers|tasks|repeating|claude-code)|v2-boards|v2-boards-images|v2-apps-use)\.spec\.ts$/
+  /(?:score-(?:agent|pages|code|undo|made-files|screen|tools|team|card|settings|memory-skills|helpers|tasks|repeating|claude-code)|v2-boards|v2-boards-images|v2-apps-use)\.spec\.ts$/
 // The screens that make endpoints, keys and a Score agent: the same, and it sets a security password.
 const providersPort = String(Number(webPort) + 3)
 const providersURL = `http://127.0.0.1:${providersPort}`
 const providersSpec = /v2-providers\.spec\.ts$/
+// Code with the samples of fake mode (RT.U4-9): the made-up project, its Git and its remote are in no other spec's way.
+const samplesPort = String(Number(webPort) + 4)
+const samplesURL = `http://127.0.0.1:${samplesPort}`
+const samplesSpec = /v2-code-asks\.spec\.ts$/
 // E2E never touches the developer's real Score home (~/.score): each run gets a throwaway one. Everything a run creates
 // (server homes, logs, and the temp folders specs and servers make) lives under one folder in /tmp that globalTeardown
 // removes, so a run leaves nothing behind. The name is fixed per web port because Playwright evaluates this config in
@@ -33,6 +37,7 @@ const scoreHome = join(runDir, 'home')
 const attemptsHome = join(runDir, 'attempts-home')
 const scoreAgentHome = join(runDir, 'score-agent-home')
 const providersHome = join(runDir, 'v2-providers-home')
+const samplesHome = join(runDir, 'samples-home')
 const scratch = join(runDir, 'tmp')
 for (const dir of [runDir, scratch]) mkdirSync(dir, { recursive: true })
 
@@ -74,12 +79,17 @@ export default defineConfig({
             testMatch: providersSpec,
             use: { ...devices['Desktop Chrome'], baseURL: providersURL },
           },
+          {
+            name: 'v2-code-samples',
+            testMatch: samplesSpec,
+            use: { ...devices['Desktop Chrome'], baseURL: samplesURL },
+          },
         ]),
     // A project's testIgnore replaces the top-level one, so the README screenshot generator (its own config,
     // `pnpm screenshots`) is excluded here.
     {
       name: 'chromium',
-      testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, /e2e\/readme\//],
+      testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, samplesSpec, /e2e\/readme\//],
       // Paired, as a person's browser is: an unpaired one gets no live events (RT.U1-30; e2e/global-setup.ts).
       use: { ...devices['Desktop Chrome'], storageState: join(runDir, 'paired-state.json') },
     },
@@ -179,6 +189,24 @@ export default defineConfig({
             SCORE_PRINT_PAIR_LINK: '1',
           },
           url: providersURL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 300_000,
+        },
+        {
+          command: `rm -rf ${samplesHome} ${join(runDir, 'samples-paired.lock')} ${join(runDir, 'samples-paired-session.json')} ${join(runDir, 'samples-codex-home')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'samples.log')}`,
+          env: {
+            SCORE_HOME: samplesHome,
+            TMPDIR: scratch,
+            SCORE_MODE: 'fake',
+            SCORE_DEMO_SAMPLES: '1',
+            SCORE_CODING_FAKE_CLI: fakeCodingCli,
+            CODEX_HOME: join(runDir, 'samples-codex-home'),
+            SCORE_SERVE_WEB: '1',
+            SCORE_PORT: samplesPort,
+            SCORE_WEB_ORIGIN: samplesURL,
+            SCORE_PRINT_PAIR_LINK: '1',
+          },
+          url: samplesURL,
           reuseExistingServer: !process.env.CI,
           timeout: 300_000,
         },

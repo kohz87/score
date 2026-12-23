@@ -52,7 +52,18 @@ export const exceptions: Exception[] = [
       'wider than a phone by design and moved with a finger: columns of tasks, links, tables, what one can do with a message',
   },
   {
-    selector: '.cm-editor, .chat-code, pre, .chat-markdown, .xterm',
+    selector: '.bold-first-run-command, .bold-first-run-member, .bold-first-run-option',
+    checks: ['lists'],
+    reason:
+      'three kinds of rows with the same 16px inside: a mark and a tick are drawn a little smaller than their own box',
+  },
+  {
+    selector: '.kn-body',
+    checks: ['rows'],
+    reason: 'a note as typed and the same note as read, beside each other: two texts, not a row',
+  },
+  {
+    selector: '.cm-editor, .code-diff-lines, .chat-code, pre, .chat-markdown, .xterm',
     reason: 'written text and code: lists, quotes and lines have indents of their own',
   },
   {

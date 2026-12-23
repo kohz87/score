@@ -74,6 +74,9 @@ pnpm dev
 - Web: http://127.0.0.1:5173 (Vite; proxies `/api` to the server)
 - Server: http://127.0.0.1:8740 (`GET /api/health` → `{"ok":true,...}`)
 - Ports: `SCORE_WEB_PORT`, `SCORE_PORT`; bind host `SCORE_HOST` (default `127.0.0.1`).
+- `SCORE_WORKSPACE_MAX_GB` (default 5): how large a folder may grow while a Score agent's command runs in it. Score stops a
+  command that passes it, or that leaves less than 5 GB free on the disk, and says so. A folder that is over it already may
+  still get 64 MB per command, so that one that cleans up can run.
 
 ## 4. Checks
 
@@ -409,8 +412,11 @@ ask fails, with a sentence.
 
 What Code keeps in `$SCORE_HOME/code/`, all of it part of a backup of that folder:
 - `undo/`: what you discarded, for 7 days. Without it “Undo” can't bring it back.
+- `before/`: what stood in a file before one of Score's own agents changed it, for “Undo these changes”: 7 days, at most 500 MB. No file that
+  may hold a key is in it.
 - `<key>.git`: Score's copy for push and pull, one for each folder. It can be deleted while Score is stopped, and is made again; the next
-  question may then list more commits. Score never deletes one by itself.
+  question may then list more commits. It goes with the project or
+  the agent it was made for, together with your yes to its address.
 - `transfer/` and `bin/`: only while something runs.
 
 Commands, their output and answered questions are kept for 30 days, at most 500 of a folder. After a restore, what was running is called lost.
@@ -524,6 +530,7 @@ Tests with the real programs, for the lead: `SCORE_TEST_DESK=1`, see `docs/brief
 - 2026-12-23: Code: what it needs, what it keeps in `$SCORE_HOME/code/`, and its check with the real Docker (RT.U4-9).
 - 2026-12-23: Google Chrome and Xvnc for the screens of Score's own agents (RT.R6-8).
 - 2026-12-23: Docker's image and bubblewrap for the commands of Score's own agents (RT.R3-15).
+- 2026-12-24: bubblewrap for every turn of Antigravity (RT.CC-4).
 - 2026-12-23: `SCORE_KEY_<ID>` with `_ORIGIN`, what the service leaves out, and what a copy of the folder opens (RT.R2-12).
 - 2026-12-22: Score 4 refuses a folder of Score 3; `SCORE_V2_ACCEPT_HOME` (RT.R2-1).
 - 2026-11-05: an agent's Bot Desktop: the packages and how to start a profile's screen.
@@ -551,7 +558,10 @@ from the browser (Settings › Connections › Engines, or Add an agent with the
 login allowed in ChatGPT's security settings), or with `codex login` in a terminal as the user Score runs as. Its turns use your ChatGPT plan quota.
 Claude Code (`claude`, the program as you installed it, found on the same `PATH`) is off until you turn it on in Settings › Connections ›
 Engines, which needs a security password too; sign it in by running `claude` in a terminal as the user Score runs as. Its turns use your
-Claude plan. No environment variable turns it on. Antigravity is turned off in this version and is never started. Tests and the fake mode never start a
+Claude plan. No environment variable turns it on. Antigravity (`agy`) has a switch of its own beside it and works the same way: sign it in
+by running `agy` in a terminal; its turns use your Google plan, and Score can't tell whether it is signed in. Its turns run only behind Score's
+own walls, so they need the system's bubblewrap (`sudo apt install -y bubblewrap`, as in 1b2 and section 6), and `~/.gemini` must be a real folder, not a link.
+Update it by running `agy` in a terminal: it can't replace itself during a turn. Tests and the fake mode never start a
 real CLI: `SCORE_CODING_FAKE_CLI` (honoured only in fake mode and under test) points at a script that prints hand-made fixtures.
 With it, fake mode also shows a made-up Codex sign-in: the code `TEST-00000`, and signed in 12 seconds later without anything
 being typed (`SCORE_CODING_FAKE_LOGIN_MS` changes the time, `SCORE_CODING_FAKE_LOGIN=refused` shows a refusal). Claude Code is shown as signed in

@@ -195,13 +195,8 @@ test('antigravity argv per permission level; the prompt is in argv, bare slash/d
     'accept-edits',
     '--sandbox',
   ])
-  expect(args('full')).toEqual([
-    '-p',
-    'hello',
-    '--output-format',
-    'stream-json',
-    '--dangerously-skip-permissions',
-  ])
+  // RT.CC-4: Score's lock is what holds it, and there is none at full access.
+  expect(() => args('full')).toThrow(/doesn’t run Antigravity with full access/)
   expect(args('read-only', { sessionId: 'abc', model: 'm1' }).slice(-4)).toEqual([
     '--conversation',
     'abc',
@@ -224,10 +219,12 @@ test('antigravity version parsing and the exact tested version', () => {
   expect(isTestedVersion(antigravityDriver, '1.3.4')).toBe(false)
 })
 
-test('antigravity usage: the live `/usage` response lines become groups; anything else keeps the text', () => {
+test('antigravity usage: the live `/usage` response lines become groups; anything else is no reading', () => {
   const response =
     'Gemini Models\tWeekly Limit Remaining\t75%\t2026-10-14T02:29:49Z\nGemini Models\tFive Hour Limit Remaining\t87%\t2026-10-11T04:43:48Z\nClaude and GPT models\tFive Hour Limit Remaining\t100%\t2026-10-11T06:00:00Z\n'
-  const reading = parseAntigravityUsage(JSON.stringify({ status: 'SUCCESS', response }))
+  const reading = parseAntigravityUsage(
+    JSON.stringify({ status: 'SUCCESS', response, command: { name: 'usage' } }),
+  )
   expect(reading.groups).toEqual([
     {
       name: 'Gemini Models',
@@ -245,9 +242,14 @@ test('antigravity usage: the live `/usage` response lines become groups; anythin
     },
   ])
   expect(reading.text).toContain('Gemini Models')
-  const odd = parseAntigravityUsage('plain words, no table')
-  expect(odd.groups).toEqual([])
-  expect(odd.text).toBe('plain words, no table')
+  // The last one is what a version would print that took "/usage" for a question.
+  for (const odd of [
+    'plain words',
+    response,
+    '[]',
+    JSON.stringify({ status: 'SUCCESS', response }),
+  ])
+    expect(parseAntigravityUsage(odd)).toEqual({ groups: [], text: '' })
 })
 
 test('3.9.0: effort is passed only when set and listed for the runtime (chat and worker launches alike)', () => {

@@ -227,8 +227,8 @@ export function recordFire(
   const next = nextFire(row.schedule, row.timezone, after, new Date(row.anchor_at))
   sqlite
     .prepare(
-      `UPDATE recipe_schedules SET last_at = ?, last_outcome = ?, last_brief_id = ?, last_reason = ?, next_run_at = ?
-       WHERE workflow_id = ?`,
+      `UPDATE recipe_schedules SET last_at = ?, last_outcome = ?, last_brief_id = ?, last_reason = ?, next_run_at = ?,
+         set_at = ? WHERE workflow_id = ?`,
     )
     .run(
       fire.at,
@@ -239,6 +239,7 @@ export function recordFire(
           ? `${fire.missed} runs were missed while Score wasn’t running.`
           : null),
       next?.toISOString() ?? null,
+      now,
       workflowId,
     )
 }

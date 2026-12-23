@@ -171,9 +171,9 @@ test.each([
     '*** Add File: src/new.py\n+one\n+two',
     undefined,
     'src/new.py',
-    '--- /dev/null\n+++ src/new.py\n@@ -0,0 +1,2 @@\n+one\n+two\n\\ No newline at end of file\n',
+    '--- src/new.py\n+++ src/new.py\n@@ -0,0 +1,2 @@\n+one\n+two\n\\ No newline at end of file\n',
   ],
-  ['*** Add File: empty.txt', undefined, 'empty.txt', '--- /dev/null\n+++ empty.txt\n'],
+  ['*** Add File: empty.txt', undefined, 'empty.txt', '--- empty.txt\n+++ empty.txt\n'],
   [
     '*** Delete File: src/old.py',
     'one\ntwo\n',

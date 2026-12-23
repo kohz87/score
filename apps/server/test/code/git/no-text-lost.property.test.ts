@@ -57,6 +57,7 @@ function kept(at: Work): Set<string> {
     if (line.startsWith('blob ')) texts.add(at.run('cat-file', 'blob', line.slice(5)))
   const base = path.join(at.home, 'code/undo', at.folder.key)
   for (const name of fs.existsSync(base) ? fs.readdirSync(base) : []) {
+    if (name.endsWith('.names')) continue
     const items = JSON.parse(inflateRawSync(fs.readFileSync(path.join(base, name))).toString())
     for (const { work: file } of items as { work: { data: string } | null }[])
       if (file) texts.add(Buffer.from(file.data, 'base64').toString())

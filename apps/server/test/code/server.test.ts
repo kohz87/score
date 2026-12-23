@@ -191,6 +191,57 @@ test('the sample: builder edits the file one comments on, and reviewer answers w
   expect(lines.map(({ line }) => line).sort((a, b) => a - b)).toEqual([6, 12])
 }, 60_000)
 
+test('usage: a comment and a review are turns like one in a chat, with their tokens, and Reports counts them', async () => {
+  const { ok, git, folders, server } = await start()
+  const { sqlite } = server.db
+  const root = (await folders()).find(({ ref }) => ref === AGENT)!.root!
+  const lineText = readFileSync(path.join(root, FEED), 'utf8').split('\n')[5]!
+  /** What Reports says of an agent, and how many runs of today are stored. */
+  const counted = async (agentId: string) => {
+    const { byAgent } = (await ok('GET', '/api/reports?range=today')) as {
+      byAgent: { agentId: string; runs: number }[]
+    }
+    return byAgent.find((one) => one.agentId === agentId)?.runs ?? 0
+  }
+  const answerTo = async (messageId: string) => {
+    const read = () =>
+      sqlite
+        .prepare(
+          `SELECT r.profile, r.status, r.input_tokens, r.output_tokens, r.cost_usd
+           FROM message_runs m JOIN runs r ON r.id = m.run_id WHERE m.parent_message_id = ?`,
+        )
+        .get(messageId)
+    await expect.poll(() => read()?.['status'], { timeout: 20_000 }).toBe('completed')
+    return read()!
+  }
+  const before = [await counted('builder'), await counted('reviewer')]
+  const comment = (await ok('POST', `${code(AGENT)}/comments`, {
+    ...{ path: FEED, line: 6, lineText, text: 'Why this order?', sendTo: 'builder' },
+  })) as CodeComment
+  await ok('POST', `${code(AGENT)}/git/discard`, seen(await git(), FEED))
+  const { head } = await git()
+  const there = GitStateSchema.parse(await ok('POST', `${code(AGENT)}/git/switch`, { head, branch: 'fix/feed-order', create: false })) // prettier-ignore
+  const review = (await ok('POST', `${code(AGENT)}/reviews`, {
+    ...{ branch: 'fix/feed-order', base: 'main', commitId: there.head, reviewer: 'reviewer' },
+  })) as CodeReview
+  const chat = await ok('POST', `/api/rooms/${comment.sent!.roomId}/messages`, {
+    text: 'Hello',
+  })
+  const turns = [
+    await answerTo(comment.sent!.messageId),
+    await answerTo(review.messageId!),
+    await answerTo((chat as { message: { id: string } }).message.id),
+  ]
+  expect(turns.map(({ profile }) => profile)).toEqual(['builder', 'reviewer', 'builder'])
+  const spent = turns.map((turn) => Object.assign(turn, { profile: null }))
+  const [mine, theirs, usual] = spent
+  expect(Number(usual!['input_tokens'])).toBeGreaterThan(0)
+  expect([mine, theirs]).toEqual([usual, usual])
+  // The samples' own story may go on meanwhile, so at least these.
+  expect(await counted('builder')).toBeGreaterThanOrEqual(before[0]! + 2)
+  expect(await counted('reviewer')).toBeGreaterThanOrEqual(before[1]! + 1)
+}, 60_000)
+
 test('U4-9d: what ran and what was asked when Score stopped has an end after the next start', async () => {
   const first = await start()
   const { head, branch } = await first.git()

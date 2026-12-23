@@ -11,6 +11,7 @@ import { DraftFile } from './BoldWorkbenchFile.tsx'
 import { LooseComments } from './BoldWorkbenchLooseComments.tsx'
 import { ScreenView } from './BoldWorkbenchScreenView.tsx'
 import { agentFile } from './chats/files-model.ts'
+import { OpenRunFile } from './code/ChangeCard.tsx'
 import { TypedBlockFile } from './chats/TypedBlockFile.tsx'
 import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
 import './bold-workbench.css'
@@ -163,6 +164,7 @@ function OpenFile({ jobId, work, file, agents, agentIds, visible }: Asked) {
           {item.file.lines.length > 0 && (
             <CopyButton text={item.file.lines.map((line) => line.text).join('\n')} />
           )}
+          <OpenRunFile runId={item.file.lastRunId} path={item.file.path} />
           {authors[0] && (
             <Link className="btn sm" to={boldAgentWorkspaceLink(authors[0])}>
               Files

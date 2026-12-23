@@ -50,6 +50,8 @@ export const MessagePageSchema = z.object({
   nextCursor: z.string().nullable(),
   /** PLAN 11.2: the job these messages are from (the room's default job when none was asked for). */
   jobId: z.string().min(1).nullish(),
+  /** A read `from` a message: the newest of them are left out. */
+  later: z.boolean().optional(),
 })
 
 // §6 Approvals
@@ -253,6 +255,20 @@ export const ReportsSchema = z.object({
         spendUsd: z.number().nonnegative().nullable(),
         spendUnknownQuestions: z.int().positive().optional(),
         spendOpenQuestions: z.int().positive().optional(),
+      }),
+    )
+    .min(1)
+    .optional(),
+  /**
+   * U1-32: spend by model, the dearest first, when Score knows the model of any of it. `model: null`, last: what of
+   * `totals.spendUsd` belongs to no known model, such as the sessions of Hermes agents.
+   */
+  byModel: z
+    .array(
+      z.object({
+        model: z.string().min(1).nullable(),
+        spendUsd: z.number().nonnegative(),
+        estimated: z.literal(true).optional(),
       }),
     )
     .min(1)

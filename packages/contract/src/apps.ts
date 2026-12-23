@@ -163,6 +163,8 @@ export const AppDetailSchema = z.object({
   dataAt: z.iso.datetime().nullable(),
   /** A sentence, when the last refresh failed. */
   refreshProblem: z.string().min(1).nullable(),
+  /** Everyone is paused, and this app would ask a model or be renewed: neither happens until everyone is resumed. */
+  paused: z.boolean(),
   scripts: AppScriptsSchema,
 })
 export type AppDetail = z.infer<typeof AppDetailSchema>

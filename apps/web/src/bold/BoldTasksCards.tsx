@@ -174,6 +174,7 @@ export function Column({
   id,
   title,
   tasks,
+  none,
   lookup,
   mover,
   drag,
@@ -182,6 +183,8 @@ export function Column({
   id: BoardPlace
   title: string
   tasks: TaskSummary[]
+  /** What the column says while it holds no task. */
+  none: string
   lookup: Lookup
   mover: TaskMover
   drag: BoardDrag
@@ -227,6 +230,7 @@ export function Column({
           {tasks.length}
         </span>
       </h2>
+      {tasks.length === 0 && <p className="bold-tb-nothing">{none}</p>}
       {shown.map((task) => (
         <TaskCard
           key={task.id}

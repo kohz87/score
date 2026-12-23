@@ -127,16 +127,16 @@ const WEB_PLACES = {
   'routes/orchestrations/NewOrchestrationDialog.tsx': 1,
   'routes/orchestrations/decision-parts.tsx': 2,
   'routes/team/CodingModelCard.tsx': 4,
-  'routes/team/CodingPermission.tsx': 4,
+  'routes/team/CodingPermission.tsx': 3,
   'routes/team/QuotaMeters.tsx': 1,
-  'routes/team/coding-agent-permissions.ts': 2,
+  'routes/team/coding-agent-permissions.ts': 1,
   'routes/team/quota-view.ts': 7,
   'routes/team/turned-off.ts': 2,
   'routes/workflows/NodeAgentSettings.tsx': 2,
   'routes/workflows/node-inspector-helpers.ts': 1,
 }
 /** Lower a number with the places it counted; never raise one. */
-const MOST = { names: 53, lookups: 20, ports: 10, web: 46 }
+const MOST = { names: 53, lookups: 20, ports: 10, web: 45 }
 
 test('server code names an engine only where listed', () => {
   expect(count(SERVER, NAME)).toEqual(listed(NAMES))

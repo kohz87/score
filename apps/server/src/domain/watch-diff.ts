@@ -57,13 +57,23 @@ type Hunk = { hint: string; lines: string[] }
 type Operation = { kind: string; path: string; destination?: string; hunks: Hunk[] }
 
 const normalize = (text: string) => text.replace(/\r\n/g, '\n')
+/** The diff has no `\r`. Where the text after a change has none either, nobody could see that the one before did. */
+const endsWent = (before: string, after: string) =>
+  before.includes('\r\n') && !after.includes('\r\n')
+const NOT_SHOWN = ' (line ends not shown)'
 const byteLength = (text: string) => Buffer.byteLength(text, 'utf8')
 const lineCount = (text: string) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 const headers = (before: string, after: string) => `--- ${before}\n+++ ${after}\n`
+/** Only for a file that is known not to have been there: undoing it takes it away (code/undo-run.ts). */
+const NEW_FILE = 'new file mode 100644\n'
 
 function computed(path: string, before: string, after: string, fragment = false): FileDiff {
   const diff = unifiedDiff(normalize(before), normalize(after))
   const body = diff.split('\n').slice(2).join('\n')
+  const place =
+    ' @@' +
+    (fragment ? ' fragment (file position unknown)' : '') +
+    (endsWent(before, after) ? NOT_SHOWN : '')
   return {
     path,
     header: diff ? headers(path, path) : '',
@@ -71,9 +81,7 @@ function computed(path: string, before: string, after: string, fragment = false)
       ? body
           .split(/(?=^@@ )/m)
           .filter(Boolean)
-          .map((hunk) =>
-            fragment ? hunk.replace(/ @@\n/u, ' @@ fragment (file position unknown)\n') : hunk,
-          )
+          .map((hunk) => hunk.replace(/ @@\n/u, `${place}\n`))
       : [],
   }
 }
@@ -126,6 +134,7 @@ function headerPath(line: string): string | null {
 }
 
 function parseUnified(text: string, fallbackPath?: string): FileDiff[] | null {
+  const raw = text.split('\n')
   const lines = normalize(text).split('\n')
   const files: FileDiff[] = []
   let file: FileDiff | undefined
@@ -165,7 +174,7 @@ function parseUnified(text: string, fallbackPath?: string): FileDiff[] | null {
       )
         return null
       const body = [line]
-      i++
+      const from = ++i
       while (oldLeft > 0 || newLeft > 0) {
         const content = lines[i++]
         if (content === undefined) return null
@@ -180,6 +189,12 @@ function parseUnified(text: string, fallbackPath?: string): FileDiff[] | null {
         body.push(content)
       }
       if (lines[i] === '\\ No newline at end of file') body.push(lines[i++]!)
+      const side = (sign: string) =>
+        raw
+          .slice(from, i)
+          .filter((one) => !one.startsWith(sign))
+          .join('\n') + '\n'
+      if (endsWent(side('+'), side('-'))) body[0] += NOT_SHOWN
       file.hunks.push(body.join('\n') + '\n')
       continue
     }
@@ -261,7 +276,8 @@ function operationDiffs(operations: Operation[], previous?: string | null): File
   const files: FileDiff[] = []
   // Use a baseline only when it unambiguously describes one operation.
   const known = operations.length === 1 && previous != null ? normalize(previous) : null
-  for (const operation of operations) {
+  const absent = operations.length === 1 && previous === null
+  for (const [n, operation] of operations.entries()) {
     const { path, kind, hunks } = operation
     if (kind === 'Move') {
       files.push({
@@ -278,10 +294,15 @@ function operationDiffs(operations: Operation[], previous?: string | null): File
       // V4A joins add lines without appending a final newline.
       const file = computed(
         path,
-        '',
+        known ?? '',
         hunks.flatMap((h) => h.lines.map((line) => line.slice(1))).join('\n'),
       )
-      file.header = headers('/dev/null', path)
+      // Tools add over a file that is there too, so an "Add" alone doesn't say that there was none.
+      const last = operations.slice(0, n).findLast((one) => one.path === path)
+      if (known === null)
+        file.header =
+          (absent ? NEW_FILE : '') +
+          headers(absent || last?.kind === 'Delete' ? '/dev/null' : path, path)
       files.push(file)
     } else if (known !== null) {
       let after = known
@@ -380,7 +401,8 @@ export function editorFrameFromTool(
     if (previous == null) return frames([computed(path, oldText, newText, true)])
     const before = normalize(previous)
     const after = replace(before, normalize(oldText), normalize(newText), all)
-    return after === null ? null : frames([computed(path, before, after)])
+    const from = endsWent(previous, newText) ? previous : before
+    return after === null ? null : frames([computed(path, from, after)])
   } catch {
     // Includes malformed JSON results/quoted diff headers and hostile getters in unknown inputs.
     return null

@@ -226,6 +226,7 @@
 }
 
 [data-ui='bold'] .start-ack {
+  max-width: calc(var(--measure) + 30px);
   margin-top: var(--s2);
 }
 

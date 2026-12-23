@@ -35,7 +35,7 @@ const INSTALLATION = 'c0de'.repeat(4)
 const FILES = 60_000
 const MB = 1024 * 1024
 
-function real() {
+async function real() {
   const at = world()
   fs.mkdirSync(at.home, { recursive: true })
   const { db, ingest, folders } = at.at
@@ -62,6 +62,8 @@ function real() {
     ...{ db, ingest, folders, asks: server.asks, changed, clock: realClock, onError },
     box: { sandbox: box, stopCommand: (id) => box.stopCommand(id) },
   })
+  // As the server does before it listens: what an earlier one left open is called lost now, not beside the first test.
+  await commands.ready
   const git = createCodeGit({ ...inBox, changed, undo: createUndoStore(at.home, Date.now) })
   const over = async (id: string) => {
     const now = async () => (await commands.list(AGENT)).find((one) => one.id === id)!
@@ -100,7 +102,7 @@ describe.runIf(asked)('Code in the real Docker', { timeout: 600_000 }, () => {
   })
 
   test('the terminal: Git 2.39, the code of the end, no network, Stop', async () => {
-    const { deps, commands, line, over, server } = real()
+    const { deps, commands, line, over, server } = await real()
     await cleanUp(deps)
     const version = await timed('one command', () => line('git --version'))
     expect(version).toMatchObject({
@@ -118,7 +120,7 @@ describe.runIf(asked)('Code in the real Docker', { timeout: 600_000 }, () => {
   })
 
   test('Git: every act of the panel, with names that aren’t ASCII', async () => {
-    const at = real()
+    const at = await real()
     const { git, folder, put, run } = at
     const text = (name: string) => fs.readFileSync(path.join(at.at.own, name), 'utf8')
     put('a.txt', 'changed\n')
@@ -144,7 +146,7 @@ describe.runIf(asked)('Code in the real Docker', { timeout: 600_000 }, () => {
   })
 
   test('a review: the branch, what it changed, and the files of its commit', async () => {
-    const at = real()
+    const at = await real()
     const folder = at.folder as OpenFolder
     at.run('switch', '-qc', 'feed')
     const tip = at.commit('é.txt', 'one\n')
@@ -159,7 +161,7 @@ describe.runIf(asked)('Code in the real Docker', { timeout: 600_000 }, () => {
   })
 
   test('push and pull as bundles: a new branch follows the remote, and a pull moves it on', async () => {
-    const at = real()
+    const at = await real()
     at.run('switch', '-qc', 'feed')
     const first = at.commit('b.txt', 'b\n')
     const push = await press(at.server, 'push', at, 'feed')
@@ -183,7 +185,7 @@ describe.runIf(asked)('Code in the real Docker', { timeout: 600_000 }, () => {
   })
 
   test('a large repository: 60,000 files and a file of 300 MB, in the 2 GB of the box', async () => {
-    const at = real()
+    const at = await real()
     const { git, folder, put } = at
     manyFiles(at.at.own)
     put('many/1/file-1.txt', 'changed\n')
@@ -204,7 +206,7 @@ describe.runIf(asked)('Code in the real Docker', { timeout: 600_000 }, () => {
   })
 
   test('more than a bundle may hold is refused in a sentence, and leaves no file', async () => {
-    const at = real()
+    const at = await real()
     for (const name of ['one.bin', 'two.bin']) at.commit(name, randomBytes(300 * MB))
     await expect(press(at.server, 'push', at)).rejects.toThrow(/too large for Git in Code/)
     const onTheWay = path.join(at.at.own, '.git/score-transfer')

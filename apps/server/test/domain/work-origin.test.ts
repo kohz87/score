@@ -4,6 +4,7 @@ import { workOrigin, type WorkOrigin } from '../../src/domain/work/origin.ts'
 import { insertRow } from '../db-helpers.ts'
 import { openedApp } from '../runtimes/coding-switch-helpers.ts'
 import { exchangeHarness } from './exchange-harness.ts'
+import { repeatingWorld } from './repeating/repeating-helpers.ts'
 
 // RT.CC-1: an opening is written as the person's whoever started it, so who began the work is read from what stands beside it.
 
@@ -89,9 +90,16 @@ test('in a Direct chat, which has one job for everything, the opening message sa
     ...{ id: 'rj_1', agent_id: 'lead', title: 'Job', prompt: 'x', schedule: 'every 1h' },
     ...{ timezone: 'UTC', enabled: 0, anchor_at: NOW, created_at: NOW, updated_at: NOW },
   })
-  insertRow(sqlite, 'score_fires', {
-    ...{ repeating_id: 'rj_1', due_at: NOW, outcome: 'started', message_id: fired, noted_at: NOW },
-  })
+  const fire = (due_at: string, message_id: string, how: object) =>
+    insertRow(sqlite, 'score_fires', {
+      ...{ repeating_id: 'rj_1', due_at, outcome: 'started', message_id, noted_at: NOW, ...how },
+    })
+  fire(NOW, fired, {})
+  // RT.CC-2: "Now" is the person's only when a person pressed it.
+  const [pressed, byHand] = [message(thread), message(thread)]
+  fire('2026-12-23T08:01:00.000Z', pressed, { by_hand: 1, pressed: 1 })
+  fire('2026-12-23T08:02:00.000Z', byHand, { by_hand: 1 })
+  expect([of(thread, pressed), of(thread, byHand)]).toEqual(['person', 'schedule'])
   const opened = message(thread)
   h.db.tx((tx) => openedApp(tx, opened, NOW))
   const [byPerson, bySchedule] = [message(thread), message(thread)]
@@ -100,4 +108,27 @@ test('in a Direct chat, which has one job for everything, the opening message sa
   expect(
     [fired, opened, byPerson, bySchedule, message(thread)].map((id) => of(thread, id)),
   ).toEqual(['schedule', 'outside', 'person', 'schedule', 'person'])
+})
+
+test('a repeating job in a group chat: a press of “Run now” is the person’s, each time by itself (RT.CC-2)', () => {
+  const r = repeatingWorld()
+  try {
+    const { id } = r.make({ schedule: 'every 1h', deliverTo: 'team' })
+    const origins = [true, false, undefined].map((pressed) => {
+      if (pressed === undefined) r.next(id)
+      else if (pressed) r.runNow(id)
+      else r.fire(id, r.at(), { byHand: true })
+      const { job_id: jobId, message_id: chainId } = r
+        .fires(id)
+        .find((one) => one.outcome === 'started' && one.due_at === r.at())!
+      const origin = workOrigin(r.db.sqlite, { chainId: chainId!, jobId: jobId! })
+      r.stop(jobId!)
+      r.settle()
+      r.now += 1000
+      return origin
+    })
+    expect(origins).toEqual(['person', 'schedule', 'schedule'])
+  } finally {
+    r.close()
+  }
 })

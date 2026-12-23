@@ -21,7 +21,8 @@ const logged = { id: commit, subject: '', author: 'builder', at } satisfies Cont
 const remote = { name: 'origin', address: 'https://git.example/team/app' }
 const git = {
   ...{ branch: 'main', branches: ['main'], head: commit, ahead: 1, behind: 0, remote },
-  ...{ changes: [change], notShown: 0, hooks: false, log: [logged] },
+  atRemote: true,
+  ...{ changes: [change], notShown: 0, hooks: false, programs: false, log: [logged] },
 } satisfies Contract.GitState
 const seen = { head: commit, files: [{ path: 'src/feed.ts', entry: 'e1' }] }
 const author = { name: 'Example Person', email: 'person@example.com' }
@@ -34,6 +35,7 @@ const pull = { address: remote.address, addressIsNew: true, branch: 'main' }
 const push = {
   ...{ ...pull, commits: [{ id: commit, subject: 'Order the feed' }], files: 2 },
   ...{ keys: [{ path: 'a.env', line: 3 }], searchedAll: true, largeFiles: false },
+  ...{ unseen: true, pullFirst: true, ownPrograms: false },
 }
 const risky = { command: 'rm -rf build', reasons: ['It deletes a folder.'] }
 const base = {
@@ -54,13 +56,18 @@ export const asks = [
 const comment = {
   ...{ id: 'n1', folder, path: 'src/feed.ts', line: 5, lineText: 'sort()', place: 'moved' },
   ...{ by: { kind: 'person', id: 'you', name: 'You' }, text: 'Newest first?', at },
-  ...{ answerTo: null, resolvedAt: null },
+  ...{ answerTo: null, reviewId: null, resolvedAt: null },
   sent: { agentId: 'builder', roomId: 'room-1', messageId: 'message-1' },
 } satisfies Contract.CodeComment
 const reviewed = { branch: 'feed', base: 'main', commitId: commit, reviewer: 'reviewer' }
 const review = {
   ...{ ...reviewed, id: 'r1', folder, state: 'asked', roomId: null, messageId: null, at },
 } satisfies Contract.CodeReview
+
+const runChanges = {
+  ...{ folder, count: 1, state: 'stands', reason: null, commands: true },
+  files: [{ path: 'src/feed.ts', inside: true, lines: ['-a', '+b'], more: false }],
+} satisfies Contract.CodeRunChanges
 
 /** Every request, each with a value that is taken. */
 export const requests = [
@@ -71,6 +78,7 @@ export const requests = [
   ['GitRemoteRequestSchema', { head: commit, branch: 'main' }],
   ['CodeAuthorSchema', author],
   ['CodeCommandRequestSchema', { line: 'pnpm test' }],
+  ['CodeRunChangesRequestSchema', { to: 'undone' }],
   ['CodeAskAnswerSchema', { choice: 'allow', digest }],
   [
     'CodeCommentRequestSchema',
@@ -103,6 +111,11 @@ export const codeCases = [
   ['GitDiffSchema', { kind: 'binary', path: 'a.png', staged: false }, { kind: 'text', path: 'a' }],
   ['GitFilesRequestSchema', seen, { ...seen, files: [] }],
   ['GitDiscardedSchema', { git, undo: { id: 'u1', until: later } }, { git, undo: null }],
+  [
+    'GitDiscardedListSchema',
+    { discarded: [{ id: 'u1', until: later, path: 'a.ts', count: 1 }] },
+    { discarded: [{ id: 'u1', until: later, path: 'a.ts', count: 0 }] },
+  ],
   ['GitUndoRequestSchema', { id: 'u1' }, {}],
   ['GitCommitRequestSchema', { ...seen, message: 'x' }, { ...seen, message: ' \n' }],
   ['GitCommittedSchema', { id: commit, git }, { id: commit }],
@@ -140,6 +153,13 @@ export const codeCases = [
     { agents: [{ agentId: 'builder', path: 'a', line: null, at }] },
     { agents: [{ agentId: 'builder', path: 'a', line: 0, at }] },
   ],
+  ['CodeRunChangesSchema', runChanges, { ...runChanges, state: 'gone' }],
+  [
+    'CodeRunFileSchema',
+    { folder: 'agent:builder', path: 'src/a.ts' },
+    { folder: 'builder', path: 'src/a.ts' },
+  ],
+  ['CodeRunChangesRequestSchema', { to: 'undone' }, { to: 'changed' }],
   ['CodeReviewRequestSchema', reviewed, { ...reviewed, base: '-x' }],
   ['CodeReviewSchema', review, reviewed],
   ['CodeReviewListSchema', { reviews: [review] }, {}],

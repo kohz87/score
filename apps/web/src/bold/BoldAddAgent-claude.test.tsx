@@ -81,3 +81,51 @@ test('not signed in: how to do it, and no button that would', async () => {
   expect(button('Check again').disabled).toBe(false)
   expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull()
 })
+
+// RT.CC-2
+test('Antigravity: only its own switch lists it; nobody knows if it is signed in, and a level says what it can’t do', async () => {
+  const agy = codexInfo({ runtime: 'antigravity', label: 'Antigravity', version: '1.4.0' })
+  const { by, router } = openAdd({
+    ...served(false),
+    'GET coding-agents/runtimes': () => Response.json({ items: [codexInfo(), agy] }),
+    'GET coding-agents/switches': () =>
+      Response.json({
+        items: [
+          { runtime: 'claude-code', label: 'Claude Code', on: false, atOnce: 1, program: null },
+          {
+            ...{ runtime: 'antigravity', label: 'Antigravity', on: true, atOnce: 1 },
+            program: { state: 'ready', version: '1.4.0', message: null, signedIn: 'unknown' },
+          },
+        ],
+      }),
+    'GET coding-agents/runtimes/antigravity/models': () =>
+      Response.json({ models: [], source: 'none' }),
+  })
+  await screen.findByRole('option', { name: 'Antigravity' })
+  expect(engines()).toEqual(['Score runtime', 'Codex', 'Antigravity'])
+  type('Engine', 'antigravity')
+  expect(await screen.findByText('Sign in by running agy in a terminal.')).toBeDefined()
+  expect(screen.getByText('Couldn’t check')).toBeDefined()
+  expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull()
+  type('Name', 'gem')
+  moreOptions()
+  // RT.CC-4: only the levels that Score's lock has, in its words.
+  const levels = screen.getByLabelText<HTMLSelectElement>('What it may change')
+  expect([...levels.options].map((option) => option.value)).toEqual([
+    'read-only',
+    'workspace-write',
+  ])
+  expect(screen.getByText('Changes files in its folder. Runs no commands.')).toBeDefined()
+  type('What it may change', 'read-only')
+  expect(screen.getByText('Reads its folder. Can’t change anything.')).toBeDefined()
+  // The tick is asked for at every level.
+  expect(button('Add agent').disabled).toBe(true)
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: /Antigravity can use the network and its own Google/ }),
+  )
+  fireEvent.click(button('Add agent'))
+  await opened(router, 'gem')
+  expect(by('POST')[0]!.body).toMatchObject({
+    ...{ id: 'gem', runtime: 'antigravity', permission: 'read-only', acknowledgeReads: true },
+  })
+})

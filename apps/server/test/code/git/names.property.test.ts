@@ -159,7 +159,8 @@ test('whatever a program in the box prints in Git’s place, the state is one of
   const text = fc.array(bytes).map((all) => all.join('\0'))
   const state = fc.record({
     ...{ heads: fc.array(bytes), ref: fc.option(bytes), rows: fc.array(row), more: fc.nat() },
-    ...{ branches: text, log: text },
+    ...{ branches: text, log: text, programs: fc.option(text) },
+    there: fc.option(fc.record({ remote: bytes, ahead: fc.nat(), behind: fc.nat() })),
     settings: fc.oneof(
       text,
       bytes.map((one) => `remote.x.url\nhttps://a:b@c/${one}\0`),
@@ -171,6 +172,15 @@ test('whatever a program in the box prints in Git’s place, the state is one of
       for (const line of one.rows) changeOf(line)
     }),
     { numRuns: 500 },
+  )
+  // U4-11b: a count is believed only of the remote that Push and Pull use, here "x" and no other.
+  fc.assert(
+    fc.property(state, fc.constantFrom('x', 'y', 'origin', ''), fc.nat(), (one, remote, ahead) => {
+      const settings = 'remote.x.url\nhttps://git.example/x\0'
+      const there = { remote, ahead, behind: 0 }
+      const git = stateOf({ ...one, settings, ref: 'refs/heads/main', there }, false)
+      expect([git.atRemote, git.ahead]).toEqual(remote === 'x' ? [true, ahead] : [false, 0])
+    }),
   )
   fc.assert(
     fc.property(bytes, (one) => {

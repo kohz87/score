@@ -5,6 +5,7 @@ import {
   GitCommitRequestSchema,
   GitCommitIdSchema,
   GitDiffSchema,
+  GitDiscardedListSchema,
   GitDiscardedSchema,
   GitFilesRequestSchema,
   GitStateSchema,
@@ -109,6 +110,10 @@ export function registerCodeGitRoutes(
       const folder = await open(request)
       return GitDiffSchema.parse(await git.diff(folder, path, staged === '1' || staged === 'true'))
     })
+
+    scope.get(`${base}/discarded`, async (request) =>
+      GitDiscardedListSchema.parse({ discarded: await git.discarded(await open(request)) }),
+    )
 
     /** `done`: what the answer has beside the state; null: it is the state. */
     const post = (

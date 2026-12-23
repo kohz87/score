@@ -1,0 +1,78 @@
+/* "Changed 2 files" under a message (the prototype's .diff). */
+[data-ui='bold'] .change-card {
+  max-width: 820px;
+  margin: var(--s2) 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--deep);
+}
+
+[data-ui='bold'] .change-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .change-names {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .change-said {
+  margin: 0;
+  padding: 0 12px 8px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .change-said.code-quiet {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .change-lines {
+  max-height: 320px;
+  padding: 8px 0;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-m);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre;
+}
+
+[data-ui='bold'] .change-lines > div {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* The colour reaches both edges. */
+[data-ui='bold'] .change-lines > div > div {
+  padding: 0 12px;
+}
+
+[data-ui='bold'] .change-lines :is([data-sign=' '], .change-file) {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .change-lines [data-sign='+'] {
+  background: var(--code-add-bg);
+  color: var(--code-add-ink);
+}
+
+[data-ui='bold'] .change-lines [data-sign='-'] {
+  background: var(--code-del-bg);
+  color: var(--code-del-ink);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .change-head .btn {
+    min-height: 44px;
+  }
+}

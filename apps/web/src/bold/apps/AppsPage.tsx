@@ -4,6 +4,7 @@ import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { AppCard } from './AppCard.tsx'
 import { AppPage } from './AppPage.tsx'
 import { LOST, refusalOf, useApps, useDeleting, usePicturesRun } from './apps-queries.ts'
+import { NoApps } from './NoApps.tsx'
 import { useScoreAsks } from './use-score-asks.ts'
 import './apps.css'
 
@@ -43,7 +44,7 @@ function AppGrid() {
       ) : list.isPending ? (
         <p role="status">Loading your apps…</p>
       ) : apps.length === 0 ? (
-        <p className="apps-none">Ask an agent for a page, then press Save as app.</p>
+        <NoApps />
       ) : (
         <ul className="apps-grid">
           {apps.map((app) => (

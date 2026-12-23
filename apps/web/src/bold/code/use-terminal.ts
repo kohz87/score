@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
+import { ASKS } from './asks-queries.ts'
 import { readCommands, readRest, runCommand, stopCommand } from './code-api.ts'
 import { inFolder } from './code-queries.ts'
 import { sentenceOf } from './code-words.ts'
@@ -88,7 +89,7 @@ export function useTerminal(ref: string, on: boolean) {
     problem,
     sending,
     /** True: it is on its way or done, so the field can be emptied. */
-    async run(line: string): Promise<boolean> {
+    async run(line: string, onAsked?: (askId: string) => void): Promise<boolean> {
       setProblem(null)
       if (line.trim() === 'clear') {
         const last = commands.at(-1)?.id
@@ -109,6 +110,10 @@ export function useTerminal(ref: string, on: boolean) {
         const command = await runCommand(ref, line, sent.current.id)
         sent.current = { line: '', id: '' }
         put((now) => withCommand(now, command))
+        if (command.state === 'asking' && command.askId !== null) {
+          void client.invalidateQueries({ queryKey: ASKS })
+          onAsked?.(command.askId)
+        }
         return true
       } catch (error) {
         setProblem(sentenceOf(error, 'The command wasn’t sent. Try again.'))

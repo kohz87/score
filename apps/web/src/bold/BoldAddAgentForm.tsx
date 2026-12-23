@@ -1,5 +1,6 @@
 import { useId, type FormEvent } from 'react'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { accepts } from '../routes/team/coding-agent-permissions.ts'
 import { AGENT_ID_PATTERN, agentIdInput } from '../routes/team/agent-id.ts'
 import { NAME_TAKEN } from './agent-page/profile-queries.ts'
 import { BlockReasons, ReviewChanges } from './BoldAddAgentHermes.tsx'
@@ -15,6 +16,7 @@ const ROLE_MAX: Readonly<Record<NewEngine, number>> = {
   score: 200,
   codex: 2000,
   'claude-code': 2000,
+  antigravity: 2000,
   hermes: 2000,
 }
 
@@ -136,7 +138,7 @@ export function AddAgentForm({
       </div>
       {preview && <BlockReasons hermes={hermes} name={form.name} />}
       {draft === score && <FolderRights value={score.folder} />}
-      {program?.asksReads && (
+      {program && (
         <label className="check coding-acknowledge" data-protected="any">
           <input
             type="checkbox"
@@ -144,7 +146,7 @@ export function AddAgentForm({
             checked={program.accepted}
             onChange={(event) => program.setAccepted(event.target.checked)}
           />
-          I accept that {program.label} can read any file my account can, passwords and keys too.
+          {accepts(program.runtime, program.label)}
         </label>
       )}
       <footer className="bold-add-footer">

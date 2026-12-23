@@ -164,7 +164,10 @@ const versionRows = (sqlite: DatabaseSync, id: string) =>
   )
 
 /** What the tables say of an app. */
-export type StoredApp = Omit<AppDetail, 'today' | 'problems' | 'refreshProblem' | 'scripts'>
+export type StoredApp = Omit<
+  AppDetail,
+  'today' | 'problems' | 'refreshProblem' | 'paused' | 'scripts'
+>
 export function readApp(sqlite: DatabaseSync, id: string): StoredApp & { sha256: string } {
   const row = appRow(sqlite, id)
   const named = nameOf(sqlite)
@@ -373,3 +376,13 @@ export function undeleteApp(sqlite: DatabaseSync, id: string, after: string, now
 /** Takes away for good every app that was deleted at that time or before, with its versions. */
 export const forgetApps = (sqlite: DatabaseSync, until: string): number =>
   Number(sqlite.prepare('DELETE FROM apps WHERE deleted_at <= ?').run(until).changes)
+
+/** Whether the app does something that "Pause everyone" holds: it asks a model, or something renews it. */
+export const worksAlone = ({ asksModel, refresh }: Pick<AppSummary, 'asksModel' | 'refresh'>) =>
+  asksModel || refresh !== 'never'
+
+/** For the open pages, when everyone is paused or resumed: they read their app again. */
+export const appsHeld = (sqlite: DatabaseSync): DomainEventDraft[] =>
+  listApps(sqlite)
+    .filter(worksAlone)
+    .map((app) => ({ type: 'app.upserted', data: { ...app, deleted: false } }))

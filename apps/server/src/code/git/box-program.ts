@@ -1,5 +1,6 @@
 import { IMAGE_NODE } from '../../runtimes/score/tools/file-script.ts'
 import { REVIEW_SCRIPT } from './box-review.ts'
+import { STATE_SCRIPT } from './box-state.ts'
 import { TRANSFER_SCRIPT } from './box-transfer.ts'
 import { GIT_ENV } from './git-args.ts'
 
@@ -149,17 +150,21 @@ function state() {
   const seen = look()
   const rows = []
   let size = 0
-  for (const row of seen.rows) {
+  // When not all can be shown, the staged ones first: a commit is of all of those.
+  const cut = seen.rows.length > ask.most
+  const order = cut ? [...seen.rows].sort((one, other) => other.staged - one.staged) : seen.rows
+  for (const row of order) {
     size += row.line.length + (row.from?.length ?? 0)
     if (rows.length === ask.most || size > 3000000) break
     rows.push({ line: row.line, from: row.from, entry: entryOf(row, seen.ref), binary: isBinary(row.path) })
   }
+  const settings = git('settings', { max: 1000000 }).out
   return {
+    ...{ settings, there: atRemote(seen, settings), programs: programSettings() },
     ...{ heads: seen.heads, ref: seen.ref, rows, more: seen.rows.length - rows.length },
     branches: git('branches', { max: 1000000 }).out,
     // One broken commit ends the list there; those before it are shown.
     log: seen.head === null ? '' : git('log', { max: 1000000 }).out,
-    settings: git('settings', { max: 1000000 }).out,
   }
 }
 
@@ -220,7 +225,8 @@ function commit() {
     const others = seen.rows.filter((row) => row.staged && !rows.includes(row))
     // They can't be in anybody's list, however often it is read again.
     const unseen = ({ path }) => nameOf(bytes(path).toString('utf8')) !== path
-    if (others.length > 0) end(rows.length === ask.most || others.some(unseen) ? 'unseen' : 'changed')
+    if (others.some(unseen)) end('unseen')
+    if (others.length > 0) end(rows.length + others.length > ask.most ? 'too_many' : 'changed')
     const tree = must('tree', { env: own.env }).out.trim()
     const made = git(seen.head === null ? 'firstCommit' : 'commit', {
       ...{ fill: { '{tree}': tree, '{head}': seen.head }, input: body },
@@ -382,10 +388,11 @@ function undo() {
   git('refresh')
 }
 
+${STATE_SCRIPT}
 ${TRANSFER_SCRIPT}
 ${REVIEW_SCRIPT}
 /** Answered without the state. */
-const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, ...TRANSFERS, ...REVIEWS }
+const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS }
 const ACTS = { stage, unstage, commit, switch: change, discard, undo }
 function answer() {
   try {

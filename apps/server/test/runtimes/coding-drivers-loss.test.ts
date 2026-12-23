@@ -63,12 +63,14 @@ test('FW #5: Claude Code gets the same final loss check: rejected and unknown re
   expect(run([...notices, success]).lost).toBeNull()
 })
 
-test('FW #5: Antigravity unknown records are loss; telemetry is allow-listed', () => {
-  const parser = createAntigravityParser()
-  parser.parse(JSON.stringify({ event: 'telemetry', x: 1 }))
-  expect(parser.lossReason?.()).toBeNull()
-  parser.parse(JSON.stringify({ event: 'mystery' }))
-  expect(parser.lossReason?.()).not.toBeNull()
+test('FW #5, RT.CC-2: every Antigravity event Score doesn’t know is loss, and is named', () => {
+  for (const event of ['telemetry', 'mystery']) {
+    const parser = createAntigravityParser()
+    parser.parse(JSON.stringify({ event, x: 1 }))
+    expect(parser.lossReason?.()).toBe(
+      `Antigravity sent something Score doesn’t know (event “${event}”)`,
+    )
+  }
 })
 
 test('FV #3: Codex `error` records are ignorable only as a validated retry notice before the turn ended', () => {

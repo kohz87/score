@@ -76,6 +76,12 @@ export class CodingRuntime extends CodingRuntimeStops {
         "DELETE FROM coding_pending_terminals WHERE run_id IN (SELECT id FROM runs WHERE status NOT IN ('queued','running','waiting_for_approval'))",
       )
       .run()
+    // A removal that a crash cut off before its files were gone.
+    if ((this.deps.frozen?.() ?? null) === null)
+      for (const { id } of db.sqlite
+        .prepare('SELECT id FROM coding_agents WHERE removed_at IS NOT NULL')
+        .all() as { id: string }[])
+        this.forgetFolder(id)
     return rows.length
   }
 

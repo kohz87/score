@@ -8,7 +8,6 @@ import {
   TeamRoomsResponseSchema,
   type Exchange,
   type Job,
-  type Message,
   type RoomPin,
   type Room,
 } from '@score/contract'
@@ -157,7 +156,8 @@ export function roomMessagesQuery(
       const page = MessagePageSchema.parse(
         await apiFetch(`rooms/${encodeURIComponent(roomId)}/messages?${params}`, { signal }),
       )
-      return { asOfSeq: page.asOfSeq, data: { ...page, typing: {} } }
+      const { asOfSeq, items, nextCursor } = page
+      return { asOfSeq, data: { items, nextCursor, jobId: page.jobId, typing: {} } }
     },
     types: [
       'message.created',
@@ -192,111 +192,6 @@ export function roomMessagesQuery(
         )
       return reduceMessages(data, event, roomId, before === null)
     },
-  })
-}
-
-/**
- * 3.22.0: a chat is one conversation. This page reads the messages of every non-deleted job of the room, newest first
- * (`?all=1`), and `before` pages backwards through that one list. A created message without a job belongs to the
- * room's default job; every other event is handled as for one job's page.
- */
-export function roomChatMessagesQuery(
-  roomId: string,
-  before: string | null = null,
-  defaultJobId: string | null = null,
-) {
-  return defineStreamQuery<MessagePageData>({
-    key: ['bold', 'room-messages-all', roomId, before],
-    async fetch(signal) {
-      const params = new URLSearchParams({ limit: '50', all: '1' })
-      if (before !== null) params.set('before', before)
-      const page = MessagePageSchema.parse(
-        await apiFetch(`rooms/${encodeURIComponent(roomId)}/messages?${params}`, { signal }),
-      )
-      return { asOfSeq: page.asOfSeq, data: { ...page, typing: {} } }
-    },
-    types: [
-      'message.created',
-      'message.delta',
-      'message.completed',
-      'message.deleted',
-      'message.updated',
-      'message.progressed',
-      'typing',
-      'lane.upserted',
-      'job.deleted',
-    ],
-    reduce(data, event) {
-      if (event.type === 'job.deleted') {
-        if (event.data.roomId !== roomId) return data
-        return { ...data, items: data.items.filter((message) => message.jobId !== event.data.id) }
-      }
-      if (event.type === 'message.created' && event.data.jobId == null && defaultJobId !== null)
-        return reduceMessages(
-          data,
-          { ...event, data: { ...event.data, jobId: defaultJobId } },
-          roomId,
-          before === null,
-        )
-      return reduceMessages(data, event, roomId, before === null)
-    },
-  })
-}
-
-export type MessageSeekData = MessagePageData & { found: boolean }
-
-/**
- * A search target (`?message=`) may be older than the first page. Walk backwards through the job's history in one
- * fetch until it appears (or the history ends), so seeking needs no state update from an effect. The cap keeps a bad
- * cursor chain from reading forever.
- */
-export function roomSeekQuery(roomId: string, jobId: string | null, seek: string, all = false) {
-  return defineStreamQuery<MessageSeekData>({
-    key: ['bold', 'room-messages-seek', roomId, all ? '*' : jobId, seek],
-    async fetch(signal) {
-      const items = new Map<string, Message>()
-      const cursors = new Set<string>()
-      let before: string | null = null
-      let asOfSeq = 0
-      let pageJobId = jobId
-      let found = false
-      for (let page = 0; page < 40; page += 1) {
-        const params = new URLSearchParams({ limit: '50' })
-        if (all) params.set('all', '1')
-        else if (jobId !== null) params.set('jobId', jobId)
-        if (before !== null) params.set('before', before)
-        const snapshot = MessagePageSchema.parse(
-          await apiFetch(`rooms/${encodeURIComponent(roomId)}/messages?${params}`, { signal }),
-        )
-        asOfSeq = Math.max(asOfSeq, snapshot.asOfSeq)
-        pageJobId = snapshot.jobId ?? pageJobId
-        for (const message of snapshot.items) items.set(message.id, message)
-        if (items.has(seek)) {
-          found = true
-          break
-        }
-        const next = snapshot.nextCursor
-        if (!next || cursors.has(next)) break
-        cursors.add(next)
-        before = next
-      }
-      return {
-        asOfSeq,
-        data: {
-          asOfSeq,
-          items: [...items.values()].sort(
-            (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-          ),
-          nextCursor: null,
-          jobId: pageJobId,
-          typing: {},
-          found,
-        },
-      }
-    },
-    // The seek is a one-off history read; the room's regular page stays the live one.
-    types: [],
-    reduce: (data) => data,
   })
 }
 

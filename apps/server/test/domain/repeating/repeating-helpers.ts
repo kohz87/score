@@ -56,7 +56,7 @@ export function repeatingWorld(start = T0) {
     job: (id: string) => getJob(db.sqlite, id)!,
     fire: (id: string, dueAt: string, options: FireOptions = {}) =>
       db.tx((sqlite) => fireJob(sqlite, id, dueAt, r.at(), options)),
-    runNow: (id: string) => r.fire(id, r.at(), { byHand: true })!,
+    runNow: (id: string) => r.fire(id, r.at(), { byHand: true, pressed: true })!,
     /** Goes to the job's next time and runs it. */
     next(id: string, options: FireOptions = {}) {
       const dueAt = r.job(id).nextRunAt!

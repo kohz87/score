@@ -12,7 +12,7 @@
   }
 }
 
-/* `.bold-page` centres a 1200px column with gaps; a Workflows page is as wide as the frame and its head is flush. */
+/* `.bold-page` centres a column with gaps; a Workflows page is as wide as the frame and its head is flush. */
 [data-ui='bold'] .bold-wfp-page {
   display: flex;
   flex-direction: column;
@@ -70,14 +70,14 @@
 
 [data-ui='bold'] .bold-wfp-lede-row p {
   flex: 1 1 260px;
-  max-width: 720px;
+  max-width: var(--measure);
 }
 
 [data-ui='bold'] .bold-wfp-head {
   display: flex;
   align-items: center;
   gap: var(--s4);
-  padding: var(--page-top) var(--head-x);
+  padding: var(--bar-y) var(--head-x);
   border-bottom: 1px solid var(--line2);
 }
 

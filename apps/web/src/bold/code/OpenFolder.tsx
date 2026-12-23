@@ -5,12 +5,16 @@ import { useMediaQuery } from '../../data/use-media.ts'
 import { useSharedWorkspaces } from '../workspaces-queries.ts'
 import { written } from './code-words.ts'
 import { CodeFile } from './CodeFile.tsx'
+import { AskDialog } from './AskDialog.tsx'
+import { AskRow } from './AskRow.tsx'
+import { useAsks } from './asks-queries.ts'
 import { CodePanel } from './CodePanel.tsx'
 import { CodeSide } from './CodeSide.tsx'
 import { CodeTabs } from './CodeTabs.tsx'
 import { CodeTerminal } from './CodeTerminal.tsx'
 import { CodeTree, type Entry } from './CodeTree.tsx'
 import { useCodeEvents, useGit, usePresence, useTabs } from './code-queries.ts'
+import { DiffView } from './DiffView.tsx'
 import { EntryDialog } from './EntryDialog.tsx'
 import type { EntryAct } from './EntryMenu.tsx'
 import { tabsOf, workUnder, type FolderKey } from './tabs-model.ts'
@@ -48,6 +52,11 @@ export function OpenFolder({
   const [goTo, setGoTo] = useState<{ line: number } | null>(
     first?.line == null ? null : { line: first.line },
   )
+  /** In the place of the editor: what was changed in one file. */
+  const [diff, setDiff] = useState<{ path: string; staged: boolean } | null>(null)
+  const [askShown, setAskShown] = useState<string | null>(null)
+  const asks = useAsks().data?.asks ?? []
+  const ask = asks.find(({ id }) => id === askShown)
   const { session, model, troubles } = useTabs()
   useCodeEvents(on ? folderKey : null)
   const { open, current } = tabsOf(model, folderKey)
@@ -66,12 +75,13 @@ export function OpenFolder({
   const receivers = agents.filter(({ id }) => working.includes(id))
   const branch = git.data ? (git.data.branch ?? 'no branch') : null
 
-  function show(path: string, typing = false) {
+  function show(path: string, typing = false, line = 1) {
     session.open(folderKey, path)
     tree.reveal(path)
     setShown(null)
+    setDiff(null)
     // The keyboard goes on in the file; a finger or a mouse doesn't want the keys of a phone.
-    setGoTo(typing ? { line: 1 } : null)
+    setGoTo(typing ? { line } : null)
   }
   function done(act: EntryAct, entry: Entry, path: string) {
     if (act === 'rename') {
@@ -171,9 +181,23 @@ export function OpenFolder({
           {files}
         </CodePanel>
         <div className="code-main">
-          <CodeTabs folder={folderKey} model={model} session={session} />
+          <CodeTabs
+            folder={folderKey}
+            model={model}
+            session={session}
+            onChoose={() => setDiff(null)}
+          />
           <div className="code-file">
-            {file ? (
+            {diff ? (
+              <DiffView
+                key={diff.path}
+                folder={folderKey}
+                change={git.data?.changes.find(({ path }) => path === diff.path)}
+                {...diff}
+                onStaged={(staged) => setDiff({ ...diff, staged })}
+                onBack={() => setDiff(null)}
+              />
+            ) : file ? (
               <CodeFile
                 key={file.path}
                 folder={folderKey}
@@ -196,7 +220,16 @@ export function OpenFolder({
               </p>
             )}
           </div>
-          <CodeTerminal key={ref} folder={folder} branch={branch} />
+          <CodeTerminal
+            key={ref}
+            folder={folder}
+            branch={branch}
+            askCard={(id) => {
+              const one = asks.find((known) => known.id === id)
+              return one && <AskRow ask={one} onLook={() => setAskShown(id)} />
+            }}
+            onAsked={setAskShown}
+          />
         </div>
         <CodePanel
           side="side"
@@ -207,13 +240,32 @@ export function OpenFolder({
         >
           <CodeSide
             folder={folder}
+            folderKey={folderKey}
             git={git.data}
+            reading={git.isFetching}
             error={git.error}
             onRetry={() => void git.refetch()}
-            onOpen={show}
+            asks={asks}
+            agents={agents}
+            receivers={receivers}
+            diff={diff?.path ?? null}
+            onDiff={({ path, staged, unstaged }) => {
+              setDiff({ path, staged: staged && !unstaged })
+              setShown(null)
+            }}
+            onAsk={setAskShown}
+            onOpen={(path, line) => show(path, true, line)}
           />
         </CodePanel>
       </div>
+      {ask && (
+        <AskDialog
+          key={ask.id}
+          ask={ask}
+          folderName={folder.name}
+          onClose={() => setAskShown(null)}
+        />
+      )}
       {dialog && (
         <EntryDialog
           act={dialog.act}

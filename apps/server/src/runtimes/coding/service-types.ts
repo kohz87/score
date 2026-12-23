@@ -7,6 +7,7 @@ import type { RootPolicy } from '../../workspace/policy.ts'
 import type { CliLocator } from './cli.ts'
 import type { driverFor } from './drivers.ts'
 import type { spawnCli, StopReason } from './process.ts'
+import type { lockTurn } from './turn-lock.ts'
 import type { killRecordedGroup } from './proc.ts'
 import type { TerminalInfo } from './translate.ts'
 import type { UnitBackend } from './unit-backend.ts'
@@ -19,6 +20,8 @@ export interface CodingRuntimeDeps {
   home: string
   /** The same folder rules as the Workspace tab (6.1). */
   policy: RootPolicy
+  /** The person's home as Antigravity's lock shows it; `policy.home` unless a made-up one stands in for it (fake mode). */
+  person?: string
   onError?: (error: unknown) => void
   maxTurnMs?: number
   graceMs?: number
@@ -26,6 +29,8 @@ export interface CodingRuntimeDeps {
   terminalRetryMs?: number
   /** Test seam: the process launcher. */
   spawn?: typeof spawnCli
+  /** Test seam: the lock around a turn. The server never sets it (scripts/process-starts-static.test.mjs). */
+  lock?: typeof lockTurn
   /** Test seam: how a recorded group is stopped and proven gone. */
   killGroup?: typeof killRecordedGroup
   /** First wait before an unresolved group is stopped again in the background (doubles to a minute). */

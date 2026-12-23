@@ -93,9 +93,11 @@ const NAMED = {
 }
 const EXECUTABLE = /\.executable\b/g
 const EXECUTABLES = {
+  'code/run-changes.ts': [1, 'Git’s “may be run” mode of a file'],
   'runtimes/coding/cli.ts': [4, 'the locator: the launch, and its “not installed” messages'],
   'runtimes/coding/pdeathsig-exec.py': [1, 'Python’s own sys.executable'],
   'runtimes/coding/service-views.ts': [1, 'the live session, after `offers()` (below)'],
+  'start-server-code.ts': [1, 'the same file mode, handed to the undo'],
 }
 
 const counts = (pattern) =>
@@ -138,7 +140,7 @@ test('the live session asks the locator whether the engine is offered before it 
   expect(views.match(/driver\.executable/g)).toHaveLength(1)
 })
 
-// RT.CC-1: what could start Claude Code besides the person's switch.
+// RT.CC-1, RT.CC-2: what could start Claude Code or Antigravity besides the person's switch.
 const mentions = (pattern) => sources.filter((file) => pattern.test(file.text)).map((f) => f.rel)
 
 test('one switch decides about a switched program, written by one route and read where the real locator is made', () => {
@@ -167,4 +169,90 @@ test('Score has no words that sign a person in to Claude Code, or that hold its 
   const words = /['"`]setup-token['"`]|['"`]auth['"`],\s*['"`]log(?:in|out)['"`]/
   expect(mentions(words).filter((file) => !file.startsWith('hermes/'))).toEqual([])
   expect(mentions(/CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_AUTH_TOKEN/)).toEqual([])
+})
+
+// RT.CC-2: a coding program is a worker with its own tools, never the model behind something of Score's.
+test('a turn of a coding program is started for a chat or a job’s step, and by nothing else', () => {
+  expect(
+    mentions(/engineFor\(|\.startRun\(/).filter((file) => !file.startsWith('hermes/')),
+  ).toEqual(
+    [
+      'domain/orchestration/executor-dispatch.ts', // a step of a job
+      'domain/orchestration/executor-preflight.ts', // asks whether the lead can lead; starts nothing
+      'domain/routing-dispatch.ts', // a turn in a chat
+      'engines/coding-engine.ts', // hands it to the coding runtime
+      'engines/hermes-engine.ts', // hands it to Hermes
+      'engines/registry.ts', // looks up the engine of an agent
+    ].sort(),
+  )
+})
+
+test('Score’s own runtime, its model providers, checks and knowledge know nothing of the coding programs', () => {
+  const own =
+    /^(?:runtimes\/(?:score|check|confine)|model-providers|knowledge|memory|apps|mcp|code|boards)\//
+  const reach =
+    /from ['"][^'"]*runtimes\/coding\/(?!store\.ts)|['"`](?:claude-code|antigravity)['"`]/
+  expect(mentions(reach).filter((file) => own.test(file))).toEqual([])
+  // The pattern sees what it is for.
+  expect(mentions(reach)).toContain('engines/coding-engine.ts')
+  for (const folder of [
+    'runtimes/score/',
+    'runtimes/check/',
+    'knowledge/',
+    'apps/',
+    'mcp/',
+    'code/',
+  ])
+    expect(
+      sources.some(({ rel }) => rel.startsWith(folder)),
+      folder,
+    ).toBe(true)
+})
+
+test('Antigravity’s own folder is named only where it is locked and where no agent may be, its keys nowhere', () => {
+  expect(mentions(/\.gemini\b/)).toEqual([
+    'runtimes/confine/antigravity.ts', // shown read-only inside the lock (RT.CC-4)
+    'workspace/policy.ts', // no workspace may be there
+  ])
+  expect(
+    mentions(/GOOGLE_APPLICATION_CREDENTIALS|oauth_creds|ANTIGRAVITY_(?:TOKEN|API_KEY)/),
+  ).toEqual([])
+})
+
+// RT.CC-4: Antigravity runs only inside Score's lock.
+test('no setting takes the lock away: the server never hands the runtime another one, and nothing names the bypass', () => {
+  expect(mentions(/\bLockDeps\b|\blockTurn\b/)).toEqual([
+    'runtimes/coding/service-launch.ts', // the only caller
+    'runtimes/coding/service-types.ts', // the type of what a test may hand in
+    'runtimes/coding/turn-lock.ts',
+  ])
+  const made = sources.filter((file) => /\bnew CodingRuntime\(/.test(file.text))
+  expect(made.map((file) => file.rel)).toEqual(['start-server.ts'])
+  expect(made[0].text).not.toMatch(/\block\s*[:,}]/)
+  expect(mentions(/dangerously-skip-permissions/)).not.toContain('runtimes/coding/antigravity.ts')
+  const text = (rel) => sources.find((file) => file.rel === rel).text
+  expect(text('runtimes/coding/turn-lock.ts').match(/process\.env\.?\w*/g)).toEqual([
+    'process.env.XDG_RUNTIME_DIR', // what the probe must find hidden
+  ])
+  expect(text('runtimes/coding/antigravity.ts')).toMatch(/^ {2}onlyLocked: true,$/m)
+})
+
+test('both ways a turn is started lie behind the one line that asks for the lock', () => {
+  // `unit.launch` and the fallback's `spawnCli` are called in one function, after its first statement.
+  expect(mentions(/\bspawnCli\b/).sort()).toEqual([
+    'runtimes/coding/process-spawn.ts',
+    'runtimes/coding/process.ts',
+    'runtimes/coding/service-launch.ts',
+    'runtimes/coding/service-types.ts', // its type
+    'runtimes/coding/sign-in.ts', // Codex' own sign-in, no turn
+  ])
+  expect(mentions(/\bunit\.launch\(/)).toEqual(['runtimes/coding/service-launch.ts'])
+  const { text } = sources.find((file) => file.rel === 'runtimes/coding/service-launch.ts')
+  const gate = text.indexOf('.onlyLocked && !command.open)')
+  const from = text.indexOf('protected async launchAttempt(')
+  expect(from).toBeGreaterThan(-1)
+  expect(gate).toBeGreaterThan(from)
+  const starts = [...text.matchAll(/\bunit\.launch\(|(?:\?\?|=)\s*spawnCli\b|\bspawnCli\)?\(/g)]
+  expect(starts).toHaveLength(2)
+  for (const { index } of starts) expect(index).toBeGreaterThan(gate)
 })

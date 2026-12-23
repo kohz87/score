@@ -5,6 +5,13 @@ import { ApiError } from '../../data/api.ts'
 import { workspaceFailure } from '../../data/folder-files.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
+import {
+  readAllComments,
+  readAuthor,
+  readDiff,
+  readDiscarded,
+  readReviews,
+} from './code-git-api.ts'
 import { readComments, readFolders, readGit, readPresence, tabsApi } from './code-api.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
 import { createTabsSession, type TabsSession } from './tabs-session.ts'
@@ -52,6 +59,44 @@ export const useComments = (ref: string, path: string, on: boolean) =>
     queryFn: ({ signal }) => readComments(ref, path, signal),
     ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
   })
+
+/** Under the state of Git too: another browser may have discarded something. */
+export const useDiscarded = (key: FolderKey) => {
+  const { ref, root } = partsOfKey(key)
+  return useQuery({
+    queryKey: inFolder(ref, 'git', root, 'discarded'),
+    queryFn: ({ signal }) => readDiscarded(key, signal),
+    ...{ retry: false },
+  })
+}
+
+/** Under the state of Git, so that it is read anew with it. */
+export const useDiff = (key: FolderKey, path: string, staged: boolean) => {
+  const { ref, root } = partsOfKey(key)
+  return useQuery({
+    queryKey: inFolder(ref, 'git', root, 'diff', staged ? 'staged' : 'folder', path),
+    queryFn: ({ signal }) => readDiff(key, path, staged, signal),
+    ...{ retry: false },
+  })
+}
+
+export const useReviews = (ref: string) =>
+  useQuery({
+    queryKey: inFolder(ref, 'reviews'),
+    queryFn: ({ signal }) => readReviews(ref, signal),
+    ...{ refetchOnWindowFocus: true, retry: false },
+  })
+export const useAllComments = (ref: string, on: boolean) =>
+  useQuery({
+    queryKey: inFolder(ref, 'comments', '', 'all'),
+    queryFn: ({ signal }) => readAllComments(ref, signal),
+    ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
+  })
+
+/** Whose name stands on commits: one value, shown in Code and in Settings. */
+export const AUTHOR = ['code', 'author'] as const
+export const useAuthor = () =>
+  useQuery({ queryKey: AUTHOR, queryFn: ({ signal }) => readAuthor(signal), retry: false })
 
 const sessions = new WeakMap<QueryClient, TabsSession>()
 /** One for the window: it is still there when the page comes back. */

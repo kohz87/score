@@ -12,6 +12,7 @@ import { CodingModelCard } from '../../routes/team/CodingModelCard.tsx'
 import { CodingPersonality } from '../../routes/team/CodingPersonality.tsx'
 import { AgentQuota } from '../../routes/team/QuotaMeters.tsx'
 import { turnedOffReason } from '../../routes/team/turned-off.ts'
+import { isSwitchedRuntime, SWITCH_WORDS } from '../providers/switch-model.ts'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
 import { EngineChange } from './EngineChange.tsx'
 import { changeableEngine } from './engine-change-model.ts'
@@ -88,6 +89,14 @@ export function CodingSections({
               {engine && (
                 <PartRow label="Engine">
                   <EngineChange agent={agent} from={engine} />
+                </PartRow>
+              )}
+              {isSwitchedRuntime(coding.runtime) && (
+                <PartRow label="Engine">
+                  {SWITCH_WORDS[coding.runtime].label}
+                  <span className="small muted bold-row-note">
+                    This can’t be changed. For another engine, add a new agent.
+                  </span>
                 </PartRow>
               )}
               <SubagentsRow

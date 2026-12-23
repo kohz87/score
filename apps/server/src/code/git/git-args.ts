@@ -33,7 +33,7 @@ const write = (...args: string[]) => [...ALWAYS, ...args]
 
 const status = (untracked: 'all' | 'no') =>
   read(
-    ...['status', '--porcelain=v2', '-z', '--branch', '--ahead-behind', '--find-renames'],
+    ...['status', '--porcelain=v2', '-z', '--branch', '--no-ahead-behind', '--find-renames'],
     // A submodule is never entered: only whether it stands at another commit.
     ...[`--untracked-files=${untracked}`, '--ignored=no', '--ignore-submodules=dirty'],
   )
@@ -62,6 +62,28 @@ const signed = ({ name, email }: CodeAuthor) =>
   )
 const NOBODY: CodeAuthor = { name: 'Score', email: 'score@localhost' }
 
+/**
+ * Settings that name a program, or a file with more settings. Git writes the first and the last part of a name in small letters.
+ * Some of them are harmless with some values, but no value is ever read.
+ */
+const PROGRAM_SETTINGS = `^(${[
+  ...['core\\.(fsmonitor|hookspath|sshcommand|gitproxy|pager|editor|askpass|alternaterefscommand)'],
+  ...['sequence\\.editor', 'pager\\..*', 'alias\\..*', 'include\\.path', 'includeif\\..*\\.path'],
+  ...['filter\\..*\\.(clean|smudge|process)', 'diff\\.external', 'diff\\..*\\.(command|textconv)'],
+  ...['merge\\..*\\.driver', '(diff|merge|gui)tool\\..*\\.(cmd|path)', 'interactive\\.difffilter'],
+  ...[
+    'credential\\.(.*\\.)?helper',
+    'gpg\\.(.*\\.)?(program|defaultkeycommand)',
+    'trailer\\..*\\.(cmd|command)',
+  ],
+  ...[
+    'remote\\..*\\.(uploadpack|receivepack|vcs)',
+    'submodule\\..*\\.update',
+    'tar\\..*\\.command',
+  ],
+  ...['(browser|man)\\..*\\.(cmd|path)', 'protocol\\.ext\\.allow'],
+].join('|')})$`
+
 /** The commands the program in the box knows by these names. `author`: whose name stands on a commit. */
 export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   status: status('all'),
@@ -73,6 +95,17 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['log', `--max-count=${CODE_LOG_MAX}`, '-z', '--no-show-signature', '--no-color'],
     ...['--format=%H%x00%ct%x00%an%x00%s', 'HEAD', '--'],
   ),
+  /** The id of exactly this ref: its name is read neither as a pattern nor as a revision. */
+  exact: read('show-ref', '--verify', '--hash', '{ref}'),
+  /** What only the first has, and what only the second has. */
+  count: read('rev-list', '--left-right', '--count', '{range}', '--'),
+  // With the scope, for the settings above are in it too. Never the values.
+  programs: read(
+    ...['config', '--includes', '--show-scope', '--name-only', '-z', '--get-regexp'],
+    PROGRAM_SETTINGS,
+  ),
+  modesHead: read('ls-tree', '-z', 'HEAD', '--', '{paths}'),
+  modesIndex: read('ls-files', '--stage', '-z', '--', '{paths}'),
   settings: read(
     ...['config', '--local', '--includes', '-z', '--get-regexp'],
     '^(remote\\..*\\.url|branch\\..*\\.remote|core\\.hookspath)$',

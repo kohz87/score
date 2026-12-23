@@ -1,5 +1,5 @@
 /* protected.css is at its size limit: the Agents page's subagent setup card (SA.1, the colours of a needs-you card) and the
-   chat picker (RT.U1-4), the chat's amber cards and job-line link (RT.U1-8), and the move from Hermes (RT.R7-6). */
+   chat picker (RT.U1-4), the chat's amber cards and job-line link (RT.U1-8), the move from Hermes (RT.R7-6) and the asks of Code (RT.U4-8). */
 @layer score-protected {
   html[data-look='custom'] [data-ui='bold'] .bold-subagent-setup[data-protected] {
     background-color: #ececf1 !important;
@@ -187,6 +187,51 @@
     font-family: var(--font-m) !important;
     font-size: 13px !important;
     color: inherit !important;
+    unicode-bidi: bidi-override !important;
+  }
+  /* RT.U4-8: an ask of Code is read whole, in Score's pair, in its dialog and as a row; in Needs you the card around it has
+     the pair already. The scroll is that of the body. */
+  html[data-look='custom']
+    [data-ui='bold']
+    :is(.code-ask-dialog, .code-ask-dialog .code-ask, .code-ask-row)[data-protected] {
+    background-color: #ececf1 !important;
+    color: #12131a !important;
+    border-color: #12131a !important;
+    --ink: #12131a !important;
+    --muted: #3a3d45 !important;
+    --line: #12131a;
+    --field: #ffffff;
+    --need-title: #12131a;
+    --need-sub: #3a3d45;
+    --need-code-bg: #ffffff;
+    --need-btn: #12131a;
+    --need-btn-ink: #ffffff;
+    --need-btn-line: #12131a;
+    --need-quiet-line: #12131a;
+    --need-line: #12131a;
+  }
+  html[data-look='custom'] [data-ui='bold'] .code-ask[data-protected],
+  html[data-look='custom'] [data-ui='bold'] .code-ask-answers[data-protected] {
+    max-height: none !important;
+    font-size: 14px !important;
+  }
+  html[data-look='custom'] [data-ui='bold'] .bold-request .code-ask[data-protected],
+  html[data-look='custom'] [data-ui='bold'] .code-ask-answers[data-protected] {
+    background-color: transparent !important;
+    color: inherit !important;
+  }
+  /* When a look fails the check of contrast, --ink is set anew on each protected part, not to match the card around these:
+     the words and "Refuse" take the card's own colour instead. */
+  html[data-look='custom'] .code-ask-answers[data-protected] .btn.ghost {
+    color: inherit !important;
+  }
+  html[data-look='custom'] .code-ask[data-protected] .code-ask-words {
+    display: block !important;
+    color: inherit !important;
+    font-family: var(--font-m) !important;
+    font-size: 13px !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
     unicode-bidi: bidi-override !important;
   }
   /* RT.U1-30: the bell's panel keeps its place beside the rail, over everything a page or a theme can lift (protected

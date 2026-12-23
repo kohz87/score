@@ -10,11 +10,12 @@ import {
   type ReadResult,
   type TreeEntry,
   type WriteEvent,
+  type WriteOptions,
 } from './workspace-types.ts'
 
 export { etagOf } from './workspace-content.ts'
 export { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES }
-export type { WriteEvent }
+export type { WriteEvent, WriteOptions }
 
 // File operations inside one workspace root. Rules (design 6.0 § 6.1, lead review 1-2):
 // - every request resolves the root and the *parent* of the target with realpath and must stay inside the root;
@@ -68,9 +69,9 @@ export class Workspace {
 
   async write(
     input: string,
-    content: string,
+    content: string | Buffer,
     etag: string | null,
-    options: { folders?: boolean } = {},
+    options: WriteOptions = {},
   ): Promise<{ etag: string; size: number }> {
     return this.mutations.write(input, content, etag, options)
   }
@@ -87,7 +88,8 @@ export class Workspace {
     return this.mutations.move(fromInput, toInput)
   }
 
-  async remove(input: string, recursive: boolean): Promise<void> {
-    return this.mutations.remove(input, recursive)
+  /** `etag`: only while the file is still that one. */
+  async remove(input: string, recursive: boolean, etag?: string): Promise<void> {
+    return this.mutations.remove(input, recursive, etag)
   }
 }

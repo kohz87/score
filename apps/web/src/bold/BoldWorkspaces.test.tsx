@@ -35,6 +35,7 @@ function stub(extra?: (path: string, method: string) => Response | null) {
       })
       const forced = extra?.(parsed.pathname, method)
       if (forced) return forced
+      if (parsed.pathname === '/api/code/author') return jsonResponse({ author: null })
       if (parsed.pathname === '/api/workspaces' && method === 'GET')
         return jsonResponse({ workspaces })
       if (parsed.pathname.endsWith('/workspace') && parsed.pathname.startsWith('/api/agents/'))

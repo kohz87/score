@@ -95,18 +95,28 @@
   margin: 0;
 }
 
+/* The charts stand two and two (bold-page.css, .grid2). Three of them, without spend by model: the jobs take the second
+   row, or stand beside the others on a wide screen. */
+@media (max-width: 1599px) {
+  .bold-settings-page .usage-charts > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1600px) {
+  .bold-settings-page .usage-charts:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .bold-settings-page .usage-figure-head {
   gap: var(--s3);
   align-items: baseline;
 }
 
-.bold-settings-page .usage-figure-head h3 {
-  font-size: 16px;
-  font-weight: 700;
-}
-
+/* As high as a finger needs, without pushing the title down: every card's title stands equally high. */
 .bold-settings-page .usage-figure-head .link {
-  margin-left: auto;
+  margin: -10px 0 -10px auto;
 }
 
 .bold-settings-page .usage-empty,
@@ -192,7 +202,6 @@
 .bold-settings-page .usage-jobs-labels {
   display: flex;
   gap: 2px;
-  padding: 0 var(--s1);
   color: var(--muted);
   font-size: 12px;
   text-align: center;
@@ -289,6 +298,39 @@
   /* 3.7.13: the bar gives way so a long amount ("$0.49 estimated") always fits beside it; only then does the text wrap. */
   flex: 0 1000 auto;
   min-width: 0;
+}
+
+.bold-settings-page ul.usage-spend {
+  margin: 0;
+  padding-inline: 0;
+  list-style: none;
+}
+
+/* A model's name is long: what doesn't fit is in its title. */
+.bold-settings-page .usage-spend-model {
+  width: min(220px, 50%);
+}
+
+.bold-settings-page .usage-spend-model > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bold-settings-page .usage-spend-bar-model {
+  background: var(--ink2);
+}
+
+/* On a phone the name stands over its bar, so models of one family can be told apart. */
+@media (max-width: 860px) {
+  .bold-settings-page .usage-spend-row:has(> .usage-spend-model) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s1);
+  }
+
+  .bold-settings-page .usage-spend-row > .usage-spend-model {
+    width: 100%;
+  }
 }
 
 .bold-settings-page .usage-spend-value {

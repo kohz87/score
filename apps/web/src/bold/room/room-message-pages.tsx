@@ -1,7 +1,7 @@
 import type { MessagePageData } from '../../routes/chat/queries.ts'
 import { useEffect, useMemo } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
-import { roomChatMessagesQuery, roomSeekQuery } from './room-queries.ts'
+import { roomChatMessagesQuery, roomSeekQuery } from './chat-page-queries.ts'
 
 export type PageState = {
   data?: MessagePageData & { found?: boolean }
@@ -50,7 +50,7 @@ export function MessageSeekCollector({
   seek: string
   onPage: (key: string, state: PageState) => void
 }) {
-  const definition = useMemo(() => roomSeekQuery(roomId, null, seek, true), [roomId, seek])
+  const definition = useMemo(() => roomSeekQuery(roomId, seek), [roomId, seek])
   const { data, status, error } = useStreamQuery(definition)
   useEffect(() => {
     onPage(pageKey(seekMarker(seek)), { data, status, error })

@@ -26,6 +26,8 @@ test('startup opens and migrates the configured database before building and lis
     desks: expect.any(Object),
     work: expect.any(Object),
     boards: expect.any(Object),
+    apps: expect.any(Object),
+    code: expect.any(Object),
     hermesCopy: expect.any(Object),
     knowledge: expect.any(Object),
     orchestrator: expect.any(Object),

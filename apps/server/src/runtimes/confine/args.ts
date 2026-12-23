@@ -1,9 +1,10 @@
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isInside } from '../../workspace/policy.ts'
 import { buildChildEnv } from '../coding/env.ts'
+import { antigravityProblem, keptFolders, OWN_FOLDER, type AntigravityKind } from './antigravity.ts'
 
 // Confinement is an allow list (RT-runtime 5.3): what isn't bound here doesn't exist for the program. The options are
 // fixed. There is no way to pass one more, and nothing outside this folder writes a bwrap line.
@@ -12,14 +13,18 @@ export interface Confinement {
   /** Absolute, and its own real path. */
   program: string
   args: readonly string[]
-  /** Bound read-only (Node isn't under /usr here). */
+  /** Bound read-only (Node isn't under /usr here): folders, or the program's one file. */
   programFolders: readonly string[]
   workspace: string
   workspaceWritable: boolean
   /** Real folders inside the workspace that are covered by an empty read-only one. Nothing of this computer is shown there. */
   emptyInside?: readonly string[]
+  /** Files or folders inside a writable workspace that stay read-only. */
+  readOnlyInside?: readonly string[]
   /** The program is a desk's Chrome (RT.R6-3): it finds Score's rules for this kind of desk, and no others. */
   browserRules?: BrowserRules
+  /** The program is Antigravity, for this agent (RT.CC-4): `home` is then the person's own, with its folder read-only. */
+  antigravity?: AntigravityKind
   network: boolean
   /** The real file behind /etc/resolv.conf, only with the network on. */
   resolvConf: string | null
@@ -63,8 +68,12 @@ export interface Handles {
 export const boundPaths = (c: Confinement): string[] => [
   ...(c.network && c.resolvConf !== null ? [c.resolvConf] : []),
   c.workspace,
+  ...(c.readOnlyInside ?? []),
   ...c.programFolders,
   ...(c.browserRules ? [RULES_FILE[c.browserRules]] : []),
+  ...(c.antigravity
+    ? [join(c.home, OWN_FOLDER), ...keptFolders(c.antigravity, c.home).map(({ path }) => path)]
+    : []),
 ]
 
 export const DEFAULT_PATH = '/usr/bin:/bin'
@@ -105,6 +114,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...['--tmpfs', '/home'],
       ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
       ...bindOpen(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
+      ...(c.readOnlyInside ?? []).flatMap((path) => bindOpen('--ro-bind', path)),
       ...(c.emptyInside ?? []).flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
       // Last, so a program that lives in the workspace stays read-only.
       ...c.programFolders.flatMap((path) => bindOpen('--ro-bind', path)),
@@ -113,6 +123,15 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
             ...['--tmpfs', RULES_TOP],
             ...bindOpen('--ro-bind', RULES_FILE[c.browserRules], RULES_PLACE),
             ...['--remount-ro', RULES_TOP],
+          ]
+        : []),
+      // The agent's own folders lie over the read-only one, so they come after it.
+      ...(c.antigravity
+        ? [
+            ...bindOpen('--ro-bind', join(c.home, OWN_FOLDER)),
+            ...keptFolders(c.antigravity, c.home).flatMap(({ path, place }) =>
+              bindOpen('--bind', path, place),
+            ),
           ]
         : []),
       ...['--chdir', c.workspace],
@@ -170,7 +189,7 @@ export function confinementProblem(
     if (walls.some((wall) => overlaps(path, wall)))
       return `${path} is, holds or lies in a folder that programs must not see.`
   }
-  for (const path of c.emptyInside ?? []) {
+  for (const path of [...(c.readOnlyInside ?? []), ...(c.emptyInside ?? [])]) {
     const bad = badPath(path)
     if (bad) return bad
     if (path === c.workspace || !isInside(c.workspace, path))
@@ -193,9 +212,15 @@ export function confinementProblem(
       return 'The browser could change its own rules.'
   }
 
+  if (c.antigravity) {
+    const { antigravity: kind, home, workspace, programFolders } = c
+    const problem = antigravityProblem({ kind, home, workspace, programFolders }, walls, realPath)
+    if (problem) return problem
+  }
+
   const badProgram = badPath(c.program)
   if (badProgram) return badProgram
-  if (!['/usr', ...c.programFolders].some((folder) => isInside(folder, dirname(c.program))))
+  if (!['/usr', ...c.programFolders].some((folder) => isInside(folder, c.program)))
     return `${c.program} isn’t in a folder that is shown to it.`
   if (c.args.some((arg) => arg.includes('\0'))) return 'An argument holds a NUL character.'
 

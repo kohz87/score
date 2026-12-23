@@ -259,3 +259,16 @@ test.each(['close', 'hold', 'pause'] as const)(
     )
   },
 )
+
+test('R5-3g: set while the clock was a year ahead, it runs at its next real time once the clock is right', async () => {
+  const id = recipe()
+  const year = 365 * 86_400_000
+  const wrong = new Date(h.scheduler.now() + year).toISOString()
+  h.db.tx((sqlite) => setRecipeSchedule(sqlite, id, request(), wrong))
+  await runner().tick()
+  const read = () => h.db.read((sqlite) => recipeSchedule(sqlite, id))!
+  expect(Date.parse(read().nextRunAt!)).toBe(h.scheduler.now() + 3_600_000)
+  await h.scheduler.advance(3_600_000)
+  await runner().tick()
+  expect(read().lastRun).toMatchObject({ outcome: 'started' })
+})

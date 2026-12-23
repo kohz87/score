@@ -14,6 +14,7 @@ const ALLOWED: Record<string, string> = {
     'the made-up commands of fake mode, which save files in a folder for temporary files only',
   'sandbox/docker-probe.ts':
     'a file in Score’s home that the test container must not see, and a folder of its own',
+  'sandbox/disk-guard.ts': 'free space, and the names and sizes in a work folder; reads no file',
   'sandbox/start-process.ts': 'finds docker, and makes the empty folder the docker client gets',
   'sandbox/workspace-hooks.ts': 'asks whether .git/hooks is a real folder, and opens nothing',
 }

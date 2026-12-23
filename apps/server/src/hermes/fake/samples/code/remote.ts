@@ -21,7 +21,7 @@ export function createMadeRemote(
   const folders = new Map<string, GitFolder>()
   const running = new Set<Promise<void>>()
   const stop = new AbortController()
-  let known = false
+  const known = { push: false, pull: false }
 
   function seen(folder: GitFolder, head: string | null, branch: string, act: 'pack' | 'aim') {
     const repo = repoOf(folder)
@@ -30,7 +30,7 @@ export function createMadeRemote(
   }
   async function open(kind: 'push' | 'pull', folder: GitFolder, card: object) {
     const { ref, key } = folder
-    const whole = { address, addressIsNew: !known, ...card }
+    const whole = { address, addressIsNew: !known[kind], ...card }
     const ask = await asks.openAsk(kind, { ref, key }, whole as never)
     folders.set(ask.id, folder)
     return ask
@@ -46,7 +46,9 @@ export function createMadeRemote(
           return []
         },
         run() {
-          known = true
+          known[kind] = true
+          // Who pushes there may read there.
+          known.pull = true
           folders.delete(ask.id)
           const over = clock
             .sleep(TAKES_MS, stop.signal)
@@ -82,6 +84,7 @@ export function createMadeRemote(
         branch,
         commits: commits.map(({ id, message }) => ({ id, subject: message.split('\n')[0]! })),
         ...{ files: names.length, keys: [], searchedAll: true, largeFiles: false },
+        ...{ unseen: false, pullFirst: false, ownPrograms: false },
       })
     },
     async pull(folder, { head, branch }) {
