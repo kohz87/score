@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppAskRequest, AppAskResponse, ModelChoice } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
 import { providerRef } from '../domain/model-provider-ref.ts'
+import { teamPausedAt } from '../domain/team-pause.ts'
 import { todayKey } from '../domain/reports-time.ts'
 import { HttpError } from '../errors.ts'
 import { redactKeys } from '../redact-keys.ts'
@@ -64,6 +65,8 @@ export interface Asker {
 }
 
 const refused = (reason: string): AppAskResponse => ({ status: 'refused', reason })
+/** Also while everyone is paused: that is for the person to know, and Score's own row says it. */
+const NOT_NOW = 'Score starts no new work right now.'
 const NO_ANSWER = 'The model didn’t answer.'
 const TURNED_OFF = 'This app may not ask a model. Turn it on in the app’s settings.'
 /** Of a version that waits, and of an older one in a tab that is still open. */
@@ -95,6 +98,7 @@ export function createAsker(deps: AskerDeps): Asker {
   ): Admitted | string {
     const { version: running, asksModel, model, limits } = askingOf(sqlite, appId)
     if (version !== running) return NOT_IN_USE
+    if (teamPausedAt(sqlite) !== null) return NOT_NOW
     if (!asksModel) return TURNED_OFF
     if (model === null) return 'Choose a model for this app.'
     const origin = providerRef(sqlite, model.providerId)?.origin
@@ -144,8 +148,7 @@ export function createAsker(deps: AskerDeps): Asker {
   return {
     async ask(appId, question, signal) {
       const mine = [...running.values()].filter((one) => one === appId).length
-      if (closing.signal.aborted || deps.frozen() !== null)
-        return refused('Score starts no new work right now.')
+      if (closing.signal.aborted || deps.frozen() !== null) return refused(NOT_NOW)
       if (signal.aborted) return refused(NO_ANSWER)
       if (mine >= AT_ONCE_PER_APP || running.size >= AT_ONCE)
         return refused('Other questions are still being answered. Ask again in a moment.')

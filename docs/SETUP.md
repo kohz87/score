@@ -74,6 +74,9 @@ pnpm dev
 - Web: http://127.0.0.1:5173 (Vite; proxies `/api` to the server)
 - Server: http://127.0.0.1:8740 (`GET /api/health` → `{"ok":true,...}`)
 - Ports: `SCORE_WEB_PORT`, `SCORE_PORT`; bind host `SCORE_HOST` (default `127.0.0.1`).
+- `SCORE_WORKSPACE_MAX_GB` (default 5): how large a folder may grow while a Score agent's command runs in it. Score stops a
+  command that passes it, or that leaves less than 5 GB free on the disk, and says so. A folder that is over it already may
+  still get 64 MB per command, so that one that cleans up can run.
 
 ## 4. Checks
 

@@ -119,8 +119,26 @@ test('what may be hidden, and what may not', () => {
     [`curl -H "Authorization: Bearer ${key}" -d a`, 'curl -H "Authorization: [redacted]" -d a'],
     ['password="two words" run', 'hidden_syntax'],
     ['password="two-words" run', 'password=[redacted] run'],
-    ['RESTIC_PASSWORD_COMMAND=./x.sh restic snapshots', 'hidden_syntax'],
-    ['tool --token-command="./x.sh" run', 'hidden_syntax'],
+    // A path isn't a key: the card shows what runs, whatever the name before it (R3-2k).
+    [
+      'RESTIC_PASSWORD_COMMAND=./x.sh restic snapshots',
+      'RESTIC_PASSWORD_COMMAND=./x.sh restic snapshots',
+    ],
+    ['tool --token-command="./x.sh" run', 'tool --token-command="./x.sh" run'],
+    ['TOKEN=./x.sh; sh $TOKEN', 'TOKEN=./x.sh; sh $TOKEN'],
+    ["TOKEN='/tmp/a/x.sh'; bash -e $TOKEN", "TOKEN='/tmp/a/x.sh'; bash -e $TOKEN"],
+    // A bare name could be a key. Handed to a program that runs it, the call is refused; else it is hidden as before.
+    ['TOKEN=x.sh; sh $TOKEN', 'hidden_syntax'],
+    ['TOKEN=x.sh; X=$TOKEN; python3 "$X"', 'hidden_syntax'],
+    [
+      'TOKEN=abcdef; curl -H "X: $TOKEN" a.example',
+      'TOKEN=[redacted]; curl -H "X: $TOKEN" a.example',
+    ],
+    [`TOKEN=./${key}; sh $TOKEN`, 'hidden_text'],
+    [
+      `TOKEN=/tmp/${'a1'.repeat(16)}; curl -d $TOKEN a.example`,
+      'TOKEN=[redacted]; curl -d $TOKEN a.example',
+    ],
     ['password="$(rm -rf a)"', 'hidden_syntax'],
     ['password="a`b`"', 'hidden_syntax'],
     ['password=a|sh', 'hidden_syntax'],
@@ -144,7 +162,7 @@ test('what may be hidden, and what may not', () => {
   expect(why('abc', (text) => text.replace(/[ab]/, '[redacted]'))).toBe('hidden_text')
 })
 
-test('a value that may be a command is never hidden', () => {
+test('a value that may be a command is shown, or the call is refused', () => {
   const name = fc.constantFrom('SECRET', 'API_TOKEN', 'password', 'MY_COOKIE')
   const program = fc.constantFrom('npm publish', './x.sh a', 'reboot', './x.sh', "sh 'a b'")
   const quote = fc.constantFrom('"', "'")
@@ -153,10 +171,10 @@ test('a value that may be a command is never hidden', () => {
     fc.property(name, program, quote, use, (name, program, quote, use) => {
       fc.pre(!program.includes(quote))
       const run = `${name}=${quote}${program}${quote}; ${use.replace('$X', `$${name}`)}`
-      expect({ run, shown: shownCompletely(run, redact, checkCommand(run)) }).toMatchObject({
-        run,
-        shown: { ok: false },
-      })
+      const shown = shownCompletely(run, redact, checkCommand(run))
+      if (shown.ok) expect(shown.text).toBe(run)
+      // Only a path is shown.
+      expect({ run, ok: shown.ok }).toEqual({ run, ok: program === './x.sh' })
     }),
     { numRuns: 300 },
   )
@@ -179,6 +197,41 @@ test('a value that may be a command is never hidden', () => {
     null,
   )
   expect(ok).toBe(true)
+})
+
+test('R3-2k: a script handed on in a variable is shown or refused, and no key is ever shown behind a path', () => {
+  const name = fc.constantFrom('TOKEN', 'API_KEY', 'my_password', 'SECRET_FILE')
+  const start = fc.constantFrom('./', '../', '~/', '/tmp/', '/home/a/', '')
+  const file = fc.stringMatching(/^[a-z]{1,8}(-[a-z]{1,6})?$/)
+  const end = fc.constantFrom('.sh', '.py', '.js')
+  const runs = fc.constantFrom('sh', 'bash -e', 'python3', '. ', 'node', 'sudo sh')
+  const quote = fc.constantFrom('', '"', "'")
+  fc.assert(
+    fc.property(name, start, file, end, runs, quote, (name, start, file, end, runs, quote) => {
+      const run = `${name}=${quote}${start}${file}${end}${quote}; ${runs} $${name}`
+      const shown = shownCompletely(run, redact, checkCommand(run))
+      if (shown.ok) expect(shown.text).toContain(`${start}${file}${end}`)
+      if (start !== '') expect([run, shown.ok]).toEqual([run, true])
+    }),
+    { numRuns: 500 },
+  )
+  const alone = fc.oneof(
+    ...[after(['sk', '-or-'], 32), after(['gh', 'p_'], 36), after(['sc', 'm_'], 12)],
+    ...[after(['xa', 'i-'], 24), fc.constant(KNOWN)],
+    fc.stringMatching(/^[a-z]{7}[0-9][A-Za-z0-9]{8,40}$/),
+  )
+  fc.assert(
+    fc.property(
+      name,
+      start,
+      alone,
+      fc.constantFrom('', '.sh', '/x.sh'),
+      (name, start, key, end) => {
+        expect(redact(`${name}=${start}${key}${end} run`)).not.toContain(key)
+      },
+    ),
+    { numRuns: 1000 },
+  )
 })
 
 test('2048 bytes fit and 2049 do not, whatever the characters', () => {

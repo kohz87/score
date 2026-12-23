@@ -68,11 +68,12 @@
   clip: rect(0 0 0 0);
 }
 
-/* The section's column: 860px, centred in the room beside the list, as in the prototype. */
+/* The section's column, centred in the room beside the list. Two columns of cards were tried on a wide screen (RT.U1-31):
+   cards of one height left large holes, and a section with one card was stretched. */
 .bold-settings-page .setmain {
   flex: 1;
   min-width: 0;
-  max-width: 860px;
+  max-width: 960px;
   margin-inline: auto;
   display: flex;
   flex-direction: column;

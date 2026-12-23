@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as realWait } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import type { FolderWatch } from '../../src/runtimes/score/made-files/watch.ts'
@@ -260,7 +261,10 @@ test('a box that a person’s command left, and a Docker that hangs, keep the st
       onError: (error) => void errors.push(error),
     })
     const began = clock.time
-    await clock.until(Promise.race([live.cleanUp(), clock.after(10)]))
+    const cleaned = live.cleanUp()
+    // What waits for no answer of Docker is done without the made-up time; the real disk under it may take its time.
+    await Promise.race([cleaned, realWait(1000)])
+    await clock.until(Promise.race([cleaned, clock.after(10)]))
     return { live, clock, docker, workspace, waited: clock.time - began >= 10, errors }
   }
   const person = await start()

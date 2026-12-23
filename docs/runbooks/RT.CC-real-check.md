@@ -16,9 +16,9 @@ grep -nE -- '^ {1,6}-' "$D/agy-help.txt"
 ```
 `agy --help` **must** list each of these as an option at the start of a line that is indented by one to six spaces: `-p`,
 `--output-format` (with `stream-json` in its text), `--mode` (with `plan` and `accept-edits`), `--sandbox`, `--conversation`, `--model`,
-`--dangerously-skip-permissions`. The help text in Score's tests is made up. If the real one is laid out in another way, Score refuses
-every version but 1.3.3, 1.3.6 and 1.4.0 and says which option it missed. Then copy the real text to
-`apps/server/test/fixtures/coding/help/antigravity.txt` and change `helpCheck` in `antigravity.ts` until its test passes.
+`--dangerously-skip-permissions`. The help texts in Score's tests are the real ones of 1.6.1 and 2.1.355 (RT.CC-3; of Claude Code an
+excerpt). If a new version says it in another way, Score refuses it and says which option it missed. Then copy the real text to
+`apps/server/test/fixtures/coding/help/` and change `helpCheck` in `antigravity.ts`, or `help` in `claude-driver.ts`, until the test passes.
 
 **2. The sign-in question of Claude Code.** `claude auth status; echo "exit $?"` **must** print JSON with `loggedIn` and exit 0 when you
 are signed in. Don't copy the answer anywhere: it names your account.
@@ -44,7 +44,8 @@ for (const line of require("node:fs").readFileSync(process.argv[1], "utf8").spli
 console.log([...seen].join("\n"))' "$D/events.jsonl"
 ```
 It **must** print only `init`, `step_update` with `user_input`, `agent_response` or `tool` and `ACTIVE` or `DONE`, and one `result SUCCESS`
-as the last event. Anything else is an event Score doesn't know yet, and every turn that has it fails.
+as the last event. Here 1.6.1 wrote a plan into its own folder and answered with its address. Score asks for the answer itself in
+"Read only", so in step 7 `ag-read` **must** give its answer in the chat. Anything else is an event Score doesn't know yet, and every turn that has it fails.
 
 ## Part 2: a Score of its own
 From the built checkout (`pnpm install --frozen-lockfile && pnpm build`), never with `scripts/score`. It gets an empty folder as the home of

@@ -252,6 +252,19 @@ test('opening refreshes once, if that is chosen, and the button says why it can�
   expect(screen.getByRole('alert').textContent).toContain('Score didn’t answer')
 })
 
+test('U1-32: while everyone is paused Score’s own row says so, and no old trouble with the data', async () => {
+  const app = testApp({ paused: true, refreshProblem: 'The last refresh failed: No model.' })
+  const stage = await openApps([app], { path: '/b/apps/timer' })
+  const words = await screen.findByText(/asks no model and gets no new data until you resume/)
+  expect(words.textContent).toMatch(/^Paused /)
+  expect(words.closest('.app-run-box, iframe')).toBeNull()
+  expect(screen.queryByText(/No model\./)).toBeNull()
+  Object.assign(app, { paused: false })
+  await stage.tell('app.upserted', { ...app, deleted: false })
+  expect(await screen.findByText('The last refresh failed: No model.')).toBeTruthy()
+  expect(screen.queryByText(/until you resume everyone/)).toBeNull()
+})
+
 test('after Refresh the page says that it asked, until new data or what went wrong takes its place', async () => {
   const app = testApp({
     refresh: { job: 'j' },

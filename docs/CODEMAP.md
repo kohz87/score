@@ -350,7 +350,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging one card or all chosen ones, and the frame that Shift draws.
 - `apps/web/src/bold/boards/use-board-zoom.ts`, `apps/web/src/bold/boards/board-pinch.ts` — how large the board is drawn; two fingers move and zoom it around their middle (pure part with its property test).
 - `apps/web/src/bold/boards/board-size.ts`, `apps/web/src/bold/boards/BoardGrips.tsx`, `apps/web/src/bold/boards/use-board-size.ts`, `apps/web/src/bold/boards/board-grips.css` — larger and smaller by corners, sides and keys, one arithmetic for every kind, and where to press (pure); the corners as drawn; the same on the page (RT.U2-10).
-- `apps/web/src/bold/boards/board-fit.ts`, `apps/web/src/bold/boards/use-board-fit.ts` — every card as high as its text needs, for the whole page (pure); how high a text is, asked of the browser (RT.U2-10).
+- `apps/web/src/bold/boards/board-fit.ts`, `apps/web/src/bold/boards/use-board-fit.ts` — every card as high as its text needs, for the whole page (pure); how high a text is, asked of the browser in a tree of its own, so that the page isn't styled anew (RT.U2-10, RT.CC-3).
 - `apps/web/src/bold/boards/board-keys.ts`, `apps/web/src/bold/boards/use-board-keys.ts`, `apps/web/src/bold/boards/board-words.ts` — the table of the keys, which the keyboard and the list go by, and what each does in each state (pure); the same on the canvas; what a screen reader hears (RT.U2-5).
 - `apps/web/src/bold/boards/KeysDialog.tsx` — the list of the keys, made from the table in `board-keys.ts` (RT.U2-7).
 - `apps/web/src/bold/boards/undo-list.ts` — one’s own last 30 acts (one may be many changes, such as a paste), what an agent just drew, and what the server is asked to take back (pure).
@@ -420,6 +420,8 @@ likely to be the entry point for a change.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
 - `e2e/v2-code-git.spec.ts`, `e2e/v2-code-ask.spec.ts` — Git and Review at three widths in every state; no key, name or look answers, hides or bends a question of Code.
 - `e2e/v2-code-asks.spec.ts` — the prototype's whole path on a server with the samples of its own (`playwright.config.ts`): edit, conflict, comment, commit, review, push; undo from the chat; an ask in two windows; pictures at four widths.
+- `e2e/v2-app-back.spec.ts` — the browser's Back leaves an app after one press, and the app's own Back works.
+- `e2e/v2-long-chat.spec.ts` — a chat gives its oldest messages back and reads them again; `e2e/long-chat-helpers.ts` fills and counts it.
 - `e2e/v2-code-routes.spec.ts` — Code behind the running server, from the rail: files are saved, and what needs a box says why there is none.
 - `e2e/v2-code.spec.ts`, `e2e/code-app.ts` — Code at five widths in every state, the keyboard, a text after a reload and a file that changes under the reader, on scripted folders. `e2e/tell-page.ts` puts events into a page's own stream.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-app.ts` puts the real routes over a store of their own behind the page.
@@ -429,9 +431,10 @@ likely to be the entry point for a change.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
 - `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
-- `e2e/alignment.spec.ts` — every page at 1440, 1000 and 390px with made-up data: nothing stands off its line (RT.U1-23).
+- `e2e/alignment.spec.ts` — every page at 2560, 1920, 1440, 1000 and 390px with made-up data: nothing stands off its line (RT.U1-23).
 - `e2e/alignment-geometry.ts` — what the eye sees of a page: lines of words, icons, painted boxes, and the starts and ends of cards and rows.
-- `e2e/alignment-checks.ts` — the rules on that: cards, lists, rows, gaps, edges, and one frame for all pages.
+- `e2e/alignment-checks.ts` — the rules on that: cards, lists, rows, gaps and edges.
+- `e2e/alignment-frame.ts` — the air over a title, the page frame at every width, nothing sideways, lines of at most 75 letters (RT.U1-31).
 - `e2e/alignment-pages.ts` — the pages, each with its data and the clicks that open it.
 - `e2e/alignment-popups.ts` — the menus and dialogs that open over a page.
 - `e2e/alignment-exceptions.ts` — what is left out, each with its reason.
@@ -541,14 +544,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearch.tsx` — search and command palette state, commands and keyboard navigation.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width.
+- `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width: the air over a page, the frame, the least card, the longest line.
 - `apps/web/src/bold/parts/` — the parts a settings or detail page is made of, so no page spaces itself (RT.U1-23).
 - `apps/web/src/bold/parts/PartRow.tsx` — one row of a card: label, value, a button at the end, the form it opens.
 - `apps/web/src/bold/parts/parts.css` — rows, a stacked value, a note to read, checkbox lines, tables' outer cells, the arrow of every select. Cards, fields and buttons are in `bold-page.css` and `bold-base.css`.
 - `apps/web/src/bold/bold-page.css` — what every page is made of: its column, title, grids, cards, chips, fields, switches, dialogs. Loaded first (`main.tsx`), so a page's own sheet only writes what differs.
 - `apps/web/src/bold/bold-page.test.ts` — the shared parts are written once; page titles and password boxes keep their size.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
-- `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (1200px, full width for the room and Customizer), wordmark and `.kbd`.
+- `apps/web/src/bold/bold-topbar.css` — the page frame beside the rail (its width: `space.css`; full width for the room and Customizer), wordmark and `.kbd`.
 - `apps/web/src/bold/bold-room-layout.css` — room grid, header, stream, page frame and the info side panel.
 - `apps/web/src/bold/bold-menus.css` — floating menu primitives and room-picker preview rows.
 - `apps/web/src/bold/bold-fit.css` — full-window room layout under `body.fit`; keeps undo toasts off the cards and ends the shell above the safe-look banner (`.main` then scrolls).
@@ -660,6 +663,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldUsageSpendFigure.tsx` — spend by agent bars, note and accessible table.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
 - `apps/web/src/bold/BoldUsageAppTable.tsx` — what apps asked models, shown only when one did.
+- `apps/web/src/bold/BoldUsageModelSpend.tsx` — spend by model, beside spend by agent.
 - `apps/web/src/bold/BoldUsageHeadline.tsx` — Usage headline stat card.
 - `apps/web/src/bold/bold-workbench-model.ts` — which item an address opens (`openItem`), comment labels, authorship and cursor helpers.
 - `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — an agent’s name in its readable colour, with its glyph.
@@ -803,6 +807,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.
 - `apps/web/src/bold/room/room-message-pages.tsx` — message page state keys and latest, earlier and seek collectors.
 - `apps/web/src/bold/room/use-message-pages.ts` — `useMessagePages`: a chat's loaded pages as one list, for the stream and the side panel; `use-message-pages.test.ts` its property.
+- `apps/web/src/bold/room/use-bounded-stream.ts` — gives old messages back at the end of a chat, reads them again when scrolled up, “Show newer messages” (with `use-bounded-stream.test.tsx`).
 - `apps/web/src/bold/room/use-room-job-lifecycle.ts` — remote deletion, close, reopen, stop, rename/delete cache and undo handling.
 - `apps/web/src/bold/room/use-room-live-cards.ts` — the three newest live run-card ids.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — room message stream rendering and follow behaviour.
@@ -901,6 +906,7 @@ likely to be the entry point for a change.
 - `apps/web/src/data/query-client.ts` — query client and stream context.
 - `apps/web/src/data/stream-helpers.ts` — shared fake EventSource, stream fixtures and query-registry setup for the stream tests.
 - `apps/web/src/routes/chat/Composer.tsx` — classic chat composer and send flow.
+- `apps/web/src/routes/chat/page-bound.ts` — how many messages the newest page holds, and which leave it (with `page-bound.property.test.ts`).
 - `apps/web/src/routes/chat/composer-types.ts` — composer props, notice/snapshot types and shared draft types.
 - `apps/web/src/routes/chat/composer-local-command.ts` — `/compress`, `/usage` and `/model` handling.
 - `apps/web/src/routes/chat/composer-send.ts` — message posting, optimistic updates and send retries.
@@ -1320,6 +1326,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
 - `apps/server/src/runtimes/score/sandbox/clean-pieces.ts` — output shown while a person’s command runs: whole lines without keys and control codes.
 - `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
+- `apps/server/src/runtimes/score/sandbox/disk-guard.ts` — ends a command whose folder or disk gets too full (with `apps/server/test/score/disk-guard.test.ts`).
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
 - `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start, and whether systemd has listed them.
@@ -1423,6 +1430,7 @@ likely to be the entry point for a change.
 - `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
 - `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`); add a newer one here when the reach test says so.
 - `apps/server/src/apps/own-script.ts` — Score's own script in an app's page: takes the port only from `top`, answers `ping`, gives the app `scoreApp`.
+- `apps/server/src/apps/own-history.ts` — the part of it that keeps an app's history to itself, so that the browser's Back leaves the app.
 - `apps/server/src/apps/apps.ts` — `createApps`: the way in to stored apps for routes and tools; all of it is the person's, but for `propose`, an agent's version that waits, and `renew`, its new data.
 - `apps/server/src/apps/versions.ts` — who makes a version and what then runs, pure.
 - `apps/server/src/apps/store.ts` — the only SQL on `apps` and `app_versions`; `tidy.ts` takes away what was deleted 30 days ago, `today.ts` sums a day of `app_calls`.
@@ -1544,6 +1552,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
 - `apps/server/src/domain/job-spend.ts` — what a job has cost, summaries by hand included: the one sum behind every spending limit.
 - `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
+- `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.
 - `apps/server/src/domain/rooms-rows.ts` — room and message row schemas, name tags, import metadata and row lookup.
@@ -1718,6 +1727,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/chat-efforts.ts` — an agent's effort in one chat: levels, set, list, and the effort a turn runs at.
 - `apps/server/src/domain/chat-models.ts` — an agent's model in one chat: set, list, and the model a turn runs on.
 - `apps/server/src/domain/recipe-schedules.ts` — a recipe's schedule: set, list, due fires, missed and failed runs.
+- `apps/server/src/domain/recipe-schedule-clock.ts` — puts right the times of a schedule that a wrong clock set (with `apps/server/test/workflows/schedule-clock.property.test.ts`).
 - `apps/server/src/domain/repeating-runner.ts` — each tick: start due recipe runs, post repeating jobs' new results; a close, hold or pause stops it at the next job.
 - `apps/server/src/domain/routine-targets.ts` — where a repeating job's results go, and posting each result once.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
@@ -2110,6 +2120,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/coding-antigravity-strict.property.test.ts` — a turn of Antigravity with any record Score doesn’t know is never a success (RT.CC-2).
+- `apps/server/test/runtimes/coding-antigravity-plan.test.ts` — what Score asks for in “Read only”, and the sentence about a plan in the program's own folder (RT.CC-3).
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, split by agent-tabs, Kanban projection and profile-management features.
 - `apps/server/test/hermes/live/sqlite-helpers.ts` — shared fixture lifecycle, reader tracking and source setup for the SQLite suites.
 - `apps/server/test/hermes/live/sse-client-helpers.ts` — shared SSE frames, fake response/connection factories and timer cleanup.
@@ -2238,6 +2249,7 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-cases-maintenance.ts` — Hermes updates, plugins, rewind and compaction cases.
 - `packages/contract/test/schemas-maintenance.test.ts` — Hermes updates, plugins, rewind and compaction schema tests.
 - `packages/contract/test/schemas-cases-coding.ts` — coding runtimes, quotas, agents and models cases.
+- `packages/contract/test/coding-sign-in.test.ts` — more examples of the schemas for signing Codex in.
 - `packages/contract/test/schemas-coding.test.ts` — coding runtimes, quotas, agents and models schema tests.
 - `packages/contract/test/schemas-cases-themes.ts` — theme manifests, saves and look settings cases.
 - `packages/contract/test/schemas-themes.test.ts` — theme manifests, saves, protected labels and look settings schema tests.

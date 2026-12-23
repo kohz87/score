@@ -130,15 +130,23 @@ for (const viewport of sizes) {
     await tool.click()
     await expect(tool).toBeChecked({ checked: was })
 
-    // The menu's Remove opens the Remove panel; nothing is removed.
-    await page
+    // Remove opens the Remove panel; nothing is removed. On a phone it stood past the right edge of the row (U1-32):
+    // there the page's ⋯ menu has it, and gets the focus back.
+    const phone = viewport.width <= 860
+    const inRow = page
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('button', { name: 'Remove builder' })
-      .click()
+    const dots = page.getByRole('button', { name: 'More actions' })
+    if (phone) {
+      await expect(inRow).toHaveCount(0)
+      await dots.click()
+      await page.getByRole('menuitem', { name: /^Remove/ }).click()
+    } else await inRow.click()
     const panel = page.getByRole('group', { name: 'Remove builder' })
     await expect(panel).toBeVisible()
     await panel.getByRole('button', { name: 'Cancel' }).click()
     await expect(panel).toHaveCount(0)
+    await expect(phone ? dots : inRow).toBeFocused()
 
     // The cards never push the page sideways.
     const overflow = await page.evaluate(

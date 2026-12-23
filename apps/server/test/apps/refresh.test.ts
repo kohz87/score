@@ -230,7 +230,7 @@ test('while the team is paused or Score is held nothing starts, and the app says
   d.pause(true)
   const paused = 'Work is paused, so nothing renews this app right now.'
   for (const id of ids) {
-    expect(d.apps.read(id).refreshProblem).toBe(paused)
+    expect(d.apps.read(id)).toMatchObject({ refreshProblem: paused, paused: true })
     expect((await d.apps.refresh(id, 'asked')).started).toBe(false)
   }
   expect(await d.apps.refresh(ids[0]!, 'opened')).toEqual(no(paused))

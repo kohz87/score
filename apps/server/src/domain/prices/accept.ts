@@ -40,7 +40,8 @@ export function acceptPrices(
 // No name holds a line break (parse.ts), so two models never share a key.
 const keyOf = (row: PriceRow): string => `${row.provider}\n${row.model}`
 
-function isOdd(old: PriceRow, next: PriceRow): boolean {
+/** Whether a price moved so far that Score doesn't believe it at once. */
+export function isOdd(old: PriceRow, next: PriceRow): boolean {
   return (
     movedTooFar(old.inputUsd, next.inputUsd) ||
     movedTooFar(old.outputUsd, next.outputUsd) ||

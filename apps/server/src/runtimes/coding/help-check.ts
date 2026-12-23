@@ -33,7 +33,8 @@ export function helpMismatch(help: string, declaration: WorkerDeclaration['help'
   const all = entries(help)
   for (const { flag, phrases } of declaration.flags) {
     const mine = all.filter((candidate) => candidate.names.includes(flag))
-    const documents = (text: string) => phrases.every((phrase) => text.includes(collapse(phrase)))
+    const documents = (text: string) =>
+      phrases.every((phrase) => [phrase].flat().some((words) => text.includes(collapse(words))))
     if (mine.length === 0 || !mine.every((entry) => documents(entry.text))) return flag
   }
   return null

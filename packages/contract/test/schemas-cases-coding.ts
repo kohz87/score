@@ -10,6 +10,22 @@ export const codingCases = [
   ['CostKindSchema', 'estimated', 'free'],
   ['CodingRuntimeSchema', 'opencode', 'score'],
   ['OfferedCodingRuntimeSchema', 'codex', 'claude-code'],
+  // RT.CX-1
+  ['CodingSignedInSchema', 'signed_out', 'no'],
+  [
+    'SignInAddressSchema',
+    'https://auth.openai.com/codex/device',
+    'https://auth.openai.com.example.com/codex/device',
+  ],
+  ['SignInCodeSchema', 'TEST-00000', 'test-00000'],
+  ['CodingSignInOutcomeSchema', 'expired', 'late'],
+  ['CodingSignInRunSchema', { id: RUN_ID, state: 'starting' }, { id: 'one', state: 'starting' }],
+  [
+    'CodingSignInSchema',
+    { status: 'signed_in', run: { id: RUN_ID, state: 'ended', outcome: 'signed_in' } },
+    { status: 'signed_in', run: null, output: 'text of the program' },
+  ],
+  ['StartCodingSignInRequestSchema', { password: 'example' }, {}],
   // RT.CC-1
   ['SwitchedCodingRuntimeSchema', 'claude-code', 'codex'],
   ['CodingAtOnceSchema', 3, 4],
@@ -56,33 +72,6 @@ export const codingCases = [
     },
     { runtime: 'claude-code', label: 'Claude Code', state: 'ready' },
   ],
-  // RT.CX-1: signing Codex in from the browser
-  ['CodingSignedInSchema', 'unknown', 'maybe'],
-  [
-    'SignInAddressSchema',
-    'https://auth.openai.com/codex/device',
-    'https://auth.openai.com.example.com/codex/device',
-  ],
-  ['SignInCodeSchema', 'ABCD-12345', 'abcd-12345'],
-  ['CodingSignInOutcomeSchema', 'unconfirmed', 'waiting'],
-  [
-    'CodingSignInRunSchema',
-    {
-      id: '5f0c9a52-6d3e-4c1a-9f0b-2a7d1c3e4b5f',
-      state: 'waiting',
-      address: 'https://auth.openai.com/codex/device',
-      code: 'ABCD-12345',
-      secondsLeft: 900,
-    },
-    // How it ended is missing.
-    { id: '5f0c9a52-6d3e-4c1a-9f0b-2a7d1c3e4b5f', state: 'ended' },
-  ],
-  [
-    'CodingSignInSchema',
-    { status: 'signed_in', run: { id: RUN_ID, state: 'ended', outcome: 'signed_in' } },
-    { status: 'signed_in', run: null, output: 'text of the program' },
-  ],
-  ['StartCodingSignInRequestSchema', { password: 'made up' }, { password: 'x'.repeat(1025) }],
   [
     'CodingUsageGroupSchema',
     {

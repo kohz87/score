@@ -149,7 +149,7 @@
 /* A section an engine lacks, and a Score agent's facts: plain words in the section's place. */
 [data-ui='bold'] .bold-agent-gap {
   margin: 0;
-  max-width: 70ch;
+  max-width: var(--measure);
   font-size: 14px;
   line-height: 1.55;
   color: var(--ink2);
@@ -255,11 +255,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  [data-ui='bold'] .bold-agent-menu a,
-  [data-ui='bold'] .bold-agent-menu-remove {
+  [data-ui='bold'] .bold-agent-menu a {
     min-height: 44px;
-    /* The four sections fit a 390px phone; Remove, which the page's ⋯ menu has too, is what lies past the edge. */
+    /* The four sections fit a 390px phone. */
     padding: 0 var(--s3);
+  }
+
+  /* It stood past the right edge (U1-32); the page's ⋯ menu has it too. */
+  [data-ui='bold'] .bold-agent-menu-remove {
+    display: none;
   }
 
   [data-ui='bold'] .bold-agent-menu {

@@ -148,7 +148,7 @@ export function createCodeCommands(deps: CodeCommandsDeps): CodeCommands {
         return { ...how, cut: true, note: TIME_IS_UP }
       case 'stopped':
         if (closing && !stopped) return { ...how, state: 'lost', cut: true, note: LOST }
-        return { ...how, cut: true, note: stopped ? STOPPED : BROKE_OFF }
+        return { ...how, cut: true, note: stopped ? STOPPED : (end!.why ?? BROKE_OFF) }
     }
   }
 

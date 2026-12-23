@@ -12,11 +12,16 @@ has a bell with the number of things waiting instead. It opens a panel over the 
 phone a sheet down to the bottom bar. The cards in it look as in the prototype; `/b/needs-you` opens Chats with the panel open.
 
 ## Alignment rules
-- Pages sit in one centred frame, 1200px wide; single-column pages use 860px, with the title inside the frame.
+- **The owner's word replaces the prototype here (2026-12-23, RT.U1-31).** The prototype has 18px over a page's title and a
+  frame of 1200px. Score has 44px from a width of 900px, 28px on a tablet and 20px on a phone, and the frame grows: 1200px
+  up to a window of 1440px, 1640px at 1920px, at most 1760px. One place: `apps/web/src/bold/space.css`.
+- Pages sit in one centred frame; single-column pages use 860px, with the title inside the frame.
 - Tool screens (Workflows, Boards, Code, an open app or screen) start 16px from the rail, with one title height.
 - A chat has one centred column of 820px. Messages, steps, approvals and the message box share both edges.
-- Settings content is centred, 860px wide.
-- Checked at 1920, 1440, 1000 and 390px wide.
+- Cards in a grid are at least 300px wide; a line of running text has at most 75 letters.
+- Settings content is centred, 960px wide (the prototype: 860px).
+- A page with nothing on it has its sentence and its one button in the middle of the free room.
+- Checked at 2560, 1920, 1440, 1280, 1000, 768 and 390px wide (`e2e/alignment.spec.ts`).
 
 ## Names
 Chats holds Rooms and Direct. Workflows replaces Recipes. An agent's profile is Persona and Instructions.

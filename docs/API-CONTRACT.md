@@ -723,7 +723,9 @@ surface: 'terminal' | 'editor' | 'browser' | null /* last frame, for a miniature
 - `PATCH /api/rooms/:roomId` `{ name?, leadAgentId?, members? }` → `Room` (more fields below: organising, `autoSummary`)
 - **S** `GET /api/rooms/:roomId` → `{ asOfSeq; room: Room; filesInPlay: string[]
 learned: { text: string; savedTo: AgentId[]; at: string }[] }`
-- **S** `GET /api/rooms/:roomId/messages?before=<cursor>&limit=50` → `{ asOfSeq; items: Message[]; nextCursor }`
+- **S** `GET /api/rooms/:roomId/messages?before=<cursor>&limit=50` → `{ asOfSeq; items: Message[]; nextCursor }`. `before` is a
+  `nextCursor`, or `id:<messageId>`: the messages older than that one of the same room (one deleted since still marks its
+  place). A browser that let old messages go reads on from the oldest it kept.
 - `GET /api/rooms/:roomId/messages/:messageId/steps/:step` → `{ text: string }` (`StepResultSchema`, RT.U1-13): the result of
   one step, up to 16 KB, keys removed before the cut and `[… N bytes left out …]` where it was cut. `:step` is the `more` of a
   `tool` part; a part has it only when its `result` (the first 500 bytes) isn't all that is kept. Events never hold the longer
@@ -1646,6 +1648,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendUnknownQuestions?: number
       spendOpenQuestions?: number
     }[] /* RT.U3: apps that asked a model in the range; absent when none did */
+    byModel?: {
+      model: string | null /* null, last: what of totals.spendUsd belongs to no known model */
+      spendUsd: number
+      estimated?: true
+    }[] /* U1-32: the dearest first; absent when Score knows the model of nothing */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1709,6 +1716,10 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
   `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
   each after the agents, the questions under `Runs`.
+
+  **By model (U1-32).** `byModel` has the model calls of Score agents, the runs of coding agents that name a model, and the questions
+  of apps, each only where its cost is in the spend. Hermes keeps its costs per session and most coding runs name no model: that
+  amount is the row with `model: null`. Not in the CSV.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
@@ -3769,7 +3780,7 @@ too (`401 not_paired`).
   chat is gone. `madeBy` `{ id, name }` is the agent that is asked to change it, or null. `version` is the one that runs; `waiting` an
   agent's version that nobody has accepted or declined.
 - `AppDetail` adds `versions` (newest first, at most 50; for a new one the oldest declined one goes, and with none declined it is `409 conflict` with a sentence), `model`, `limits`,
-  `today`, `problems` (sentences: what of the page won't work), `dataAt`, `refreshProblem` and `scripts`.
+  `today`, `problems` (sentences: what of the page won't work), `dataAt`, `refreshProblem`, `paused` and `scripts`.
 - **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it, or
   `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
   `GET /api/messages/:messageId/blocks/:block`), and `messageId` is that of the request (`400` for another). The server reads the text
@@ -3788,6 +3799,9 @@ too (`401 not_paired`).
   of the app's agent in its Direct chat. `asked` starts that turn at once, or runs the job now. Never while a refresh of the app runs.
 - **`ask`** names the `version` whose page asks. Any other than the one that runs (one that waits, or an older one in a tab that is still
   open) is `refused`, and nothing is sent to a model.
+- **`paused`**: everyone is paused (section 4's `POST /api/team/pause`) and the app may ask a model or is renewed by something. Until everyone is
+  resumed no refresh starts and every `ask` is `refused` with a sentence that doesn't say why: that is the person's to know, and stands in
+  Score's row above the app. A question that was already sent ends as usual. `app.upserted` is sent for each such app on pause and resume.
 - **`limits`** `{ tokensPerDay, moneyPerDay }`: 100,000 tokens at first, and US dollars or null. `asksModel` is off at first. `today`
   `{ tokens, cost, calls, unknown }`: a call of unknown use counts as much as it could have used; `cost` is null when a price isn't known.
 - **`scripts`**: whether scripts run in the browser that asks, from its `Sec-CH-UA` header: `{ run: true }` or `{ run: false, reason, needs }`. They run

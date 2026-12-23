@@ -59,3 +59,11 @@ export function promptWithInstructions(options: {
     : 'Your instructions were updated: the owner removed your role and instructions. Only Score’s rules apply now.'
   return update + SEPARATOR + options.message
 }
+
+/**
+ * The message with what Score asks of the CLI at this level behind it (`CodingDriver.levelNote`). With every message, for the
+ * level can change within a session.
+ */
+export function withLevelNote(message: string, note: string | null): string {
+  return note ? message + SEPARATOR + note : message
+}

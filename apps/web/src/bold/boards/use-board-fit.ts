@@ -8,9 +8,12 @@ function probeOn(page: Element) {
   const probe = document.createElement('div')
   probe.className = 'board-probe'
   probe.ariaHidden = 'true'
+  // A tree of its own, which takes the letters over from the page: the page has rules with `:has()`, and by those each text
+  // that comes and goes here had every card styled anew, a quarter of a second with 2,000 of them.
+  const inside = probe.attachShadow({ mode: 'open' })
   page.append(probe)
   const show = (texts: readonly { text: string; bold: boolean; width?: number }[]) => {
-    probe.replaceChildren(
+    inside.replaceChildren(
       ...texts.map(({ text, bold, width }) => {
         const one = document.createElement('div')
         one.dir = 'auto'
@@ -22,9 +25,9 @@ function probeOn(page: Element) {
         return one
       }),
     )
-    const seen = Array.from(probe.children, (one) => one.getBoundingClientRect())
+    const seen = Array.from(inside.children, (one) => one.getBoundingClientRect())
     // No text stands twice on the page.
-    probe.replaceChildren()
+    inside.replaceChildren()
     return seen
   }
   const size: TextSize = {

@@ -205,7 +205,13 @@ function AgentProfile({ agentId }: { agentId: string }) {
           own={own}
           onClose={() => {
             setRemoving(false)
-            window.setTimeout(() => document.getElementById('agent-remove-open')?.focus(), 0)
+            window.setTimeout(() => {
+              const opener = document.getElementById('agent-remove-open')
+              opener?.focus()
+              // A phone doesn't show it: there the ⋯ menu opened the panel.
+              if (document.activeElement !== opener)
+                document.querySelector<HTMLElement>('.bold-agent-more-btn')?.focus()
+            }, 0)
           }}
         />
       )}

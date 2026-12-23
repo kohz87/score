@@ -94,6 +94,18 @@ function withoutSpans(text: string, found: [number, number][]): string {
   return result + text.slice(copied)
 }
 
+/** A place where files are, so that a value that merely begins with a slash, as a key can, isn't taken for a path. */
+const PLACES = 'app|bin|etc|home|lib|mnt|opt|root|run|sbin|srv|tmp|usr|var|work|workspace'
+const PATH = new RegExp(
+  `^(["']?)(?:\\.{1,2}/|~/|/(?=(?:${PLACES})/)|/(?=[\\w./-]+\\.(?:sh|bash|py|js|mjs|cjs|ts|rb|pl|php)\\1$))[\\w.@%+-]+(?:/[\\w.@%+-]+)*/?\\1$`,
+)
+/**
+ * Whether the value after a name such as `TOKEN` is the path of a file: `TOKEN=./x.sh; sh $TOKEN` has to show what runs
+ * (R3-2k). Anything in it that could be the body of a key keeps it hidden.
+ */
+const isPath = (value: string): boolean =>
+  PATH.test(value) && !hasKeyBody(value) && !/(?=[\w-]{16})[\w-]*\d/.test(value)
+
 /** Scrub before cutting: a truncated secret must never become an unrecognizable prefix. */
 export function redact(text: string): string {
   return (
@@ -128,8 +140,8 @@ export function redact(text: string): string {
       .replace(/ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}/g, '[redacted]')
       .replace(
         /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/gi,
-        (match: string, prefix: string, key: string) =>
-          credentialKey(key) ? `${prefix}[redacted]` : match,
+        (match: string, prefix: string, key: string, value: string) =>
+          credentialKey(key) && !isPath(value) ? `${prefix}[redacted]` : match,
       )
       .replace(
         /(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*/gi,
