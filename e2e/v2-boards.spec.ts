@@ -45,9 +45,9 @@ async function windowOn(
 }
 /** A new card with these words. */
 async function write(page: Page, kind: 'Sticky' | 'Box', text: string) {
-  const before = await item(page, 'New card').count()
   await button(page, `+ ${kind}`).click()
-  await expect(item(page, 'New card')).toHaveCount(before + 1)
+  // One's own is the chosen one; another "New card" may be on its way to its text in the other window.
+  await expect(page.locator('[data-selected]')).toContainText('New card')
   await page.locator('[data-selected]').dblclick()
   await field(page).fill(text)
   await page.locator('.board-hint').click()
@@ -222,7 +222,8 @@ test('without a mouse: from an empty board to an exported SVG', async ({ page })
   await expect(async () => {
     await keyboard.press('Tab')
     await expect(canvas).toBeFocused({ timeout: 100 })
-  }).toPass({ timeout: 20_000 })
+    // Some 25 stops of the page come first.
+  }).toPass({ timeout: 20_000, intervals: [50] })
   const said = page.locator('.bold-sr-only[role=status]').filter({ hasText: /./ })
 
   await keyboard.press('s')

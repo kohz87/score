@@ -93,6 +93,79 @@ test('what an agent drew is taken back with one button', async ({ page }) => {
   expect(server.undos).toMatchObject([{ runId: 'run-1' }])
 })
 
+for (const scheme of ['dark', 'light'] as const)
+  for (const [width, height] of [
+    [1180, 800],
+    [1000, 800],
+    [800, 700],
+    [620, 700],
+    [390, 844],
+    [320, 640],
+  ] as const)
+    test.describe(`${scheme} ${width}px`, () => {
+      test.use({ viewport: { width, height }, colorScheme: scheme })
+      test('without the panel, what agents drew is taken back beside Undo, and no card moves', async ({
+        page,
+      }) => {
+        const { board, server } = await open(page)
+        const card = item(page, 'Announce')
+        const before = [await card.boundingBox(), await canvasOf(page).boundingBox()]
+        const long = 'designer-with-a-very-long-name-that-fits-nowhere-at-all'
+        for (const [by, y] of [
+          ['designer', 420],
+          [long, 520],
+        ] as const)
+          board.act({ type: 'add', item: testCard({ x: 60, y }) }, agentOf(by), `run-${by}`)
+        const runs = page.getByRole('button', { name: /^Undo what/ })
+        await expect(runs).toHaveCount(2)
+        await shot(page, `undo-run-${scheme}-${width}`)
+        expect([await card.boundingBox(), await canvasOf(page).boundingBox()]).toEqual(before)
+        const [undo, tools] = await Promise.all([
+          button(page, 'Undo').boundingBox(),
+          page.locator('.board-tools').boundingBox(),
+        ])
+        for (const one of await runs.all()) {
+          const box = (await one.boundingBox())!
+          expect(box.x + box.width).toBeLessThanOrEqual(width - 8)
+          // Right under Undo; in a narrow window, where the tools begin.
+          if (width > 700) expect(box.x + box.width).toBeCloseTo(undo!.x + undo!.width, 0)
+          else expect(box.x).toBeCloseTo((await button(page, '+ Sticky').boundingBox())!.x, 0)
+          expect(box.y).toBeGreaterThanOrEqual(tools!.y + tools!.height)
+        }
+        await button(page, 'Undo what designer drew').click()
+        await expect(runs).toHaveCount(1)
+        await expect(page.locator('[data-board-item]')).toHaveCount(6)
+        await expect(canvasOf(page)).toBeFocused()
+        expect(server.undos).toMatchObject([{ runId: 'run-designer' }])
+      })
+      test('the list of keys opens and closes, and the focus goes back', async ({ page }) => {
+        await open(page)
+        const list = page.getByRole('dialog', { name: 'Keys' })
+        await canvasOf(page).focus()
+        await page.keyboard.press('Shift+?')
+        await expect(list).toBeVisible()
+        await shot(page, `keys-${scheme}-${width}`)
+        // Nothing of it is wider than its place.
+        const wide = await list.evaluate((dialog) =>
+          [dialog, ...dialog.querySelectorAll('.board-keys, .board-keys *, .bold-move-body')]
+            .filter((one) => one.scrollWidth > one.clientWidth + 1 && one.clientWidth > 0)
+            .map((one) => one.outerHTML.slice(0, 80)),
+        )
+        expect(wide).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(list).toHaveCount(0)
+        await expect(canvasOf(page)).toBeFocused()
+        // A phone has no room for the button, nor keys.
+        await expect(button(page, 'Keys')).toHaveCount(width > 600 ? 1 : 0)
+        if (width <= 600) return
+        await button(page, 'Keys').click()
+        await expect(list).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(list).toHaveCount(0)
+        await expect(button(page, 'Keys')).toBeFocused()
+      })
+    })
+
 test('the files: an SVG that is drawn as the board is, and a PNG of twice its size', async ({
   page,
 }) => {

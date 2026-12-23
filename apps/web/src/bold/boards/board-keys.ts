@@ -31,6 +31,23 @@ export type KeyAct =
   | { does: 'edit' | 'pick' | 'connect' | 'leave connect' | 'let go' | 'delete' | 'menu' | 'undo' }
   | { does: 'add'; kind: BoardItemKind }
   | { does: 'zoom'; to: 'in' | 'out' | 'whole' }
+  | { does: 'help' }
+
+/** One line of the list a person can open, and what the keyboard goes by: a key that isn't here does nothing. */
+export interface KeyRow {
+  /** As a key press names them, letters small. */
+  keys: readonly string[]
+  /** Other keys that do the same, with Shift or without; the list leaves them out. */
+  also?: readonly string[]
+  /** With Shift, or without; undefined: either. */
+  shift?: boolean
+  control?: true
+  /** It goes on while the key is held down. */
+  held?: true
+  words: string
+  /** Null: here and now the key does nothing. */
+  act(state: KeyState, key: string): KeyAct | null
+}
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -38,38 +55,92 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 }
-const NEW: Record<string, BoardItemKind> = { s: 'sticky', b: 'box', f: 'frame' }
-const ZOOMS: Record<string, 'in' | 'out' | 'whole'> = {
-  ...{ '+': 'in', '=': 'in', '-': 'out', '−': 'out', '0': 'whole' },
+const reach =
+  (by: 1 | -1): KeyRow['act'] =>
+  ({ empty, leaving }) =>
+    empty || leaving ? null : { does: 'reach', by }
+const move =
+  (step: number): KeyRow['act'] =>
+  ({ chosen, connecting }, key) => {
+    const [x, y] = ARROWS[key]!
+    return chosen === 'item' && !connecting ? { does: 'move', x: x * step, y: y * step } : null
+  }
+const add =
+  (kind: BoardItemKind): KeyRow['act'] =>
+  ({ connecting }) =>
+    connecting ? null : { does: 'add', kind }
+const zoom = (to: 'in' | 'out' | 'whole') => (): KeyAct => ({ does: 'zoom', to })
+
+export const KEYS: readonly KeyRow[] = [
+  { keys: ['Tab'], shift: false, held: true, words: 'Next card or connection', act: reach(1) },
+  { keys: ['Tab'], shift: true, held: true, words: 'Previous one', act: reach(-1) },
+  { keys: Object.keys(ARROWS), shift: false, held: true, words: 'Move the card', act: move(10) },
+  { keys: Object.keys(ARROWS), shift: true, held: true, words: 'Move it a little', act: move(1) },
+  {
+    keys: ['Enter'],
+    words: 'Edit, or pick to connect',
+    act: ({ chosen, connecting }) =>
+      chosen === 'item' ? { does: connecting ? 'pick' : 'edit' } : null,
+  },
+  {
+    keys: ['Delete'],
+    also: ['Backspace'],
+    words: 'Delete what is chosen',
+    act: ({ chosen, connecting }) => (chosen && !connecting ? { does: 'delete' } : null),
+  },
+  {
+    keys: ['F10'],
+    shift: true,
+    also: ['ContextMenu'],
+    words: 'Menu of the card',
+    act: ({ chosen, connecting }) => (chosen === 'item' && !connecting ? { does: 'menu' } : null),
+  },
+  {
+    keys: ['Escape'],
+    words: 'Let go, then Tab leaves',
+    act: ({ connecting }) => ({ does: connecting ? 'leave connect' : 'let go' }),
+  },
+  { keys: ['s'], words: 'New sticky', act: add('sticky') },
+  { keys: ['b'], words: 'New box', act: add('box') },
+  { keys: ['f'], words: 'New frame', act: add('frame') },
+  {
+    keys: ['c'],
+    words: 'Connect two cards',
+    act: ({ connecting }) => ({ does: connecting ? 'leave connect' : 'connect' }),
+  },
+  {
+    keys: ['z'],
+    ...{ shift: false, control: true, held: true },
+    words: 'Undo',
+    act: ({ connecting }) => (connecting ? null : { does: 'undo' }),
+  },
+  { keys: ['+'], also: ['='], held: true, words: 'Zoom in', act: zoom('in') },
+  { keys: ['-'], also: ['−'], held: true, words: 'Zoom out', act: zoom('out') },
+  { keys: ['0'], held: true, words: 'Zoom to 100%', act: zoom('whole') },
+  { keys: ['?'], words: 'This list', act: () => ({ does: 'help' }) },
+]
+
+const CAPS: Record<string, string> = {
+  ...{ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' },
+  ...{ Escape: 'Esc', '-': '−' },
 }
+/** What stands on the keys of a row, those that are pressed together one by one. */
+export const capsOf = ({ keys, shift, control }: KeyRow): string[] => [
+  ...(control ? ['Ctrl'] : []),
+  ...(shift ? ['Shift'] : []),
+  keys.map((key) => CAPS[key] ?? (key.length === 1 ? key.toUpperCase() : key)).join(' '),
+]
 
 /** Null: the key is the browser's. */
 export function keyAct(press: KeyPress, state: KeyState): KeyAct | null {
-  const { shift, control, alt, again } = press
+  if (state.editing || state.dialog || press.alt) return null
   // With Caps Lock the letters are the same keys.
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key
-  if (state.editing || state.dialog || alt) return null
-  if (control) return key === 'z' && !shift && !state.connecting ? { does: 'undo' } : null
-
-  if (key === 'Tab')
-    return state.empty || state.leaving ? null : { does: 'reach', by: shift ? -1 : 1 }
-  const zoom = ZOOMS[key]
-  if (zoom) return { does: 'zoom', to: zoom }
-  const arrow = ARROWS[key]
-  if (arrow) {
-    if (state.chosen !== 'item' || state.connecting) return null
-    const by = shift ? 1 : 10
-    return { does: 'move', x: arrow[0] * by, y: arrow[1] * by }
+  for (const { keys, also, shift, control = false, held, act } of KEYS) {
+    if (press.control !== control || (press.again && !held)) continue
+    const its = keys.includes(key) && (shift === undefined || shift === press.shift)
+    const does = its || also?.includes(key) ? act(state, key) : null
+    if (does) return does
   }
-  // What a key does once it doesn't do again while it is held down.
-  if (again) return null
-  if (key === 'Escape') return { does: state.connecting ? 'leave connect' : 'let go' }
-  if (key === 'c') return { does: state.connecting ? 'leave connect' : 'connect' }
-  if (state.connecting) return key === 'Enter' && state.chosen === 'item' ? { does: 'pick' } : null
-  const kind = NEW[key]
-  if (kind) return { does: 'add', kind }
-  if ((key === 'Delete' || key === 'Backspace') && state.chosen) return { does: 'delete' }
-  if (state.chosen !== 'item') return null
-  if (key === 'Enter') return { does: 'edit' }
-  return key === 'ContextMenu' || (key === 'F10' && shift) ? { does: 'menu' } : null
+  return null
 }
