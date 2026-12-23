@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
+import { TESTED_CHROMIUM } from '../apps/server/src/apps/browsers.ts'
 import { reachServer } from '../apps/server/test/apps/reach-server.ts'
 import { frame, pause, press, unprotected } from './app-reach-helpers.ts'
 import { outsideWithBrowser, type OutsideWithBrowser } from './app-reach-outside.ts'
@@ -62,6 +63,15 @@ const inGroups = (size: number) =>
   Array.from({ length: Math.ceil(ALL.length / size) }, (_, n) => ALL.slice(n * size, n * size + size)) // prettier-ignore
 
 test.describe.configure({ mode: 'default', timeout: 300_000 })
+
+test('U3-1d: this browser is one of those in which apps run their scripts', async () => {
+  const { out } = await setUp()
+  const version = out.context.browser()!.version()
+  expect(
+    TESTED_CHROMIUM,
+    `Chromium ${version} is new here: add it to apps/browsers.ts, and keep it only if this file and v2-app-walls pass`,
+  ).toContain(Number(version.split('.')[0]))
+})
 
 test('the control: from an unprotected page each way gets out', async () => {
   const { control, out, pages } = await setUp()

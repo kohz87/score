@@ -93,6 +93,24 @@ test('U3-1e, U3-1f: an app reads nothing of Score and asks the person for nothin
   }
 })
 
+test('U3-1f: without a click an app writes nothing to the clipboard', async () => {
+  const { context } = await browser()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const copy = STILL_CAN['write to the clipboard the old way']!
+  const { page, said, url } = await inScore(context, [
+    `<p>App</p><script>const copy=()=>console.log('answer '+${copy});copy();setTimeout(copy,300)</script>`,
+  ])
+  const holder = await context.newPage()
+  await holder.goto(url)
+  await holder.evaluate(() => navigator.clipboard.writeText('mine'))
+  await page.bringToFront()
+  await frame(page, '/api/trial/0')
+  const answers = () => said.filter((one) => one.startsWith('answer'))
+  await expect.poll(answers).toEqual(['answer false', 'answer false'])
+  await holder.bringToFront()
+  expect(await holder.evaluate(() => navigator.clipboard.readText())).toBe('mine')
+})
+
 /** What a script could do to have WebRTC in spite of the guard before it. */
 const SEES = `console.log('sees '+[typeof RTCPeerConnection,typeof webkitRTCPeerConnection,typeof WebTransport])`
 const inScript = (code: string) => `<script>${code};${SEES}</script>`

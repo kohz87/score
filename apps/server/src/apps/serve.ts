@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { sendContained, sendPage } from '../http/page-view.ts'
+import { scriptsIn } from './browsers.ts'
 import { appPage } from './page.ts'
 
 /**
@@ -9,9 +10,10 @@ import { appPage } from './page.ts'
 export const isFrameOfScore = (headers: FastifyRequest['headers']): boolean =>
   headers['sec-fetch-dest'] === 'iframe' && headers['sec-fetch-site'] === 'same-origin'
 
-/** An app: with its scripts in a frame of Score's, and anywhere else as a still page. */
+/** An app: with its scripts in a frame of Score's in a browser whose walls were tested, and anywhere else as a still page. */
 export function sendApp(request: FastifyRequest, reply: FastifyReply, html: string): FastifyReply {
-  if (!isFrameOfScore(request.headers)) return sendPage(reply, html)
+  if (!isFrameOfScore(request.headers) || !scriptsIn(request.headers).run)
+    return sendPage(reply, html)
   const { page, policy } = appPage(html)
   return sendContained(reply, page, policy)
 }

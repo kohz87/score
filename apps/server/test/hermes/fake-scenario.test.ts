@@ -61,6 +61,9 @@ test('the whole fake scenario passes real ingest validation and covers every scr
         // Boards (RT.U2) are drawn by people and by agents' tools.
         type !== 'board.changed' &&
         type !== 'board.upserted' &&
+        // Apps (RT.U3) are made by a person from a file.
+        type !== 'app.upserted' &&
+        type !== 'app.data.changed' &&
         // Kanban attempts come from the attempts projection (5.17a-1), never from the scripted scenario.
         type !== 'attempt.updated' &&
         // Orchestrations (7.5a) are started by a person, never by the scripted scenario.
