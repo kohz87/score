@@ -117,7 +117,10 @@ test('a newer CLI version runs without asking; one whose help changed what Score
     readFileSync(
       fileURLToPath(new URL('../fixtures/coding/help/claude-code.txt', import.meta.url)),
       'utf8',
-    ).replace('ignoring all other MCP configurations', 'merged with your other MCP configurations'),
+    ).replace(
+      /ignoring all other\s+MCP configurations/,
+      'merged with your other MCP configurations',
+    ),
   )
   setEnv('SCORE_CODING_FAKE_HELP', changed)
   await boot({ version: '9.9.9' })

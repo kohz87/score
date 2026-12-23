@@ -12,15 +12,16 @@ const help = (name: string) =>
 const claude = DRIVERS['claude-code'].worker!.help
 const codex = DRIVERS.codex.worker!.help
 
-test('the help of Claude Code 2.1.311 and Codex 0.164.0 documents every flag as declared', () => {
+test('the help of Claude Code 2.1.311 and 2.1.355 and Codex 0.164.0 documents every flag as declared', () => {
   expect(helpMismatch(help('claude-code'), claude)).toBeNull()
+  expect(helpMismatch(help('claude-code-2.1.311'), claude)).toBeNull()
   expect(helpMismatch(help('codex'), codex)).toBeNull()
 })
 
 const agy = DRIVERS.antigravity.helpCheck!.help
 
 test('Antigravity (RT.CC-2): every flag a turn can use is checked, with the words Score passes to it', () => {
-  // The text is hand-made: no real one is in the repository.
+  // The real text of 1.6.1.
   expect(helpMismatch(help('antigravity'), agy)).toBeNull()
   const checked = agy.flags.map((entry) => entry.flag)
   for (const permission of ['read-only', 'workspace-write', 'full'] as const)
@@ -36,9 +37,22 @@ test('Antigravity (RT.CC-2): every flag a turn can use is checked, with the word
         .split(/[\s,]+/)
         .includes(flag)
     expect(helpMismatch(lines.filter((line) => !names(line)).join('\n'), agy), flag).toBe(flag)
-    for (const phrase of phrases)
-      expect(helpMismatch(help('antigravity').replace(phrase, 'other'), agy), phrase).toBe(flag)
+    // In its own entry: `--input-format` names "stream-json" as well.
+    for (const phrase of phrases.flat()) {
+      const own = (line: string) => line.trim().startsWith(`${flag} `)
+      const other = lines.map((line) => (own(line) ? line.replace(phrase, 'other') : line))
+      expect(helpMismatch(other.join('\n'), agy), phrase).toBe(flag)
+    }
   }
+})
+
+test('a phrase with several wordings holds with any of them, and with none of them it doesn’t', () => {
+  const flags = [{ flag: '--quiet', phrases: [['Say little', 'Say less'], 'on the screen'] }]
+  const says = (words: string) => helpMismatch(`  --quiet  ${words}\n`, { args: [], flags })
+  expect(says('Say little on the screen')).toBeNull()
+  expect(says('Say less on the screen')).toBeNull()
+  expect(says('Say less')).toBe('--quiet')
+  expect(says('Say more on the screen')).toBe('--quiet')
 })
 
 test('every flag a worker launch neutralises is in the help check', () => {
@@ -51,7 +65,7 @@ test('every flag a worker launch neutralises is in the help check', () => {
 test('a changed description, a dropped choice or a missing flag names the flag', () => {
   expect(
     helpMismatch(
-      help('claude-code').replace('ignoring all other MCP configurations', 'and the others'),
+      help('claude-code').replace(/ignoring all other\s+MCP configurations/, 'and the others'),
       claude,
     ),
   ).toBe('--strict-mcp-config')

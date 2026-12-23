@@ -34,6 +34,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'boards',
   'apps',
   'code',
+  'coding-switch',
   'agent-engine',
   'agent-fallback',
   'agent-file',

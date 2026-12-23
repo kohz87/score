@@ -9,6 +9,26 @@ import { CodingRuntimeBase } from './service-base.ts'
 import type { ActiveRun } from './service-types.ts'
 import { getCodingAgent, type StoredCodingAgent } from './store.ts'
 
+/** Antigravity's, in the person's home. */
+const OWN_FOLDER = '.gemini'
+
+/**
+ * What the chat adds when an answer of Antigravity names a file in the program's own folder: in "Read only" it may keep a plan
+ * there. Only the answer's words are looked at; the folder is never opened.
+ */
+export function ownPlanNote(
+  { keepsOwnPlans, label }: Pick<ReturnType<typeof driverFor>, 'keepsOwnPlans' | 'label'>,
+  home: string,
+  answer: string | null | undefined,
+): string | null {
+  if (!keepsOwnPlans || !answer) return null
+  const folder = join(home, OWN_FOLDER)
+  // As a path, as a link writes it, and short.
+  return [folder, encodeURI(folder), `~/${OWN_FOLDER}`].some((at) => answer.includes(`${at}/`))
+    ? `${label} kept a plan of its own in its own folder, which Score doesn’t open.`
+    : null
+}
+
 /** Why a turn's program isn't started after all: the cause for an executor, the sentence for the person. */
 export interface LateRefusal {
   cause: string
@@ -153,8 +173,8 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
       join(home, '.claude', '.credentials*'),
       join(home, '.codex', 'auth*'),
       // Antigravity's sign-in and config live under ~/.gemini (no deny rules in agy itself: its sandbox is the barrier).
-      join(home, '.gemini', 'antigravity-cli', '**'),
-      join(home, '.gemini', '**'),
+      join(home, OWN_FOLDER, 'antigravity-cli', '**'),
+      join(home, OWN_FOLDER, '**'),
     ]
   }
 

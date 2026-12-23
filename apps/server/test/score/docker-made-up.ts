@@ -13,12 +13,20 @@ export const INSTALLATION = '0123456789abcdef'
 export const IMAGE = { name: 'example/tools:1', digest: `sha256:${'ab'.repeat(32)}` }
 
 /** Lets everything run that doesn't wait for the clock. The runner looks at real folders, so one look is waited for too. */
+/**
+ * Work of the real computer that a test knows of. The made-up time stands still until it is done, or on a busy machine hours
+ * would pass between a question to the disk and its answer.
+ */
+export const realWork = new Set<Promise<unknown>>()
 async function settle(): Promise<void> {
-  for (let n = 0; n < 2; n += 1) {
-    await turn()
-    await lstat('/')
-    await turn()
-  }
+  do {
+    await Promise.allSettled(realWork)
+    for (let n = 0; n < 2; n += 1) {
+      await turn()
+      await lstat('/')
+      await turn()
+    }
+  } while (realWork.size > 0)
 }
 
 export class MadeUpClock implements Clock {

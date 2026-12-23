@@ -159,11 +159,17 @@ export const claudeDriver: CodingDriver = {
     },
     help: {
       args: ['--help'],
-      // The wording of 2.1.311 (2026-10-27). Lists that grow (permission modes) are checked for the entries Score uses.
+      // The wording of 2.1.311 (2026-10-27) and, where it differs, of 2.1.355 (2026-12-24). There "--strict-mcp-config" keeps
+      // the servers that are built in; what the person configured is ignored as before. By their documentation both levels of a
+      // worker refuse a tool of such a server (it would prompt); that wasn't tried.
+      // Lists that grow (permission modes) are checked for the entries Score uses.
       flags: [
         { flag: '--print', phrases: ['Print response and exit'] },
         { flag: '--output-format', phrases: ['"stream-json" (realtime streaming)'] },
-        { flag: '--verbose', phrases: ['Override verbose mode setting from config'] },
+        {
+          flag: '--verbose',
+          phrases: [['Override verbose mode setting from config', 'Override the verbose setting']],
+        },
         { flag: '--model', phrases: ['Model for the current session.'] },
         { flag: '--resume', phrases: ['Resume a conversation by session ID'] },
         {
@@ -177,7 +183,10 @@ export const claudeDriver: CodingDriver = {
         {
           flag: '--tools',
           phrases: [
-            'Specify the list of available tools from the built-in set. Use "" to disable all tools',
+            [
+              'Specify the list of available tools from the built-in set. Use "" to disable all tools',
+              'Built-in tools to make available: "" for none',
+            ],
           ],
         },
         { flag: '--disallowed-tools', phrases: ['list of tool names to deny'] },
@@ -185,7 +194,10 @@ export const claudeDriver: CodingDriver = {
         {
           flag: '--settings',
           phrases: [
-            'Path to a settings JSON file or a JSON string to load additional settings from',
+            [
+              'Path to a settings JSON file or a JSON string to load additional settings from',
+              'Settings file or JSON string to load more settings from',
+            ],
           ],
         },
         {
@@ -195,7 +207,10 @@ export const claudeDriver: CodingDriver = {
         {
           flag: '--strict-mcp-config',
           phrases: [
-            'Only use MCP servers from --mcp-config, ignoring all other MCP configurations',
+            [
+              'Only use MCP servers from --mcp-config, ignoring all other MCP configurations',
+              'Only use built-in MCP servers and those from --mcp-config, ignoring all other MCP configurations',
+            ],
           ],
         },
       ],

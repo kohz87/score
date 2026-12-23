@@ -94,6 +94,8 @@ vi.mock('../src/hermes/index.ts', () => ({
   sweepKanbanDenials: mocks.sweepKanbanDenials,
   RewindBroker: class {},
   FakePort: class {},
+  // Code has its own tests (test/code); startup only hands on what runs its commands.
+  fakeCode: vi.fn(() => ({})),
   attachFakeLead: vi.fn(),
   // Moving an agent away from Hermes has its own tests (test/hermes-copy); startup only hands the reader on.
   createHermesCopySource: vi.fn(() => ({})),

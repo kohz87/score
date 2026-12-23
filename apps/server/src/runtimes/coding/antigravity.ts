@@ -61,6 +61,7 @@ const Result = z.object({
 })
 
 const FILE_EDIT_TOOLS = new Set([
+  'write_file', // 1.6.1
   'write_to_file',
   'replace_file_content',
   'multi_replace_file_content',
@@ -314,6 +315,9 @@ export function parseAntigravityUsage(output: string): UsageReading {
   return { groups: [...byGroup.values()], text }
 }
 
+export const ANSWER_HERE =
+  'Give your whole answer in this reply itself. Don’t write a plan document or any other file for it, and don’t ask for a plan to be approved.'
+
 // 1.3.6 and 1.4.0: real read-only turns on gemini-4-argon-medium on 2026-10-16 (owner-approved), record shapes
 // unchanged (1.4.0 also with two file-tool calls); 1.4.0's /usage adds a weekly-only "Gemini 4 Argon" group.
 const TESTED = ['1.3.3', '1.3.6', '1.4.0']
@@ -327,6 +331,9 @@ export const antigravityDriver: CodingDriver = {
   supported: true,
   quota: 'Uses your Google Antigravity plan quota (5-hour and weekly limits).',
   promptVia: 'argv',
+  // Its plan mode writes a plan document into its own folder and answers with the address of that, even to "Say OK." (1.6.1).
+  keepsOwnPlans: true,
+  levelNote: (permission) => (permission === 'read-only' ? ANSWER_HERE : null),
   // Live-verified on 1.3.3 with decoy-file probes (2026-10-11); SCORE_CODING_VERIFIED_ANTIGRAVITY can narrow it.
   verifiedPermissions: ['read-only', 'workspace-write', 'full'],
   warning:
@@ -339,7 +346,7 @@ export const antigravityDriver: CodingDriver = {
     help: {
       args: ['--help'],
       flags: [
-        { flag: '-p', phrases: [] },
+        { flag: '-p', phrases: ['--print'] },
         { flag: '--output-format', phrases: ['stream-json'] },
         { flag: '--mode', phrases: ['plan', 'accept-edits'] },
         { flag: '--sandbox', phrases: [] },

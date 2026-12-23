@@ -74,8 +74,12 @@ test('fake startup streams the scenario and exposes the same adapter status in s
           (frame.data as { data: { roomId: string } }).data.roomId === 'room-activity-feed',
       ),
     ).toBe(true)
+    // Code looks at the folder of an agent again when its step ended (RT.U4-2), at most once a second: how many that makes
+    // depends on the machine, so they are counted on their own.
+    const isFolder = (frame: (typeof replay.frames)[number]) => frame.type === 'code.folder.changed'
     const base = createScenario(0).length + 4 + derived + derivedRooms + jobFrames.length
-    const totalNow = () => base + replay.frames.filter(isTeamRoom).length
+    const totalNow = () =>
+      base + replay.frames.filter((frame) => isTeamRoom(frame) || isFolder(frame)).length
     await vi.waitFor(() => expect(replay.seqs).toHaveLength(totalNow()), { timeout: 5000 })
     const total = totalNow()
     expect(replay.seqs).toEqual(Array.from({ length: total }, (_, index) => index + 1))
@@ -86,7 +90,8 @@ test('fake startup streams the scenario and exposes the same adapter status in s
             frame.id !== undefined &&
             frame.type !== 'room.upserted' &&
             frame.type !== 'job.upserted' &&
-            frame.type !== 'brief.upserted',
+            frame.type !== 'brief.upserted' &&
+            !isFolder(frame),
         )
         .map((frame) => frame.type),
     ).toEqual(
@@ -94,6 +99,13 @@ test('fake startup streams the scenario and exposes the same adapter status in s
         .map((step) => step.kind)
         .filter((kind) => kind !== 'room.upserted' && kind !== 'brief.upserted'),
     )
+    const folders = replay.frames.filter(isFolder)
+    expect(folders.length).toBeGreaterThan(0)
+    const agentIds = ['lead', 'builder', 'reviewer', 'designer']
+    for (const { data } of folders)
+      expect(agentIds).toContain(
+        (data as { data: { folder: string } }).data.folder.split(':').at(-1),
+      )
     expect(briefStatuses()[0]).toBe('running')
     expect(stream.frames.some((frame) => frame.type === 'task.upserted')).toBe(true)
     expect(replay.failure).toBeUndefined()

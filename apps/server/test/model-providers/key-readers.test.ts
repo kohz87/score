@@ -8,7 +8,11 @@ test('who can read a key, for every engine and every fact (design 5.3)', () => {
     for (const confinedScoreLocal of [false, true])
       for (const engine of [...EngineSchema.options, null]) {
         const named = keyReaders([agent('lead', engine)], { codexConfined, confinedScoreLocal })
-        const reads = engine === 'hermes' || (engine === 'codex' && !codexConfined)
+        // Claude Code and Antigravity run as the person's own account since they came back (decisions 200, 201).
+        const reads =
+          engine === 'codex'
+            ? !codexConfined
+            : engine !== null && ['hermes', 'claude-code', 'antigravity'].includes(engine)
         expect(named).toEqual(reads ? [{ agentId: 'lead', name: 'The lead', engine }] : [])
       }
 })

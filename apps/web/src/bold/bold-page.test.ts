@@ -14,12 +14,16 @@ function bareParts(css: string): string[] {
   const parts: string[] = []
   // At-rules may adjust a part for a width; only the plain rules, which start a line, give its base.
   for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^([^\s{}@][^{}@]*)\{/gm)) {
-    const list = rule[1]!.replace(/\s+/g, ' ').replace(/:is\(([^()]*)\)(?= ?(?:,|$))/g, '$1')
-    for (const selector of list.split(',')) {
-      const bare = /^(?:\[data-ui='bold'\] |\.bold-settings-page )?(\.[\w-]+)$/.exec(
-        selector.trim(),
-      )
-      if (bare) parts.push(bare[1]!)
+    // Between the selectors, not inside an `:is(...)`.
+    for (const selector of rule[1]!.replace(/\s+/g, ' ').split(/,(?![^()]*\))/)) {
+      // What stands before a list belongs to each of its names: `.foot :is(a, .link)` is a link in a foot, not every link.
+      const [, before = '', list = selector] = /^(.*):is\(([^()]*)\)$/.exec(selector.trim()) ?? []
+      for (const name of list.split(',')) {
+        const bare = /^(?:\[data-ui='bold'\] |\.bold-settings-page )?(\.[\w-]+)$/.exec(
+          `${before}${name.trim()}`,
+        )
+        if (bare) parts.push(bare[1]!)
+      }
     }
   }
   return parts
@@ -40,6 +44,17 @@ test.each([
   expect(sheets.filter(({ css }) => bareParts(css).includes(part)).map(({ file }) => file)).toEqual(
     [home],
   )
+})
+
+test('a base rule is found alone and in a list, and what stands in another part is none', () => {
+  const sheet = (selector: string) => bareParts(`${selector} {\n  color: red;\n}\n`)
+  expect(sheet("[data-ui='bold'] .link")).toEqual(['.link'])
+  expect(sheet("[data-ui='bold'] .foot a,\n[data-ui='bold'] .link")).toEqual(['.link'])
+  expect(sheet("[data-ui='bold'] :is(.btn, .link)")).toEqual(['.btn', '.link'])
+  expect(sheet(':is(.btn, .link), .bold-settings-page .card')).toEqual(['.btn', '.link', '.card'])
+  expect(sheet("[data-ui='bold'] .foot :is(a, .link)")).toEqual([])
+  expect(sheet("[data-ui='bold'] .foot :is(a, .link, .btn)")).toEqual([])
+  expect(sheet("[data-ui='bold'] :is(.btn, .link):disabled")).toEqual([])
 })
 
 test('the shared sheet loads before the app and every page sheet', () => {
