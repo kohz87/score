@@ -2,6 +2,7 @@ import type { AgentSummary, BoardItemKind } from '@score/contract'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
+import { useMediaQuery } from '../../data/use-media.ts'
 import { AskToDraw } from './AskToDraw.tsx'
 import { linkNear, newCard, ZOOM, zoomed } from './board-geometry.ts'
 import {
@@ -15,15 +16,17 @@ import {
   givenUp,
   typing,
 } from './board-model.ts'
-import { BoardCanvas } from './BoardCanvas.tsx'
+import { BoardCanvas, CANVAS } from './BoardCanvas.tsx'
 import { BoardStatus } from './BoardStatus.tsx'
-import { BoardTools, EXPORT_BUTTON } from './BoardTools.tsx'
+import { BoardTools, EXPORT_BUTTON, KEYS_BUTTON } from './BoardTools.tsx'
 import { joinedWords } from './board-words.ts'
 import { CardMenu } from './CardMenu.tsx'
 import type { ItemActs } from './BoardItemView.tsx'
 import { ExportDialog } from './ExportDialog.tsx'
+import { KeysDialog } from './KeysDialog.tsx'
 import { canUndo, unsentOf } from './undo-list.ts'
 import { useBoardKeys } from './use-board-keys.ts'
+import { NO_LIST } from '../bold-shell-model.ts'
 import { focusBack } from '../move-from-hermes/MoveFrame.tsx'
 import { useBoard } from './use-board.ts'
 import { useBoardPointer } from './use-board-pointer.ts'
@@ -44,6 +47,9 @@ export function OpenBoard({
   const [connecting, setConnecting] = useState<{ from: string | null } | null>(null)
   const [menu, setMenu] = useState<{ id: string; byKey: boolean } | null>(null)
   const [exporting, setExporting] = useState(false)
+  /** The list of the keys is open; the focus goes back to where it was opened. */
+  const [listing, setListing] = useState<typeof KEYS_BUTTON | typeof CANVAS | null>(null)
+  const noPanel = useMediaQuery(NO_LIST)
   /** For a screen reader; the same words said twice are heard twice. */
   const [said, setSaid] = useState({ words: '', nth: 0 })
   const say = useCallback((words: string) => setSaid(({ nth }) => ({ words, nth: nth + 1 })), [])
@@ -127,7 +133,7 @@ export function OpenBoard({
     chosen: chosenCard ?? chosenLink,
     state: {
       editing: Boolean(model?.draft),
-      dialog: menu !== null || exporting,
+      dialog: menu !== null || exporting || listing !== null,
       connecting: connecting && (from === null ? 'first' : 'second'),
     },
     choose: setSelected,
@@ -148,6 +154,7 @@ export function OpenBoard({
       setZoom(next)
       say(`${Math.round(next * 100)}%`)
     },
+    help: () => setListing(CANVAS),
   })
 
   const onPointerDown = useBoardPointer({
@@ -209,6 +216,22 @@ export function OpenBoard({
       </div>
     )
 
+  const drawn = model.runs
+    .filter(({ undoId }) => undoId === undefined)
+    .map(({ runId, by }) => (
+      <button
+        key={runId}
+        type="button"
+        className={noPanel ? 'board-tool' : 'btn ghost'}
+        onClick={() => {
+          session.undoRun(runId, () => say('Undone.'))
+          // The button goes now.
+          scroller.current?.focus({ preventScroll: true })
+        }}
+      >
+        Undo what {by.name} drew
+      </button>
+    ))
   return (
     <>
       <BoardTools
@@ -221,8 +244,11 @@ export function OpenBoard({
         onDelete={() => remove((chosenCard ?? chosenLink)!)}
         onUndo={undo}
         onZoom={setZoom}
+        onKeys={() => setListing(KEYS_BUTTON)}
         onExport={() => setExporting(true)}
-      />
+      >
+        {noPanel && drawn.length > 0 && <span className="board-drawn">{drawn}</span>}
+      </BoardTools>
       <div className="board-cols">
         <div className="board-work">
           <BoardCanvas
@@ -270,24 +296,19 @@ export function OpenBoard({
             onNotice={() => session.act((now) => ({ ...now, notice: null }))}
           />
         </div>
-        <AskToDraw board={{ id: boardId, name }}>
-          {model.runs
-            .filter(({ undoId }) => undoId === undefined)
-            .map(({ runId, by }) => (
-              <button
-                key={runId}
-                type="button"
-                className="btn ghost"
-                onClick={() => session.undoRun(runId, () => say('Undone.'))}
-              >
-                Undo what {by.name} drew
-              </button>
-            ))}
-        </AskToDraw>
+        <AskToDraw board={{ id: boardId, name }}>{drawn}</AskToDraw>
       </div>
       <p className="bold-sr-only" role="status">
         <span key={said.nth}>{said.words}</span>
       </p>
+      {listing && (
+        <KeysDialog
+          onClose={() => {
+            setListing(null)
+            focusBack(listing)
+          }}
+        />
+      )}
       {exporting && (
         <ExportDialog
           name={name}

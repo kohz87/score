@@ -1,4 +1,5 @@
 import type { BoardItemKind } from '@score/contract'
+import type { ReactNode } from 'react'
 import { ZOOM, zoomed } from './board-geometry.ts'
 
 const ADD: [BoardItemKind, string][] = [
@@ -7,8 +8,9 @@ const ADD: [BoardItemKind, string][] = [
   ['frame', '+ Frame'],
 ]
 
-/** Where the focus goes back to when the dialog closes. */
+/** Where the focus goes back to when a dialog closes. */
 export const EXPORT_BUTTON = 'board-export'
+export const KEYS_BUTTON = 'board-keys'
 
 /** The tool row. */
 export function BoardTools({
@@ -21,7 +23,9 @@ export function BoardTools({
   onDelete,
   onUndo,
   onZoom,
+  onKeys,
   onExport,
+  children,
 }: {
   /** `first`: a click on the first card is waited for; `second`: on the target. */
   connecting: 'first' | 'second' | null
@@ -33,7 +37,10 @@ export function BoardTools({
   onDelete: () => void
   onUndo: () => void
   onZoom: (zoom: number) => void
+  onKeys: () => void
   onExport: () => void
+  /** What stands with Undo: what agents have just drawn, where there is no panel for it. */
+  children?: ReactNode
 }) {
   return (
     <div className="board-tools" role="group" aria-label="Tools">
@@ -57,34 +64,41 @@ export function BoardTools({
       <button type="button" className="board-tool" disabled={!canDelete} onClick={onDelete}>
         Delete
       </button>
-      <button type="button" className="board-tool" disabled={!canUndo} onClick={onUndo}>
-        Undo
-      </button>
-      <span className="board-gap" />
-      <span className="board-zooms">
-        <button
-          type="button"
-          className="board-zoom"
-          aria-label="Zoom out"
-          disabled={zoom <= ZOOM.min}
-          onClick={() => onZoom(zoomed(zoom, -ZOOM.step))}
-        >
-          −
+      <span className="board-undo">
+        <button type="button" className="board-tool" disabled={!canUndo} onClick={onUndo}>
+          Undo
         </button>
-        <span className="board-percent">{Math.round(zoom * 100)}%</span>
-        <button
-          type="button"
-          className="board-zoom"
-          aria-label="Zoom in"
-          disabled={zoom >= ZOOM.max}
-          onClick={() => onZoom(zoomed(zoom, ZOOM.step))}
-        >
-          +
+        {children}
+      </span>
+      <span className="board-end">
+        <button type="button" className="board-quiet" id={KEYS_BUTTON} onClick={onKeys}>
+          Keys
+        </button>
+        <span className="board-zooms">
+          <button
+            type="button"
+            className="board-zoom"
+            aria-label="Zoom out"
+            disabled={zoom <= ZOOM.min}
+            onClick={() => onZoom(zoomed(zoom, -ZOOM.step))}
+          >
+            −
+          </button>
+          <span className="board-percent">{Math.round(zoom * 100)}%</span>
+          <button
+            type="button"
+            className="board-zoom"
+            aria-label="Zoom in"
+            disabled={zoom >= ZOOM.max}
+            onClick={() => onZoom(zoomed(zoom, ZOOM.step))}
+          >
+            +
+          </button>
+        </span>
+        <button type="button" className="board-tool" id={EXPORT_BUTTON} onClick={onExport}>
+          Export
         </button>
       </span>
-      <button type="button" className="board-tool" id={EXPORT_BUTTON} onClick={onExport}>
-        Export
-      </button>
     </div>
   )
 }

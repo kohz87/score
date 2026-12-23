@@ -34,6 +34,15 @@ export const samplePopups: Place[] = [
     },
   },
   {
+    name: 'dialog-board-keys',
+    open: async (page) => {
+      await page.goto('/b/boards')
+      await page.getByRole('application', { name: 'Board' }).focus()
+      await page.keyboard.press('Shift+?')
+      await dialog(page, 'Keys')
+    },
+  },
+  {
     name: 'dialog-room',
     open: async (page) => {
       await room(page)
