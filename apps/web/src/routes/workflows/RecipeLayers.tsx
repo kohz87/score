@@ -1,8 +1,7 @@
 import type { AgentSummary } from '@score/contract'
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { AddMenu } from './RecipeAddMenu.tsx'
 import { RecipeCard } from './RecipeCard.tsx'
-import { Kicker } from './RecipeKicker.tsx'
 import { layoutRecipe, type LayerNode } from './recipe-layers.ts'
 import type { CardState, InsertStep } from './recipe-layers-types.ts'
 import type { Draft } from './workflow-model.ts'
@@ -12,9 +11,18 @@ import './recipe-layers.css'
 export { AddMenu }
 export type { CardState, InsertStep } from './recipe-layers-types.ts'
 
-// The recipe as layers, top to bottom (PLAN 3.26.0), from docs/design/bold/mockups/19-recipes.dc.html: the input, then one
-// row per rank with steps that run at the same time side by side, an approval as a light card (it is for you), and Done
-// as a pill. The cards are buttons in reading order. The stored positions of the free canvas are never read here.
+// The workflow as layers, top to bottom (PLAN 3.26.0), drawn as docs/design/v2/prototype (.wcanvas, RT.U1-10): how it
+// starts, then one row per rank with steps that run at the same time side by side, lines with a + between them, and the
+// end as a pill. The cards are buttons in reading order. The stored positions of the free canvas are never read here.
+
+/** The first card: how the workflow starts. With `onSelect` it is a button that opens those settings. */
+export interface StartCard {
+  title: string
+  pill: string
+  note?: ReactNode
+  selected: boolean
+  onSelect: () => void
+}
 
 export function RecipeLayers({
   draft,
@@ -26,6 +34,7 @@ export function RecipeLayers({
   onDeleteNode,
   states,
   edges,
+  start,
   readOnly = false,
   ariaLabel = 'Workflow graph',
 }: {
@@ -33,7 +42,7 @@ export function RecipeLayers({
   agents: AgentSummary[]
   issues: IssueIndex
   selected: string | null
-  onSelect: (id: string | null) => void
+  onSelect: (id: string) => void
   onInsert?: InsertStep
   /** Called after the person confirmed; the view only asks. */
   onDeleteNode?: (id: string) => void
@@ -41,6 +50,7 @@ export function RecipeLayers({
   states?: ReadonlyMap<string, CardState> | null
   /** Which connections a run or a preview took: a branch says which path it took, a loop says "again". */
   edges?: ReadonlyMap<string, 'taken' | 'skipped'> | null
+  start?: StartCard
   readOnly?: boolean
   ariaLabel?: string
 }) {
@@ -65,25 +75,36 @@ export function RecipeLayers({
   )
 
   const line = <span className="rl-line" aria-hidden="true" />
-  const inputs = draft.inputs
+  const asks = draft.inputs
+    .map((input) => `${input.label || input.name}${input.required ? '' : ' (optional)'}`)
+    .join(', ')
+  const first = (
+    <>
+      <span className="rl-kicker">starts</span>
+      <b className="rl-title">{start?.title ?? 'When you start it'}</b>
+      {asks && <span className="rl-sub">Asks for: {asks}</span>}
+      {start && <span className="rl-pill">{start.pill}</span>}
+      {start?.note}
+    </>
+  )
 
   return (
     <section className="rl" aria-label={ariaLabel} data-readonly={readOnly ? '' : undefined}>
-      <div className="rl-card rl-card--input" data-kind="input">
-        <Kicker>You · input</Kicker>
-        {inputs.length === 0 ? (
-          <span className="rl-sub">Nothing to fill in</span>
-        ) : (
-          <ul className="rl-inputs">
-            {inputs.map((input) => (
-              <li key={input.name}>
-                {input.label || input.name}{' '}
-                <span className="rl-mono">· text, {input.required ? 'required' : 'optional'}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {start ? (
+        <button
+          type="button"
+          className="rl-card"
+          data-kind="start"
+          aria-pressed={start.selected}
+          onClick={start.onSelect}
+        >
+          {first}
+        </button>
+      ) : (
+        <div className="rl-card" data-kind="start">
+          {first}
+        </div>
+      )}
       {layout.layers.map((layer, index) => {
         const several = layer.nodes.length > 1
         const above = layout.layers[index - 1]
@@ -136,7 +157,7 @@ export function RecipeLayers({
       })}
       {layout.orphans.length > 0 && (
         <section className="rl-orphans" aria-label="Not connected">
-          <Kicker>Not connected</Kicker>
+          <span className="rl-kicker">Not connected</span>
           <span className="rl-sub">Connect it in its settings</span>
           <div className="rl-row" data-count={layout.orphans.length}>
             {layout.orphans.map((item) => card(item))}

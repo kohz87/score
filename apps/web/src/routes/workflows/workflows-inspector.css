@@ -125,9 +125,6 @@
   width: 2.5em;
   color: var(--muted);
 }
-.wf-danger-zone {
-  margin-top: 16px;
-}
 .wf-issues {
   list-style: none;
   margin: 0;

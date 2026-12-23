@@ -69,7 +69,7 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   await expect(assigned.getByRole('link', { name: 'New schedule' })).toBeVisible()
   await assigned.getByRole('link', { name: 'Open schedules' }).click()
   await expect(page).toHaveURL(/\/b\/workflows\/scheduled\?agent=builder/)
-  const row = page.getByRole('row', { name: /Build check/ })
+  const row = page.getByRole('listitem', { name: /Build check/ })
   await expect(row).toContainText('Every 2 hours')
   // Pause and Resume are in the job's panel.
   const edit = () => row.getByRole('button', { name: 'Edit Build check' }).click()
@@ -81,7 +81,7 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   await expect(panel).toHaveCount(0)
   await edit()
   await panel.getByRole('button', { name: 'Resume' }).click()
-  await expect(row).toContainText('On')
+  await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
   await row.getByRole('button', { name: 'Run Build check now' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Started Build check.' })).toBeVisible()
   // Deleting asks first (a protected decision), and keeping it changes nothing.

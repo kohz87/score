@@ -124,7 +124,7 @@ export const recipeParts = [
   },
   {
     name: 'Save',
-    selectors: { prototype: '.btn.sm.primary', app: '.bold-recipes-actions .btn.primary' },
+    selectors: { prototype: '.btn.sm.primary', app: '.bold-rp-tools .btn.primary' },
     props: [
       'minHeight',
       'padding',

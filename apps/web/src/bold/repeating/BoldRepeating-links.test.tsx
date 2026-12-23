@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { AssignedTile } from '../agent-page/AssignedTile.tsx'
 import { job, mount, repeating as state, sent } from './repeating-helpers.tsx'
 
-// The agent page's Assigned links do what they say (decision 183): the filter chip on, or the new-job panel open with
+// The agent page's Assigned links do what they say (decision 183): the filter set, or the new-job panel open with
 // the agent chosen.
 const tile = [
   {
@@ -17,16 +17,12 @@ function seed() {
   state.jobs = [job('b1', 'builder', { title: 'Morning summary' }), job('l1', 'lead')]
 }
 
-test('Open schedules lands on the list with that agent’s chip on', async () => {
+test('Open schedules lands on the list with that agent chosen', async () => {
   seed()
   mount('/b/agents/builder', tile)
   fireEvent.click(await screen.findByRole('link', { name: 'Open schedules' }))
-  const chips = await screen.findByRole('group', { name: 'Assigned to' })
-  await waitFor(() =>
-    expect(
-      within(chips).getByRole('button', { name: 'builder · 1' }).getAttribute('aria-pressed'),
-    ).toBe('true'),
-  )
+  const filter = (await screen.findByRole('combobox', { name: 'Assigned to' })) as HTMLSelectElement
+  await waitFor(() => expect(filter.selectedOptions[0]?.textContent).toBe('builder · 1'))
   expect(screen.getByText('Morning summary')).toBeTruthy()
   expect(screen.queryByText('Job l1')).toBeNull()
 })

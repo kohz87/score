@@ -145,7 +145,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
     // The job now reads pinned in Tasks › Repeating (decision 183 moved repeating jobs off the agent page).
     await page.goto('/b/workflows/scheduled')
     await expect(
-      page.getByRole('row', { name: /Model warning job/ }).getByText(/· pinned/),
+      page.getByRole('listitem', { name: /Model warning job/ }).getByText(/· pinned/),
     ).toBeVisible()
     // Only this test's own job is expected to be pinned: it is checked through the API, by its id.
     const jobs = (await (await page.request.get('/api/agents/builder/routines')).json()) as {

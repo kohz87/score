@@ -37,7 +37,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, colocated tests and other bold-only styles.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles and other bold-only styles; Team tests are split by feature under `bold-team-*.test.tsx`.
 - `apps/web/src/bold/shell/` — the RT.U1 shell parts: icon rail, phone tab bar, More sheet, rail items and their icons.
-- `apps/web/src/bold/workflows/` — the RT.U1-3 Workflows page: head and views, the Runs list and its model, moved-address table and styles.
+- `apps/web/src/bold/workflows/` — the Workflows page: head and views, the Designer's list on the left and its start form, the Runs list and its model, moved-address table and styles.
+- `apps/web/src/bold/workflows/WorkflowsSide.tsx` — the Designer's list on the left: every workflow with how it starts, +, search in a long list, archived ones, lead decides.
+- `apps/web/src/bold/workflows/WorkflowStart.tsx` — how a workflow starts: the canvas's first card (`useStartCard`) and its form (Repeats, inputs, description, older version, last runs).
+- `apps/web/src/bold/workflows/BackToWorkflows.tsx` — the way back to the list on a narrow page.
+- `apps/web/src/bold/workflows/workflows-side.css` — the list on the left (`bold-wfs-` classes).
 - `apps/web/src/bold/workflows/old-links.ts` — `movedPath`: one table of the old Recipes, Repeating and run addresses and their new ones (query and hash kept).
 - `apps/web/src/bold/workflows/old-links-routes.test.ts` — every old address through the app's routes: one redirect, to a page with no loader.
 - `apps/web/src/bold/workflows/old-links.test.ts` — moved-address properties: one hop, query and hash kept, and the table's examples.
@@ -46,7 +50,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/workflows/WorkflowsHeader.tsx` — the Workflows title and the Designer, Scheduled and Runs views (plain links; Designer also on a workflow's address).
 - `apps/web/src/bold/workflows/WorkflowRuns.tsx` — the Runs page: the table, Loading, error and empty states.
 - `apps/web/src/bold/workflows/WorkflowRuns.test.tsx` — Runs rows, states and the view that is current.
-- `apps/web/src/bold/workflows/workflows-page.css` — Workflows head, the Runs table and chips (`bold-wfp-` classes).
+- `apps/web/src/bold/workflows/workflows-page.css` — Workflows head, the Designer's fixed-height columns, the Runs table and its phone rows (`bold-wfp-` classes).
 - `apps/web/src/bold/bold-team-fixtures.ts` — shared Team test agents, runtimes, operations and response fixtures.
 - `apps/web/src/bold/bold-team-helpers.tsx` — shared Team test fetch stub, render setup, lifecycle state and removal helpers.
 - `apps/web/src/bold/BoldTeam.tsx` — the Agents page: compact cards (the whole card opens the agent; a small Message), Add agent, the ⋯ menu with Pause everyone and the line while it holds, subagent setup.
@@ -312,10 +316,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTaskMoves.tsx` — the moves of a task as buttons in its details.
 - `apps/web/src/bold/BoldTaskArchive.tsx` — in-place archive confirmation and action.
 - `apps/web/src/bold/bold-task-edit-model.ts` — task edit request messages and the ready-agent filter.
-- `apps/web/src/bold/repeating/` — Workflows › Scheduled (decisions 183, 190): the list of every schedule (agents' Hermes jobs and workflow schedules), the new / edit panel, phone cards and sheet.
-- `apps/web/src/bold/repeating/BoldRepeating.tsx` — the `/b/workflows/scheduled` page: reads, filter chips, table or cards, an agent job's on/off switch, the panel beside the list or as a sheet.
-- `apps/web/src/bold/repeating/RepeatingList.tsx` — the table and the phone cards.
-- `apps/web/src/bold/repeating/RepeatingCells.tsx` — row cells shared by both: when, assigned to, model pill, state and missed-run note, Run now / Edit.
+- `apps/web/src/bold/repeating/` — Workflows › Scheduled (decisions 183, 190): the list of every schedule (agents' jobs and workflow schedules), the new / edit panel and its phone sheet.
+- `apps/web/src/bold/repeating/BoldRepeating.tsx` — the `/b/workflows/scheduled` page: reads, the Assigned to filter, the list, an agent job's on/off switch, the panel beside the list or as a sheet.
+- `apps/web/src/bold/repeating/RepeatingList.tsx` — the schedules as cards, the same on a phone: switch, when, assigned to, next time, model, missed-run note, Run now / Edit.
 - `apps/web/src/bold/repeating/repeating-rows.ts` — jobs and recipe schedules as one row type, the filter and the per-agent counts.
 - `apps/web/src/bold/repeating/repeating-queries.ts` — `GET /api/routines` and `/api/recipe-schedules` reads; create, patch, move, run, recipe run and delete mutations that refresh the lists.
 - `apps/web/src/bold/repeating/schedule-words.ts` — a schedule in words ("Every day, 08:00"), its parse/build round trip, "next …" text and the panel's next-fire preview.
@@ -328,11 +331,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/RepeatingModelField.tsx` — Model: Its own or Pinned, picked from the agent's aliases and models (`useModelChoices`).
 - `apps/web/src/bold/repeating/RepeatingResultsField.tsx` — Results go to: the agent's direct chat, a picked chat, or nowhere.
 - `apps/web/src/bold/repeating/idempotency-keys.ts` — one Idempotency-Key per action until it succeeds, so a retried click never makes a second job or run.
-- `apps/web/src/bold/repeating/BoldRepeating-links.test.tsx` — the agent page's Assigned links land on the filter chip / the new-job panel.
+- `apps/web/src/bold/repeating/BoldRepeating-links.test.tsx` — the agent page's Assigned links land on the filter / the new-job panel.
 - `apps/web/src/bold/repeating/BoldRepeating-retry.test.tsx` — a retried create or Run now sends the same key.
 - `apps/web/src/bold/repeating/RepeatingNotes.tsx` — the protected notes: the move note, "still has it" with Remove, the delete confirm.
 - `apps/web/src/bold/repeating/bold-repeating.css` — style entry; imports the list and panel sheets.
-- `apps/web/src/bold/repeating/bold-repeating-list.css` — header button, table, cards and the phone 44px rules.
+- `apps/web/src/bold/repeating/bold-repeating-list.css` — the filter, the schedule cards and the phone rules.
 - `apps/web/src/bold/repeating/bold-repeating-panel.css` — the panel, its fields and notes, and the full-height phone sheet.
 - `apps/web/src/bold/repeating/repeating-helpers.tsx` — shared test state, fixtures, fetch stub and mount for the Repeating suites.
 - `apps/web/src/bold/repeating/BoldRepeating-list.test.tsx` — the list, filters, missed runs, unreadable agents, Run now, the on/off switch, phone cards and CSS.
@@ -434,13 +437,14 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-tasks-chips.css` — the filter chips and the empty line of the Scheduled list.
 - `apps/web/src/bold/bold-tasks-details.css` — task details, needs/approval, progress, steps, comments and sheets.
 - `apps/web/src/bold/bold-tasks-edit.css` — New task, edit, move, archive and confirm dialog surfaces.
-- `apps/web/src/bold/BoldRecipes.tsx` — Workflows › Designer (`/b/workflows`): the Workflows head, the workflows list, the library or the editor, and for a saved workflow its Repeats cards.
+- `apps/web/src/bold/BoldRecipes.tsx` — Workflows › Designer (`/b/workflows`): the list, the chosen workflow (the first one, kept while the page is open) and a run's sheet.
 - `apps/web/src/bold/BoldRecipes-helpers.tsx` — shared fetch setup, mount and fixtures helpers for the Recipes test suites.
-- `apps/web/src/bold/BoldRecipeRoute.tsx` — one recipe's loading states, new/built-in choices and editor hand-off.
+- `apps/web/src/bold/BoldRecipeRoute.tsx` — one workflow's loading states, the new, example and built-in ones, and editor hand-off.
 - `apps/web/src/bold/BoldRecipeEditor.tsx` — recipe editor composition and export dialog.
-- `apps/web/src/bold/BoldRecipeEditorHeader.tsx` — recipe name, view tabs, preview, save and More menu.
+- `apps/web/src/bold/BoldRecipeEditorHeader.tsx` — workflow name, last run, Canvas or List, Run now, Save.
+- `apps/web/src/bold/BoldRecipeEditorMenu.tsx` — the ⋯ menu: Preview, Undo, Redo, Export, Duplicate, View a version, Archive, Delete.
 - `apps/web/src/bold/BoldRecipeEditorStatus.tsx` — problems, notices, conflicts, version-view note and delete-with-runs dialog.
-- `apps/web/src/bold/BoldRecipeWorkspace.tsx` — graph and text panels, recipe details and settings pane.
+- `apps/web/src/bold/BoldRecipeWorkspace.tsx` — the canvas or the step list with its outline, and the form on the right (a sheet on a narrow page).
 - `apps/web/src/bold/BoldRecipeInspector.tsx` — selected graph node or text step settings.
 - `apps/web/src/bold/BoldRecipeText.tsx` — text recipe step settings and the compatibility export for its rows.
 - `apps/web/src/bold/RecipeStepRow.tsx` — one text recipe step, its route controls and move/remove actions.
@@ -501,11 +505,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldStartJob-subagents.test.tsx` — the Subagents choice and what each path sends (lead, plain job, saved recipe), and that the helpers picker is gone.
 - `apps/web/src/bold/bold-start-job.ts` — start-job model and request shaping.
 - `apps/web/src/bold/bold-recipes.css` — Recipes style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-recipes-list.css` — Recipes view switch, badges, page actions, columns, step rows and route controls.
-- `apps/web/src/bold/bold-recipes-settings.css` — Recipe route fields, step settings, gate/rules, conflict and graph surfaces.
-- `apps/web/src/bold/bold-recipes-editor.css` — Recipe editor page: tokens, header, problems, graph body, settings sidebar and narrow layout.
-- `apps/web/src/bold/bold-recipes-sheets.css` — Archived-recipe deletion dialog, add-to-step controls and phone settings sheet.
-- `apps/web/src/bold/bold-recipes-library.css` — Recipe library cards and responsive grid, plus the detached run sheet.
+- `apps/web/src/bold/bold-recipes-list.css` — the step list: rows, badges and route controls.
+- `apps/web/src/bold/bold-recipes-settings.css` — the form on the right: step fields, gate/rules and conflicts.
+- `apps/web/src/bold/bold-recipes-editor.css` — the workflow's head, problem line, dotted canvas and narrow layout.
+- `apps/web/src/bold/bold-recipes-sheets.css` — deletion dialog, add-to-step controls, phone settings sheet and the detached run sheet.
 - `apps/web/src/bold/bold-settings-shell.css` — Settings frame and shared classic card, form and control surfaces.
 - `apps/web/src/bold/bold-settings-rules.css` — Rules mode, columns, forms and save surfaces.
 - `apps/web/src/bold/bold-settings-advanced.css` — Advanced search, staged values, tray and diff.
@@ -785,8 +788,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/workflows/node-inspector-helpers.ts` — branch-condition and runtime-refusal helpers.
 - `apps/web/src/routes/workflows/node-inspector-types.ts` — inspector commit/patch callbacks and node-kind aliases.
 - `apps/web/src/routes/workflows/RecipeAddMenu.tsx` — keyboard-accessible recipe insertion menu.
-- `apps/web/src/routes/workflows/RecipeCard.tsx` — one recipe card: state, routes, issues and keyboard deletion.
-- `apps/web/src/routes/workflows/RecipeKicker.tsx` — shared small recipe label.
+- `apps/web/src/routes/workflows/RecipeCard.tsx` — one card of the canvas: number and kind, agent, what it is told, routes, issues and keyboard deletion.
 - `apps/web/src/routes/workflows/recipe-layers-types.ts` — recipe card-state and insertion types.
 - `apps/web/src/routes/workflows/StartWorkflowAgents.tsx` — start dialog's exact agent-incarnation mapping.
 - `apps/web/src/routes/workflows/StartWorkflowChecks.tsx` — start dialog's preflight checks, problems and coding warnings.
@@ -803,6 +805,8 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/workflows/workflow-model-ids.ts` — free node, edge and branch-rule ids.
 - `apps/web/src/routes/workflows/workflow-model-helpers.ts` — draft equality, safe value lookup and regex escaping.
 - `apps/web/src/routes/workflows/workflow-nodes.ts` — node defaults, starter draft and node add/update/remove/rename.
+- `apps/web/src/routes/workflows/workflow-kind.ts` — `changeKind`: a step made another kind keeps its id, words and ways on.
+- `apps/web/src/routes/workflows/workflow-example.ts` — `exampleDraft`, the workflow a team without one starts from, and `firstAgentId`.
 - `apps/web/src/routes/workflows/workflow-connections.ts` — edges, connection validation and graph ancestry.
 - `apps/web/src/routes/workflows/workflow-add-steps.ts` — steps added after, before or between connected nodes.
 - `apps/web/src/routes/workflows/workflow-branches.ts` — branch rule add, update and remove.
@@ -1984,10 +1988,12 @@ likely to be the entry point for a change.
 - `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.
 - `apps/web/src/bold/tasks-tabs/` — the Tasks board's header and its styles (the views nav left with Workflows, RT.U1-3).
 - `apps/web/src/bold/tasks-tabs/TasksHeader.tsx` — the Tasks header: title, action, "needs you" and the page's line.
-- `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the side cards (Before each run, Last runs), the recipes list on the left, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
+- `apps/web/src/bold/repeating/` — a recipe's schedule (decision 183): the Repeats card and its editor, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.
 - `apps/web/src/bold/BoldRecipes-step-model.test.tsx` — a step's model and effort: pills, choices, saved into the definition, cleared.
-- `apps/web/src/bold/BoldRecipes-repeats.test.tsx` — the Repeats card (none, set, paused, missed, failed, stop asks first) and the recipes list.
+- `apps/web/src/bold/BoldRecipes-repeats.test.tsx` — the Repeats card (none, set, paused, missed, failed, stop asks first) in the start form.
+- `apps/web/src/bold/BoldRecipes-designer.test.tsx` — the list on the left, the workflow that stays open, the example, search, archived, the narrow page.
+- `apps/web/src/bold/BoldRecipes-run-sheet.test.tsx` — a run without a chat: its read-only sheet over the Designer.
 - `apps/web/src/bold/setting-problem.ts` — one sentence for a refused setting of a Score agent or a connector.
 - `apps/web/src/bold/use-secret-form.ts` — the one form hook for everything that takes the security password: sends, says the refusal, forgets the password.
 - `apps/web/src/bold/PasswordField.tsx` — the security password of one form (read, never driven), and its refusal.

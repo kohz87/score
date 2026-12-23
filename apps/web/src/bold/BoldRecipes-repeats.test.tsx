@@ -61,11 +61,13 @@ function serve(initial: RecipeSchedule | null) {
   return calls
 }
 
+/** The schedule is in the form of how the workflow starts. */
+const open = () => mount('/b/workflows/wf-release#start')
 const card = () => screen.findByRole('region', { name: 'Repeats' })
 
 test('a recipe that does not repeat says so and offers "Repeat it…"', async () => {
   serve(null)
-  mount()
+  open()
   const repeats = await card()
   expect(await within(repeats).findByText('Doesn’t repeat.')).toBeDefined()
   expect(within(repeats).getByRole('button', { name: 'Repeat it…' })).toBeDefined()
@@ -73,7 +75,7 @@ test('a recipe that does not repeat says so and offers "Repeat it…"', async ()
 
 test('Repeat it… sets a schedule: the preset, a time, the browser’s time zone and the chat', async () => {
   const calls = serve(null)
-  mount()
+  open()
   const repeats = await card()
   fireEvent.click(await within(repeats).findByRole('button', { name: 'Repeat it…' }))
   fireEvent.change(within(repeats).getByLabelText('Repeat'), { target: { value: 'weekdays' } })
@@ -104,7 +106,7 @@ test('Repeat it… sets a schedule: the preset, a time, the browser’s time zon
 
 test('a schedule reads in words with its next run, the chat, and Score having to be running', async () => {
   serve(base)
-  mount()
+  open()
   const repeats = await card()
   expect(await within(repeats).findByText('Fridays at 16:00')).toBeDefined()
   expect(within(repeats).getByText(/next Fri 13 Nov, 16:00/)).toBeDefined()
@@ -116,7 +118,7 @@ test('a schedule reads in words with its next run, the chat, and Score having to
 
 test('Pause keeps the schedule and turns it off; Resume shows the agents and acknowledgement again, then turns it on', async () => {
   const calls = serve(base)
-  mount()
+  open()
   const repeats = await card()
   const pause = await within(repeats).findByRole('button', { name: 'Pause' })
   fireEvent.click(pause)
@@ -143,7 +145,7 @@ test('a missed run says Score wasn’t running, is protected, and Run now starts
     ...base,
     lastRun: { at: '2026-11-06T16:00:00.000Z', outcome: 'missed', briefId: null, reason: null },
   })
-  mount()
+  open()
   const repeats = await card()
   const note = (
     await within(repeats).findByText(/Missed Fri 6 Nov, 16:00: Score wasn’t running/)
@@ -163,14 +165,14 @@ test('a run that failed to start says why', async () => {
       reason: 'the chat was deleted',
     },
   })
-  mount()
+  open()
   const repeats = await card()
   expect(await within(repeats).findByText(/didn’t start: the chat was deleted/)).toBeDefined()
 })
 
 test('Stop repeating asks first; keeping it changes nothing, confirming removes the schedule', async () => {
   const calls = serve(base)
-  mount()
+  open()
   const repeats = await card()
   fireEvent.click(await within(repeats).findByRole('button', { name: 'Stop repeating' }))
   const ask = within(repeats).getByRole('group', { name: 'Stop repeating' })
@@ -189,9 +191,9 @@ test('Stop repeating asks first; keeping it changes nothing, confirming removes 
   expect(await within(repeats).findByText('Doesn’t repeat.')).toBeDefined()
 })
 
-test('the recipe sits under the Workflows views, with Before each run and Last runs beside it', async () => {
+test('the recipe sits under the Workflows views, and how it starts holds Before each run and Last runs', async () => {
   serve(base)
-  mount()
+  open()
   const tabs = await screen.findByRole('navigation', { name: 'Workflows views' })
   expect(within(tabs).getByRole('link', { name: 'Designer' }).getAttribute('aria-current')).toBe(
     'page',
@@ -204,9 +206,10 @@ test('the recipe sits under the Workflows views, with Before each run and Last r
   )
   expect(await screen.findByRole('region', { name: 'Before each run' })).toBeDefined()
   expect(await screen.findByRole('region', { name: 'Last runs' })).toBeDefined()
-  // The list on the left: the recipe with its agents and when it repeats.
+  // The first card of the canvas says when; the list on the left says that it repeats.
+  expect(screen.getByRole('button', { name: /^starts\s*Fridays at 16:00/ })).toBeDefined()
   const list = await screen.findByRole('navigation', { name: 'Workflows' })
-  expect(await within(list).findByText(/repeats Fridays at 16:00/)).toBeDefined()
+  expect(await within(list).findByRole('link', { name: /^Release notes.*Schedule$/ })).toBeDefined()
   expect(requests.some((request) => request.url === '/api/recipe-schedules')).toBe(true)
 })
 

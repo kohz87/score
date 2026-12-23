@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { pair } from './pair.ts'
-import { inspector, openRecipes, showText } from './bold-recipes-helpers.ts'
+import { inspector, openRecipes, showText, side } from './bold-recipes-helpers.ts'
 
 test('leaving a dirty recipe asks first, and the old addresses land on the page', async ({
   page,
@@ -11,23 +11,20 @@ test('leaving a dirty recipe asks first, and the old addresses land on the page'
   await openRecipes(page, 'new')
   await showText(page)
   await inspector(page).getByLabel('Title').fill('Changed, not saved')
-  // 3.29.0: "‹ Workflows" leads back to the library; a dirty draft asks first. Each answer is awaited with its own click.
-  const back = page.getByRole('link', { name: '‹ Workflows' })
+  // Another workflow of the list on the left: a dirty draft asks first. Each answer is awaited with its own click.
+  const back = side(page).getByRole('link', { name: /^lead decides/ })
   const askedToStay = page.waitForEvent('dialog').then((prompt) => prompt.dismiss())
   await back.click({ noWaitAfter: true })
   await askedToStay
   await expect(page).toHaveURL(/\/b\/workflows\/new$/)
   await expect(inspector(page).getByLabel('Title')).toHaveValue('Changed, not saved')
-  // The library replaces the page as the click lands, so Playwright's own waits for a stable link would race it.
+  // The other workflow replaces the page as the click lands, so Playwright's own waits for a stable link would race it.
   const askedToLeave = page.waitForEvent('dialog').then((prompt) => prompt.accept())
   await back.click({ noWaitAfter: true, force: true })
   await askedToLeave
-  await expect(page).toHaveURL(/\/b\/workflows$/)
-  await expect(page.getByRole('list', { name: 'Workflows', exact: true })).toBeVisible()
-  await page
-    .getByRole('listitem', { name: /lead decides/ })
-    .getByRole('button', { name: /Run in a chat/ })
-    .waitFor()
+  await expect(page).toHaveURL(/\/b\/workflows\/lead-decides$/)
+  await expect(side(page)).toBeVisible()
+  await page.getByRole('link', { name: /Run now/ }).waitFor()
 
   for (const [from, to] of [
     ['/b?recipes=1', /\/b\/workflows$/],
@@ -56,9 +53,9 @@ test('leaving a dirty recipe asks first, and the old addresses land on the page'
       await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
     else if (/scheduled/.test(String(to)))
       await expect(page.getByRole('button', { name: 'New schedule' })).toBeVisible()
-    // A run nobody has opens the read-only sheet over the library.
+    // A run nobody has opens the read-only sheet over the Designer.
     else if (/run=/.test(String(to)))
       await expect(page.getByRole('dialog', { name: /^Run:/ })).toBeVisible()
-    else await expect(page.getByRole('list', { name: 'Workflows', exact: true })).toBeVisible()
+    else await expect(side(page)).toBeVisible()
   }
 })

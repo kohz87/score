@@ -20,6 +20,7 @@ import {
   type AbandonDecision,
   type WorkflowDefinition,
   type WorkflowEvent,
+  type WorkflowList,
   type WorkflowPolicyRemapDecision,
   type WorkflowRemapDecision,
   type WorkflowRetryDecision,
@@ -135,6 +136,14 @@ export function useSaveWorkflow() {
   })
 }
 
+/** A deleted workflow leaves the list with the answer, so the page never opens it again while the list is read anew. */
+function forgetWorkflow(queryClient: QueryClient, id: string) {
+  queryClient.setQueryData<WorkflowList>(
+    workflowsKey,
+    (list) => list && { ...list, items: list.items.filter((item) => item.id !== id) },
+  )
+}
+
 export function useDeleteWorkflow() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -144,6 +153,7 @@ export function useDeleteWorkflow() {
         headers: { 'Idempotency-Key': newId() },
       })
     },
+    onSuccess: (_answer, id) => forgetWorkflow(queryClient, id),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['workflows'] })
     },
@@ -177,6 +187,7 @@ export function useDeleteWorkflowWithRuns() {
           confirm: input.confirm,
         }),
       ),
+    onSuccess: (_answer, { id }) => forgetWorkflow(queryClient, id),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['workflows'] })
       void queryClient.invalidateQueries({ queryKey: ['workflow-runs'] })

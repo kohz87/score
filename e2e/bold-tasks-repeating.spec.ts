@@ -89,20 +89,15 @@ test('the list, a filter, an edit that sends only the change, and a new job', as
   await page.goto('/b/workflows/scheduled')
   const nav = page.getByRole('navigation', { name: 'Workflows views' })
   await expect(nav.getByRole('link', { name: 'Scheduled' })).toHaveAttribute('aria-current', 'page')
-  const table = page.getByRole('table')
-  await expect(table.getByText('Every day, 08:00')).toBeVisible()
-  await expect(table.getByText('Fridays, 17:00')).toBeVisible()
-  await expect(table.getByText('deep · pinned')).toBeVisible()
+  const list = page.getByRole('list', { name: 'Schedules' })
+  await expect(list.getByText('Every day, 08:00')).toBeVisible()
+  await expect(list.getByText('Fridays, 17:00')).toBeVisible()
+  await expect(list.getByText('deep · pinned')).toBeVisible()
 
-  await page
-    .getByRole('group', { name: 'Assigned to' })
-    .getByRole('button', { name: /^lead · 1/ })
-    .click()
-  await expect(table.getByText('Morning summary')).toHaveCount(0)
-  await page
-    .getByRole('group', { name: 'Assigned to' })
-    .getByRole('button', { name: /^Everyone/ })
-    .click()
+  const filter = page.getByRole('combobox', { name: 'Assigned to' })
+  await filter.selectOption({ label: 'lead · 1' })
+  await expect(list.getByText('Morning summary')).toHaveCount(0)
+  await filter.selectOption({ label: 'Everyone · 2' })
 
   await page.getByRole('button', { name: 'Edit Morning summary' }).click()
   const panel = page.getByRole('complementary', { name: 'Edit Morning summary' })
@@ -134,7 +129,9 @@ test('Delete… asks first, then removes the job', async ({ page }) => {
   await expect(panel.getByText('Delete “Weekly report”?')).toBeVisible()
   expect(state.writes.filter((write) => write.method === 'DELETE')).toHaveLength(0)
   await panel.getByRole('button', { name: 'Delete it' }).click()
-  await expect(page.getByRole('table').getByText('Weekly report')).toHaveCount(0)
+  await expect(
+    page.getByRole('list', { name: 'Schedules' }).getByText('Weekly report'),
+  ).toHaveCount(0)
   expect(state.writes.filter((write) => write.method === 'DELETE')).toHaveLength(1)
 })
 
@@ -144,7 +141,6 @@ test('on a phone the list is cards and the panel a full-height sheet with 44px c
   await mockRepeating(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/b/workflows/scheduled')
-  await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByText('Morning summary')).toBeVisible()
   const edit = page.getByRole('button', { name: 'Edit Morning summary' })
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44)

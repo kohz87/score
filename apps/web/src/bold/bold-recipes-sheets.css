@@ -1,4 +1,4 @@
-/* 3.8.0: archived recipes in the list, and the delete-with-runs decision (a protected surface). */
+/* 3.8.0: the delete-with-runs decision (a protected surface). */
 [data-ui='bold'] .bold-rp-scrim {
   position: fixed;
   inset: 0;
@@ -50,7 +50,8 @@
 [data-ui='bold'] .bold-rp-sheet {
   position: fixed;
   z-index: 70;
-  top: auto; /* the aside's sticky top would otherwise pin the sheet to the top */
+  width: auto;
+  border-left: 0;
   left: 0;
   right: 0;
   bottom: 0;
@@ -89,7 +90,7 @@
   font: inherit;
   font-size: 18px;
 }
-[data-ui='bold'] .bold-rp-main--sheet {
+[data-ui='bold'] .bold-rp-main--sheet .bold-rp-main {
   padding-bottom: 55vh;
 }
 /* The selected card scrolls into the room above the sheet. */
@@ -148,6 +149,52 @@
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--faint);
 }
-[data-ui='bold'] .rl-sheet-more .wf-danger-zone {
+[data-ui='bold'] .rl-sheet-more .wf-remove {
   display: none;
+}
+
+/* The run that belongs to no chat: a read-only sheet over the page. */
+[data-ui='bold'] .bold-rp-runsheet {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  margin: auto;
+  border: 0;
+  box-sizing: border-box;
+  background: var(--panel);
+  color: var(--ink);
+  padding: var(--s5);
+  border-radius: var(--r-card);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+[data-ui='bold'] .bold-rp-runsheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+[data-ui='bold'] .bold-rp-runsheet::backdrop {
+  background: rgba(5, 6, 9, 0.62);
+}
+[data-ui='bold'] .bold-rp-runsheet .bold-rp-sheet-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+[data-ui='bold'] .bold-rp-runsheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding-right: var(--s7);
+}
+
+[data-ui='bold'] .bold-rp-runsheet-head h2 {
+  margin: 0;
+  font-family: var(--font-d);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-rp-runsheet-head p {
+  margin: var(--s1) 0 0;
 }

@@ -1,17 +1,13 @@
 import type { AgentSummary } from '@score/contract'
 import { Link } from 'react-router'
-import {
-  AssignedCell,
-  ModelPill,
-  RowActions,
-  StateCell,
-  WhenCell,
-  recipePath,
-} from './RepeatingCells.tsx'
-import type { Row } from './repeating-rows.ts'
+import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { agentDisplayName } from '../bold-agents.ts'
+import { boldRecipesLink } from '../bold-links.ts'
+import { NO_CHAT, type Row } from './repeating-rows.ts'
 import { nextWords, scheduleWords } from './schedule-words.ts'
 
-// Workflows › Scheduled (TR.2): the table (mock-up 28-tasks-main) and, on a phone, the cards (28-tasks-phone).
+// Workflows › Scheduled (RT.U1-10): one card a schedule, across the page, as docs/design/v2/prototype `sched()`: on or
+// paused, what runs, when and where to, and what to do with it.
 
 type Props = {
   rows: readonly Row[]
@@ -23,92 +19,110 @@ type Props = {
   onToggle: (row: Row) => void
 }
 
-const agentOf = (agents: readonly AgentSummary[], row: Row) =>
-  agents.find((agent) => agent.id === row.agentId)
+/** A workflow's schedule is changed in the form of how it starts. */
+const editPath = (row: Row) => `${boldRecipesLink(row.id)}#start`
 
-function Title({ row, onEdit }: { row: Row; onEdit: (row: Row) => void }) {
-  return row.kind === 'recipe' ? (
-    <Link className="bold-rj-title" to={recipePath(row.id)}>
-      {row.title}
-    </Link>
-  ) : (
-    <button type="button" className="bold-rj-title" onClick={() => onEdit(row)}>
-      {row.title}
+/** Only an agent's job turns on and off here: resuming a workflow asks for its agents again, in its own form. */
+function OnOff({ row, busy, onToggle }: Pick<Props, 'busy' | 'onToggle'> & { row: Row }) {
+  return row.kind === 'job' ? (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={row.enabled}
+      aria-label={`Turn ${row.title} on or off`}
+      className="bold-rj-switch"
+      disabled={busy}
+      onClick={() => onToggle(row)}
+    >
+      <span className="bold-rj-knob" aria-hidden="true" />
     </button>
+  ) : (
+    <span className={`bold-rj-state${row.enabled ? ' is-on' : ''}`}>
+      {row.enabled ? 'On' : 'Paused'}
+    </span>
   )
 }
 
-export function RepeatingTable({ rows, agents, now, busy, onRun, onEdit, onToggle }: Props) {
+function whereTo(row: Row, now: Date) {
+  const next = nextWords(row.nextRunAt, now)
+  const when = row.enabled ? next && next.charAt(0).toUpperCase() + next.slice(1) : 'Paused'
+  return [when, row.results === NO_CHAT ? NO_CHAT : `to ${row.results}`].filter(Boolean).join(' · ')
+}
+
+function Who({ row, agent }: { row: Row; agent: AgentSummary | undefined }) {
   return (
-    <div className="bold-rj-table-wrap">
-      <table className="bold-rj-table">
-        <thead>
-          <tr>
-            <th scope="col">JOB</th>
-            <th scope="col">WHEN</th>
-            <th scope="col">ASSIGNED TO</th>
-            <th scope="col">MODEL</th>
-            <th scope="col">RESULTS GO TO</th>
-            <th scope="col">STATE</th>
-            <th scope="col">
-              <span className="bold-rj-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <td>
-                <Title row={row} onEdit={onEdit} />
-                {row.what && <span className="bold-rj-sub">{row.what}</span>}
-              </td>
-              <td>
-                <WhenCell row={row} now={now} />
-              </td>
-              <td>
-                <AssignedCell row={row} agent={agentOf(agents, row)} />
-              </td>
-              <td>
-                <ModelPill row={row} />
-              </td>
-              <td>{row.results}</td>
-              <td>
-                <StateCell row={row} busy={busy} onToggle={onToggle} />
-              </td>
-              <td className="bold-rj-actions-cell">
-                <RowActions row={row} busy={busy} onRun={onRun} onEdit={onEdit} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <span className="bold-rj-who">
+      {row.kind === 'job' && (
+        <span className="bold-rj-assigned">
+          {agent && <AgentGlyph agent={agent} size="xs" bare decorative />}
+          {agent ? agentDisplayName(agent) : row.agentId}
+        </span>
+      )}
+      <span className={`bold-rj-model${row.pinned ? ' is-pinned' : ''}`}>
+        {row.kind === 'recipe' ? 'a model per step' : row.model}
+      </span>
+    </span>
   )
 }
 
-export function RepeatingCards({ rows, agents, now, busy, onRun, onEdit, onToggle }: Props) {
+export function RepeatingList({ rows, agents, now, busy, onRun, onEdit, onToggle }: Props) {
   return (
-    <ul className="bold-rj-cards">
-      {rows.map((row) => {
-        const next = nextWords(row.nextRunAt, now)
-        return (
-          <li key={row.key}>
-            <div className="bold-rj-card-head">
-              <Title row={row} onEdit={onEdit} />
-              <StateCell row={row} busy={busy} onToggle={onToggle} />
-            </div>
-            <div className="bold-rj-card-when">
-              {scheduleWords(row.schedule)}
-              {next ? ` · ${next}` : ''}
-            </div>
-            <div className="bold-rj-card-who">
-              <AssignedCell row={row} agent={agentOf(agents, row)} />
-              <ModelPill row={row} />
-            </div>
-            <RowActions row={row} busy={busy} onRun={onRun} onEdit={onEdit} />
-          </li>
-        )
-      })}
+    <ul className="bold-rj-list" aria-label="Schedules">
+      {rows.map((row) => (
+        <li key={row.key} aria-label={row.title}>
+          <OnOff row={row} busy={busy} onToggle={onToggle} />
+          <div className="bold-rj-job">
+            <span className="bold-rj-name">
+              {row.kind === 'recipe' ? (
+                <Link className="bold-rj-title" to={boldRecipesLink(row.id)}>
+                  {row.title}
+                </Link>
+              ) : (
+                <button type="button" className="bold-rj-title" onClick={() => onEdit(row)}>
+                  {row.title}
+                </button>
+              )}
+              <span className="bold-rj-kind">{row.kind === 'recipe' ? 'Workflow' : 'Prompt'}</span>
+            </span>
+            {row.what && <span className="bold-rj-sub">{row.what}</span>}
+            <Who row={row} agent={agents.find((agent) => agent.id === row.agentId)} />
+          </div>
+          <div className="bold-rj-when">
+            <span>{scheduleWords(row.schedule)}</span>
+            <span className="bold-rj-sub">{whereTo(row, now)}</span>
+          </div>
+          <span className="bold-rj-actions">
+            <button
+              type="button"
+              className="btn sm ghost"
+              disabled={busy}
+              aria-label={`Run ${row.title} now`}
+              onClick={() => onRun(row)}
+            >
+              Run now
+            </button>
+            {row.kind === 'recipe' ? (
+              <Link className="btn sm ghost" to={editPath(row)} aria-label={`Edit ${row.title}`}>
+                Edit
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="btn sm ghost"
+                aria-label={`Edit ${row.title}`}
+                onClick={() => onEdit(row)}
+              >
+                Edit
+              </button>
+            )}
+          </span>
+          {row.problem && (
+            <span className="bold-rj-problem" data-protected="block">
+              {row.problem}
+            </span>
+          )}
+        </li>
+      ))}
     </ul>
   )
 }

@@ -1,3 +1,112 @@
+/* RT.U1-10: the form beside the canvas (prototype `.wfinsp`): the picked step, or how the workflow starts. */
+[data-ui='bold'] .bold-rp-aside {
+  flex: none;
+  box-sizing: border-box;
+  width: 340px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--s5) 20px var(--s6);
+  border-left: 1px solid var(--line2);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-rp-aside .wf-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-rp-aside input,
+[data-ui='bold'] .bold-rp-aside select,
+[data-ui='bold'] .bold-rp-aside textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  padding: 0 var(--s3);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-rp-aside textarea {
+  padding: var(--s3);
+  resize: vertical;
+}
+
+[data-ui='bold'] .bold-rp-aside input[type='checkbox'],
+[data-ui='bold'] .bold-rp-aside input[type='radio'] {
+  width: auto;
+  min-height: 0;
+}
+
+[data-ui='bold'] .bold-rp-aside button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+}
+
+[data-ui='bold'] .bold-rp-aside button.wf-link {
+  background: none;
+  min-height: 0;
+  padding: 0;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .bold-rp-aside h3,
+[data-ui='bold'] .bold-rp-aside h4 {
+  font-family: var(--font-d);
+  font-size: 16px;
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-rp-aside .orch-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-rp-aside .orch-field > span,
+[data-ui='bold'] .bold-rp-aside .orch-field > label > span,
+[data-ui='bold'] .bold-rp-aside .orch-field > legend {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-rp-readonly {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+[data-ui='bold'] .wf-inspector header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-wfp-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
 [data-ui='bold'] .bold-recipes-route {
   display: inline-flex;
   align-items: center;
@@ -8,9 +117,7 @@
 }
 
 [data-ui='bold'] .bold-recipes-route select,
-[data-ui='bold'] .bold-field,
-[data-ui='bold'] .bold-recipes-inspector .orch-field input,
-[data-ui='bold'] .bold-recipes-inspector .orch-field select {
+[data-ui='bold'] .bold-field {
   width: 100%;
   min-height: 46px;
   border: 0;
@@ -21,18 +128,6 @@
   font: inherit;
 }
 
-[data-ui='bold'] .bold-recipes-inspector .orch-field textarea {
-  width: 100%;
-  min-height: 90px;
-  border: 0;
-  border-radius: var(--r-in);
-  padding: var(--s3) var(--s4);
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  resize: vertical;
-}
-
 [data-ui='bold'] .bold-recipes-route select {
   width: auto;
   max-width: 220px;
@@ -41,23 +136,6 @@
 [data-ui='bold'] .bold-lab {
   display: block;
   margin-bottom: var(--s2);
-  color: var(--muted);
-  font-size: 0.87em;
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-recipes-inspector .orch-field {
-  margin: 0;
-}
-
-[data-ui='bold'] .bold-recipes-inspector .orch-field > span,
-[data-ui='bold'] .bold-recipes-inspector .orch-field > label > span {
-  color: var(--muted);
-  font-size: 0.87em;
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-recipes-inspector .orch-field > legend {
   color: var(--muted);
   font-size: 0.87em;
   font-weight: 600;
@@ -119,11 +197,6 @@
   flex: 1 1 180px;
 }
 
-[data-ui='bold'] .bold-recipes-details summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
 [data-ui='bold'] .bold-recipes-details-fields {
   min-width: 0;
   margin: 0;
@@ -157,29 +230,7 @@
   color: var(--bad);
 }
 
-[data-ui='bold'] .bold-recipes-graph {
-  min-height: 300px;
-}
-
-[data-ui='bold'] .bold-recipes-graph .orch-canvas {
-  background: var(--deep);
-  color: var(--ink);
-}
-
-[data-ui='bold'] .bold-recipes-graph .orch-node--edit {
-  cursor: pointer;
-}
-
-@media (max-width: 860px) {
-  [data-ui='bold'] .bold-recipes-actions {
-    width: 100%;
-    margin-left: 0 !important;
-  }
-
-  [data-ui='bold'] .bold-recipes-actions .btn {
-    flex: 1 1 auto;
-  }
-
+@media (max-width: 900px) {
   [data-ui='bold'] .bold-recipes-inspector-grid {
     grid-template-columns: 1fr;
   }

@@ -14,9 +14,9 @@ export const step = (page: Page, text: string) =>
     .filter({ has: page.locator('.bold-step-copy > b', { hasText: exact(text) }) })
 export const inspector = (page: Page) => page.locator('.bold-rp-aside')
 
-/** The page opens on the graph; the step list is the "As text" tab. */
+/** The page opens on the canvas; the step list is the "List" tab. */
 export async function showText(page: Page) {
-  await page.getByRole('tab', { name: 'As text' }).click()
+  await page.getByRole('tab', { name: 'List', exact: true }).click()
   await expect(steps(page)).toBeVisible()
 }
 
@@ -25,30 +25,32 @@ export async function openRecipes(page: Page, id = 'new') {
   await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
 }
 
-/** Opens a saved recipe from the library and switches to its step list. */
+/** The list of workflows down the left (a narrow page shows it alone). */
+export const side = (page: Page) => page.getByRole('navigation', { name: 'Workflows', exact: true })
+
+/** Opens a saved recipe from the list on the left and switches to its step list. */
 export async function openRecipeText(page: Page, name: string) {
-  // 3.29.0: Settings > Recipes is a library of cards; Edit opens one.
   await page.goto('/b/workflows')
-  await page
-    .getByRole('listitem', { name, exact: true })
-    .getByRole('link', { name: /^Edit/ })
+  await side(page)
+    .getByRole('link', { name: new RegExp(`^${name}`) })
     .click()
-  await expect(page.getByRole('region', { name: 'Workflow editor' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Workflow name' })).toHaveValue(name)
   await showText(page)
 }
 
-/** The ⋯ menu (3.29.0: Undo, Redo, Run…, Export, Duplicate, View a version, Archive, Delete): opens it once. */
+/** The ⋯ menu (Preview, Undo, Redo, Export, Duplicate, View a version, Archive, Delete): opens it once. */
 export async function openMore(page: Page) {
   const dots = page.getByRole('button', { name: 'More' })
   if ((await dots.getAttribute('aria-expanded')) !== 'true') await dots.click()
   return page.getByRole('group', { name: 'More' })
 }
 
+/** How the workflow starts (RT.U1-10; it was "Workflow details"): the first card, on the canvas and in the list. */
 export async function openDetails(page: Page) {
-  const details = page.locator('.bold-recipes-details')
-  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open)))
-    await details.locator('summary').click()
-  return details
+  await page.locator('.rl-card[data-kind="start"], .bold-rp-startrow').click()
+  const start = page.getByRole('complementary', { name: 'How it starts' })
+  await expect(start).toBeVisible()
+  return start
 }
 
 export async function nameRecipe(page: Page, name: string) {

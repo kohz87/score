@@ -39,6 +39,7 @@ test('the workflow editor previews a gate and a branch without calling the serve
       posts.push(request.url())
   })
   await page.goto(`/b/workflows/${id}`)
+  await page.getByRole('button', { name: 'More' }).click()
   const preview = page.getByRole('button', { name: 'Preview, nothing runs' })
   await expect(preview).toBeEnabled({ timeout: 20_000 })
   await preview.click()

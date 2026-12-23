@@ -1,4 +1,4 @@
-/* ---- 2.8.0: the page ---- */
+/* RT.U1-10: the editor of one workflow, from docs/design/v2/prototype/style.css (.wfmain, .wcanvas, .wfinsp). */
 
 /* The graph editor, step settings, preview, issue and palette parts are the classic editor's components. They read
    the classic token names; here those names point at the bold system, so they draw in the shell's colours in both
@@ -25,10 +25,10 @@
   --agent-jade-tint: rgba(94, 227, 191, 0.16);
   --agent-saffron-tint: rgba(255, 201, 77, 0.16);
   --shadow-rgb: 0 0 0;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-  min-width: 0;
   color: var(--ink);
 }
 
@@ -39,122 +39,66 @@
   --shadow-rgb: 18 19 26;
 }
 
-[data-ui='bold'] .bold-badge--quiet {
-  background: var(--field);
-  color: var(--ink2);
-}
-
 [data-ui='bold'] .bold-rp-editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-  min-width: 0;
 }
 
 [data-ui='bold'] .bold-rp-editor:focus {
   outline: none;
 }
 
-/* The recipe (graph or steps) and, to its right, the step's settings: side by side in both views. */
-[data-ui='bold'] .bold-rp-body {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s5);
-  min-width: 0;
+/* While it loads, or can't: a line where the workflow will be. */
+[data-ui='bold'] .bold-rp > :is(.bold-rp-main, p) {
+  padding: var(--s5);
 }
 
-[data-ui='bold'] .bold-rp-main {
+/* The workflow's own line: the name and what it does, then how to show it and what to do with it. */
+[data-ui='bold'] .bold-rp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-rp-titles {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
-  background: var(--panel);
-  border-radius: var(--r-card);
-  padding: var(--card-y) var(--card-x);
-}
-
-[data-ui='bold'] .bold-rp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s1) var(--s3);
+  gap: 2px;
 }
 
 [data-ui='bold'] .bold-rp-title,
 [data-ui='bold'] .bold-rp-name {
   margin: 0;
   font-family: var(--font-d);
-  font-size: 30px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.03em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
 [data-ui='bold'] .bold-rp-name {
-  background: transparent;
-  border: 0;
+  box-sizing: border-box;
+  /* The text starts on the line of the words below it; the field shows itself when it is pointed at. */
+  width: calc(100% + var(--s2));
+  margin-left: calc(-1 * var(--s2));
+  padding: 2px calc(var(--s2) - 1px);
+  border: 1px solid transparent;
   border-radius: var(--r-in);
-  padding: 0 var(--s2);
-  min-width: 0;
-  flex: 0 1 auto;
-  field-sizing: content;
-  font-size: 28px;
-  max-width: 100%;
-  height: 44px;
+  background: transparent;
+  text-overflow: ellipsis;
 }
 
-[data-ui='bold'] .bold-rp-name:hover,
-[data-ui='bold'] .bold-rp-name:focus-visible {
+[data-ui='bold'] .bold-rp-name:is(:hover, :focus-visible) {
+  border-color: var(--line);
   background: var(--field);
-}
-
-[data-ui='bold'] :not(.bold-rp-head) > .bold-rp-back {
-  align-self: flex-start;
-  justify-self: start;
-}
-
-[data-ui='bold'] .bold-rp-back,
-[data-ui='bold'] .bold-rp-pill,
-[data-ui='bold'] .bold-rp-dots,
-[data-ui='bold'] .bold-rp-save {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--btn-h);
-  border: 0;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 14px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-rp-back,
-[data-ui='bold'] .bold-rp-pill,
-[data-ui='bold'] .bold-rp-dots {
-  background: var(--panel);
-  color: var(--ink);
-  font-weight: 600;
-  padding: 0 var(--s4);
-}
-
-[data-ui='bold'] .bold-rp-dots {
-  width: var(--btn-h);
-  padding: 0;
-  font-size: 18px;
-}
-
-[data-ui='bold'] .bold-rp-save {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  font-weight: 600;
-  padding: 0 var(--s5);
-}
-
-[data-ui='bold'] .bold-rp-pill:disabled,
-[data-ui='bold'] .bold-rp-save:disabled {
-  opacity: 0.45;
 }
 
 [data-ui='bold'] .bold-rp-meta {
@@ -162,20 +106,80 @@
   color: var(--muted);
 }
 
-[data-ui='bold'] .bold-rp-spacer {
-  flex: 1 1 0;
+[data-ui='bold'] .bold-rp-meta > * + *::before {
+  content: ' · ';
 }
 
-[data-ui='bold'] .bold-rp-head .bold-seg {
+[data-ui='bold'] .bold-rp-meta a {
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-rp-meta a:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-rp-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-rp-tools .btn {
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-rp-tools .seg {
   flex-wrap: nowrap;
 }
 
-/* Problems: one line under the header (mock-up 23-recipes-edit), the first one and a way to it. */
+[data-ui='bold'] .bold-rp-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h);
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-rp-dots {
+  width: var(--btn-h);
+  height: var(--btn-h);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 18px;
+}
+
+[data-ui='bold'] .bold-rp-dots:is(:hover, [aria-expanded='true']) {
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* One line about the workflow, under its name: a notice, an archived one, the example. */
+[data-ui='bold'] .bold-rp-strip {
+  margin: 0;
+  padding: var(--s2) var(--s5);
+  border-bottom: 1px solid var(--line2);
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-rp-editor > .bold-inner {
+  margin: var(--s4) var(--s5) 0;
+}
+
+/* Problems: one line under the header the first one and a way to it. */
 [data-ui='bold'] .bold-rp-problem {
   margin: 0;
-  padding: var(--s3) var(--s4);
-  border-radius: var(--r-in);
-  background: rgba(255, 151, 174, 0.12);
+  padding: var(--s3) var(--s5);
+  border-bottom: 1px solid var(--line2);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
   color: var(--ink);
   font-size: 14px;
 }
@@ -195,7 +199,7 @@
   color: var(--bad);
 }
 
-[data-ui='bold'] .bold-rp-problem button.bold-link {
+[data-ui='bold'] .bold-rp-problem button.link {
   min-height: 0;
   padding: 0;
   border: 0;
@@ -234,169 +238,103 @@
     var(--menu-shadow);
 }
 
-/* The graph's page (the layered surface itself is routes/workflows/recipe-layers.css). */
+/* The canvas (or the list of steps) and the form beside it, each with its own scroll. */
+[data-ui='bold'] .bold-rp-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+[data-ui='bold'] .bold-rp-main {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--s5) var(--s5) var(--s6);
+}
+
+[data-ui='bold'] .bold-rp-dots-ground {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
 [data-ui='bold'] .bold-rp-graph {
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
+  gap: var(--s4);
   min-width: 0;
   font-size: 14px;
-}
-
-/* Step settings: the mock-up's aside. */
-[data-ui='bold'] .bold-rp-aside {
-  flex: none;
-  width: 380px;
-  position: sticky;
-  top: calc(12px * var(--bold-d, 1));
-  max-height: calc(100vh - 150px);
-  overflow-y: auto;
-  background: var(--panel);
-  border-radius: var(--r-card);
-  padding: var(--card-y) var(--card-x);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-[data-ui='bold'] .bold-rp-aside .wf-inspector,
-[data-ui='bold'] .bold-rp-aside .wf-inspector--empty {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
-[data-ui='bold'] .bold-rp-aside input,
-[data-ui='bold'] .bold-rp-aside select,
-[data-ui='bold'] .bold-rp-aside textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 44px;
-  border: 0;
-  border-radius: var(--r-in);
-  padding: 0 var(--s4);
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-
-[data-ui='bold'] .bold-rp-aside textarea {
-  padding: var(--s3) var(--s4);
-  resize: vertical;
-}
-
-[data-ui='bold'] .bold-rp-aside input[type='checkbox'],
-[data-ui='bold'] .bold-rp-aside input[type='radio'] {
-  width: auto;
-  min-height: 0;
-}
-
-[data-ui='bold'] .bold-rp-aside button {
-  border: 0;
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
-  font-size: 13px;
-  min-height: var(--btn-h);
-  padding: 0 var(--s4);
-}
-
-[data-ui='bold'] .bold-rp-aside button.orch-danger {
-  background: transparent;
-  color: var(--bad);
-  box-shadow: inset 0 0 0 1.5px var(--bad);
-}
-
-[data-ui='bold'] .bold-rp-aside button.wf-link {
-  background: none;
-  min-height: 0;
-  padding: 0;
-  font-weight: 400;
-  text-decoration: underline;
-}
-
-[data-ui='bold'] .bold-rp-aside h3,
-[data-ui='bold'] .bold-rp-aside h4 {
-  font-family: var(--font-d);
-  font-size: 18px;
-  margin: 0;
-}
-
-[data-ui='bold'] .bold-rp-aside .orch-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin: 0;
-}
-
-[data-ui='bold'] .bold-rp-aside .orch-field > span,
-[data-ui='bold'] .bold-rp-aside .orch-field > legend {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-rp-readonly {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
 }
 
 [data-ui='bold'] .bold-rp-text {
+  max-width: 860px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-rp-text > .bold-rp-startrow {
+  flex: none;
+}
+
+[data-ui='bold'] .bold-rp-outline summary {
+  cursor: pointer;
+  min-height: var(--btn-h);
+  color: var(--muted);
+  font-size: 13px;
 }
 
 [data-ui='bold'] .bold-rp .wf-live {
   margin: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--s2);
 }
 
-@media (max-width: 860px) {
-  [data-ui='bold'] .bold-rp-body {
-    flex-direction: column;
-    align-items: stretch;
+@media (min-width: 901px) and (max-width: 1280px) {
+  [data-ui='bold'] .bold-rp-aside {
+    width: 300px;
+  }
+}
+
+/* The name keeps its room: what to do with the workflow goes under it. */
+@media (max-width: 1100px) {
+  [data-ui='bold'] .bold-rp-head {
+    flex-wrap: wrap;
+    gap: var(--s3);
   }
 
-  [data-ui='bold'] .bold-rp-aside {
-    flex: none;
-    width: 100%;
-    position: static;
-    max-height: none;
+  [data-ui='bold'] .bold-rp-titles {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-rp-head {
+    padding: var(--s3) var(--head-x);
   }
 
   [data-ui='bold'] .bold-rp-main {
-    padding: var(--s4);
+    padding: var(--s5) var(--head-x);
   }
+}
 
-  [data-ui='bold'] .bold-rp-head {
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-rp-tools {
+    width: 100%;
+    flex-wrap: wrap;
     gap: var(--s2);
   }
 
-  [data-ui='bold'] .bold-rp-spacer {
-    flex-basis: 100%;
-    height: 0;
+  [data-ui='bold'] .bold-rp-tools :is(.btn, .seg button) {
+    padding: 0 10px;
   }
 
-  [data-ui='bold'] .bold-rp-name {
-    font-size: 24px;
-  }
-
-  [data-ui='bold'] .bold-rp-morepanel {
-    right: auto;
-    left: 0;
+  [data-ui='bold'] .bold-rp-more {
+    margin-left: auto;
   }
 }
 

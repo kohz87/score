@@ -85,16 +85,16 @@ test('an unsaved workflow asks before Scheduled or Runs takes its place', async 
   }
 })
 
-// 861-900px: the step settings sit under the canvas rather than in a sheet, so picking a step brings them into view.
-test('at 880px picking a step scrolls its settings into view', async ({ page }) => {
+// Up to 900px the settings are a sheet: the canvas keeps the page, and picking a step brings its settings into view.
+test('at 880px picking a step opens its settings over the canvas', async ({ page }) => {
   await pair(page)
   await page.setViewportSize({ width: 880, height: 560 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openRecipes(page, 'new')
   const settings = page.getByRole('complementary', { name: 'Selected step' })
-  await expect(settings).not.toBeInViewport()
+  await expect(settings).toHaveCount(0)
   await page.locator('.rl-card[data-node="step1"]').click()
-  await expect(settings).toBeInViewport()
+  await expect(settings).toBeInViewport({ ratio: 0.9 })
 })
 
 test('the on/off switch of a schedule is a pill of the theme, not the browser’s grey box', async ({

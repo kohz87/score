@@ -79,7 +79,7 @@ export function RunSheet({ briefId, onClose }: { briefId: string; onClose: () =>
           Couldn’t load this run.{' '}
           <button
             type="button"
-            className="bold-link"
+            className="link"
             onClick={() => {
               void refetchOrchestrations()
               void refetchWorkflows()

@@ -2,9 +2,11 @@ import type { WorkflowNode } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import type { RefObject } from 'react'
-import { useBlocker, useNavigate } from 'react-router'
+import { useBlocker, useLocation, useNavigate } from 'react-router'
 import { useStreamQuery } from '../data/query-client.ts'
+import { useMediaQuery } from '../data/use-media.ts'
 import type { Selection } from '../routes/workflows/EditorParts.tsx'
+import { layoutRecipe } from '../routes/workflows/recipe-layers.ts'
 import { useDraftHistory } from '../routes/workflows/use-draft-history.ts'
 import { useLiveOverlay } from '../routes/workflows/use-live-overlay.ts'
 import { sameDraft, updateNode, type Draft } from '../routes/workflows/workflow-model.ts'
@@ -18,7 +20,11 @@ import {
   workflowRunsQuery,
 } from '../routes/workflows/workflow-queries.ts'
 import { combine, indexIssues, shapeIssues } from '../routes/workflows/workflow-validation.ts'
-import { dedupeProblems, type BoldRecipeEditorProps } from './bold-recipe-editor-model.ts'
+import {
+  dedupeProblems,
+  NARROW_QUERY,
+  type BoldRecipeEditorProps,
+} from './bold-recipe-editor-model.ts'
 import { analyzeRecipe, moveRecipeStepProblem, recipeClientProblems } from './recipe-model.ts'
 
 export function useBoldRecipeEditorState(
@@ -32,7 +38,14 @@ export function useBoldRecipeEditorState(
   const analysis = useMemo(() => analyzeRecipe(draft), [draft])
   const [allProblems, setAllProblems] = useState(false)
   const allProblemsId = useId()
-  const [sel, setSel] = useState<Selection>(null)
+  const narrow = useMediaQuery(NARROW_QUERY)
+  const { hash } = useLocation()
+  // Beside the canvas the first step's form is open from the start; on a narrow page a sheet would cover the canvas.
+  const [sel, setSel] = useState<Selection>(() => {
+    if (hash === '#start') return { kind: 'start' }
+    const first = layoutRecipe(initialDefinition).layers[0]?.nodes[0]?.node.id
+    return narrow || first === undefined ? null : { kind: 'node', id: first }
+  })
   const selectedNodeId = sel?.kind === 'node' ? sel.id : null
   const [saved, setSaved] = useState(() => ({
     workflowId: detail?.id ?? null,
@@ -54,9 +67,11 @@ export function useBoldRecipeEditorState(
   const removeWithRuns = useDeleteWorkflowWithRuns()
   const [deletingRuns, setDeletingRuns] = useState(false)
   const recipe = recipes.find((item) => item.id === detail?.id)
-  const runCount =
-    useStreamQuery(workflowRunsQuery).data?.filter((run) => run.workflowId === detail?.id).length ??
-    0
+  const allRuns = useStreamQuery(workflowRunsQuery).data
+  const runs = useMemo(
+    () => (allRuns ?? []).filter((run) => run.workflowId === detail?.id),
+    [allRuns, detail?.id],
+  )
   const nameId = useId()
   const viewed = useWorkflowVersion(saved.workflowId ?? undefined, viewVersion ?? undefined)
   const viewing = viewVersion !== null
@@ -135,6 +150,8 @@ export function useBoldRecipeEditorState(
   const graphDraft: Draft = viewing && viewed.data ? viewed.data.definition : draft
   const graphNode =
     sel?.kind === 'node' ? graphDraft.nodes.find((node) => node.id === sel.id) : undefined
+  // With nothing picked, the form beside the canvas is about the workflow itself.
+  const startOpen = sel?.kind === 'start' || (graph && !narrow && graphNode === undefined)
   // A run of the version on screen that is going now: its states are drawn on the canvas; the draft is never touched.
   const overlay = useLiveOverlay(
     saved.workflowId,
@@ -148,8 +165,11 @@ export function useBoldRecipeEditorState(
         ? 'Score is still checking the workflow.'
         : null
 
-  // Leaving with unsaved work asks first (the list, the top bar, a link).
-  const blocker = useBlocker(() => dirty && !allowLeave.current)
+  // Leaving with unsaved work asks first (the list, the top bar, a link). Closing a run's sheet stays on the page.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && !allowLeave.current && currentLocation.pathname !== nextLocation.pathname,
+  )
   useEffect(() => {
     if (blocker.state !== 'blocked') return
     if (window.confirm('You have unsaved changes. Leave without saving?')) blocker.proceed()
@@ -216,7 +236,9 @@ export function useBoldRecipeEditorState(
     deletingRuns,
     setDeletingRuns,
     recipe,
-    runCount,
+    runs,
+    narrow,
+    startOpen,
     nameId,
     viewed,
     viewing,

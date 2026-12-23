@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { setUpRecipeTests } from './BoldRecipes-helpers.tsx'
 
-const { mount, saveButton } = setUpRecipeTests()
+const { mount, saveButton, showText } = setUpRecipeTests()
 
 test('a + between two layers adds a step on that connection, and the draft is saved with it', async () => {
   mount()
@@ -24,7 +24,7 @@ test('a + between two layers adds a step on that connection, and the draft is sa
   // The new card is selected, and its settings are in the panel.
   expect(
     within(screen.getByRole('complementary', { name: 'Selected step' })).getByRole('heading', {
-      name: 'Check with me',
+      name: 'Step 4: Check with me',
     }),
   ).toBeTruthy()
 })
@@ -116,13 +116,19 @@ test('typing {{ in an instruction offers the inputs and the earlier steps, and E
 
 test('the outline is the graph as text, and the inspector connects with a select (the keyboard way)', async () => {
   mount('/b/workflows/wf-release')
+  await showText()
   const outline = await screen.findByRole('region', { name: 'Outline' })
   expect(within(outline).getByText('when done goes to Review the draft')).toBeTruthy()
   expect(within(outline).getByText('otherwise goes to Repair the draft')).toBeTruthy()
   fireEvent.click(within(outline).getAllByRole('button', { name: 'Published' })[0]!)
   const inspector = screen.getByRole('complementary', { name: 'Selected step' })
-  expect(within(inspector).getByRole('heading', { name: 'Published' })).toBeTruthy()
-  fireEvent.click(within(outline).getAllByRole('button', { name: 'Draft the notes' })[0]!)
+  expect(within(inspector).getByDisplayValue('Published')).toBeTruthy()
+  // A connection is changed in the form of the step it leaves.
+  fireEvent.click(
+    within(outline).getByRole('button', { name: 'when done goes to Review the draft' }),
+  )
+  expect(within(inspector).getByDisplayValue('Draft the notes')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
   const connect = within(inspector).getByRole('combobox', {
     name: 'Connect Draft the notes (when it fails) to',
   })

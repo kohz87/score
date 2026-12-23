@@ -1,0 +1,126 @@
+/* RT.U1-10: the workflows down the left of the Designer (prototype `.wfside`); on a narrow page, the page itself. */
+[data-ui='bold'] .bold-wfs {
+  flex: none;
+  box-sizing: border-box;
+  width: 240px;
+  overflow-y: auto;
+  padding: var(--s4) var(--s3);
+  border-right: 1px solid var(--line2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+[data-ui='bold'] .bold-wfs p {
+  padding: 0 var(--s2);
+  font-size: 13px;
+}
+[data-ui='bold'] .bold-wfs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--s2);
+}
+[data-ui='bold'] .bold-wfs-head h2 {
+  margin: 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+[data-ui='bold'] .bold-wfs-new {
+  width: var(--btn-h);
+  height: var(--btn-h);
+  border-radius: 999px;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+[data-ui='bold'] .bold-wfs-new:hover {
+  background: var(--field);
+}
+[data-ui='bold'] .bold-wfs-find {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--btn-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+[data-ui='bold'] .bold-wfs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+[data-ui='bold'] .bold-wfs-row {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--btn-h);
+  padding: 0 var(--s3);
+  border-radius: var(--r-in);
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+[data-ui='bold'] .bold-wfs-row:is(:hover, [aria-current='page']) {
+  background: var(--field);
+}
+[data-ui='bold'] .bold-wfs-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-ui='bold'] .bold-wfs-tag {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+[data-ui='bold'] .bold-wfs-going {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--build);
+}
+[data-ui='bold'] .bold-wfs-old {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+[data-ui='bold'] .bold-wfs-archived {
+  align-self: flex-start;
+  min-height: var(--btn-h);
+  padding: 0 var(--s2);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-wfs {
+    width: 100%;
+    padding: var(--s4) var(--head-x);
+    border-right: 0;
+  }
+  [data-ui='bold'] .bold-wfs-row {
+    min-height: 48px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+  [data-ui='bold'] .bold-wfs ul {
+    gap: var(--s2);
+  }
+}

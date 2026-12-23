@@ -35,7 +35,7 @@ async function createWorkflow(page: Page, definition: unknown): Promise<string> 
   return ((await response.json()) as { workflowId: string }).workflowId
 }
 
-/** Run… on the recipe's page opens Start a job (2.8.0); the run opens on its own page. */
+/** Run now on the recipe's page opens Start a job (2.8.0); the run opens on its own page. */
 async function startFromList(page: Page, name: string, inputs: Record<string, string> = {}) {
   // No budget, as the classic dialog had: a lost attempt's unknown spend would pause the retry under Start a job's $5 cap.
   await startRecipeByName(page, name, inputs, { noBudget: true })
@@ -53,18 +53,18 @@ test('build a workflow with a gate and a branch in the editor, save it, run it, 
   const gateTitle = `Sign off ${unique.slice(-6)}`
   await page.goto('/b/workflows')
   await expect(page.getByRole('heading', { name: 'Workflows', level: 2 })).toBeVisible()
-  await page.getByRole('button', { name: 'New workflow' }).click()
+  await page.getByRole('link', { name: 'New workflow' }).click()
   // The editor of the recipe that was open is swapped for the new one a render after the address changes: type only into
   // the new one. Only the new recipe offers "version 1" (the old one is at 1 or later and offers the next).
   await expect(page).toHaveURL(/\/b\/workflows\/new$/)
   await expect(page.getByRole('button', { name: /^Save as version 1$/ })).toBeVisible()
 
   // The editor starts with one step and an end, already connected.
-  await expect(page.getByRole('heading', { name: 'Nothing selected' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Step 1\s?: First step$/ })).toBeVisible()
   await page.getByRole('textbox', { name: 'Workflow name' }).fill(unique)
 
   // A start input the steps can read.
-  await page.getByText('Workflow details').click()
+  await page.getByRole('button', { name: /^starts/ }).click()
   await page.getByRole('button', { name: 'Add an input' }).click()
   const inputs = page.getByRole('region', { name: 'Start inputs' })
   await inputs.getByLabel('Name').fill('topic')
@@ -117,7 +117,8 @@ test('build a workflow with a gate and a branch in the editor, save it, run it, 
   await inspector.getByLabel('Title').fill('Repaired')
 
   // The outline lists the same graph as text.
-  await page.getByText('Outline: the graph as text').click()
+  await tab(page, 'List')
+  await page.getByText('Outline: where each step leads').click()
   const outline = page.getByRole('region', { name: 'Outline' })
   await expect(outline).toContainText('Draft')
   await expect(outline).toContainText(`when done goes to ${gateTitle}`)
@@ -131,9 +132,8 @@ test('build a workflow with a gate and a branch in the editor, save it, run it, 
   await page.getByRole('button', { name: /^Save as version 1$/ }).click()
   await expect(page.getByText('Saved as version 1.').first()).toBeVisible()
 
-  // Start it from the editor: Run… opens Start a job with this recipe chosen.
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Run…' }).click()
+  // Start it from the editor: Run now opens Start a job with this recipe chosen.
+  await page.getByRole('button', { name: 'Run now' }).click()
   const dialog = page.getByRole('dialog', { name: 'Start a job' })
   await expect(dialog.getByRole('radio', { name: unique })).toBeChecked({ timeout: 30_000 })
   await expect(dialog.getByText(/Score controls the work it starts/).first()).toBeVisible()
