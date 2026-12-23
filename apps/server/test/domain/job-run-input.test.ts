@@ -81,17 +81,62 @@ test('without a turn limit an agent is told of none, and nothing else changes (d
   expect(limited.replace('This exchange has used 0 of 8 turns.\n', '')).toBe(told)
 })
 
-test('a Score agent is told of the same tools as a Hermes agent, and of no capability or subagent', () => {
+/** A turn that answers another agent's question. */
+function asked() {
+  ask('builder', 'Build the feed.')
+  const b = start('builder')
+  act(b, { action: 'ask', to: 'designer', question: 'Which blue?' })
+  finish(b, 'I asked.')
+  return next('designer')
+}
+
+test('a Score agent is told of the tools it has, in the words of a Hermes agent, and of no capability or subagent', () => {
   const { direct, review } = turns()
-  for (const turn of [direct, review]) {
+  const question = asked()
+  for (const turn of [direct, review, question]) {
     const told = jobRunInput(db.sqlite, turn, { coding: false, inProcess: true })
     expect(told).not.toMatch(/capability|SCORE_EXCHANGE|subagent|score-action/i)
     expect(told).toContain('score_handoff')
+    // The reply tool is there only in a turn with a question to answer, and so are the words about it.
+    expect(/score_reply|reply \{text\}/.test(told)).toBe(turn === question)
     // Two lines fewer, and nothing else.
-    const hermes = jobRunInput(db.sqlite, turn, { coding: false }).split('\n')
-    const gone = hermes.filter((line) => !told.split('\n').includes(line))
+    const hermes = jobRunInput(db.sqlite, turn, { coding: false })
+    expect(hermes).toContain('score_send_back or score_reply')
+    const words =
+      turn === question
+        ? hermes
+        : hermes
+            .replace(
+              'score_approve, score_send_back or score_reply',
+              'score_approve or score_send_back',
+            )
+            .replace(', reply {text} (marks your answer)', '')
+    const gone = words.split('\n').filter((line) => !told.split('\n').includes(line))
     expect(gone).toHaveLength(2)
     expect(gone[0]).toMatch(/^Pass this capability exactly: /)
     expect(gone[1]).toMatch(/subagents/)
   }
+})
+
+test('in a one-to-one chat a Score agent is told nothing about handing work on; the others keep their words', () => {
+  const { direct } = turns()
+  const all = (coding: boolean) => jobRunInput(db.sqlite, direct, { coding })
+  const inRoom = [all(false), all(true)]
+  db.sqlite.prepare("UPDATE rooms SET kind = 'direct'").run()
+  // Who else is in the room is not said there either; how to act is the rest.
+  for (const [i, coding] of [false, true].entries())
+    expect(all(coding)).toContain(
+      inRoom[i]!.split('\n').find((line) => line.startsWith('To route the work'))!,
+    )
+  fc.assert(
+    fc.property(fc.string(), (text) => {
+      const input = `Please: ${text}`
+      const told = jobRunInput(db.sqlite, { ...direct, input }, { coding: false, inProcess: true })
+      expect(told.endsWith(`\n\n${input}`)).toBe(true)
+      expect(told.slice(0, told.length - input.length)).not.toMatch(
+        /score_|route the work|hand anything off|@name|handoff|exchange/i,
+      )
+    }),
+    { numRuns: 40 },
+  )
 })

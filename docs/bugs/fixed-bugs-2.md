@@ -31,7 +31,7 @@ The range has 470 commits. About 330 are features, briefs, design documents, tas
 | 10 | A rewind Hermes had already finished was reported as failed | `e03863a8` | apps/server/test/hermes/live/rewind.test.ts |
 | 11 | Passkey sign-in options route was unlimited | `296f7899` | apps/server/test/http/passkeys.test.ts |
 | 12 | Global passkey challenge cap evicted a pending registration (now same kind only) | `296f7899` | not testable: needs 1024 live challenges to reach the cap, and the private challenge map is not observable from outside; open |
-| 13 | Edit: a finished edit overwrote the draft the person kept typing | `1d0d3eaf` | apps/web/src/routes/chat/Composer.edit.test.tsx |
+| 13 | Edit: a finished edit overwrote the draft the person kept typing | `1d0d3eaf` | apps/web/src/bold/message-edit/MessageEditBox.test.tsx |
 | 14 | Edit whose rewind finished without a correction left no marker or Continue editing | `3e2bc51a` | apps/web/src/routes/chat/ChatPage.test.tsx |
 | 15 | Chat: your own streamed message did not replace its sending copy (double message) | `a4b43647` | e2e/chat.spec.ts (e2e only; no unit test) |
 | 16 | Rewind counted user turns by a different rule than Hermes (steer rows, compaction carriers) | `43327ce5` | hermes-plugin/tests/test_rewind_commands.py |
@@ -67,7 +67,7 @@ The range has 470 commits. About 330 are features, briefs, design documents, tas
 | 46 | Speech settings dropped values typed after a provider switch | `61959583` | apps/web/src/components/model-settings/speech-changes.test.ts |
 | 47 | Workspace attachments did not carry or check the picked root | `d3a52e8c` | apps/server/test/http/documents.test.ts, apps/web/src/routes/chat/Composer.documents.test.tsx |
 | 48 | A message request already preparing when a rewind started was accepted | `76122c60` | apps/server/test/http/rewind.test.ts |
-| 49 | Continue editing could not resume an edit whose rewind had happened | `c18e75c0` | apps/web/src/routes/chat/Composer.edit.test.tsx |
+| 49 | Continue editing could not resume an edit whose rewind had happened | `c18e75c0` | apps/web/src/bold/message-edit/MessageEditBox.test.tsx |
 | 50 | Edit history unreachable inside a rewind that hid its correction | `704864ae` | apps/web/src/routes/chat/versions.test.tsx |
 | 51 | Task polling took attempt ids from the unbounded table with attempts on | `e44684e8` | apps/server/test/hermes/live/kanban-attempts-audit5f.test.ts |
 | 52 | A failed settings save left the keys it had already written (no rollback) | `cef4dbe8` | apps/server/test/hermes/live/model-settings.test.ts |

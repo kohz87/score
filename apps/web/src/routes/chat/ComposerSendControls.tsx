@@ -13,7 +13,6 @@ export function ComposerSendControls({
   compactSignal,
   writingCount,
   text,
-  editing,
   stopping,
   hold,
   pending,
@@ -29,7 +28,6 @@ export function ComposerSendControls({
   compactSignal: number
   writingCount: number
   text: string
-  editing: boolean
   stopping: boolean
   hold?: string
   pending: boolean
@@ -54,7 +52,7 @@ export function ComposerSendControls({
           ))}
         </div>
       )}
-      {writingCount > 0 && !text.trim() && !editing ? (
+      {writingCount > 0 && !text.trim() ? (
         <button
           type="button"
           className="chat-send chat-send--stop"
@@ -84,10 +82,8 @@ export function ComposerSendControls({
                   strokeLinejoin="round"
                 />
               </svg>
-              <span className="chat-sr-only">{editing ? 'Send correction' : 'Send'}</span>
+              <span className="chat-sr-only">Send</span>
             </>
-          ) : editing ? (
-            'Send correction'
           ) : (
             'Send'
           )}

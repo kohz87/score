@@ -27,6 +27,7 @@ import {
   seekMarker,
 } from './room-message-pages.tsx'
 import { useMessagePages } from './use-message-pages.ts'
+import { useMessageEdits } from '../message-edit/use-message-edits.tsx'
 import { useReportOlder } from '../chats/loaded-pages.ts'
 import { RoomFilesProvider } from '../chats/RoomFilesProvider.tsx'
 import { RoomTyping } from './RoomTyping.tsx'
@@ -123,6 +124,16 @@ export function RoomMessageStream({
       : 'pending'
 
   const retryable = useMemo(() => retryableIds(allItems), [allItems])
+  const { versions, isPinned, pinBusy, pinError, togglePin } = useMessageTools(roomId)
+  const edits = useMessageEdits({
+    roomId,
+    agents,
+    versions,
+    items,
+    loaded: status === 'success',
+    more: pageStates[pageKey(older.at(-1) ?? null)]?.data?.nextCursor != null,
+    defaultJobId: defaultJob,
+  })
   const lastReplyId = useMemo(
     () =>
       [...allItems]
@@ -135,7 +146,6 @@ export function RoomMessageStream({
         )?.id ?? null,
     [allItems],
   )
-  const { versions, isPinned, pinBusy, pinError, togglePin } = useMessageTools(roomId)
   const approvalsData = useStreamQuery(approvalsQuery).data
   const questionsData = useStreamQuery(questionsQuery).data
   const approvalPointerIds = useMemo(
@@ -274,6 +284,7 @@ export function RoomMessageStream({
               pinned={isPinned(message.id)}
               pinBusy={pinBusy === message.id}
               onTogglePin={() => void togglePin(message.id)}
+              editor={edits.boxOf(message.id)}
               extraActions={extras?.actions}
               readOnly={readOnly}
             >
@@ -292,8 +303,8 @@ export function RoomMessageStream({
     if (!branch) {
       // One conversation: runs of one topic's messages, each opened by its divider, plus small system lines.
       built = { nodes: [], branched: false }
-      const dividers = topicDividers(jobs, items)
-      const quiet = emptyTopics(jobs, items)
+      const dividers = topicDividers(jobs, edits.shown)
+      const quiet = emptyTopics(jobs, edits.shown)
       // 3.28.0: one job per chat, so the dividers have nothing to tell apart; an older chat that still holds several
       // active jobs keeps them. The run card stays either way, and the job's anchor keeps "scroll to it" working.
       const dividerAt = (job: Job | null, again: boolean) =>
@@ -325,7 +336,7 @@ export function RoomMessageStream({
         if (run.length || tail) built.nodes.push(...build(run, tail).nodes)
         run = []
       }
-      for (const message of items) {
+      for (const message of edits.shown) {
         while (next < marks.length && marks[next]!.at <= message.createdAt) {
           flush(false)
           built.nodes.push(marks[next++]!.node)
@@ -344,7 +355,7 @@ export function RoomMessageStream({
       }
       flush(true)
       for (; next < marks.length; next += 1) built.nodes.push(marks[next]!.node)
-    } else built = build(items)
+    } else built = build(edits.shown)
     nodes = built.nodes
   }
 
@@ -408,7 +419,7 @@ export function RoomMessageStream({
         </button>
       )}
       {status === 'success' &&
-        items.length === 0 &&
+        edits.shown.length === 0 &&
         !showDeleted &&
         // A topic with a run card is not empty (3.23.0): its card shows even before its first message.
         !(onShowGraph && jobs.some((job) => job.recipe)) && (

@@ -6,7 +6,6 @@ import { copyText } from '../../data/clipboard.ts'
 import { newId } from '../../data/ids.ts'
 import { MessageItem } from '../../routes/chat/MessageItem.tsx'
 import { requestDelete } from '../../routes/chat/message-deletion.ts'
-import { startEdit } from '../../routes/chat/message-edit.ts'
 import { RewindDialog } from '../../routes/chat/RewindDialog.tsx'
 import {
   BranchView,
@@ -15,6 +14,9 @@ import {
   type VersionView,
 } from '../../routes/chat/versions.tsx'
 import { saveCandidates, SaveToKnowledge } from '../../routes/knowledge/SaveToKnowledge.tsx'
+import { ComposerNotice } from '../../routes/chat/ComposerNotice.tsx'
+import { focusTaken, useEditSaid, useIsEditing, useWantsFocus } from '../message-edit/edit-store.ts'
+import { useEditButton } from '../message-edit/use-edit-button.tsx'
 import { ReplyGroup, type ReplyGroupParts } from './ReplyGroup.tsx'
 import { ReplyRemedy } from './ReplyRemedy.tsx'
 import { clearPickedVersion, groupKey, groupReplies, isFailedReply } from './reply-versions.ts'
@@ -143,7 +145,7 @@ export function BoldMessage({
   bold = true,
   canRetry = false,
   replyGroup,
-  onEdit,
+  editor,
   extraActions,
   readOnly = false,
   children,
@@ -164,8 +166,8 @@ export function BoldMessage({
   canRetry?: boolean
   /** Set when this is the shown version of a group of replies: its pager and memory note go under the bubble. */
   replyGroup?: ReplyGroupParts | undefined
-  /** Runs after Edit hands the message to the composer (the phone sheet closes so the composer can be used). */
-  onEdit?: () => void
+  /** The person's own message as a text box, drawn in its place while it is edited. */
+  editor?: ReactNode
   /** Extra buttons at the end of the action row (a one-to-one's Share to the team room). */
   extraActions?: ReactNode
   /** The chat of an agent that left: only Copy and Save to Library stay. */
@@ -211,6 +213,19 @@ export function BoldMessage({
     timer.current = setTimeout(() => setCopied(false), 2000)
   }
 
+  const editing = useIsEditing(message.id) && Boolean(editor)
+  const edit = useEditButton(message, `Edit message from ${author}`)
+  const said = useEditSaid(message.id)
+  const root = useRef<HTMLDivElement>(null)
+  const wantsFocus = useWantsFocus(message.id, 'button')
+  useEffect(() => {
+    if (!wantsFocus || editing) return
+    // With a mouse the row of actions is drawn only while the message has the focus: first the message, then its button.
+    root.current?.focus({ preventScroll: true })
+    root.current?.querySelector<HTMLElement>('[data-edit-button]')?.focus({ preventScroll: true })
+    focusTaken()
+  }, [wantsFocus, editing])
+
   const failed = isFailedReply(message)
   // Only a pointer to a card: no words to draw. The block keeps its place for `?message=`, and its children hold the
   // slot the card is drawn into.
@@ -254,6 +269,7 @@ export function BoldMessage({
 
   return (
     <div
+      ref={root}
       className={`bold-message${className ? ` ${className}` : ''}`}
       data-message-id={message.id}
       tabIndex={0}
@@ -264,6 +280,7 @@ export function BoldMessage({
         bold={bold}
         locked={readOnly}
         approvalPointerIds={approvalPointerIds}
+        editor={editing ? editor : undefined}
         versionControl={
           <MessageVersionControl messageId={message.id} versions={versions} onSelect={onView} />
         }
@@ -274,21 +291,9 @@ export function BoldMessage({
           {replyGroup.note}
         </div>
       )}
-      {finished && (
+      {finished && !editing && !edit.question && (
         <div className="bold-acts" role="group" aria-label={`Actions for message from ${author}`}>
-          {mine && !imported && !readOnly && !message.editedBy && (
-            <button
-              type="button"
-              className="bold-act"
-              aria-label={`Edit message from ${author}`}
-              onClick={() => {
-                startEdit(message)
-                onEdit?.()
-              }}
-            >
-              Edit
-            </button>
-          )}
+          {mine && !imported && !readOnly && !message.editedBy && edit.button}
           {text && (
             <button
               type="button"
@@ -349,6 +354,8 @@ export function BoldMessage({
           {extraActions}
         </div>
       )}
+      {!editing && edit.question}
+      <ComposerNotice notice={said} pending={false} />
       {saving &&
         // Drawn at the shell, not inside the scrolling conversation, so nothing there can clip or cover the dialog.
         createPortal(

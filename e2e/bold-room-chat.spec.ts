@@ -56,16 +56,16 @@ test('Copy, Edit (replaces, Cancel first) and Try another work from the action r
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first)
 
   // Edit: Cancel first, then send a correction.
-  const composer = composerOf(page)
+  const box = page.getByRole('textbox', { name: 'Your message' })
   await clickAction(mine, 'Edit message from You')
-  await expect(page.getByText('Editing your message')).toBeVisible()
-  await expect(composer).toHaveValue(first)
+  await expect(box).toHaveValue(first)
+  await expect(composerOf(page)).toHaveValue('')
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(composer).toHaveValue('')
+  await expect(box).toHaveCount(0)
   await clickAction(mine, 'Edit message from You')
   const fixed = `Please check the room context, corrected ${stamp}`
-  await composer.fill(fixed)
-  await composer.press('Enter')
+  await box.fill(fixed)
+  await box.press('Enter')
   const corrected = messageWith(page, fixed)
   await expect(corrected).toBeVisible()
   // The original and its replies become the previous version.
@@ -309,11 +309,11 @@ test('Edit rewinds, then the correction shows ‹ 2 / 2 › and the original is 
   const mine = await sendAndWait(page, text)
   await clickAction(mine, 'Edit message from You')
   const fixed = `Second wording ${stamp}`
-  const composer = composerOf(page)
-  await composer.fill(fixed)
-  await composer.press('Enter')
-  // 2.0.12: every agent can be rewound, so Send rewinds and posts without a dialog.
-  await expect(page.getByRole('dialog', { name: 'Edit and send again?' })).toHaveCount(0)
+  const box = page.getByRole('textbox', { name: 'Your message' })
+  await box.fill(fixed)
+  await box.press('Enter')
+  // 2.0.12: every agent can be rewound, so Send rewinds and posts without a question.
+  await expect(page.getByRole('alertdialog', { name: 'Edit and send again?' })).toHaveCount(0)
   const corrected = messageWith(page, fixed)
   await expect(corrected).toBeVisible()
   await expect(mine).toHaveCount(0)

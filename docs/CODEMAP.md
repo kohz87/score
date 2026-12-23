@@ -328,6 +328,7 @@ likely to be the entry point for a change.
 - `e2e/v2-files.spec.ts` — Results of the whole chat; Files as a tree: keys, back to the same place, full screen, phone, a file that is gone, one that comes live.
 - `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 560px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
 - `e2e/v2-file-names.spec.ts` — a file's name in a message or step opens in the panel and the chat stays; a missing file says so; a step's whole result.
+- `e2e/v2-message-edit.spec.ts` — editing your own message in its place, on a computer and a phone: size, scroll, draft below, failed send, another chat and back, the phone's keyboard.
 - `e2e/v2-message-actions-place.spec.ts` — a message's actions cover no text and move nothing: measured at three widths, both schemes, by pointer, keyboard and touch.
 - `e2e/v2-panel-decisions.spec.ts` — a waiting card is never under the panel, the chat list is out of reach behind it, and 44px for a finger on every decision button.
 - `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
@@ -745,7 +746,18 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/markdown-direction.ts` — reading direction of each block from its own words.
 - `apps/web/src/bold/room/bold-room-text.css` — what an agent writes: text, lists, tables, pictures, code, run endings.
 - `apps/web/src/bold/room/bold-room-states.css` — read-only agent chats and the empty-team-room onboarding.
-- `apps/web/src/bold/room/bold-room-composer.css` — room composer shell, attachments, send controls and editing notice.
+- `apps/web/src/bold/message-edit/` — a person edits their own message where it stands (RT.U1-19); the message box below has no part in it.
+- `apps/web/src/bold/message-edit/edit-model.ts` — the edit of one message, pure: start, type, take a file off, cancel, leave.
+- `apps/web/src/bold/message-edit/edit-store.ts` — the edits of every chat, kept in memory while the page is open; one per chat, asked before text is lost.
+- `apps/web/src/bold/message-edit/send-edit.ts` — sending: the rewind, then the post, each with its own key and retry.
+- `apps/web/src/bold/message-edit/MessageEditBox.tsx` — the box: text, attachments, what sending replaces, buttons, every question and notice; `EditQuestion.tsx` — one question in its place.
+- `apps/web/src/bold/message-edit/use-edit-button.tsx` — the Edit button, and the question when another message is still being edited.
+- `apps/web/src/bold/message-edit/use-edit-in-view.ts` — keeps the box and its buttons in sight, above a phone's keyboard.
+- `apps/web/src/bold/message-edit/use-message-edits.tsx` — the edited messages in a chat's list (also once hidden) and what became of them elsewhere.
+- `apps/web/src/bold/message-edit/message-edit.css` — the box (`bold-edit-` classes) and the shell while a phone's keyboard is up.
+- `apps/web/src/bold/message-edit/edit-test-helpers.tsx` — a chat and a server for its tests; `message-edit.property.test.tsx` — any order of steps.
+- `apps/web/src/bold/room/bold-room-composer.css` — room composer shell, attachments and send controls.
+- `apps/web/src/bold/room/reopen-job.ts` — `reopenJob`: a closed job opened again before a message goes to it (message box and edit).
 - `apps/web/src/bold/room/bold-room-responsive.css` — phone and narrow-screen room layout and touch targets.
 - `apps/web/src/bold/room/bold-room-job-controls.css` — knowledge backdrop, job fold, questions, reply versions and team pickers.
 - `apps/web/src/bold/room/bold-room-job-bar.css` — job bar, Next up, busy dialog and job-strip states.
@@ -761,16 +773,15 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/Composer.tsx` — classic chat composer and send flow.
 - `apps/web/src/routes/chat/composer-types.ts` — composer props, notice/snapshot types and shared draft types.
 - `apps/web/src/routes/chat/composer-local-command.ts` — `/compress`, `/usage` and `/model` handling.
-- `apps/web/src/routes/chat/composer-send.ts` — message posting, optimistic updates, rewind and send retries.
+- `apps/web/src/routes/chat/composer-send.ts` — message posting, optimistic updates and send retries.
+- `apps/web/src/routes/chat/send-failure.ts` — `sendFailure`: why a message couldn't be sent, in words (message box and edit).
 - `apps/web/src/routes/chat/ComposerNotice.tsx` — composer notice banner and command result text.
 - `apps/web/src/routes/chat/ComposerMenu.tsx` — slash-command and agent mention menu.
 - `apps/web/src/routes/chat/ComposerMenu.test.tsx` — the slash palette shows only the selected command's note.
-- `apps/web/src/routes/chat/ComposerEditing.tsx` — edit notice and rewind confirmation.
 - `apps/web/src/routes/chat/ComposerAttachments.tsx` — attachment tray, upload progress and Knowledge save chips.
 - `apps/web/src/routes/chat/ComposerToPicker.tsx` — recipient chips, add-person menu and plan-first toggle.
 - `apps/web/src/routes/chat/ComposerAttachControls.tsx` — file input, attach menu, voice button and command shortcuts.
 - `apps/web/src/routes/chat/ComposerSendControls.tsx` — context rings, stop and send controls.
-- `apps/web/src/routes/chat/use-composer-editing.ts` — edit session, draft stash and rewind state.
 - `apps/web/src/routes/chat/use-composer-room.ts` — room message state, stop replies, subject and context-ring state.
 - `apps/web/src/routes/chat/use-composer-menu.ts` — command query, slash/mention suggestions and menu selection.
 - `apps/web/src/routes/chat/use-composer-voice.ts` — voice input lifecycle and draft updates.
@@ -809,7 +820,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/chat-shell.css` — New chat actions, direct-room link, thread frame and title.
 - `apps/web/src/routes/chat/chat-messages.css` — message rows and text, plan cards and approval cards.
 - `apps/web/src/routes/chat/chat-composer.css` — composer frame and menus, side cards and early breakpoints.
-- `apps/web/src/routes/chat/chat-message-actions.css` — attachments, images, message actions, editing and toasts.
+- `apps/web/src/routes/chat/chat-message-actions.css` — attachments, images, message actions, the rewind question and toasts.
 - `apps/web/src/routes/chat/chat-markdown.css` — markdown replies, code blocks and tool/thinking cards.
 - `apps/web/src/routes/chat/chat-composer-controls.css` — stop, voice and send controls plus the context meter.
 - `apps/web/src/routes/chat/chat-conversations.css` — conversation search, share dialog, imported rooms, rewind and versions.

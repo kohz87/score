@@ -20,7 +20,6 @@ import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/r
 import { createStreamClient } from '../../data/stream.ts'
 import { readFileSync } from 'node:fs'
 import { resetMessageDeletion } from './message-deletion.ts'
-import { stopEdit } from './message-edit.ts'
 import { reduceMessages, roomsQuery } from './queries.ts'
 
 const agent: AgentSummary = {
@@ -189,7 +188,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   resetMessageDeletion()
-  stopEdit()
   cleanup()
   disposers.splice(0).forEach((dispose) => dispose())
   vi.unstubAllGlobals()
