@@ -21,6 +21,7 @@ import type { ProfileLocks } from './profile-locks.ts'
 import type { LiveProfileManagement } from './profile-management.ts'
 import type { ProfilesReader } from './profiles.ts'
 import type { LiveRoutines } from './routines.ts'
+import type { HermesSeen } from './seen.ts'
 import type { LiveSettings } from './settings.ts'
 import type { LiveTasks } from './tasks.ts'
 import type { RunMetrics } from './translate.ts'
@@ -41,6 +42,7 @@ export interface LivePortRuntime
   fingerprint: Fingerprint | undefined
   fingerprintAt: number
   accepted: AcceptedBuilds
+  seen: HermesSeen
   followers: Map<string, Promise<void>>
   statusReady: () => void
   firstStatus: Promise<void>

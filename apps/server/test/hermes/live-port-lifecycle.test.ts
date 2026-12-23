@@ -148,6 +148,8 @@ test('startup re-follows existing nonterminal Score runs from persisted seq', as
 })
 
 test('an unreachable gateway starts in degraded mode and stops cleanly', async () => {
+  // One that was there before: where there never was a Hermes nothing is missing (RT.U1-15).
+  env.db.sqlite.exec("INSERT INTO meta (key, value) VALUES ('hermes.seenAt', '2026-12-01')")
   port = new LivePort({
     firstStatusWaitMs: 0,
     scoreHome: env.home,

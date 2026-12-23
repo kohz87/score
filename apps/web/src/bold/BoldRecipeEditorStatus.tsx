@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import type { WorkflowDetail } from '@score/contract'
 import { DeleteWithRunsDialog } from './DeleteWithRunsDialog.tsx'
 import { describeError, problemTarget } from './bold-recipe-editor-model.ts'
@@ -18,6 +19,7 @@ export function BoldRecipeEditorStatus({
   actions: BoldRecipeEditorActions
 }) {
   const {
+    agents,
     allProblems,
     allProblemsId,
     announcement,
@@ -109,6 +111,14 @@ export function BoldRecipeEditorStatus({
       )}
       {example && (
         <p className="bold-rp-strip">An example to start from. Change it to fit, then save it.</p>
+      )}
+      {example && agents.length === 0 && (
+        <p className="bold-rp-strip">
+          Its steps need an agent, and there is none yet.{' '}
+          <Link className="link" to="/b/agents?add=agent">
+            Add your first agent
+          </Link>
+        </p>
       )}
       {notice && (
         <p className="bold-rp-strip" role="status">

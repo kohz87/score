@@ -125,7 +125,13 @@ export const lifecycleMethods = {
     this.fingerprint = undefined
   },
   status(this: LivePortRuntime): ReturnType<HermesPort['status']> {
-    return structuredClone(this.current)
+    const status = structuredClone(this.current)
+    if (this.everSeen()) return status
+    // Nothing is missing and nothing changed: there is no Hermes. What needs one stays off.
+    return { ...status, hermes: { ...status.hermes, neverSeen: true }, degraded: [] }
+  },
+  everSeen(this: LivePortRuntime): boolean {
+    return this.seen.ever(this.db ?? this.options.db)
   },
   refreshStatus(this: LivePortRuntime): Promise<void> {
     if (this.refresh) return this.refresh
@@ -160,6 +166,9 @@ export const lifecycleMethods = {
     } catch {
       degraded.push('Gateway unreachable')
     }
+    // Neither a program nor a profile is asked about a Hermes that isn't there.
+    if (!reachable && !this.everSeen()) return
+    this.seen.note(this.db, new Date().toISOString())
     const capabilities = new Set<string>()
     let defaultCapabilities: string[] | null = null
     for (const profile of new Set(['default', ...served])) {

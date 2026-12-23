@@ -55,6 +55,8 @@ export const job = (id: string, agentId: string, extra: Record<string, unknown> 
 export const repeating = {
   jobs: [] as ReturnType<typeof job>[],
   unreadable: [] as string[],
+  /** As the server answers a browser that isn't paired. */
+  needsPairing: false,
   schedules: [] as Record<string, unknown>[],
   moveLeftBehind: null as string | null,
   /** What the server says a moved job loses, by the agent it goes to. */
@@ -99,6 +101,7 @@ beforeEach(() => {
   Object.assign(repeating, {
     jobs: [],
     unreadable: [],
+    needsPairing: false,
     schedules: [],
     moveLeftBehind: null,
     moveChanges: {},
@@ -140,7 +143,13 @@ beforeEach(() => {
           ),
         )
       if (path === '/api/routines')
-        return Promise.resolve(json({ items: repeating.jobs, unreadable: repeating.unreadable }))
+        return Promise.resolve(
+          json({
+            items: repeating.jobs,
+            unreadable: repeating.unreadable,
+            ...(repeating.needsPairing && { needsPairing: true }),
+          }),
+        )
       if (path === '/api/recipe-schedules')
         return Promise.resolve(json({ items: repeating.schedules }))
       if (/^\/api\/agents\/[^/]+\/assigned$/.test(path))

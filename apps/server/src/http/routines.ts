@@ -19,6 +19,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { bothParts, engineCan, ownerOfJob, ownerOfRoutine } from '../engines/own-work.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { requestIdempotency } from './idempotency.ts'
+import { withoutJobTexts } from './job-texts.ts'
 import { agentPausedAt, assertAgentAdmits } from '../domain/agent-lifecycle.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { jobsOf } from '../domain/repeating/store.ts'
@@ -33,6 +34,15 @@ const RoutineParamsSchema = z.object({ routineId: z.string().min(1).max(256) })
 export const jobView = (sqlite: DatabaseSync, one: RoutineSummary): RepeatingJob =>
   isOwn(one) ? RepeatingJobSchema.parse(one) : repeatingJob(sqlite, one)
 const isOwn = (one: RoutineSummary) => one.by === 'score'
+
+/** The same for a browser that isn't paired, in the shape of the list across agents. */
+export const jobWithoutTexts = (one: RepeatingJob): RepeatingJob => ({
+  ...withoutJobTexts(one),
+  agentId: one.agentId,
+  nextRunAt: one.nextRunAt,
+  provider: null,
+  deliverTo: null,
+})
 
 const KeySchema = z.string().regex(/^[\x21-\x7e]{1,256}$/)
 
@@ -66,7 +76,10 @@ export function registerRoutineRoutes(
   }
   app.get('/api/agents/:agentId/routines', async (request) => {
     const { agentId } = AgentParamsSchema.parse(request.params)
-    return { items: await port.listRoutines(agentId) }
+    const items = await port.listRoutines(agentId)
+    return app.pairing.isPaired(request.headers.cookie)
+      ? { items }
+      : { items: items.map(withoutJobTexts), needsPairing: true }
   })
   app.post('/api/agents/:agentId/routines', mutation, async (request) => {
     const { agentId } = AgentParamsSchema.parse(request.params)
@@ -81,7 +94,7 @@ export function registerRoutineRoutes(
     return db ? db.read((sqlite) => jobView(sqlite, made)) : made
   })
   // Decision 183: every agent's repeating jobs, for Tasks › Repeating; an agent whose jobs can't be read is named.
-  app.get('/api/routines', async () => {
+  app.get('/api/routines', async (request) => {
     // Without Hermes the team can be unreadable too; Score remembers who was in it.
     const team = await port.engines.listAgents().catch((error: unknown) => {
       if (!db) throw error
@@ -111,7 +124,11 @@ export function registerRoutineRoutes(
     const asked = new Set(agents.map(({ id }) => id))
     if (db)
       items.push(...db.read((sqlite) => jobsOf(sqlite)).filter((one) => !asked.has(one.agentId)))
-    return RepeatingJobsResponseSchema.parse({ items, unreadable })
+    return RepeatingJobsResponseSchema.parse(
+      app.pairing.isPaired(request.headers.cookie)
+        ? { items, unreadable }
+        : { items: items.map(jobWithoutTexts), unreadable, needsPairing: true },
+    )
   })
   app.post('/api/routines/:routineId/move', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)

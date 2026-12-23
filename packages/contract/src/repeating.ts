@@ -106,6 +106,8 @@ export type RepeatingJob = z.infer<typeof RepeatingJobSchema>
 export const RepeatingJobsResponseSchema = z.object({
   items: z.array(RepeatingJobSchema),
   unreadable: z.array(AgentIdSchema),
+  /** The jobs' texts, models and chats are left out: this browser isn't paired. */
+  needsPairing: z.literal(true).optional(),
 })
 export type RepeatingJobsResponse = z.infer<typeof RepeatingJobsResponseSchema>
 
@@ -216,6 +218,8 @@ export type RecipeScheduleRequest = z.infer<typeof RecipeScheduleRequestSchema>
  * Info (read-only; set in Tasks). Tasks come from the Tasks board's own query. */
 export const AgentAssignedSchema = z.object({
   agentId: AgentIdSchema,
+  /** The jobs' texts, models and chats are left out: this browser isn't paired. */
+  needsPairing: z.literal(true).optional(),
   repeating: z.array(RepeatingJobSchema),
   recipeSteps: z.array(
     z.object({

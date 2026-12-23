@@ -4,6 +4,7 @@ import { useStreamQuery } from '../data/query-client.ts'
 import { AdvancedSection } from '../routes/settings/AdvancedSection.tsx'
 import { NotificationsSection } from '../routes/settings/NotificationsSection.tsx'
 import { RulesSection } from '../routes/settings/RulesSection.tsx'
+import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
 import { HermesVersionBanner } from '../routes/settings/HermesVersionBanner.tsx'
 import { agentsQuery } from '../routes/team/team-queries.ts'
 import { roomsQuery } from '../routes/chat/queries.ts'
@@ -138,6 +139,7 @@ export function BoldSettings() {
   const params = useParams()
   const navigate = useNavigate()
   const agents = useAgents()
+  const withoutHermes = useWithoutHermes()
   const location = useLocation()
   // Decision 131 E: /b/settings/look/customize[/:themeId] is the Customizer, framed by Settings with Look selected.
   const customizing = /^\/b\/settings\/look\/customize(\/|$)/.test(location.pathname)
@@ -154,14 +156,15 @@ export function BoldSettings() {
     if (!location.hash) window.scrollTo(0, 0)
   }, [section, location.hash])
   // An unknown section is not silently Connections under its own name.
-  if (params.section !== undefined && !isSettingsSection(params.section))
+  const isOff = withoutHermes && section === 'advanced'
+  if (isOff || (params.section !== undefined && !isSettingsSection(params.section)))
     return <Navigate to="/b/settings/connections" replace />
   return (
     <div className="page bold-settings-page">
       <div className="setgrid" data-section-page={customizing ? true : undefined}>
         <nav className="setnav" aria-label="Settings">
           <h1>Settings</h1>
-          {SETTINGS_SECTIONS.map((item) => (
+          {SETTINGS_SECTIONS.filter(({ id }) => !withoutHermes || id !== 'advanced').map((item) => (
             <button
               key={item.id}
               type="button"

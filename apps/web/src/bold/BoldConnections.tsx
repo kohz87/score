@@ -1,4 +1,5 @@
 import type { AgentSummary } from '@score/contract'
+import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
 import { ModelListSection } from '../routes/settings/ModelListSection.tsx'
 import { ChannelsCard } from './connections/ChannelsCard.tsx'
 import { HermesCard } from './connections/HermesCard.tsx'
@@ -17,6 +18,7 @@ export function BoldConnections({
   agents: AgentSummary[]
   agentsLoading?: boolean
 }) {
+  const withoutHermes = useWithoutHermes()
   return (
     <div className="bold-connections">
       <h2 id="settings-connections">Connections</h2>
@@ -24,12 +26,16 @@ export function BoldConnections({
       <EndpointsCard agents={agents} />
       <PricesCard />
       <PhoneCard />
-      <h3 className="setgroup">For Hermes agents</h3>
-      <HermesLeft />
-      <HermesCard agents={agents} loading={agentsLoading} />
-      <ModelProvidersCard agents={agents} />
-      <ModelListSection agents={agents} />
-      <ChannelsCard />
+      {!withoutHermes && (
+        <>
+          <h3 className="setgroup">For Hermes agents</h3>
+          <HermesLeft />
+          <HermesCard agents={agents} loading={agentsLoading} />
+          <ModelProvidersCard agents={agents} />
+          <ModelListSection agents={agents} />
+          <ChannelsCard />
+        </>
+      )}
     </div>
   )
 }

@@ -37,11 +37,7 @@ const realClock: Clock = {
   sleep: (ms, signal) => wait(ms, undefined, { signal }),
 }
 
-/**
- * Joins the parts of Score's own runtime (RT.R2, RT.R3). It starts nothing: recovery, the price job and every turn come later.
- * Fake mode never gets `createProvider`, so no request of it can leave this machine (RT-runtime.md 13 #23).
- */
-export function buildScoreParts(deps: {
+export interface ScorePartsDeps {
   config: Config
   db: ScoreDb
   ingest: Ingest
@@ -52,10 +48,17 @@ export function buildScoreParts(deps: {
   /** Whose sandboxes these are. Null, or left out: not known, so no command runs. */
   installationId?: string | null
   onNote?(this: void, text: string): void
-  /** Tests only: a made-up Docker, computer and time. */
+  /** Tests only: a made-up model, Docker, computer and time. With a made-up model nobody is asked for prices either. */
+  providers?: typeof createProvider
   programs?: SandboxPrograms
   clock?: Clock
-}): ScoreParts {
+}
+
+/**
+ * Joins the parts of Score's own runtime (RT.R2, RT.R3). It starts nothing: recovery, the price job and every turn come later.
+ * Fake mode never gets `createProvider`, so no request of it can leave this machine (RT-runtime.md 13 #23).
+ */
+export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   const { config, db, ingest, environment, frozen, onError, clock = realClock } = deps
   const fake = config.mode === 'fake'
   const sealer = homeSealer(config.home)
@@ -67,7 +70,7 @@ export function buildScoreParts(deps: {
   const provider = createProviderFor({
     db,
     keys,
-    create: fake ? fakeModeProviders() : createProvider,
+    create: fake ? fakeModeProviders() : (deps.providers ?? createProvider),
   })
   const priceCall = createPriceCall(db)
   const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
@@ -93,6 +96,6 @@ export function buildScoreParts(deps: {
     tools: engineTools,
     onError,
   })
-  const priceJob = fake ? undefined : createPriceJob({ db, onError })
+  const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })
   return { engine, keys, provider, tools, priceJob }
 }

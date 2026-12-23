@@ -12,6 +12,20 @@
   font-weight: 600;
 }
 
+/* A page that fills the window lays its parts out in a row: a notice goes above it, never beside it. */
+[data-ui='bold'] .main:has(> .bold-fence-notice) {
+  flex-direction: column;
+}
+
+[data-ui='bold'] .main > .bold-fence-notice {
+  flex: none;
+}
+
+/* The Designer has no padding of its own around it. */
+[data-ui='bold'] .main:has(.bold-wfp-tool) > .bold-fence-notice {
+  margin: var(--s3) var(--s4);
+}
+
 /* The update banner (3.0.0): a light object, for you, in the frame's flow at the top (like the other notices), so it covers nothing: not the composer, the tab bar or a request card. */
 [data-ui='bold'] .update-banner {
   flex: none;

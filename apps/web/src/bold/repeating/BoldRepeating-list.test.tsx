@@ -228,3 +228,22 @@ test('the page says which schedules need Score running: not only workflows, also
   expect(note).toMatch(/^A Hermes agent’s job runs even when Score is closed/)
   expect(note).toMatch(/Score starts the other agents’ jobs and the workflows/)
 })
+
+// U1-14e: the server leaves the jobs' texts out for a browser that isn't paired; the page says so and offers nothing it refuses.
+test('without pairing the list has name, agent, time and state, and the way to pair', async () => {
+  state.needsPairing = true
+  state.jobs = [job('b1', 'builder', { title: 'Morning summary', description: '', enabled: false })]
+  mount()
+  const [row] = await listed()
+  expect(within(row!).getByText('Morning summary')).toBeTruthy()
+  expect(within(row!).getByText('Every day, 08:00')).toBeTruthy()
+  expect(row!.textContent).toContain('Paused')
+  // Neither a model nor a chat is made up for what was left out.
+  expect(row!.textContent).not.toMatch(/its own|Just the run|direct/)
+  expect(within(row!).queryAllByRole('button')).toHaveLength(0)
+  expect(within(row!).queryByRole('switch')).toBeNull()
+  expect(screen.getByRole('link', { name: 'Open the pairing page' }).getAttribute('href')).toBe(
+    '/pair',
+  )
+  expect(screen.getByRole('button', { name: 'New schedule' })).toHaveProperty('disabled', true)
+})

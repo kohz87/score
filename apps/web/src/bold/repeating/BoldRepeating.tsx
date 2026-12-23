@@ -1,6 +1,6 @@
 import type { AgentSummary } from '@score/contract'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../data/api.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
@@ -62,12 +62,14 @@ export function BoldRepeatingPage() {
   const rooms = useMemo(() => roomsState.data?.rooms ?? [], [roomsState.data])
   const directs = useMemo(() => roomsState.data?.directs ?? [], [roomsState.data])
   const directIds = useMemo(() => new Set(directs.map((room) => room.id)), [directs])
+  // Said by the list itself: the server left the jobs' texts out.
+  const readOnly = jobs.data?.needsPairing === true
   const rows = useMemo(
     () => [
-      ...(jobs.data?.items ?? []).map((job) => jobRow(job, agents, directIds, now)),
+      ...(jobs.data?.items ?? []).map((job) => jobRow(job, agents, directIds, now, readOnly)),
       ...(schedules.data?.items ?? []).map((item) => recipeRow(item, now)),
     ],
-    [jobs.data, schedules.data, agents, directIds, now],
+    [jobs.data, schedules.data, agents, directIds, now, readOnly],
   )
   const active =
     filter !== null && (filter === RECIPES_FILTER || rows.some((row) => row.agentId === filter))
@@ -119,7 +121,7 @@ export function BoldRepeatingPage() {
     setWantsNew(false)
   }
   // The link's panel opens once the agents are known, so the form starts with the right one.
-  const opened: Open = open ?? (wantsNew && workers.length > 0 ? { job: null } : null)
+  const opened: Open = open ?? (wantsNew && !readOnly && workers.length > 0 ? { job: null } : null)
   const label = opened?.job ? `Edit ${opened.job.title}` : 'New schedule'
   const panel = opened && (
     <RepeatingPanel
@@ -139,6 +141,7 @@ export function BoldRepeatingPage() {
     agents,
     now,
     busy,
+    readOnly,
     onRun: run,
     onToggle: toggle,
     onEdit: (row: Row) => {
@@ -175,7 +178,7 @@ export function BoldRepeatingPage() {
             type="button"
             className="btn primary"
             aria-label="New schedule"
-            disabled={workers.length === 0}
+            disabled={workers.length === 0 || readOnly}
             onClick={() => {
               setWantsNew(false)
               setOpen({ job: null })
@@ -201,10 +204,31 @@ export function BoldRepeatingPage() {
             </button>
           </p>
         )}
+        {readOnly && (
+          <p className="bold-rj-unreadable">
+            Pair this browser with Score to see what each job does, and to run or change it.{' '}
+            <a className="link" href="/pair">
+              Open the pairing page
+            </a>
+          </p>
+        )}
         {schedules.isError && <p role="alert">Couldn’t read the workflow schedules.</p>}
         {notice && <p role="status">{notice}</p>}
         {!loading && !failed && rows.length === 0 && (
-          <p className="bold-tb-none">No schedules yet. Add one, and it runs on its schedule.</p>
+          <p className="bold-tb-none">
+            No schedules yet.{' '}
+            {agentsState.data && workers.length === 0 ? (
+              <>
+                An agent runs them:{' '}
+                <Link className="link" to="/b/agents?add=agent">
+                  add your first agent
+                </Link>
+                .
+              </>
+            ) : (
+              'Add one, and it runs on its schedule.'
+            )}
+          </p>
         )}
         <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>
           <div className="bold-rj-main">{rows.length > 0 && <RepeatingList {...list} />}</div>

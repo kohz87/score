@@ -133,7 +133,11 @@ export const AgentFileConflictSchema = z.object({
 })
 
 // §8 Team: routines (not on the stream; refetch after mutations)
-export const RoutinesResponseSchema = z.object({ items: z.array(RoutineSummarySchema) })
+export const RoutinesResponseSchema = z.object({
+  items: z.array(RoutineSummarySchema),
+  /** The jobs' texts, models and chats are left out: this browser isn't paired. */
+  needsPairing: z.literal(true).optional(),
+})
 export const RoutineDeletedSchema = z.object({ id: z.string().min(1) })
 /** Run-now only marks the job due; it runs on the scheduler's next tick. */
 export const RoutineRunSchema = z.object({ id: z.string().min(1), queued: z.literal(true) })

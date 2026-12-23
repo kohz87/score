@@ -111,6 +111,8 @@ export const agentMethods = {
     return this.agentDetailsFlight.then((details) => structuredClone(details))
   },
   async readAgentDetails(this: LivePortRuntime): Promise<AgentDetail[]> {
+    // Hermes always has a profile "default"; without a Hermes there is no such agent.
+    if (!this.everSeen()) return []
     let timer: ReturnType<typeof setTimeout> | undefined
     await Promise.race([
       this.firstStatus,

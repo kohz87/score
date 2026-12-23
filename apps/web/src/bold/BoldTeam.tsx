@@ -118,7 +118,12 @@ export function BoldTeam() {
     body = (
       <section className="card bold-team-status">
         <h2>No agents yet</h2>
-        <p className="muted">Agents you add will appear here. Start with Add agent.</p>
+        <p className="muted">
+          Agents you add appear here.{' '}
+          <Link className="link" to="/b/agents?add=agent">
+            Add your first agent
+          </Link>
+        </p>
       </section>
     )
   else

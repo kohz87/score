@@ -24,7 +24,6 @@ import {
   type MessagingSetupRequest,
   type ProviderKeyRequest,
   type SignIn,
-  type SystemStatus,
   type ToolServerRequest,
 } from '@score/contract'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -276,14 +275,8 @@ export function useSystemStatus() {
     retry: false,
   })
 }
-/** True when the compatibility gate paused approvals because the Hermes build is not one Score has checked. */
-export function needsHermesCheck(status: SystemStatus | undefined): boolean {
-  return Boolean(
-    status &&
-    !status.compatibility.tested &&
-    status.compatibility.disabled.includes('gateway-approvals'),
-  )
-}
+/** No Hermes was ever here: nothing on a page speaks of one. False until Score has answered. */
+export const useWithoutHermes = (): boolean => useSystemStatus().data?.hermes.neverSeen === true
 export function useHermesCheck() {
   const queryClient = useQueryClient()
   const check = useMutation({

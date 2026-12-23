@@ -16,7 +16,7 @@ export function ReadAccessWarning({
     runtime === 'claude-code'
       ? 'Claude Code can read files outside its workspace, but Score blocks your Hermes, Score and SSH folders and .env files.'
       : runtime === 'codex'
-        ? 'Codex can read every file your user can, including Hermes settings and keys. Score can’t block that.'
+        ? 'Codex can read every file your user can, including the settings and keys of other programs. Score can’t block that.'
         : runtime === 'antigravity'
           ? permission === 'full'
             ? 'With full access, Antigravity can read and change every file your user can.'

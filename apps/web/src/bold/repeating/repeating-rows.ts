@@ -20,7 +20,7 @@ export type Row = {
   /** The model cell: "its own · demo-model", "deep · pinned", or "per step" for a recipe. */
   model: string
   pinned: boolean
-  /** The chat's name, or "Just the run". */
+  /** The chat's name, or "Just the run"; empty when this browser may not know. */
   results: string
   /** What needs the person's eye: a run that was missed or failed, or why Score turned the job off. */
   problem: string | null
@@ -67,6 +67,8 @@ export function jobRow(
   agents: readonly AgentSummary[],
   directIds: ReadonlySet<string> = new Set(),
   now: Date = new Date(),
+  /** This browser isn't paired: the model and the chat are left out of the job, not absent from it. */
+  textsLeftOut = false,
 ): Row {
   const agent = agents.find((item) => item.id === job.agentId)
   const own = agent?.model?.id
@@ -83,13 +85,15 @@ export function jobRow(
     nextRunAt: job.nextRunAt,
     agentId: job.agentId,
     enabled: job.enabled,
-    model: job.model ? `${text.model} · pinned` : text.model,
+    model: textsLeftOut ? '' : job.model ? `${text.model} · pinned` : text.model,
     pinned: Boolean(job.model),
-    results: job.deliverTo
-      ? directIds.has(job.deliverTo.roomId)
-        ? `${job.deliverTo.roomName} (direct)`
-        : job.deliverTo.roomName || NO_CHAT
-      : ownChat,
+    results: textsLeftOut
+      ? ''
+      : job.deliverTo
+        ? directIds.has(job.deliverTo.roomId)
+          ? `${job.deliverTo.roomName} (direct)`
+          : job.deliverTo.roomName || NO_CHAT
+        : ownChat,
     ...fireWords(job, now),
     hermes: job.by !== 'score',
     job,

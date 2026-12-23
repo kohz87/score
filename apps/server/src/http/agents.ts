@@ -30,6 +30,7 @@ import {
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { requestIdempotency } from './idempotency.ts'
+import { withoutJobTexts } from './job-texts.ts'
 
 const ParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 const FileParamsSchema = ParamsSchema.extend({ file: z.string() })
@@ -55,12 +56,7 @@ const withoutTexts = (detail: AgentDetail): AgentDetail => ({
   personality: { ...detail.personality, excerpt: '' },
   worksIn: null,
   memory: [],
-  // A job's description is what its agent is asked to do.
-  routines: detail.routines.map((one) => ({
-    ...one,
-    description: '',
-    descriptionComplete: false,
-  })),
+  routines: detail.routines.map(withoutJobTexts),
 })
 
 export function registerAgentRoutes(

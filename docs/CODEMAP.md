@@ -296,6 +296,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connectors/connectors.css` — these pages and the agent page's ticks.
 - `apps/web/src/bold/connectors/score-connectors.test.tsx` — adding, ticking, levels, a changed tool, no secret kept.
 - `apps/web/src/bold/BoldShellNotices.tsx` — global fence and Hermes-version notices shown outside Settings.
+- `apps/web/src/bold/FirstRunModels.tsx` — first run without a Hermes: the model endpoint step.
+- `apps/web/src/bold/without-hermes.test.tsx` — the app in a home without a Hermes or an agent: first page, Settings, Add an agent, empty pages, the true notice.
 - `apps/web/src/bold/shell/rail-items.ts` — the rail's items (view, label, address, group, phone flag) and the group split.
 - `apps/web/src/bold/shell/rail-items.test.ts` — property test: grouping keeps every rail item once, in group order.
 - `apps/web/src/bold/shell/RailIcon.tsx` — the icon for each rail view (a table over every view; Tasks has its own grid icon).
@@ -1141,6 +1143,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/sandbox/image.ts` — the one image, by digest. `fake-sandbox.ts`: fake mode's sandbox, in memory.
 - `apps/server/src/http/sandbox-status.ts` — `GET /api/settings/sandbox`.
 - `apps/server/test/score/tools-join*.ts`, `tools-live*.ts`, `tools-start.property.test.ts`, `tools-keys.property.test.ts` — the tools as joined: a fake server, a made-up Docker, a start after a crash, the key search.
+- `apps/server/test/score/without-hermes.test.ts` — a whole live server without a Hermes: a card asked, allowed and run, the first agent's team room, the stored "default" gone.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/src/runtimes/score/tools/lost-place.ts` — the error that ends a turn which got no place to work again.
 - `apps/server/src/runtimes/score/tools/memory-tools.ts` — `remember` and `forget`.
@@ -1194,8 +1197,9 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
-- `apps/server/src/start-server-options.ts` — startup options (one is for e2e: made-up coding units) and the removed insecure-flag message.
+- `apps/server/src/start-server-options.ts` — startup options (some for tests only: made-up coding units, model, computer and time) and the removed insecure-flag message.
 - `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), tools, engine, price job.
+- `apps/server/src/start-server-team.ts` — makes the team room at the start or with the first agent, and takes out the agent "default" of a home without a Hermes.
 - `apps/server/src/start-server-score-tools.ts` — `buildScoreTools`: the only maker of the gate, the sandboxes, the runners and the MCP client; gives them to the engine.
 - `apps/server/src/start-server-score-sandboxes.ts` — Docker, this computer or fake mode's memory: clean-up, probes, what is ready.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
@@ -1262,6 +1266,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/chat-efforts.ts` — routes for an agent's effort per chat (contract section 20).
 - `apps/server/src/http/chat-models.ts` — routes for an agent's model per chat (contract section 21).
 - `apps/server/src/http/repeating.ts` — recipe schedules, assignments, and the timer for Score's own repeating work (section 22).
+- `apps/server/src/http/job-texts.ts` — what a browser that isn't paired may see of a repeating job.
 - `apps/server/src/http/subagent-setup.ts` — subagent setup and an agent's ceiling (contract section 19); keeps the policy files in step.
 - `apps/server/src/http/rooms.ts` — room route registration, shared setup and the commands catalogue.
 - `apps/server/src/http/rooms/context.ts` — shared dependencies passed to the room route groups.
@@ -1469,6 +1474,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/live/live-port-runtime.ts` — the live adapter's shared runtime type and its method installer.
 - `apps/server/src/hermes/live/live-port-lifecycle.ts` — start, stop, status, the execution hold and Bot Desktop screen.
 - `apps/server/src/hermes/live/live-port-agents.ts` — agents, profiles, routines and model settings.
+- `apps/server/src/hermes/live/seen.ts` — whether a Hermes was ever here: its folder's signs, its answer, Score's records; `neverSeen` in the status comes from it (`hermes-seen.property.test.ts`).
 - `apps/server/src/hermes/live/run-cost.ts` — a Hermes run's dollars from its session rows and their children, after the run ends.
 - `apps/server/src/hermes/live/subagent-policy.ts` — the per-session limits file the plugin's guard reads; whether a session is inline.
 - `apps/server/src/hermes/start-run-request.ts` — what a run needs to start, for the port.
@@ -1803,6 +1809,7 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `packages/contract/src/hermes-check.ts` — when "Hermes was updated" is said; one rule for the server's tests and the pages.
 - `packages/contract/src/` — shared zod schemas and types for every HTTP endpoint and stream event.
 
 ### Key files

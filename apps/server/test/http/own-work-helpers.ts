@@ -94,6 +94,9 @@ export async function ownWorkApp(over: (hermes: FakePort) => FakePort = (port) =
   return {
     ...{ app, db, ingest, hermes, port, replies, scheduler, woken, send },
     post: (url: string, payload?: object, key?: string) => send('POST', url, payload, key),
+    /** A browser that isn't paired. */
+    anonymous: (url: string) =>
+      app.inject({ method: 'GET', url, headers: { 'x-score-client': 'web' } }),
     get: (url: string) => app.inject({ method: 'GET', url, headers }),
     rows: (sql: string, ...args: string[]) => db.sqlite.prepare(sql).all(...args),
     async advance(ms: number) {

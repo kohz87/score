@@ -95,7 +95,7 @@ test('PUT saves with a matching etag, returns the new etag and emits agent.updat
       .slice(count)
       .map((event) => event.id),
   ).toEqual(['builder'])
-  const detail = (await app.inject('/api/agents/builder')).json()
+  const detail = (await read('/api/agents/builder')).json()
   expect(detail.personality.excerpt).toBe('Careful and fast.')
 })
 test('PUT with a stale etag is 409 conflict with the current etag and a diff, and changes nothing', async () => {
@@ -169,7 +169,7 @@ test('live: reads and writes real profile files through HTTP, only SOUL.md / AGE
     expect(readFileSync(join(upstream, 'profiles', 'builder', 'auth.json'), 'utf8')).toBe(
       'planted-secret',
     )
-    expect((await app.inject('/api/agents/builder')).json().personality.excerpt).toBe('Ships.')
+    expect((await read('/api/agents/builder')).json().personality.excerpt).toBe('Ships.')
   } finally {
     await live.stop()
   }

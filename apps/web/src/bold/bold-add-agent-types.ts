@@ -27,9 +27,9 @@ export type Runs = {
 /** Score's own engine, as an agent of it would name it. */
 export const SCORE_ENGINE = { runtime: 'score', engine: 'score' } as const
 
-export const fromLabels: { value: From; label: string; note?: string }[] = [
-  { value: 'new', label: 'New agent' },
-  { value: 'import', label: 'Bring in a Hermes profile' },
+export const fromLabels: { value: From; label: string; note?: string; ofHermes?: true }[] = [
+  { value: 'new', label: 'New agent', ofHermes: true },
+  { value: 'import', label: 'Bring in a Hermes profile', ofHermes: true },
   { value: 'coding', label: 'A coding tool' },
   {
     value: 'score',

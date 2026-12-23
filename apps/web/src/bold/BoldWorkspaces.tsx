@@ -318,7 +318,9 @@ export function BoldWorkspaces({
       </section>
       <p className="small muted">
         Coding agents work in the room’s workspace when they’re ticked for it; otherwise in their
-        own folder. A Hermes agent has one folder: use “Use as its folder” to switch it.
+        own folder.
+        {team.some((agent) => !isCoding(agent)) &&
+          ' A Hermes agent has one folder: use “Use as its folder” to switch it.'}
       </p>
     </div>
   )
