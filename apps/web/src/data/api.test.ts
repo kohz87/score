@@ -218,3 +218,33 @@ test('apiUpload reports that sending is done, also for an empty body', async () 
   expect(seen).toEqual([{ loaded: 0, total: 0, done: true }])
   vi.unstubAllGlobals()
 })
+
+test('an upload that is stopped ends its request and fails with the reason of the signal', async () => {
+  const requests: FakeRequest[] = []
+  class FakeRequest {
+    upload = {}
+    onabort: () => void = () => {}
+    sent = false
+    constructor() {
+      requests.push(this)
+    }
+    open() {}
+    setRequestHeader() {}
+    send() {
+      this.sent = true
+    }
+    abort() {
+      this.onabort()
+    }
+  }
+  vi.stubGlobal('XMLHttpRequest', FakeRequest)
+  const stop = new AbortController()
+  const running = apiUpload('media', new FormData(), undefined, {}, 'POST', stop.signal)
+  expect(requests[0]!.sent).toBe(true)
+  stop.abort()
+  await expect(running).rejects.toBe(stop.signal.reason)
+  // One that was stopped before it began sends nothing.
+  const never = apiUpload('media', new FormData(), undefined, {}, 'POST', stop.signal)
+  await expect(never).rejects.toBe(stop.signal.reason)
+  expect(requests).toHaveLength(1)
+})

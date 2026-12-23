@@ -118,7 +118,7 @@ test('what was done in one act is one step: taken back whole, and one of the 30 
 
   now = sent(connectedBy(both.model, a.id, b.id), server)
   const before = viewOf(now)
-  now = sent(deletedTogether(now, [a.id, b.id]), server)
+  now = sent(deletedTogether(now, new Set([a.id, b.id])), server)
   expect(server.copy.items.size).toBe(0)
   now = undo(now, server).model
   const looks = ({ items, links }: typeof before) => [

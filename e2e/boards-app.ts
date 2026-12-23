@@ -105,10 +105,19 @@ export async function serveBoards(
       .catch((error: unknown) => {
         if (!page.isClosed() && !/Test ended/.test(String(error))) throw error
       })
-  for (const board of boards)
+  for (const board of boards) {
+    // One event for everything of one request, as the server tells it.
+    let told: StoredBoardChange[] = []
     board.onChange = (change: StoredBoardChange) => {
-      if (!state.cut) void tell('board.changed', { boardId: board.id, changes: [change] })
+      if (state.cut) return
+      told.push(change)
+      if (told.length > 1) return
+      queueMicrotask(() => {
+        void tell('board.changed', { boardId: board.id, changes: told })
+        told = []
+      })
     }
+  }
   await page.route(/\/api\/boards(?:[/?]|$)/, async (route) => {
     if (state.cut) return route.abort()
     const request = route.request()

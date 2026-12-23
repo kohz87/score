@@ -54,8 +54,12 @@ export function apiUpload(
   onProgress?: (progress: UploadProgress) => void,
   headers: Record<string, string> = {},
   method: 'PUT' | 'POST' = 'PUT',
+  /** Stops it: the promise fails with the signal's reason. */
+  signal?: AbortSignal,
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
+    const stopped = () => reject(signal?.reason as Error)
+    if (signal?.aborted) return stopped()
     const request = new XMLHttpRequest()
     request.open(method, `/api/${path.replace(/^\/+/, '')}`)
     request.setRequestHeader('X-Score-Client', 'web')
@@ -87,6 +91,8 @@ export function apiUpload(
     }
     request.onerror = () =>
       reject(new ApiError(0, 'network_error', 'The connection dropped. Try again.'))
+    request.onabort = stopped
+    signal?.addEventListener('abort', () => request.abort(), { once: true })
     request.send(body)
   })
 }

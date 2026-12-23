@@ -28,9 +28,9 @@ export interface DrawnRun {
 
 export const ACTS_KEPT = 30
 
-/** `instead`: an act that never left and is part of this one now. */
-export function noted(acts: readonly Act[], act: Act, instead?: string): Act[] {
-  const list = [...acts.filter(({ changeId }) => changeId !== instead), act]
+/** `more`: one act, or all of one step. `instead`: an act that never left and is part of this one now. */
+export function noted(acts: readonly Act[], more: readonly Act[], instead?: string): Act[] {
+  const list = [...acts.filter(({ changeId }) => changeId !== instead), ...more]
   const open = list.filter(({ undoId }) => undoId === undefined)
   if (open.length <= ACTS_KEPT || new Set(open.map(stepOf)).size <= ACTS_KEPT) return list
   const first = stepOf(open[0]!)
@@ -66,6 +66,11 @@ export const forgotten = (acts: readonly Act[], known: number): Act[] =>
 /** The own changes that are taken back already but still on their way: they aren't drawn. */
 export const hiddenOf = ({ acts }: Pick<BoardModel, 'acts'>): ReadonlySet<string> =>
   new Set(acts.flatMap(({ changeId, undoId }) => (undoId === undefined ? [] : [changeId])))
+
+/** The undos that the server hasn't answered yet. What is done after one has to come after it there, too. */
+export const undosAsked = ({ acts }: Pick<BoardModel, 'acts'>): string[] => [
+  ...new Set(acts.flatMap(({ undoId }) => undoId ?? [])),
+]
 
 export const canUndo = ({ acts }: Pick<BoardModel, 'acts'>): boolean =>
   acts.some(({ undoId }) => undoId === undefined)

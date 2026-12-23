@@ -49,12 +49,14 @@ export function viewOf(model: BoardModel): BoardView {
   })
   // Whoever is typing goes on typing when somebody deletes the card.
   if (draft && !items.has(draft.id)) items.set(draft.id, seen(draft.card))
-  const dragged = drag && items.get(drag.id)
-  if (dragged) {
-    const { id, x, y, w } = drag
-    const size = w !== undefined && dragged.image && boardImageSize(dragged.image, w)
-    items.set(id, { ...dragged, ...(size || { x, y }) })
-  }
+  if (drag && 'w' in drag) {
+    const item = items.get(drag.id)
+    if (item?.image) items.set(drag.id, { ...item, ...boardImageSize(item.image, drag.w) })
+  } else if (drag)
+    for (const [id, at] of drag.places) {
+      const item = items.get(id)
+      if (item) items.set(id, { ...item, ...at })
+    }
 
   const ranks = new Map(
     [...items.values()]

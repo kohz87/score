@@ -1,122 +1,15 @@
-import type { BoardAuthor, BoardUndoRequest, StoredBoardChange, StreamEvent } from '@score/contract'
+import type { BoardAuthor } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../../data/api.ts'
 import { clipOf, freshClip } from './board-clip.ts'
-import { addedTogether } from './board-group.ts'
-import { acted, begun, connectedBy, dropped, ended, typing } from './board-model.ts'
-import { createBoardSession, type BoardApi, type BoardSession } from './board-session.ts'
-import type { BoardStorage } from './board-store.ts'
+import { addedTogether, dropped } from './board-group.ts'
+import { acted, begun, connectedBy, ended, typing } from './board-model.ts'
+import { Browser, settle } from './board-test-browser.ts'
 import { agentOf, testCard, testImage, TestBoard } from './board-test-server.ts'
-import type { Act } from './undo-list.ts'
 
 // Two browsers on one scripted server: requests that wait, fail or lose their answer, events late or twice, pages that are
 // left and opened again. In the end both have the server's board.
-
-/** Lets every answer that is there be read. */
-const settle = async () => {
-  for (let at = 0; at < 30; at++) await Promise.resolve()
-}
-
-class Browser {
-  session!: BoardSession
-  online = true
-  open: (() => void)[] = []
-  timers = new Set<() => void>()
-  waits = new Map<() => void, number>()
-  inbox: StoredBoardChange[] = []
-  listener: ((event: StreamEvent) => void) | undefined
-  control: (() => void) | undefined
-  kept = new Map<string, string>()
-  acts = new Map<string, readonly Act[]>()
-  undos: BoardUndoRequest[] = []
-  calls = 0
-  storage: BoardStorage = {
-    getItem: (key) => this.kept.get(key) ?? null,
-    setItem: (key, value) => void this.kept.set(key, value),
-    removeItem: (key) => void this.kept.delete(key),
-  }
-
-  constructor(
-    readonly server: TestBoard,
-    readonly by = agentOf('one'),
-  ) {
-    this.enter()
-  }
-  /** The answer waits until the test lets it through; `lost` after the server has done its part. */
-  private ask<T>(run: () => T): Promise<T> {
-    this.calls++
-    return new Promise((resolve, reject) => {
-      this.open.push(() => {
-        if (!this.online) return reject(new TypeError('Failed to fetch'))
-        try {
-          const answer = structuredClone(run())
-          if (this.lose) reject(new ApiError(0, 'network_error', 'lost'))
-          else resolve(answer)
-        } catch (error) {
-          reject(error as Error)
-        }
-      })
-    })
-  }
-  lose = false
-  api: BoardApi = {
-    load: () => this.ask(() => this.server.read()),
-    since: (_, seq) => this.ask(() => this.server.since(seq)),
-    send: (_, changes) => this.ask(() => this.server.send(changes, this.by)),
-    undo: (_, request) =>
-      this.ask(() => {
-        this.undos.push(request)
-        return this.server.undo(request, this.by)
-      }),
-  }
-  enter() {
-    this.session = createBoardSession(this.server.id, {
-      ...{ api: this.api, storage: this.storage, acts: this.acts },
-      stream: {
-        subscribe: (listener) => {
-          this.listener = listener
-          return () => {
-            if (this.listener === listener) this.listener = undefined
-          }
-        },
-        onControl: (listener) => {
-          this.control = listener
-          return () => {
-            if (this.control === listener) this.control = undefined
-          }
-        },
-      },
-      later: (run, ms) => {
-        this.timers.add(run)
-        this.waits.set(run, ms)
-        return () => this.timers.delete(run)
-      },
-    })
-    this.session.start()
-  }
-  async answer(at = 0) {
-    this.open.splice(at % (this.open.length || 1), 1)[0]?.()
-    await settle()
-  }
-  async hear(at: number, twice: boolean) {
-    if (!this.inbox.length) return
-    const index = at % this.inbox.length
-    const change = this.inbox[index]!
-    if (!twice) this.inbox.splice(index, 1)
-    this.listener?.({
-      ...{ seq: change.seq, ts: change.at, type: 'board.changed' },
-      data: { boardId: this.server.id, changes: [change] },
-    } as StreamEvent)
-    await settle()
-  }
-  async tick() {
-    const timers = [...this.timers]
-    this.timers.clear()
-    timers.forEach((run) => run())
-    await settle()
-  }
-}
 
 const nat = fc.nat({ max: 999 })
 const steps = fc.array(
@@ -127,7 +20,10 @@ const steps = fc.array(
         weight: 5,
         arbitrary: fc.constantFrom(...(['add', 'text', 'move', 'connect', 'delete'] as const)),
       },
-      { weight: 3, arbitrary: fc.constantFrom(...(['image', 'size', 'paste', 'paste'] as const)) },
+      {
+        weight: 3,
+        arbitrary: fc.constantFrom(...(['image', 'size', 'paste', 'paste', 'nudge both'] as const)),
+      },
       { weight: 6, arbitrary: fc.constantFrom(...(['answer', 'hear', 'hear twice'] as const)) },
       { weight: 1, arbitrary: fc.constantFrom(...(['lose', 'cut', 'back'] as const)) },
       { weight: 1, arbitrary: fc.constantFrom(...(['tick', 'leave'] as const)) },
@@ -231,9 +127,13 @@ test('two browsers end up with the same board, whatever is lost, late, doubled, 
           const clip = clipOf(view!, new Set([card.id, other.id]))
           session.act((model) => addedTogether(model, freshClip(clip, { x: a, y: b }, [])))
         } else if (does === 'size')
-          session.act((model) => dropped({ ...model, drag: { ...card, w: 100 + b } }, card))
-        else if (does === 'grow') session.nudge(card.id, { w: b % 2 ? 20 : -20 }, () => {})
-        else if (does === 'nudge') session.nudge(card.id, { x: b % 2 ? 10 : -10, y: 0 }, () => {})
+          session.act((model) =>
+            dropped({ ...model, drag: { id: card.id, w: 100 + b } }, new Map([[card.id, card]])),
+          )
+        else if (does === 'grow') session.nudge([card.id], { w: b % 2 ? 20 : -20 }, () => {})
+        else if (does === 'nudge both')
+          session.nudge([card.id, other.id], { x: b % 2 ? 10 : -10, y: 10 }, () => {})
+        else if (does === 'nudge') session.nudge([card.id], { x: b % 2 ? 10 : -10, y: 0 }, () => {})
         else if (does === 'text') {
           const text = `typed ${++count}`
           const asks = session.getSnapshot().model!.questions.some(({ id }) => id === card.id)
@@ -295,7 +195,7 @@ test('held arrow keys send nothing until they rest for 400 ms, and then one move
   const { session, timers, waits } = browser
   const done = vi.fn()
   for (let count = 0; count < 5; count++) {
-    session.nudge(card.id, { x: 10, y: 0 }, done)
+    session.nudge([card.id], { x: 10, y: 0 }, done)
     await settle()
     // Each key begins the wait anew.
     expect([...timers].map((run) => waits.get(run))).toEqual([400])
@@ -311,7 +211,7 @@ test('held arrow keys send nothing until they rest for 400 ms, and then one move
     { type: 'move', id: card.id, x: 150, y: 100 },
   ])
   // Another act ends the wait too, and comes after the move.
-  session.nudge(card.id, { x: 0, y: 10 }, done)
+  session.nudge([card.id], { x: 0, y: 10 }, done)
   session.act((model) => acted(model, { type: 'delete', id: card.id }))
   while (browser.open.length) await browser.answer()
   expect(server.history.slice(2).map(({ change }) => change.type)).toEqual(['move', 'delete'])
@@ -324,9 +224,9 @@ test('held keys make an image larger in one change, and a move in between is its
   const browser = new Browser(server)
   await browser.answer()
   const { session } = browser
-  for (let count = 0; count < 3; count++) session.nudge(image.id, { w: 20 }, () => {})
+  for (let count = 0; count < 3; count++) session.nudge([image.id], { w: 20 }, () => {})
   expect(session.getSnapshot().view!.byId.get(image.id)).toMatchObject({ w: 540, h: 304 })
-  session.nudge(image.id, { x: 10, y: 0 }, () => {})
+  session.nudge([image.id], { x: 10, y: 0 }, () => {})
   await browser.tick()
   while (browser.open.length) await browser.answer()
   expect(server.history.slice(1).map(({ change }) => change)).toEqual([

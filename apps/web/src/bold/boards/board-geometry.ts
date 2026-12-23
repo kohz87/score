@@ -53,6 +53,28 @@ const place = (at: number) => Math.min(PLACE_MAX, Math.max(0, Math.round(at)))
 /** Whole numbers, never under 0. */
 export const placed = ({ x, y }: Point): Point => ({ x: place(x), y: place(y) })
 
+/** These cards moved together: as far as the board's edges let all of them go, so that they lie to each other as before. */
+export function shifted(from: ReadonlyMap<string, Point>, by: Point): Map<string, Point> {
+  const along = (side: 'x' | 'y') => {
+    let [first, last] = [PLACE_MAX, 0]
+    for (const at of from.values()) {
+      first = Math.min(first, at[side])
+      last = Math.max(last, at[side])
+    }
+    return Math.min(PLACE_MAX - last, Math.max(-first, Math.round(by[side])))
+  }
+  const [x, y] = [along('x'), along('y')]
+  return new Map([...from].map(([id, at]) => [id, { x: at.x + x, y: at.y + y }]))
+}
+
+/** The box between two corners, whichever they are. */
+export const between = (a: Point, b: Point): Box => ({
+  ...{ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+  ...{ w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) },
+})
+export const covers = (outer: Box, { x, y, w, h }: Box): boolean =>
+  x >= outer.x && y >= outer.y && x + w <= outer.x + outer.w && y + h <= outer.y + outer.h
+
 export const zoomed = (zoom: number, by: number): number =>
   Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round((zoom + by) * 10) / 10))
 
