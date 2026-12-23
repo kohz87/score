@@ -2,8 +2,10 @@ import type { ScoreDb } from '../db/index.ts'
 import type { ServerPort } from '../engines/port.ts'
 import type { DeskKeeper } from './desks.ts'
 import type { ScoreLease } from './score-lease.ts'
+import { createPagesShown } from './page-shown.ts'
 import { BotTakeovers } from './takeover.ts'
-import { DeskError, SHARED_DESK } from './types.ts'
+import type { PageState } from './browser/types.ts'
+import { DeskError, SHARED_DESK, type DeskId } from './types.ts'
 import { BotScreens } from './view/screens.ts'
 import type { BotScreenOptions } from './view/types.ts'
 
@@ -30,12 +32,18 @@ export interface DeskScreens extends ScreenPort {
 
 export function createDeskScreens(
   deps: {
-    desks: Pick<DeskKeeper, 'state' | 'open' | 'pathsOf'> & Partial<Pick<DeskKeeper, 'tryAgain'>>
+    desks: Pick<DeskKeeper, 'state' | 'open' | 'pathsOf'> &
+      Partial<Pick<DeskKeeper, 'tryAgain' | 'whyNot'>>
     lease: ScoreLease
     db: ScoreDb
+    /** What the browser of a desk said last, or null without a line to it. */
+    pageOf?(this: void, id: DeskId): PageState | null
+    /** The agent whose turn has the shared browser. */
+    sharedAgent?(this: void): { id: string; name: string } | null
   } & Pick<BotScreenOptions, 'connect' | 'clock' | 'uid'>,
 ): DeskScreens {
-  const { desks, lease, db, ...viewer } = deps
+  const { desks, lease, db, pageOf, sharedAgent, ...viewer } = deps
+  const shown = createPagesShown(viewer.clock ?? Date.now)
   const screens = new BotScreens({
     ...viewer,
     source: {
@@ -43,9 +51,12 @@ export function createDeskScreens(
         const paths = desks.pathsOf(id)
         if (paths) return Promise.resolve({ folder: paths.folder, socket: paths.rfb })
         const { state, reason } = desks.state(id)
+        const why = state === 'unavailable' ? desks.whyNot?.(id) : null
         return Promise.resolve({
           state: state === 'unavailable' ? 'unavailable' : 'off',
+          ...(state === 'starting' ? { starting: true as const } : {}),
           ...(reason === null ? {} : { reason }),
+          ...(why ? { why } : {}),
         })
       },
       lease: (id) => Promise.resolve(lease.lease(id)),
@@ -81,7 +92,14 @@ export function createDeskScreens(
   }
 
   return {
-    botScreenStatus: (id, owner) => screens.status(id, owner),
+    async botScreenStatus(id, owner) {
+      const status = await screens.status(id, owner)
+      const agent = id === SHARED_DESK ? sharedAgent?.() : null
+      // While a person drives there is no line to the page, so nobody can say where they are.
+      const page = status.state === 'running' && !status.control ? pageOf?.(id) : null
+      const address = page ? shown.address(id, status.frameSeq ?? 0, page) : null
+      return { ...status, ...(address ? { address } : {}), ...(agent ? { agent } : {}) }
+    },
     botScreenFrame: (id, owner) => screens.frame(id, owner),
     async botScreenTake(id, owner) {
       if (id === SHARED_DESK) {

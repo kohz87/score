@@ -410,6 +410,17 @@
 }
 
 @media (max-width: 600px), (pointer: coarse) {
+  /* The sign alone is 34px wide: a finger gets 44, and the head keeps its lines. */
+  [data-ui='bold'] .bold-screen-actions > [aria-label='Full screen'] {
+    position: relative;
+  }
+
+  [data-ui='bold'] .bold-screen-actions > [aria-label='Full screen']::after {
+    content: '';
+    position: absolute;
+    inset: 0 -5px;
+  }
+
   [data-ui='bold'] .bold-screen-step {
     min-height: 44px;
     align-items: center;

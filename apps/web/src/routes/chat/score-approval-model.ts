@@ -13,10 +13,14 @@ const KINDS: Readonly<Record<string, string>> = {
   'Run a command on this computer': 'Command',
   'Open a web page': 'Web page',
   'Use a tool of an outside server': 'Connector',
-  'Use its browser': 'Browser',
-  'Use the shared browser': 'Shared browser',
 }
-export const approvalKind = ({ title }: Pick<Approval, 'title'>) => KINDS[title] ?? title
+/** A browser's title names the act and the site, which the call itself says too; the kind is where it would happen. */
+const BROWSERS: Partial<Record<ApprovalPlaceKind, string>> = {
+  desk: 'Browser',
+  'shared-desk': 'Shared browser',
+}
+export const approvalKind = ({ title, sandbox }: Pick<Approval, 'title' | 'sandbox'>) =>
+  (sandbox?.kind && BROWSERS[sandbox.kind]) ?? KINDS[title] ?? title
 
 /**
  * Every reason, one per line of the list. The server sends its title, then `… Warnings: one; two. …`; what doesn't look
@@ -40,6 +44,8 @@ export const UNKNOWN_PLACE = 'Score doesn’t know where this would run'
 /** Where the call would run, as it was when the agent asked; null when nobody can say. */
 export function placeLine({ sandbox }: Pick<Approval, 'sandbox'>): string | null {
   if (!sandbox?.kind) return null
+  // A browser has a way out of its own and sees no folder: the agent's network and folder say nothing about it.
+  if (BROWSERS[sandbox.kind]) return PLACES[sandbox.kind]
   return [
     PLACES[sandbox.kind],
     `network ${sandbox.network ? 'on' : 'off'}`,

@@ -3,6 +3,7 @@ import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
 import { AgentStatusSchema } from './agent-status.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
+import { WatchBrowserSchema } from './watch-browser.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 
 export const AgentIdSchema = z.string().min(1)
@@ -350,6 +351,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     parentCallId: z.string().min(1).max(200).optional(),
     subagent: SubagentSummarySchema.optional(),
     more: z.int().nonnegative().optional(),
+    image: z.string().min(1).optional(), // RT.R6-9: the picture this step took (`/api/media/:mediaId`), a Score agent's only
   }),
   z.object({ kind: z.literal('thinking'), text: z.string().max(8192) }), // reasoning: redacted, bounded, shown collapsed
   z.object({
@@ -578,9 +580,7 @@ export const WatchFrameSchema = z
     editor: z
       .object({ path: z.string(), diff: z.string(), language: z.string().nullable() })
       .optional(),
-    browser: z
-      .object({ url: z.string(), title: z.string().nullable(), imageUrl: z.string().nullable() })
-      .optional(),
+    browser: WatchBrowserSchema.optional(),
     caption: z.string(),
     // C1: a coding agent's sub-agent step carries the callId of the Agent call that started it (as on tool parts, PLAN 8.7).
     parentCallId: z.string().min(1).max(200).optional(),

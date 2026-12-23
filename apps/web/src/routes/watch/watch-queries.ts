@@ -214,18 +214,22 @@ export function useWatchLiveRefresh(agentId: string, from: number | null, paused
   }, [stream, refetch, agentId, paused])
 }
 
+/** The shared browser where an agent's id would be. No agent can have it: an id has no slash. */
+export const SHARED_BROWSER = '/shared-browser'
+/** The routes of one screen: an agent's, or the shared browser's own (contract section 27). */
+export const screenPath = (agentId: string): string =>
+  agentId === SHARED_BROWSER ? 'shared-browser' : `agents/${encodeURIComponent(agentId)}/bot-screen`
+
 /** The agent's Bot Desktop (3.3.0), read-only. Polled by the caller; the frame URL changes only with `frameSeq`. */
 export function botScreenQuery(agentId: string) {
   return {
     queryKey: ['bot-screen', agentId],
     queryFn: async ({ signal }: { signal: AbortSignal }) =>
-      BotScreenStatusSchema.parse(
-        await apiFetch(`agents/${encodeURIComponent(agentId)}/bot-screen`, { signal }),
-      ),
+      BotScreenStatusSchema.parse(await apiFetch(screenPath(agentId), { signal })),
     retry: false,
   }
 }
 
 export function botScreenFrameUrl(agentId: string, frameSeq: number | undefined): string {
-  return `/api/agents/${encodeURIComponent(agentId)}/bot-screen/frame?seq=${frameSeq ?? 0}`
+  return `/api/${screenPath(agentId)}/frame?seq=${frameSeq ?? 0}`
 }

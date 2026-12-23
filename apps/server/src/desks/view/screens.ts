@@ -82,15 +82,13 @@ export class BotScreens {
       }
     // Read again after the grab: a takeover racing the read may already show a person's session, so the frame is
     // dropped rather than served.
-    const after = await this.lease(agentId)
+    const { lease: after } = await this.settled(agentId)
     if (
       after.holder !== lease.holder ||
       after.epoch !== lease.epoch ||
       after.viewerId !== lease.viewerId
-    ) {
-      this.settle(agentId, after)
+    )
       return { state: 'human' }
-    }
     // Another caller found the screen somewhere else meanwhile: this picture is of the old one.
     if (this.sessions.get(agentId) !== entry) return { state: 'off' }
     return entry.png
@@ -179,8 +177,7 @@ export class BotScreens {
         status: { state: 'unavailable', reason: 'The screen’s socket isn’t one Score can trust.' },
       }
     }
-    const lease = await this.lease(agentId)
-    const control = this.settle(agentId, lease)
+    const { lease, control } = await this.settled(agentId)
     if (lease.holder === 'human' && (!control || control.owner !== viewer))
       return { status: { state: 'human' } }
     const entry = await this.open(agentId, place)
@@ -223,6 +220,20 @@ export class BotScreens {
     }
     if (lease.holder === 'human' && !control) this.drop(agentId)
     return control
+  }
+
+  /**
+   * The lease and the takeover that fit together. One read before a takeover began says nothing about it: it is read again,
+   * or the person would lose a screen that stays locked in their name (R6-9g).
+   */
+  private async settled(agentId: string): Promise<{ lease: LeaseView; control?: BotControl }> {
+    for (;;) {
+      const before = this.controls.get(agentId)
+      const lease = await this.lease(agentId)
+      if (this.controls.get(agentId) !== before) continue
+      const control = this.settle(agentId, lease)
+      return { lease, ...(control && { control }) }
+    }
   }
 
   /** A lease that can't be read counts as held by a person, whatever source it comes from. */

@@ -63,6 +63,7 @@ function scrubPayload(frame: Pick<FrameDraft, 'surface' | 'payload' | 'caption'>
       url: sanitizeUrl(browser.url),
       title: browser.title === null ? null : redact(browser.title).slice(0, 300),
       imageUrl: browser.imageUrl,
+      ...(browser.shared ? { shared: true as const } : {}),
     }
   }
   return { payload, caption: redact(frame.caption).slice(0, 200) }

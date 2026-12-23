@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { AsOfSeqSchema } from './http.ts'
 import { KeyReaderSchema } from './model-providers.ts'
+import { WatchFrameSchema } from './types.ts'
 
 // The shared browser: one browser with the person's own sign-ins, that agents may use when a person allows it (contract
 // section 27). Its picture and its take-over have the shapes of an agent's screen (`watch.ts`).
@@ -27,3 +29,10 @@ export type PutSharedBrowserRequest = z.infer<typeof PutSharedBrowserRequestSche
 /** "Forget this browser": it goes off, and everything it kept is deleted. */
 export const ForgetSharedBrowserRequestSchema = z.strictObject({ password: Password })
 export type ForgetSharedBrowserRequest = z.infer<typeof ForgetSharedBrowserRequestSchema>
+
+/** What agents did in it last, the oldest first, whichever agent it was. */
+export const SharedBrowserStepsSchema = z.object({
+  asOfSeq: AsOfSeqSchema,
+  items: z.array(WatchFrameSchema),
+})
+export type SharedBrowserSteps = z.infer<typeof SharedBrowserStepsSchema>

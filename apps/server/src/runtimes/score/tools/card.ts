@@ -170,11 +170,11 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
         case 'open':
           return call.desk === 'own'
             ? `Every page of ${site}, in this job, in its browser and as text`
-            : `Every page of ${site} in the shared browser, with your sign-ins, in this job`
+            : `Every page of ${site}, in this job`
         case 'click':
         case 'type':
         case 'key':
-          return `Every click and all typing on ${site}${call.desk === 'own' ? '' : ' with your sign-ins'}, in this job. Score can’t tell a harmless click from one that buys or sends.`
+          return `Every click and all typing on ${site}, in this job. Score can’t tell a harmless click from one that buys or sends.`
         case 'read':
         case 'look':
         case 'back':

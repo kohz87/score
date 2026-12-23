@@ -29,8 +29,16 @@ vi.mock('node:fs/promises', async (original) => {
 })
 
 let folder: Awaited<ReturnType<typeof deskFolder>>
-beforeAll(async () => void (folder = await deskFolder()))
-afterAll(() => folder.close())
+beforeAll(async () => {
+  // A Score that dies in a story leaves its sweep behind, which a real one can't: after five real seconds it reached into
+  // the table of a later story. The stories sweep by hand.
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  folder = await deskFolder()
+})
+afterAll(() => {
+  vi.useRealTimers()
+  folder.close()
+})
 
 const PASSWORD = 'Zq7#made-up-Pw'
 const TYPED: BotInputEvent[] = [...PASSWORD].flatMap((letter) => [
@@ -123,9 +131,12 @@ async function story(db: ScoreDb, steps: Step[]) {
         wrong.push('somebody else saw it')
     } else if (one.do === 'call') {
       const stop = new AbortController()
+      // A step dies with its Score. Here the promise of a dead one goes on, and may even begin later: it is nobody's step.
+      const alive = () => server.lease === lease
       follow(
         lease
           .act('builder', stop.signal, async ({ signal }) => {
+            if (!alive()) return
             seen.called += 1
             acting += 1
             look()
@@ -135,7 +146,7 @@ async function story(db: ScoreDb, steps: Step[]) {
               await clock.sleep(one.ms!, deaf ? new AbortController().signal : signal)
             } finally {
               look()
-              acting -= 1
+              if (alive()) acting -= 1
             }
           })
           .catch(() => undefined),
@@ -157,6 +168,7 @@ async function story(db: ScoreDb, steps: Step[]) {
       server.screens.close()
       look()
       server = start()
+      acting = 0
       ids = {}
     }
     look()
@@ -179,7 +191,7 @@ test('one driver at most, input only from the one who took over, every take-over
   const db = takeOverDb()
   await fc.assert(
     fc.asyncProperty(fc.array(step, { minLength: 4, maxLength: 25 }), (steps) => story(db, steps)),
-    { numRuns: 150 },
+    { numRuns: 300 },
   )
   for (const [what, count] of Object.entries(seen)) expect(count, what).toBeGreaterThan(5)
 }, 60_000)

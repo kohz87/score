@@ -204,6 +204,22 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/screens/desk-lines.ts` — which window is in front at a step, and a card’s last lines.
 - `apps/web/src/bold/screens/use-live-screen.ts` — a live desktop’s state and control; `liveView` says what stands on the desktop.
 - `apps/web/src/bold/screens/desk.css` — the desktop, its windows and the sheet beside them.
+- `apps/web/src/bold/screens/ScreenCards.tsx` — the cards of the Screens page: a desktop, the shared browser, this computer.
+- `apps/web/src/bold/screens/screen-state.ts` — what a screen of Score's own says in each state and what to do then; an address in short (pure).
+- `apps/web/src/bold/screens/ScreenAddress.tsx` — the line with the page's site above the picture (protected; `screen-address.css`).
+- `apps/web/src/bold/screens/ScreenNote.tsx`, `use-try-again.ts` — the line under a screen with its one button, and “Try again”.
+- `apps/web/src/bold/screens/own-screen.test.tsx` — every state of a Score agent's and a Hermes agent's screen from one table; the address line (R6-9b).
+- `apps/web/src/bold/screens/control-words.property.test.tsx` — who has control, over any order of answers (R6-9a).
+- `apps/web/src/bold/screens/screen-cards.test.tsx` — the cards of Score agents and of the shared browser, and how often they ask.
+- `apps/web/src/bold/shared-browser/` — the shared browser's page and what Settings says of the screens.
+- `apps/web/src/bold/shared-browser/BoldSharedBrowserPage.tsx` — the page: off, loading, error, and its head.
+- `apps/web/src/bold/shared-browser/SharedBrowserOn.tsx` — while it is on: picture, questions, steps, about, the ways out (`shared-browser.css`).
+- `apps/web/src/bold/shared-browser/DriverSwitch.tsx` — “lead drives” / “You drive” (protected).
+- `apps/web/src/bold/shared-browser/SharedBrowserDialog.tsx` — turn on, turn off, drive and forget, with the password (protected; `shared-browser-dialog.css`).
+- `apps/web/src/bold/shared-browser/SharedSteps.tsx` — what agents did in it last.
+- `apps/web/src/bold/shared-browser/ComputerScreens.tsx` — “Screens” in Settings › Computer: ready or why not, how many are on, which sites they reached.
+- `apps/web/src/bold/shared-browser/shared-browser-queries.ts`, `shared-browser-model.ts` — its requests; the questions about it and who could read it.
+- `apps/web/src/bold/shared-browser/shared-browser.test.tsx` — the page with an agent, a person and nobody, its dialogs, its polling.
 - `apps/web/src/bold/triggers/` — trigger cards, secret display and the four-step trigger wizard.
 - `apps/web/src/components/` — shared UI: agent identity, glyphs, model pickers, editor and uploads.
 - `apps/web/src/components/file-tree/` — a tree of files for any screen (Files of a chat, later Code); it knows neither chats nor agents.
@@ -499,6 +515,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/place-card.test.tsx` — the place form and Settings › Computer.
 - `apps/web/src/bold/agent-page/NoFolder.test.tsx` — that offer: password, refusal, and who gets none.
 - `apps/web/src/bold/agent-page/AgentConnectorsSection.tsx` — Tools of a Score agent: the connectors it may use.
+- `apps/web/src/bold/agent-page/ScreenSwitch.tsx` — “Screen and browser” of a Score agent; turning it off asks first (protected; `screen-switch.css`).
+- `apps/web/src/bold/agent-page/screen-switch.test.tsx` — that switch, and “Screens” in Settings › Computer.
 - `apps/web/src/bold/agent-page/EngineChange.tsx` — the Engine select and its dialog: blockers, texts, password or model, result.
 - `apps/web/src/bold/agent-page/engine-change-model.ts` — the words and links of that dialog, and which agents can be changed (pure).
 - `apps/web/src/bold/agent-page/engine-change-queries.ts` — preview and change of an engine.
@@ -520,7 +538,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldRoomSidePanel.tsx` — the side panel: its Results, Activity, Info, Graph and File tabs and the Elsewhere view, beside the chat or as a sheet; what Results and Activity read.
 - `apps/web/src/bold/BoldRoomSidePanel.test.tsx` — which form of the panel reads the messages, and how often.
 - `apps/web/src/bold/bold-room-types.ts` — what the side panel shows: one of its tabs, or Elsewhere.
-- `apps/web/src/bold/BoldScreens.tsx` — the Screens grid: a card per desktop, the two that are off, and who has none (`bold-screens.css`).
+- `apps/web/src/bold/BoldScreens.tsx` — the Screens page: its cards (`screens/ScreenCards.tsx`) and who has none (`bold-screens.css`).
 - `apps/web/src/bold/BoldScreen.tsx` — an opened screen: replay position, the one desktop, its notes, and what the ⋯ menu does.
 - `apps/web/src/bold/BoldScreenPage.tsx` — the address `/b/screen/<agent>`: its reads, `?from=`, loading and missing agent.
 - `apps/web/src/bold/BoldScreenReplay.tsx` — ● Live, the slider through the recorded steps and where it stands.
@@ -915,6 +933,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
+- `apps/web/src/routes/chat/StepPicture.tsx` — the picture an agent took of a page, small in its step and large on a press (`StepPicture.test.tsx`).
 - `apps/web/src/routes/chat/use-step-result.ts` — reads a step’s whole result when the step is opened.
 - `apps/web/src/routes/chat/FileLink.tsx` — a link to a file in the chat, and words that become one when they name a file.
 - `apps/web/src/routes/chat/message-files.ts` — contexts of a message: whose it is, how its files open, and whether a link is around.
@@ -1142,6 +1161,7 @@ likely to be the entry point for a change.
 - `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards and the questions of Code.
 - `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
 - `apps/web/src/styles/protected-asks.test.ts` — the questions of Code are on the protected list, out of a theme's reach and in Score's own colours.
+- `apps/web/src/styles/protected-screens.css` — the address line, who drives, the shared browser's dialog and an agent's screen switch under a custom look (`protected-screens.test.ts`).
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
@@ -1257,6 +1277,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
 - `apps/server/src/http/shared-browser.ts` — its settings and "Forget this browser" (contract section 27).
+- `apps/server/src/http/screens.ts` — the shared browser's steps, which sites the screens reached, and “Try again”.
 - `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
 - `apps/server/src/http/model-providers.ts` — provider, key, key-reader and model-list routes.
 - `apps/server/src/http/coding-switches.ts` — reading and changing those switches (guarded, `no-store`; on takes the security password).
@@ -1946,6 +1967,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/shared-turns.ts` — `createSharedTurns`: the shared browser, one agent's turn at a time.
 - `apps/server/src/desks/browser-lines.ts` — `createBrowserLines`: the agent's line to each desk's browser; let go while a person drives.
 - `apps/server/src/desks/screen-port.ts` — `createDeskScreens`: the six screen calls for desks, made of the viewer, the take-over and the lease.
+- `apps/server/src/desks/page-shown.ts` — which page a picture shows, or that nobody can say (R6-9b; `test/desks/page-shown.property.test.ts`).
 - `apps/server/src/desks/bell.ts` — `createBell`: waiting until something changes.
 - `apps/server/src/desks/desk-join.ts` — `joinDesks`: puts box, proxy, browser line, lease, shared turns and screens together; what the tools get (`DeskPart`) and the order of the end.
 - `apps/server/src/desks/fake-desks.ts` — the desks of fake mode: a made-up browser in this process; `fake-screen.ts` is its screen for the viewer.
@@ -2096,6 +2118,7 @@ likely to be the entry point for a change.
 - `apps/server/test/desks/desk-join.test.ts`, `desk-join.property.test.ts` — the joined desks: examples, and random stories with Stop, crashes, restarts and take-overs; `start-server-desks.test.ts` — deleting folders, and starting nothing.
 - `apps/server/test/desks/desk-reach-real.test.ts`, `desk-line-real.test.ts` — live checks 1 to 3 of RT.R6-8, off without `SCORE_TEST_DESK=1`; `real-desk.ts` starts the real programs for them.
 - `apps/server/test/score/r6-join.test.ts`, `r6-join-keys.property.test.ts` — an agent with a screen on the whole server in fake mode; `r6-helpers.ts`.
+- `apps/server/test/score/r6-screens.test.ts` — steps, address and reached sites of the screens, a picture in the chat, “Try again”.
 - `apps/server/test/prices/pictures.test.ts` — whether a model takes pictures.
 - `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
@@ -2137,6 +2160,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
+- `packages/contract/src/watch-browser.ts` — the page of a recorded browser step.
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
@@ -2378,7 +2402,7 @@ likely to be the entry point for a change.
 - `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
-- `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the shared browser.
+- `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
 - `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.
@@ -2390,6 +2414,6 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/setting-problem.ts` — one sentence for a refused setting of a Score agent or a connector.
 - `apps/web/src/bold/use-secret-form.ts` — the one form hook for everything that takes the security password: sends, says the refusal, forgets the password.
 - `apps/web/src/bold/PasswordField.tsx` — the security password of one form (read, never driven), and its refusal.
-- `apps/web/src/bold/BoldComputer.tsx` — Settings › Computer: whether Docker and the local sandbox are ready.
+- `apps/web/src/bold/BoldComputer.tsx` — Settings › Computer: whether Docker and the local sandbox are ready; its screens are `shared-browser/ComputerScreens.tsx`.
 - `apps/web/src/bold/bold-settings-computer.css` — that section.
 - `apps/web/src/bold/move-from-hermes/` — moving an agent from Hermes: `MoveDialog.tsx` (four steps; `MoveWhere`, `MoveParts`, `MoveFirst`, `MoveLast`), `BackToHermes.tsx`, `HermesLeft.tsx` (Settings card), `LeaveInHermes.tsx`, `move-model.ts` (ticks, changes, request), `move-queries.ts` (requests, keys).

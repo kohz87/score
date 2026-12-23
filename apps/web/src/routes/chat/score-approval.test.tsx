@@ -4,7 +4,7 @@ import fc from 'fast-check'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { TOO_LATE } from '../../live/resolved.ts'
 import { ScoreApprovalParts } from './ApprovalPlace.tsx'
-import { approvalReasons, UNKNOWN_PLACE } from './score-approval-model.ts'
+import { approvalKind, approvalReasons, UNKNOWN_PLACE } from './score-approval-model.ts'
 
 // The card of a Score agent's question (RT.R3-16): R3-16a and R3-16c of docs/invariants/v2-runtime.md.
 
@@ -81,12 +81,48 @@ test.each([
   ['docker', true, '/f', 'In Docker · network on · /f'],
   ['local', false, '/f', 'On this computer · network off · /f'],
   ['local', true, null, 'On this computer · network on · no folder'],
-  ['desk', true, '/f', 'In the browser on its own screen · network on · /f'],
-  ['shared-desk', true, null, 'In the shared browser, with your sign-ins · network on · no folder'],
+  // A browser reaches the web by a way of its own and sees no folder, whatever the agent's commands have.
+  ['desk', false, '/f', 'In the browser on its own screen'],
+  ['shared-desk', true, null, 'In the shared browser, with your sign-ins'],
 ] as const)('the place of %s with network %s', (kind, network, folder, line) => {
   show(scoreApproval({ sandbox: { kind, network, folder } }))
   expect(screen.getByText(line)).toBeDefined()
   expect(approve()).not.toBeNull()
+})
+
+test.each([
+  ['desk', 'Open form.example in its browser', 'Browser'],
+  [
+    'shared-desk',
+    'Click on form.example in the shared browser, with your sign-ins',
+    'Shared browser',
+  ],
+  ['docker', 'Open form.example in its browser', 'Open form.example in its browser'],
+] as const)(
+  'what a call is comes from the stored place %s, not from its words',
+  (kind, title, word) => {
+    const sandbox = { kind, network: false, folder: null }
+    expect(approvalKind(scoreApproval({ sandbox, title }))).toBe(word)
+  },
+)
+
+test.each([
+  ['200 characters', `Click “${'Send now '.repeat(22)}” on form.example`],
+  ['right to left', 'Click “\u202eyaP” on form.example'],
+  ['quotes and line breaks', 'Type “He said "yes"” in “a\nb”:\nline one\nline two “x”'],
+])('a browser call is on the card whole, %s, in its own or in the shared one', (_name, command) => {
+  for (const kind of ['desk', 'shared-desk'] as const) {
+    const { container } = show(
+      scoreApproval({ command, sandbox: { kind, network: false, folder: null } }),
+    )
+    expect(callOf(container)).toBe(command)
+    // Below what it does stands where: with the person's sign-ins, or without.
+    expect(container.querySelector('.score-approval-place')!.textContent).toMatch(
+      kind === 'desk' ? /on its own screen/ : /with your sign-ins/,
+    )
+    expect(approve()).not.toBeNull()
+    cleanup()
+  }
 })
 
 test('nobody can approve what has no known place, no call or no reason; Don’t always works', () => {
@@ -255,10 +291,18 @@ test('R3-16a: the whole call is always on the card, and Approve only beside call
           expect(approval.sandbox?.kind).toBeTruthy()
           expect(reasons?.textContent?.trim()).toBeTruthy()
           const place = container.querySelector('.score-approval-place')!
-          expect(place.textContent).toContain(
-            approval.sandbox!.network ? 'network on' : 'network off',
-          )
-          expect(place.textContent).toContain(approval.sandbox!.folder ?? 'no folder')
+          const { kind, network, folder } = approval.sandbox!
+          // A browser has a way out of its own and sees no folder, so only its name is true of it.
+          if (kind === 'desk' || kind === 'shared-desk')
+            expect(place.textContent).toMatch(
+              kind === 'desk'
+                ? /In the browser on its own screen$/
+                : /In the shared browser, with your sign-ins$/,
+            )
+          else {
+            expect(place.textContent).toContain(network ? 'network on' : 'network off')
+            expect(place.textContent).toContain(folder ?? 'no folder')
+          }
         }
       } finally {
         cleanup()

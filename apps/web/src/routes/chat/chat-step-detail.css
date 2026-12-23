@@ -148,3 +148,53 @@
     min-height: 44px;
   }
 }
+
+/* RT.R6-9: the picture a step took of a page: small in the step, whole over the page. */
+.chat-step-picture {
+  display: block;
+  margin: 10px 12px;
+  padding: 0;
+  border: 1px solid var(--chat-card-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.chat-step-picture > img {
+  display: block;
+  max-width: min(100%, 320px);
+  height: auto;
+}
+
+.chat-step-large {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #0f1115;
+  color: #e8eaee;
+}
+
+.chat-step-large::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.chat-step-large > img {
+  display: block;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100dvh - 104px);
+  object-fit: contain;
+}
+
+.chat-step-large-close {
+  display: block;
+  min-height: 44px;
+  margin: 0 0 8px auto;
+  padding: 0 16px;
+  border: 1px solid #5b6170;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+}

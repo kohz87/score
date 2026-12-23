@@ -1,0 +1,42 @@
+/* "Screen and browser" on a Score agent's page (RT.R6-9), over its connectors. A protected surface. */
+[data-ui='bold'] .bold-screen-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: var(--s2) 0 var(--s4);
+  padding-block: var(--s4);
+  border-block: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-screen-switch p {
+  margin: 0;
+  max-width: var(--measure);
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-screen-switch-off {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: var(--r-in);
+  background: var(--need-bg);
+}
+
+[data-ui='bold'] .bold-screen-switch-off > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-screen-switch > :is(.check, .link) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

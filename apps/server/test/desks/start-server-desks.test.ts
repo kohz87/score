@@ -44,6 +44,7 @@ function world({ installationId = 'none' as string | null, kind = true } = {}) {
     state: () => ({ state: 'off', reason: null }),
     open: () => Promise.reject(new DeskError('Not here.')),
     ...{ pathsOf: () => null, used: () => undefined, tryAgain: () => undefined },
+    ...{ running: () => [], whyNot: () => null },
     stop: (id) => (said.stopped.push(id), Promise.resolve(said.stop)),
     ...{ close: () => Promise.resolve(), cleanUp: () => Promise.resolve() },
     forget: () => Promise.resolve(),

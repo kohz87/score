@@ -6,6 +6,7 @@ import type { Duplex } from 'node:stream'
 import { createFakeBrowser, type FakeBrowser } from './browser/fake-browser.ts'
 import { SHARED_OFF, type DeskKeeper, type DesksDeps } from './desks.ts'
 import { connectFakeScreen } from './fake-screen.ts'
+import { createSeenHosts, type SeenHosts } from './proxy/seen-hosts.ts'
 import { DeskError, SHARED_DESK, type DeskId, type DeskPaths } from './types.ts'
 
 // The desks of fake mode: a made-up browser and its screen, in this process. Nothing is started, and nobody is asked. The
@@ -17,12 +18,24 @@ export interface FakeDesks {
   connect(this: void, controlSocket: string): Duplex
   screen(this: void, socket: string): Socket
   browserOf(id: DeskId): FakeBrowser | null
+  /** The made-up hosts that its pages asked for. */
+  hosts: Pick<SeenHosts, 'list' | 'forget'>
 }
 
 export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): FakeDesks {
   const on = new Map<DeskId, { paths: DeskPaths; browser: FakeBrowser; server: Server }>()
   let folder: string | null = null
   let closed = false
+  const noted = new WeakMap<FakeBrowser, number>()
+  const seen = createSeenHosts({ now: Date.now, log: () => undefined })
+  /** What the browser sent since the last look: there is no way out here that could say so. */
+  const noteSent = (id: DeskId) => {
+    const browser = on.get(id)?.browser
+    if (!browser) return
+    for (const url of browser.sent.slice(noted.get(browser) ?? 0))
+      seen.note({ desk: id, host: new URL(url).hostname, kind: 'reached' })
+    noted.set(browser, browser.sent.length)
+  }
 
   const refusal = (id: DeskId): string | null =>
     closed ? 'Score is closing.' : id === SHARED_DESK && !sharedOn() ? SHARED_OFF : null
@@ -34,6 +47,13 @@ export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): Fake
 
   return {
     browserOf: (id) => on.get(id)?.browser ?? null,
+    hosts: {
+      list(id) {
+        noteSent(id)
+        return seen.list(id)
+      },
+      forget: (id) => seen.forget(id),
+    },
     connect: (path) => having(path, 'control').connect(),
     screen: (path) => connectFakeScreen(having(path, 'rfb')),
     keeper({ proxy }) {
@@ -58,6 +78,7 @@ export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): Fake
       async function stop(id: DeskId) {
         await starting.get(id)?.catch(() => undefined)
         const desk = on.get(id)
+        noteSent(id)
         on.delete(id)
         if (desk) {
           desk.browser.end()
@@ -83,6 +104,8 @@ export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): Fake
           return one
         },
         pathsOf: (id) => on.get(id)?.paths ?? null,
+        running: () => [...on.keys()],
+        whyNot: (id) => (!closed && refusal(id) !== null ? 'switched_off' : null),
         used: () => undefined,
         stop,
         cleanUp: () => Promise.resolve(),

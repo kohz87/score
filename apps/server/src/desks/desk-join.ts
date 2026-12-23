@@ -93,7 +93,6 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
       },
     },
   })
-  const screens = createDeskScreens({ ...deps.viewer, desks: keeper, lease, db })
   const turns = createSharedTurns({
     clock,
     running: (runId) =>
@@ -103,6 +102,14 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
         )
         .get(runId) !== undefined,
     nameOf: deps.nameOf,
+  })
+  const screens = createDeskScreens({
+    ...{ ...deps.viewer, desks: keeper, lease, db },
+    pageOf: (id) => lines.known(id)?.state() ?? null,
+    sharedAgent() {
+      const user = turns.user()
+      return user && { id: user.agentId, name: deps.nameOf(user.agentId) }
+    },
   })
 
   /** Only inside `lease.act`. */
