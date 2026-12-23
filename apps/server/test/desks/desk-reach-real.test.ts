@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs'
 import { createServer, get } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { hostname, networkInterfaces, userInfo } from 'node:os'
@@ -149,10 +149,24 @@ test.skipIf(!DESK_ASKED)(
         }
       })
       expect(inside.length).toBeGreaterThan(1)
-      for (const pid of inside)
-        expect(readlinkSync(`/proc/${pid}/ns/net`)).not.toBe(readlinkSync('/proc/self/ns/net'))
-      console.info('screens it sees:', readdirSync(`/proc/${inside[0]}/root/tmp/.X11-unix`))
-      expect(readdirSync(`/proc/${inside[0]}/root/tmp/.X11-unix`)).toHaveLength(1)
+      // Chrome ends processes of its own while this reads them: one that is gone says nothing, but some have to answer.
+      const seen = inside.flatMap((pid) => {
+        try {
+          const net = readlinkSync(`/proc/${pid}/ns/net`)
+          return [{ net, screens: readdirSync(`/proc/${pid}/root/tmp/.X11-unix`) }]
+        } catch (error) {
+          // Gone, or ended and not yet collected by its parent: neither has a network or files any more.
+          if (!existsSync(`/proc/${pid}`)) return []
+          if (/\) Z /.test(readFileSync(`/proc/${pid}/stat`, 'utf8'))) return []
+          throw error
+        }
+      })
+      console.info('programs read:', seen.length, 'screens they see:', seen[0]?.screens)
+      expect(seen.length).toBeGreaterThan(1)
+      for (const one of seen) {
+        expect(one.net).not.toBe(readlinkSync('/proc/self/ns/net'))
+        expect(one.screens).toHaveLength(1)
+      }
       browser.close()
     } finally {
       await close()
