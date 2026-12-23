@@ -4,7 +4,7 @@ import { reachServer } from '../apps/server/test/apps/reach-server.ts'
 import { frame, pause, press, unprotected } from './app-reach-helpers.ts'
 import { outsideWithBrowser } from './app-reach-outside.ts'
 
-// RT.U3-1, beside the network (v2-app-reach.spec.ts): what an app can't read or ask for, that no trick keeps WebRTC from the
+// RT.U3-1, beside the network (v2-app-reach.spec.ts): what an app can't read or ask for, that no trick keeps WebRTC or speech from the
 // guard, and that an app still works.
 
 const open: (() => unknown)[] = []
@@ -112,7 +112,8 @@ test('U3-1f: without a click an app writes nothing to the clipboard', async () =
 })
 
 /** What a script could do to have WebRTC in spite of the guard before it. */
-const SEES = `console.log('sees '+[typeof RTCPeerConnection,typeof webkitRTCPeerConnection,typeof WebTransport])`
+const GONE = ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'speechSynthesis', 'SpeechSynthesisUtterance', 'webkitSpeechRecognition'] // prettier-ignore
+const SEES = `console.log('sees '+[${GONE.map((name) => `typeof ${name}`).join()}])`
 const inScript = (code: string) => `<script>${code};${SEES}</script>`
 const TRICKS: Record<string, string> = {
   nothing: inScript(''),
@@ -131,13 +132,18 @@ const TRICKS: Record<string, string> = {
   'a module with a function self': `<script type="module">function self(){} ${SEES}</script>`,
   'a module that ends the function around it': `<script type="module">}).call();function self(){} function Object(){} ${SEES};(async function(){</script>`,
 }
-test('U3-1c: no script of an app sees WebRTC, whatever it declares', async () => {
-  const { context } = await browser()
+test('U3-1c: no script of an app sees WebRTC or speech, whatever it declares', async () => {
+  const { control, context } = await browser()
+  control.pages.push(inScript(''))
+  const bare = await context.newPage()
+  const seen = bare.waitForEvent('console', (message) => message.text().startsWith('sees'))
+  await bare.goto(`${control.url}/0`)
+  expect((await seen).text(), 'the control has all of them').not.toContain('undefined')
   const { page, said } = await inScore(context, Object.values(TRICKS))
   for (const [index, name] of Object.keys(TRICKS).entries()) {
     await frame(page, `/api/trial/${index}`)
     await expect.poll(() => said.filter((one) => one.startsWith('sees')).length, name).toBe(index + 1) // prettier-ignore
-    expect(said.filter((one) => one.startsWith('sees')).at(-1), name).toBe('sees undefined,undefined,undefined') // prettier-ignore
+    expect(said.filter((one) => one.startsWith('sees')).at(-1), name).toBe(`sees ${GONE.map(() => 'undefined').join()}`) // prettier-ignore
   }
   // One that takes such a name for itself doesn't run at all, and its own error handler neither.
   const own = await inScore(context, [

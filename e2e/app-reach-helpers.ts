@@ -45,10 +45,20 @@ export const frame = (page: Page, src: string) =>
     src,
   )
 
-export const press = async (page: Page, way: Pick<Way, 'click'>) => {
-  if (!way.click) return
+/** Clicks on `#go`. A frame that was just made can lose a click, and a way that nobody took would look like a closed one. */
+export const press = async (page: Page, { click: how }: Pick<Way, 'click'>) => {
+  if (!how) return
   const go = page.frames().at(-1)!.locator('#go')
   await expect(go).toBeVisible()
-  await go.click({ timeout: 5_000 })
+  const options = how === true ? {} : how === 'middle' ? { button: how } : { modifiers: [how] }
+  await expect(async () => {
+    await go.click({ timeout: 5_000, ...options })
+    // A click moves the focus from the page to something in it, also where no script runs. If `#go` is gone, the click sent
+    // the page elsewhere.
+    const landed = await go
+      .evaluateAll(([it]) => !it || (document.activeElement ?? document.body) !== document.body)
+      .catch(() => true)
+    expect(landed, 'the click was lost').toBe(true)
+  }).toPass({ timeout: 15_000 })
 }
 export const pause = (time: number) => new Promise((done) => setTimeout(done, time))

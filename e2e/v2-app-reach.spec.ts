@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
-import { TESTED_CHROMIUM } from '../apps/server/src/apps/browsers.ts'
-import { reachServer } from '../apps/server/test/apps/reach-server.ts'
+import { NEEDS_CHROMIUM, TESTED_CHROMIUM } from '../apps/server/src/apps/browsers.ts'
+import { reachServer, type Wall } from '../apps/server/test/apps/reach-server.ts'
 import { frame, pause, press, unprotected } from './app-reach-helpers.ts'
 import { outsideWithBrowser, type OutsideWithBrowser } from './app-reach-outside.ts'
-import { WAYS } from './v2-app-reach-ways.ts'
+import { ONLY_AT_TOP, WAYS, WITHOUT_THE_ALLOWLIST, type Way } from './v2-app-reach-ways.ts'
 
 // U3-1a: an app runs its scripts in a frame of Score and reaches nothing in any of the ways of v2-app-reach-ways.ts, and
 // neither does its address in a tab of its own. Each way is first shown to get out of an unprotected page. Here Score is its
@@ -26,8 +26,8 @@ async function setUp() {
   const pages: string[] = []
   for (const { way, index } of ALL) pages.push(way.html(await out.to(id(index))))
   /** Score, with each way as an app. */
-  const serveApps = async () => {
-    const score = await reachServer(resolve('apps/web/dist'), pages)
+  const serveApps = async (without: Wall[] = []) => {
+    const score = await reachServer(resolve('apps/web/dist'), pages, without)
     open.push(score.close)
     return score.url
   }
@@ -67,10 +67,12 @@ test.describe.configure({ mode: 'default', timeout: 300_000 })
 test('U3-1d: this browser is one of those in which apps run their scripts', async () => {
   const { out } = await setUp()
   const version = out.context.browser()!.version()
-  expect(
-    TESTED_CHROMIUM,
-    `Chromium ${version} is new here: add it to apps/browsers.ts, and keep it only if this file and v2-app-walls pass`,
-  ).toContain(Number(version.split('.')[0]))
+  const major = Number(version.split('.')[0])
+  expect(major, `apps are still pages in Chromium ${version}`).toBeGreaterThanOrEqual(NEEDS_CHROMIUM) // prettier-ignore
+  if (TESTED_CHROMIUM.includes(major)) return
+  const news = `Chromium ${version} is newer than the list in apps/browsers.ts (${TESTED_CHROMIUM.join(', ')}), and apps run their scripts in it. If this file and v2-app-walls pass, add ${major} to the list; if not, no app may run in it.`
+  test.info().annotations.push({ type: 'new browser', description: news })
+  console.warn(news)
 })
 
 test('the control: from an unprotected page each way gets out', async () => {
@@ -109,10 +111,45 @@ test('the control: from an unprotected page each way gets out', async () => {
   expect([...missing], 'not shown: no control got out').toEqual([])
 })
 
-test('U3-1a: an app in Score gets out in none of them', async () => {
+test('the ways of a page itself get out of an unprotected one, and not out of an unprotected frame', async () => {
+  // So they say nothing about the walls of an app, which is always in a frame. One that works in a frame belongs to WAYS.
+  const { control, out } = await setUp()
+  const ways = Object.entries(ONLY_AT_TOP)
+  const hit = (way: string) => out.hits.some((one) => one.way === way)
+  const wrong: string[] = []
+  for (const [index, [name, way]] of ways.entries()) {
+    control.pages.push(way.html(await out.to(`top${index}`)), way.html(await out.to(`in${index}`)))
+    const page = await out.context.newPage()
+    await page.goto(`${control.url}/framed/${2 * index + 1}`)
+    await pause(2_000)
+    if (hit(`in${index}`)) wrong.push(`${name}: out of a frame`)
+    await page.goto(`${control.url}/${2 * index}`)
+    await expect.poll(() => hit(`top${index}`), { timeout: 8_000 }).toBe(true).catch(() => wrong.push(`${name}: not out of a page`)) // prettier-ignore
+    await page.close()
+  }
+  expect(ways.length).toBeGreaterThan(5)
+  expect(wrong).toEqual([])
+})
+
+/** A click that opens a tab from an app too: only the browser's own error may stand in it, if `empty`. */
+async function pressAndOpen(out: OutsideWithBrowser, page: Page, way: Way, empty: boolean) {
+  const before = out.context.pages().length
+  // The first one of a new browser opens nothing.
+  await expect(async () => {
+    await press(page, way)
+    await expect.poll(() => out.context.pages().length, { timeout: 2_000 }).toBe(before + 1)
+  }).toPass({ timeout: 15_000 })
+  const tab = out.context.pages().at(-1)!
+  if (empty) await expect.poll(() => tab.url(), { timeout: 10_000 }).toBe(ERROR_PAGE)
+  return tab
+}
+const ERROR_PAGE = 'chrome-error://chromewebdata/'
+
+/** Each way as an app in Score; `reached` is what got out. */
+async function tryAll(without: Wall[] = []) {
   const all = await setUp()
   const { out } = all
-  const score = await all.serveApps()
+  const score = await all.serveApps(without)
   const ran = new Set<string>()
   const wrong: string[] = []
   // A fresh page of Score's now and then: many apps at once are more than one page has to hold.
@@ -124,20 +161,51 @@ test('U3-1a: an app in Score gets out in none of them', async () => {
     for (const { index, way, name } of some)
       try {
         await frame(page, `/api/trial/${index}`)
-        await press(page, way)
+        if (way.opens) await (await pressAndOpen(out, page, way, without.length === 0)).close()
+        else await press(page, way)
         await pause(150)
       } catch (error) {
         wrong.push(`${name}: ${String(error).split('\n')[0]}`)
       }
     await pause(1_500)
     if (new URL(page.url()).origin !== score) wrong.push(`Score was sent to ${page.url()}`)
-    // The first, empty one and Score: nothing opened another.
+    // The first, empty one and Score: nothing else opened another.
     if (out.context.pages().length !== 2) wrong.push('a page was opened')
     await page.close().catch(() => undefined)
   }
-  expect([...(await settle(all)), ...wrong]).toEqual([])
   const silent = ALL.filter(({ way, index }) => way.says && !ran.has(id(index)))
-  expect(silent.map(({ name }) => name)).toEqual([])
+  return { reached: await settle(all), wrong, silent: silent.map(({ name }) => name) }
+}
+
+test('U3-1a: an app in Score gets out in none of them', async () => {
+  expect(await tryAll()).toEqual({ reached: [], wrong: [], silent: [] })
+})
+
+test('U3-1h: with nothing but the policy in the page itself, exactly the known ways get out', async () => {
+  const { reached, wrong, silent } = await tryAll(['connection-allowlist', 'content-security-policy']) // prettier-ignore
+  expect({ wrong, silent }).toEqual({ wrong: [], silent: [] })
+  const { dns, tcp, request } = WITHOUT_THE_ALLOWLIST
+  const known = [
+    ...[...dns, ...tcp, ...request].map((name) => `${name}: dns`),
+    ...[...tcp, ...request].map((name) => `${name}: tcp`),
+    ...request.map((name) => `${name}: request`),
+  ]
+  expect(reached.sort()).toEqual(known.sort())
+})
+
+test('U3-1j, open: a tab that a person opens from an app is empty, until the person reloads it', async () => {
+  const { out, serveApps } = await setUp()
+  const score = await serveApps()
+  const { index, way } = ALL.find(({ name }) => name === 'link with Control held')!
+  const page = await out.context.newPage()
+  await page.goto(score)
+  await frame(page, `/api/trial/${index}`)
+  const tab = await pressAndOpen(out, page, way, true)
+  await pause(3_000)
+  expect(out.hits).toEqual([])
+  // This is the way that stays open. Once a browser closes it, this fails: then U3-1j is fixed.
+  await tab.reload()
+  await expect.poll(() => out.hits.some(({ by }) => by === 'request')).toBe(true)
 })
 
 test('U3-1a: the address of an app in a tab of its own gets out in none of them', async () => {
@@ -154,6 +222,7 @@ test('U3-1a: the address of an app in a tab of its own gets out in none of them'
       await tab.goto(`${score}/api/trial/${index}`)
       // Without scripts there is no such frame.
       if (way.nested) await expect(tab.frames().at(-1)!.locator('#go')).toHaveCount(0)
+      else if (way.opens) await (await pressAndOpen(out, tab, way, true)).close()
       else await press(tab, way)
     }
     await pause(1_500)

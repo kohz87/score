@@ -1,7 +1,7 @@
 import { AppScriptsSchema } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { chromiumOf, scriptsIn, TESTED_CHROMIUM } from '../../src/apps/browsers.ts'
+import { chromiumOf, NEEDS_CHROMIUM, scriptsIn } from '../../src/apps/browsers.ts'
 
 // U3-1d: which browsers run the scripts of an app.
 
@@ -77,13 +77,14 @@ test('any other browser is none of them, also one built on Chromium, and so is a
   )
 })
 
-test('the page is told whether scripts run, why not, and the newest tested version', () => {
-  const tested = Math.max(...TESTED_CHROMIUM)
+test('scripts run from the first tested version on; the page is told whether, why not, and which version it takes', () => {
+  const needs = NEEDS_CHROMIUM
   const at = (version: number) => scriptsIn({ 'sec-ch-ua': said(['Chromium', `${version}`]) })
-  expect(at(tested)).toEqual({ run: true })
-  expect(at(Math.min(...TESTED_CHROMIUM) - 1)).toEqual({ run: false, reason: 'older', tested })
-  expect(at(tested + 1)).toEqual({ run: false, reason: 'newer', tested })
-  expect(scriptsIn({})).toEqual({ run: false, reason: 'other', tested })
-  for (const answer of [at(tested), at(tested + 1), scriptsIn({})])
+  for (let version = 0; version < 10_000; version++)
+    expect(at(version)).toEqual(
+      version >= needs ? { run: true } : { run: false, reason: 'older', needs },
+    )
+  expect(scriptsIn({})).toEqual({ run: false, reason: 'other', needs })
+  for (const answer of [at(needs), at(needs - 1), scriptsIn({})])
     expect(AppScriptsSchema.parse(answer)).toEqual(answer)
 })

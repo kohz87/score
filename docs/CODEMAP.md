@@ -351,7 +351,7 @@ likely to be the entry point for a change.
 - `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
 - `e2e/v2-page-scripts.spec.ts` — what the scripts of a page can and can't do in Score's frame, way by way; `e2e/v2-page-panel.spec.ts` — a page that never ends, and Stop the page.
 - `e2e/page-reach-helpers.ts` — the made-up outside and the ways out that the page specs share.
-- `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score and in a tab.
+- `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
@@ -1322,10 +1322,10 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.
-- `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the policy with the hash of each script, the guard before each, and what was left out.
+- `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the two policies (the hash of each script; none from an address), the guard before each, the limit of scripts, and what was left out.
 - `apps/server/src/apps/scan.ts` — finds scripts and attributes in HTML by the standard's rules, in one pass.
-- `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in a tested browser, else the still page of `page-view.ts`.
-- `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`).
+- `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
+- `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`); add a newer one here when the reach test says so.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.

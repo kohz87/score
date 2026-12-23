@@ -2,11 +2,14 @@ import type { AppScripts } from '@score/contract'
 import type { FastifyRequest } from 'fastify'
 
 /**
- * The major versions of Chromium in which `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts` have passed (U3-1d). In
- * another one an app is a still page: the walls rest on `Connection-Allowlist`, which not every browser knows, and a new
- * version can bring a new way out. For a new version, add it here and run both; it stays only when they pass.
+ * The major versions of Chromium in which `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts` have passed (U3-1d).
+ * Apps run their scripts from the first of them on, also in a newer one than the last (lead, 2026-12-23): the walls rest on
+ * `Connection-Allowlist`, which an older one may not know. The full check runs both files with the installed version and says
+ * when it isn't in this list: add it once they passed. One that fails takes the scripts away until it is fixed.
  */
 export const TESTED_CHROMIUM: readonly number[] = [153]
+/** The first version in which scripts run. */
+export const NEEDS_CHROMIUM = Math.min(...TESTED_CHROMIUM)
 
 /** What Chromium adds to the list so that nobody relies on its form: `Not_A Brand`, `Not;A=Brand`. */
 const FILLER = /^\W*Not[\W_]A[\W_]Brand$/
@@ -36,8 +39,6 @@ export function chromiumOf(header: string | string[] | undefined): number | null
 /** Whether apps run their scripts in the browser that asks, and if not, what a page can say about it. */
 export function scriptsIn(headers: FastifyRequest['headers']): AppScripts {
   const version = chromiumOf(headers['sec-ch-ua'])
-  if (version !== null && TESTED_CHROMIUM.includes(version)) return { run: true }
-  const tested = Math.max(...TESTED_CHROMIUM)
-  const reason = version === null ? 'other' : version > tested ? 'newer' : 'older'
-  return { run: false, reason, tested }
+  if (version !== null && version >= NEEDS_CHROMIUM) return { run: true }
+  return { run: false, reason: version === null ? 'other' : 'older', needs: NEEDS_CHROMIUM }
 }

@@ -43,6 +43,7 @@ test('no message and no request names an app, a chat, an address, an author or t
   const extras = { appId: 'app-2', roomId: 'room-2', url: 'https://x.invalid', by: 'you', html: '<p>', version: 1, state: 'accepted', runId: 'run-1' } // prettier-ignore
   const requests = [
     ...messagesIn.map((message) => [contract.AppMessageInSchema, message] as const),
+    [contract.AppCheckRequestSchema, fromFile] as const,
     [contract.AppCreateRequestSchema, fromFile] as const,
     [contract.AppVersionRequestSchema, fromFile] as const,
     [contract.AppPatchSchema, { asksModel: true }] as const,
@@ -55,6 +56,19 @@ test('no message and no request names an app, a chat, an address, an author or t
     for (const [name, extra] of Object.entries(extras))
       if (!(name in value))
         expect(takes(schema, { ...value, [name]: extra }), `${JSON.stringify(value)} ${name}`).toBe(false) // prettier-ignore
+  }
+  // A typed page is one of the message the request names, by its block; the request never holds its text.
+  for (const schema of [
+    contract.AppCheckRequestSchema,
+    contract.AppCreateRequestSchema,
+    contract.AppVersionRequestSchema,
+  ]) {
+    // prettier-ignore
+    const typed = (file: object) => takes(schema, { ...fromFile, etag: null, file })
+    expect(typed(files[2]!)).toBe(true)
+    expect(typed({ ...files[2]!, messageId: 'message-2' })).toBe(false)
+    expect(typed({ ...files[2]!, code: '<p>' })).toBe(false)
+    expect(typed({ kind: 'typed', block: 1 })).toBe(false)
   }
   // The server makes the job of a schedule; nobody ties an app to a job by its id.
   expect(takes(contract.AppPatchSchema, { refresh: { job: 'job-1' } })).toBe(false)

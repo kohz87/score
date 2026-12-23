@@ -15,6 +15,9 @@ export const APP_DATA_MAX_BYTES = 1024 * 1024
 export const APP_STATE_MAX_BYTES = 64 * 1024
 export const APP_PROMPT_MAX = 16_000
 export const APP_VERSIONS_MAX = 50
+/** Different scripts in one page: each has its hash in a header, and what is over this would not get through every proxy. */
+export const APP_SCRIPTS_MAX = 100
+export const APP_PONG_WITHIN_MS = 5_000
 export const APP_TOKENS_PER_DAY = 100_000
 /** How deep lists and objects may lie in each other. SQLite reads no JSON deeper than 1,000. */
 export const APP_JSON_DEPTH_MAX = 100
@@ -52,7 +55,7 @@ export const AppIdSchema = z.string().min(1).max(100)
 export const AppNameSchema = z.string().overwrite(oneLine).trim().min(1).max(APP_NAME_MAX)
 export const AppVersionNumberSchema = z.int().positive()
 
-/** Which file of the message an app was made from. */
+/** What an app was made from: a file of the message, or a page typed into it as a code block, by its number. */
 export const AppFileSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('workspace'),
@@ -60,6 +63,11 @@ export const AppFileSchema = z.discriminatedUnion('kind', [
     path: z.string().min(1).max(4096),
   }),
   z.strictObject({ kind: z.literal('document'), mediaId: z.string().min(1).max(64) }),
+  z.strictObject({
+    kind: z.literal('typed'),
+    messageId: z.string().min(1).max(200),
+    block: z.int().positive(),
+  }),
 ])
 export type AppFile = z.infer<typeof AppFileSchema>
 
@@ -109,16 +117,16 @@ export const AppLimitsSchema = z.strictObject({
 export type AppLimits = z.infer<typeof AppLimitsSchema>
 
 /**
- * Whether an app's scripts run in the browser that asks. They run only in the versions of Chromium in which the test of the
- * walls has passed; elsewhere the app is a still page. `other`: no Chrome or Edge, or a browser that doesn't say what it is,
- * as every browser over plain http from another computer. `tested` is the newest version that passed.
+ * Whether an app's scripts run in the browser that asks: from the first version of Chromium in which the test of the walls has
+ * passed, `needs`, on. Elsewhere the app is a still page. `other`: no Chrome or Edge, or a browser that doesn't say what it
+ * is, as every browser over plain http from another computer.
  */
 export const AppScriptsSchema = z.discriminatedUnion('run', [
   z.object({ run: z.literal(true) }),
   z.object({
     run: z.literal(false),
-    reason: z.enum(['other', 'older', 'newer']),
-    tested: z.int().positive(),
+    reason: z.enum(['other', 'older']),
+    needs: z.int().positive(),
   }),
 ])
 export type AppScripts = z.infer<typeof AppScriptsSchema>
@@ -152,14 +160,29 @@ const from = {
   roomId: z.string().min(1).max(200),
   messageId: z.string().min(1).max(200),
   file: AppFileSchema,
-  /** Of a workspace file, as the person saw it: another one by now is refused. An upload never changes. */
+  /** Of a workspace file, as the person saw it: another one by now is refused. An upload or a typed page never changes. */
   etag: z.string().min(1).max(200).nullable(),
 }
+const isOfMessage = ({ messageId, file }: { messageId: string; file: AppFile }) =>
+  file.kind !== 'typed' || file.messageId === messageId
+const OF_MESSAGE = { path: ['file', 'messageId'], message: 'This page is of another message.' }
+/** `POST /api/apps/check`: what saving would say, with nothing stored. */
+export const AppCheckRequestSchema = z.strictObject(from).refine(isOfMessage, OF_MESSAGE)
+export type AppCheckRequest = z.infer<typeof AppCheckRequestSchema>
+export const AppCheckSchema = z.object({
+  /** The name it would get. */
+  name: AppNameSchema,
+  /** Sentences: what of the page won't work. */
+  problems: z.array(z.string().min(1)),
+})
+export type AppCheck = z.infer<typeof AppCheckSchema>
 /** `POST /api/apps`. No request holds the page itself or an author. */
-export const AppCreateRequestSchema = z.strictObject({ ...from, name: AppNameSchema.optional() })
+export const AppCreateRequestSchema = z
+  .strictObject({ ...from, name: AppNameSchema.optional() })
+  .refine(isOfMessage, OF_MESSAGE)
 export type AppCreateRequest = z.infer<typeof AppCreateRequestSchema>
 /** `POST /api/apps/:id/versions`. */
-export const AppVersionRequestSchema = z.strictObject(from)
+export const AppVersionRequestSchema = z.strictObject(from).refine(isOfMessage, OF_MESSAGE)
 export type AppVersionRequest = z.infer<typeof AppVersionRequestSchema>
 export const AppVersionSavedSchema = z.object({
   app: AppDetailSchema,
@@ -217,11 +240,15 @@ export type AppAskResponse = z.infer<typeof AppAskResponseSchema>
 
 /** The app's own, to tell its questions apart. */
 const questionId = z.string().min(1).max(100)
+/** Of a ping: only its own pong answers it. */
+const pingNumber = z.int().positive()
 /** All that an app can say. */
 export const AppMessageInSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ready') }),
   z.strictObject({ type: z.literal('save'), state: AppStateValueSchema }),
   z.strictObject({ type: z.literal('ask'), id: questionId, prompt }),
+  /** Said by a small script of Score's own in the app's page, not by the app's. */
+  z.strictObject({ type: z.literal('pong'), n: pingNumber }),
 ])
 export type AppMessageIn = z.infer<typeof AppMessageInSchema>
 /** All that an app is told. */
@@ -234,6 +261,8 @@ export const AppMessageOutSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('state'), state: AppStateValueSchema }),
   z.strictObject({ type: z.literal('answer'), id: questionId, text: z.string() }),
   z.strictObject({ type: z.literal('refused'), id: questionId, reason: z.string().min(1) }),
+  /** Does the page still run? No `pong` within `APP_PONG_WITHIN_MS`: it has stopped answering. */
+  z.strictObject({ type: z.literal('ping'), n: pingNumber }),
 ])
 export type AppMessageOut = z.infer<typeof AppMessageOutSchema>
 

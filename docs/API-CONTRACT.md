@@ -3674,6 +3674,7 @@ too (`401 not_paired`).
 | **H** `GET /api/apps` | → `AppList` `{ apps: AppSummary[] }` |
 | **H** `GET /api/apps/:id` | → `AppDetail` |
 | **H** `POST /api/apps` `{ roomId, messageId, file, etag, name? }` | → `201` `AppDetail`. `Idempotency-Key` honoured |
+| **H** `POST /api/apps/check` `{ roomId, messageId, file, etag }` | only reads the page and stores nothing → `AppCheck` `{ name, problems }`: the name it would get, and sentences on what won't work. For the dialog before saving; refused as saving would be |
 | **H** `PATCH /api/apps/:id` | any of `name, refresh, asksModel, model, limits` → `AppDetail` |
 | **H** `DELETE /api/apps/:id` | → `204`. It is kept for 30 days |
 | **H** `POST /api/apps/:id/undelete` | brings it back within that time → `AppDetail` |
@@ -3694,24 +3695,26 @@ too (`401 not_paired`).
   agent's version that nobody has accepted or declined.
 - `AppDetail` adds `versions` (newest first, at most 50; over it a new one is `409 conflict` with a sentence), `model`, `limits`,
   `today`, `problems` (sentences: what of the page won't work), `dataAt`, `refreshProblem` and `scripts`.
-- **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it. The
-  server reads it itself; no request holds HTML, an author or a run (`400`). `etag` is the workspace file's as the person saw it (null
-  for an upload); another one by now is `412 precondition_failed`. HTML of at most 2 MB, name of at most 80 characters on one line.
+- **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it, or
+  `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
+  `GET /api/messages/:messageId/blocks/:block`), and `messageId` is that of the request (`400` for another). The server reads the text
+  itself; no request holds HTML, an author or a run (`400`). `etag` is the workspace file's as the person saw it (null for an upload
+  and for a typed page); another one by now is `412 precondition_failed`. HTML of at most 2 MB, name of at most 80 characters on one line.
 - **Versions** `{ n, by, at, note, state }`, `state` `waiting`, `accepted` or `declined`. A version's text never changes and numbers only
   grow. A person's version runs at once; an agent's waits until a person accepts it. New data needs nobody's yes.
 - **`refresh`**: `'never'`, `'on_open'`, `{ job }` (a repeating job, section 22) or `{ recipeSchedule }` (the id of its recipe). A request names
   a job never: it says `{ schedule, timezone }` and the server makes the job.
 - **`limits`** `{ tokensPerDay, moneyPerDay }`: 100,000 tokens at first, and US dollars or null. `asksModel` is off at first. `today`
   `{ tokens, cost, calls, unknown }`: a call of unknown use counts as much as it could have used; `cost` is null when a price isn't known.
-- **`scripts`**: whether scripts run in the browser that asks, from its `Sec-CH-UA` header: `{ run: true }` or `{ run: false, reason, tested }`. They run
-  only in the versions of Chrome, Edge and Chromium in which the test of the walls has passed (`apps/browsers.ts`), and the page
-  itself is sent by the same rule. `tested` is the newest of them. What a page says:
+- **`scripts`**: whether scripts run in the browser that asks, from its `Sec-CH-UA` header: `{ run: true }` or `{ run: false, reason, needs }`. They run
+  from the first version of Chromium in which the test of the walls has passed (`needs`, `apps/browsers.ts`) and in every newer one;
+  Chrome and Edge count as the Chromium they are built on. The page itself is sent by the same rule. What a page says:
   - `older`: "This app's buttons work in Chrome or Edge 153 or newer."
-  - `newer`: "This app's buttons work in Chrome or Edge 153. Score hasn't tested your newer version yet."
-  - `other`: as for `older`. A browser on another computer without HTTPS says nothing about itself and gets this too, also Chrome;
+  - `other`: the same. A browser on another computer without HTTPS says nothing about itself and gets this too, also Chrome;
     a page knows by `isSecureContext`, and then says "This app's buttons work over HTTPS, or on the computer Score runs on."
-- **The page** is `no-store`: one address answers a frame, a tab and another browser differently. Whoever adds an `ETag` puts into it
-  whether scripts run, or an updated browser goes on running a page it kept.
+- **At most 100 different scripts** in a page (`APP_SCRIPTS_MAX`): over it none runs, `problems` names it, and the page says so above the app.
+- **The page** is `no-store`: one address answers a frame, a tab and another browser differently. If an `ETag` is ever added, it includes
+  whether scripts run (and not only the version's text), or an updated browser goes on running a page it kept, or never starts to.
 - **Messages**, all that a frame may say and hear; anything else is dropped. None names an app, a chat or an address.
 
 | From the app (`AppMessageIn`) | To the app (`AppMessageOut`) |
@@ -3719,6 +3722,10 @@ too (`401 not_paired`).
 | `ready` | `data { data, at }` |
 | `save { state }` | `state { state }` |
 | `ask { id, prompt }` (at most 16,000 characters) | `answer { id, text }` or `refused { id, reason }` |
+| `pong { n }` | `ping { n }` |
 
+- **`ping` and `pong`** show that the page still runs. Score asks with a number; a small script of Score's own in the app's page answers
+  with the same one, not the app's scripts. No answer within 5 seconds: "This app has stopped answering", with a button that
+  loads it again.
 - `data` (at most 1 MB) and `state` (64 KB) are JSON, at most 100 lists or objects deep. A value that isn't JSON is refused.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2). Its events hold names, never a page or data.

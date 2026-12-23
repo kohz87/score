@@ -1,3 +1,4 @@
+import { APP_SCRIPTS_MAX } from '@score/contract'
 import { createHash } from 'node:crypto'
 import { quiet } from '../http/page-guard.ts'
 import { FIRST, frameAround } from '../http/page-view.ts'
@@ -9,28 +10,39 @@ import { rewrite, type Attribute } from './scan.ts'
  * - No policy covers WebRTC. So each of these scripts begins with GUARD, which takes it out of the window it runs in. A
  *   frame the app writes has a fresh one, but there too only these scripts run.
  * - No handler in the markup, no text as code and no script made later runs: none of them has a hash.
+ * - A hash also lets in a script from any address that is asked for with it as its `integrity`, and an app can compute the
+ *   hash of its own text. So a second policy, which a script must pass too, lets in only scripts that stand in a page.
  */
 export interface AppPage {
   page: string
+  /** As the header has it: two policies, with a comma between them. */
   policy: string
   /** What was left out of the app because it can't work here. */
   left: Problem[]
 }
 export interface Problem {
   kind:
-    'outside script' | 'import' | 'import map' | 'speculation rules' | 'handler' | 'script address'
-  /** The address of the script, or the attribute; empty when there is nothing to name. */
+    | 'outside script'
+    | 'import'
+    | 'import map'
+    | 'speculation rules'
+    | 'handler'
+    | 'script address'
+    | 'too many scripts'
+  /** The address of the script, the attribute, or how many scripts; empty when there is nothing to name. */
   name: string
 }
 
 /**
  * A script's own functions exist before its first line, so the guard uses no name that one of them could take: not `self`,
- * `Object` or `Reflect`. What can't be taken away stops the script, once all the rest is gone.
+ * `Object` or `Reflect`. What can't be taken away stops the script, once all the rest is gone. Speech goes too: a voice of
+ * Chrome's that isn't on the computer sends the text away, and so does listening.
  */
+const OUT = '/RTC|WebTransport|[Ss]peech/'
 const names = '({}).constructor.getOwnPropertyNames(this)'
 export const GUARD =
-  `for(const n of ${names})if(/RTC|WebTransport/.test(n))try{delete this[n]}catch{}` +
-  `for(const n of ${names})if(/RTC|WebTransport/.test(n))throw n;`
+  `for(const n of ${names})if(${OUT}.test(n))try{delete this[n]}catch{}` +
+  `for(const n of ${names})if(${OUT}.test(n))throw n;`
 
 const SPACE = /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\//y
 /** Whether the script asks for strict mode, which only its first statement can do. */
@@ -51,12 +63,29 @@ const asScript = (code: string): string =>
   "if(document.readyState==='loading')await new Promise(r=>document.addEventListener('readystatechange',r,{once:true}));" +
   `${code}\n}).call(undefined)`
 const IMPORTS =
-  /\bimport(?:\s*(?:[("'{*]|\.\s*meta\b)|\s+[\w$]+(?:\s+from\b|\s*,))|(?:^|[;}\n])\s*export\b/
+  /\bimport(?:\s*(?:[("'{*]|\.\s*meta\b)|\s+[\w$]+(?:\s+from\b|\s*,))|(?:^|[;}\n])[^\S\n]*export\b/
 
 const JAVASCRIPT =
   /^(?:(?:text|application)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/
-const valueOf = (attributes: Attribute[], name: string): string | undefined =>
-  attributes.find((one) => one.name === name)?.value
+/** As the browser reads it, as far as a type or `javascript:` can need it; any other letter is a `?`. */
+const decoded = (text: string): string =>
+  text
+    .replace(/&#(?:x([\da-f]+)|(\d+));?/gi, (_, hex?: string, ten?: string) => {
+      const code = hex ? parseInt(hex, 16) : Number(ten)
+      return code < 0x80 ? String.fromCharCode(code) : '?'
+    })
+    .replace(/&(colon|sol|period|Tab|NewLine);/g, (_, name: string) => NAMED[name]!)
+const NAMED: Record<string, string> = {
+  colon: ':',
+  sol: '/',
+  period: '.',
+  Tab: '\t',
+  NewLine: '\n',
+}
+const valueOf = (attributes: Attribute[], name: string): string | undefined => {
+  const found = attributes.find((one) => one.name === name)
+  return found && decoded(found.value)
+}
 
 function kindOf(attributes: Attribute[]): string {
   const [type, language] = [valueOf(attributes, 'type'), valueOf(attributes, 'language')]
@@ -67,19 +96,12 @@ function kindOf(attributes: Attribute[]): string {
 
 const WITH_ADDRESS = /^(?:href|xlink:href|src|action|formaction|data)$/
 const isScriptAddress = ({ name, value }: Attribute): boolean =>
-  WITH_ADDRESS.test(name) &&
-  /^javascript:/i.test(
-    value
-      .replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));?/gi, (_, hex?: string, ten?: string) => {
-        const code = hex ? parseInt(hex, 16) : Number(ten)
-        return code < 0x80 ? String.fromCharCode(code) : '?'
-      })
-      .replace(/&colon;/g, ':')
-      .replace(/&(?:Tab|NewLine);/g, '')
-      .replace(/^[\0- ]+|[\t\n\r]/g, ''),
-  )
+  WITH_ADDRESS.test(name) && /^javascript:/i.test(decoded(value).replace(/^[\0- ]+|[\t\n\r]/g, ''))
+/** Of a script; in a drawing it is `href`. */
+const ADDRESS = /^(?:src|href|xlink:href)$/
 
-const policy = (hashes: Iterable<string>): string =>
+const ONLY_IN_THE_PAGE = "script-src 'unsafe-inline'"
+const policies = (hashes: ReadonlySet<string>): string[] => [
   [
     'sandbox allow-scripts',
     "default-src 'none'",
@@ -95,7 +117,14 @@ const policy = (hashes: Iterable<string>): string =>
     "form-action 'none'",
     'base-uri about:',
     "frame-ancestors 'self'",
-  ].join('; ')
+  ].join('; '),
+  ONLY_IN_THE_PAGE,
+]
+
+/** Said above the app. */
+const tooMany = (count: number): string =>
+  `This app has ${count} different scripts, and Score runs at most ${APP_SCRIPTS_MAX}. So none of them runs here. ` +
+  'Ask for a page that has them in one script.'
 
 export function appPage(html: string): AppPage {
   const hashes = new Set<string>()
@@ -103,7 +132,8 @@ export function appPage(html: string): AppPage {
   const leave = (kind: Problem['kind'], name = ''): string => {
     const problem = { kind, name: name.trim().slice(0, 200) }
     left.set(`${kind} ${problem.name}`, problem)
-    return ''
+    // Not nothing: what stood before and after it could become a tag together.
+    return ' '
   }
   const keeps = (attribute: Attribute): boolean => {
     const { name } = attribute
@@ -127,11 +157,12 @@ export function appPage(html: string): AppPage {
       const kind = kindOf(attributes)
       if (kind === 'importmap') return leave('import map')
       if (kind === 'speculationrules') return leave('speculation rules')
+      // Whatever its type: then a type that is read wrongly here lets nothing out.
+      const address = attributes.find(({ name }) => ADDRESS.test(name))
+      if (address) return leave('outside script', address.value)
       const module = kind === 'module'
       // Data for a script of the app; the browser runs none of it.
       if (!module && kind !== 'script') return element(attributes, text)
-      const src = attributes.find(({ name }) => name === 'src')
-      if (src) return leave('outside script', src.value)
       if (!module) return run(attributes, guarded(text))
       if (IMPORTS.test(text)) return leave('import')
       const others = attributes.filter(({ name }) => !['type', 'nomodule'].includes(name))
@@ -139,9 +170,22 @@ export function appPage(html: string): AppPage {
     },
     keeps,
   })
+  const count = hashes.size
+  const over = count > APP_SCRIPTS_MAX
+  if (over) {
+    leave('too many scripts', String(count))
+    hashes.clear()
+  }
+  const both = policies(hashes)
   return {
-    page: frameAround(FIRST + held, 'App', 'sandbox="allow-scripts" allow="" referrerpolicy="no-referrer"'), // prettier-ignore
-    policy: policy(hashes),
+    page: frameAround(
+      FIRST + held,
+      'App',
+      'sandbox="allow-scripts" allow="" referrerpolicy="no-referrer"',
+      both,
+      over ? tooMany(count) : '',
+    ),
+    policy: both.join(', '),
     left: [...left.values()],
   }
 }
