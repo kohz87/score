@@ -1,0 +1,77 @@
+/* Codex's sign-in with ChatGPT (RT.CX-1): the same panel in Settings › Connections and in Add an agent. A protected
+   surface: styles/protected.css keeps it whole under every custom look. */
+[data-ui='bold'] .bold-sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  align-self: stretch;
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* Only the script puts the focus here, so that it isn't lost with a button that went away. */
+[data-ui='bold'] .bold-sign-in:focus {
+  outline: none;
+}
+
+[data-ui='bold'] .bold-sign-in p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-sign-in :is(.field, .btn:not(.primary)) {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-sign-in-password {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 420px;
+}
+
+/* Named with the panel, so that the dialog's own sizes for a label and for code don't reach in. */
+[data-ui='bold'] .bold-sign-in .bold-sign-in-password .lab {
+  margin: 0;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-sign-in-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0;
+  padding-left: var(--s5);
+}
+
+[data-ui='bold'] .bold-sign-in-steps li > :not(.bold-sr-only) {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+[data-ui='bold'] .bold-sign-in-steps li > :not(:first-child) {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-sign-in-steps a {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-sign-in-steps li > .bold-sign-in-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+[data-ui='bold'] .bold-sign-in .bold-sign-in-code code {
+  font-family: var(--font-m);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  user-select: all;
+}

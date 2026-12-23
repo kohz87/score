@@ -1,0 +1,101 @@
+/* What only a Hermes profile has in Add an agent: what would change, the archive, where it runs and the steps. */
+[data-ui='bold'] :is(.bold-add-review, .bold-add-archive, .bold-add-blockers, .bold-add-upload),
+[data-ui='bold'] .bold-add-operation .team-card {
+  padding: var(--card-y) var(--card-x);
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--deep);
+  color: var(--ink);
+}
+
+[data-ui='bold'] :is(.bold-add-review, .bold-add-archive, .bold-add-import-head) h3,
+[data-ui='bold'] .bold-add-operation h2 {
+  font-size: 16px;
+}
+
+[data-ui='bold'] .bold-add-import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] :is(.bold-add-review, .bold-add-blockers) ul,
+[data-ui='bold'] .bold-add-operation ol {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
+}
+
+[data-ui='bold'] :is(.bold-add-review, .bold-add-archive) dl {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s3) 0;
+}
+
+[data-ui='bold'] :is(.bold-add-review, .bold-add-archive) dl > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: var(--s2);
+}
+
+[data-ui='bold'] :is(.bold-add-review, .bold-add-archive) dt {
+  color: var(--muted);
+}
+
+[data-ui='bold'] :is(.bold-add-review, .bold-add-archive) dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-add-upload input[type='file'] {
+  width: 100%;
+  margin-block: var(--s2);
+}
+
+[data-ui='bold'] :is(.bold-add-works, .bold-add-operation) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-add-operation > .btn {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .bold-add-operation .team-primary {
+  min-height: 44px;
+  padding: 0 var(--s5);
+  border: 0;
+  border-radius: 999px;
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-add-ssh {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-add-ssh .span2 {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-add-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--field);
+}
+
+@media (max-width: 700px) {
+  [data-ui='bold'] .bold-add-ssh,
+  [data-ui='bold'] :is(.bold-add-review, .bold-add-archive) dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

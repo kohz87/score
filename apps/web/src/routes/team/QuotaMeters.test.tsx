@@ -2,7 +2,7 @@
 import type { CodingQuota } from '@score/contract'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { leftPercent, quotaLine, QuotaMeters, resetText, seenText } from './QuotaMeters.tsx'
+import { leftPercent, QuotaMeters, resetText, seenText } from './QuotaMeters.tsx'
 
 afterEach(() => {
   cleanup()
@@ -77,14 +77,6 @@ test('helpers: left share is clamped, the compact line and relative times', () =
   expect(
     leftPercent({ name: 'week', group: null, usedPercent: 130 as number, resetsAt: null }),
   ).toBe(0)
-  expect(
-    quotaLine(
-      quota([
-        { name: '5 hours', group: 'Gemini Models', usedPercent: 13, resetsAt: null },
-        { name: 'week', group: null, usedPercent: null, resetsAt: null },
-      ]),
-    ),
-  ).toBe('Gemini Models 5 hours 87% left · week ? left')
   expect(resetText(null)).toBe(null)
   expect(resetText('not a date')).toBe(null)
   const now = new Date('2026-10-16T06:00:00.000Z')

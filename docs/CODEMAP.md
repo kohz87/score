@@ -547,24 +547,23 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-bold-recipe-editor-state.ts` — editor draft, queries, validation, history and derived state.
 - `apps/web/src/bold/use-bold-recipe-editor-focus.ts` — step focus, card focus and narrow-sheet behaviour.
 - `apps/web/src/bold/use-bold-recipe-editor-actions.ts` — recipe edits, save, version, archive and delete commands.
-- `apps/web/src/bold/BoldAddAgent.tsx` — Add agent trigger, dialog flow and coding tool panel.
-- `apps/web/src/bold/BoldAddAgentAdded.tsx` — joined-team result and where-an-agent-runs summary.
-- `apps/web/src/bold/BoldAddAgentAppearance.tsx` — agent shape and colour picker with live glyph preview.
+- `apps/web/src/bold/BoldAddAgent.tsx` — the Add an agent button and its dialog: opening, closing, and to the new agent's page.
+- `apps/web/src/bold/use-add-agent.ts` — the one form's state: what every engine is told, and a draft per engine (Score, Codex, Hermes) that knows when it is ready and how it is sent.
+- `apps/web/src/bold/BoldAddAgentForm.tsx` — the form (a `data-decision`): name, what it does, engine, Codex's tick, the button, the Hermes link.
+- `apps/web/src/bold/BoldAddAgentEngine.tsx` — under the engine, only what it can't do without: endpoint and model, or Codex's state.
+- `apps/web/src/bold/BoldAddAgentOptions.tsx` — More options: model, what it may change, folder, copy from, look; opens by itself when needed.
+- `apps/web/src/bold/BoldAddAgentHermes.tsx` — only for Hermes: Review changes, why Add is off, the steps of setting up.
+- `apps/web/src/bold/BoldAddAgentAdded.tsx` — the end of the dialog when something about the new agent has to be read.
+- `apps/web/src/bold/BoldAddAgentAppearance.tsx` — agent shape and colour picker.
 - `apps/web/src/bold/BoldAddAgentImportPanel.tsx` — Hermes profile archive upload, inspection and import form.
-- `apps/web/src/bold/BoldAddAgentNewPanel.tsx` — new Hermes agent form and review-changes block.
 - `apps/web/src/bold/BoldAddAgentRuns.tsx` — where-an-agent-runs fields, save hook and progress state.
-- `apps/web/src/bold/BoldAddAgentScorePanel.tsx` — new agent on Score's own engine: endpoint and model, or the link to add an endpoint; tested beside it.
 - `apps/web/src/bold/FolderChoice.tsx` — the folder of an agent that is being made: its own, a shared one, another, none; and what it may do there.
-- `apps/web/src/bold/bold-add-agent-types.ts` — Add agent dialog, runs and result types with option labels.
-- `apps/web/src/bold/bold-add-agent.css` — Add agent style entry; imports the form stylesheets in cascade order.
-- `apps/web/src/bold/bold-add-agent-dialog.css` — Add agent dialog surface, header, source switch and form/main shell.
-- `apps/web/src/bold/bold-add-agent-appearance.css` — Add agent glyph preview, shape and colour pickers and appearance hint.
-- `apps/web/src/bold/bold-add-agent-fields.css` — Add agent fields, labels and workspace and SSH grid layout.
-- `apps/web/src/bold/bold-add-agent-sections.css` — Add agent review, archive, footer, tool picker, team import and coding-permission sections.
-- `apps/web/src/bold/bold-add-agent-responsive.css` — Add agent narrow-screen touch targets for source, tool and shape controls.
-- `apps/web/src/bold/bold-add-agent-outcomes.css` — Add agent coding reach, operation status, errors, confirmation, upload and added result.
-- `apps/web/src/bold/bold-add-agent-narrow.css` — Add agent phone dialog and footer layout.
-- `apps/web/src/bold/bold-add-agent-blockers.css` — Add agent blockers panel and list.
+- `apps/web/src/bold/agent-page/JoinedNotice.tsx` — "… joined the team." on the new agent's page, said once.
+- `apps/web/src/bold/bold-add-agent.ts` — free colours and looks, the model used last, saving where it runs, why Add is off (pure but for that save).
+- `apps/web/src/bold/bold-add-agent-types.ts` — the engines on offer, drafts, runs and result types with option labels.
+- `apps/web/src/bold/bold-add-agent.css` — the dialog and its form; imports `bold-add-agent-appearance.css` (look) and `bold-add-agent-hermes.css` (review, archive, steps).
+- `apps/web/src/bold/BoldAddAgentForm.test.tsx`, `apps/web/src/bold/BoldAddAgent.test.tsx`, `apps/web/src/bold/bold-team-add-agent.test.tsx` — the dialog with Score's own engine, with Codex, with Hermes; over `add-agent-test-helpers.tsx`.
+- `e2e/add-agent-helpers.ts` — fills the form for a Hermes agent, and waits for the new agent's page.
 - `apps/web/src/bold/BoldStartJob.tsx` — start-job public entry, protected surfaces and dialog composition.
 - `apps/web/src/bold/BoldStartJobFields.tsx` — chat, work description and recipe fields.
 - `apps/web/src/bold/BoldStartJobPlanFields.tsx` — lead, agents allowed, when, approvals and advisor fields.
@@ -642,6 +641,7 @@ likely to be the entry point for a change.
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
   - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
+  - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
@@ -1069,7 +1069,6 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/step-end.test.ts` — how a Score agent's step ended: refused, may have finished, never a guessed "ok".
-- `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
 - `apps/web/src/bold/direct-only.ts` — what an agent's engine keeps it from, in a picker's words: only direct chats, no tasks, no planning; and whether Compact and Rewind are drawn.
@@ -1233,6 +1232,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/shared-browser.ts` — its settings and "Forget this browser" (contract section 27).
 - `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
 - `apps/server/src/http/model-providers.ts` — provider, key, key-reader and model-list routes.
+- `apps/server/src/http/coding-sign-in.ts` — whether Codex is signed in, and starting and ending its sign-in (guarded, `no-store`).
 - `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
 - `apps/server/test/prices/` — price tests; every list is made up.
@@ -1390,6 +1390,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hub/own-changes-retention.test.ts` — the keys of changes of boards and apps go after a day.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
+- `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
@@ -1818,6 +1819,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-types.ts` — coding runtime dependencies, run/attempt types, row schemas and shared helpers.
 - `apps/server/src/runtimes/coding/service-base.ts` — shared runtime state, backend status, accessors and shutdown assertion.
 - `apps/server/src/runtimes/coding/service-cli.ts` — CLI refusal, version/help checks and policy deny lists.
+- `apps/server/src/runtimes/coding/sign-in.ts` — Codex's sign-in with ChatGPT: one at a time, its time limits and its end.
+- `apps/server/src/runtimes/coding/codex-login-output.ts` — the strict patterns for what `codex login` prints.
 - `apps/server/src/runtimes/coding/service-processes.ts` — process/member records, reaping, held groups and release.
 - `apps/server/src/runtimes/coding/service-views.ts` — agent views/details, quota readings and model listings.
 - `apps/server/src/runtimes/coding/service-workers.ts` — coding-worker facts, reports and policy checks.
@@ -2093,6 +2096,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
+- `packages/contract/src/coding-sign-in.ts` — whether a coding program is signed in, and its sign-in (section 8).
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
 - `packages/contract/src/repeating.ts` — Tasks › Repeating and Recipes: jobs across agents, recipe schedules, assignments (section 22).
 - `packages/contract/src/workflow-limits.ts` — the limits a recipe definition and run keep to (section 15).

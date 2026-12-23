@@ -78,7 +78,7 @@ test('a program is only ever called installed: Score doesn’t know whether it i
   const states = ['ready', 'untested_version', 'not_installed', 'not_supported'] as const
   expect(states.map((state) => programState({ state }).text)).toEqual([
     'Installed',
-    'Installed, version not tested',
+    'Ready, newer than tested',
     'Not installed',
     'Turned off',
   ])

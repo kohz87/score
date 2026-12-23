@@ -18,6 +18,7 @@ import {
   emptyFor,
   localRunsOn,
   now,
+  systemWithHermes,
 } from './bold-team-fixtures.ts'
 
 class Source extends EventTarget {
@@ -129,6 +130,7 @@ beforeEach(() => {
           url.pathname === '/api/agents/builder/resume')
       )
         return Promise.resolve(teamState.pauseReply())
+      if (url.pathname === '/api/system') return Promise.resolve(Response.json(systemWithHermes))
       if (url.pathname === '/api/watch/overview') return Promise.resolve(teamState.watchReply())
       if (url.pathname === '/api/now') return Promise.resolve(Response.json(now()))
       if (url.pathname === '/api/subagent-setup')
@@ -183,6 +185,8 @@ beforeEach(() => {
         teamState.runtimeCalls += 1
         return Promise.resolve(Response.json({ items: codingRuntimes }))
       }
+      if (url.pathname === '/api/coding-agents/runtimes/codex/sign-in')
+        return Promise.resolve(Response.json({ status: 'signed_out', run: null }))
       if (url.pathname === '/api/coding-agents/runtimes/claude-code/models')
         return Promise.resolve(Response.json({ models: [], source: 'aliases' }))
       if (url.pathname === '/api/coding-agents/runtimes/codex/models')

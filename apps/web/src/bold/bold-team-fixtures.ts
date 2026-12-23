@@ -179,6 +179,21 @@ export function completedOperation(): Response {
   })
 }
 
+export const systemWithHermes = {
+  mode: 'fake',
+  hermes: {
+    version: null,
+    reachable: true,
+    apiServer: true,
+    capabilities: [],
+    servedProfiles: [],
+  },
+  bridge: { producers: 0, lastSeenAt: null, isolation: 'unknown' },
+  compatibility: { fingerprint: 'x', tested: true, disabled: [] },
+  agentIsolation: 'same_user',
+  degraded: [],
+}
+
 export function emptyFor(pathname: string): Response {
   if (pathname.endsWith('/memory')) return Response.json({ items: [], nextCursor: null })
   if (pathname.endsWith('/skills')) return Response.json({ items: [] })
