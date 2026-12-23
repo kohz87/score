@@ -50,6 +50,10 @@ export function keysInFile(bytes: Buffer, most = Infinity): (number | null)[] {
   return lines.length > 0 && bytes.subarray(0, 8000).includes(0) ? [null] : lines
 }
 
+/** Whether anything in it has the shape of a key: the same rule, for one file that Score would keep a copy of. */
+export const mayHoldKey = (bytes: Buffer): boolean =>
+  hasKey(bytes.toString('utf8')) || (bytes.includes(0) && hasKey(bytes.toString('utf16le')))
+
 export const isSecretPath = (path: string): boolean => path.split('/').some(isBlockedName)
 
 /** What stands in the place of a file that Git LFS keeps elsewhere. */

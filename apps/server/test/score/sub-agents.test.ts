@@ -7,6 +7,7 @@ import { RESULT_MAX_BYTES } from '../../src/runtimes/score/tools/limits.ts'
 import { createSeenFiles } from '../../src/runtimes/score/tools/seen-files.ts'
 import { deleteScoreRowsOfRun } from '../../src/runtimes/score/transcript.ts'
 import { chatTexts, engineSuite, rows, runRow } from './engine-helpers.ts'
+import { NO_NOTES } from './files-helpers.ts'
 import { FakeClock } from './loop-helpers.ts'
 import {
   checkHelpers,
@@ -170,6 +171,7 @@ test('two helpers change the same text: one of them gets an error', async () => 
   const clock = new FakeClock()
   const files = createFileTools({
     ...{ sandbox: createFakeSandbox(clock), redactKeys, seen: createSeenFiles() },
+    notes: NO_NOTES,
   })
   const edit = (to: string) => ({
     callId: `e-${to}`,

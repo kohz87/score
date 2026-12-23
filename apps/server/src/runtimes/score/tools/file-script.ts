@@ -115,7 +115,7 @@ const isBinary = (bytes) => bytes.subarray(0, 8192).includes(0)
 function read(request, names) {
   const name = names.pop()
   if (name === undefined) refuse('not_a_file')
-  const { bytes } = readFile(openFolders(request.root, names), name, request.max)
+  const { bytes, mode } = readFile(openFolders(request.root, names), name, request.max)
   if (isBinary(bytes)) refuse('binary')
   let line = 1
   let position = 0
@@ -130,7 +130,7 @@ function read(request, names) {
   while (line - firstLine < request.limit && position < bytes.length) nextLine()
   const content = bytes.subarray(from, position)
   const head = { ok: true, op: 'read', firstLine, lastLine: line - 1, bytes: bytes.length }
-  return [{ ...head, hash: sha(bytes), length: content.length }, content]
+  return [{ ...head, hash: sha(bytes), mode, length: content.length }, content]
 }
 
 function stat(request, names) {

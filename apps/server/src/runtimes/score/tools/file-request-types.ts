@@ -24,6 +24,8 @@ export type FileAnswer =
       lastLine: number
       bytes: number
       hash: string
+      /** Its rights, as in `chmod`. */
+      mode: number
       content: Buffer
     }
   /** `more`: there were more hits than are listed. */

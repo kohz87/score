@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { allow } from '../../src/runtimes/score/tools/allowed.ts'
+import type { BeforeWrites } from '../../src/runtimes/score/tools/before-write.ts'
 import { answerWord, encodeRequest } from '../../src/runtimes/score/tools/file-request.ts'
 import { FILE_PROGRAM_ARGS, FILE_SCRIPT } from '../../src/runtimes/score/tools/file-script.ts'
 import { createFileTools } from '../../src/runtimes/score/tools/file-tools.ts'
@@ -65,8 +66,19 @@ export const permission = (
     helperId,
   })
 
-export function filesIn(root: string, sandbox = programSandbox(root), runId = 'run-1') {
-  const tools = createFileTools({ sandbox, redactKeys, seen: createSeenFiles() })
+/** Nobody keeps what was there before. */
+export const NO_NOTES: BeforeWrites = {
+  needsText: () => false,
+  note: () => Promise.resolve({ done: () => Promise.resolve(), nothing: () => Promise.resolve() }),
+}
+
+export function filesIn(
+  root: string,
+  sandbox = programSandbox(root),
+  runId = 'run-1',
+  notes = NO_NOTES,
+) {
+  const tools = createFileTools({ sandbox, redactKeys, seen: createSeenFiles(), notes })
   const run = (call: CheckedCall, signal = new AbortController().signal) =>
     tools.run(permission(call, runId, root), signal)
   return {

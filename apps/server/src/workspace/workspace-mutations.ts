@@ -12,7 +12,12 @@ import {
 import { WorkspaceAccess, type DirHandle } from './workspace-access.ts'
 import { etagOf } from './workspace-content.ts'
 import { assertNothingProtected, mapFsError, readBytes, removeTree } from './workspace-fs.ts'
-import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, type WriteEvent } from './workspace-types.ts'
+import {
+  MAX_TEXT_BYTES,
+  MAX_UPLOAD_BYTES,
+  type WriteEvent,
+  type WriteOptions,
+} from './workspace-types.ts'
 
 export class WorkspaceMutations {
   constructor(
@@ -21,19 +26,19 @@ export class WorkspaceMutations {
   ) {}
 
   /**
-   * Atomically replaces (etag = current etag) or creates (etag = null, refuses an existing file) a text file. With `folders`
-   * a new file's missing folders are made too; with `executable` it may be run, as far as the process umask lets it.
+   * Atomically replaces (etag = current etag) or creates (etag = null, refuses an existing file) a text file. Bytes are
+   * written as they are.
    */
   async write(
     input: string,
-    content: string,
+    content: string | Buffer,
     etag: string | null,
-    options: { folders?: boolean; executable?: boolean } = {},
+    options: WriteOptions = {},
   ): Promise<{ etag: string; size: number }> {
-    const bytes = Buffer.from(content, 'utf8')
+    const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content
     if (bytes.length > MAX_TEXT_BYTES)
       throw new WorkspaceError(413, 'payload_too_large', 'The file is too large to edit here.')
-    if (bytes.includes(0))
+    if (typeof content === 'string' && bytes.includes(0))
       throw new WorkspaceError(400, 'bad_content', 'Text files can’t contain null characters.')
     return this.commit(this.targetSegments(input), bytes, etag, 'write', options)
   }
@@ -57,7 +62,7 @@ export class WorkspaceMutations {
     bytes: Buffer,
     etag: string | null,
     op: 'write' | 'upload',
-    { folders = false, executable = false } = {},
+    { folders = false, executable = false, mode }: WriteOptions = {},
   ): Promise<{ etag: string; size: number }> {
     const name = segments[segments.length - 1]!
     return withKeyedLock(`ws:${path.join(this.access.root, ...segments)}`, async () => {
@@ -102,12 +107,13 @@ export class WorkspaceMutations {
         const fh = await fs.open(
           temp,
           C.O_WRONLY | C.O_CREAT | C.O_EXCL | C.O_NOFOLLOW,
-          existing ? 0o600 : executable ? 0o777 : 0o666,
+          existing || mode !== undefined ? 0o600 : executable ? 0o777 : 0o666,
         )
         tempMade = true
         try {
           await fh.writeFile(bytes)
           if (existing) await fh.chmod(existing.mode & 0o7777)
+          else if (mode !== undefined) await fh.chmod(mode & 0o777)
           await fh.sync()
         } finally {
           await fh.close()

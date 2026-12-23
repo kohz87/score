@@ -6,7 +6,7 @@ import { createFileTools } from '../../src/runtimes/score/tools/file-tools.ts'
 import { createSeenFiles } from '../../src/runtimes/score/tools/seen-files.ts'
 import type { CheckedCall } from '../../src/runtimes/score/tools/types.ts'
 import { engineSuite } from './engine-helpers.ts'
-import { permission } from './files-helpers.ts'
+import { NO_NOTES, permission } from './files-helpers.ts'
 import { FakeClock } from './loop-helpers.ts'
 import { delegate, helpersWorld, resultsOf } from './sub-agents-helpers.ts'
 import { step } from './tools-loop-helpers.ts'
@@ -18,6 +18,7 @@ engineSuite()
 const filesOn = () =>
   createFileTools({
     ...{ sandbox: createFakeSandbox(new FakeClock()), redactKeys, seen: createSeenFiles() },
+    notes: NO_NOTES,
   })
 const PATH = 'README.md'
 const who = fc.constantFrom(

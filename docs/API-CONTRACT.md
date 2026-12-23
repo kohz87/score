@@ -3911,9 +3911,11 @@ And beside them:
   commit of this address, so `commits` has those too that are there already; `pullFirst`: and a pull of this branch would tell them apart.
   `ownPrograms`: with `largeFiles`, that `programs` or `hooks` of the folder is true.
 - `CodeRunChanges.state`: `stands` (it can be undone: every file is still, byte for byte, what the run left), `undone` (it can be brought
-  back), `changed` (since then: nothing is offered) or `unknown` (nobody can say what stood there before: a file that was written whole, a
-  diff that was cut or redacted, a run that isn't over, a file outside the folder, a file that was "added" when nobody knows whether there was one); then `reason`
-  says why in a sentence, and is null otherwise. `commands`: the run also ran commands, and what those changed isn't in `files`. A run's end is noted when its step is stored, and each
+  back), `changed` (since then: nothing is offered) or `unknown` (nobody can say what stood there before); then `reason`
+  says why in a sentence, and is null otherwise. Score's own agents: their file tools keep what stood there, so it is `unknown` only for a file that may hold a key, one that
+  something else changed too while the agent worked, or when the copy is gone (7 days, 20 MB of a run) or couldn't be made. The coding programs and Hermes tell only their
+  changes: `unknown` for a file that was written whole, a diff that was cut, redacted or lost line ends or quotes, a file that was "added" when nobody knows whether there was one.
+  For all: a run that isn't over, a file outside the folder. What was kept is in no answer. `commands`: the run also ran commands, and what those changed isn't in `files`. What a run left is noted before its write or when its step is stored, and each
   write names the version it replaces. `files` has at most 100, with 40 lines of the diffs together; `inside`: whether Code can open it.
 - `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, reviewId, resolvedAt, sent }`. `reviewId`: a finding of this review. `place`: `here`, `moved` (the same text on another
   line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.

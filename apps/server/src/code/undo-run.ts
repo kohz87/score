@@ -47,7 +47,7 @@ export function parseChange(diff: string): Change | null {
   at += 2
   while (at < lines.length) {
     const head = HEAD.exec(lines[at++]!)
-    if (!head) return null
+    if (!head || head[5]!.includes('line ends not shown')) return null
     const hunk: Hunk = {
       ...{ fragment: head[5]!.includes('fragment'), old: [], new: [] },
       ...{ oldStart: Number(head[1]), newStart: Number(head[3]) },
@@ -80,7 +80,8 @@ function isWhole({ creates, removes, hunks }: Change): boolean {
   if (creates || removes)
     return hunks.length <= 1 && hunks.every((one) => one[creates ? 'old' : 'new'].length === 0)
   if (hunks.length === 0) return false
-  if (hunks.some(({ fragment }) => fragment)) return hunks.every(({ fragment }) => fragment)
+  if (hunks.some(({ fragment }) => fragment))
+    return hunks.every((one) => one.fragment && !lostQuotes(one))
   // A file that was written whole looks like this: what was there before isn't in it.
   if (hunks.some(({ old, oldStart }) => old.length === 0 && oldStart === 0)) return false
   // Two diffs of two states, one after the other, would give places that don't belong together.
@@ -95,6 +96,15 @@ function isWhole({ creates, removes, hunks }: Change): boolean {
   return true
 }
 
+/**
+ * Claude Code finds “a” when its model asks for "a", and gives what it writes the same quotes. So a piece that is found with its
+ * plain quotes stood there with plain ones; with no such quote left in it nobody can say.
+ */
+const lostQuotes = ({ old, new: now }: Hunk): boolean =>
+  ['"', "'"].some((quote) => old.join('').includes(quote) && !now.join('').includes(quote))
+
+const plain = (text: string) => text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+
 /** From 0. A side without lines is counted from the line before it. */
 const placesOf = ({ old, new: now, oldStart, newStart }: Hunk): [number, number] => [
   old.length === 0 ? oldStart : oldStart - 1,
@@ -106,7 +116,9 @@ function put(text: string, hunk: Hunk, place: number, from: string[], into: stri
   if (hunk.fragment) {
     const [old, next] = [from.join(''), into.join('')]
     const found = old === '' ? -1 : text.indexOf(old)
-    if (found < 0 || text.includes(old, found + 1)) return null
+    // Once, whichever quotes: the other one could be what the edit made.
+    if (found < 0 || plain(text).indexOf(plain(old)) !== found) return null
+    if (plain(text).includes(plain(old), found + 1)) return null
     return text.slice(0, found) + next + text.slice(found + old.length)
   }
   const lines = linesOf(text)
@@ -141,7 +153,8 @@ function step(change: Change, text: Text, back: boolean): Known {
 function through(changes: readonly Change[], text: Text, back: boolean): Known {
   let now: Known = text
   for (const change of back ? changes.toReversed() : changes) {
-    if (now === undefined) return undefined
+    // Half-way through a run the file may have had a `\r` too.
+    if (now === undefined || !isPlain(now)) return undefined
     now = step(change, now, back)
   }
   return now
