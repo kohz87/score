@@ -46,6 +46,8 @@ export function useControlSession(
   const batcher = useRef(new InputBatcher())
   const stopped = useRef(true)
   const handed = useRef(false)
+  /** The batch on its way, until the server has answered it. */
+  const onItsWay = useRef<Promise<unknown>>(Promise.resolve())
   const lastInputAt = useRef(0)
   const lost = useRef(onLost)
   useEffect(() => {
@@ -77,10 +79,12 @@ export function useControlSession(
       busy = true
       lastInputAt.current = Date.now()
       try {
-        await apiFetch(path(agentId, 'input'), {
+        const sent = apiFetch(path(agentId, 'input'), {
           method: 'POST',
           body: JSON.stringify({ takeoverId, events }),
         })
+        onItsWay.current = sent.catch(() => undefined)
+        await sent
       } catch (error) {
         // Never retried: a batch that failed is dropped, a 409 ends control.
         gone(error)
@@ -137,7 +141,8 @@ export function useControlSession(
     handed.current = true
     stopped.current = true
     try {
-      // Whatever is queued (the key releases before this) goes out first.
+      // Whatever was typed goes out first, in its order: a hand-back that overtakes a batch makes the server refuse it.
+      await onItsWay.current
       for (let batch = batcher.current.take(); batch.length > 0; batch = batcher.current.take())
         await apiFetch(path(agentId, 'input'), {
           method: 'POST',

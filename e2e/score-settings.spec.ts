@@ -202,10 +202,14 @@ test('three widths, dark and light: nothing wider than the page, no target under
         const targets = page.locator(
           '.bold-place-form :is(button, select, label.check, .bold-place-choice), .bold-connector-ticks label, .bold-connector-list button, .bold-connector-back, .bold-connector-head button, .bold-computer button',
         )
-        for (const target of await targets.all())
-          expect(
-            (await target.boundingBox())!.height,
-            `${where} ${await target.innerText()}`,
-          ).toBeGreaterThanOrEqual(43.5)
+        // All at one moment: a page that is still loading may take one away between two readings.
+        const heights = await targets.evaluateAll((all) =>
+          all.map((target) => ({
+            text: (target as HTMLElement).innerText,
+            height: target.getBoundingClientRect().height,
+          })),
+        )
+        for (const { text, height } of heights)
+          expect(height, `${where} ${text}`).toBeGreaterThanOrEqual(43.5)
       }
 })

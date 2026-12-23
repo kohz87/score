@@ -745,7 +745,8 @@ closed`, it leaves the room's job lists); **H** `POST /api/jobs/:jobId/reopen` �
 default to no limit (decision 197); spendCapUsd? (> 0, ≤ 10000; default none); recipe?: { kind: 'orchestration'|'workflow'; ref } }` →
     `201 Job` (the limits and `recipe` from Start a job, PLAN 11.10c: `recipe` names the orchestration or workflow run
     the job belongs to; Score stores the link and doesn't start anything from it); its agents get sessions of their own
-    (`score-<room>-<job>-<agent>`). Emits `job.upserted`. `409 conflict` for a room on `mentions` (since 11.11 only an
+    (`score-<room>-<job>-<agent>`). Only `title` is needed; the job is `open` and no agent starts until a message is posted
+    with its `jobId`. `400` names the field that is missing or not known. Emits `job.upserted`. `409 conflict` for a room on `mentions` (since 11.11 only an
     orchestration or workflow run's room, which its executor routes).
   - **One job per chat (3.28.0, decision 164).** A group chat (`Room.role` `team` or `room`) holds at most one *active*
     job beside its own thread: active = not the default, not deleted, `state` `open`, `working` or `waiting_on_you`.
@@ -979,8 +980,9 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   original **is replaced** (owner 2026-10-09): it gets `editedBy` (`message.updated`) and is removed from Score together
   with every reply in its chain (`message.deleted` for each, as Delete). Agents' Hermes histories keep the old turn
   unless the session was rewound first (`…/rewind`, PLAN 5.33). A post with `edits` for a message that was not rewound
-  hides it and everything after it in Score only (a version with `scoreOnly`); one that was rewound is just linked. The web composer pre-fills text, recipients and attachments from the
-  original.
+  hides it and everything after it in Score only (a version with `scoreOnly`); one that was rewound is just linked. The web page edits
+  the message where it stands (RT.U1-19): its text is in a box in its place, its recipients and attachments go along
+  unchanged, and the composer keeps its draft.
 
   Text starting with a slash command is parsed server-side:
 
@@ -1592,7 +1594,14 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       medianTokensPerSecond: number | null
     }
     ;[] /* 3.10.0: medians (tokens/s averaged over the whole reply, tool time included) over the range's runs (Hermes and coding agents); null = no measured run */
-    trend: { date: string; runs: number; spendUsd: number | null }[] /* 5.29: last 30 local days, any range */
+    trend: {
+      date: string
+      runs: number
+      spendUsd: number | null
+      spendUnknownRuns?: number /* these three as in `byAgent` and `totals`, for that day */
+      spendOpenRuns?: number
+      spendEstimated?: true
+    }[] /* 5.29: last 30 local days, any range */
     approvals: {
       asked: number
       approved: number
@@ -1636,14 +1645,15 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
-  The 30-day `trend` spend covers Hermes sessions only.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
   never recorded a cache token (a provider without caching is not a 0% hit rate). The total is over the agents that report;
   null when none does. `trend` is always the last 30 local days (oldest first) whatever `range` is: `runs` = runs started
   that day; `spendUsd` = that day's share of Hermes session costs from Score's cost snapshots (the same method as the
-  range spend), `null` when any agent's reading is missing for the day (e.g. before Score started sampling), never zero.
+  range spend) plus the cost of the other engines' runs that started that day; `null` when nothing of
+  the day has an amount, never zero. Runs without an amount are counted beside it, as in `byAgent`; when any Hermes agent's
+  reading is missing for the day (e.g. before Score started sampling), its Hermes part is unknown and counts as one.
   The Reports page draws it with an accessible table fallback.
 - **Display currency (5.29).** Reports and the API stay in USD. `GET /api/settings/currency` → `{ code: string /* ISO-4217
 shape, ^[A-Z]{3}$ */; rate: number /* units of `code` per 1 USD, typed by the person; no network fetch */ }` (default
@@ -3381,7 +3391,8 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
   address changes while a key is being saved: `409 conflict`. While the key comes from the environment, address and key can't be
   changed here: `409 key_from_environment`.
 - `422 bad_address` for an address Score doesn't call. Without a security password service: `501 unsupported`.
-- `ProviderModel` `{ model, label, contextTokens: number | null }`. `ModelChoice` `{ providerId, model }`. A model name has 1 to 200
+- `ProviderModel` `{ model, label, contextTokens: number | null }`. Score keeps the `contextTokens` of the newest list a provider
+  gave: a turn, a summary and the context meter use them for a model that the public price list lacks. `ModelChoice` `{ providerId, model }`. A model name has 1 to 200
   characters on one line: no control character, line break or half a surrogate pair.
 
 **Score agents and their profiles**

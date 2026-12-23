@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { composerOf, makeDirectChat, messageWith } from './bold-chat-helpers.ts'
+import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
 
 // A Score agent that runs commands, on the fake server of Score's own agents (playwright.config.ts).
@@ -35,17 +36,27 @@ export async function openWorker(page: Page): Promise<string> {
 }
 export async function send(page: Page, text: string) {
   await composerOf(page).fill(text)
+  // The message is drawn before the server has it: a test that loads the page anew at once would cut it off.
+  const sent = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/messages'),
+  )
   // On a phone Enter makes a new line.
   await page.getByRole('button', { name: /^Send/ }).first().click()
+  expect((await sent).ok()).toBe(true)
   await expect(messageWith(page, text)).toBeVisible()
 }
 
 /** The one security password of this server. Whichever spec comes first sets it, and nothing is changed after that. */
 export const SCORE_PASSWORD = 'made-up-password-0003'
 export async function setScorePassword(page: Page) {
-  const set = await page.request.put('/api/session/security/password', {
-    headers: web,
-    data: { password: SCORE_PASSWORD, current: SCORE_PASSWORD },
+  await withLock('score-password', async () => {
+    const security = await page.request.get('/api/session/security', { headers: web })
+    // Set again, even to the same words, it is a new password: another test's take-over at that moment would be refused.
+    if (((await security.json()) as { passwordSet: boolean }).passwordSet) return
+    const set = await page.request.put('/api/session/security/password', {
+      headers: web,
+      data: { password: SCORE_PASSWORD },
+    })
+    expect(set.ok(), await set.text()).toBe(true)
   })
-  expect(set.ok(), await set.text()).toBe(true)
 }

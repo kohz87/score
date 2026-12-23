@@ -10,7 +10,6 @@ import { probeDesk } from '../../src/desks/desk-probe.ts'
 import { createDeskProxy } from '../../src/desks/proxy/desk-proxy.ts'
 import { NODE_DEPS } from '../../src/net/pinned-deps.ts'
 import { probeConfinement } from '../../src/runtimes/confine/probe.ts'
-import { dir } from '../db-helpers.ts'
 import { ask, DESK_ASKED, realDesks, realPrograms } from './real-desk.ts'
 
 // Live checks 1 and 2 of RT.R6-8: every wall is needed, and nothing of this computer or its network is reached from inside

@@ -76,7 +76,11 @@ export function spendGap(rows: readonly SpendRow[]): string {
   const open = rows.reduce((total, row) => total + (row.spendOpenRuns ?? 0), 0)
   // Hermes says only that something is unknown, never how many runs, so its count is no number to show.
   const uncounted = rows.some((row) => row.spendUnknownRuns && runtimeLabel(row.runtime) === null)
-  return [
+  return missing(unknown, open, uncounted)
+}
+
+const missing = (unknown: number, open: number, uncounted = false): string =>
+  [
     unknown === 0
       ? ''
       : uncounted
@@ -86,7 +90,6 @@ export function spendGap(rows: readonly SpendRow[]): string {
   ]
     .filter(Boolean)
     .join(' · ')
-}
 
 /** An agent's spend with what it leaves out beside it: a partial amount never stands alone. */
 export function spendText(row: SpendRow, money: (usd: number | null) => string): string {
@@ -98,25 +101,28 @@ export function spendText(row: SpendRow, money: (usd: number | null) => string):
 }
 
 /**
- * Spend by day for the days of the range. The trend covers Hermes sessions of the last 30 days only, so a day it does
- * not know is said to be unknown, and `partial` says in words what the bars leave out.
+ * Spend by day for the days of the range. The trend covers the last 30 days only, so a day it does not have is said to be
+ * unknown. `note` is what stands beside a day's amount wherever there is room for it, and `partial` says in words what the
+ * bars leave out.
  */
 export function spendDays(report: Reports, money: (usd: number | null) => string) {
   const trend = new Map(report.trend.map((day) => [day.date.slice(0, 10), day]))
-  let older = false
   const days = report.byDay.map(({ date }) => {
     const day = trend.get(date.slice(0, 10))
-    if (!day) older = true
+    // Hermes's part counts as one run when it is unknown, so the number isn't one to show here.
+    const gap = missing(day?.spendUnknownRuns ?? 0, day?.spendOpenRuns ?? 0, true)
     const value = day?.spendUsd ?? null
-    const text = value !== null ? money(value) : day?.runs === 0 ? 'no runs' : 'not known'
-    return { date, value, text }
+    if (value === null)
+      return { date, value, text: gap || (day?.runs === 0 ? 'no runs' : 'not known'), note: '' }
+    const note = `${day?.spendEstimated ? ' estimated' : ''}${gap && ` · ${gap}`}`
+    return { date, value, text: money(value), note }
   })
-  const others = report.byAgent.some(
-    (row) => runtimeLabel(row.runtime) !== null && ((row.spendUsd ?? 0) > 0 || row.runs > 0),
-  )
+  const shown = report.byDay.map(({ date }) => trend.get(date.slice(0, 10)))
   const partial = [
-    others ? 'The days hold Hermes agents only; the other agents’ spend is in the totals.' : '',
-    older ? 'Score keeps the days for 30 days.' : '',
+    shown.some((day) => day?.spendUnknownRuns || day?.spendOpenRuns)
+      ? 'Runs without a known cost are left out of the bars.'
+      : '',
+    shown.includes(undefined) ? 'Score keeps the days for 30 days.' : '',
   ]
     .filter(Boolean)
     .join(' ')

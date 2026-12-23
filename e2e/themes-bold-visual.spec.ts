@@ -111,6 +111,10 @@ for (const id of boldThemeIds) {
           await p.route('**/api/jobs/*/results*', (route) =>
             route.fulfill({ json: { asOfSeq: 12, items: [], screens: [] } }),
           )
+          // RT.U1-18: the results of the whole chat.
+          await p.route('**/api/rooms/*/results*', (route) =>
+            route.fulfill({ json: { asOfSeq: 12, jobs: [], nextCursor: null } }),
+          )
           await p.route('**/api/jobs/*/workbench*', (route) =>
             route.fulfill({
               json: { asOfSeq: 12, files: [], looseComments: [], drafts: [], screens: [] },
@@ -126,6 +130,8 @@ for (const id of boldThemeIds) {
             page.getByRole('separator', { name: /^Topic: Release notes 2\.4/ }),
           ).toBeVisible()
         await settle(page)
+        // A picture of an error is a picture of a read this fixture forgot.
+        await expect(page.getByRole('alert').filter({ visible: true })).toHaveCount(0)
         // 3.22.0: a chat opens at its first unread message, and where that lands moves by the needs-you cue's late
         // layout (±37px). These baselines are about the theme's colours: shoot the conversation at its end.
         await page.locator('#bold-room-stream').evaluate((el) => {

@@ -8,7 +8,9 @@ import { hostile } from './themes-safety-helpers.ts'
 
 export const panel = (page: Page) => page.getByRole('complementary', { name: 'Side panel' })
 export const full = (page: Page) => page.getByRole('button', { name: 'Make the panel full screen' })
-export const back = (page: Page) => page.getByRole('button', { name: 'Back to the chat' })
+/** The panel's own; a file's bar may have “1 needs you · Back to the chat” beside it. */
+export const back = (page: Page) =>
+  page.getByRole('button', { name: 'Back to the chat', exact: true })
 
 /** A long conversation with one waiting approval near its end, and twelve steps for the Activity count. */
 function messages() {

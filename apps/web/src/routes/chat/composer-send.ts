@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
-import type { Dispatch, SetStateAction } from 'react'
+import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { attachmentKey, toPart, toRequest, type Attachment } from './attachments.ts'
@@ -54,7 +54,18 @@ export type ComposerSendInput = {
   latestSend: { current: (force?: boolean) => Promise<void> }
   mounted: { current: boolean }
   live: { current: LiveDraft }
+  /** From `useOnItsWay`. */
+  onItsWay: { current: string | null }
   textarea: { current: HTMLTextAreaElement | null }
+}
+
+/** The text on its way, for as long as the box still begins with it: what follows it was typed since. */
+export function useOnItsWay(text: string) {
+  const onItsWay = useRef<string | null>(null)
+  useEffect(() => {
+    if (onItsWay.current !== null && !text.startsWith(onItsWay.current)) onItsWay.current = null
+  }, [text])
+  return onItsWay
 }
 
 export function useComposerSend({
@@ -91,6 +102,7 @@ export function useComposerSend({
   latestSend,
   mounted,
   live,
+  onItsWay,
   textarea,
 }: ComposerSendInput) {
   return async function send(force = false) {
@@ -189,6 +201,7 @@ export function useComposerSend({
     }
     setPending(true)
     setNotice(null)
+    onItsWay.current = text
     update((data) =>
       withMessage(data, {
         id: temporary,
@@ -223,6 +236,11 @@ export function useComposerSend({
       if (live.current.text.trim() === body) {
         setText('')
         setCaret(0)
+      } else if (onItsWay.current !== null) {
+        // Typed on after the message left: that is the next message, without the words that are sent.
+        const next = live.current.text.slice(onItsWay.current.length).trimStart()
+        setText(next)
+        setCaret(next.length)
       }
       setAttachments((current) =>
         current.filter((item) => !sent.some((done) => attachmentKey(done) === attachmentKey(item))),
@@ -262,6 +280,7 @@ export function useComposerSend({
         }),
       )
     } finally {
+      onItsWay.current = null
       if (mounted.current) {
         setPending(false)
         textarea.current?.focus()

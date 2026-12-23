@@ -208,7 +208,12 @@
     min-height: 44px;
   }
 
-  /* A Score agent's card says more: where the call runs, why it asks, what a wider yes covers. */
+  /* A Score agent's card says more: where the call runs, why it asks, what a wider yes covers. It may take half the
+     height, so the call and the answers are in view together: nobody approves what they can't see. */
+  [data-ui='bold'] .bold-approval:has(> .bold-approval-body--score) {
+    --card-most: 50dvh;
+  }
+
   [data-ui='bold'] .bold-approval-body--score {
     overflow-y: auto;
   }

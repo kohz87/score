@@ -256,8 +256,12 @@ export const ReportsSchema = z.object({
       z.object({
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         runs: z.int().nonnegative(),
-        /** null = unknown (Score had no cost readings for that day, or Hermes has no cost). */
+        /** null = unknown (Score had no cost readings for that day, or no run of it has an amount). */
         spendUsd: z.number().nonnegative().nullable(),
+        /** As in the table by agent, for the runs of the other engines that started that day; not in `spendUsd`. */
+        spendUnknownRuns: z.int().positive().optional(),
+        spendOpenRuns: z.int().positive().optional(),
+        spendEstimated: z.literal(true).optional(),
       }),
     )
     .default([]),
