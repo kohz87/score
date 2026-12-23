@@ -2646,6 +2646,13 @@ Checked before adding: none has an install script, and each version had been out
 `@ai-sdk/provider-utils`, `@standard-schema/spec`, `@workflow/serde` and `json-schema` 0.4.0; the last is "AFL-2.1 OR
 BSD-3-Clause", used as BSD-3-Clause, which `pnpm license:check` accepts without an exception.
 
+- **Live checks of 24 December 2026** (key copy, claude-haiku-5-5, about $0.10 in all):
+  - Three chained tasks for two agents ran in order, about 7 s each. A repeating job ran on time at each of its five-minute marks; one that fell into a restart ran 47 s late. A run missed for longer was not tried.
+  - An agent drew three cards and a link on a board with `boards.change` in 4 s, once its writing switch was on; with it off it said that it has no tool for boards.
+  - `edit_file`, then Undo and Redo of the change card: the file went back and forth as recorded.
+  - R6-8 check 2: 40 addresses of this computer asked for from inside a desk, none reached. Check 4 in part: a card for example.com, then its answer; a public name for 127.0.0.1 and a private address were blocked after a yes. The form page, `look` and the public test page were not tried.
+  - R6-8 check 6: after `kill -9` no desk was left 5 s later; after the start the next message went on. One desk with one page: 191 MB, peak 195 MB.
+  - Open: checks 5 (take-over from a phone), 7 (four at once, idle), 8 (a Hermes agent's screen).
 ## RT.CC-4 — Antigravity runs only inside Score's own lock (2026-12-24)
 
 **Why.** The lead tried agy 1.6.3: `--mode plan` is only a request to the model. An agent on "Read only" changed a file in its folder and one
