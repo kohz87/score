@@ -1,0 +1,189 @@
+/* Images on a board (RT.U2-8): the picture alone, its name and author in a quiet line below it, and those on their way. */
+[data-ui='bold'] .board-item[data-kind='image'] {
+  padding: 0;
+  background: var(--field);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .board-picture {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  object-fit: contain;
+  /* The card is what is pressed and dragged; a phone would offer to save the picture. */
+  pointer-events: none;
+}
+
+/* A drawing without a ground of its own is made for paper; until it is there, nothing bright flashes. */
+[data-ui='bold'] .board-picture[data-loaded] {
+  background: #fff;
+}
+
+[data-ui='bold'] .board-item[data-kind='image'] .board-foot {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  gap: var(--s2);
+  width: 100%;
+  min-width: 120px;
+}
+
+[data-ui='bold'] .board-image-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink2);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .board-item[data-kind='image'] .board-by {
+  flex: none;
+  max-width: 60%;
+}
+
+[data-ui='bold'] .board-item[data-kind='image'] .board-more {
+  margin-left: auto;
+}
+
+/* The name is written where it stands. */
+[data-ui='bold'] .board-item[data-kind='image'] textarea.board-text {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 180px;
+  height: 56px;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* The lower right corner of the chosen image; the place to press is larger than what is seen. */
+[data-ui='bold'] .board-grip {
+  position: absolute;
+  z-index: 1;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--board-mark);
+  border-radius: 50%;
+  background: var(--panel);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+[data-ui='bold'] .board-grip::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .board-grip::after {
+    inset: -17px;
+  }
+}
+
+[data-ui='bold'] .board-picture-lost,
+[data-ui='bold'] .board-upload[data-failed] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-picture-lost {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* On their way */
+[data-ui='bold'] .board-upload {
+  position: absolute;
+  /* Above the cards, below what a card asks. */
+  z-index: 99999;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .board-upload[data-failed] {
+  width: 320px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  cursor: default;
+}
+
+[data-ui='bold'] .board-upload img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+  opacity: 0.4;
+}
+
+[data-ui='bold'] .board-upload-bar {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+[data-ui='bold'] .board-upload-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--board-mark);
+}
+
+[data-ui='bold'] .board-upload-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* Files are held over the board. */
+[data-ui='bold'] .board-canvas[data-over] {
+  outline: 2px dashed var(--board-mark);
+  outline-offset: -8px;
+}
+
+/* At the upper right, off the bar. */
+[data-ui='bold'] .board-upload .board-upload-cancel {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* A picture that is smaller than the word has a cross below it. */
+[data-ui='bold'] .board-upload .board-upload-x {
+  top: calc(100% + 4px);
+  right: auto;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+  transform: translateX(-50%);
+  cursor: pointer;
+}

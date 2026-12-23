@@ -1,0 +1,334 @@
+/* Apps (RT.U3-7), from the prototype's `.acard`, `.appthumb`, `.subhead`, `.apphost` and `.two`; the room between things is
+   that of the shell (space.css). The running app itself is app-frame.css. */
+[data-ui='bold'] :is(.apps-page, .app-page) p {
+  margin: 0;
+}
+
+[data-ui='bold'] .apps-page > header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .apps-none {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .apps-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--gap-card);
+}
+
+[data-ui='bold'] .apps-grid > li {
+  display: grid;
+  min-width: 0;
+  max-width: 640px;
+}
+
+[data-ui='bold'] .app-card {
+  position: relative;
+  padding: var(--s4);
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .app-card:hover {
+  border-color: var(--muted);
+}
+
+/* The page as it would stand in a window of its own, small. Nothing of it gets out of here: the frame is a page apart, and
+   what it draws ends at its edge. */
+[data-ui='bold'] .app-picture {
+  flex: none;
+  height: 140px;
+  margin-bottom: var(--s1);
+  overflow: hidden;
+  contain: strict;
+  border-radius: calc(10px * var(--bold-r, 1));
+  background: #fff;
+  pointer-events: none;
+}
+
+[data-ui='bold'] .app-picture iframe {
+  display: block;
+  width: calc(100% / 0.42);
+  height: calc(100% / 0.42);
+  border: 0;
+  transform: scale(0.42);
+  transform-origin: 0 0;
+  color-scheme: light;
+  pointer-events: none;
+}
+
+[data-ui='bold'] .app-card-name {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+
+/* The whole card opens the app. */
+[data-ui='bold'] .app-card-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
+}
+
+[data-ui='bold'] .app-card-name:focus-visible {
+  outline: none;
+}
+
+[data-ui='bold'] .app-card-name:focus-visible::after {
+  outline: 2px solid #7c6cf2;
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] :is(.app-card-from, .app-quiet) {
+  color: var(--muted);
+  font-size: var(--text-quiet);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .app-card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: auto;
+}
+
+[data-ui='bold'] .app-card-pills > span {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink2);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .app-card-pills > .app-card-new {
+  border-color: var(--hi-bg);
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+/* One app: the page is one screen while it runs, and only the app scrolls. */
+[data-ui='bold'] .main:has(> .app-page) {
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body:not(:has(.look-banner)):has(.app-run) [data-ui='bold'].bold-shell {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+[data-ui='bold'] .app-page {
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+  overflow-y: auto;
+}
+
+/* Bars that need many lines on a low screen push the app down; they never leave it without room. */
+[data-ui='bold'] .app-page > .app-run {
+  flex: 1 0 auto;
+}
+
+[data-ui='bold'] .app-page > .app-run > .app-run-box {
+  min-height: 240px;
+}
+
+[data-ui='bold'] .app-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--page-top) var(--head-x);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .app-head h1 {
+  flex: 1 1 0;
+  min-width: min(200px, 100%);
+  margin: 0;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] :is(.app-waiting, .app-note) {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) var(--head-x);
+  border-bottom: 1px solid var(--line2);
+  background: var(--panel);
+}
+
+/* In the grid it stands between the page's own edges. */
+[data-ui='bold'] .apps-page > .app-note {
+  justify-content: flex-start;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+}
+
+[data-ui='bold'] :is(.app-waiting-words, .app-note > p) {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .apps-page > .app-note > p {
+  flex: 0 1 auto;
+}
+
+[data-ui='bold'] .app-waiting-note {
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] :is(.app-waiting-acts, .app-acts) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .app-page > .app-run > .app-run-box {
+  margin: var(--s4) var(--head-x);
+  border-radius: var(--r-in);
+}
+
+/* Under the head: words, or the settings. */
+[data-ui='bold'] .app-under {
+  padding: var(--gap-page) var(--head-x) var(--s7);
+}
+
+[data-ui='bold'] .app-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--gap-card);
+}
+
+[data-ui='bold'] .app-settings > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-card);
+  min-width: 0;
+}
+
+[data-ui='bold'] .app-settings :is(h2, p, ul) {
+  margin: 0;
+}
+
+[data-ui='bold'] .app-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+[data-ui='bold'] .app-settings label > .lab {
+  margin: 0;
+}
+
+[data-ui='bold'] .app-settings [role='alert'] {
+  color: var(--bad);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .app-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .app-fields > :is(.app-wide, .app-acts) {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .app-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--btn-h);
+}
+
+[data-ui='bold'] .app-switch .bold-rj-switch {
+  flex: none;
+}
+
+[data-ui='bold'] .app-today:is([data-level='near'], [data-level='over']) {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .app-start {
+  align-self: flex-start;
+}
+
+[data-ui='bold'] .app-problems {
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .app-versions {
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .app-versions > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  min-height: 48px;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .app-versions > li:first-child {
+  border-top: 0;
+}
+
+[data-ui='bold'] .app-version-words {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .app-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  /* The app takes the whole width under Score's row. */
+  [data-ui='bold'] .app-page > .app-run > .app-run-box {
+    margin: 0;
+    border-radius: 0;
+  }
+
+  [data-ui='bold'] .app-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

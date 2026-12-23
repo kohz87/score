@@ -8,6 +8,8 @@ export const BOARD_TEXT_MAX = 2_000
 export const BOARD_CHANGES_PER_REQUEST = 50
 /** `GET …/changes` gives at most this many; a browser that missed more loads the board anew. */
 export const BOARD_CHANGES_PER_PAGE = 500
+/** One act of a person, such as pasting many cards, is at most this many changes; one undo takes them back together. */
+export const BOARD_CHANGES_PER_STEP = 2_000
 
 export const BoardIdSchema = z.string().min(1).max(100)
 export const BoardNameSchema = z.string().overwrite(oneLine).trim().min(1).max(120)
@@ -18,7 +20,7 @@ export const BoardSeqSchema = z.int().positive()
 export const BoardPartIdSchema = z.uuid()
 export const BoardChangeIdSchema = z.uuid()
 
-export const BoardItemKindSchema = z.enum(['sticky', 'box', 'frame'])
+export const BoardItemKindSchema = z.enum(['sticky', 'box', 'frame', 'image'])
 export type BoardItemKind = z.infer<typeof BoardItemKindSchema>
 /** The prototype's: yellow, green, pink, violet, blue, and the dark one of frames. */
 export const BoardColourSchema = z.enum([
@@ -40,10 +42,31 @@ export const BoardAuthorSchema = z.object({
 export type BoardAuthor = z.infer<typeof BoardAuthorSchema>
 
 const PlaceSchema = z.int().min(0).max(20_000)
-const SizeSchema = z.int().min(20).max(4_000)
+const SIZE = { min: 20, max: 4_000 }
+const SizeSchema = z.int().min(SIZE.min).max(SIZE.max)
 
-/** A card as it is added. Strict, like everything a request holds: an author or a run in it is refused. */
-export const BoardNewItemSchema = z.strictObject({
+/** The picture of an image: a file of Score's own media store (`POST /api/media`), and its own size in pixels. */
+export const BoardImageSchema = z.strictObject({
+  mediaId: z.uuid(),
+  w: z.int().min(1).max(100_000),
+  h: z.int().min(1).max(100_000),
+})
+export type BoardImage = z.infer<typeof BoardImageSchema>
+
+const within = (at: number, { min, max }: typeof SIZE) => Math.min(max, Math.max(min, at))
+/**
+ * How large an image is on a board when it should be this wide: always in the proportion of its picture. A picture more than 200
+ * times as long as it is wide can't be, so its short side gets 20 and there is empty room beside it.
+ */
+export function boardImageSize({ w, h }: BoardImage, wide: number): { w: number; h: number } {
+  const least = Math.max(SIZE.min, Math.ceil((SIZE.min * w) / h))
+  const most = Math.min(SIZE.max, Math.floor((SIZE.max * w) / h))
+  if (least > most) return w > h ? { w: SIZE.max, h: SIZE.min } : { w: SIZE.min, h: SIZE.max }
+  const width = within(Math.round(wide), { min: least, max: most })
+  return { w: width, h: within(Math.round((width * h) / w), SIZE) }
+}
+
+const NewItemSchema = z.strictObject({
   id: BoardPartIdSchema,
   kind: BoardItemKindSchema,
   x: PlaceSchema,
@@ -51,8 +74,19 @@ export const BoardNewItemSchema = z.strictObject({
   w: SizeSchema,
   h: SizeSchema,
   colour: BoardColourSchema,
+  /** Of an image: its name, which a screen reader hears. */
   text: BoardTextSchema,
+  /** An image has it, and nothing else has. */
+  image: BoardImageSchema.optional(),
 })
+/** A card as it is added. Strict, like everything a request holds: an author or a run in it is refused. */
+export const BoardNewItemSchema = NewItemSchema.refine(
+  ({ kind, image }) => (kind === 'image') === (image !== undefined),
+  'An image names its picture, and no other card does.',
+).refine(({ image, w, h }) => {
+  const size = image && boardImageSize(image, w)
+  return !size || (size.w === w && size.h === h)
+}, 'An image has the proportion of its picture.')
 export type BoardNewItem = z.infer<typeof BoardNewItemSchema>
 
 /**
@@ -69,7 +103,7 @@ export const BOARD_WITHIN_MAX = 50
 const WithinSchema = z.array(BoardLayerSchema).min(1).max(BOARD_WITHIN_MAX).optional()
 
 export const BoardItemSchema = z.object({
-  ...BoardNewItemSchema.shape,
+  ...NewItemSchema.shape,
   /** The number of the change that last set the text. */
   textRev: BoardSeqSchema,
   layer: BoardLayerSchema,
@@ -94,6 +128,8 @@ export const BoardChangeSchema = z.discriminatedUnion('type', [
     x: PlaceSchema,
     y: PlaceSchema,
   }),
+  /** Of an image only. The height follows (`boardImageSize`), so no request can bend a picture. */
+  z.strictObject({ type: z.literal('size'), id: BoardPartIdSchema, w: SizeSchema }),
   z.strictObject({
     type: z.literal('text'),
     id: BoardPartIdSchema,
@@ -247,9 +283,13 @@ export const BoardChangesResponseSchema = z.object({
 })
 export type BoardChangesResponse = z.infer<typeof BoardChangesResponseSchema>
 
-/** One change of the caller, or everything that one run of an agent did. */
+/** One change of the caller, all changes of one act of theirs, or everything that one run of an agent did. */
 export const BoardUndoRequestSchema = z.union([
   z.strictObject({ changeId: BoardChangeIdSchema, seq: BoardSeqSchema }),
+  z.strictObject({
+    changeId: BoardChangeIdSchema,
+    seqs: z.array(BoardSeqSchema).min(1).max(BOARD_CHANGES_PER_STEP),
+  }),
   z.strictObject({ changeId: BoardChangeIdSchema, runId: z.string().min(1).max(200) }),
 ])
 export type BoardUndoRequest = z.infer<typeof BoardUndoRequestSchema>

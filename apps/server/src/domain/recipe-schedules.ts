@@ -37,6 +37,10 @@ const RowSchema = z.object({
   room_name: z.string().nullable(),
 })
 type Row = z.infer<typeof RowSchema>
+const agentMapOf = (stored: unknown) =>
+  z
+    .array(z.object({ agentId: z.string(), incarnation: z.string() }))
+    .parse(JSON.parse(z.string().parse(stored)))
 
 const SELECT = `SELECT s.*, d.name AS recipe_name, r.name AS room_name FROM recipe_schedules s
   LEFT JOIN workflow_definitions d ON d.id = s.workflow_id LEFT JOIN rooms r ON r.id = s.room_id`
@@ -163,6 +167,14 @@ export function setRecipeSchedule(
   return recipeSchedule(sqlite, workflowId)!
 }
 
+/** The agents that work in the runs of a schedule. */
+export function scheduledAgents(sqlite: DatabaseSync, workflowId: string): string[] {
+  const row = sqlite
+    .prepare('SELECT agent_map FROM recipe_schedules WHERE workflow_id = ?')
+    .get(workflowId)
+  return row === undefined ? [] : agentMapOf(row['agent_map']).map(({ agentId }) => agentId)
+}
+
 export function removeRecipeSchedule(sqlite: DatabaseSync, workflowId: string): void {
   sqlite.prepare('DELETE FROM recipe_schedules WHERE workflow_id = ?').run(workflowId)
 }
@@ -183,9 +195,7 @@ export function scheduledRun(
     workflowId,
     version: latestVersion(sqlite, workflowId),
     inputs: {},
-    agentMap: z
-      .array(z.object({ agentId: z.string(), incarnation: z.string() }))
-      .parse(JSON.parse(row.agent_map)),
+    agentMap: agentMapOf(row.agent_map),
     gatePolicy: 'gates-only',
     unknownSpend: 'pause',
     maxConcurrentSteps: 2,

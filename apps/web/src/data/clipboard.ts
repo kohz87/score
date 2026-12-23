@@ -63,6 +63,31 @@ export async function readClipboardText(): Promise<string | null> {
   }
 }
 
+export interface ClipboardContents {
+  text: string
+  html: string
+  files: File[]
+}
+/** All of the clipboard, pictures too, for a Paste in a menu; null where the browser won't hand it over. */
+export async function readClipboard(): Promise<ClipboardContents | null> {
+  try {
+    // eslint-disable-next-line no-restricted-syntax -- the sanctioned read, from a click, guarded like copyText
+    const clipboard = navigator.clipboard as Clipboard | undefined
+    if (!clipboard?.read) return null
+    const contents: ClipboardContents = { text: '', html: '', files: [] }
+    for (const item of await clipboard.read())
+      for (const type of item.types) {
+        const blob = await item.getType(type)
+        if (type === 'text/plain') contents.text += await blob.text()
+        else if (type === 'text/html') contents.html += await blob.text()
+        else if (type.startsWith('image/')) contents.files.push(new File([blob], '', { type }))
+      }
+    return contents
+  } catch {
+    return null
+  }
+}
+
 /** Selects an element's text so the person can press Ctrl+C when no copy path works. */
 export function selectText(element: HTMLElement | null) {
   if (!element) return

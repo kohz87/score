@@ -257,3 +257,20 @@ test('a list that can’t be read isn’t called empty, neither of agents nor of
   fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }))
   expect(await screen.findByRole('button', { name: 'Ask designer' })).toBeDefined()
 })
+
+test('a board that somebody deletes keeps what was typed on the screen, at either address (U2-9i)', async () => {
+  for (const path of ['/b/boards', '/b/boards/board-1']) {
+    const mine = new TestBoard()
+    mine.act({ type: 'add', item: DRAFT })
+    const boards = [mine, new TestBoard('board-2', 'Retro')]
+    const stage = await openBoards(boards, { path })
+    type('Draft notes', 'Typed and not saved')
+    boards.shift()
+    stage.tell('board.upserted', { id: 'board-1', name: mine.name, deleted: true })
+    await waitFor(() => expect(screen.queryByRole('option', { name: mine.name })).toBeNull())
+    expect(screen.getByText('Typed and not saved'), path).toBeDefined()
+    expect(screen.getByText('This board was deleted. Choose another one above.')).toBeDefined()
+    cleanup()
+    window.sessionStorage.clear()
+  }
+})

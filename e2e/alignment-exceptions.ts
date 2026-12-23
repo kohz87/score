@@ -15,6 +15,11 @@ export const exceptions: Exception[] = [
     reason: 'a screen of an agent: a picture',
   },
   {
+    selector: '.app-picture',
+    reason:
+      'the page of an app as a small picture: its frame is as wide as a window and drawn smaller',
+  },
+  {
     selector: '.bold-add-dialog, .bold-start-dialog',
     checks: ['columns'],
     reason: 'forms with fields next to each other; in the first the picture of the agent, centred',

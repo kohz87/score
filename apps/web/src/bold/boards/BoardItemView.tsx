@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { UnattributedGlyph } from '../../components/UnattributedGlyph.tsx'
 import { isDark } from './board-geometry.ts'
+import { BoardPicture } from './BoardPicture.tsx'
 
 export interface ItemActs {
   onText(text: string): void
@@ -36,6 +37,7 @@ export const BoardItemView = memo(function BoardItemView({
   rank,
   agent,
   selected,
+  grip,
   from,
   menuOpen,
   editing,
@@ -47,6 +49,8 @@ export const BoardItemView = memo(function BoardItemView({
   rank: number
   agent: AgentSummary | undefined
   selected: boolean
+  /** Its corner can be pulled: an image, chosen alone. */
+  grip: boolean
   /** The first of two cards to be connected. */
   from: boolean
   menuOpen: boolean
@@ -54,7 +58,7 @@ export const BoardItemView = memo(function BoardItemView({
   editing: string | null
   acts: ItemActs
 }) {
-  const { id, kind, x, y, w, h, colour, text, by } = item
+  const { id, kind, x, y, w, h, colour, text, by, image } = item
   /** The press that closes the open menu isn't one that opens it again. */
   const closes = useRef(false)
   return (
@@ -74,14 +78,27 @@ export const BoardItemView = memo(function BoardItemView({
         } as CSSProperties
       }
     >
-      {editing === null ? (
-        <div className="board-text" dir="auto">
-          {text}
-        </div>
+      {image && <BoardPicture mediaId={image.mediaId} />}
+      {grip && <span className="board-grip" data-board-grip="" aria-hidden="true" />}
+      {editing !== null ? (
+        <TextField
+          text={editing}
+          label={image ? 'Name of the image' : 'Text of the card'}
+          acts={acts}
+        />
       ) : (
-        <TextField text={editing} acts={acts} />
+        !image && (
+          <div className="board-text" dir="auto">
+            {text}
+          </div>
+        )
       )}
       <div className="board-foot">
+        {image && (
+          <span className="board-image-name" dir="auto">
+            {text}
+          </span>
+        )}
         <Author by={by} agent={agent} />
         {selected && (
           <button
@@ -107,7 +124,7 @@ export const BoardItemView = memo(function BoardItemView({
   )
 })
 
-function TextField({ text, acts }: { text: string; acts: ItemActs }) {
+function TextField({ text, label, acts }: { text: string; label: string; acts: ItemActs }) {
   const field = useRef<HTMLTextAreaElement>(null)
   /** Until something is typed, the Enter that opened the field may still be held down. */
   const typed = useRef(false)
@@ -119,7 +136,7 @@ function TextField({ text, acts }: { text: string; acts: ItemActs }) {
     <textarea
       ref={field}
       className="board-text"
-      aria-label="Text of the card"
+      aria-label={label}
       aria-description="Tab saves the text, Escape gives it up."
       dir="auto"
       maxLength={2_000}

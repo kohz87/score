@@ -1,30 +1,32 @@
-import type { AgentSummary, BoardItemKind } from '@score/contract'
+import type { AgentSummary } from '@score/contract'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
 import { AskToDraw } from './AskToDraw.tsx'
-import { linkNear, newCard, ZOOM, zoomed } from './board-geometry.ts'
-import {
-  acted,
-  begun,
-  chosen,
-  connectedBy,
-  deleted,
-  dropped,
-  ended,
-  givenUp,
-  typing,
-} from './board-model.ts'
+import { clipOf, fits, freshClip, middleOf, noteOf, TEXT_CUT, TOO_MANY } from './board-clip.ts'
+import type { Clip, Pasted } from './board-clip.ts'
+import { covers, linkNear, newCard, pulled, ZOOM, zoomed } from './board-geometry.ts'
+import type { Box, DrawnKind, Point } from './board-geometry.ts'
+import { addedTogether, deletedTogether, dropped, placedAround } from './board-group.ts'
+import { acted, begun, chosen, connectedBy, ended, givenUp, typing } from './board-model.ts'
 import { BoardCanvas, CANVAS } from './BoardCanvas.tsx'
+import { BoardChoosing } from './BoardChoosing.tsx'
+import { BoardGone } from './BoardGone.tsx'
 import { BoardStatus } from './BoardStatus.tsx'
 import { BoardTools, EXPORT_BUTTON, KEYS_BUTTON } from './BoardTools.tsx'
+import { middleOfSight, sightOf } from './board-sight.ts'
+import { ImageChooser } from './BoardUploads.tsx'
 import { joinedWords } from './board-words.ts'
 import { CardMenu } from './CardMenu.tsx'
 import type { ItemActs } from './BoardItemView.tsx'
 import { ExportDialog } from './ExportDialog.tsx'
 import { KeysDialog } from './KeysDialog.tsx'
 import { canUndo, unsentOf } from './undo-list.ts'
+import { useBoardChoice } from './use-board-choice.ts'
+import { useBoardClipboard } from './use-board-clipboard.ts'
+import { useBoardDrop } from './use-board-drop.ts'
+import { useBoardImages } from './use-board-images.ts'
 import { useBoardKeys } from './use-board-keys.ts'
 import { NO_LIST } from '../bold-shell-model.ts'
 import { focusBack } from '../move-from-hermes/MoveFrame.tsx'
@@ -43,9 +45,10 @@ export function OpenBoard({
 }) {
   const { phase, error, model, view, session, connected } = useBoard(boardId)
   const [zoom, setZoom] = useState(1)
-  const [selected, setSelected] = useState<string | null>(null)
   const [connecting, setConnecting] = useState<{ from: string | null } | null>(null)
   const [menu, setMenu] = useState<{ id: string; byKey: boolean } | null>(null)
+  /** The frame that Shift and the mouse are drawing, to choose what it covers. */
+  const [marked, setMarked] = useState<Box | null>(null)
   const [exporting, setExporting] = useState(false)
   /** The list of the keys is open; the focus goes back to where it was opened. */
   const [listing, setListing] = useState<typeof KEYS_BUTTON | typeof CANVAS | null>(null)
@@ -54,6 +57,8 @@ export function OpenBoard({
   const [said, setSaid] = useState({ words: '', nth: 0 })
   const say = useCallback((words: string) => setSaid(({ nth }) => ({ words, nth: nth + 1 })), [])
   const scroller = useRef<HTMLDivElement>(null)
+  const chooser = useRef<HTMLInputElement>(null)
+  const choice = useBoardChoice(view, say)
 
   // What is at the canvas' corner stays there when the zoom changes.
   const shown = useRef(zoom)
@@ -81,9 +86,6 @@ export function OpenBoard({
     [session, say],
   )
 
-  // Somebody may have deleted what was chosen.
-  const chosenCard = selected !== null && view?.byId.has(selected) ? selected : null
-  const chosenLink = view?.links.find(({ id }) => id === selected)?.id ?? null
   const from = connecting?.from && view?.byId.has(connecting.from) ? connecting.from : null
 
   /** A card as one end of the new connection. */
@@ -97,47 +99,103 @@ export function OpenBoard({
     setConnecting(null)
     say(joinedWords(view, from, id))
   }
-  function add(kind: BoardItemKind, write = false) {
-    const area = scroller.current
-    const card = newCard(kind, newId(), {
-      x: (area?.scrollLeft ?? 0) / zoom,
-      y: (area?.scrollTop ?? 0) / zoom,
-      w: (area?.clientWidth ?? 0) / zoom,
-      h: (area?.clientHeight ?? 0) / zoom,
-    })
+  function add(kind: DrawnKind, write = false) {
+    const card = newCard(kind, newId(), sightOf(scroller.current, zoom))
     session.act((now) => {
       const next = acted(now, { type: 'add', item: card })
       return write ? begun(next, card) : next
     })
-    setSelected(card.id)
+    choice.choose(card.id)
+  }
+  const taken = () => view?.byId.values() ?? []
+  const middle = () => middleOfSight(scroller.current, zoom)
+  const notice = (words: string) => session.act((now) => ({ ...now, notice: words }))
+  function addClip(clip: Clip, at: Point) {
+    if (!fits(clip)) return notice(TOO_MANY)
+    const fresh = freshClip(clip, at, taken())
+    session.act((now) => addedTogether(now, fresh))
+    choice.chooseThese(fresh.cards.map(({ id }) => id))
+  }
+  function paste(pasted: Pasted, at: Point | null) {
+    if (pasted.kind === 'files') return addImages(pasted.files, at)
+    if (pasted.kind === 'cards') return addClip(pasted.clip, at ?? middle())
+    const note = noteOf(pasted.text)
+    if (!note) return
+    const [card] = placedAround([note.card], at ?? middle(), taken())
+    session.act((now) => ({
+      ...acted(now, { type: 'add', item: card! }),
+      notice: note.cut ? TEXT_CUT : null,
+    }))
+    choice.choose(card!.id)
+    say('Pasted as a sticky.')
+  }
+  function duplicate() {
+    if (!view || !choice.ids.size) return
+    const clip = clipOf(view, choice.ids)
+    const { x, y } = middleOf(clip)
+    addClip(clip, { x: x + 20, y: y + 20 })
+  }
+  const images = useBoardImages({
+    ...{ taken, notice, say },
+    sight: () => sightOf(scroller.current, zoom),
+    add(card) {
+      // Why another file wasn't taken stays to be read.
+      session.act((now) => ({ ...acted(now, { type: 'add', item: card }), notice: now.notice }))
+      choice.imageCame(card.id)
+    },
+  })
+  function addImages(files: File[], at: Point | null) {
+    choice.awaitImages()
+    void images.take(files, () => at ?? middle())
   }
   function edit(id: string) {
     const card = view?.byId.get(id)
-    if (!card || connecting) return
-    setSelected(id)
+    if (!card || connecting || choice.taps) return
+    choice.choose(id)
     session.act((now) => begun(now, card))
   }
-  function remove(id: string) {
+  function remove() {
+    const { ids, link } = choice
     session.act((now) =>
-      view?.byId.has(id) ? deleted(now, id) : acted(now, { type: 'disconnect', id }),
+      link === null ? deletedTogether(now, ids) : acted(now, { type: 'disconnect', id: link }),
     )
-    setSelected(null)
-    say('Deleted. Undo with Control Z.')
+    choice.choose(null)
+    say(`${ids.size > 1 ? `${ids.size} cards deleted` : 'Deleted'}. Undo with Control Z.`)
     // The button that did it, and the menu, are off now.
     scroller.current?.focus({ preventScroll: true })
   }
   const undo = () => session.undo(() => say('Undone.'))
 
+  const editing = Boolean(model?.draft)
+  const dialog = menu !== null || exporting || listing !== null
+  const canPaste = phase === 'ready' && !connecting
+  const clipboard = useBoardClipboard({
+    ...{ view, zoom, scroller, say, notice, paste, cut: remove },
+    ids: choice.ids,
+    ready: canPaste && !editing && !dialog,
+  })
+  const over = useBoardDrop({
+    ...{ zoom, scroller },
+    onFiles: (files, at) => canPaste && addImages(files, at),
+  })
+  const chosenCard = choice.card
   const keys = useBoardKeys({
-    ...{ view, zoom, scroller, say, edit, pick, undo },
-    chosen: chosenCard ?? chosenLink,
+    ...{ view, zoom, scroller, say, edit, pick, undo, remove, duplicate },
+    chosen: choice.last,
+    ...{ several: choice.several, keeps: choice.keeps, keep: choice.keep },
+    chooseAll: () => choice.chooseThese(view?.items.map(({ item }) => item.id) ?? []),
+    addImages: () => chooser.current?.click(),
+    resize: (id, by) => session.nudge([id], { w: by }, () => say('Size changed.')),
     state: {
-      editing: Boolean(model?.draft),
-      dialog: menu !== null || exporting || listing !== null,
+      ...{ editing, dialog },
       connecting: connecting && (from === null ? 'first' : 'second'),
     },
-    choose: setSelected,
-    move: (id, by) => session.nudge(id, by, () => say('Moved.')),
+    choose: choice.choose,
+    reach: choice.reach,
+    move(by) {
+      const { ids } = choice
+      session.nudge(ids, by, () => say(ids.size > 1 ? `${ids.size} cards moved.` : 'Moved.'))
+    },
     connect() {
       setConnecting({ from: chosenCard })
       say(chosenCard ? 'Now choose the target.' : 'Choose the first card.')
@@ -146,7 +204,6 @@ export function OpenBoard({
       setConnecting(null)
       say('Not connected.')
     },
-    remove: () => remove((chosenCard ?? chosenLink)!),
     menu: (id) => setMenu({ id, byKey: true }),
     add: (kind) => add(kind, true),
     zoomTo(to) {
@@ -160,51 +217,58 @@ export function OpenBoard({
   const onPointerDown = useBoardPointer({
     zoom,
     scroller,
-    placeOf: (id) => view?.byId.get(id),
-    onDown(id, at) {
-      if (!connecting) {
-        // A frame lets the connections through; no other card does.
-        const open = id === null || view?.byId.get(id)?.kind === 'frame'
-        const link = view && open ? linkNear(view.links, view.byId, at) : null
-        setSelected(link ?? id)
-        return link !== null
-      }
-      if (id !== null) pick(id)
-      return true
+    placesOf(id) {
+      const ids = choice.ids.has(id) ? choice.ids : [id]
+      return new Map(
+        [...ids].flatMap((one) => {
+          const card = view?.byId.get(one)
+          return card ? [[one, card] as const] : []
+        }),
+      )
     },
-    onDrag: (id, to) => session.act((now) => ({ ...now, drag: { id, ...to } })),
-    onDrop: (_, start) => session.act((now) => dropped(now, start)),
-    onCancel: () => session.act((now) => ({ ...now, drag: null })),
+    onDown(id, at, shift) {
+      if (connecting) {
+        if (id !== null) pick(id)
+        return null
+      }
+      const isFrame = id !== null && view?.byId.get(id)?.kind === 'frame'
+      if (choice.taps && !shift) return id === null ? null : 'drag'
+      if (shift) {
+        // A frame is mostly empty: a click chooses it, and what is drawn on it begins there.
+        if (id === null || isFrame) return 'mark'
+        choice.toggle(id)
+        return null
+      }
+      // Whether it is one of them or the only one from now on, the button says when it goes up.
+      if (id !== null && choice.several && choice.ids.has(id)) return 'drag'
+      // A frame lets the connections through; no other card does.
+      const link = view && (id === null || isFrame) ? linkNear(view.links, view.byId, at) : null
+      choice.choose(link ?? id)
+      return link === null && id !== null ? 'drag' : null
+    },
+    onTap(id, shift) {
+      if (choice.taps || shift) choice.toggle(id)
+      else if (choice.several) choice.choose(id)
+    },
+    onDrag: (places) => session.act((now) => ({ ...now, drag: { places } })),
+    onPull(id, from, by) {
+      const image = view?.byId.get(id)?.image
+      if (image) session.act((now) => ({ ...now, drag: { id, w: pulled(image, from, by) } }))
+    },
+    onDrop: (start) => session.act((now) => dropped(now, start)),
+    onMark: setMarked,
+    onMarked(box) {
+      setMarked(null)
+      const all = view?.items.flatMap(({ item }) => (covers(box, item) ? [item.id] : [])) ?? []
+      choice.chooseThese([...new Set([...choice.ids, ...all])])
+    },
+    onCancel() {
+      setMarked(null)
+      session.act((now) => ({ ...now, drag: null }))
+    },
   })
 
-  if (phase === 'deleted') {
-    const texts = [
-      ...(model?.questions.map(({ mine }) => mine) ?? []),
-      ...(model?.waiting.flatMap(({ change, typed }) =>
-        change.type === 'text'
-          ? [change.text]
-          : change.type === 'add' && typed
-            ? [change.item.text]
-            : [],
-      ) ?? []),
-      ...(model?.draft ? [model.draft.text] : []),
-    ]
-    return (
-      <div className="board-note" role="status">
-        <p>This board was deleted. Choose another one above.</p>
-        {texts.length > 0 && (
-          <>
-            <p>What you typed and wasn’t saved:</p>
-            {texts.map((text, at) => (
-              <p key={at} className="board-unsaved" dir="auto">
-                {text}
-              </p>
-            ))}
-          </>
-        )}
-      </div>
-    )
-  }
+  if (phase === 'deleted') return <BoardGone model={model} />
   if (!model || !view)
     return (
       <div className="board-note">
@@ -236,12 +300,16 @@ export function OpenBoard({
     <>
       <BoardTools
         connecting={connecting && (from === null ? 'first' : 'second')}
-        canDelete={(chosenCard ?? chosenLink) !== null}
+        canDelete={choice.last !== null}
         canUndo={canUndo(model) || model.draft !== null}
         zoom={zoom}
         onAdd={(kind) => add(kind)}
-        onConnect={() => setConnecting(connecting ? null : { from: null })}
-        onDelete={() => remove((chosenCard ?? chosenLink)!)}
+        onImage={() => chooser.current?.click()}
+        onConnect={() => {
+          if (choice.taps) choice.choose(null)
+          setConnecting(connecting ? null : { from: null })
+        }}
+        onDelete={remove}
         onUndo={undo}
         onZoom={setZoom}
         onKeys={() => setListing(KEYS_BUTTON)}
@@ -256,9 +324,22 @@ export function OpenBoard({
             view={view}
             agents={agents}
             zoom={zoom}
-            selected={chosenCard ?? chosenLink}
+            ids={choice.ids}
+            card={chosenCard}
+            link={choice.link}
             from={from}
             menu={menu?.id ?? null}
+            uploads={images.list}
+            onAgain={images.again}
+            onDrop={(key) => {
+              if (images.list.some((one) => one.key === key && one.problem === null))
+                say('Upload cancelled.')
+              images.drop(key)
+              // Its button goes with it.
+              scroller.current?.focus({ preventScroll: true })
+            }}
+            over={over}
+            marked={marked}
             scroller={scroller}
             acts={acts}
             keys={keys}
@@ -266,26 +347,47 @@ export function OpenBoard({
             onEdit={edit}
             onMenu={(id, byKey) => {
               if (connecting) return
-              setSelected(id)
+              // The menu of one of several is for all of them.
+              if (!choice.ids.has(id)) (choice.taps ? choice.toggle : choice.choose)(id)
               setMenu({ id, byKey })
             }}
             onChoose={(id, keep) => session.act((now) => chosen(now, id, keep))}
           />
-          {view.items.length === 0 && model.questions.length === 0 && (
-            <p className="board-empty">Nothing here yet. Add a sticky, or ask an agent to draw.</p>
+          {view.items.length === 0 && model.questions.length === 0 && !images.list.length && (
+            <p className="board-empty">
+              Nothing here yet. Add a sticky, paste an image, or ask an agent to draw.
+            </p>
           )}
-          {menu !== null && menu.id === chosenCard && (
+          {menu !== null && choice.ids.has(menu.id) && (
             <CardMenu
               key={menu.id}
               cardId={menu.id}
+              count={choice.ids.size}
+              image={view.byId.get(menu.id)?.image !== undefined}
               back={menu.byKey ? scroller : undefined}
               onEdit={() => edit(menu.id)}
               onLayer={(to) => {
                 session.act((now) => acted(now, { type: 'layer', id: menu.id, to }))
                 say(to === 'front' ? 'Brought to the front.' : 'Sent to the back.')
               }}
-              onDelete={() => remove(menu.id)}
+              onSeveral={choice.taps ? undefined : () => choice.setTaps(true)}
+              onCopy={clipboard.copy}
+              onPaste={() => {
+                const { x, y, w, h } = view.byId.get(menu.id)!
+                void clipboard.paste({ x: x + w / 2 + 40, y: y + h / 2 + 40 })
+              }}
+              onDuplicate={duplicate}
+              onDelete={remove}
               onClose={closeMenu}
+            />
+          )}
+          {choice.taps && (
+            <BoardChoosing
+              count={choice.ids.size}
+              onDone={() => {
+                choice.setTaps(false)
+                scroller.current?.focus({ preventScroll: true })
+              }}
             />
           )}
           <BoardStatus
@@ -298,6 +400,7 @@ export function OpenBoard({
         </div>
         <AskToDraw board={{ id: boardId, name }}>{drawn}</AskToDraw>
       </div>
+      <ImageChooser field={chooser} onFiles={(files) => addImages(files, null)} />
       <p className="bold-sr-only" role="status">
         <span key={said.nth}>{said.words}</span>
       </p>

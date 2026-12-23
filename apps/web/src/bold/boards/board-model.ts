@@ -10,8 +10,18 @@ import {
 } from '@score/contract'
 import { newId } from '../../data/ids.ts'
 import { connected, copyOf, draw, type BoardCopy } from './board-copy.ts'
+import type { Point } from './board-geometry.ts'
 import { refreshed, type Question } from './board-questions.ts'
-import { forgotten, noted, numbered, runDrew, type Act, type DrawnRun } from './undo-list.ts'
+import {
+  forgotten,
+  hiddenOf,
+  noted,
+  numbered,
+  runDrew,
+  undosAsked,
+  type Act,
+  type DrawnRun,
+} from './undo-list.ts'
 
 // What one browser knows of a board (RT.U2-4): the server's copy, one's own changes that the copy doesn't hold yet, the text
 // being typed and the card being dragged. Pure: every function gives a new model. What is drawn of it is in board-view.ts.
@@ -29,6 +39,8 @@ export interface Waiting {
   typed?: boolean | undefined
   /** It was sent, so it stays as it is: the same id with another change would get the first one's answer. */
   sent?: boolean | undefined
+  /** The undos that were asked for before it: it leaves once they are answered, for it may build on what they bring back. */
+  behind?: readonly string[] | undefined
   /** The number it got. It waits only for the copy to get there. */
   seq?: number | undefined
 }
@@ -43,12 +55,15 @@ export interface Draft {
   card: BoardNewItem
 }
 
+/** Cards that are being moved, each with its place now; or an image that is made larger or smaller, at a width that it can have. */
+export type Drag = { places: ReadonlyMap<string, Point> } | { id: string; w: number }
+
 export interface BoardModel {
   server: BoardCopy
   waiting: readonly Waiting[]
   questions: readonly Question[]
   draft: Draft | null
-  drag: { id: string; x: number; y: number } | null
+  drag: Drag | null
   /** Who deleted which card, for "builder deleted this card". */
   deletedBy: ReadonlyMap<string, BoardAuthor>
   /** One's own last acts, for Undo. */
@@ -226,7 +241,11 @@ export function answered(
   if (result.status === 'refused') return { ...next, notice: result.reason }
   // A card that is gone is seen to be gone; an arrow that doesn't come needs a word.
   return change.type === 'connect'
-    ? { ...next, notice: 'One of the two cards was deleted, so they weren’t connected.' }
+    ? // Not when the card never came, and that has been said.
+      {
+        ...next,
+        notice: next.notice ?? 'One of the two cards was deleted, so they weren’t connected.',
+      }
     : next
 }
 
@@ -237,26 +256,51 @@ function asked(model: BoardModel, question: Question): BoardModel {
   return { ...model, questions: now ? [...others, now] : others }
 }
 
+type Done = Exclude<BoardChange, { type: 'text' }>
+const waits = (model: BoardModel): Pick<Waiting, 'behind'> => {
+  const behind = undosAsked(model)
+  return behind.length ? { behind } : {}
+}
+const linkOf = (change: BoardChange) => (change.type === 'connect' ? change.id : undefined)
+
 /** One's own act. It is on the screen at once. */
 export function acted(
   model: BoardModel,
-  change: Exclude<BoardChange, { type: 'text' }>,
+  change: Done,
   more: Pick<Waiting, 'typed'> = {},
 ): BoardModel {
-  const mine: Waiting = { changeId: newId(), change, ...more }
-  // Several moves of a card without a connection are one.
-  const at = model.waiting.findIndex(
-    (one) =>
-      !one.sent &&
-      change.type === 'move' &&
-      one.change.type === 'move' &&
-      one.change.id === change.id,
-  )
-  const link = change.type === 'connect' ? change.id : undefined
+  const mine: Waiting = { changeId: newId(), change, ...waits(model), ...more }
+  const steps = new Set(model.acts.flatMap((act) => (act.step === undefined ? [] : act.changeId)))
+  // Several moves of a card without a connection are one, and so are several sizes; but not with a move of several cards.
+  const at =
+    change.type === 'move' || change.type === 'size'
+      ? model.waiting.findIndex(
+          (one) =>
+            !one.sent &&
+            !steps.has(one.changeId) &&
+            one.change.type === change.type &&
+            'id' in one.change &&
+            one.change.id === change.id,
+        )
+      : -1
+  const act: Act = { changeId: mine.changeId, link: linkOf(change) }
   return {
     ...model,
     ...{ notice: null, waiting: put(model.waiting, at, mine) },
-    acts: noted(model.acts, { changeId: mine.changeId, link }, model.waiting[at]?.changeId),
+    acts: noted(model.acts, [act], model.waiting[at]?.changeId),
+  }
+}
+
+/** Many changes as one act, which one Undo takes back. */
+export function actedTogether(model: BoardModel, changes: readonly Done[]): BoardModel {
+  if (!changes.length) return model
+  const step = newId()
+  const behind = waits(model)
+  const mine = changes.map((change): Waiting => ({ changeId: newId(), change, ...behind }))
+  const acts = mine.map(({ changeId, change }): Act => ({ changeId, link: linkOf(change), step }))
+  return {
+    ...model,
+    ...{ notice: null, waiting: [...model.waiting, ...mine], acts: noted(model.acts, acts) },
   }
 }
 
@@ -265,8 +309,12 @@ const put = (list: readonly Waiting[], at: number, one: Waiting): Waiting[] =>
 
 /** A connection, unless there is one from this card to that one already. */
 export function connectedBy(model: BoardModel, from: string, to: string): BoardModel {
+  // One that is being taken back doesn't count.
+  const hidden = hiddenOf(model)
+  const going = new Set(model.acts.flatMap((act) => (hidden.has(act.changeId) ? act.link : [])))
   const mine = model.waiting.flatMap(({ change }) => (change.type === 'connect' ? [change] : []))
-  if (from === to || connected([...model.server.links.values(), ...mine], from, to)) return model
+  const links = [...model.server.links.values(), ...mine].filter(({ id }) => !going.has(id))
+  if (from === to || connected(links, from, to)) return model
   return acted(model, { type: 'connect', id: newId(), from, to })
 }
 
@@ -284,21 +332,22 @@ function typedText(
     return {
       ...model,
       ...{ notice: null, waiting: put(model.waiting, base, mine) },
-      acts: noted(model.acts, { changeId: mine.changeId }, under.changeId),
+      acts: noted(model.acts, [{ changeId: mine.changeId }], under.changeId),
     }
   }
-  const mine: Waiting = { changeId: newId(), change, after: under && after, card }
+  const mine: Waiting = { changeId: newId(), change, after: under && after, card, ...waits(model) }
   return {
     ...model,
     ...{ notice: null, waiting: [...model.waiting, mine] },
-    acts: noted(model.acts, { changeId: mine.changeId }),
+    acts: noted(model.acts, [{ changeId: mine.changeId }]),
   }
 }
 
 /** Only what a new card may hold: the contract takes nothing else, neither when the card is put back nor from this tab's store. */
-const asNew = ({ id, kind, x, y, w, h, colour, text }: BoardNewItem): BoardNewItem => ({
-  ...{ id, kind, x, y, w, h, colour, text },
-})
+export const asNew = (item: BoardNewItem): BoardNewItem => {
+  const { id, kind, x, y, w, h, colour, text, image } = item
+  return { id, kind, x, y, w, h, colour, text, ...(image && { image }) }
+}
 
 /** The person begins to type in a card. Not while it asks something: then there are two texts to choose from. */
 export function begun(model: BoardModel, item: BoardNewItem): BoardModel {
@@ -358,33 +407,16 @@ export function chosen(model: BoardModel, id: string, keep: 'mine' | 'theirs'): 
   return acted(next, { type: 'add', item: { ...card, id: newId(), text } }, { typed: true })
 }
 
-/** The card that is dragged is let go: one move, and none when it is back where it was. */
-export function dropped(model: BoardModel, from: { x: number; y: number }): BoardModel {
-  const { drag } = model
-  if (!drag) return model
-  const next = { ...model, drag: null }
-  return drag.x === from.x && drag.y === from.y ? next : acted(next, { type: 'move', ...drag })
-}
-
-/** Deleting a card answers what it asked. */
-export function deleted(model: BoardModel, id: string): BoardModel {
-  return acted(
-    {
-      ...model,
-      questions: model.questions.filter((one) => one.id !== id),
-      draft: model.draft?.id === id ? null : model.draft,
-    },
-    { type: 'delete', id },
-  )
-}
-
 /**
- * What can be sent now, in the order it was done: up to the first text whose `baseRev` isn't known yet, for what comes
- * after it may build on it.
+ * What can be sent now, in the order it was done: up to the first text whose `baseRev` isn't known yet, or the first change
+ * that was made after an undo which isn't answered yet, for what comes after may build on it.
  */
 export function sendable(model: BoardModel, most: number): BoardChangeRequest[] {
   const open = model.waiting.filter(({ seq }) => seq === undefined)
-  const stop = open.findIndex(({ after }) => after !== undefined)
+  const asked = new Set(undosAsked(model))
+  const stop = open.findIndex(
+    ({ after, behind }) => after !== undefined || behind?.some((id) => asked.has(id)),
+  )
   return open
     .slice(0, stop < 0 ? most : Math.min(stop, most))
     .map(({ changeId, change }) => ({ changeId, change }))

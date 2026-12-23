@@ -22,6 +22,36 @@
   touch-action: pan-x pan-y;
   background: var(--bg) radial-gradient(var(--line) 1px, transparent 1px) local;
   background-size: 20px 20px;
+  /* Shift and the mouse draw a frame here; they mark no text. */
+  user-select: none;
+}
+
+/* What it covers is chosen when the button goes up. */
+[data-ui='bold'] .board-marked {
+  position: absolute;
+  z-index: 99998;
+  border: 1px solid var(--board-mark);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--board-mark) 14%, transparent);
+  pointer-events: none;
+}
+
+/* "Choose several" is on */
+[data-ui='bold'] .board-choosing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) var(--head-x);
+  border-top: 1px solid var(--line2);
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-choosing strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* The canvas goes from edge to edge, so its ring is inside. */
@@ -225,6 +255,7 @@
   background: var(--need-bg);
   color: var(--ink);
   font-size: 14px;
+  user-select: text;
 }
 
 [data-ui='bold'] .board-question .board-question-title {

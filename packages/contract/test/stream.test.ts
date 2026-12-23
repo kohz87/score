@@ -10,6 +10,7 @@ import {
 import type { AgentSummary, StreamEvent } from '../src/index.ts'
 import * as f from './fixtures.ts'
 import { appDataChanged, appUpserted } from './schemas-cases-apps.ts'
+import { codeThingChanged } from './schemas-cases-code.ts'
 import { boardChanged, boardUpserted } from './schemas-cases-boards.ts'
 
 const eventData = {
@@ -168,6 +169,10 @@ const eventData = {
   'board.upserted': boardUpserted,
   'app.upserted': appUpserted,
   'app.data.changed': appDataChanged,
+  'code.command.updated': codeThingChanged,
+  'code.ask.updated': codeThingChanged,
+  'code.folder.changed': { folder: 'project:p1' },
+  'line-comment.upserted': codeThingChanged,
 } satisfies { [Type in StreamEvent['type']]: Extract<StreamEvent, { type: Type }>['data'] }
 
 describe.each(Object.entries(eventData))('%s', (type, data) => {

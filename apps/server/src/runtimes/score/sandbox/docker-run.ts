@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { FileRequest } from '../tools/file-request-types.ts'
 import { SHELL_TIMEOUT_MAX_MS } from '../tools/limits.ts'
-import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
+import type { SandboxEnd, SandboxOwner, SandboxProgram, SandboxRequest } from '../tools/sandbox.ts'
+import { createPieces, PIECE_MS } from './clean-pieces.ts'
 import {
   containerName,
   createArgs,
@@ -20,7 +21,7 @@ import { hasHooks } from './workspace-hooks.ts'
 
 export interface SandboxStore {
   /** Committed, and safe from a power cut, before it returns. */
-  made(row: { id: string; runId: string; agentId: string; containerId: string }): void
+  made(row: SandboxOwner & { id: string; containerId: string }): void
   /** Nothing when there is no such open row. */
   gone(id: string): void
 }
@@ -31,6 +32,8 @@ export interface DockerDeps extends DockerClient {
   /** `workspace/policy.ts`: the real path, or it throws. */
   checkRoot(folder: string): Promise<string>
   runIsOpen(runId: string): boolean
+  /** Whether a person's command is still to run. */
+  commandIsOpen(codeCommandId: string): boolean
   image(): DockerTarget['image'] | null
   /** Who Score runs as, so that files in the workspace keep their owner. */
   user: { uid: number; gid: number }
@@ -82,13 +85,18 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
   async function attach(
     containerId: string,
     stdin: Buffer,
-    timeoutMs: number,
+    { timeoutMs, onPiece }: SandboxRequest,
     signal: AbortSignal,
   ): Promise<{ end: SandboxEnd; leave(): void }> {
     const child = startDocker(deps, startArgs(containerId), stdin)
     if (child === null) return { end: UNAVAILABLE, leave: () => undefined }
-    const output = keepOutput(child, OUTPUT_MAX_BYTES)
+    const pieces = onPiece ? createPieces(onPiece) : null
+    const output = keepOutput(child, OUTPUT_MAX_BYTES, pieces?.take)
     const timer = new AbortController()
+    const sayOnTheWay = async () => {
+      while (pieces && (await waited(deps.clock, PIECE_MS, timer.signal))) pieces.flush()
+    }
+    void sayOnTheWay()
     const why = await Promise.race([
       child.ended.then((code) => ({ code })),
       waited(deps.clock, Math.min(timeoutMs, SHELL_TIMEOUT_MAX_MS), timer.signal).then(
@@ -99,26 +107,37 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
     timer.abort()
     const { out, err, cut } = output()
     const leave = () => child.kill()
-    if (typeof why === 'string') return { end: { kind: why, out, err, cut: true }, leave }
+    const said = (end: Exclude<SandboxEnd, { kind: 'unavailable' }>) => {
+      pieces?.end(end.cut)
+      return { end: pieces ? { ...end, out: NOTHING, err: NOTHING } : end, leave }
+    }
+    if (typeof why === 'string') return said({ kind: why, out, err, cut: true })
     const code = await codeOf(containerId, why.code, { out, err })
     if (code === 'never started') return { end: UNAVAILABLE, leave }
     // It ran, or may have: `unavailable` would say that nothing did.
-    if (code === 'unknown') return { end: { kind: 'stopped', out, err, cut: true }, leave }
-    return { end: { kind: 'exited', code, out, err, cut }, leave }
+    if (code === 'unknown') return said({ kind: 'stopped', out, err, cut: true })
+    return said({ kind: 'exited', code, out, err, cut })
+  }
+
+  function programOf(
+    asked: SandboxProgram,
+    requestId: string,
+  ): { program: readonly string[]; stdin: Buffer } {
+    if (asked.kind === 'shell') return { program: ['/bin/sh', '-c', asked.command], stdin: NOTHING }
+    if (asked.kind === 'files') return deps.fileProgram(asked.request, requestId)
+    return { program: asked.args, stdin: asked.stdin }
   }
 
   /** What it throws is thrown before the start, so nothing ran. */
   async function execute(request: SandboxRequest, signal: AbortSignal): Promise<SandboxEnd> {
-    const { runId, agentId, place, program: asked } = request
+    const { for: owner, place, program: asked } = request
     const image = deps.image()
     if (place.sandbox !== 'docker' || image === null || !deps.leftoversListed()) return UNAVAILABLE
+    if (owner.codeCommandId !== undefined && place.network) return UNAVAILABLE
     // Links are followed now, for every command. Another folder than the one that was allowed is another call.
     const folder = await deps.checkRoot(place.folder)
     if (folder !== place.folder) return UNAVAILABLE
-    const { program, stdin } =
-      asked.kind === 'shell'
-        ? { program: ['/bin/sh', '-c', asked.command], stdin: NOTHING }
-        : deps.fileProgram(asked.request, request.requestId)
+    const { program, stdin } = programOf(asked, request.requestId)
     const id = randomUUID()
     const target: DockerTarget = {
       installationId: deps.installationId,
@@ -139,15 +158,20 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
 
     let leave = () => undefined as void
     try {
-      deps.store.made({ id, runId, agentId, containerId })
+      deps.store.made({ id, ...owner, containerId })
       // Nothing is awaited from here to the start.
-      if (signal.aborted || !deps.runIsOpen(runId))
+      const isOpen =
+        owner.codeCommandId === undefined
+          ? deps.runIsOpen(owner.runId)
+          : deps.commandIsOpen(owner.codeCommandId)
+      if (signal.aborted || !isOpen)
         return { kind: 'stopped', out: NOTHING, err: NOTHING, cut: true }
-      const attached = await attach(containerId, stdin, request.timeoutMs, signal)
+      const attached = await attach(containerId, stdin, request, signal)
       leave = attached.leave
       return attached.end
     } finally {
-      await remover.end({ id, runId, containerId })
+      const { runId = null, codeCommandId } = owner
+      await remover.end({ id, runId, codeCommandId, containerId })
       leave()
     }
   }

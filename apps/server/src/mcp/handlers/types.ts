@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { z } from 'zod'
+import type { Apps } from '../../apps/apps.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Boards } from '../../domain/boards/boards.ts'
 import type { Orchestrator } from '../../domain/orchestration/executor.ts'
@@ -18,6 +19,12 @@ export interface HandlerDeps {
   orchestrator?: Pick<Orchestrator, 'handleTool'>
   /** Without it the `boards.*` tools are not offered. */
   boards?: Pick<Boards, 'list' | 'read' | 'draw'>
+  /** Without it the `apps.*` tools are not offered. */
+  apps?: {
+    store: Pick<Apps, 'list' | 'read' | 'page' | 'data' | 'renew' | 'propose'>
+    /** What an agent is told about writing an app. */
+    guide: string
+  }
   clock?: () => number
 }
 

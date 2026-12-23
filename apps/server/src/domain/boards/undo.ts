@@ -44,7 +44,7 @@ interface Step {
   back?: Back
   part: (board: BoardState) => BoardState
 }
-type Field = 'posSeq' | 'textSeq' | 'layerSeq'
+type Field = 'posSeq' | 'textSeq' | 'layerSeq' | 'sizeSeq'
 
 const NO_SUCH_CHANGE = 'There is no such change on this board.'
 const NOT_YOURS = 'Only the one who made a change can take it back.'
@@ -55,21 +55,26 @@ const LINE_GONE = 'This connection was removed since.'
 const END_GONE = 'A card at one end of this connection was deleted since.'
 const CONNECTED = 'These two cards were connected again since.'
 
-/** One's own change. */
-export function undoChange(
+/** One's own changes, newest first: those of one act together. */
+export function undoChanges(
   sqlite: DatabaseSync,
   boardId: string,
-  seq: number,
+  seqs: readonly number[],
   by: Who,
   changeId: string,
   now: string,
 ): Undone {
   return answered(sqlite, boardId, changeId, now, () => {
-    const row = changeRow(sqlite, boardId, seq)
-    if (!row) return { targets: [], stayed: [{ seq, reason: NO_SUCH_CHANGE }], by }
-    if (!sameWho({ kind: row.byKind, id: row.byId }, by))
-      return { targets: [], stayed: [{ seq, reason: NOT_YOURS }], by }
-    return { targets: [seq], stayed: [], by }
+    const targets: number[] = []
+    const stayed: BoardUndoResponse['stayed'] = []
+    for (const seq of [...new Set(seqs)].sort((a, b) => b - a)) {
+      const row = changeRow(sqlite, boardId, seq)
+      if (!row) stayed.push({ seq, reason: NO_SUCH_CHANGE })
+      else if (!sameWho({ kind: row.byKind, id: row.byId }, by))
+        stayed.push({ seq, reason: NOT_YOURS })
+      else targets.push(seq)
+    }
+    return { targets, stayed, by }
   })
 }
 
@@ -176,7 +181,7 @@ function opposite(
   const unchanged = (id: string, field: Field): Card | string => {
     const card = standing(id)
     if (!card) return CARD_GONE
-    const last = lastToSet(sqlite, boardId, card[field], field)
+    const last = lastToSet(sqlite, boardId, card[field]!, field)
     if (last === seq) return card
     const other = changeRow(sqlite, boardId, last)!
     return changedBy({ kind: other.byKind, id: other.byId })
@@ -194,6 +199,11 @@ function opposite(
       const card = unchanged(change.id, 'posSeq')
       if (typeof card === 'string') return card
       return [step({ type: 'move', id: card.id, x: before.card!.x!, y: before.card!.y! })]
+    }
+    case 'size': {
+      const card = unchanged(change.id, 'sizeSeq')
+      if (typeof card === 'string') return card
+      return [step({ type: 'size', id: card.id, w: before.card!.w! })]
     }
     case 'text': {
       const card = unchanged(change.id, 'textSeq')
@@ -238,7 +248,7 @@ function broughtBack(
   lines: Pick<Line, 'id' | 'from' | 'to' | 'by'>[],
   standing: (id: string) => Card | undefined,
 ): Step[] | string {
-  const { id, kind, x, y, w, h, colour, text, by, layer, within } = card
+  const { id, kind, x, y, w, h, colour, text, image, by, layer, within } = card
   const ends = new Map<string, Card>([[id, card]])
   for (const { from, to } of lines) {
     const end = from === id ? to : from
@@ -252,7 +262,10 @@ function broughtBack(
   // Loading would read the board's connections once for each of them.
   return [
     {
-      change: { type: 'add', item: { id, kind, x, y, w, h, colour, text } },
+      change: {
+        type: 'add',
+        item: { id, kind, x, y, w, h, colour, text, ...(image && { image }) },
+      },
       back: { by, layer, within },
       part: (now) => ({
         ...now,

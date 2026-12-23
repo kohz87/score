@@ -59,8 +59,15 @@ export function startDocker(
   }
 }
 
-/** Keeps the first `max` bytes of each stream and reads the rest, so the program never waits on a full pipe. */
-export function keepOutput(child: DockerChild, max: number) {
+/**
+ * Keeps the first `max` bytes of each stream and reads the rest, so the program never waits on a full pipe. `onKept` gets what
+ * is kept, as it comes.
+ */
+export function keepOutput(
+  child: DockerChild,
+  max: number,
+  onKept?: (stream: 'out' | 'err', piece: Buffer) => void,
+) {
   const kept = { out: [] as Buffer[], err: [] as Buffer[] }
   const size = { out: 0, err: 0 }
   let cut = false
@@ -73,6 +80,7 @@ export function keepOutput(child: DockerChild, max: number) {
     const piece = chunk.subarray(0, room)
     kept[stream].push(piece)
     size[stream] += piece.length
+    onKept?.(stream, piece)
   })
   /** What there is now; nothing is kept after it. */
   return () => {
