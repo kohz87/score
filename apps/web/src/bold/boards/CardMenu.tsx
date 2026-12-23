@@ -14,6 +14,7 @@ export function CardMenu({
   back,
   onEdit,
   onLayer,
+  onSeveral,
   onCopy,
   onPaste,
   onDuplicate,
@@ -28,6 +29,8 @@ export function CardMenu({
   back?: RefObject<HTMLElement | null> | undefined
   onEdit: () => void
   onLayer: (to: 'front' | 'back') => void
+  /** From now on every tap adds a card or takes one away. Undefined while it is so already. */
+  onSeveral: (() => void) | undefined
   onCopy: () => void
   onPaste: () => void
   onDuplicate: () => void
@@ -68,6 +71,9 @@ export function CardMenu({
           ['Bring to front', () => onLayer('front')],
           ['Send to back', () => onLayer('back')],
         ] as [string, () => void, boolean?][])),
+    ...(onSeveral
+      ? ([[count > 1 ? 'Choose more' : 'Choose several', onSeveral]] as [string, () => void][])
+      : []),
     [all('Copy'), onCopy],
     ['Paste', onPaste],
     [all('Duplicate'), onDuplicate],

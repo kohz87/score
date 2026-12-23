@@ -33,12 +33,13 @@ const each = <T>(list: unknown, read: (fields: Fields) => T): T[] =>
       })
     : []
 
-const waiting = ({ changeId, change, after, card, typed, sent, seq }: Fields): Waiting => ({
+const waiting = ({ changeId, change, after, card, typed, sent, behind, seq }: Fields): Waiting => ({
   ...BoardChangeRequestSchema.parse({ changeId, change }),
   after: BoardChangeIdSchema.optional().parse(after),
   card: BoardNewItemSchema.optional().parse(card),
   typed: typed === true,
   sent: sent === true,
+  behind: BoardChangeIdSchema.array().optional().parse(behind),
   seq: BoardSeqSchema.optional().parse(seq),
 })
 

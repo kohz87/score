@@ -1,6 +1,9 @@
 import type { RefObject } from 'react'
 import { IMAGE_TYPES, type Upload } from './board-uploads.ts'
 
+/** From this width on the word has room on the picture; on a smaller one it would lie on the next picture. */
+const CANCEL_FITS = 120
+
 /** Images on their way: where they will lie, with how much of them is out, or why they aren't there. */
 export function BoardUploads({
   list,
@@ -35,6 +38,16 @@ export function BoardUploads({
           >
             <span style={{ width: `${part * 100}%` }} />
           </div>
+          <button
+            type="button"
+            className={
+              box.w < CANCEL_FITS ? 'board-upload-cancel board-upload-x' : 'btn board-upload-cancel'
+            }
+            aria-label={`Cancel the upload of ${name}`}
+            onClick={() => onDrop(key)}
+          >
+            {box.w < CANCEL_FITS ? '×' : 'Cancel'}
+          </button>
         </>
       ) : (
         <>

@@ -78,7 +78,8 @@ const move =
   (step: number): KeyRow['act'] =>
   (now, key) => {
     const [x, y] = ARROWS[key]!
-    return isCard(now) && !now.connecting ? { does: 'move', x: x * step, y: y * step } : null
+    const moves = isCard(now) || now.chosen === 'several'
+    return moves && !now.connecting ? { does: 'move', x: x * step, y: y * step } : null
   }
 const add =
   (kind: DrawnKind): KeyRow['act'] =>
@@ -96,7 +97,13 @@ export const KEYS: readonly KeyRow[] = [
     words: 'Choose all cards',
     act: ({ empty, connecting }) => (empty || connecting ? null : { does: 'choose all' }),
   },
-  { keys: Object.keys(ARROWS), shift: false, held: true, words: 'Move the card', act: move(10) },
+  {
+    keys: Object.keys(ARROWS),
+    shift: false,
+    held: true,
+    words: 'Move what is chosen',
+    act: move(10),
+  },
   { keys: Object.keys(ARROWS), shift: true, held: true, words: 'Move it a little', act: move(1) },
   { keys: ['.'], also: ['>'], held: true, words: 'Make an image larger', act: size(20) },
   { keys: [','], also: ['<'], held: true, words: 'Make it smaller', act: size(-20) },

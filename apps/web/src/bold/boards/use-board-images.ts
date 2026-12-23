@@ -17,12 +17,17 @@ import {
 } from './board-uploads.ts'
 import { pictureSize } from './read-picture.ts'
 
-async function send({ file, name }: Ready, onPart: (part: number) => void): Promise<string> {
+async function send(
+  { file, name }: Ready,
+  onPart: (part: number) => void,
+  signal: AbortSignal,
+): Promise<string> {
   const form = new FormData()
-  form.append('file', file, file.name || name)
+  // Without the type that its ending claims: many a "photo.jpg" is a WebP, and the server looks at the bytes itself.
+  form.append('file', file.slice(), file.name || name)
   const track = ({ loaded, total }: { loaded: number; total: number }) =>
     onPart(total ? Math.min(1, loaded / total) : 0)
-  return parseUpload(await apiUpload('media', form, track, {}, 'POST')).mediaId
+  return parseUpload(await apiUpload('media', form, track, {}, 'POST', signal)).mediaId
 }
 
 /** Files on their way to the board: pasted, dropped or chosen, they all come here. */
@@ -57,6 +62,8 @@ export function useBoardImages(board: {
 
   /** Reads each and lays them side by side around that point; the point is asked for once the sizes are known. */
   async function take(files: readonly File[], at: () => Point) {
+    // Where the person is now, for the page may be left before the files are read.
+    const first = { sight: now.current.sight(), at: at() }
     const problems: string[] = []
     const ready: Ready[] = []
     for (const file of files) {
@@ -76,9 +83,10 @@ export function useBoardImages(board: {
         problems.push(unreadable(file))
       }
     }
-    const sight = now.current.sight()
+    const seen = now.current.sight()
+    const { sight, at: middle } = seen.w > 0 ? { sight: seen, at: at() } : first
     const row = sideBySide(ready.map(({ size }) => firstSize(size, sight.w)))
-    const boxes = placedAround(row, seenFirst(row, at(), sight), [
+    const boxes = placedAround(row, seenFirst(row, middle, sight), [
       ...now.current.taken(),
       ...start().boxes(),
     ])

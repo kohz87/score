@@ -66,15 +66,16 @@ function wanted({ key, shift, again }: KeyPress, now: KeyState): KeyAct | null {
   const once = <T>(act: T) => (again ? null : act)
   const step = shift ? 1 : 10
   const card = free && (chosen === 'item' || chosen === 'image')
+  const moves = card || (free && chosen === 'several')
   const image = free && chosen === 'image'
   const larger = image ? ({ does: 'size', by: 20 } as const) : null
   const smaller = image ? ({ does: 'size', by: -20 } as const) : null
   const table: Record<string, () => KeyAct | null> = {
     Tab: () => (now.empty || now.leaving ? null : { does: 'reach', by: shift ? -1 : 1 }),
-    ArrowLeft: () => (card ? { does: 'move', x: -step, y: 0 } : null),
-    ArrowRight: () => (card ? { does: 'move', x: step, y: 0 } : null),
-    ArrowUp: () => (card ? { does: 'move', x: 0, y: -step } : null),
-    ArrowDown: () => (card ? { does: 'move', x: 0, y: step } : null),
+    ArrowLeft: () => (moves ? { does: 'move', x: -step, y: 0 } : null),
+    ArrowRight: () => (moves ? { does: 'move', x: step, y: 0 } : null),
+    ArrowUp: () => (moves ? { does: 'move', x: 0, y: -step } : null),
+    ArrowDown: () => (moves ? { does: 'move', x: 0, y: step } : null),
     Enter: () =>
       once(
         chosen === 'item' || chosen === 'image'
@@ -155,6 +156,9 @@ test('everything the mouse does on a board has a key', () => {
     'click a card or a connection': [press('Tab'), state(), 'reach'],
     'click beside them': [press('Escape'), item, 'let go'],
     'drag a card': [press('ArrowRight'), item, 'move'],
+    'drag several cards': [press('ArrowRight'), state({ chosen: 'several' }), 'move'],
+    'draw a frame around cards with Shift': [press(' '), item, 'keep'],
+    'choose "Choose several" in the menu': [press(' '), item, 'keep'],
     'double-click a card': [press('Enter'), item, 'edit'],
     'right-click a card, for its menu with the two layers': [press('ContextMenu'), item, 'menu'],
     'press Connect': [press('c'), state(), 'connect'],

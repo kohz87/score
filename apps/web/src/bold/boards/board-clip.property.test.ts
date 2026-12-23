@@ -1,4 +1,9 @@
-import { BOARD_CHANGES_PER_STEP, BOARD_TEXT_MAX, BoardNewItemSchema } from '@score/contract'
+import {
+  BOARD_CHANGES_PER_STEP,
+  BOARD_TEXT_MAX,
+  BoardNewItemSchema,
+  compareBoardLayers,
+} from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
@@ -25,7 +30,12 @@ import { viewOf } from './board-view.ts'
 const place = fc.oneof(fc.nat(PLACE_MAX), fc.nat(600))
 const cards = fc.array(
   fc.record({
-    ...{ x: place, y: place, w: fc.integer({ min: 20, max: 4_000 }) },
+    ...{
+      x: place,
+      y: place,
+      w: fc.integer({ min: 20, max: 4_000 }),
+      h: fc.integer({ min: 20, max: 900 }),
+    },
     ...{
       kind: fc.constantFrom('sticky' as const, 'box' as const, 'frame' as const, 'image' as const),
     },
@@ -62,12 +72,15 @@ test('cards with the connections between them go through the clipboard to any bo
       const read = readClip(writeClip(clip))!
       expect(read).toEqual(clip)
       const other = new TestBoard('board-2')
-      const model = addedTogether(modelOf(other.read()), freshClip(read, { x, y }, []))
+      const fresh = freshClip(read, { x, y }, [])
+      const model = addedTogether(modelOf(other.read()), fresh)
       const { status } = { status: other.send(model.waiting).results.map((one) => one.status) }
       expect(new Set(status)).toEqual(new Set(['applied']))
 
       const old = [...server.copy.items.values()].filter(({ id }) => chosen.has(id))
-      const made = [...other.copy.items.values()]
+      expect(other.copy.items.size).toBe(old.length)
+      // In the order in which Copy lists them; the frames may have been added in another one.
+      const made = fresh.cards.map(({ id }) => other.copy.items.get(id)!)
       expect(made).toHaveLength(old.length)
       expect(made.some(({ id }) => server.copy.items.has(id))).toBe(false)
       // As a whole it was moved, and nothing else about it is another.
@@ -94,7 +107,7 @@ test('cards with the connections between them go through the clipboard to any bo
       const loose = (from: Iterable<(typeof made)[number]>) =>
         [...from]
           .filter(({ kind }) => kind !== 'frame')
-          .sort((a, b) => a.layer - b.layer)
+          .sort(compareBoardLayers)
           .map((one) => JSON.stringify(looks(one)))
       expect(loose(made)).toEqual(loose(old))
     }),

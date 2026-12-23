@@ -23,15 +23,20 @@ const ready = (name: string) => {
   }
 }
 function start() {
-  const open: { name: string; part(at: number): void; end(error?: unknown): Promise<void> }[] = []
+  const open: {
+    name: string
+    signal: AbortSignal
+    part(at: number): void
+    end(error?: unknown): Promise<void>
+  }[] = []
   const added: BoardNewItem[] = []
   const [failed, release] = [vi.fn(), vi.fn()]
   let list: readonly Upload[] = []
   const uploads = createUploads({
-    send: ({ name }, part) =>
+    send: ({ name }, part, signal) =>
       new Promise((resolve, reject) => {
         open.push({
-          ...{ name, part },
+          ...{ name, part, signal },
           async end(error) {
             if (error === undefined) resolve(mediaId)
             else reject(error as Error)
@@ -79,8 +84,7 @@ test('each becomes a card where its place was, three at a time, and its place go
 test('a failure says why, leaves the board alone, and can be tried again or let go', async () => {
   const { uploads, open, added, failed, release, now } = start()
   uploads.begin([ready('a'), ready('b')])
-  // What is on its way can't be let go: it would arrive all the same.
-  uploads.drop(now()[0]!.key)
+  // What is on its way isn't begun a second time.
   uploads.again(now()[0]!.key)
   expect([now().length, open.length]).toEqual([2, 2])
   await open[0]!.end(new ApiError(507, 'media_quota_exceeded', 'Full.'))
@@ -97,6 +101,26 @@ test('a failure says why, leaves the board alone, and can be tried again or let 
   expect(added).toHaveLength(1)
   uploads.drop(now()[0]!.key)
   expect([now().length, release.mock.calls.length]).toEqual([0, 2])
+})
+
+test('what is on its way or waits for its turn can be cancelled, and never comes after all (U2-9k)', async () => {
+  const { uploads, open, added, failed, release, now } = start()
+  uploads.begin(['a', 'b', 'c', 'd', 'e'].map(ready))
+  const keys = now().map(({ key }) => key)
+  uploads.drop(keys[4]!)
+  uploads.drop(keys[0]!)
+  expect(open.map(({ signal }) => signal.aborted)).toEqual([true, false, false])
+  expect(now().map(({ name }) => name)).toEqual(['b', 'c', 'd'])
+  // The browser says that it was stopped, and the next one begins.
+  await open[0]!.end(new DOMException('stopped', 'AbortError'))
+  expect(open.map(({ name }) => name)).toEqual(['a', 'b', 'c', 'd'])
+  // This one had arrived when it was cancelled.
+  uploads.drop(keys[1]!)
+  await open[1]!.end()
+  for (const one of open.slice(2)) await one.end()
+  expect(added.map(({ text }) => text)).toEqual(['c', 'd'])
+  expect([now().length, open.length, release.mock.calls.length]).toEqual([0, 4, 5])
+  expect(failed).not.toHaveBeenCalled()
 })
 
 test('when the page goes, what is on its way still arrives, and what fails is let go', async () => {

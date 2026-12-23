@@ -1,7 +1,10 @@
+import { BOARD_CHANGES_PER_STEP, type BoardNewItem } from '@score/contract'
 import { newId } from '../../data/ids.ts'
-import { PLACE_MAX, type Box, type Point } from './board-geometry.ts'
-import { acted, deleted, type BoardModel } from './board-model.ts'
 import type { Clip } from './board-clip.ts'
+import { PLACE_MAX, type Box, type Point } from './board-geometry.ts'
+import { framesAsListed } from './board-layers.ts'
+import { acted, actedTogether, type BoardModel } from './board-model.ts'
+import { viewOf } from './board-view.ts'
 
 // Several cards at once (RT.U2-8): where they go together, and one step for all of them, which one Undo takes back. Pure.
 
@@ -60,16 +63,41 @@ export function placedAround<T extends Box>(
   return boxes.map((box) => ({ ...box, x: box.x + by.x, y: box.y + by.y }))
 }
 
+/** Cards from back to front, as Copy lists them: they lie on each other as they did, frames too. */
 export function addedTogether(model: BoardModel, { cards, links }: Clip): BoardModel {
-  const step = newId()
-  const next = cards.reduce((now, item) => acted(now, { type: 'add', item }, { step }), model)
-  return links.reduce(
-    (now, { from, to }) => acted(now, { type: 'connect', id: newId(), from, to }, { step }),
-    next,
+  const isFrame = ({ kind }: BoardNewItem) => kind === 'frame'
+  const others = cards.filter((card) => !isFrame(card))
+  const { order, back } = framesAsListed(cards.filter(isFrame), viewOf(model).byId.values())
+  const changes = [
+    ...[...order, ...others].map((item) => ({ type: 'add', item }) as const),
+    ...links.map(({ from, to }) => ({ type: 'connect', id: newId(), from, to }) as const),
+  ]
+  const layers = back.map(({ id }) => ({ type: 'layer', id, to: 'back' }) as const)
+  const fits = changes.length + layers.length <= BOARD_CHANGES_PER_STEP
+  return actedTogether(model, fits ? [...changes, ...layers] : changes)
+}
+
+/** Deleting a card answers what it asked. */
+export function deletedTogether(model: BoardModel, ids: ReadonlySet<string>): BoardModel {
+  return actedTogether(
+    {
+      ...model,
+      questions: model.questions.filter(({ id }) => !ids.has(id)),
+      draft: model.draft && ids.has(model.draft.id) ? null : model.draft,
+    },
+    [...ids].map((id) => ({ type: 'delete', id })),
   )
 }
 
-export function deletedTogether(model: BoardModel, ids: Iterable<string>): BoardModel {
-  const step = newId()
-  return [...ids].reduce((now, id) => deleted(now, id, step), model)
+/** What is dragged is let go: one move for each card, together one act, or one new size; and none when it is as it was. */
+export function dropped(model: BoardModel, from: ReadonlyMap<string, Box>): BoardModel {
+  const { drag } = model
+  if (!drag) return model
+  const next = { ...model, drag: null }
+  if ('w' in drag)
+    return drag.w === from.get(drag.id)?.w ? next : acted(next, { type: 'size', ...drag })
+  const moves = [...drag.places]
+    .filter(([id, { x, y }]) => x !== from.get(id)?.x || y !== from.get(id)?.y)
+    .map(([id, { x, y }]) => ({ type: 'move', id, x, y }) as const)
+  return moves.length === 1 ? acted(next, moves[0]!) : actedTogether(next, moves)
 }
