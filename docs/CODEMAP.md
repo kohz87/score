@@ -1098,7 +1098,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
-- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing. No route serves one yet.
+- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`) and `tidy.ts` aren't started by the server yet (RT.U3-8).
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1333,6 +1333,12 @@ likely to be the entry point for a change.
 - `apps/server/src/apps/scan.ts` — finds scripts and attributes in HTML by the standard's rules, in one pass.
 - `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
 - `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`); add a newer one here when the reach test says so.
+- `apps/server/src/apps/apps.ts` — `createApps`: the way in to stored apps for routes and tools; all of it is the person's, but for `propose`, an agent's version that waits.
+- `apps/server/src/apps/versions.ts` — who makes a version and what then runs, pure.
+- `apps/server/src/apps/store.ts` — the only SQL on `apps` and `app_versions`; `tidy.ts` takes away what was deleted 30 days ago, `today.ts` sums a day of `app_calls`.
+- `apps/server/src/apps/source.ts` — reads the page an app is made from: a workspace file, an upload or a page typed into the chat; `names.ts` names it.
+- `apps/server/src/apps/problems.ts` — what of a page won't work as an app, in sentences.
+- `apps/server/src/apps/renewal.ts` — what RT.U3-5 gives: the job behind an app's schedule.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1623,6 +1629,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
+- `apps/server/src/http/apps.ts` — the routes of apps, but for asking a model and renewing the data.
 - `apps/server/src/domain/hermes-copy/` — the copy from Hermes; `types.ts`: what its parts hand each other.
 - `apps/server/src/domain/hermes-copy/plan.ts` — what a move would do, pure; `plan-{texts,notes,skills,items}.ts` are its parts.
 - `apps/server/src/domain/hermes-copy/preview.ts` — reads, plans, digest, what the browser gets.
@@ -1865,7 +1872,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
-- `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
+- `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
 - `apps/server/test/domain/` — domain tests split by feature, with shared approval, exchange, and budget harnesses.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, including feature-split SQLite and SSE suites.
@@ -1942,6 +1949,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/boards/` — boards: `converge.property.test.ts` (three writers, lost answers, cut connections), `undo.property.test.ts`, `changes.test.ts` (who wins, limits), `undo.test.ts` (each reason to stay), `place.property.test.ts`, `tidy.test.ts`, `reset-history.test.ts`; `helpers.ts` holds a browser's copy, `random.ts` the random changes.
 - `apps/server/test/score/boards-join.test.ts` — boards on a whole server in fake mode: the sample, the agent that draws, the clean-up, one boards object.
 - `apps/server/test/http/boards.test.ts` — the routes of boards: pairing, no author in a body, events, a full list.
+- `apps/server/test/http/apps.test.ts` — the routes of apps: pairing, one app for one key, the page, deleting and bringing back, today's use.
 - `apps/server/test/hub/ingest-helpers.ts` — shared ingest test harness: temp database, migrations, ingest setup and teardown, event and observation factories, row readers and second connections.
 - `apps/server/test/triggers/webhooks-helpers.ts` — shared webhook test app, clock, pairing, trigger factory and request/job helpers.
 - `apps/server/test/workflows/http-helpers.ts` — shared workflow HTTP app setup, paired-session request helpers and default definition factory.
