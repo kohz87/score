@@ -133,7 +133,9 @@ docs/                plan, architecture, contract, setup, spike, design referenc
 
 ## Design rules
 **Branch `v2`:** `docs/design/v2/` is the binding design (decision 190) and wins over the sections below where they differ.
-The protected-surface rules below always apply.
+The protected-surface rules below always apply. One page of it is replaced by the owner's word (2026-12-23, RT.U1-30): there
+is no page "Needs you"; a bell at the head of the rail, and in the phone's bottom bar, opens the same cards in a panel over
+any page.
 
 **The new shell (`/b`, PLAN 11, decision 113: dark by default).** `docs/design/bold/prototype.html` (an exact copy of
 the owner's live prototype) and the boards in `docs/design/bold/` are the source of truth for every screen of the new

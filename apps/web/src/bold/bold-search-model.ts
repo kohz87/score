@@ -100,6 +100,8 @@ export const RESULT_LIMIT = 30
 
 /** Other words a rail page is looked for by. */
 const PAGE_WORDS: Record<string, string> = { reports: 'usage' }
+/** What the rail opens: its pages, and what needs you, which the bell shows over any of them (RT.U1-30). */
+const PAGES = [...RAIL_ITEMS, { view: 'needs', label: 'Needs you', to: '/b/needs-you' }]
 
 const stateLabel: Record<Job['state'], string> = {
   open: 'open',
@@ -321,15 +323,13 @@ export function buildBoldSearchGroups(input: BoldSearchInput): BoldSearchGroup[]
 
   // The rail's pages, only once something is typed: the opening list stays as it was. First, so the limit never cuts them.
   const pages: BoldSearchResult[] = query
-    ? RAIL_ITEMS.filter((item) => matches(query, item.label, PAGE_WORDS[item.view])).map(
-        (item) => ({
-          kind: 'page',
-          id: `page:${item.view}`,
-          title: item.label,
-          hint: null,
-          to: item.to,
-        }),
-      )
+    ? PAGES.filter((item) => matches(query, item.label, PAGE_WORDS[item.view])).map((item) => ({
+        kind: 'page',
+        id: `page:${item.view}`,
+        title: item.label,
+        hint: null,
+        to: item.to,
+      }))
     : []
 
   const groups: BoldSearchGroup[] = [

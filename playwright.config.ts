@@ -19,7 +19,7 @@ const attemptsSpec = /attempts\.spec\.ts$/
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
 const scoreAgentSpec =
-  /(?:score-(?:agent|pages|code|made-files|screen|tools|team|card|settings|memory-skills|helpers|tasks|repeating)|v2-boards|v2-boards-images|v2-apps-use)\.spec\.ts$/
+  /(?:score-(?:agent|pages|code|made-files|screen|tools|team|card|settings|memory-skills|helpers|tasks|repeating|claude-code)|v2-boards|v2-boards-images|v2-apps-use)\.spec\.ts$/
 // The screens that make endpoints, keys and a Score agent: the same, and it sets a security password.
 const providersPort = String(Number(webPort) + 3)
 const providersURL = `http://127.0.0.1:${providersPort}`
@@ -45,6 +45,7 @@ process.env.TMPDIR = scratch
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: true,
   // Several builders share one machine: each e2e run takes a bounded share (SCORE_E2E_WORKERS overrides).
@@ -79,7 +80,8 @@ export default defineConfig({
     {
       name: 'chromium',
       testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, /e2e\/readme\//],
-      use: { ...devices['Desktop Chrome'] },
+      // Paired, as a person's browser is: an unpaired one gets no live events (RT.U1-30; e2e/global-setup.ts).
+      use: { ...devices['Desktop Chrome'], storageState: join(runDir, 'paired-state.json') },
     },
   ],
   // E2E runs the production build (what the owner runs): one Score process serving the built web app on the web port.

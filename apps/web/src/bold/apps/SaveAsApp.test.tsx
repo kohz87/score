@@ -48,7 +48,7 @@ test('a page is saved under the name the person gives it, after what won’t wor
   const stage = await open()
   // The same address reads the list.
   stage.others['/api/apps'] = ({ method, body }) => {
-    if (method === 'GET') return { apps: [] }
+    if (method === 'GET') return { apps: [], scripts: { run: true } }
     made.push(body)
     return Response.json(testApp({ id: 'new', name: 'Our timer' }), { status: 201 })
   }
@@ -74,7 +74,10 @@ test('refused: why; a lost answer: the same key again, or the app that is there 
   let there = false
   stage.others['/api/apps'] = ({ method }) =>
     method === 'GET'
-      ? { apps: there ? [testApp({ id: 'new', from: from(FILE) })] : [] }
+      ? {
+          apps: there ? [testApp({ id: 'new', from: from(FILE) })] : [],
+          scripts: { run: true },
+        }
       : Response.json(testApp({ id: 'new' }), { status: 201 })
   await press('Save as app')
   stage.next.push(refusal(412, 'The page changed after you opened it.'), 'dropped')

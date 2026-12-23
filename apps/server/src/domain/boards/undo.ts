@@ -9,6 +9,7 @@ import {
   FULL_OF_LINES,
   PERSON,
   sameWho,
+  setsPlace,
   type Back,
   type BoardState,
   type Card,
@@ -201,9 +202,16 @@ function opposite(
       return [step({ type: 'move', id: card.id, x: before.card!.x!, y: before.card!.y! })]
     }
     case 'size': {
-      const card = unchanged(change.id, 'sizeSeq')
-      if (typeof card === 'string') return card
-      return [step({ type: 'size', id: card.id, w: before.card!.w! })]
+      const now = standing(change.id)
+      if (!now) return CARD_GONE
+      const places = setsPlace(change, now)
+      for (const field of ['sizeSeq', 'posSeq'] as const) {
+        const card = (field === 'sizeSeq' ? now.image : places) ? unchanged(now.id, field) : now
+        if (typeof card === 'string') return card
+      }
+      const { x, y, w, h } = before.card as Card
+      const rest = { ...(!now.image && { h }), ...(places && { x, y }) }
+      return [step({ type: 'size', id: now.id, w, ...rest })]
     }
     case 'text': {
       const card = unchanged(change.id, 'textSeq')

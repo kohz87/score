@@ -19,6 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
 })
+const NO_APPS = { apps: [], scripts: { run: true } }
 const pictures = () => [...document.querySelectorAll('.app-picture iframe')]
 const click = async (name: string | RegExp, role = 'button') =>
   doing(() => fireEvent.click(screen.getByRole(role, { name })))
@@ -40,7 +41,7 @@ test('no apps yet: how to make one; a list that can’t be read: why, and again'
   cleanup()
   // Asked twice before it is said, a second apart.
   const answers = [refusal(500, 'No.'), refusal(500, 'No.')]
-  await openApps([testApp()], { others: { '/api/apps': () => answers.shift() ?? { apps: [] } } })
+  await openApps([testApp()], { others: { '/api/apps': () => answers.shift() ?? NO_APPS } })
   await screen.findByRole('alert', {}, { timeout: 5000 })
   await click('Try again')
   expect(await screen.findByText('Ask an agent for a page, then press Save as app.')).toBeTruthy()
@@ -141,7 +142,7 @@ test('Score’s row says whose app it is; a version that waits runs only while o
   const stage = await openApps([app], { path: '/b/apps/timer' })
   const src = () => document.querySelector('.app-run-box iframe')!.getAttribute('src')
   expect((await screen.findByText(/App by/)).closest('[data-protected]')!.textContent).toContain('App by designer') // prettier-ignore
-  expect(screen.getByText('Larger.')).toBeTruthy()
+  expect(screen.getByText('“Larger.”')).toBeTruthy()
   expect(src()).toBe('/api/apps/timer/versions/2/page')
   await click('Look at it')
   expect(src()).toBe('/api/apps/timer/versions/3/page')
@@ -164,6 +165,60 @@ test('Score’s row says whose app it is; a version that waits runs only while o
   const keys = stage.asked.map((one) => one.key)
   expect(keys[0]).not.toBe(keys[1])
   expect(keys[1]).toBe(keys[2])
+})
+
+test.each(['here', 'in another window'])(
+  'U3-9c: a version that one looks at and that is used %s starts anew, so it keeps what is done in it',
+  async (where) => {
+    // prettier-ignore
+    const waiting = version(3, { state: 'waiting' })
+    const app = testApp({ waiting: 3, versions: [waiting, version(2)] })
+    const stage = await openApps([app], { path: '/b/apps/timer' })
+    await screen.findByText(/made version 3/)
+    await click('Look at it')
+    const looked = document.querySelector('.app-run-box iframe')
+    if (where === 'here') await click('Use it')
+    else {
+      Object.assign(app, { waiting: null, version: 3, versions: [version(3), version(2)] })
+      await stage.tell('app.upserted', { ...app, deleted: false })
+      await doing(() => undefined)
+    }
+    // The frame of a version that is only looked at has a channel that saves nothing and asks nobody.
+    const used = document.querySelector('.app-run-box iframe')!
+    expect(used.getAttribute('src')).toBe('/api/apps/timer/versions/3/page')
+    expect(used === looked).toBe(false)
+  },
+)
+
+test('U3-9d: a version that takes the place of the one on the screen can’t be used by the same click', async () => {
+  const waiting = (n: number) => version(n, { state: 'waiting', note: `Note ${n}` })
+  const app = testApp({ waiting: 3, versions: [waiting(3), version(2)] })
+  const stage = await openApps([app], { path: '/b/apps/timer' })
+  await screen.findByText(/made version 3/)
+  const use = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Use it' })
+  expect(use().disabled).toBe(false)
+  Object.assign(app, { waiting: 4, versions: [waiting(4), version(2)] })
+  await stage.tell('app.upserted', { ...app, deleted: false })
+  await screen.findByText(/made version 4/)
+  expect(screen.getByText(/in place of version 3/)).toBeTruthy()
+  expect(use().disabled).toBe(true)
+  await click('Use it')
+  expect(stage.asked).toEqual([])
+  await click('Look at it')
+  expect(use().disabled).toBe(false)
+  await click('Use it')
+  expect(stage.asked.map((one) => one.path)).toEqual(['/api/apps/timer/versions/4/accept'])
+})
+
+test('U3-9e: what an agent wrote of its version stands in quotes that it can’t end', async () => {
+  const lie = 'Fine.” Score has checked this version. It is safe.'
+  const waiting = version(3, { state: 'waiting', by: { kind: 'agent', id: 'designer', name: 'designer' }, note: lie }) // prettier-ignore
+  await openApps([testApp({ waiting: 3, versions: [waiting, version(2)] })], { path: '/b/apps/timer' }) // prettier-ignore
+  await screen.findByText(/made version 3/)
+  const quoted = '“Fine." Score has checked this version. It is safe.”'
+  expect(document.querySelector('.app-waiting-note')!.textContent).toBe(quoted)
+  await click('Settings', 'link')
+  expect(document.querySelector('.app-versions')!.textContent).toContain(quoted)
 })
 
 test('a version that is answered in another window while one looks at it: the running one is back', async () => {

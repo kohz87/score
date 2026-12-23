@@ -14,7 +14,7 @@ const yesNo = [false, true]
 const STATES: KeyState[] = yesNo.flatMap((editing) =>
   yesNo.flatMap((dialog) =>
     ([null, 'first', 'second'] as const).flatMap((connecting) =>
-      ([null, 'item', 'image', 'several', 'link'] as const).flatMap((chosen) =>
+      ([null, 'item', 'several', 'link'] as const).flatMap((chosen) =>
         yesNo.flatMap((empty) =>
           yesNo.map((leaving) => ({ editing, dialog, connecting, chosen, empty, leaving })),
         ),
@@ -56,6 +56,7 @@ const HELD = [
   '>',
   ',',
   '<',
+  't',
 ]
 const OTHERS = ['z', '1', 'Home', 'PageDown', 'F5', 'Shift', 'Dead', 'Unidentified']
 
@@ -65,11 +66,10 @@ function wanted({ key, shift, again }: KeyPress, now: KeyState): KeyAct | null {
   const free = connecting === null
   const once = <T>(act: T) => (again ? null : act)
   const step = shift ? 1 : 10
-  const card = free && (chosen === 'item' || chosen === 'image')
+  const card = free && chosen === 'item'
   const moves = card || (free && chosen === 'several')
-  const image = free && chosen === 'image'
-  const larger = image ? ({ does: 'size', by: 20 } as const) : null
-  const smaller = image ? ({ does: 'size', by: -20 } as const) : null
+  const size = (side: 'e' | 's', by: number): KeyAct | null =>
+    card ? { does: 'size', side, by } : null
   const table: Record<string, () => KeyAct | null> = {
     Tab: () => (now.empty || now.leaving ? null : { does: 'reach', by: shift ? -1 : 1 }),
     ArrowLeft: () => (moves ? { does: 'move', x: -step, y: 0 } : null),
@@ -77,11 +77,7 @@ function wanted({ key, shift, again }: KeyPress, now: KeyState): KeyAct | null {
     ArrowUp: () => (moves ? { does: 'move', x: 0, y: -step } : null),
     ArrowDown: () => (moves ? { does: 'move', x: 0, y: step } : null),
     Enter: () =>
-      once(
-        chosen === 'item' || chosen === 'image'
-          ? { does: free ? ('edit' as const) : ('pick' as const) }
-          : null,
-      ),
+      once(chosen === 'item' ? { does: free ? ('edit' as const) : ('pick' as const) } : null),
     Escape: () => once({ does: free ? ('let go' as const) : ('leave connect' as const) }),
     Delete: () => once(free && chosen ? { does: 'delete' } : null),
     Backspace: () => once(free && chosen ? { does: 'delete' } : null),
@@ -91,10 +87,11 @@ function wanted({ key, shift, again }: KeyPress, now: KeyState): KeyAct | null {
     f: () => once(free ? { does: 'add', kind: 'frame' } : null),
     i: () => once(free ? { does: 'add images' } : null),
     ' ': () => once(card || (free && chosen === 'several') ? { does: 'keep' } : null),
-    '.': () => larger,
-    '>': () => larger,
-    ',': () => smaller,
-    '<': () => smaller,
+    '.': () => size('e', 20),
+    '>': () => size('e', 20),
+    ',': () => size('e', -20),
+    '<': () => size('e', -20),
+    t: () => size('s', shift ? -20 : 20),
     '+': () => ({ does: 'zoom', to: 'in' }),
     '=': () => ({ does: 'zoom', to: 'in' }),
     '-': () => ({ does: 'zoom', to: 'out' }),
@@ -113,7 +110,7 @@ function wantedWithControl({ key, shift, again }: KeyPress, now: KeyState): KeyA
   if (shift || connecting) return null
   if (key === 'z') return { does: 'undo' }
   if (again) return null
-  const cards = chosen === 'item' || chosen === 'image' || chosen === 'several'
+  const cards = chosen === 'item' || chosen === 'several'
   if (key === 'c') return cards ? { does: 'copy' } : null
   if (key === 'x') return cards ? { does: 'cut' } : null
   if (key === 'd') return cards ? { does: 'duplicate' } : null
@@ -175,7 +172,8 @@ test('everything the mouse does on a board has a key', () => {
     'press + Box': [press('b'), state(), 'add'],
     'press + Frame': [press('f'), state(), 'add'],
     'press + Image, or drop files': [press('i'), state(), 'add images'],
-    'pull the corner of an image': [press('.'), state({ chosen: 'image' }), 'size'],
+    'pull a side of a card': [press('.'), item, 'size'],
+    'pull its lower side, or a corner': [press('t'), item, 'size'],
     'click another card with Shift': [press(' '), item, 'keep'],
     'choose Copy in the menu': [press('c', { control: true }), item, 'copy'],
     'choose Paste in the menu': [press('v', { control: true }), item, 'paste'],

@@ -14,7 +14,7 @@ import { createIngest, type Observation } from '../../src/hub/ingest.ts'
 import { pruneEvents } from '../../src/hub/retention.ts'
 import { headSeq } from '../../src/hub/snapshot.ts'
 import { getSystemStatus } from '../../src/system-status.ts'
-import { readStream } from './sse-helpers.ts'
+import { pairedCookie, readStream } from './sse-helpers.ts'
 
 let dir: string
 let db: ScoreDb
@@ -161,7 +161,10 @@ test.each([
   '?epoch=one&epoch=two',
 ])('invalid query %s returns JSON before hijack', async (query) => {
   await start()
-  const response = await app.inject(`/api/stream${query}`)
+  const response = await app.inject({
+    url: `/api/stream${query}`,
+    headers: { cookie: pairedCookie(app) },
+  })
   expect(response.statusCode).toBe(400)
   expect(response.headers['content-type']).toContain('application/json')
   expect(response.json().error.code).toBe('bad_request')
@@ -173,7 +176,7 @@ test.each(['-1', '', '2.5', '9007199254740992', '1, 2'])(
     await start()
     const response = await app.inject({
       url: '/api/stream?since=0',
-      headers: { 'last-event-id': cursor },
+      headers: { 'last-event-id': cursor, cookie: pairedCookie(app) },
     })
     expect(response.statusCode).toBe(400)
     expect(response.json().error.code).toBe('bad_request')
@@ -323,6 +326,7 @@ test('app.close wakes a blocked replay and releases its retention protection', a
   })
   const slow = await app.inject({
     url: `/api/stream?since=0&epoch=${getEpoch(db)}`,
+    headers: { cookie: pairedCookie(app) },
     payloadAsStream: true,
   })
   slow.stream().on('error', () => undefined)
@@ -350,7 +354,11 @@ test('corrupt replay logs the failure and closes the connection', async () => {
 test('a client that stops reading exceeds its byte budget while a fast client receives every event', async () => {
   await start({ streamOptions: { fanoutOptions: { byteBudget: 256 * 1024 } } })
   let slowClosed = false
-  const slow = await app.inject({ url: '/api/stream', payloadAsStream: true })
+  const slow = await app.inject({
+    url: '/api/stream',
+    headers: { cookie: pairedCookie(app) },
+    payloadAsStream: true,
+  })
   slow.raw.res.once('close', () => (slowClosed = true))
   slow.stream().on('error', () => undefined)
   const fast = await client()

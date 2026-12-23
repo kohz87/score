@@ -28,22 +28,23 @@ const FOUR_NUMBERS = new RegExp(
 const HIDDEN = /%(?:[01][0-9a-f]|7f)/i
 const WITH_PASSWORD = /^[a-z][a-z0-9+.-]*:\/\/[^/@]*:[^/]*@/i
 
+const OTHER_FORM =
+  'Code pushes to and pulls from addresses like “https://host/path” or “git@host:path” only, and this folder’s remote has another one.'
 const no = (reason: string): AddressCheck => ({ ok: false, reason })
 
 export function checkAddress(address: string): AddressCheck {
+  // First, for the other looks take long on a long text.
+  if (address.length > ADDRESS_MAX) return no(OTHER_FORM)
   // Nobody's key is repeated in a sentence, so none of these say the address.
   if (WITH_PASSWORD.test(address) || redactKeys(address) !== address)
     return no(
       'The address of this folder’s remote has a password in it, so Score doesn’t use it. Take it out with “git remote set-url”, and sign in to Git in your own terminal.',
     )
   if (
-    address.length > ADDRESS_MAX ||
     HIDDEN.test(address) ||
     (NUMBER_HOST.test(address) && !FOUR_NUMBERS.test(address)) ||
     !(URL_FORM.test(address) || SHORT_FORM.test(address))
   )
-    return no(
-      'Code pushes to and pulls from addresses like “https://host/path” or “git@host:path” only, and this folder’s remote has another one.',
-    )
+    return no(OTHER_FORM)
   return { ok: true }
 }

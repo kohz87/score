@@ -77,6 +77,14 @@ export function startBackgroundServices({
     )
   }, 10_000)
   lifecycle.deliverySweep.unref()
+  const tidyCode = () => {
+    const tidied = app?.code?.tidy()
+    if (tidied)
+      lifecycle.track(
+        tidied.catch((error: unknown) => app?.log.error({ err: error }, 'Cleaning up Code failed')),
+      )
+  }
+  tidyCode()
   lifecycle.retention = setInterval(
     () => {
       if (lifecycle.stopping) return
@@ -100,6 +108,7 @@ export function startBackgroundServices({
       } catch (error) {
         app?.log.error({ err: error }, 'Cleaning up deleted apps failed')
       }
+      tidyCode()
       try {
         if (kanbanAttemptsEnabled()) pruneKanbanAttempts(db)
       } catch (error) {

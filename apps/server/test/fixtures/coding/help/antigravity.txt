@@ -1,0 +1,10 @@
+Hand-made for the tests, not recorded: only the flags Score uses, as Google's page about headless use names them.
+
+Flags:
+  -p, --print <prompt>              Run one prompt without the interactive screen
+  --output-format <format>          Output format with -p (text, json, stream-json)
+  --mode <mode>                     Execution mode (plan, accept-edits)
+  --sandbox                         Run with the sandbox
+  --conversation <id>               Resume a conversation
+  --model <model>                   Model for this run
+  --dangerously-skip-permissions    Allow every action without asking

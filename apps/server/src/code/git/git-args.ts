@@ -43,6 +43,13 @@ const diff = (...which: string[]) =>
     ...['--find-renames', '--submodule=short', '--ignore-submodules=dirty', '--unified=3'],
     ...['--src-prefix=a/', '--dst-prefix=b/', '--', '{paths}'],
   )
+/** Between two commits; the folder's own order of files is left out. */
+const between = (...how: string[]) =>
+  read(
+    ...['diff', ...how, '--no-ext-diff', '--no-textconv', '--no-color', '--no-relative'],
+    ...['--find-renames', '--submodule=short', '--unified=3', '--src-prefix=a/', '--dst-prefix=b/'],
+    ...['-O/dev/null', '{old}', '{id}', '--'],
+  )
 // `author.name` of the folder would win over `user.name`.
 const signed = ({ name, email }: CodeAuthor) =>
   settings(
@@ -110,6 +117,8 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['--no-auto-maintenance', '--', '{file}', '{source}'],
   ),
   track: write(...signed(author), 'update-ref', '-m', 'in Score', '{ref}', '{id}'),
+  follows: read('config', '--local', '--includes', '--get', '{name}'),
+  follow: write('config', '--local', '--replace-all', '{name}', '{value}'),
   within: read('merge-base', '--is-ancestor', '{old}', '{id}'),
   // `branch.*.mergeOptions` of the folder comes first, so all that it could ask for is taken back.
   forward: write(
@@ -117,6 +126,11 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['merge', '--ff-only', '--no-squash', '--commit', '--no-autostash', '--no-overwrite-ignore'],
     ...['--no-verify-signatures', '--no-stat', '--no-progress', '{id}'],
   ),
+
+  // For a review (RT.U4-9).
+  base: read('merge-base', '{ref}', '{id}'),
+  changedNames: between('--raw', '-z', '--no-abbrev'),
+  changedTexts: between('--patch'),
 })
 export type GitCommands = ReturnType<typeof gitCommands>
 

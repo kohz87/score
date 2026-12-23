@@ -2,6 +2,7 @@ import type { AgentSummary } from '@score/contract'
 import {
   useId,
   useMemo,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -11,6 +12,7 @@ import { canvasSize, type Box } from './board-geometry.ts'
 import type { BoardModel } from './board-model.ts'
 import type { BoardView } from './board-view.ts'
 import { cardWords, KEYS_HELP } from './board-words.ts'
+import { BoardGrips } from './BoardGrips.tsx'
 import { BoardItemView, type ItemActs } from './BoardItemView.tsx'
 import { BoardLines } from './BoardLines.tsx'
 import { BoardQuestion } from './BoardQuestion.tsx'
@@ -35,6 +37,7 @@ export function BoardCanvas({
   link,
   from,
   menu,
+  grips,
   uploads,
   onAgain,
   onDrop,
@@ -58,6 +61,8 @@ export function BoardCanvas({
   link: string | null
   from: string | null
   menu: string | null
+  /** The card can be made larger and smaller. */
+  grips: boolean
   uploads: readonly Upload[]
   onAgain: (key: string) => void
   onDrop: (key: string) => void
@@ -88,10 +93,12 @@ export function BoardCanvas({
     ...questions.map(({ card }) => ({ x: card.x, y: card.y + card.h, ...ASKS })),
   ]
   const size = canvasSize(boxes)
+  const chosen = card === null ? undefined : byId.get(card)
   const cardOf = (event: MouseEvent) => {
     const target = event.target as Element
     if (target.closest('textarea, button, .board-question, .board-upload')) return undefined
-    return target.closest<HTMLElement>('[data-board-item]')?.dataset.boardItem
+    const at = target.closest<HTMLElement>('[data-board-item], [data-board-grip]')?.dataset
+    return at?.boardItem ?? at?.gripOf
   }
   return (
     <div
@@ -129,7 +136,12 @@ export function BoardCanvas({
       <div className="board-sized" style={{ width: size.w * zoom, height: size.h * zoom }}>
         <div
           className="board-inner"
-          style={{ width: size.w, height: size.h, transform: `scale(${zoom})` }}
+          style={
+            {
+              ...{ width: size.w, height: size.h, transform: `scale(${zoom})` },
+              '--board-zoom': zoom,
+            } as CSSProperties
+          }
         >
           <BoardLines links={view.links} byId={view.byId} size={size} selected={link} />
           {view.items.map(({ item, rank }) => (
@@ -140,7 +152,6 @@ export function BoardCanvas({
               rank={rank}
               agent={item.by.kind === 'agent' ? byAgent.get(item.by.id) : undefined}
               selected={ids.has(item.id)}
-              grip={item.image !== undefined && card === item.id}
               from={from === item.id}
               menuOpen={menu === item.id}
               editing={model.draft?.id === item.id ? model.draft.text : null}
@@ -168,6 +179,7 @@ export function BoardCanvas({
               />
             </div>
           ))}
+          {chosen && grips && <BoardGrips id={chosen.id} box={chosen} zoom={zoom} />}
           {marked && (
             <div
               className="board-marked"

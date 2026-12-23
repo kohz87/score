@@ -1,0 +1,106 @@
+/* RT.U1-30: the bell's panel. Beside the rail on a computer, over the page a person is on; on a phone a sheet from the top
+   down to the bottom bar, so the bell stays in reach. Above everything a page draws of its own (its sheets are at 90). */
+[data-ui='bold'] .bold-needs-panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail-w) + env(safe-area-inset-left, 0px));
+  z-index: 95;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - var(--rail-w) - env(safe-area-inset-left, 0px)));
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 16px 0 40px rgb(0 0 0 / 25%);
+}
+
+[data-ui='bold'] .bold-needs-panel[hidden] {
+  display: none;
+}
+
+[data-ui='bold'] .bold-needs-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5) var(--s3);
+}
+
+[data-ui='bold'] .bold-needs-top h2 {
+  margin: 0;
+  font: 700 20px/1.3 var(--font-d);
+  outline: none;
+}
+
+/* The list keeps its own place (use-still-place.ts): the browser's guess would add to it. */
+[data-ui='bold'] .bold-needs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .bold-needs-list {
+  box-sizing: border-box;
+  padding: var(--s3) var(--s5) var(--s6);
+}
+
+/* Where it is asked stands small beside the card's own words. */
+[data-ui='bold'] .bold-needs-list :is(.bold-needs-head, .bold-needs-run) .btn {
+  flex: none;
+  padding: 0 var(--s2);
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-needs-list :is(.bold-needs-head, .bold-needs-run) .btn:hover {
+  color: var(--ink);
+}
+
+/* As on a phone (bold-room-needs.css): the name and the title run on as one sentence, so no line starts with the dot. */
+[data-ui='bold'] .bold-needs-panel .bold-request-head:has(> b + span:not([class])) {
+  display: block;
+}
+
+[data-ui='bold'] .bold-needs-panel .bold-request-head:has(> b + span:not([class])) > * {
+  margin-right: var(--s1);
+}
+
+[data-ui='bold']
+  .bold-needs-panel
+  .bold-request-head:has(> b + span:not([class]))
+  > .agent-glyph--tile {
+  margin-right: calc(var(--s2) - 2px);
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-needs-panel {
+    left: 0;
+    right: 0;
+    bottom: calc(
+      57px + env(safe-area-inset-bottom, 0px)
+    ); /* the bottom bar's height (shell-rail.css) */
+    width: auto;
+    padding-top: env(safe-area-inset-top, 0px);
+    border-right: 0;
+    box-shadow: none;
+  }
+}
+
+/* While a phone's keyboard is up the bottom bar is away (message-edit.css) and the panel ends above the keys. */
+@media (max-width: 600px) {
+  html[data-keyboard] [data-ui='bold'] .bold-needs-panel {
+    bottom: var(--keyboard, 0px);
+  }
+}
+
+/* The safe-look banner stays in sight below the panel, as it does below the page (bold-fit.css). */
+body:has(.look-banner) [data-ui='bold'] .bold-needs-panel {
+  bottom: calc(var(--look-banner-height, 60px) + var(--look-banner-bottom, 16px) + 8px);
+}

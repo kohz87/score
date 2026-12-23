@@ -8,14 +8,19 @@ import { pair } from './pair.ts'
 
 // RT.E1: an agent of a turned-off engine, as a 3.x database holds it. It can't be added any more, so it is written
 // straight into the run's own throwaway database. Its page keeps it, says why it is off and offers only Remove.
-for (const [runtime, label, name] of [
-  ['claude-code', 'Claude Code', 'Claude Code'],
-  ['antigravity', 'Antigravity', 'Antigravity (agy)'],
+for (const [runtime, label, sentence] of [
+  [
+    ...(['claude-code', 'Claude Code'] as const),
+    'Claude Code is turned off. You can turn it on in Settings › Connections.',
+  ],
+  [
+    ...(['antigravity', 'Antigravity'] as const),
+    'Antigravity is turned off. You can turn it on in Settings › Connections.',
+  ],
 ] as const) {
   test(`a ${label} agent from before shows as turned off`, async ({ page }) => {
     test.setTimeout(90_000)
     const id = `off-${runtime.slice(0, 3)}-${Date.now().toString(36)}`
-    const sentence = `${name} is turned off in this version of Score.`
     const home = process.env['SCORE_E2E_HOME']
     if (!home) throw new Error('SCORE_E2E_HOME is not set')
     const workspace = join(home, 'home', 'off-workspace')

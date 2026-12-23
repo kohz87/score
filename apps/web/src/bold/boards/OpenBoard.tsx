@@ -1,12 +1,12 @@
 import type { AgentSummary } from '@score/contract'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
 import { AskToDraw } from './AskToDraw.tsx'
 import { clipOf, fits, freshClip, middleOf, noteOf, TEXT_CUT, TOO_MANY } from './board-clip.ts'
 import type { Clip, Pasted } from './board-clip.ts'
-import { covers, linkNear, newCard, pulled, ZOOM, zoomed } from './board-geometry.ts'
+import { covers, linkNear, newCard, ZOOM, zoomed } from './board-geometry.ts'
 import type { Box, DrawnKind, Point } from './board-geometry.ts'
 import { addedTogether, deletedTogether, dropped, placedAround } from './board-group.ts'
 import { acted, begun, chosen, connectedBy, ended, givenUp, typing } from './board-model.ts'
@@ -26,12 +26,15 @@ import { canUndo, unsentOf } from './undo-list.ts'
 import { useBoardChoice } from './use-board-choice.ts'
 import { useBoardClipboard } from './use-board-clipboard.ts'
 import { useBoardDrop } from './use-board-drop.ts'
+import { useBoardFit } from './use-board-fit.ts'
 import { useBoardImages } from './use-board-images.ts'
 import { useBoardKeys } from './use-board-keys.ts'
 import { NO_LIST } from '../bold-shell-model.ts'
 import { focusBack } from '../move-from-hermes/MoveFrame.tsx'
 import { useBoard } from './use-board.ts'
 import { useBoardPointer } from './use-board-pointer.ts'
+import { useBoardSize } from './use-board-size.ts'
+import { useBoardZoom } from './use-board-zoom.ts'
 
 /** One board: tools, canvas and the panel beside it. Its `key` is the board's id. */
 export function OpenBoard({
@@ -43,8 +46,8 @@ export function OpenBoard({
   name: string
   agents: readonly AgentSummary[]
 }) {
-  const { phase, error, model, view, session, connected } = useBoard(boardId)
-  const [zoom, setZoom] = useState(1)
+  const { phase, error, model, view: raw, session, connected } = useBoard(boardId)
+  const { view, fit } = useBoardFit(raw, model?.draft ?? null)
   const [connecting, setConnecting] = useState<{ from: string | null } | null>(null)
   const [menu, setMenu] = useState<{ id: string; byKey: boolean } | null>(null)
   /** The frame that Shift and the mouse are drawing, to choose what it covers. */
@@ -57,19 +60,10 @@ export function OpenBoard({
   const [said, setSaid] = useState({ words: '', nth: 0 })
   const say = useCallback((words: string) => setSaid(({ nth }) => ({ words, nth: nth + 1 })), [])
   const scroller = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useBoardZoom(scroller, Boolean(model && view))
   const chooser = useRef<HTMLInputElement>(null)
   const choice = useBoardChoice(view, say)
-
-  // What is at the canvas' corner stays there when the zoom changes.
-  const shown = useRef(zoom)
-  useLayoutEffect(() => {
-    const area = scroller.current
-    if (area && shown.current !== zoom) {
-      area.scrollLeft *= zoom / shown.current
-      area.scrollTop *= zoom / shown.current
-    }
-    shown.current = zoom
-  }, [zoom])
+  const size = useBoardSize({ raw, view, fit, draft: model?.draft ?? null, session, say })
 
   const closeMenu = useCallback(() => setMenu(null), [])
   const acts = useMemo<ItemActs>(
@@ -185,7 +179,7 @@ export function OpenBoard({
     ...{ several: choice.several, keeps: choice.keeps, keep: choice.keep },
     chooseAll: () => choice.chooseThese(view?.items.map(({ item }) => item.id) ?? []),
     addImages: () => chooser.current?.click(),
-    resize: (id, by) => session.nudge([id], { w: by }, () => say('Size changed.')),
+    resize: size.byKey,
     state: {
       ...{ editing, dialog },
       connecting: connecting && (from === null ? 'first' : 'second'),
@@ -251,11 +245,11 @@ export function OpenBoard({
       else if (choice.several) choice.choose(id)
     },
     onDrag: (places) => session.act((now) => ({ ...now, drag: { places } })),
-    onPull(id, from, by) {
-      const image = view?.byId.get(id)?.image
-      if (image) session.act((now) => ({ ...now, drag: { id, w: pulled(image, from, by) } }))
+    onPull: size.byPointer,
+    onDrop(start) {
+      size.ended(true)
+      session.act((now) => dropped(now, start))
     },
-    onDrop: (start) => session.act((now) => dropped(now, start)),
     onMark: setMarked,
     onMarked(box) {
       setMarked(null)
@@ -263,6 +257,7 @@ export function OpenBoard({
       choice.chooseThese([...new Set([...choice.ids, ...all])])
     },
     onCancel() {
+      size.ended(false)
       setMarked(null)
       session.act((now) => ({ ...now, drag: null }))
     },
@@ -329,6 +324,7 @@ export function OpenBoard({
             link={choice.link}
             from={from}
             menu={menu?.id ?? null}
+            grips={!connecting && !choice.taps}
             uploads={images.list}
             onAgain={images.again}
             onDrop={(key) => {

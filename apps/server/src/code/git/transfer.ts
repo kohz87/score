@@ -34,7 +34,7 @@ export interface GitTransfer {
   ): Promise<{ tips: readonly string[]; remote: GitRemote }>
   /** Takes the commits of a pull in and moves the branch forward to `id`, or leaves it. `file` null: they are there already. */
   pull(folder: GitFolder, pull: Pulled): Promise<{ moved: boolean }>
-  /** Writes down what the remote has now. */
+  /** Writes down what the remote has now, and for a branch that follows none, that it follows this one. */
   pushed(folder: GitFolder, push: Omit<Pulled, 'file' | 'source'>): Promise<void>
 }
 interface Pulled {
@@ -99,7 +99,9 @@ export function createGitTransfer(deps: {
       }),
     pushed: (folder, { id, branch, remote }) =>
       inTurn(folder, async () => {
-        await ask(folder, { act: 'pushed', id, tracking: trackingOf(remote, branch) })
+        await ask(folder, {
+          ...{ act: 'pushed', id, branch, remote, tracking: trackingOf(remote, branch) },
+        })
       }),
   }
 }

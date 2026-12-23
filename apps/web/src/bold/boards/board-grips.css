@@ -1,0 +1,73 @@
+/* The corners and sides of the chosen card (RT.U2-10). Their places are in board-size.ts. */
+[data-ui='bold'] .board-grip {
+  position: absolute;
+  /* Above the cards, below what a card asks. */
+  z-index: 99997;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-ui='bold'] .board-grip:is([data-board-grip='nw'], [data-board-grip='se']) {
+  cursor: nwse-resize;
+}
+
+[data-ui='bold'] .board-grip:is([data-board-grip='ne'], [data-board-grip='sw']) {
+  cursor: nesw-resize;
+}
+
+[data-ui='bold'] .board-grip:is([data-board-grip='n'], [data-board-grip='s']) {
+  cursor: ns-resize;
+}
+
+[data-ui='bold'] .board-grip:is([data-board-grip='e'], [data-board-grip='w']) {
+  cursor: ew-resize;
+}
+
+[data-ui='bold'] .board-grip-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--board-mark);
+  border-radius: 50%;
+  background: var(--panel);
+  pointer-events: none;
+}
+
+/* How high a card must be for its text is measured here (use-board-fit.ts): the letters and lines are those of `.board-text`. */
+[data-ui='bold'] .board-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  contain: layout style;
+  pointer-events: none;
+}
+
+/* Where the text of a card is longer than the largest card. */
+[data-ui='bold'] .board-item[data-full] .board-text {
+  overflow-y: auto;
+}
+
+/* A finger's ⋯ is 44 by 44 and ends where the place of the corner begins, 10 from the card's edges. */
+@media (pointer: coarse) {
+  [data-ui='bold'] .board-more::after {
+    inset: -28px 0 0 -16px;
+  }
+
+  [data-ui='bold'] .board-item[data-kind='image'] .board-more {
+    margin-right: 10px;
+  }
+
+  [data-ui='bold'] .board-item[data-kind='image'] .board-more::after {
+    inset: -14px 0 -14px -16px;
+  }
+
+  /* Under a narrow picture there is no room for both, so the ⋯ comes after the corner. */
+  [data-ui='bold'] .board-item[data-narrow][data-selected] .board-foot {
+    width: calc(100% + 88px / var(--board-zoom));
+  }
+}

@@ -47,6 +47,7 @@ const NAME =
 const NAMES = {
   'domain/engine/run-records.ts': [1, 'the default of a stored run without a runtime'],
   'domain/hermes-copy/copied-work.ts': [1, 'a copy is of an agent of Hermes'],
+  'domain/key-readers.ts': [1, 'a table that needs an answer for every engine'],
   'domain/orchestration/advisor.ts': [1, 'only Claude Code has an advisor'],
   'domain/orchestration/executor-admission.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/executor-preflight.ts': [2, "the type of a worker's runtime"],
@@ -126,7 +127,7 @@ const WEB_PLACES = {
   'routes/orchestrations/NewOrchestrationDialog.tsx': 1,
   'routes/orchestrations/decision-parts.tsx': 2,
   'routes/team/CodingModelCard.tsx': 4,
-  'routes/team/CodingPermission.tsx': 4,
+  'routes/team/CodingPermission.tsx': 3,
   'routes/team/QuotaMeters.tsx': 1,
   'routes/team/coding-agent-permissions.ts': 2,
   'routes/team/quota-view.ts': 7,

@@ -234,4 +234,15 @@
     overflow-wrap: anywhere !important;
     unicode-bidi: bidi-override !important;
   }
+  /* RT.U1-30: the bell's panel keeps its place beside the rail, over everything a page or a theme can lift (protected
+     surfaces stand at 100), on Score's own ground. The bell is a control of the rail, never part of its picture. */
+  html[data-look='custom']
+    [data-ui='bold']
+    .bold-needs-panel[data-protected][data-protected='flex'] {
+    position: fixed !important;
+    z-index: 120 !important;
+    display: flex !important;
+    overflow: hidden !important;
+    background-color: var(--card) !important;
+  }
 }

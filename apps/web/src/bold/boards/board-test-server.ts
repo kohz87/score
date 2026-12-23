@@ -46,6 +46,8 @@ export class TestBoard {
   private answers = new Map<string, BoardChangeResult>()
   /** Who wrote the text a card has now. */
   private textBy = new Map<string, BoardAuthor>()
+  /** How many cards it holds; one more is refused. */
+  most = 2_000
   /** Told of each change, once and in turn. */
   onChange: (change: StoredBoardChange) => void = () => {}
 
@@ -122,14 +124,14 @@ export class TestBoard {
     } else if (change.type !== 'add') {
       const item = items.get(change.id)
       if (!item) return gone
-      if (change.type === 'size' && !item.image)
-        return { status: 'refused', reason: 'Only an image can be made larger or smaller.' }
       if (change.type === 'text' && change.baseRev !== item.textRev)
         return {
           ...{ status: 'conflict', current: item.text, currentRev: item.textRev },
           by: this.textBy.get(item.id) ?? item.by,
         }
     }
+    if (change.type === 'add' && items.size >= this.most)
+      return { status: 'refused', reason: 'This board is full.' }
     return { status: 'applied', seq: this.store(changeId, change, by) }
   }
 

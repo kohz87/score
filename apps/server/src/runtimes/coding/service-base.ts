@@ -1,7 +1,9 @@
 import type { CodingModelsResponse, CodingUsage } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
+import { isSwitched, readSwitch } from '../../engines/switches.ts'
 import type { CliLocator } from './cli.ts'
+import { CodingPlaces } from './places.ts'
 import { CodingSignIn } from './sign-in.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
 import type { BackendStatus } from './unit-backend.ts'
@@ -13,16 +15,24 @@ export class CodingRuntimeBase {
   protected readonly deliveries = new Map<string, Promise<void>>()
   protected closed = false
   protected readonly usageCache = new Map<string, { at: number; value: CodingUsage }>()
+  /** When a program last answered its limits command with something that is no reading. */
+  protected readonly usageRefused = new Map<string, number>()
   protected readonly modelsCache = new Map<string, { at: number; value: CodingModelsResponse }>()
   protected readonly shownProblems = new Map<string, { at: number; problem: string | null }>()
   protected readonly admissions = new Map<string, Promise<void>>()
   protected readonly reapers = new Map<string, Promise<boolean>>()
   protected readonly wakers = new Set<() => void>()
 
+  /** One turn at a time, or as many as the person set, for all agents of a switched program together (RT.CC-1). */
+  protected readonly places: CodingPlaces
+
   /** Codex's sign-in with ChatGPT (RT.CX-1). */
   readonly signIn: CodingSignIn
 
   constructor(protected readonly deps: CodingRuntimeDeps) {
+    this.places = new CodingPlaces((runtime) =>
+      isSwitched(runtime) ? readSwitch(deps.db.sqlite, runtime).atOnce : null,
+    )
     this.signIn = new CodingSignIn({
       locator: deps.locator,
       ...(deps.graceMs === undefined ? {} : { graceMs: deps.graceMs }),

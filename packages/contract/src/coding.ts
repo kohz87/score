@@ -7,8 +7,11 @@ import { ProfileNameSchema } from './profiles.ts'
 /** Known coding runtimes: every value `coding_agents.runtime` ever allowed (RT.R1b), for reading stored rows. */
 export const CodingRuntimeSchema = z.enum(['claude-code', 'codex', 'antigravity', 'opencode'])
 export type CodingRuntime = z.infer<typeof CodingRuntimeSchema>
-/** What this version starts. */
+/** What this version always starts. */
 export const OfferedCodingRuntimeSchema = z.enum(['codex'])
+/** What it starts once a person switched it on in Settings, and only then (RT.CC-1, RT.CC-2, `coding-switches.ts`). */
+export const SwitchedCodingRuntimeSchema = z.enum(['claude-code', 'antigravity'])
+export type SwitchedCodingRuntime = z.infer<typeof SwitchedCodingRuntimeSchema>
 /**
  * What a request may name: a runtime Score has a driver for. One that isn't offered is refused with its own sentence
  * (`422 cli_not_installed`) rather than as a malformed request; `opencode` never had a driver.
@@ -52,6 +55,9 @@ export const CodingRuntimesResponseSchema = z.object({ items: z.array(CodingRunt
 /** The quota floor (PLAN 8.6, decision 91): stop giving a coding agent new steps below this share left; 0 = off. */
 export const QuotaFloorSchema = z.int().min(0).max(50)
 export const DEFAULT_QUOTA_FLOOR_PERCENT = 10
+/** The floor of a new agent. A program that counts on the person's own plan keeps more of it for the person (RT.CC-1). */
+export const defaultQuotaFloor = (runtime: CodingRuntime): number =>
+  SwitchedCodingRuntimeSchema.safeParse(runtime).success ? 20 : DEFAULT_QUOTA_FLOOR_PERCENT
 
 /** Longest "Personality and instructions" text of a coding agent (PLAN 8.8, decision 94). */
 export const CODING_INSTRUCTIONS_MAX = 8000
@@ -111,8 +117,10 @@ export const CodingAgentSchema = z.object({
   advisorModel: ClaudeAdvisorModelSchema.nullable().default(null),
   style: AgentStyleSchema,
   quota: z.string(),
-  /** Runs stop giving this agent new steps while a limit has less than this share left (0 = off; default 10). */
+  /** Runs stop giving this agent new steps while a limit has less than this share left (0 = off; `defaultQuotaFloor`). */
   quotaFloorPercent: QuotaFloorSchema,
+  /** "May work on schedules" (RT.CC-1): only for a switched program; the others have no such setting. */
+  maySchedule: z.boolean().default(false),
   cli: z.object({
     state: CliStateSchema,
     version: z.string().nullable(),
@@ -182,8 +190,8 @@ export const CodingAgentCreateSchema = z
     password: z.string().max(1024).optional(),
     /**
      * Codex can read every file the owner's user can (its sandbox limits writes and commands, not reads; live-checked
-     * 2026-10-10), and so can Antigravity. Creating either needs this acknowledgement (owner decision: allow with a
-     * clear warning).
+     * 2026-10-10). Creating one needs this acknowledgement (owner decision: allow with a clear warning), and so do Claude
+     * Code (RT.CC-1) and Antigravity (RT.CC-2): only the program's own rules or sandbox keep it from some folders.
      */
     acknowledgeReads: z.literal(true).optional(),
   })
@@ -205,6 +213,8 @@ export const CodingAgentPatchSchema = z
     advisorModel: ClaudeAdvisorModelSchema.nullable().optional(),
     workspace: z.string().min(1).max(4096).optional(),
     quotaFloorPercent: QuotaFloorSchema.optional(),
+    /** Only for a switched program (`SwitchedCodingRuntimeSchema`); else `400`. */
+    maySchedule: z.boolean().optional(),
     password: z.string().max(1024).optional(),
   })
   .strict()

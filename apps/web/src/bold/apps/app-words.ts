@@ -22,6 +22,9 @@ export const AWAY = 'This app is closed while Score asks you, and starts again a
 /** Longer than a page may take to answer, because it has to come over the network first. */
 export const LOAD_WITHIN_MS = 3 * APP_PONG_WITHIN_MS
 
+/** What an agent wrote, so that nobody takes it for Score's own words: it can't end the quotes. */
+export const quoted = (text: string): string => `“${text.replace(/[“”„‟«»]/g, '"')}”`
+
 /**
  * For the app's settings (lead, 2026-12-23, U3-1j): a tab opened from an app is empty, but would ask for the address when the
  * person loads it again.

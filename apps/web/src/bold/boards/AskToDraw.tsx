@@ -53,7 +53,9 @@ function AskPanel({ board, children }: { board: Board; children?: ReactNode }) {
           , with writing.
         </p>
       )}
-      <p>Double-click a card to edit its text. Drag to move.</p>
+      <p>
+        Double-click a card to edit its text. Drag to move it, pull a corner to change its size.
+      </p>
       {children}
     </aside>
   )

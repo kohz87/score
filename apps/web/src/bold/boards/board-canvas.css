@@ -223,12 +223,6 @@
   outline-color: currentcolor;
 }
 
-@media (pointer: coarse) {
-  [data-ui='bold'] .board-more::after {
-    inset: -18px -10px -10px -6px;
-  }
-}
-
 [data-ui='bold'] .board-menu {
   min-width: 180px;
 }

@@ -1,9 +1,9 @@
 import { CodeAskSchema, GitRemoteRequestSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
-import { requirePaired } from '../auth/human.ts'
 import type { CodeRemote } from '../code/remote/push-pull.ts'
 import type { CodeFolders } from '../code/folders.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { codeRoutes } from './code-guard.ts'
 import { ASK_MAX_BYTES } from './code-commands.ts'
 import { openForGit } from './code-git.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -14,12 +14,7 @@ export function registerCodeRemoteRoutes(
   deps: { db: ScoreDb; folders: CodeFolders; remote: CodeRemote; clock?: () => number },
 ): void {
   const { db, folders, remote, clock } = deps
-  void app.register(async (scope) => {
-    // onRequest: before a body is read.
-    scope.addHook('onRequest', async (request, reply) => {
-      requirePaired(app.pairing, request.headers.cookie)
-      void reply.header('Cache-Control', 'no-store')
-    })
+  codeRoutes(app, (scope) => {
     const once = requestIdempotency(db, clock, ASK_MAX_BYTES)
     for (const way of ['push', 'pull'] as const)
       scope.post(`/api/code/folders/:ref/git/${way}`, once, async (request, reply) => {

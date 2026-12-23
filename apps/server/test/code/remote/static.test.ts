@@ -27,7 +27,14 @@ test('U4-5d: one file of Code starts Git on this computer, once, and never on a 
   // Who uses it only knows the clean copy: no folder's path goes there.
   expect(naming(/remote-git\.ts'/)).toEqual([
     ...['code/remote/clean-copy.ts', 'code/remote/how-it-ended.ts', 'code/remote/push-pull.ts'],
+    // Makes it, with Score's home, and hands it to push and pull alone.
+    'start-server-code.ts',
   ])
+  const join = texts.find(({ name }) => name === 'start-server-code.ts')!.text
+  expect(join.match(/createRemoteGit\(/g)).toHaveLength(1)
+  expect(join).toMatch(
+    /git: createRemoteGit\(\{ home, clock, person: personOf\(process\.env\) \}\)/,
+  )
   const copy = texts.find(({ name }) => name === 'code/remote/clean-copy.ts')!.text
   expect(copy).not.toMatch(/\broot\b|GitFolder/)
   for (const [call] of copy.matchAll(/git\.(?:local|network)\(\s*[^,]*/g))

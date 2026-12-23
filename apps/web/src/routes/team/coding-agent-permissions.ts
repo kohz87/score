@@ -6,15 +6,15 @@ export const permissionLabels: Record<CodingPermission, string> = {
   full: 'Full access: no sandbox, runs anything as you',
 }
 
-/** Whether this CLI can read files outside its workspace at this level (then adding it needs an acknowledgement). */
-export function readsOutsideWorkspace(
-  runtime: CodingRuntime,
-  permission: CodingPermission,
-): boolean {
-  if (runtime === 'codex') return true
-  if (runtime === 'antigravity') return permission === 'full'
-  return false
-}
+/** What full access switches off in the program itself: Codex and Antigravity have a sandbox of their own. */
+export const fullTurnsOff = (runtime: CodingRuntime): string =>
+  runtime === 'claude-code' ? 'checks' : 'sandbox'
+
+/** What a level can't do in one program, said where the level is chosen. */
+export const levelLimit = (runtime: CodingRuntime, permission: CodingPermission): string | null =>
+  runtime === 'antigravity' && permission === 'workspace-write'
+    ? 'Antigravity can’t run shell commands at this level (no tests or builds); use Full access for that.'
+    : null
 
 /** The short name used in "not verified for agy yet". */
 export const shortNames: Partial<Record<CodingRuntime, string>> = { antigravity: 'agy' }

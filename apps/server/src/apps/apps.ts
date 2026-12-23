@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type {
-  AppCheck,
-  AppCheckRequest,
-  AppCreateRequest,
-  AppData,
-  AppDetail,
-  AppJson,
-  AppPatch,
-  AppRefreshRequest,
-  AppRefreshResponse,
-  AppSummary,
-  AppVersionRequest,
+import {
+  seenLine,
+  type AppCheck,
+  type AppCheckRequest,
+  type AppCreateRequest,
+  type AppData,
+  type AppDetail,
+  type AppJson,
+  type AppPatch,
+  type AppRefreshRequest,
+  type AppRefreshResponse,
+  type AppSummary,
+  type AppVersionRequest,
 } from '@score/contract'
 import { PERSON } from '../domain/boards/apply.ts'
 import { todayKey } from '../domain/reports-time.ts'
@@ -202,7 +203,7 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
     async propose(id, { html, agentId, runId, note }, mayWrite) {
       const page = pageOf(Buffer.from(html))
       const by = { kind: 'agent', id: agentId } as const
-      const line = note.slice(0, NOTE_MAX).toWellFormed().replace(/[\s\p{Cc}]+/gu, ' ').trim() // prettier-ignore
+      const line = seenLine(note.slice(0, NOTE_MAX))
       const changed = await changing(id, (sqlite, now) => {
         mayWrite?.(sqlite)
         return addVersion(sqlite, id, { html: page, by, runId, note: line }, now)

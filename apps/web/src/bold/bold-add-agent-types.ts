@@ -1,18 +1,23 @@
-import { PROFILE_IMPORT_MAX_BYTES, type AgentStyle, type RunsOn } from '@score/contract'
+import {
+  PROFILE_IMPORT_MAX_BYTES,
+  type AgentStyle,
+  type RunsOn,
+  type SwitchedCodingRuntime,
+} from '@score/contract'
 import type { WorksOnChoice } from './bold-add-agent.ts'
 
-/** What a new agent can run on. Hermes only while there is one. */
-export type NewEngine = 'score' | 'codex' | 'hermes'
+/** A coding program on this computer, which signs in itself. */
+export type NewProgram = 'codex' | SwitchedCodingRuntime
+/** What a new agent can run on. Hermes only while there is one, and a switched program only while it is on. */
+export type NewEngine = 'score' | 'hermes' | NewProgram
 
 export const ENGINES: readonly {
   value: NewEngine
   label: string
-  /** A program that signs in itself: its state is looked up while it is chosen. */
-  signsIn?: true
   ofHermes?: true
 }[] = [
   { value: 'score', label: 'Score runtime' },
-  { value: 'codex', label: 'Codex', signsIn: true },
+  { value: 'codex', label: 'Codex' },
   { value: 'hermes', label: 'Hermes', ofHermes: true },
 ]
 

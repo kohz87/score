@@ -6,6 +6,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redact } from '../../redact.ts'
 import { writeSteps } from '../steps.ts'
+import type { WorkOrigin } from '../work/origin.ts'
 import {
   agentIdOf,
   childrenOf,
@@ -149,6 +150,8 @@ export interface NewTask {
   origin: 'person' | 'agent' | 'plan'
   /** Start it as soon as nothing it waits for is open. */
   wanted: boolean
+  /** Set when no person stands behind the work it was made in (`work/origin.ts`). */
+  began?: Exclude<WorkOrigin, 'person'> | undefined
   /** The idempotency key: the same create sent again gives the task that exists. */
   key?: string | undefined
 }
@@ -192,9 +195,9 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
   return writing(sqlite, now, id, (w) => {
     sqlite
       .prepare(
-        `INSERT INTO score_tasks (id, n, title, body, status, assignee, room_id, created_by, origin, origin_key, wanted,
+        `INSERT INTO score_tasks (id, n, title, body, status, assignee, room_id, created_by, origin, origin_key, wanted, began,
            revision, created_at, updated_at)
-         SELECT ?, coalesce(max(n), 0) + 1, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, 0, ?, ? FROM score_tasks`,
+         SELECT ?, coalesce(max(n), 0) + 1, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM score_tasks`,
       )
       .run(
         id,
@@ -206,6 +209,7 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
         req.origin,
         key ?? null,
         Number(req.wanted),
+        req.began ?? null,
         now,
         now,
       )
@@ -362,6 +366,7 @@ function apply(
 ): void {
   const { sqlite, now } = w
   if (move === 'begin' && !work) throw new Error('A task begins with its job and opening message')
+  const starts = STARTS.has(move)
   w.touched.add(row.id)
   // The job first: the database takes no running task without it.
   if (work)
@@ -373,12 +378,13 @@ function apply(
   sqlite
     .prepare(
       `UPDATE score_tasks SET status = ?, wanted = ?, note = ?, answer = NULL, updated_at = ?,
-         completed_at = CASE WHEN ?1 = 'done' THEN ?4 ELSE completed_at END WHERE id = ?`,
+         completed_at = CASE WHEN ?1 = 'done' THEN ?4 ELSE completed_at END, began = iif(?, NULL, began) WHERE id = ?`,
     )
-    .run(to, Number(row.wanted || STARTS.has(move)), noteAfter(row, move, text), now, row.id)
+    // The last flag: a person who starts it makes it theirs.
+    .run(to, Number(row.wanted || starts), noteAfter(row, move, text), now, Number(starts && author === 'you'), row.id) // prettier-ignore
   say(w, row.id, move, text?.trim() ? text : SAYS[move], author)
   if (to === 'done') for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'free')
-  // Archived without ever being done: nothing may wait for it for ever.
+  // Archived without being done: nothing may wait for it for ever.
   if (to === 'archived' && row.completed_at === null)
     for (const child of childrenOf(sqlite, row.id)) {
       sqlite

@@ -80,6 +80,7 @@ test('any order of answers and events ends at the server’s board, and no typed
   fc.assert(
     fc.property(fc.array(step, { minLength: 10, maxLength: 80 }), (steps) => {
       const server = new TestBoard()
+      server.most = 8
       server.act({ type: 'add', item: testCard() })
       server.act({ type: 'add', item: testCard({ x: 300 }) })
       let model = modelOf(server.read())

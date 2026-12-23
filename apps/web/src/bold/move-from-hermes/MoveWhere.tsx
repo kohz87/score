@@ -2,6 +2,7 @@ import type { HermesCopyPreview, HermesCopyTarget, ModelChoice } from '@score/co
 import { Link } from 'react-router'
 import { ModelPicker } from '../agent-page/ModelPicker.tsx'
 import { useModelProviders } from '../providers/provider-queries.ts'
+import { NEEDS_NEW_AGENT } from '../providers/switch-model.ts'
 import { abilitiesOf, listed, picksModel, suggestion, TARGET_NAME, TARGETS } from './move-model.ts'
 
 /** Step 1: Score or Codex, what the agent can do there, and its model. */
@@ -46,6 +47,7 @@ export function MoveWhere({
           )
         })}
       </div>
+      <p className="small muted">{NEEDS_NEW_AGENT}</p>
       {picksModel(to) ? (
         providers.data?.length === 0 ? (
           <p role="note">

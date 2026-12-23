@@ -44,7 +44,10 @@ export function registerAppRoutes(
   const detail = (request: FastifyRequest, read: App) =>
     AppDetailSchema.parse({ ...read, scripts: scriptsIn(request.headers) })
 
-  app.get('/api/apps', guard, async () => ({ apps: apps.list() }))
+  app.get('/api/apps', guard, async ({ headers }) => ({
+    apps: apps.list(),
+    scripts: scriptsIn(headers),
+  }))
   app.post('/api/apps', once, async (request, reply) => {
     const made = await apps.create(AppCreateRequestSchema.parse(request.body))
     return reply.code(201).send(detail(request, made))

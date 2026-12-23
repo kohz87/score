@@ -224,6 +224,9 @@ test('every kind has its name, the way back and its tools in one bar', () => {
   expect(screen.getByText('reviewer')).toBeDefined()
   expect(screen.getByRole('link', { name: 'Download' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'All results' })).toBeDefined()
+  expect(screen.getByRole('link', { name: 'Open in Code' }).getAttribute('href')).toBe(
+    '/b/code/agent%3Areviewer?path=docs%2Fwriting%2Fempty-states.md',
+  )
   expect(screen.getByRole('link', { name: 'Open in the workspace' }).getAttribute('href')).toBe(
     '/b/agents/reviewer?path=docs%2Fwriting%2Fempty-states.md#agent-workspace',
   )

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PermissionPicker, ReadAccessWarning } from './CodingPermission.tsx'
 import { permissionMeaning, permissionNames } from './coding-agent-permissions.ts'
+import { isSwitchedRuntime } from '../../bold/providers/switch-model.ts'
 import { codingRuntimesQuery, useCodingPatch } from './coding-agent-queries.ts'
 
 /** What the agent may do and when runs stop using it. Edited in place, with its own Save. */
@@ -29,6 +30,13 @@ export function CodingAccessCard({
               ? `Runs stop using it below ${coding.quotaFloorPercent}% of a limit left.`
               : 'Runs keep using it whatever its limits show.'}
           </p>
+          {isSwitchedRuntime(coding.runtime) && (
+            <p className="team-muted-strong">
+              {coding.maySchedule
+                ? 'May work on schedules.'
+                : 'Works only when you ask it to, also with “Run now”: schedules don’t start it.'}
+            </p>
+          )}
           <ReadAccessWarning runtime={coding.runtime} permission={coding.permission} brief />
           <button type="button" className="team-text-action" onClick={() => setEditing(true)}>
             Change access
@@ -50,6 +58,7 @@ function AccessEditor({
 }) {
   const [permission, setPermission] = useState(coding.permission)
   const [password, setPassword] = useState('')
+  const [maySchedule, setMaySchedule] = useState(coding.maySchedule)
   const [floor, setFloor] = useState(String(coding.quotaFloorPercent))
   const floorValue = Number(floor)
   const floorValid =
@@ -68,6 +77,7 @@ function AccessEditor({
           // Only what changed: an unchanged level is never re-sent with a password.
           ...(permission !== coding.permission ? { permission } : {}),
           quotaFloorPercent: floorValue,
+          ...(maySchedule !== coding.maySchedule ? { maySchedule } : {}),
           ...(needsPassword ? { password } : {}),
         })
       }}
@@ -113,6 +123,21 @@ function AccessEditor({
           left. Steps already running carry on. Enter 0 to turn this off.
         </p>
       </div>
+      {isSwitchedRuntime(coding.runtime) && (
+        <div className="team-coding-schedules">
+          <label>
+            <input
+              type="checkbox"
+              checked={maySchedule}
+              onChange={(event) => setMaySchedule(event.target.checked)}
+            />{' '}
+            May work on schedules
+          </label>
+          <p className="team-muted">
+            Repeating jobs may then start it when nobody asks, on your own plan.
+          </p>
+        </div>
+      )}
       <ReadAccessWarning runtime={coding.runtime} permission={permission} />
       {save.error && <p role="alert">{save.error.message}</p>}
       <div className="team-file-actions">

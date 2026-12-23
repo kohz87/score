@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MessagePart } from '@score/contract'
+import { WAITS_FOR_PLACE, type MessagePart } from '@score/contract'
 import { callingLine, statusLine, statusSegments, STATUS_MAX } from './status-line.ts'
 
 const tool = (name: string, status: 'running' | 'ok' | 'error' = 'running'): MessagePart => ({
@@ -34,6 +34,14 @@ describe('statusLine', () => {
   it('uses the typing event when no part says more', () => {
     expect(statusLine({ typing: 'is typing…' })).toBe('Writing the reply…')
     expect(statusLine({ typing: 'is typing…', parts: [tool('x')] })).toBe('Calling `x()`…')
+  })
+
+  it('says that a turn waits for its place, until something of the reply is there (RT.CC-1)', () => {
+    const waits = `${WAITS_FOR_PLACE}: one Claude Code turn runs at a time`
+    expect(waits.length).toBeLessThanOrEqual(STATUS_MAX)
+    expect(statusLine({ typing: waits, working: true })).toBe(waits)
+    expect(statusLine({ typing: null, working: true })).toBe('Thinking…')
+    expect(statusLine({ typing: waits, parts: [tool('x')] })).toBe('Calling `x()`…')
   })
 
   it('ranks approval over compaction over tool over writing', () => {

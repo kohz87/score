@@ -31,7 +31,7 @@ import { App, appRoutes } from './App.tsx'
 import { createQueryClient, StreamContext } from './data/query-client.ts'
 import { createStreamClient } from './data/stream.ts'
 import { createStreamQueryRegistry } from './data/resync.ts'
-import { clearBrowserSession } from './data/session.ts'
+import { clearBrowserSession, pairIfNeeded } from './data/session.ts'
 import { watchLiveliness } from './data/liveliness.ts'
 import { applyTheme, readTheme } from './data/theme.ts'
 import { LookRuntime } from './themes/LookRuntime.tsx'
@@ -42,7 +42,7 @@ watchLiveliness()
 registerServiceWorker()
 
 const queryClient = createQueryClient()
-const stream = createStreamClient()
+const stream = createStreamClient({ onRefused: () => void pairIfNeeded() })
 const streamContext = { client: stream, queries: createStreamQueryRegistry(queryClient, stream) }
 const handleLogout = () => {
   clearBrowserSession(queryClient, streamContext)

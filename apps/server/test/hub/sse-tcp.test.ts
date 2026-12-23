@@ -13,6 +13,7 @@ import { loadConfig } from '../../src/config.ts'
 import { getEpoch, migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { createIngest, type Ingest, type Observation } from '../../src/hub/ingest.ts'
 import { loopbackFetch } from '../helpers/loopback-fetch.ts'
+import { pairedCookie } from './sse-helpers.ts'
 
 let dir: string
 let db: ScoreDb
@@ -68,7 +69,10 @@ function delta(identity: string, append: string): Observation {
 async function collect(query: string, until: number, timeoutMs = 10_000): Promise<number[]> {
   const abort = new AbortController()
   aborts.push(abort)
-  const response = await loopbackFetch(`${base}/api/stream${query}`, { signal: abort.signal })
+  const response = await loopbackFetch(`${base}/api/stream${query}`, {
+    signal: abort.signal,
+    headers: { cookie: pairedCookie(app) },
+  })
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   const seqs: number[] = []
@@ -120,7 +124,9 @@ test('real sockets: a client that stops reading is disconnected; a reading clien
   sockets.push(slow)
   slow.pause() // never read: kernel buffers fill, then the byte budget or write timeout trips
   await new Promise<void>((resolve) => slow.once('connect', () => resolve()))
-  slow.write(`GET /api/stream HTTP/1.1\r\nHost: ${url.host}\r\nAccept: text/event-stream\r\n\r\n`)
+  slow.write(
+    `GET /api/stream HTTP/1.1\r\nHost: ${url.host}\r\nCookie: ${pairedCookie(app)}\r\nAccept: text/event-stream\r\n\r\n`,
+  )
   await new Promise((resolve) => setTimeout(resolve, 100))
 
   // Paced like real traffic: a reading client keeps up, so only the non-reader falls behind.
@@ -155,7 +161,9 @@ test('real sockets: app.close() finishes promptly with a non-reading stream open
   sockets.push(stuck)
   stuck.pause()
   await new Promise<void>((resolve) => stuck.once('connect', () => resolve()))
-  stuck.write(`GET /api/stream HTTP/1.1\r\nHost: ${url.host}\r\n\r\n`)
+  stuck.write(
+    `GET /api/stream HTTP/1.1\r\nHost: ${url.host}\r\nCookie: ${pairedCookie(app)}\r\n\r\n`,
+  )
   for (let i = 1; i <= 20; i++) await ingest.submit(delta(`c-${i}`, 'q'.repeat(64 * 1024)))
   const started = Date.now()
   await app.close()

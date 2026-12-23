@@ -57,6 +57,7 @@ export function buildApp({
   knowledge,
   boards,
   apps,
+  code,
   https,
   webAssets,
   security,
@@ -83,6 +84,8 @@ export function buildApp({
     trustProxy: false,
     // Live streams (SSE) never go idle, so the default ('idle') left `score stop` waiting on open browsers.
     forceCloseConnections: true,
+    // The ref of a folder in Code (contract §30): 100, what the router allows, is less than an agent's id may have.
+    routerOptions: { maxParamLength: 220 },
     logger:
       logging === false
         ? false
@@ -202,6 +205,7 @@ export function buildApp({
     knowledge,
     boards,
     apps,
+    code,
     ownsHome,
     orchestrator,
     bridge,

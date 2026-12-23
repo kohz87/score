@@ -1,4 +1,5 @@
 import { subagentDriverOptions } from '../../domain/subagents.ts'
+import { infoOf } from './outcome-info.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driverFor } from './drivers.ts'
@@ -212,6 +213,14 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
             costKind,
           }))
       }
+      // Nothing below waits before the launch, so what is true here is true there (RT.CC-1).
+      const late = this.lateRefusal(agent.id, entry)
+      if (late)
+        return void (await endUnlaunched(late.cause, {
+          status: 'failed',
+          error: late.message,
+          costKind,
+        }))
       // The owner's role and instructions (PLAN 8.8): a 0600 file for a CLI with a flag for it, else in front of the
       // message. A new session (also the retry after a dead resume) is sent the block again; a resumed one only
       // when it changed since the session last received it.
@@ -344,63 +353,12 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
           ? { eligible: false, reply: null, reason: lost }
           : result?.verdict
       const ran = outcome.refusal === null
-      let info: TerminalInfo
-      if (outcome.stopped) info = stopped(outcome.stopped)
-      else if (outcome.refusal) info = { status: 'failed', error: outcome.refusal, costKind }
-      else if (outcome.spawnError)
-        info = {
-          status: 'failed',
-          error:
-            outcome.spawnError === 'python_unavailable'
-              ? outcome.stderr
-              : `Could not start ${driver.label} (${outcome.spawnError}).`,
-          costKind,
-        }
-      else if (!outcome.complete)
-        info = {
-          status: 'failed',
-          output: text.value || null,
-          error: `Score couldn’t keep a complete record of this run, so its answer wasn’t used${
-            outcome.reasons.length ? ` (${outcome.reasons.slice(0, 3).join(', ')})` : ''
-          }.`,
-          costKind,
-        }
-      else if (result && !result.ok)
-        info = {
-          status: 'failed',
-          output: text.value || null,
-          error: result.error ?? 'The run failed',
-          costKind,
-        }
-      // The pinned driver's rule (design §6): explicit success with an authoritative reply, a clean exit and nothing
-      // stopped it. A zero exit alone, or streamed commentary, never makes a result.
-      // `completed` needs proof that every process of the run ended, decided here with the verdict (review #2): without
-      // it the reply is only a candidate and never a result or a hand-off.
-      else if (
-        verdict?.eligible &&
-        outcome.exitCode === 0 &&
-        outcome.signal === null &&
-        !outcome.groupGone
-      )
-        info = {
-          status: 'failed',
-          output: verdict.reply,
-          reply: null,
-          error:
-            'The agent finished, but Score couldn’t confirm that everything it started has ended.',
-          costKind,
-        }
-      else if (verdict?.eligible && outcome.exitCode === 0 && outcome.signal === null)
-        info = { status: 'completed', output: verdict.reply, reply: verdict.reply, costKind }
-      else
-        info = {
-          status: 'failed',
-          output: text.value || null,
-          error: `${driver.label} ended without a result Score can use${
-            outcome.exitCode === null ? '' : ` (exit ${outcome.exitCode})`
-          }${verdict?.reason ? `: ${verdict.reason}` : stderr ? `: ${stderr}` : ''}`,
-          costKind,
-        }
+      const info: TerminalInfo = outcome.stopped
+        ? stopped(outcome.stopped)
+        : infoOf({
+            ...{ outcome, result, verdict, stderr, costKind },
+            ...{ text: text.value, label: driver.label },
+          })
       // Plans and hand-offs read only an eligible authoritative reply (design v3 §5).
       if (ran && info.reply === undefined) info.reply = null
       if (outcome.launchId)

@@ -17,6 +17,7 @@ import { ExecutionJournal, journalScope } from './domain/orchestration/journal.t
 import { listenDual } from './dual-listener.ts'
 import {
   attachFakeLead,
+  createCodeSample,
   createHermesCopySource,
   createHermesPort,
   createScreenshotImporter,
@@ -38,8 +39,10 @@ import { locatorForMode } from './runtimes/coding/cli.ts'
 import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/unit-backend.ts'
 import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
 import { enginePort } from './engines/registry.ts'
+import { readSwitch } from './engines/switches.ts'
 import { buildServerApps } from './start-server-apps.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
+import { codeOf } from './start-server-code.ts'
 import { buildDesks } from './start-server-desks.ts'
 import { startKnowledge } from './start-server-knowledge.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
@@ -227,7 +230,7 @@ export async function startServer(
             detail: `The service ${name} carries this installation’s prefix but no journal launch owns it.`,
           })),
         ),
-      locator: locatorForMode(config.mode, process.env),
+      locator: locatorForMode(config.mode, process.env, (id) => readSwitch(database.sqlite, id).on),
       home: config.home,
       policy: rootPolicyFor(config, database),
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),
@@ -320,11 +323,13 @@ export async function startServer(
     // Nothing is admitted yet, so no turn can miss them.
     const parts = { port: composite, orchestrator: executor, boards, apps: apps.tools, ...notes }
     score.tools.connect(parts)
+    const codeSample = config.demoSamples ? createCodeSample(score.asks.clock) : undefined
     app = buildApp({
       config,
       port: composite,
       coding,
       ...{ score, desks, work, boards, apps },
+      code: codeSample?.options ?? codeOf(config, score),
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),
       outbox,
@@ -340,6 +345,8 @@ export async function startServer(
       ...(webAssets ? { webAssets } : {}),
     })
     lifecycle.app = app
+    // What an earlier server left there is closed before anybody can ask.
+    await app.code?.ready
     const token = app.pairing.createToken()
     if (config.remote) {
       bridgeApp = buildBridgeApp(
@@ -403,6 +410,7 @@ export async function startServer(
         orchestrator: executor,
         ...vault,
       })
+      await codeSample?.seed({ db: database, ingest, port })
     }
     await outbox.start()
     startBackgroundServices({

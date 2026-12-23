@@ -21,6 +21,8 @@ import { useLook } from '../themes/use-look.ts'
 import { BoldSearch } from './BoldSearch.tsx'
 import { MoreSheet } from './shell/MoreSheet.tsx'
 import { needsBadge, needsName } from './shell/needs-badge.ts'
+import { NeedsPanel } from './needs/NeedsPanel.tsx'
+import { useNeedsPanel } from './needs/use-needs-panel.ts'
 import { ShellToolsContext } from './shell/shell-tools.ts'
 import { ShellRail, ShellTabBar, type NavProps } from './shell/ShellRail.tsx'
 import { useTerminalAvailable } from '../shell/TerminalButton.tsx'
@@ -39,10 +41,11 @@ export function BoldShellFrame() {
   const location = useLocation()
   const view = viewOf(location.pathname)
   const phone = useMediaQuery(PHONE)
-  // Decision 190: the count sits on Needs you and matches that page, so every page says when something waits anywhere.
+  // Decision 190: the count sits on the bell and matches its panel, so every page says when something waits anywhere.
   const needs = useNeedsEverywhere()
   const badge = needsBadge(needs.total, needs.incomplete)
   const needsLabel = needsName(needs.total, needs.incomplete)
+  const panel = useNeedsPanel()
   const systemLight = useMediaQuery('(prefers-color-scheme: light)')
   const look = useLook()
   const preview = usePreview()
@@ -178,6 +181,9 @@ export function BoldShellFrame() {
     inert: sheetOpen,
     moreRef: moreTrigger,
     onGo: go,
+    needsOpen: panel.open,
+    onNeeds: panel.toggle,
+    bellRef: panel.bell,
     moreOpen: moreAt !== null,
     onMore: () => setMoreAt(location.key),
   }
@@ -212,7 +218,12 @@ export function BoldShellFrame() {
         <div className="bold-frame" inert={commandOpen || startOpen}>
           {!phone && <ShellRail {...navProps} />}
 
-          <main ref={mainRef} className={wide ? 'main bold-main-wide' : 'main'}>
+          <main
+            ref={mainRef}
+            className={wide ? 'main bold-main-wide' : 'main'}
+            // On a phone the panel covers the page.
+            inert={phone && panel.open}
+          >
             <ShellFenceNotice pathname={location.pathname} />
             <HermesCheckNotice pathname={location.pathname} />
             {!preview && <NotificationBridge />}
@@ -223,6 +234,9 @@ export function BoldShellFrame() {
               </ShellToolsContext>
             </BoldFrameContext>
           </main>
+
+          {/* After the page, so what looks for a card finds the chat's own first. */}
+          <NeedsPanel open={panel.open} onClose={panel.close} bell={panel.bell} />
 
           {phone && <ShellTabBar {...navProps} />}
         </div>

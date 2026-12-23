@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { SandboxStatus } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
 import type { ScoreDb } from './db/index.ts'
 import { createTurnTools } from './domain/mcp-servers/listing.ts'
@@ -57,6 +58,11 @@ export type LaterParts = Pick<
   'port' | 'knowledge' | 'orchestrator' | 'boards' | 'apps'
 >
 
+export interface PersonBox extends Pick<ScoreSandboxes, 'stopCommand'> {
+  sandbox: Pick<ScoreSandboxes['sandbox'], 'run'>
+  docker(): Promise<SandboxStatus['docker']>
+}
+
 /** Makes the agents' screens. What a page may do there is asked of the gate's own table. */
 export type MakeDeskPart = (questions: DeskQuestions) => DeskPart
 
@@ -67,6 +73,8 @@ export interface ScoreTools {
   connect(parts: LaterParts): void
   /** Only what a route may ask. */
   sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'>
+  /** For Code alone (RT.U4-9): what a person starts, in Docker, without network and under the row of its command. */
+  person: PersonBox
   /** For the routes of MCP servers. `net` is undefined in live mode: the real network. */
   mcp: { secrets: McpSecrets; net: PinnedDeps | undefined }
   /** The agent has no screen any more: what is known of its pages goes, and its desk stops. */
@@ -267,6 +275,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       },
       localOffer: (on) => sandboxes.localOffer(on),
     },
+    person: personBox(sandboxes),
     mcp: { secrets, net },
     endScreen(agentId) {
       if (!screens) return
@@ -275,6 +284,21 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     },
   }
 }
+
+/** The box as Code has it. A run of an agent can't be started through it, nor anything outside Docker. */
+export const personBox = (
+  sandboxes: Pick<ScoreSandboxes, 'sandbox' | 'stopCommand' | 'status'>,
+): PersonBox => ({
+  sandbox: {
+    run(request) {
+      const { place, for: owner } = request
+      const ours = owner.codeCommandId !== undefined && place.sandbox === 'docker' && !place.network
+      return ours ? sandboxes.sandbox.run(request) : Promise.resolve({ kind: 'unavailable' })
+    },
+  },
+  stopCommand: (id) => sandboxes.stopCommand(id),
+  docker: async () => (await sandboxes.status()).docker,
+})
 
 function sessionOf(sqlite: DatabaseSync, runId: string): string | null {
   const row = sqlite.prepare('SELECT session_id FROM runs WHERE id = ?').get(runId)
