@@ -49,7 +49,12 @@ export function programSandbox(root: string, script = FILE_SCRIPT): Sandbox {
 }
 
 let calls = 0
-export const permission = (call: CheckedCall, runId = 'run-1', place = '/work/example') =>
+export const permission = (
+  call: CheckedCall,
+  runId = 'run-1',
+  place = '/work/example',
+  helperId?: string,
+) =>
   allow({
     call,
     place: { sandbox: 'docker', network: false, folder: place },
@@ -57,6 +62,7 @@ export const permission = (call: CheckedCall, runId = 'run-1', place = '/work/ex
     requestId: `${runId}:1:${(calls += 1)}`,
     runId,
     agentId: 'builder',
+    helperId,
   })
 
 export function filesIn(root: string, sandbox = programSandbox(root), runId = 'run-1') {

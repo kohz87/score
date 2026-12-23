@@ -12,9 +12,10 @@ import { toolText } from '../tools/tool-text.ts'
 import type { ToolResult, ToolRunner } from '../tools/types.ts'
 import type { OwnTool } from '../tool-specs.ts'
 import { withoutSecrets, type EngineTools } from '../turn-tools.ts'
-import type { ProviderFor, TurnSpec } from '../types.ts'
+import type { ProviderFor, TurnPlace, TurnSpec } from '../types.ts'
+import { CallTurns } from './call-turns.ts'
 import type { ChildGates } from './child-gate.ts'
-import { AllWaiting, helperPlaces } from './child-places.ts'
+import { AllWaiting, helperPlaces, ParentPlace } from './child-places.ts'
 import type { ChildStoreDeps } from './child-store.ts'
 import { runChild, type ChildEnd } from './child-turn.ts'
 import { admitChild, endChild, helperJob, helperLimits, HELPERS_OFF } from './limits.ts'
@@ -62,6 +63,7 @@ export const delegateRight = (name: string): GateFacts['own'] =>
 export interface ParentTurn {
   spec: TurnSpec
   provider: ProviderFor
+  place: TurnPlace | null
   /** Stops and starts the turn's working time. */
   waiting(this: void, on: boolean): void
   /** Its helpers are at work. A turn runs one call at a time, so another `delegate` meanwhile comes from one of them. */
@@ -154,6 +156,7 @@ export function createDelegate(
   },
 ): ToolRunner {
   const places = helperPlaces()
+  const callTurns = new CallTurns()
   const refused = (text: string): ToolResult => ({ state: 'error', text })
   return {
     async run(allowed, signal) {
@@ -183,15 +186,22 @@ export function createDelegate(
         .split(':')
         .map(Number) as [number, number]
       const tasks = checked.args.tasks.map((task) => ({ ...task, childId: `sa_${randomUUID()}` }))
+      const parentPlace = new ParentPlace(turn.place, signal)
       const waiting = new AllWaiting(
         tasks.map(({ childId }) => childId),
-        turn.waiting,
+        (on) => {
+          turn.waiting(on)
+          parentPlace.waits(on)
+        },
       )
       const { roomId, jobId } = from
       const limits = () =>
         deps.db.read((sqlite) => helperLimits(sqlite, { jobId: limitsOf, agentId }))
       if (!limits().enabled) return refused(HELPERS_OFF)
-      const own = { ...deps, turn, places, waiting, place, from: { roomId, jobId, step, call: at } }
+      const own = {
+        ...{ ...deps, turn, places, callTurns, parentPlace, waiting, place },
+        from: { roomId, jobId, step, call: at },
+      }
       type Task = (typeof tasks)[number]
       /** It has a place. It never rejects. */
       const work = async ({ childId, goal, context = '' }: Task): Promise<Answer> => {
@@ -219,11 +229,11 @@ export function createDelegate(
           const rest = tasks.slice(index).map(({ childId }) => childId)
           while (!signal.aborted) {
             if (full()) {
-              waiting.held(rest, true)
+              waiting.held(rest)
               await Promise.race(working)
-              waiting.held(rest, false)
               continue
             }
+            await parentPlace.ready(signal).catch(() => undefined)
             await places.again(task.childId, signal).catch(() => undefined)
             // The person may have made the limit smaller meanwhile. A place is never kept while waiting for another helper:
             // that one may need it to go on.
@@ -236,7 +246,10 @@ export function createDelegate(
           void answer.then(() => working.delete(answer))
         }
         // None of them rejects, so the call ends only when every helper has.
-        return resultOf(await Promise.all(answers))
+        const result = resultOf(await Promise.all(answers))
+        // A turn that was stopped meanwhile has no place, and doesn't go on.
+        await parentPlace.ready(signal).catch(() => undefined)
+        return result
       } finally {
         turn.busy = false
       }

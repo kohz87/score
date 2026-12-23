@@ -4,6 +4,7 @@ import { EXCHANGE_LIMITS, type ExchangePauseReason } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
+import { jobSpend } from '../job-spend.ts'
 import { reserveMessageRun } from '../message-runs.ts'
 import { exchangeRow, jobRow, updateExchange, updateJob } from './store.ts'
 import { turnsCounted } from './turn-limits.ts'
@@ -59,17 +60,9 @@ export function jobLimitFor(sqlite: DatabaseSync, jobId: string): ExchangePauseR
   if (job.turns_max !== null && turnsCounted(sqlite, job, job.turns_max) >= job.turns_max)
     return 'job_limit'
   if (subagentTotalReached(sqlite, job.id)) return 'subagent_total'
-  // The database keeps the total and when a cost was missing (0121), so a cap costs a long job no more than a short one.
-  const cap = sqlite
-    .prepare(
-      `SELECT spend_cap_usd, spent_nanos, EXISTS (
-         SELECT 1 FROM message_runs WHERE job_id = j.id AND cost_unknown_at > COALESCE(j.cost_unknown_accepted_at, '')
-       ) AS unknown FROM jobs j WHERE id = ?`,
-    )
-    .get(job.id) as { spend_cap_usd: number | null; spent_nanos: number; unknown: number }
-  if (cap.spend_cap_usd === null) return null
-  if (cap.unknown) return 'cost_unknown'
-  const settled = cap.spent_nanos / 1e9
+  const { cap, nanos, unknown } = jobSpend(sqlite, job.id)
+  if (cap === null) return null
+  if (unknown) return 'cost_unknown'
   // Queued turns will run too: reserve for them as for the running ones, so parallel hand-offs can't all pass the cap.
   const running = count(
     sqlite,
@@ -77,7 +70,7 @@ export function jobLimitFor(sqlite: DatabaseSync, jobId: string): ExchangePauseR
     job.id,
   )
   const reserved = (running + 1) * EXCHANGE_LIMITS.turnEstimateUsd
-  return settled + reserved > cap.spend_cap_usd ? 'spend_cap' : null
+  return nanos / 1e9 + reserved > cap ? 'spend_cap' : null
 }
 
 const BUDGET_REASONS: ExchangePauseReason[] = [

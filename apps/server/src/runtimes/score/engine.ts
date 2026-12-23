@@ -176,6 +176,10 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       return deps.runTurn(own ? own.spec : spec, {
         ...{ provider: deps.provider, store, clock },
         ...(own ? { tools: own.offered } : {}),
+        place: {
+          give: () => places.give(run.id),
+          again: (signal) => places.again(run.id, signal),
+        },
       })
     }
     try {

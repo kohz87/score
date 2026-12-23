@@ -229,7 +229,8 @@ export interface TurnStore {
   saveSummary(summary: NewSummary): Promise<boolean>
   show(delta: string): Promise<void>
   think(delta: string): Promise<void>
-  spend(): Promise<'ok' | 'over' | 'unknown'>
+  /** Before each call. A helper may wait here for the call of another; both callers look at `signal` right after it. */
+  spend(signal: AbortSignal): Promise<'ok' | 'over' | 'unknown'>
 }
 
 export type TurnEnd = {
@@ -269,9 +270,22 @@ export interface TurnTools {
   offer(): OfferedTools
 }
 
+export interface TurnPlace {
+  give(this: void): void
+  /** Resolves when the turn has a place again; rejects when the signal ends the wait. */
+  again(this: void, signal: AbortSignal): Promise<void>
+}
+
 export type RunTurn = (
   spec: TurnSpec,
-  deps: { provider: ProviderFor; store: TurnStore; clock: Clock; tools?: TurnTools | null },
+  deps: {
+    provider: ProviderFor
+    store: TurnStore
+    clock: Clock
+    tools?: TurnTools | null
+    /** The turn's place among those that work at once, for a tool that waits for the person inside. */
+    place?: TurnPlace
+  },
 ) => Promise<TurnEnd>
 
 export type CallCost =

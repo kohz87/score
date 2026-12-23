@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import type { StopOutcome } from '../../../domain/engine/stop-outcome.ts'
+import { withKeyedLock } from '../../../keyed-lock.ts'
 import type { Sandbox, SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import { waited } from './docker-client.ts'
 import type { UntilGone } from './until-gone.ts'
 
-// The commands that run now, whatever their sandbox is made of: one at a time for a run, and Stop.
+// The commands that run now, whatever their sandbox is made of, and Stop. Two helpers of a turn may ask for a command at the
+// same time: in one folder they go one after another. The file tools don't wait: each write is whole and looks first whether
+// the file changed. Another run in the same folder isn't waited for.
 
 export interface DockerSandbox extends Sandbox {
   /** Ends every sandbox of the run. `stopped` only when each is known to be gone. */
@@ -15,6 +19,9 @@ export interface DockerSandbox extends Sandbox {
 
 export const STOP_WAIT_MS = 15_000
 export const UNAVAILABLE: SandboxEnd = { kind: 'unavailable' }
+
+const NOTHING = Buffer.alloc(0)
+const STOPPED: SandboxEnd = { kind: 'stopped', out: NOTHING, err: NOTHING, cut: true }
 
 export const abortOf = (signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -28,19 +35,32 @@ export function createLiveRuns<T>(
   /** What it throws is thrown before the start, so nothing ran. */
   execute: (request: SandboxRequest, signal: AbortSignal) => Promise<SandboxEnd>,
 ): DockerSandbox {
+  const id = randomUUID()
   const live = new Set<{ runId: string; stop: AbortController; over: Promise<void> }>()
   return {
     async run(request) {
-      const { runId } = request
-      // The last command may have outlived its time limit: until it is known to be gone, it may still change the workspace.
-      // One that is just being removed belongs to a helper beside this one, which waits for that itself.
-      if (ending.leftOf(runId).length > 0) return UNAVAILABLE
+      const { runId, place, program } = request
       const stop = new AbortController()
       const { promise: over, resolve } = Promise.withResolvers<void>()
       const entry = { runId, stop, over }
       live.add(entry)
       try {
-        return await execute(request, AbortSignal.any([request.signal, stop.signal]))
+        const signal = AbortSignal.any([request.signal, stop.signal])
+        const begin = async () => {
+          // The last command may have outlived its time limit: until it is known to be gone, it may still change the
+          // workspace. One that is just being removed belongs to a helper beside this one, which waits for that itself.
+          if (ending.leftOf(runId).length > 0) return UNAVAILABLE
+          return execute(request, signal)
+        }
+        if (program.kind !== 'shell') return await begin()
+        let begun = false
+        const end = withKeyedLock(`score-shell:${id}:${runId}:${place.folder}`, async () => {
+          if (signal.aborted) return STOPPED
+          begun = true
+          return begin()
+        })
+        // One that still waits ends at once with Stop, not with the command before it.
+        return await Promise.race([end, abortOf(signal).then(() => (begun ? end : STOPPED))])
       } catch {
         return UNAVAILABLE
       } finally {

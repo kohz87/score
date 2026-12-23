@@ -151,7 +151,7 @@ Files in `runtimes/score/`: `engine.ts` (start, stop, recovery), `loop.ts` (a st
 | Shell command | 2 min, up to 10 on request | Its container or sandbox is killed; the result says so |
 | Tool result for the model | 64 KB, start and end kept | Cut after the keys are removed, with the number of bytes left out |
 | Reply text per turn | 1 MB | `failed`, `output_limit` |
-| Score turns at once | 8 places | Others stay pending. A turn that waits for a person gives its place back and takes one again before it goes on |
+| Score turns at once | 8 places | Others stay pending. A turn that waits for a person gives its place back and takes one again before it goes on; so does a turn whose helpers all wait for the person, before a helper of it goes on |
 
 ### 3.3 Retry and fallback
 | Error code | Same model again | Next fallback model |
@@ -355,8 +355,8 @@ Each `model_calls` row keeps its `price_version`, so a new table never changes a
 
 ### 6.3 Spend caps
 - Today a job's cap is checked before an agent-started turn is queued (`domain/exchanges/budget.ts:52-89`), and an unknown cost pauses it unless accepted (`:68-75`). That stays, for every engine.
-- **New for Score: a check of its own before each model call.** It adds the job's settled cost and this run's real cost so far, and doesn't count the running turn again as an estimate. Over the cap, or unknown and not accepted: the turn ends `failed`, `spend_cap`, with a plain notice. Going on is a new message. It doesn't use the pause card, which needs an exchange and would send the same input again, tools included. One call can still pass the cap by its own cost, bounded by `maxOutputTokens`; the setting says so.
-- `runs.cost_usd` is updated after each step, so parallel turns see each other's spend. Compaction calls count too.
+- **New for Score: a check of its own before each model call.** It adds the job's settled cost and this run's real cost so far, and doesn't count the running turn again as an estimate. Over the cap, or unknown and not accepted: the turn ends `failed`, `spend_cap`, with a plain notice. Going on is a new message. It doesn't use the pause card, which needs an exchange and would send the same input again, tools included. One call can still pass the cap by its own cost, bounded by `maxOutputTokens`; the setting says so. **Under a cap the helpers of a job call one at a time**, so together they pass it by one call too; without a cap none waits. Turns of several agents in one job don't wait for each other: each of them can pass the cap by one call.
+- `runs.cost_usd` is updated after each step, so parallel turns see each other's spend. Compaction calls count too. One sum (`domain/job-spend.ts`) serves the check before a turn is queued, the one before each call, and the one of a summary by hand.
 
 ## 7. Tools and approvals
 ### 7.1 One ledger, a target kind of its own
@@ -430,7 +430,7 @@ docker start --attach --interactive <container id>, then docker rm --force <cont
 - Docker access equals administrator rights here (decision 116). Only the Score server has it; Settings says so.
 
 ### 7.4 Local shell
-An explicit setting per agent (owner), behind the security password. It runs in the bwrap sandbox of 5.3, with the same rules: one command at a time, one new sandbox, file tools inside it, content on standard input, network off, fail closed. It has the tools of the machine under `/usr`, but no home folder: no Git identity, no SSH keys, no logins. bwrap sets no memory limit, so the command runs in a user unit with limits when units are available.
+An explicit setting per agent (owner), behind the security password. It runs in the bwrap sandbox of 5.3, with the same rules, which hold for Docker too: the commands of one run in one folder go one after another (two helpers may ask at once; file tools don't wait, and another run in the same folder isn't waited for), one new sandbox for each, file tools inside it, content on standard input, network off, fail closed. It has the tools of the machine under `/usr`, but no home folder: no Git identity, no SSH keys, no logins. bwrap sets no memory limit, so the command runs in a user unit with limits when units are available.
 
 ### 7.5 Score's own tools, MCP and leading
 - Rooms, tasks, orchestration and knowledge tools (`mcp/tools.ts:137-406`) are called in-process, with agent, run and job fixed by the engine. The hand-off tools live in the Hermes plugin today (`hermes-plugin/score_bridge/exchanges.py`); for Score they call `domain/exchanges/actions.ts`. The model can't name another agent, and there is no token to leak.

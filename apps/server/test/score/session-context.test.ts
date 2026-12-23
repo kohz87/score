@@ -36,7 +36,8 @@ const text = fc.oneof(
 )
 const spec = fc.record({
   name: fc.constantFrom('shell', 'orch_start', 'mcp_docs_find', 'mcp_docs_read'),
-  description: text,
+  // Together as large as the lists of outside servers: they alone can push old turns out.
+  description: fc.oneof(text, fc.constant('é\n# x\n'.repeat(1500))),
   parameters: fc.constant({ type: 'object' as const }),
 })
 const factsOf = fc.record({
@@ -54,7 +55,7 @@ const factsOf = fc.record({
 })
 
 test('R4-4a: the parts together are the estimate of the request that the next turn really sends', async () => {
-  const seen = { compared: 0, small: 0, summary: 0 }
+  const seen = { compared: 0, small: 0, summary: 0, pushedOut: 0 }
   await fc.assert(
     fc.asyncProperty(
       factsOf,
@@ -91,6 +92,10 @@ test('R4-4a: the parts together are the estimate of the request that the next tu
         seen.compared += 1
         if (facts.window !== null) seen.small += 1
         if (made.summaries().length > 0) seen.summary += 1
+        // Without the tools the same chat would have kept more: the range in which a meter that forgets them is wrong.
+        const said = (own: ReturnType<typeof readOf>) =>
+          own!.parts.find(({ kind }) => kind === 'conversation')?.tokens ?? 0
+        if (said(readOf(made, { ...facts, tools: [] })) > said(read) + 10) seen.pushedOut += 1
       },
     ),
     { numRuns: 60 },
@@ -98,6 +103,7 @@ test('R4-4a: the parts together are the estimate of the request that the next tu
   expect(seen.compared).toBeGreaterThan(30)
   expect(seen.small).toBeGreaterThan(10)
   expect(seen.summary).toBeGreaterThan(5)
+  expect(seen.pushedOut).toBeGreaterThan(5)
 }, 60_000)
 
 test('each text is counted under its own name, and an empty one isn’t listed', () => {

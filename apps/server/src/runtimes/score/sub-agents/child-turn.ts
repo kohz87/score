@@ -3,12 +3,14 @@ import { turnWith } from '../loop.ts'
 import type { Places } from '../places.ts'
 import { buildSystem } from '../prompt.ts'
 import { sentenceOf } from '../sentences.ts'
+import type { ToolFacts } from '../tool-specs.ts'
 import { turnTools, withoutSecrets, type EngineTools, type ToolRun } from '../turn-tools.ts'
 import type { ClosableTurnStore, RunRef } from '../turn-store.ts'
 import type { Place } from '../tools/types.ts'
 import type { ProviderFor, TurnEnd, TurnErrorCode, TurnSpec } from '../types.ts'
 import type { ChildGates } from './child-gate.ts'
-import type { AllWaiting } from './child-places.ts'
+import type { CallTurns } from './call-turns.ts'
+import type { AllWaiting, ParentPlace } from './child-places.ts'
 import { openChildStore, type ChildSession, type ChildStoreDeps } from './child-store.ts'
 
 // One helper: the loop of its parent, played once with a clean context and fewer tools (RT.R4-7).
@@ -28,6 +30,8 @@ export interface ChildDeps extends ChildStoreDeps {
   parts: EngineTools
   gates: ChildGates
   places: Places
+  callTurns: CallTurns
+  parentPlace: ParentPlace
   waiting: AllWaiting
   place: Place
   from: Pick<ChildSession, 'roomId' | 'jobId' | 'step' | 'call'>
@@ -44,6 +48,12 @@ export const CHILD_LIMITS = { turnMs: TURN_MINUTES * 60_000, turnCalls: 30 } as 
 
 /** Of Score's own tools, those that only read. No `delegate`: a helper has no helpers. */
 const OWN_TOOLS: ReadonlySet<string> = new Set(['knowledge.search', 'knowledge.read', 'load_skill'])
+
+/** What a helper can use of what its parent can: never anything else. */
+export const helperFacts = (facts: ToolFacts): ToolFacts => ({
+  ...facts,
+  own: facts.own.filter(({ name }) => OWN_TOOLS.has(name)),
+})
 
 /** The parent's system text without who the parent is: its Persona, its memory, and the first line, which says who reads it. */
 export function childSystem(agentId: string, spec: TurnSpec): string {
@@ -74,7 +84,7 @@ export async function runChild(
   deps: ChildDeps,
   signal: AbortSignal,
 ): Promise<ChildEnd> {
-  const { db, clock, turn, parts, places, waiting, place, from, onError } = deps
+  const { db, clock, turn, parts, places, parentPlace, waiting, place, from, onError } = deps
   const { runId, turnId, agentId, sessionId } = parent
   /** The helper's own working time. */
   let told: ((on: boolean) => void) | null = null
@@ -91,6 +101,8 @@ export async function runChild(
       async resume(_, halt) {
         told?.(false)
         waiting.waits(childId, false)
+        // In this order: see `helperPlaces`.
+        await parentPlace.ready(halt)
         await places.again(childId, halt)
       },
     },
@@ -102,15 +114,15 @@ export async function runChild(
     const opened = await openChildStore(deps, { parent, childId, ...from }, input)
     ;({ store, calls } = opened)
     // The parent's session: a "for this session" is about the chat that the person sees.
-    const run: ToolRun = { runId, turnId, agentId, sessionId, jobId: from.jobId, place }
+    const run: ToolRun = {
+      ...{ runId, turnId, agentId, sessionId, jobId: from.jobId, place },
+      helperId: childId,
+    }
     const tools = turnTools(
       {
         ...parts,
         gate,
-        facts(asked) {
-          const facts = parts.facts(asked)
-          return { ...facts, own: facts.own.filter(({ name }) => OWN_TOOLS.has(name)) }
-        },
+        facts: (asked) => helperFacts(parts.facts(asked)),
       },
       { db, onError },
       run,

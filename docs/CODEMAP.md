@@ -1000,7 +1000,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
-- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (a job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
+- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (whether a run may make another call under its job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
 - `apps/server/src/runtimes/score/providers/sdk-replay.ts` — vendor data that goes back within a turn.
 - `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
@@ -1048,7 +1048,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/file-request.ts` — paths, the request to the sandbox program and its answer.
 - `apps/server/src/runtimes/score/tools/file-script.ts` — the program that opens workspace files, inside the sandbox.
 - `apps/server/src/runtimes/score/tools/file-tools.ts` — read, search, write and edit.
-- `apps/server/src/runtimes/score/tools/seen-files.ts` — which files a run has read as a whole.
+- `apps/server/src/runtimes/score/tools/seen-files.ts` — which files a turn, or one helper of it, has read as a whole.
 - `apps/server/src/runtimes/score/tools/tool-text.ts` — every tool result: keys out, then the cut; `cutText` also says whether something was left out.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
 - `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody. Also the IPv4 address inside an IPv6 one, and whether an address is a neighbour's.
@@ -1061,7 +1061,7 @@ likely to be the entry point for a change.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
-- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
+- `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; commands of a run in a folder one after another; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
 - `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
@@ -1084,7 +1084,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/compact.ts` — the calls that write a summary.
 - `apps/server/src/runtimes/score/make-room.ts` — the automatic summary of a turn.
 - `apps/server/src/runtimes/score/read-reply.ts` — reads one model reply to its end.
-- `apps/server/src/runtimes/score/sub-agents/` — helpers inside a turn: `helpers.ts` (joins them to the engine), `delegate.ts` (the tool), `child-turn.ts` (one helper), `child-gate.ts` (its cards), `child-store.ts` (its session), `child-places.ts` (8 places, the turn's clock).
+- `apps/server/src/runtimes/score/sub-agents/` — helpers inside a turn: `helpers.ts` (joins them to the engine), `delegate.ts` (the tool), `child-turn.ts` (one helper), `child-gate.ts` (its cards), `child-store.ts` (its session), `child-places.ts` (8 places, the turn's own place and clock), `call-turns.ts` (one helper's call at a time under a limit).
 - `apps/server/src/runtimes/score/compact-run.ts` — a summary a person asked for: its run, its limit, its end.
 - `apps/server/src/runtimes/score/session-context.ts` — the context meter of a Score session.
 - `apps/server/src/runtimes/score/session-calls.ts` — what a person does with a whole session: rewind, Compact, the meter.
@@ -1235,6 +1235,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-time.ts` — local day keys, report ranges, day boundaries and custom-range checks.
 - `apps/server/src/domain/reports-metrics.ts` — cache rates, medians, interval math, waits, percentages and scalar aggregates.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
+- `apps/server/src/domain/job-spend.ts` — what a job has cost, summaries by hand included: the one sum behind every spending limit.
 - `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.

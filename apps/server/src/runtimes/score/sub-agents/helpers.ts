@@ -37,9 +37,9 @@ export function createHelpers(
 
   return {
     async runTurn(spec, turnDeps) {
-      const { tools, provider } = turnDeps
+      const { tools, provider, place = null } = turnDeps
       if (!tools) return runTurn(spec, turnDeps)
-      const turn: ParentTurn = { spec, provider, waiting: () => undefined, busy: false }
+      const turn: ParentTurn = { spec, provider, place, waiting: () => undefined, busy: false }
       turns.set(spec.runId, turn)
       try {
         return await runTurn(spec, { ...turnDeps, tools: heard(tools, turn) })
