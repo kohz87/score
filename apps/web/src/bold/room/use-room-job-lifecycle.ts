@@ -60,6 +60,7 @@ export function useRoomJobLifecycle({
         // The Workbench and Results views of that job go with it.
         next.delete('work')
         next.delete('file')
+        next.delete('of')
         setParams(next, { replace: true, state: locationState })
         if (!externalDeletedNotice)
           setLifecycleNotice({

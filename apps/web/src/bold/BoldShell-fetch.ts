@@ -110,6 +110,8 @@ export function shellFetch(input: RequestInfo | URL): Promise<Response> {
         history: 'unchanged',
       }),
     )
+  if (/^\/api\/rooms\/[^/]+\/results$/.test(url.pathname))
+    return Promise.resolve(Response.json({ asOfSeq: 1, jobs: [], nextCursor: null }))
   if (/^\/api\/jobs\/[^/]+\/results$/.test(url.pathname))
     return Promise.resolve(Response.json(shellState.resultsFixture))
   if (/^\/api\/jobs\/[^/]+\/workbench$/.test(url.pathname) && shellState.workbenchFixture)

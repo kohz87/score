@@ -13,6 +13,7 @@ import type { FakePort } from '../fake-port.ts'
 import { iso, pendingTurn, startTurn } from '../team-seed-helpers.ts'
 import { CODE_DIFF, CODE_FIRST, CODE_SECOND, CODE_SIZES } from './sample-code.ts'
 import { sampleFiles, type SampleFile } from './sample-files.ts'
+import { folderFiles, seedFolders } from './sample-folders.ts'
 import {
   MARKDOWN_BASICS,
   MARKDOWN_HOSTILE,
@@ -33,6 +34,8 @@ export const SAMPLES_ROOM = 'Rendering samples'
 const MARK = 'demo_samples'
 /** The page came later (RT.U1-17): a data folder that has the rest already gets it once. */
 const PAGE_MARK = 'demo_samples_page'
+/** So did the job with folders (RT.U1-18). */
+const FOLDERS_MARK = 'demo_samples_folders'
 const FOLDER = 'samples'
 /** The agent whose folder holds the files (the designer's is on another machine in fake mode). */
 const OWNER = 'builder'
@@ -41,10 +44,9 @@ const OWNER = 'builder'
 async function writeFiles(port: FakePort, files: readonly SampleFile[]): Promise<void> {
   const { cwd } = await port.readWorkspaceConfig(OWNER)
   if (cwd === null) return
-  const folder = path.join(cwd, FOLDER)
-  fs.mkdirSync(folder, { recursive: true })
   for (const file of files) {
-    const target = path.join(folder, file.name)
+    const target = path.join(cwd, file.name)
+    fs.mkdirSync(path.dirname(target), { recursive: true })
     if (!fs.existsSync(target)) fs.writeFileSync(target, file.bytes)
   }
 }
@@ -331,19 +333,26 @@ export async function seedSamples(
   nowMs = Date.now(),
 ): Promise<boolean> {
   const files = sampleFiles()
-  await writeFiles(port, files)
+  await writeFiles(port, [
+    ...files.map((file) => ({ ...file, name: `${FOLDER}/${file.name}` })),
+    ...folderFiles(),
+  ])
   const marked = (key: string) =>
     db.sqlite.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined
   const mark = (sqlite: DatabaseSync, key: string) =>
     sqlite.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(key, iso(nowMs))
-  if (marked(PAGE_MARK)) return false
-  const pages = upload(media, [COSTS_PAGE, NOTES_PAGE])
+  const later = [FOLDERS_MARK, PAGE_MARK].filter((key) => !marked(key))
+  if (later.length === 0) return false
+  const folders = (sqlite: DatabaseSync, roomId: string) =>
+    seedFolders(sqlite, media, roomId, OWNER, nowMs - 6 * MINUTE)
+  const pages = later.includes(PAGE_MARK) ? upload(media, [COSTS_PAGE, NOTES_PAGE]) : new Map()
   if (marked(MARK)) {
     db.tx((sqlite) => {
-      mark(sqlite, PAGE_MARK)
+      for (const key of later) mark(sqlite, key)
       const room = sqlite.prepare('SELECT id FROM rooms WHERE name = ?').get(SAMPLES_ROOM) as
         { id: string } | undefined
-      if (room) seedPage(sqlite, media, pages, room.id, nowMs)
+      if (room && later.includes(FOLDERS_MARK)) folders(sqlite, room.id)
+      if (room && later.includes(PAGE_MARK)) seedPage(sqlite, media, pages, room.id, nowMs)
     })
     return false
   }
@@ -352,6 +361,7 @@ export async function seedSamples(
   db.tx((sqlite) => {
     mark(sqlite, MARK)
     mark(sqlite, PAGE_MARK)
+    mark(sqlite, FOLDERS_MARK)
     const roomId = seedRoom(
       sqlite,
       media,
@@ -359,6 +369,7 @@ export async function seedSamples(
       files.map((file) => file.name),
       nowMs,
     )
+    folders(sqlite, roomId)
     seedPage(sqlite, media, pages, roomId, nowMs)
     seedDirect(sqlite, media, uploads, nowMs - 100 * MINUTE)
   })

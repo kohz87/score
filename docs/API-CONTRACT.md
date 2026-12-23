@@ -846,6 +846,15 @@ added; removed; by }[] }` from the agents' `file` parts and the job's reviews; `
 imageUrl; live }` from the newest browser watch frame of the job's runs; `draft { agentId; title; target: { kind:
 'document'; mediaId } | { kind: 'workspace'; path } }` from the agents' attachments. `screens`: each agent's newest
     watch frame in the job (`live` while its run is running).
+  - **S** `GET /api/rooms/:roomId/results?before&limit` → `ChatResults { asOfSeq; jobs: { jobId; title; isDefault; at; files:
+ChatFile[]; more; outside }[]; nextCursor }` (RT.U1-18; `packages/contract/src/results.ts`), derived on read: the files of
+    a chat by job, the job an agent wrote in last first, `limit` jobs (1–20, default 8) at a time; jobs without a file are
+    left out, so an answer may hold fewer, even none, and still have a `nextCursor`. `ChatFile { key; source:
+'handed'|'written'; agentId; name; target; draftId; size; at }`: `handed` = an agent attached it, `written` = only a
+    recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is always one of
+    `agentId`'s own folder; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
+    are left out. At most 500 files of a job (`more`). The content is read through the workspace and media routes, which need
+    a paired browser. `404` for an unknown room, `400` for a cursor of another room.
   - **S** `GET /api/jobs/:jobId/workbench` → `Workbench` (PLAN 11.6a; schemas in `packages/contract/src/workbench.ts`),
     derived on read and **read-only** (no route under it accepts input; nothing types, clicks or takes over): `files:
 { path; language; exact; lines: { n; text; by: agentId | null }[]; cursors: { agentId; line | null; at }[];

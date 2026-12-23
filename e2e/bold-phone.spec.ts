@@ -258,7 +258,9 @@ for (const size of sizes) {
       const viewer = page.getByTestId('panel-file')
       await expect(viewer).toBeVisible()
       await expectAtLeast44(viewer.getByRole('button', { name: 'All results' }))
-      await expect(panel.getByRole('tab', { name: 'File' })).toBeInViewport({ ratio: 1 })
+      await expect(panel.getByRole('tab', { name: 'File', exact: true })).toBeInViewport({
+        ratio: 1,
+      })
       await page.keyboard.press('Escape')
       await expect(viewer).toHaveCount(0)
       await expect(panel).toBeVisible()

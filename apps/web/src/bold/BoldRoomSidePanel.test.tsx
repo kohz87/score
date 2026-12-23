@@ -12,6 +12,10 @@ vi.mock('./chats/ChatSteps.tsx', () => ({
   ),
 }))
 vi.mock('./chats/PanelResults.tsx', () => ({ PanelResults: () => null }))
+// What the chat made has tests of its own; here it must not need a server.
+vi.mock('./chats/chat-results-queries.ts', () => ({
+  useChatResults: () => ({ jobs: [], pending: false, failed: false, more: false }),
+}))
 
 afterEach(cleanup)
 

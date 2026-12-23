@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
+import { filesOf } from '../src/domain/exchanges/chat-files.ts'
+import { chatMade } from '../src/domain/exchanges/chat-results.ts'
 import { ensureTeamRoom } from '../src/domain/team-room.ts'
 import { FakePort } from '../src/hermes/fake/fake-port.ts'
 import { SAMPLES_ROOM, seedSamples } from '../src/hermes/fake/samples/seed-samples.ts'
@@ -104,6 +106,35 @@ test('the page is the newest of the room, and a data folder that has the older s
   db.sqlite.prepare("UPDATE rooms SET name = 'Renamed' WHERE name = ?").run(SAMPLES_ROOM)
   await seedSamples({ db, media, port }, NOW + 180_000)
   expect(pageJobs()).toBe(0)
+})
+
+test('the folders come once into the older samples; their files are there except the one that is gone', async () => {
+  const siteJobs = () => count("SELECT count(*) AS n FROM jobs WHERE title = 'A small site'")
+  await seedSamples({ db, media, port }, NOW)
+  expect(siteJobs()).toBe(1)
+  db.sqlite.exec("DELETE FROM meta WHERE key = 'demo_samples_folders'")
+  db.sqlite.exec("UPDATE jobs SET title = 'Older' WHERE title = 'A small site'")
+  await seedSamples({ db, media, port }, NOW + 60_000)
+  await seedSamples({ db, media, port }, NOW + 120_000)
+  expect(siteJobs()).toBe(1)
+  const { id } = db.sqlite.prepare('SELECT id FROM rooms WHERE name = ?').get(SAMPLES_ROOM) as {
+    id: string
+  }
+  const { cwd } = await port.readWorkspaceConfig('builder')
+  const job = chatMade(db.sqlite, id, 8).jobs.find(({ title }) => title === 'A small site')!
+  const { files } = filesOf(job.made, new Map([['builder', [cwd!]]]))
+  const there = files.flatMap(({ source, target }) =>
+    target.kind === 'workspace' ? [[target.path, source, existsSync(join(cwd!, target.path))]] : [],
+  )
+  expect(there.toSorted()).toEqual([
+    ['site/README.md', 'written', true],
+    ['site/data/stops.csv', 'written', true],
+    ['site/index.html', 'handed', true],
+    ['site/old-front-page.html', 'written', false],
+    ['site/pictures/chart.png', 'written', true],
+    ['site/scripts/map.ts', 'written', true],
+    ['site/styles/page.css', 'written', true],
+  ])
 })
 
 test('every kind is there as the real store keeps it, and every file can be read', async () => {

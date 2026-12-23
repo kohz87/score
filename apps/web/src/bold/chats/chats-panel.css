@@ -123,27 +123,6 @@
   color: var(--ink);
 }
 
-/* A narrow panel (346px at a 1440px window) still shows every tab's whole name. */
-@container (max-width: 340px) {
-  [data-ui='bold'] .bold-panel-tablist {
-    gap: 0;
-  }
-
-  [data-ui='bold'] .bold-panel-tab {
-    padding: 0 var(--s3);
-  }
-
-  [data-ui='bold'] .bold-panel-tool {
-    width: 32px;
-  }
-}
-
-@container (max-width: 270px) {
-  [data-ui='bold'] .bold-panel-tab {
-    padding: 0 var(--s2);
-  }
-}
-
 /* The waiting cards while the panel lies over the chat (BoldRoom.tsx NeedsCover). */
 [data-ui='bold'] .bold-panel-needs {
   flex: none;
@@ -351,10 +330,6 @@
     padding: var(--s2) var(--s4);
   }
 
-  [data-ui='bold'] .bold-panel-tab {
-    padding: 0 var(--s3);
-  }
-
   [data-ui='bold'] .bold-panel-body > .sidebody,
   [data-ui='bold'] .bold-panel-needs {
     padding: var(--s4);
@@ -377,5 +352,42 @@
     .btn.sm:not([data-protected] *, [data-protected]) {
     min-height: 44px;
     min-width: 44px;
+  }
+}
+
+/* A narrow panel (346px at a 1440px window) still shows every tab's whole name; at 380px also with a file open. */
+@container (max-width: 480px) {
+  [data-ui='bold'] .bold-panel-tablist {
+    gap: 0;
+  }
+
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 var(--s3);
+  }
+
+  [data-ui='bold'] .bold-panel-tool {
+    width: 32px;
+  }
+}
+
+@container (max-width: 400px) {
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 10px;
+  }
+}
+
+@container (max-width: 375px) {
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 var(--s2);
+  }
+}
+
+@container (max-width: 355px) {
+  [data-ui='bold'] .bold-panel-tab {
+    padding: 0 6px;
+  }
+
+  [data-ui='bold'] .bold-panel-tools {
+    gap: 0;
   }
 }

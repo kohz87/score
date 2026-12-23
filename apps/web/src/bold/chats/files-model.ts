@@ -1,4 +1,4 @@
-import type { JobResults } from '@score/contract'
+import type { ChatFile, JobResults } from '@score/contract'
 import type { FileTarget } from '../../routes/chat/message-files.ts'
 import { samePath, type WorkbenchTab } from '../bold-links.ts'
 import { fileKind } from '../file-kind.ts'
@@ -117,14 +117,37 @@ export function viewerLink(
   const params = new URLSearchParams(search)
   params.set('job', jobId)
   params.set('work', tab)
+  params.delete('of')
   if (file) params.set('file', file)
   else params.delete('file')
+  return `/b?${params.toString()}`
+}
+
+/**
+ * The address that opens a file of the chat (RT.U1-18). The chat stays where it is: a file of another job than the one in
+ * view is named with that job (`of`), which `job` would have moved the chat to.
+ */
+export function madeFileLink(
+  search: string,
+  jobId: string,
+  file: ChatFile,
+  inView: string | null,
+): string {
+  const { target, agentId, draftId } = file
+  if (draftId === null && target.kind === 'workspace')
+    return agentFileLink(search, { agentId, path: target.path })
+  if (jobId === inView) return viewerLink(search, jobId, 'draft', draftId ?? undefined)
+  const params = new URLSearchParams(search)
+  params.set('work', 'draft')
+  params.set('file', draftId ?? '')
+  params.set('of', jobId)
   return `/b?${params.toString()}`
 }
 
 /** The address that opens a file of an agent's folder in the panel (RT.U1-13): the job, when there is one, stays. */
 export function agentFileLink(search: string, { agentId, path }: FileTarget): string {
   const params = new URLSearchParams(search)
+  params.delete('of')
   params.set('work', 'file')
   params.set('file', `${agentId}/${path}`)
   return `/b?${params.toString()}`
@@ -168,6 +191,7 @@ export function viewerClosedSearch(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params)
   next.delete('work')
   next.delete('file')
+  next.delete('of')
   return next
 }
 
@@ -175,4 +199,5 @@ export function viewerClosedSearch(params: URLSearchParams): URLSearchParams {
 export function dropFile(params: URLSearchParams): void {
   if (isViewerWork(params.get('work'))) params.delete('work')
   params.delete('file')
+  params.delete('of')
 }

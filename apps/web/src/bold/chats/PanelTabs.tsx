@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import type { PanelMode } from './panel-model.ts'
 
-export type PanelTab = 'results' | 'activity' | 'info' | 'graph' | 'file'
+export type PanelTab = 'results' | 'files' | 'activity' | 'info' | 'graph' | 'file'
 
 export type PanelTabsProps = {
   tabs: readonly { id: PanelTab; label: string; count?: number }[]

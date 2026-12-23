@@ -211,6 +211,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/screens/desk.css` — the desktop, its windows and the sheet beside them.
 - `apps/web/src/bold/triggers/` — trigger cards, secret display and the four-step trigger wizard.
 - `apps/web/src/components/` — shared UI: agent identity, glyphs, model pickers, editor and uploads.
+- `apps/web/src/components/file-tree/` — a tree of files for any screen (Files of a chat, later Code); it knows neither chats nor agents.
+- `apps/web/src/components/file-tree/tree-model.ts` — paths to a tree, order, filter, the rows on screen, and what each key does (with `tree-model.property.test.ts`).
+- `apps/web/src/components/file-tree/FileTree.tsx` — the rows as `role=tree`: one Tab stop, keys, press (with `file-tree.css`).
+- `apps/web/src/components/file-tree/FileIcon.tsx` — a file's or folder's icon by kind.
 - `apps/web/src/components/flow-layout/` — workflow node placement helpers.
 - `apps/web/src/components/model-settings/` — model aliases, effort, speech and fallback controls.
 - `apps/web/src/data/` — REST and SSE clients, session, query helpers, app-wide data utilities and their feature-split tests.
@@ -321,6 +325,7 @@ likely to be the entry point for a change.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
+- `e2e/v2-files.spec.ts` — Results of the whole chat; Files as a tree: keys, back to the same place, full screen, phone, a file that is gone, one that comes live.
 - `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 560px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
 - `e2e/v2-file-names.spec.ts` — a file's name in a message or step opens in the panel and the chat stays; a missing file says so; a step's whole result.
 - `e2e/v2-message-actions-place.spec.ts` — a message's actions cover no text and move nothing: measured at three widths, both schemes, by pointer, keyboard and touch.
@@ -599,6 +604,15 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-look.css` — Visually hidden utility and Look themes, scale and currency controls.
 - `apps/web/src/bold/bold-settings-responsive.css` — Settings frame, grid and section-page responsive rules.
 - `apps/web/src/bold/bold-settings-workspaces.css` — Workspace lines, agent chips and shared folders.
+- `apps/web/src/bold/files/` — the panel's Files tab: what the chat made by job, or an agent's folder, as a tree; read-only.
+- `apps/web/src/bold/files/FilesTab.tsx` — the choice of files, order, filter, crumbs and tree (with `FilesCrumbs.tsx`, `files.css`).
+- `apps/web/src/bold/files/FilesPanel.tsx` — the tab in the panel, and in full screen the tree beside the open file.
+- `apps/web/src/bold/files/chat-tree.ts` — "This chat" as a tree: a folder per job, then the folders of the paths (with `chat-tree.test.ts`).
+- `apps/web/src/bold/files/use-folders.ts` — an agent's open folders, sizes, what is gone, and reading again while agents write.
+- `apps/web/src/bold/files/files-state.ts` — where a person is in Files, kept so the way back leads there.
+- `apps/web/src/bold/chats/chat-results-queries.ts` — the files of the whole chat, some jobs at a time, kept fresh by the stream.
+- `apps/web/src/bold/chats/EarlierResults.tsx` — "Earlier in this chat" in Results: the other jobs' files.
+- `apps/web/src/bold/chats/ResultRow.tsx` — one thing made: a page as a light card, others as a quiet row, one that is gone says so.
 - `apps/web/src/bold/chats/chats.css` — bold chats style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/chats/chats-list.css` — the 280px chat list: Find a chat, the Rooms and Direct sections, rows, status marks and the "you" tag.
 - `apps/web/src/bold/chats/chats-info.css` — the Info tab: a card per section, its fold, members, topics and Chat info controls.
@@ -628,7 +642,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/panel-model.test.ts` — panel width limits, separator keys, when full screen ends, and stored width (with properties).
 - `apps/web/src/bold/chats/PanelResizer.tsx` — the separator between the room and the panel: drag, double-click reset and keys.
 - `apps/web/src/bold/chats/PanelResizer.test.tsx` — separator attributes, drag start and end, secondary button, reset and key handling.
-- `apps/web/src/bold/chats/PanelTabs.tsx` — the panel's tab row (Results, Activity, Info, Graph, File), kept so the tab that shows is in sight, and its full-screen, hide or close control.
+- `apps/web/src/bold/chats/PanelTabs.tsx` — the panel's tab row (Results, Files, Activity, Info, Graph, File), kept so the tab that shows is in sight, and its full-screen, hide or close control.
 - `apps/web/src/bold/chats/PanelTabs.test.tsx` — tab roles and roving focus, arrow and Home/End keys, full-screen and close controls.
 - `apps/web/src/bold/chats/step-activity.ts` — every tool call of a chat as one Activity row: agent, verb, target and status.
 - `apps/web/src/bold/chats/step-activity.test.ts` — Activity rows: order, agent, running-to-ok, and unique keys (with a property).
@@ -1279,6 +1293,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/rooms/rewind-routes.ts` — rewind plan and rewind routes.
 - `apps/server/src/http/rooms/rewind-guard.ts` — shared rewind-in-progress guard.
 - `apps/server/src/http/rooms/summary-routes.ts` — room summary generate, edit and delete routes.
+- `apps/server/src/http/rooms/results-route.ts` — `GET /api/rooms/:roomId/results`: the files of a chat by job.
 - `apps/server/src/http/rooms/version-routes.ts` — room version list and version-message reads.
 - `apps/server/src/http/stream.ts` — stream route.
 - `apps/server/src/domain/approvals.ts` — approval public surface: decisions, signals and run approvals re-exported from their modules.
@@ -1426,6 +1441,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/agent-quote.ts` — quotes and redacts agent text handed to another agent.
 - `apps/server/src/domain/exchanges/give.ts` — queues or holds the next turn of an exchange.
 - `apps/server/src/domain/exchanges/settle-turn.ts` — settles a completed exchange turn and its staged actions.
+- `apps/server/src/domain/exchanges/chat-results.ts` — what each job of a chat made, some jobs at a time: records of files handed over or written, and the cursor.
+- `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
 - `apps/server/src/domain/exchanges/step-ins.ts` — the person's message that came too late for the last turn of the work: found, and given to the lead as a turn.
 - `apps/server/src/domain/exchanges/job-state.ts` — derives a job's working or waiting-on-you state.
 - `apps/server/src/domain/exchanges/lead-decision.ts` — applies the room lead's decision on a budget pause.
@@ -1579,6 +1596,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/samples/` — the sample chats of fake mode, only with `SCORE_DEMO_SAMPLES=1` (RT.U1-11).
 - `apps/server/src/hermes/fake/samples/seed-samples.ts` — seeds the room “Rendering samples” and one direct chat, once per data folder.
 - `apps/server/src/hermes/fake/samples/sample-pages.ts` — the two pages of the job “A page”: costs with a chart drawn by a script, release notes without one.
+- `apps/server/src/hermes/fake/samples/sample-folders.ts` — the job “A small site”: folders and files of `builder`, one handed over, one gone.
 - `apps/server/src/hermes/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
 - `apps/server/src/hermes/fake/samples/sample-notes.ts` — eight notes in three folders and one file.
 - `apps/server/src/hermes/fake/samples/sample-workflows.ts` — the three workflows.
@@ -1758,6 +1776,9 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/step-results.property.test.ts` — a kept result fits, holds no key and says what was cut.
 - `apps/server/test/http/step-results.test.ts` — the steps route, and that long results are in no event (`SCORE_MEASURE=1` prints sizes).
 - `apps/server/test/domain/decision-caps.property.test.ts` — choices that ask the spend cap first; which subagent totals pause a talk.
+- `apps/server/test/domain/chat-files.property.test.ts` — each file once in any order; never outside the maker's folder.
+- `apps/server/test/domain/chat-results.property.test.ts` — a chat's jobs page by page, steps that wrote, deleted ones, cursors.
+- `apps/server/test/http/chat-results.test.ts` — the files of a chat over HTTP, and agent folders behind pairing.
 - `apps/server/test/domain/job-results-bounds.property.test.ts` — what Results and the Workbench read of a long job.
 - `apps/server/test/domain/summary-after-stop.test.ts` — no automatic summary after Stop or in a closed job.
 - `apps/server/test/hub/turn-key-retention.property.test.ts` — when the keys of a run and a turn are deleted.
