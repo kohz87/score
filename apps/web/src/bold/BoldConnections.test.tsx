@@ -172,12 +172,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mount() {
+function mount(agents = [builder]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <BoldConnections agents={[builder]} />
+        <BoldConnections agents={agents} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -419,4 +419,15 @@ test('idle channels do not read their setup fields', async () => {
     { name: 'Disconnect Telegram' },
   )
   expect(calls.some(({ url }) => url === '/api/settings/messaging/discord/fields')).toBe(false)
+})
+
+test('the Hermes card counts only the agents that run on Hermes', async () => {
+  mount([
+    builder,
+    { ...builder, id: 'tester', name: 'Tester', runtime: 'score', engine: 'score' },
+    { ...builder, id: 'coder', name: 'Coder', runtime: 'codex', engine: 'codex' },
+  ])
+  const card = (await screen.findByRole('heading', { name: 'Hermes' })).closest('section')!
+  expect(card.textContent).toContain(' · 1 agent')
+  expect(card.textContent).not.toContain('3 agents')
 })

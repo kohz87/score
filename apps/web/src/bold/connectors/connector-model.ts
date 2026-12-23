@@ -6,6 +6,7 @@ import {
   type McpTool,
   type McpToolLevel,
   type PatchMcpServerRequest,
+  type ToolServer,
 } from '@score/contract'
 import { idFromName } from '../providers/providers-model.ts'
 
@@ -25,6 +26,23 @@ export const toolsLine = (tools: readonly McpTool[]) => {
   const count = `${here.length} ${here.length === 1 ? 'tool' : 'tools'}`
   return changed > 0 ? `${count} · ${changed} changed` : count
 }
+
+export type ConnectorState = { text: string; tone: 'ok' | 'warn' | 'bad' | 'quiet' }
+/** The chip on a card. Score learns a server's tools only from a test, so a list means it answered then, not now. */
+export function connectorState(server: McpServer): ConnectorState {
+  const here = server.tools.filter((tool) => !tool.gone)
+  if (here.length === 0) return { text: 'Not tested', tone: 'quiet' }
+  const changed = here.some((tool) => tool.changed)
+  return changed ? { text: 'Tools changed', tone: 'warn' } : { text: 'Tested', tone: 'ok' }
+}
+export const hermesState = ({ status }: ToolServer): ConnectorState =>
+  status === 'ok'
+    ? { text: 'Working', tone: 'ok' }
+    : status === 'needs_signin'
+      ? { text: 'Sign in again', tone: 'warn' }
+      : { text: 'Not working', tone: 'bad' }
+export const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : url)
+
 /** What stands under a tool's name besides its description. */
 export function toolNote(tool: McpTool): string | null {
   if (tool.gone) return 'The server no longer lists it.'

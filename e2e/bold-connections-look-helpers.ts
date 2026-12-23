@@ -88,6 +88,8 @@ export async function connectChannel(page: Page, platform: 'discord' | 'slack') 
 
 export async function addToolServer(page: Page) {
   const name = `tickets-${Date.now().toString(36)}`
+  await page.getByRole('button', { name: 'Add your own' }).click()
+  await page.getByRole('button', { name: 'Hermes agents' }).click()
   const form = page.getByRole('form', { name: 'Add a tool server' })
   await form.getByLabel('Name').fill(name)
   await form.getByLabel('Address or command').fill('npx -y @example/e2e-tickets')
@@ -97,9 +99,11 @@ export async function addToolServer(page: Page) {
   await command.getByRole('button', { name: 'Done' }).click()
   await expect(command).toBeHidden()
 
-  // Removing a tool server is covered in bold-connections-remove.spec.ts; testing one still happens in Hermes.
-  await expect(page.getByText(/Testing a tool server is done in Hermes/)).toBeVisible()
   await expect(page.getByText(/Don’t paste tokens or passwords into the command/)).toBeVisible()
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  // Removing a tool server is covered in bold-connections-remove.spec.ts; testing one still happens in Hermes.
+  await page.locator('[data-tool-server="files"]').click()
+  await expect(page.getByText(/testing it is done in Hermes too/)).toBeVisible()
   await expect(page.getByRole('button', { name: /Send a test call/ })).toHaveCount(0)
 }
 

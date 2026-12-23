@@ -60,12 +60,12 @@
   flex-direction: column;
 }
 
-/* Name and address on the left, kind and key under them, the buttons on the right. */
+/* One line: name over address, its kind and key, the buttons. */
 [data-ui='bold'] .bold-endpoint-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   column-gap: var(--s4);
-  row-gap: var(--s1);
+  row-gap: 2px;
   align-items: center;
   padding-block: var(--s4);
   border-top: 1px solid var(--line);
@@ -76,7 +76,7 @@
   padding-top: var(--s2);
 }
 
-[data-ui='bold'] :is(.bold-endpoint-name, .bold-endpoint-url, .bold-endpoint-facts) {
+[data-ui='bold'] :is(.bold-endpoint-name, .bold-endpoint-url) {
   grid-column: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -87,16 +87,17 @@
 }
 
 [data-ui='bold'] .bold-endpoint-facts {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s3);
-  margin-top: var(--s2);
 }
 
 [data-ui='bold'] .bold-endpoint-actions {
-  grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-column: 3;
+  grid-row: 1 / span 2;
   display: flex;
   gap: var(--s2);
 }
@@ -209,9 +210,27 @@
   gap: var(--s2);
 }
 
-@media (max-width: 600px) {
-  [data-ui='bold'] .bold-endpoint-actions {
+/* Beside the list of sections there is no room for one line: kind and key go under the address. */
+@media (max-width: 1100px) {
+  [data-ui='bold'] .bold-endpoint-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  [data-ui='bold'] .bold-endpoint-facts {
     grid-column: 1;
+    grid-row: 3;
+    margin-top: var(--s2);
+  }
+
+  [data-ui='bold'] .bold-endpoint-actions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] :is(.bold-endpoint-facts, .bold-endpoint-actions) {
+    grid-column: 1 / -1;
     grid-row: auto;
     margin-top: var(--s2);
   }

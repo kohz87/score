@@ -4,7 +4,6 @@ import { ChannelsCard } from './connections/ChannelsCard.tsx'
 import { HermesCard } from './connections/HermesCard.tsx'
 import { HermesLeft } from './move-from-hermes/HermesLeft.tsx'
 import { ModelProvidersCard } from './connections/ModelProvidersCard.tsx'
-import { OtherAppsCard } from './connections/OtherAppsCard.tsx'
 import { PhoneCard } from './connections/PhoneCard.tsx'
 import { EndpointsCard } from './providers/EndpointsCard.tsx'
 import { EnginesCard } from './providers/EnginesCard.tsx'
@@ -15,20 +14,16 @@ export function BoldConnections({ agents }: { agents: AgentSummary[] }) {
   return (
     <div className="bold-connections">
       <h2 id="settings-connections">Connections</h2>
-      <div className="grid2">
-        <EnginesCard />
-        <EndpointsCard agents={agents} />
-        <PricesCard />
-        <HermesCard agents={agents} />
-        <HermesLeft />
-        <ModelProvidersCard agents={agents} />
-        <div className="span2">
-          <ModelListSection agents={agents} />
-        </div>
-        <ChannelsCard />
-        <PhoneCard />
-        <OtherAppsCard />
-      </div>
+      <EnginesCard />
+      <EndpointsCard agents={agents} />
+      <PricesCard />
+      <PhoneCard />
+      <h3 className="setgroup">For Hermes agents</h3>
+      <HermesLeft />
+      <HermesCard agents={agents} />
+      <ModelProvidersCard agents={agents} />
+      <ModelListSection agents={agents} />
+      <ChannelsCard />
     </div>
   )
 }

@@ -160,9 +160,9 @@ export function BoldSystem() {
     <div className="bold-system" id="system">
       <h2>System</h2>
       <div className="grid2 system-grid">
-        <BoldHermesUpdates />
         <AboutSection heading="Score" />
         <BackupSection heading="Backups" />
+        <BoldHermesUpdates />
         <LibraryAccess />
         <SharesSection />
         <div className="span2">

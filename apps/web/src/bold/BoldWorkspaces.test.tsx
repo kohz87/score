@@ -58,6 +58,7 @@ test('Settings › Workspaces lists a card per workspace, toggles agents and say
   const card = await screen.findByRole('region', { name: 'activity-feed' })
   expect(within(card).getByText('/work/feed')).toBeDefined()
   expect(within(card).getByText('Used by 1 room')).toBeDefined()
+  fireEvent.click(within(card).getByRole('button', { name: /^Change / }))
   const lead = within(card).getByRole('button', { name: 'lead' })
   expect(lead.getAttribute('aria-pressed')).toBe('true')
   const builder = within(card).getByRole('button', { name: 'builder' })
@@ -79,6 +80,7 @@ test('an assigned Hermes agent can use the workspace as its folder; one whose fo
       : null,
   )
   renderInRoom(<BoldWorkspaces agents={agents} rooms={[]} />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Change / }))
   expect(await screen.findByText('lead’s folder')).toBeDefined()
   fireEvent.click(await screen.findByRole('button', { name: 'Use as builder’s folder' }))
   await waitFor(() =>
@@ -88,7 +90,7 @@ test('an assigned Hermes agent can use the workspace as its folder; one whose fo
   )
 })
 
-test('New workspace posts the name, folder and create flag; the server’s refusal is shown', async () => {
+test('Add workspace posts the name, folder and create flag; the server’s refusal is shown', async () => {
   workspaces = []
   stub((path, method) =>
     path === '/api/workspaces' && method === 'POST'
@@ -99,7 +101,7 @@ test('New workspace posts the name, folder and create flag; the server’s refus
       : null,
   )
   renderInRoom(<BoldWorkspaces agents={agents} rooms={[]} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'New workspace' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add workspace' }))
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'notes' } })
   fireEvent.change(screen.getByLabelText('Folder on this computer'), {
     target: { value: '~/notes' },
@@ -120,7 +122,8 @@ test('Delete asks first and says the folder stays on disk', async () => {
   workspaces = [feed]
   stub()
   renderInRoom(<BoldWorkspaces agents={agents} rooms={[]} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Change / }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
   expect(screen.getByText(/The folder stays on disk/)).toBeDefined()
   expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))

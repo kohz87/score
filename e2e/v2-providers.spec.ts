@@ -163,6 +163,9 @@ test('an endpoint in use can’t be removed, and the agent is named', async () =
 })
 
 test('a text changed in two tabs shows both, and nothing is lost', async () => {
+  // The helpers' section has a Save of its own (RT.R4-9).
+  const profileSave = (tab: Page) =>
+    tab.getByRole('form', { name: 'Profile' }).getByRole('button', { name: 'Save', exact: true })
   const other = await page.context().newPage()
   for (const tab of [page, other]) {
     await tab.goto('/b/agents/helper')
@@ -170,14 +173,14 @@ test('a text changed in two tabs shows both, and nothing is lost', async () => {
   }
   await other.getByLabel(/^Persona who/).fill('Written in the other tab.')
   await page.getByLabel(/^Persona who/).fill('Written here.')
-  await other.getByRole('button', { name: 'Save', exact: true }).click()
+  await profileSave(other).click()
   await expect(other.getByText('Saved. It counts from the next message.')).toBeVisible()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await profileSave(page).click()
   const both = page.getByRole('alert', { name: 'Persona changed' })
   await expect(both).toContainText('Written in the other tab.')
   await expect(page.getByLabel(/^Persona who/)).toHaveValue('Written here.')
   await both.getByRole('button', { name: 'Keep mine' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await profileSave(page).click()
   await expect(page.getByText('Saved. It counts from the next message.')).toBeVisible()
   await page.reload()
   await expect(page.getByLabel(/^Persona who/)).toHaveValue('Written here.')

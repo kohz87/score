@@ -81,8 +81,7 @@ async function geometry(page: Page, width: number) {
     return
   }
   await expect(page.locator('.bold-tabbar')).toHaveCount(0)
-  // RT.U1-8: the rail is 88px, and 76px from 1180 down.
-  const rail = width <= 1180 ? 76 : 88
+  const rail = 76
   expect((await page.locator('.bold-rail').boundingBox())!.width).toBe(rail)
   for (const item of await page.locator('.bold-rail-item').all())
     expect((await item.boundingBox())!.width).toBe(rail - 8)

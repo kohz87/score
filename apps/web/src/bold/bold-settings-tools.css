@@ -1,40 +1,8 @@
-.bold-settings-page .bold-tool-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.bold-settings-page .bold-tool-server {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  min-height: 48px;
-  padding-block: var(--s2);
-  border-top: 1px solid var(--line);
-}
-
-.bold-settings-page .bold-tool-server:first-child {
-  border-top: 0;
-}
-
-.bold-settings-page .bold-tool-name {
-  display: flex;
-  flex-direction: column;
-  overflow-wrap: anywhere;
-}
-
-.bold-settings-page .bold-tool-agents {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-}
-
 .bold-settings-page .bold-tool-add {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   flex-wrap: wrap;
-  gap: var(--s2);
-  padding-top: var(--s2);
+  gap: var(--s3);
 }
 
 .bold-settings-page .bold-tool-add label {
@@ -69,12 +37,6 @@
   padding: var(--s3) var(--s4);
   resize: vertical;
   min-height: 90px;
-}
-
-.bold-connectors-lede {
-  /* The sentence belongs to the title. */
-  margin: calc(-1 * var(--s4)) 0 var(--s2);
-  color: var(--muted);
 }
 
 /* A chip on a card needs a ground of its own. */

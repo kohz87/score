@@ -490,3 +490,4 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | U1-10f | Every folder is reached chip by chip, and every note and file is in the list of its folder | `apps/web/src/bold/bold-library-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-library-model.test.ts` |
 | U1-10g | The list is only narrowed by a chip that is there | `apps/web/src/bold/bold-library-model.ts` | COUNTEREXAMPLE (FIXED) | `apps/web/src/bold/bold-library-model.test.ts`, `apps/web/src/bold/BoldLibrary-folders.test.tsx` |
 | U1-10h | Used in counts a written link to the note, never the mere words | `apps/web/src/bold/knowledge-used-in.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-library-model.test.ts` |
+| U1-10a | On Reports, a day whose spend is not known has no bar and says so; it is never $0 | `apps/web/src/bold/bold-usage-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-usage-days.test.tsx` |

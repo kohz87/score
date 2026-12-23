@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SettingRow, SettingSwitch } from '../../bold/SettingRow.tsx'
 import {
   notificationPermission,
   requestNotificationPermission,
@@ -36,95 +37,87 @@ export function NotificationsSection() {
   }
   const on = prefs.enabled && permission === 'granted'
   return (
-    <section id="notifications" className="settings-card" aria-labelledby="settings-notifications">
-      <div>
-        <h2 id="settings-notifications">Notifications</h2>
-        <p className="settings-muted-strong">Tell this device when the team needs you.</p>
-      </div>
-      {permission === 'unsupported' && (
-        <p role="status">
-          This browser can’t show notifications. On an iPhone or iPad, add Score to the Home Screen
-          first (Share, then Add to Home Screen) and open it from there.
-        </p>
-      )}
-      {permission !== 'unsupported' && !on && (
-        <button
-          type="button"
-          className="settings-pill settings-start"
-          onClick={() => void turnOn()}
+    <section id="notifications" className="bold-notify" aria-labelledby="settings-notifications">
+      <h2 id="settings-notifications">Notifications</h2>
+      <section className="card setrows" aria-labelledby="notifications-where">
+        <h3 id="notifications-where">Where</h3>
+        <SettingRow
+          name="This device"
+          hint="Arrives while Score is open in a tab or an app window, also in the background. Delivery when Score is closed (push) is not available yet."
         >
-          Turn on notifications on this device
-        </button>
-      )}
-      {on && (
-        <button
-          type="button"
-          className="settings-pill settings-start"
-          onClick={() => change({ ...prefs, enabled: false })}
-        >
-          Turn off notifications on this device
-        </button>
-      )}
-      {permission === 'denied' && !notice && (
-        <p role="status">Notifications are blocked for Score in this browser’s settings.</p>
-      )}
-      {notice && <p role="alert">{notice}</p>}
-      <fieldset className="settings-origins" disabled={!on}>
-        <legend>Notify me when</legend>
-        {notificationKinds.map(({ kind, label, hint }) => (
-          <label key={kind} className="settings-check">
-            <input
-              type="checkbox"
-              checked={prefs.kinds[kind]}
-              onChange={(event) =>
+          {permission !== 'unsupported' && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => (on ? change({ ...prefs, enabled: false }) : void turnOn())}
+              aria-label={`Turn ${on ? 'off' : 'on'} notifications on this device`}
+            >
+              Turn {on ? 'off' : 'on'}
+            </button>
+          )}
+        </SettingRow>
+        {on && (
+          <SettingRow name="Test" hint="Shows one now, on this device.">
+            <button
+              type="button"
+              className="btn ghost"
+              aria-label="Send a test notification"
+              onClick={() =>
+                void showNotification(
+                  {
+                    kind: 'approvals',
+                    title: 'Score notifications work',
+                    body: 'This is a test. Tap it to open Score.',
+                    url: '/b',
+                    tag: 'test',
+                  },
+                  () => {},
+                )
+              }
+            >
+              Send a test
+            </button>
+          </SettingRow>
+        )}
+        {permission === 'unsupported' && (
+          <p role="status">
+            This browser can’t show notifications. On an iPhone or iPad, add Score to the Home
+            Screen first (Share, then Add to Home Screen) and open it from there.
+          </p>
+        )}
+        {permission === 'denied' && !notice && (
+          <p role="status">Notifications are blocked for Score in this browser’s settings.</p>
+        )}
+        {notice && <p role="alert">{notice}</p>}
+      </section>
+      <section className="card setrows" aria-labelledby="notifications-what">
+        <h3 id="notifications-what">What</h3>
+        <fieldset disabled={!on} aria-labelledby="notifications-what">
+          {notificationKinds.map(({ kind, label, hint }) => (
+            <SettingSwitch
+              key={kind}
+              name={label}
+              hint={hint}
+              on={prefs.kinds[kind]}
+              onChange={(chosen) =>
                 change({
                   ...prefs,
-                  kinds: {
-                    ...prefs.kinds,
-                    [kind satisfies NotificationKind]: event.target.checked,
-                  },
+                  kinds: { ...prefs.kinds, [kind satisfies NotificationKind]: chosen },
                 })
               }
-            />{' '}
-            {label} <span className="settings-muted">{hint}</span>
-          </label>
-        ))}
-        <label className="settings-check">
-          <input
-            type="checkbox"
-            checked={prefs.previews}
-            onChange={(event) => change({ ...prefs, previews: event.target.checked })}
-          />{' '}
-          Show message previews{' '}
-          <span className="settings-muted">
-            Off by default: notifications then say who and what, never the message itself.
-          </span>
-        </label>
-      </fieldset>
-      {on && (
-        <button
-          type="button"
-          className="settings-pill"
-          onClick={() =>
-            void showNotification(
-              {
-                kind: 'approvals',
-                title: 'Score notifications work',
-                body: 'This is a test. Tap it to open Score.',
-                url: '/b',
-                tag: 'test',
-              },
-              () => {},
-            )
-          }
-        >
-          Send a test notification
-        </button>
-      )}
-      <p className="settings-muted">
-        Notifications arrive while Score is open in a tab or an app window, including in the
-        background. Delivery when Score is closed (push) is not available yet.
-      </p>
+            />
+          ))}
+          <SettingSwitch
+            name="Show message previews"
+            hint="Off by default: notifications then say who and what, never the message itself."
+            on={prefs.previews}
+            onChange={(previews) => change({ ...prefs, previews })}
+          />
+        </fieldset>
+        {!on && permission !== 'unsupported' && (
+          <p className="small muted">Turn on this device first, then choose.</p>
+        )}
+      </section>
     </section>
   )
 }

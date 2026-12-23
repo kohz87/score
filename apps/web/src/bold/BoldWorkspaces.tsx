@@ -57,7 +57,8 @@ function FolderAction({ workspace, agent }: { workspace: SharedWorkspace; agent:
   )
 }
 
-function WorkspaceCard({
+/** One line: its folder, who works in it and how many rooms use it; Change opens the rest. */
+function WorkspaceRow({
   workspace,
   agents,
   roomNames,
@@ -66,6 +67,7 @@ function WorkspaceCard({
   agents: AgentSummary[]
   roomNames: Map<string, string>
 }) {
+  const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(workspace.name)
   const [removing, setRemoving] = useState(false)
@@ -91,36 +93,26 @@ function WorkspaceCard({
     update.mutate({ name: next }, { onSuccess: () => setRenaming(false) })
   }
 
-  return (
-    <section className="card bold-ws-card" aria-label={workspace.name}>
-      <div className="bold-ws-head">
-        <div className="bold-ws-title">
-          {renaming ? (
-            <form onSubmit={rename} aria-label={`Rename ${workspace.name}`} className="row wrap">
-              <input
-                className="field"
-                aria-label="Workspace name"
-                autoFocus
-                maxLength={80}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <button type="submit" className="btn sm" disabled={update.isPending}>
-                Save
-              </button>
-              <button type="button" className="link" onClick={() => setRenaming(false)}>
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <h3>{workspace.name}</h3>
-          )}
-          <code className="bold-ws-path">{workspace.path}</code>
-        </div>
-        <span className="small muted" title={usedTitle || undefined}>
-          {usedText}
-        </span>
-      </div>
+  const editor = (
+    <div className="bold-ws-edit">
+      {renaming && (
+        <form onSubmit={rename} aria-label={`Rename ${workspace.name}`} className="row wrap">
+          <input
+            className="field bold-ws-name"
+            aria-label="Workspace name"
+            autoFocus
+            maxLength={80}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button type="submit" className="btn sm" disabled={update.isPending}>
+            Save
+          </button>
+          <button type="button" className="link" onClick={() => setRenaming(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
       <div role="group" aria-label="Agents who may work here" className="bold-ws-agents">
         {agents.map((agent) => {
           const on = workspace.agentIds.includes(agent.id)
@@ -178,6 +170,37 @@ function WorkspaceCard({
           </button>
         </div>
       )}
+    </div>
+  )
+  const working = agents.filter((agent) => workspace.agentIds.includes(agent.id))
+  return (
+    <section className="bold-ws-row" aria-label={workspace.name}>
+      <div className="bold-ws-head">
+        <div className="bold-ws-title">
+          <h3>{workspace.name}</h3>
+          <code className="bold-ws-path">{workspace.path}</code>
+        </div>
+        <span className="bold-ws-marks">
+          {workspace.agentIds.length === 0 ? (
+            <span className="small muted">No agents yet</span>
+          ) : (
+            working.map((agent) => <AgentGlyph key={agent.id} agent={agent} size="xs" />)
+          )}
+        </span>
+        <span className="small muted" title={usedTitle || undefined}>
+          {usedText}
+        </span>
+        <button
+          type="button"
+          className="btn sm ghost bold-ws-change"
+          aria-label={`Change ${workspace.name}`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Close' : 'Change'}
+        </button>
+      </div>
+      {open && editor}
     </section>
   )
 }
@@ -195,7 +218,7 @@ function NewWorkspace({ onDone }: { onDone: () => void }) {
     add.mutate(undefined, { onSuccess: onDone })
   }
   return (
-    <form className="card bold-ws-new" aria-label="New workspace" onSubmit={submit}>
+    <form className="bold-ws-new" aria-label="New workspace" onSubmit={submit}>
       <label className="lab" htmlFor={`${ids}-name`}>
         Name
       </label>
@@ -264,34 +287,34 @@ export function BoldWorkspaces({
   const roomNames = new Map(rooms.map((room) => [room.id, room.name]))
   return (
     <div className="bold-workspaces">
-      <div className="bold-ws-top">
-        <div>
-          <h2 id="settings-workspaces">Workspaces</h2>
-          <p className="muted">
-            A workspace is a folder your agents can work in. Tick who may use each one; an agent can
-            be in several. A room picks the workspace its agents work in.
-          </p>
-        </div>
-        {!adding && (
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
-            New workspace
+      <div>
+        <h2 id="settings-workspaces">Workspaces</h2>
+        <p className="bold-lede">
+          Folders your agents can work in. A room picks the one its agents use.
+        </p>
+      </div>
+      <section className="card bold-ws-list" aria-label="All workspaces">
+        {list.isPending && <p role="status">Loading workspaces…</p>}
+        {list.isError && <p role="alert">Couldn’t load the workspaces. Try again.</p>}
+        {list.isSuccess && list.data.length === 0 && !adding && (
+          <p className="muted">No workspaces yet. Add a folder to share it between agents.</p>
+        )}
+        {list.data?.map((workspace) => (
+          <WorkspaceRow
+            key={workspace.id}
+            workspace={workspace}
+            agents={team}
+            roomNames={roomNames}
+          />
+        ))}
+        {adding ? (
+          <NewWorkspace onDone={() => setAdding(false)} />
+        ) : (
+          <button type="button" className="btn ghost bold-ws-add" onClick={() => setAdding(true)}>
+            <span aria-hidden="true">+</span> Add workspace
           </button>
         )}
-      </div>
-      {adding && <NewWorkspace onDone={() => setAdding(false)} />}
-      {list.isPending && <p role="status">Loading workspaces…</p>}
-      {list.isError && <p role="alert">Couldn’t load the workspaces. Try again.</p>}
-      {list.isSuccess && list.data.length === 0 && !adding && (
-        <p className="muted">No workspaces yet. Add a folder to share it between agents.</p>
-      )}
-      {list.data?.map((workspace) => (
-        <WorkspaceCard
-          key={workspace.id}
-          workspace={workspace}
-          agents={team}
-          roomNames={roomNames}
-        />
-      ))}
+      </section>
       <p className="small muted">
         Coding agents work in the room’s workspace when they’re ticked for it; otherwise in their
         own folder. A Hermes agent has one folder: use “Use as its folder” to switch it.

@@ -12,8 +12,10 @@ import {
   useReports,
   type ReportSpec,
 } from '../routes/reports/reports-queries.ts'
+import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
 import { ByAgentTable } from './BoldUsageAgentTable.tsx'
 import { CustomRangeForm } from './BoldUsageCustomRangeForm.tsx'
+import { DaySpendFigure } from './BoldUsageDaySpend.tsx'
 import { Headline } from './BoldUsageHeadline.tsx'
 import { SpendFigure } from './BoldUsageSpendFigure.tsx'
 import { SpeedByAgent } from './BoldUsageSpeedTable.tsx'
@@ -89,24 +91,16 @@ export function BoldUsage() {
     <div className="usage">
       <div className="row wrap usage-head">
         <h1 className="grow">Reports</h1>
-        <div className="seg" role="group" aria-label="View">
-          <button
-            type="button"
-            className={journeyOn ? undefined : 'on'}
-            aria-pressed={!journeyOn}
-            onClick={() => setTab('overview')}
-          >
-            Overview
-          </button>
-          <button
-            type="button"
-            className={journeyOn ? 'on' : undefined}
-            aria-pressed={journeyOn}
-            onClick={() => setTab('journey')}
-          >
-            Journey
-          </button>
-        </div>
+        {journeyOn && (
+          <div className="seg" role="group" aria-label="View">
+            <button type="button" aria-pressed={false} onClick={() => setTab('overview')}>
+              Overview
+            </button>
+            <button type="button" className="on" aria-pressed>
+              Journey
+            </button>
+          </div>
+        )}
         <div className="seg" role="group" aria-label="Range">
           {reportRanges.map(({ id, label }) => (
             <button
@@ -122,25 +116,53 @@ export function BoldUsage() {
               )}
             </button>
           ))}
-          <button
-            type="button"
-            className={spec.range === 'custom' ? 'on' : undefined}
-            aria-pressed={spec.range === 'custom'}
-            aria-expanded={customOpen}
-            aria-controls="usage-custom-form"
-            onClick={() => setCustomOpen((shown) => !shown)}
-          >
-            {spec.range === 'custom' ? customLabel(spec.from, spec.to) : 'Custom'}
-            {spec.range === 'custom' && reports.isFetching && (
-              <span className="usage-spinner" aria-hidden="true" />
-            )}
-          </button>
+          {spec.range === 'custom' && (
+            <button
+              type="button"
+              className="on"
+              aria-pressed
+              aria-expanded={customOpen}
+              aria-controls="usage-custom-form"
+              onClick={() => setCustomOpen((shown) => !shown)}
+            >
+              {customLabel(spec.from, spec.to)}
+              {reports.isFetching && <span className="usage-spinner" aria-hidden="true" />}
+            </button>
+          )}
         </div>
-        {!journeyOn && (
-          <a className="btn sm" href={reportCsvHref(spec)} download>
-            Download CSV
-          </a>
-        )}
+        <AgentMoreMenu>
+          {(close) => (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setCustomOpen(true)
+                  close()
+                }}
+              >
+                Custom range…
+              </button>
+              {!journeyOn && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setTab('journey')
+                      close()
+                    }}
+                  >
+                    Journey
+                  </button>
+                  <a role="menuitem" href={reportCsvHref(spec)} download onClick={close}>
+                    Download CSV
+                  </a>
+                </>
+              )}
+            </>
+          )}
+        </AgentMoreMenu>
       </div>
 
       {customOpen && (
@@ -222,21 +244,23 @@ export function BoldUsage() {
             />
           </section>
 
+          <div className="grid2 usage-charts">
+            <DaySpendFigure report={report} money={money} />
+            <SpendFigure report={report} agents={agents} money={money} />
+          </div>
+
+          <TaskFigure report={report} agents={agents} />
+
+          <ByAgentTable report={report} agents={agents} money={money} />
+
+          <SpeedByAgent report={report} agents={agents} />
+
           <p className="usage-note small muted">
             Approvals you answered: {answered} in this range.{' '}
             <Link className="link" to="/b/settings/rules">
               Review rules
             </Link>
           </p>
-
-          <div className="grid2 usage-charts">
-            <TaskFigure report={report} agents={agents} />
-            <SpendFigure report={report} agents={agents} money={money} />
-          </div>
-
-          <ByAgentTable report={report} agents={agents} money={money} />
-
-          <SpeedByAgent report={report} agents={agents} />
 
           {report.unattributed && (
             <p className="usage-note small muted">

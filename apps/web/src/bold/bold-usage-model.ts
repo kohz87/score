@@ -96,3 +96,29 @@ export function spendText(row: SpendRow, money: (usd: number | null) => string):
   const amount = `${money(row.spendUsd)}${row.spendBasis === 'estimated' ? ' estimated' : ''}`
   return gap ? `${amount} · ${gap}` : amount
 }
+
+/**
+ * Spend by day for the days of the range. The trend covers Hermes sessions of the last 30 days only, so a day it does
+ * not know is said to be unknown, and `partial` says in words what the bars leave out.
+ */
+export function spendDays(report: Reports, money: (usd: number | null) => string) {
+  const trend = new Map(report.trend.map((day) => [day.date.slice(0, 10), day]))
+  let older = false
+  const days = report.byDay.map(({ date }) => {
+    const day = trend.get(date.slice(0, 10))
+    if (!day) older = true
+    const value = day?.spendUsd ?? null
+    const text = value !== null ? money(value) : day?.runs === 0 ? 'no runs' : 'not known'
+    return { date, value, text }
+  })
+  const others = report.byAgent.some(
+    (row) => runtimeLabel(row.runtime) !== null && ((row.spendUsd ?? 0) > 0 || row.runs > 0),
+  )
+  const partial = [
+    others ? 'The days hold Hermes agents only; the other agents’ spend is in the totals.' : '',
+    older ? 'Score keeps the days for 30 days.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return { days, partial }
+}

@@ -16,8 +16,8 @@ import {
   toolNote,
 } from './connector-model.ts'
 import { useConnectors } from './connector-queries.ts'
+import { ConnectorList } from './ConnectorList.tsx'
 import { ConnectorPage } from './ConnectorPage.tsx'
-import { ScoreConnectors } from './ScoreConnectors.tsx'
 
 // Score's own connectors (RT.R3-16): adding one, its agents, and what each of its tools may do.
 
@@ -67,12 +67,15 @@ test('one with a token asks for the password, and neither stays anywhere after t
   const opened = vi.fn()
   const { by } = serve({
     'GET mcp-servers': () => Response.json({ items: [] }),
+    'GET settings/connections': () => Response.json({ toolServers: [], messaging: [] }),
     'POST mcp-servers': () =>
       ++tries === 1
         ? refusal('wrong_password', 403)
         : Response.json(tickets({ auth: 'bearer', hasSecret: true }), { status: 201 }),
   })
-  renderInRoom(<ScoreConnectors agents={agents} onOpen={opened} />)
+  renderInRoom(
+    <ConnectorList agents={agents} own={agents} onOpen={opened} onOpenHermes={() => {}} />,
+  )
   await screen.findByText(/None yet/)
   fireEvent.click(button('Add your own'))
   const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })

@@ -59,7 +59,7 @@ export const SETTINGS_SECTIONS: readonly SettingsItem[] = [
   {
     id: 'connections',
     title: 'Connections',
-    description: 'Hermes, models, channels',
+    description: 'Engines, keys, models, channels',
     phase: '11.9a',
   },
   {

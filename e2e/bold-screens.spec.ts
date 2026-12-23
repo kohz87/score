@@ -24,25 +24,11 @@ for (const size of sizes) {
     )
     expect(overflow).toBe(false)
 
-    if (size.width < 600) {
-      await page.getByRole('link', { name: /^builder, Live desktop/ }).click()
-      await expect(page).toHaveURL(/\/b\/screen\/builder$/)
-      return
-    }
-
-    const card = page.getByRole('article', { name: 'builder’s screen' })
-    await expect(card.getByText('Live desktop')).toBeVisible()
-    await expect(card.getByRole('link', { name: 'Take over…' })).toBeVisible()
-
-    await card.getByRole('link', { name: 'Open screen' }).click()
+    // The whole card opens the screen; taking over is asked for there.
+    await page.getByRole('link', { name: /^builder, Live\. Open screen$/ }).click()
     await expect(page).toHaveURL(/\/b\/screen\/builder$/)
-
-    await page.goBack()
-    await page
-      .getByRole('article', { name: 'builder’s screen' })
-      .getByRole('link', { name: 'Take over…' })
-      .click()
+    if (size.width < 600) return
+    await page.getByRole('button', { name: 'Take over…' }).click()
     await expect(page.getByRole('form', { name: 'Take over builder’s desktop?' })).toBeVisible()
-    await expect(page).toHaveURL(/\/b\/screen\/builder$/)
   })
 }

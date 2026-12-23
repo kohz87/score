@@ -2,47 +2,66 @@
 .bold-settings-page .bold-workspaces {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
+  gap: var(--gap-page);
 }
 
-.bold-settings-page .bold-ws-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--s4);
-  flex-wrap: wrap;
+.bold-settings-page .bold-ws-list {
+  gap: 0;
 }
 
-.bold-settings-page .bold-ws-top p {
-  margin: 0;
-  max-width: 640px;
+.bold-settings-page .bold-ws-row {
+  padding-block: var(--s4);
+  border-bottom: 1px solid var(--line);
 }
 
-.bold-settings-page .bold-ws-card,
-.bold-settings-page .bold-ws-new {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
+.bold-settings-page .bold-ws-row:first-child {
+  padding-top: 0;
 }
 
 .bold-settings-page .bold-ws-head {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s3);
+  align-items: center;
+  gap: var(--s2) var(--s4);
   flex-wrap: wrap;
+}
+
+.bold-settings-page .bold-ws-change {
+  margin-left: auto;
+}
+
+.bold-settings-page .bold-ws-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.bold-settings-page :is(.bold-ws-edit, .bold-ws-new) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding-top: var(--s4);
+}
+
+.bold-settings-page .bold-ws-name {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.bold-settings-page .bold-ws-add {
+  align-self: flex-start;
+  margin-top: var(--s4);
 }
 
 .bold-settings-page .bold-ws-title {
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
+  flex: 1 1 220px;
+  gap: 2px;
   min-width: 0;
 }
 
 .bold-settings-page .bold-ws-title h3 {
   margin: 0;
-  font-size: 18px;
 }
 
 .bold-settings-page .bold-ws-path {

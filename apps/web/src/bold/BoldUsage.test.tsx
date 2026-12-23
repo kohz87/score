@@ -106,6 +106,15 @@ function open(path = '/b/settings') {
   return router
 }
 
+/** An item of the ⋯ menu beside the ranges, which is opened for it. */
+function menuItem(name: string) {
+  if (!screen.queryByRole('menu'))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  return screen.getByRole('menuitem', { name })
+}
+const csvLink = () => menuItem('Download CSV')
+const fromMenu = (name: string) => fireEvent.click(menuItem(name))
+
 test('the Settings nav has the prototype sections plus Workspaces, opens Connections and selects a section', async () => {
   const router = open('/b/settings')
   expect(await screen.findByRole('heading', { name: 'Connections' })).toBeDefined()
@@ -298,7 +307,7 @@ test('a removed agent with nothing spent is left out; one that spent stays (3.7.
 test('range switching refetches and the CSV link carries the same range', async () => {
   const router = open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
-  const link = screen.getByRole('link', { name: 'Download CSV' })
+  const link = csvLink()
   expect(link.getAttribute('href')).toContain('range=7d')
   expect(link.getAttribute('href')).toContain('tz=')
 
@@ -309,15 +318,13 @@ test('range switching refetches and the CSV link carries the same range', async 
   )
   expect(router.state.location.search).toContain('range=30d')
   expect(screen.getByRole('button', { name: '30 days' }).getAttribute('aria-pressed')).toBe('true')
-  expect(screen.getByRole('link', { name: 'Download CSV' }).getAttribute('href')).toContain(
-    'range=30d',
-  )
+  expect(csvLink().getAttribute('href')).toContain('range=30d')
 })
 
 test('the Journey view draws one row per agent with a legend and a count table', async () => {
   const router = open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
-  fireEvent.click(screen.getByRole('button', { name: 'Journey' }))
+  fromMenu('Journey')
   expect(router.state.location.search).toContain('tab=journey')
   expect(
     await screen.findByRole('img', { name: /Journey from 2026-03-04 to 2026-03-10: 3 marks/ }),
@@ -335,7 +342,7 @@ test('the Journey view draws one row per agent with a legend and a count table',
 test('Custom range asks for the days, refetches them and the CSV link follows', async () => {
   const router = open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
-  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  fromMenu('Custom range…')
   const form = screen.getByRole('form', { name: 'Custom range' })
   fireEvent.change(within(form).getByLabelText('From'), { target: { value: '2026-02-01' } })
   fireEvent.change(within(form).getByLabelText('To'), { target: { value: '2026-02-10' } })
@@ -344,15 +351,13 @@ test('Custom range asks for the days, refetches them and the CSV link follows', 
     expect(calls.some((c) => c.includes('range=custom&from=2026-02-01&to=2026-02-10'))).toBe(true),
   )
   expect(router.state.location.search).toContain('range=custom')
-  expect(screen.getByRole('link', { name: 'Download CSV' }).getAttribute('href')).toMatch(
-    /range=custom&from=2026-02-01&to=2026-02-10/,
-  )
+  expect(csvLink().getAttribute('href')).toMatch(/range=custom&from=2026-02-01&to=2026-02-10/)
 })
 
 test('Custom range refuses a first day after the last day', async () => {
   open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
-  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  fromMenu('Custom range…')
   const form = screen.getByRole('form', { name: 'Custom range' })
   fireEvent.change(within(form).getByLabelText('From'), { target: { value: '2026-02-10' } })
   fireEvent.change(within(form).getByLabelText('To'), { target: { value: '2026-02-01' } })
@@ -419,7 +424,7 @@ test('the By agent table says it is loading before the report arrives', async ()
 test('the custom form follows a preset picked while it is open', async () => {
   open('/b/reports')
   await screen.findByRole('region', { name: 'Usage in numbers' })
-  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  fromMenu('Custom range…')
   const form = screen.getByRole('form', { name: 'Custom range' })
   fireEvent.change(within(form).getByLabelText('From'), { target: { value: '2026-02-01' } })
   fireEvent.change(within(form).getByLabelText('To'), { target: { value: '2026-02-10' } })

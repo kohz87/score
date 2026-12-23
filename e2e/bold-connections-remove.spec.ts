@@ -87,11 +87,11 @@ for (const viewport of sizes) {
     await page.setViewportSize(viewport)
     await pair(page)
     await page.goto('/b/connectors')
-    await expect(page.getByRole('heading', { name: 'Tool servers' })).toBeVisible()
     const id = desktop ? 'issue-tracker' : 'files'
     const row = page.locator(`[data-tool-server="${id}"]`)
-    await row.getByRole('button', { name: `Remove ${id}` }).click()
-    const confirm = row.getByRole('group', { name: `Remove ${id}` })
+    await row.click()
+    await page.getByRole('button', { name: `Remove ${id}` }).click()
+    const confirm = page.getByRole('group', { name: `Remove ${id}` })
     await expect(confirm).toHaveAttribute('data-protected', 'block')
     await expect(confirm).toContainText(
       `Removes ${id} from Hermes. Agents drop it when the gateway restarts.`,
@@ -103,6 +103,7 @@ for (const viewport of sizes) {
       return
     }
     await confirm.getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Connectors', level: 1 })).toBeVisible()
     await expect(row).toHaveCount(0)
   })
 
