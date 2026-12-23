@@ -6,6 +6,7 @@
 }
 
 .bold-settings-page .rules-style {
+  border: 1px solid var(--line);
   background: var(--panel);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);
@@ -46,6 +47,7 @@
 }
 
 .bold-settings-page .rules-column {
+  border: 1px solid var(--line);
   background: var(--panel);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);

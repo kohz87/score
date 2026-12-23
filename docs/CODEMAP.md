@@ -96,7 +96,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/profile-text.invariants.test.ts` — two editors of one text in any order.
 - `apps/web/src/bold/agent-page/score-agent-cards.test.tsx` — saves, conflicts, the model picker and fallbacks of a Score agent.
 - `apps/web/src/bold/agent-page/ModelSection.tsx` — Runs on: summary rows; each button opens that row's form in place, one at a time.
-- `apps/web/src/bold/agent-page/ModelRow.tsx` — one Model row: label, value, button, the form under it.
+- `apps/web/src/bold/agent-page/ModelRow.tsx` — one Model row, drawn with `parts/PartRow.tsx`: value, button, the form under it.
+- `apps/web/src/bold/agent-page/SubagentsRow.tsx` — the Subagents row of a Score or coding agent; its Edit opens `agent-more/SubagentsCard.tsx`; Codex has a sentence instead.
 - `apps/web/src/bold/agent-page/ModelChangeForm.tsx` — the Model row's picker form (moved from the Team Model tab).
 - `apps/web/src/bold/agent-page/model-summaries.ts` — the one-line summaries for fallback, aliases, voice and subagents.
 - `apps/web/src/bold/agent-page/SafetySection.tsx` — the Safety section: four tiles (where it runs, asks first, goes ahead, never rules).
@@ -122,7 +123,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-team-agent-sections.test.tsx` — the section menu, Model rows, summaries that open cards, Remove, the coding page and the phone chips.
 - `apps/web/src/bold/bold-team-agent-tiles.test.tsx` — the tidied page's Tools lines, Safety tiles, Recent runs summary, Personality row and the phone toggles.
 - `apps/web/src/bold/agent-more/` — per-agent detail cards for settings, access, routines and removal, with feature-split tests.
-- `apps/web/src/bold/agent-more/SubagentsCard.tsx` — the agent's subagent ceiling: Allow, At once, Model, Steps, Time (Hermes), on/off (Claude Code) or not supported (Codex).
+- `apps/web/src/bold/agent-more/SubagentsCard.tsx` — the agent's subagent ceiling: Allow, At once, Model, Steps, Time (Hermes) or on/off (Claude Code).
 - `apps/web/src/bold/agent-more/agent-more-helpers.tsx` — shared agent-detail test agent, fetch stub, mount and lifecycle state for the split card suites.
 - `apps/web/src/bold/chats/` — bold chat list, room head and picker, chat information and run controls.
 - `apps/web/src/bold/connections/` — Settings › Connections cards for Hermes, model providers, channels, phone pairing and other apps.
@@ -195,7 +196,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/subagents/subagent-queries.test.ts` — the room and job subagent rows: the lowest read seq, one failed read, and approvals that open or close a row.
 - `apps/web/src/bold/subagents/SubagentsInfo.test.tsx` — the side panel's SUBAGENTS section and its cost states.
 - `apps/web/src/bold/room/topic-subagents-command.test.ts` — `/subagents` with its request bodies, the over-limit and no-job notes.
-- `apps/web/src/bold/agent-more/SubagentsCard.test.tsx` — the agent's subagent ceiling card for limits, on/off and not-supported agents.
+- `apps/web/src/bold/agent-more/SubagentsCard.test.tsx` — the agent's subagent ceiling card for limits and on/off, and the row of a Codex agent.
 - `apps/web/src/bold/agent-more/agent-more-score.test.tsx` — memory and skills of a Score agent beside those of a Hermes agent.
 - `apps/web/src/bold/skills/` — Settings › Tools and triggers › Skills: the team's skills (RT.R4-10).
 - `apps/web/src/bold/skills/TeamSkills.tsx` — the card: add a folder after a preview, replace, look inside, remove.
@@ -337,6 +338,12 @@ likely to be the entry point for a change.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
 - `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
+- `e2e/alignment.spec.ts` — every page at 1440, 1000 and 390px with made-up data: nothing stands off its line (RT.U1-23).
+- `e2e/alignment-geometry.ts` — what the eye sees of a page: lines of words, icons, painted boxes, and the starts and ends of cards and rows.
+- `e2e/alignment-checks.ts` — the rules on that: cards, lists, rows, gaps, edges, and one frame for all pages.
+- `e2e/alignment-pages.ts` — the pages, each with its data and the clicks that open it.
+- `e2e/alignment-popups.ts` — the menus and dialogs that open over a page.
+- `e2e/alignment-exceptions.ts` — what is left out, each with its reason.
 - `e2e/chat-picker.ts` — opening another chat through the head’s picker.
 - `e2e/v2-agent-colours.spec.ts` — agent text contrast on light and dark devices, before and after Search switches the look.
 - `e2e/v2-workflows-tabs.spec.ts` — the Designer, Scheduled and Runs views stay put at 1920/1440/1000/390px, both themes, keyboard, an unsaved workflow asks first, step settings scroll into view at 880px, and the schedule switch is themed.
@@ -443,6 +450,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldSearchResults.tsx` — grouped search results with match highlights.
 - `apps/web/src/bold/bold.css` — bold shell style entry; imports the area stylesheets in cascade order.
 - `apps/web/src/bold/space.css` — the v2 shell spacing scale (4 to 48) and the sizes built from it, per screen width.
+- `apps/web/src/bold/parts/` — the parts a settings or detail page is made of, so no page spaces itself (RT.U1-23).
+- `apps/web/src/bold/parts/PartRow.tsx` — one row of a card: label, value, a button at the end, the form it opens.
+- `apps/web/src/bold/parts/parts.css` — rows, a stacked value, a note to read, checkbox lines, tables' outer cells, the arrow of every select. Cards, fields and buttons are in `bold-page.css` and `bold-base.css`.
 - `apps/web/src/bold/bold-page.css` — what every page is made of: its column, title, grids, cards, chips, fields, switches, dialogs. Loaded first (`main.tsx`), so a page's own sheet only writes what differs.
 - `apps/web/src/bold/bold-page.test.ts` — the shared parts are written once; page titles and password boxes keep their size.
 - `apps/web/src/bold/bold-base.css` — scoped resets, shared utilities and the button and icon controls.
@@ -609,7 +619,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-settings-responsive.css` — Settings frame, grid and section-page responsive rules.
 - `apps/web/src/bold/bold-settings-workspaces.css` — Workspace lines, agent chips and shared folders.
 - `apps/web/src/bold/files/` — the panel's Files tab: what the chat made by job, or an agent's folder, as a tree; read-only.
-- `apps/web/src/bold/files/FilesTab.tsx` — the choice of files, order, filter, crumbs and tree (with `FilesCrumbs.tsx`, `files.css`).
+- `apps/web/src/bold/files/FilesTab.tsx` — the choice of files, order, filter, tree and, at the foot, where the chosen row lies (with `FilesCrumbs.tsx`, `files.css`).
 - `apps/web/src/bold/files/FilesPanel.tsx` — the tab in the panel, and in full screen the tree beside the open file.
 - `apps/web/src/bold/files/chat-tree.ts` — "This chat" as a tree: a folder per job, then the folders of the paths (with `chat-tree.test.ts`).
 - `apps/web/src/bold/files/OtherFolders.tsx` — for a chat that made nothing: which of its agents' folders hold something, and the way there (with `FilesTab.test.tsx`).
@@ -801,7 +811,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/composer-local-command.ts` — `/compress`, `/usage` and `/model` handling.
 - `apps/web/src/routes/chat/composer-send.ts` — message posting, optimistic updates and send retries.
 - `apps/web/src/routes/chat/send-failure.ts` — `sendFailure`: why a message couldn't be sent, in words (message box and edit).
-- `apps/web/src/routes/chat/ComposerNotice.tsx` — composer notice banner and command result text.
+- `apps/web/src/routes/chat/ComposerNotice.tsx` — composer notice banner and command result text; nothing for a plain message (with `ComposerNotice.test.tsx`).
 - `apps/web/src/routes/chat/ComposerMenu.tsx` — slash-command and agent mention menu.
 - `apps/web/src/routes/chat/ComposerMenu.test.tsx` — the slash palette shows only the selected command's note.
 - `apps/web/src/routes/chat/ComposerAttachments.tsx` — attachment tray, upload progress and Knowledge save chips.

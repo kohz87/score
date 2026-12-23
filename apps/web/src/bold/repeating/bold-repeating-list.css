@@ -1,6 +1,6 @@
 /* The line of an empty list. */
 [data-ui='bold'] .bold-tb-none {
-  padding: var(--s5);
+  padding: var(--card-y) var(--card-x);
   border-radius: var(--r-card);
   background: var(--panel);
   text-align: center;

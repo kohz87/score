@@ -38,11 +38,3 @@
   margin: 8px 0;
   border-radius: var(--radius-12);
 }
-.settings-origins {
-  border: 0;
-  padding: 0;
-  margin: 8px 0;
-}
-.settings-origins label {
-  margin-right: 16px;
-}

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import type { AgentDetail, AgentSubagents, AgentSubagentsRequest } from '@score/contract'
 import { afterEach, expect, test, vi } from 'vitest'
 import { disposeRoomTest, jsonResponse, renderInRoom } from '../room/room-test-utils.tsx'
+import { SubagentsRow } from '../agent-page/SubagentsRow.tsx'
 import { SubagentsCard } from './SubagentsCard.tsx'
 
 /** SA.3 part 10: the agent's subagent ceiling on its More page. */
@@ -110,7 +111,7 @@ test('Claude Code (on_off): the on/off line only, and it saves only Allow subage
 
 test('Codex (none): says it isn’t supported and offers no form', async () => {
   stub(ceiling({ control: 'none', maxConcurrent: 1 }))
-  renderInRoom(<SubagentsCard agent={lead} />)
-  expect(await screen.findByText('Subagents aren’t supported here yet')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  renderInRoom(<SubagentsRow agent={lead} open={false} onToggle={() => {}} />)
+  expect(await screen.findByText(/^Subagents aren’t supported here yet/)).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
 })

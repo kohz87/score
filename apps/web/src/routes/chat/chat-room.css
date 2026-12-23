@@ -98,22 +98,6 @@
   color: var(--muted);
 }
 
-/* Phone and tablet (PLAN 5.34): the list is a drawer next to an open room; the room gets the full width. */
-@media (width < 1024px) {
-  .chat-thread {
-    flex-basis: 100%;
-  }
-}
-@media (width < 600px) {
-  .chat-thread {
-    border-radius: var(--radius-20);
-    height: max(480px, calc(100dvh - 150px));
-  }
-}
-@media (width < 1024px) {
-  /* With the list shown inline there is nothing to add below it. */
-}
-
 /* 5.34 phone composer: two rows — recipients, then Plan first + attach + mic + Send — and a smaller box. */
 @media (width < 600px) {
   .chat-composer-box {
@@ -190,12 +174,6 @@
 }
 
 /* Rename and delete a room (PLAN 5.36) */
-.chat-rename--title input {
-  font-family: var(--font-heading);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
 .chat-delete-confirm {
   display: flex;
   flex-direction: column;

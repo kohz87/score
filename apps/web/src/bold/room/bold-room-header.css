@@ -1,35 +1,6 @@
 /* The bold team room, rebuilt from docs/design/bold/prototype.html (`vRoom`, `vMsg`, `vRequest`, `vTop`) and board 09.
    The classic message parts, versions and composer stay the machinery; these rules give the room column its own look. */
 
-[data-ui='bold'] .bold-job-tabs,
-[data-ui='bold'] .bold-job-filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: calc(6px * var(--bold-d, 1));
-  min-width: 0;
-}
-
-[data-ui='bold'] .bold-job-tab {
-  border: 0;
-  border-radius: 999px;
-  min-height: 36px;
-  padding: 0 calc(14px * var(--bold-d, 1));
-  font-size: 0.87em;
-  font-weight: 700;
-  background: var(--panel);
-  color: var(--ink2);
-  display: inline-flex;
-  align-items: center;
-  gap: calc(7px * var(--bold-d, 1));
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-job-tab.on {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
 [data-ui='bold'] .bold-job-dot,
 [data-ui='bold'] .bold-unread {
   flex: none;
@@ -52,17 +23,4 @@
   color: var(--bg);
   font-size: 11px;
   line-height: 1;
-}
-
-[data-ui='bold'] .bold-job-tab.on .bold-unread {
-  background: var(--hi-ink);
-  color: var(--hi-bg);
-}
-
-[data-ui='bold'] .bold-job-tab .bold-unread + .bold-unread {
-  margin-left: 1px;
-}
-
-[data-ui='bold'] .bold-job-filters {
-  padding-left: 2px;
 }

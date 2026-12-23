@@ -58,7 +58,7 @@
 [data-ui='bold'] .bold-wfp-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
+  gap: var(--gap-card);
 }
 
 [data-ui='bold'] .bold-wfp-lede-row {

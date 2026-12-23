@@ -14,6 +14,8 @@
 }
 
 [data-ui='bold'] .bold-search-dialog {
+  /* Everything begins where a result's icon does. */
+  --search-x: calc(var(--s2) + var(--s3));
   width: 100%;
   max-width: 760px;
   overflow: hidden;
@@ -27,12 +29,13 @@
   display: flex;
   align-items: center;
   gap: var(--s3);
-  padding: var(--s4) var(--s5);
+  padding: var(--s4) var(--search-x);
   border-bottom: 1px solid var(--line);
 }
 
 [data-ui='bold'] .bold-search-head > svg {
   flex: none;
+  margin-inline: 3px;
 }
 
 [data-ui='bold'] .bold-search-head input {
@@ -101,7 +104,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
+  width: 22px;
   height: 32px;
   color: var(--ink2);
 }
@@ -180,7 +183,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s5);
-  padding: var(--s3) var(--s5);
+  padding: var(--s3) var(--search-x);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
@@ -199,7 +202,6 @@
 @media (max-width: 860px) {
   [data-ui='bold'] .bold-search-foot {
     gap: var(--s3);
-    padding: var(--s3) var(--s4);
   }
 
   [data-ui='bold'] .bold-search-esc {

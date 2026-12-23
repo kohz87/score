@@ -10,9 +10,6 @@
   color: var(--ink-muted);
 }
 /* The e2e guard looks for this class to prove the layered editor does not use free-canvas nodes. */
-.wf-node {
-  position: absolute;
-}
 .wf-inspector header p {
   margin: 0 0 8px;
 }

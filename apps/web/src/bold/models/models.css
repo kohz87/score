@@ -80,14 +80,6 @@
   opacity: 0.75;
 }
 
-/* Agent page: the model row's lines and the repeating jobs' models. */
-[data-ui='bold'] .bold-model-job {
-  display: inline-flex;
-  gap: 6px;
-  color: var(--ink2);
-  font-size: 13px;
-}
-
 /* The warning before the agent's model changes while repeating jobs follow it (mock-up 27-model-jobs). */
 [data-ui='bold'] .bold-model-jobs-warning {
   display: flex;

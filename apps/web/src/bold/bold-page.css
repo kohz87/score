@@ -72,6 +72,7 @@
 }
 
 [data-ui='bold'] .card {
+  border: 1px solid var(--line);
   background: var(--panel);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);
@@ -79,6 +80,18 @@
   flex-direction: column;
   gap: var(--s3);
   min-width: 0;
+}
+
+/* Every card's title is one size, whoever draws the card. */
+[data-ui='bold'] .card > :is(h2, h3) {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* In a card's tile the ground is enough. */
+[data-ui='bold'] .card .card {
+  border-color: transparent;
 }
 
 [data-ui='bold'] .btn.primary {

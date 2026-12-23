@@ -5,6 +5,7 @@
   --panel: var(--on-tile);
   --field: var(--tile);
   background: var(--panel);
+  border: 0;
   border-radius: 0;
   padding: 0;
 }
@@ -41,44 +42,6 @@
   font-size: 0.87em;
   font-weight: 600;
   text-decoration: none;
-}
-
-/* Runs on: the value and its words at the left, Change at the right. The form takes the whole width. */
-[data-ui='bold'] .bold-coding .bold-agent-section > .team-card:first-child:not(.team-personality) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s1) var(--s4);
-}
-
-[data-ui='bold']
-  .bold-coding
-  .bold-agent-section
-  > .team-card:first-child:not(.team-personality)
-  > * {
-  grid-column: 1;
-  margin: 0;
-}
-
-[data-ui='bold']
-  .bold-coding
-  .bold-agent-section
-  > .team-card:first-child:not(.team-personality)
-  > :is(h2, form) {
-  grid-column: 1 / -1;
-}
-
-[data-ui='bold']
-  .bold-coding
-  .bold-agent-section
-  > .team-card:first-child:not(.team-personality)
-  > h2 {
-  margin-bottom: var(--s3);
-}
-
-[data-ui='bold'] .bold-coding .bold-agent-section > .team-card:first-child > .team-text-action {
-  grid-column: 2;
-  grid-row: 2 / span 3;
-  align-self: start;
 }
 
 /* Personality: the text, then what runs it as rows across the section. */
@@ -124,35 +87,8 @@
   border-bottom: 0;
 }
 
-/* Subagents: a part of Runs on, under a line. */
-[data-ui='bold'] .bold-coding .bold-agent-section > .bold-mc {
-  --panel: var(--on-tile);
-  --field: var(--tile);
-  background: var(--panel);
-  margin-top: var(--s4);
-  padding: var(--s4) 0 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  gap: var(--s2);
-}
-
-[data-ui='bold'] .bold-coding .bold-agent-section > .bold-mc h3 {
-  font-size: 16px;
-}
-
-[data-ui='bold'] .bold-coding .bold-mc p {
-  margin: 0;
-}
-
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-coding .team-facts > div {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-ui='bold'] .bold-coding .bold-agent-section > .team-card:first-child > .team-text-action {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
-    margin-top: var(--s2);
   }
 }

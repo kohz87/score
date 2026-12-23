@@ -1,5 +1,6 @@
 /* A topic starts with a hairline and 12px muted words; its ⋯ appears on hover or focus, always on touch. */
 [data-ui='bold'] .bold-topic-divider {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--s3);
@@ -29,7 +30,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  /* Unseen until pointed at, so it takes no room: the two rules stay as long as each other. */
   [data-ui='bold'] .bold-topic-divider .bold-job-menu-wrap {
+    position: absolute;
+    right: 0;
+    background: var(--bg);
     opacity: 0;
   }
 

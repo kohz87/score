@@ -19,14 +19,11 @@
     .agentcard,
     .bold-screen-card,
     .bold-run-tile,
-    .bold-runs-row,
     .bold-first-run-card,
     .bold-starter,
-    .bold-job-fold,
     .bold-thread-recipe,
     .bold-thread-tasks,
     .chat-composer-box--room,
-    .bold-rp-as,
     .bold-rp-morepanel,
     .bold-library .kn-panel,
     .bold-agent .team-card,
@@ -43,14 +40,11 @@
     .agentcard,
     .bold-screen-card,
     .bold-run-tile,
-    .bold-runs-row,
     .bold-first-run-card,
     .bold-starter,
-    .bold-job-fold,
     .bold-thread-recipe,
     .bold-thread-tasks,
     .chat-composer-box--room,
-    .bold-rp-as,
     .bold-rp-morepanel,
     .bold-library .kn-panel,
     .bold-agent .team-card,
@@ -67,14 +61,11 @@
     .agentcard,
     .bold-screen-card,
     .bold-run-tile,
-    .bold-runs-row,
     .bold-first-run-card,
     .bold-starter,
-    .bold-job-fold,
     .bold-thread-recipe,
     .bold-thread-tasks,
     .chat-composer-box--room,
-    .bold-rp-as,
     .bold-rp-morepanel,
     .bold-library .kn-panel,
     .bold-agent .team-card,
@@ -89,14 +80,9 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-look='custom'][data-surface='glass']
     [data-ui='bold']
-    :is(
-      .card,
-      .agentcard,
-      .bold-screen-card,
-      .bold-run-tile,
-      .bold-runs-row,
-      .bold-first-run-card
-    ):not([data-protected]):not(:has([data-protected]:not(.agent-glyph))) {
+    :is(.card, .agentcard, .bold-screen-card, .bold-run-tile, .bold-first-run-card):not(
+      [data-protected]
+    ):not(:has([data-protected]:not(.agent-glyph))) {
     background: color-mix(in srgb, var(--panel) 94%, transparent);
   }
 }

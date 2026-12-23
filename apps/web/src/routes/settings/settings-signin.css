@@ -32,14 +32,6 @@
 .settings-key {
   flex-basis: 100%;
 }
-.settings-form label.settings-check {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-}
-.settings-form label.settings-check input {
-  height: auto;
-}
 .settings-field {
   display: flex;
   flex-direction: column;
