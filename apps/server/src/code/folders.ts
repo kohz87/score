@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { access, lstat } from 'node:fs/promises'
+import { access, lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import {
   FolderRefSchema,
@@ -159,10 +159,10 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
           const files = await openFiles(ref)
           if (isClosed(files)) {
             const git = { state: 'refused' as const, reason: files.reason }
-            return { ref, name, git, box, writable: false }
+            return { ref, name, root: null, git, box, writable: false }
           }
           const [git, writable] = await Promise.all([gitOf(files.root), canWrite(files.root)])
-          return { ref, name, git, box, writable }
+          return { ref, name, root: files.root, git, box, writable }
         }),
       )
       filled ??= Promise.resolve()
@@ -214,4 +214,18 @@ export async function gitOf(root: string): Promise<CodeFolder['git']> {
       reason: 'The Git repository of this folder belongs to another user of this computer.',
     }
   return { state: 'ok', reason: null }
+}
+
+/**
+ * Whether the repository has checks (hooks) of its own. The box can't tell: it shows an empty folder there. Only names are
+ * looked at; those Git makes itself end in `.sample`.
+ */
+export async function gitHooks(root: string): Promise<boolean> {
+  const folder = path.join(root, '.git', 'hooks')
+  try {
+    if (!(await lstat(folder)).isDirectory()) return false
+    return (await readdir(folder)).some((name) => !name.endsWith('.sample'))
+  } catch {
+    return false
+  }
 }

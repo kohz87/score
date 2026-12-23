@@ -39,6 +39,8 @@ const yesOrWhy = <Yes extends string, No extends string>(yes: Yes, no: readonly 
 export const CodeFolderSchema = z.object({
   ref: FolderRefSchema,
   name: z.string().min(1),
+  /** Its real path. A page sends it back as `?root=`, so that nothing is done in another folder. Null: it can't be opened. */
+  root: z.string().min(1).nullable(),
   /** `linked`: `.git` is a file or a link. `refused`: there is one, and Score doesn't open it. */
   git: yesOrWhy('ok', ['none', 'linked', 'refused']),
   /** `off`: files, editor and comments work; Git, terminal and push don't. */
