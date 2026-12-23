@@ -1,23 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
-import type { AgentSummary } from '@score/contract'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { AgentSummary, ChatFile } from '@score/contract'
+import { useLocation, useSearchParams } from 'react-router'
 import { agentDisplayName } from '../bold-agents.ts'
 import { useJobResults } from '../bold-results-queries.ts'
-import { activityLabel } from './chat-model.ts'
+import type { ChatResultsRead } from './chat-results-queries.ts'
+import { factKey } from '../files/chat-tree.ts'
+import { useFileFacts } from '../files/use-folders.ts'
+import { EarlierResults, isPage } from './EarlierResults.tsx'
 import { FILE_ROWS_SHOWN, fileRows, viewerLink } from './files-model.ts'
-import { rememberOpenedRow } from './opened-row.ts'
+import { ResultRow } from './ResultRow.tsx'
 
 /**
- * The Results tab's files and results (3.25.0, DECISIONS 161): what the current topic (or direct chat) made, a light
- * card each. A card opens that item in the panel.
+ * The Results tab's files and results (3.25.0, DECISIONS 161): what the job in view made, then what the chat's other jobs
+ * did (RT.U1-18). A row opens that item in the panel.
  */
 export function FilesAndResults({
   jobId,
+  chat,
   agents,
   visible = true,
   agentIds = [],
 }: {
   jobId: string | null
+  chat: ChatResultsRead
   agents: AgentSummary[]
   /** False while the panel is out of sight (a closed phone sheet): nothing is read until it shows. */
   visible?: boolean
@@ -32,6 +37,17 @@ export function FilesAndResults({
   const names = new Map(agents.map((agent) => [agent.id, agentDisplayName(agent)]))
   const nameOf = (id: string) => names.get(id) ?? id
   const rows = fileRows(results, (id) => `${nameOf(id)}’s screen`)
+  const earlier = chat.jobs.filter((job) => job.jobId !== jobId && job.files.length > 0)
+  // A page is a big card: one that is gone must not look like a result. Only the folders with pages are read for it.
+  const pages = useMemo(
+    () => chat.jobs.map((job) => ({ ...job, files: job.files.filter(isPage) })),
+    [chat.jobs],
+  )
+  const facts = useFileFacts(pages, visible)
+  const isGone = ({ agentId, target }: ChatFile) =>
+    target.kind === 'workspace' && facts.get(factKey(agentId, target.path)) === 'gone'
+  const goneHere = (chat.jobs.find((job) => job.jobId === jobId)?.files ?? []).filter(isGone)
+  const looking = pending || chat.pending
   const shown = all ? rows : rows.slice(0, FILE_ROWS_SHOWN)
 
   // `?work=results` lands here, at the top of the tab.
@@ -51,49 +67,40 @@ export function FilesAndResults({
       <h2 id="chat-info-files" className="bold-sr-only">
         Files and results
       </h2>
-      {jobId === null || (rows.length === 0 && !pending && !failed) ? (
-        <p className="bold-panel-card bold-chat-note">Nothing made in this job yet</p>
-      ) : rows.length === 0 && failed ? (
-        <p className="bold-panel-card bold-chat-note" role="alert">
-          Couldn’t load the files and results.{' '}
-          <button type="button" className="btn sm" onClick={retry}>
-            Retry
-          </button>
-        </p>
-      ) : rows.length === 0 ? (
-        <p className="bold-panel-card bold-chat-note" role="status">
-          Looking at what was made…
-        </p>
+      {jobId === null || rows.length === 0 ? (
+        failed || (chat.failed && earlier.length === 0) ? (
+          <p className="bold-panel-card bold-chat-note" role="alert">
+            Couldn’t load the files and results.{' '}
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                if (failed) retry()
+                if (chat.failed) chat.retry()
+              }}
+            >
+              Retry
+            </button>
+          </p>
+        ) : earlier.length > 0 ? null : looking ? (
+          <p className="bold-panel-card bold-chat-note" role="status">
+            Looking at what was made…
+          </p>
+        ) : (
+          <p className="bold-panel-card bold-chat-note">Nothing made in this chat yet</p>
+        )
       ) : (
         <>
           <ul className="bold-files-list">
-            {shown.map((row) => {
-              const who = row.by.map(nameOf).join(', ')
-              return (
-                <li key={row.key}>
-                  <Link
-                    to={viewerLink(location.search, jobId, row.tab, row.file)}
-                    className="bold-files-row"
-                    data-files-row={row.key}
-                    data-kind={row.kind}
-                    title={row.title}
-                    onClick={() => {
-                      rememberOpenedRow(row.key)
-                    }}
-                  >
-                    <span className="bold-files-name">{row.name}</span>
-                    <span className="bold-files-meta">
-                      {[row.kind, who && `by ${who}`, activityLabel(row.at)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                    <span className="bold-files-open" aria-hidden="true">
-                      Open
-                    </span>
-                  </Link>
-                </li>
-              )
-            })}
+            {shown.map((row) => (
+              <ResultRow
+                key={row.key}
+                row={row}
+                to={viewerLink(location.search, jobId, row.tab, row.file)}
+                nameOf={nameOf}
+                gone={goneHere.some((file) => file.draftId === row.file || file.name === row.title)}
+              />
+            ))}
           </ul>
           {rows.length > FILE_ROWS_SHOWN && (
             <button
@@ -107,7 +114,14 @@ export function FilesAndResults({
           )}
         </>
       )}
-      {failed && rows.length > 0 && (
+      <EarlierResults
+        results={chat}
+        jobs={earlier}
+        inView={jobId}
+        nameOf={nameOf}
+        isGone={isGone}
+      />
+      {((failed && rows.length > 0) || (chat.failed && rows.length + earlier.length > 0)) && (
         <p className="bold-chat-note" role="alert">
           Some files couldn’t be refreshed.
         </p>

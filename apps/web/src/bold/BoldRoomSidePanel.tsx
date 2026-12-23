@@ -5,6 +5,7 @@ import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { agentMood } from './bold-agents.ts'
 import type { SideMode } from './bold-room-types.ts'
 import { ChatActivity, StepCount, type ChatSource } from './chats/ChatSteps.tsx'
+import { useChatResults } from './chats/chat-results-queries.ts'
 import { ChatInfo } from './chats/ChatInfo.tsx'
 import type { PanelMode } from './chats/panel-model.ts'
 import { PanelResults } from './chats/PanelResults.tsx'
@@ -14,6 +15,8 @@ import { TopicGraph } from './chats/TopicGraph.tsx'
 import { DirectInfo } from './direct/DirectInfo.tsx'
 import { currentChat } from './direct/direct-model.ts'
 import { directChatsQuery } from './direct/direct-queries.ts'
+import { FilesPanel } from './files/FilesPanel.tsx'
+import { useFilesPlace } from './files/files-state.ts'
 import { PanelFile } from './PanelFile.tsx'
 import { BoldElsewhere } from './room/BoldElsewhere.tsx'
 
@@ -35,6 +38,8 @@ type Props = {
   /** The place for the waiting cards while the panel lies over the chat or fills the screen. */
   needsRef: (element: HTMLElement | null) => void
   shownMode: SideMode
+  /** The list the open file goes back to. */
+  listTab: 'results' | 'files'
   elsewhereAgent: AgentSummary | undefined
   label: string
   graphJob: Job | undefined
@@ -64,6 +69,7 @@ type Props = {
 /** What Results and Activity read: the chat's messages, its current job and its agents. */
 type Chat = {
   source: ChatSource | null
+  roomId: string | null
   jobId: string | null
   agentIds: string[]
   members: AgentSummary[]
@@ -74,7 +80,7 @@ export function BoldRoomSidePanel(props: Props) {
   if (directMode && directAgent) return <DirectPanel {...props} agent={directAgent} />
   const chat: Chat =
     directMode || !openGroup
-      ? { source: null, jobId: null, agentIds: [], members: [] }
+      ? { source: null, roomId: null, jobId: null, agentIds: [], members: [] }
       : {
           source: openGroupJobs
             ? {
@@ -82,6 +88,7 @@ export function BoldRoomSidePanel(props: Props) {
                 defaultJobId: openGroupJobs.find((job) => job.isDefault)?.id ?? null,
               }
             : null,
+          roomId: openGroup.id,
           jobId: currentJob?.id ?? null,
           agentIds: currentJob
             ? [
@@ -103,6 +110,7 @@ function DirectPanel({ agent, ...props }: Props & { agent: AgentSummary }) {
     source: roomId
       ? { roomId, defaultJobId: chats.find((item) => item.isDefault)?.id ?? null }
       : null,
+    roomId: roomId ?? null,
     jobId: currentChat(chats, props.chatId).current?.id ?? null,
     agentIds: [agent.id],
     members: [agent],
@@ -125,6 +133,7 @@ function PanelFrame({
   phoneCloseRef,
   needsRef,
   shownMode,
+  listTab,
   elsewhereAgent,
   label,
   graphJob,
@@ -144,8 +153,13 @@ function PanelFrame({
   const hidden = mode === 'hidden' && !sheet
   // What can be seen reads; a closed sheet or a hidden panel reads no files.
   const visible = !hidden && (!sheet || sheetOpen)
+  const memberIds = chat.members.map((agent) => agent.id)
+  const lists = shownMode === 'results' || shownMode === 'files' || shownMode === 'file'
+  const results = useChatResults(chat.roomId, visible && lists, memberIds)
+  const place = useFilesPlace(chat.roomId)
   const tabs: { id: PanelTab; label: string; count?: number }[] = [
     { id: 'results', label: 'Results' },
+    { id: 'files', label: 'Files' },
     {
       id: 'activity',
       label: 'Activity',
@@ -155,11 +169,27 @@ function PanelFrame({
     ...(graphJob ? [{ id: 'graph' as const, label: 'Graph' }] : []),
     ...(file ? [{ id: 'file' as const, label: file.work === 'screen' ? 'Screen' : 'File' }] : []),
   ]
+  const opened = file && (
+    <PanelFile
+      jobId={file.jobId ?? chat.jobId}
+      work={file.work}
+      file={file.name}
+      agents={agents}
+      agentIds={chat.agentIds}
+      visible={visible}
+      onBack={file.onBack}
+      list={listTab}
+      cue={file.over ? <WaitingCue onBack={file.onCards} /> : null}
+    />
+  )
+  // Full screen has room for the tree and the file side by side.
+  const beside = mode === 'full' && !sheet
   let body: ReactNode = null
   if (shownMode === 'results')
     body = (
       <PanelResults
         jobId={chat.jobId}
+        chat={results}
         agentIds={chat.agentIds}
         agents={agents}
         members={chat.members}
@@ -190,19 +220,20 @@ function PanelFrame({
           onNavigate={onNavigate}
         />
       )
-  else if (shownMode === 'file' && file)
+  else if (shownMode === 'files' || (shownMode === 'file' && file && beside && listTab === 'files'))
     body = (
-      <PanelFile
-        jobId={file.jobId ?? chat.jobId}
-        work={file.work}
-        file={file.name}
+      <FilesPanel
+        results={results}
+        jobId={chat.jobId}
         agents={agents}
-        agentIds={chat.agentIds}
+        members={chat.members}
         visible={visible}
-        onBack={file.onBack}
-        cue={file.over ? <WaitingCue onBack={file.onCards} /> : null}
+        place={place}
+        beside={beside}
+        file={opened}
       />
     )
+  else if (shownMode === 'file' && file) body = opened
   else if (shownMode === 'graph' && graphJob) body = <TopicGraph key={graphJob.id} job={graphJob} />
   else if (shownMode === 'elsewhere' && elsewhere)
     body = (

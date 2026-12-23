@@ -6,7 +6,7 @@ import {
   WorkspaceTreeSchema,
   WorkspaceWriteResponseSchema,
 } from '@score/contract'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 import { ApiError, apiFetch, apiUpload, type UploadProgress } from '../../data/api.ts'
 
@@ -65,11 +65,10 @@ export function useGitStatus(agentId: string) {
   })
 }
 
-export function useTree(agentId: string, path: string, enabled = true) {
-  const root = useContext(WorkspaceRootContext)
-  return useQuery({
+/** One folder of an agent's workspace. */
+export const treeQuery = (agentId: string, path: string, root?: string) =>
+  queryOptions({
     queryKey: treeKey(agentId, path, root),
-    enabled,
     queryFn: async ({ signal }) =>
       WorkspaceTreeSchema.parse(
         await apiFetch(withPath(agentId, 'tree', path, '', root), { signal }),
@@ -79,6 +78,10 @@ export function useTree(agentId: string, path: string, enabled = true) {
     staleTime: 0,
     retry: false,
   })
+
+export function useTree(agentId: string, path: string, enabled = true) {
+  const root = useContext(WorkspaceRootContext)
+  return useQuery({ ...treeQuery(agentId, path, root), enabled })
 }
 
 export type LoadedFile =

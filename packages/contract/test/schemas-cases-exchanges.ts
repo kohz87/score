@@ -171,6 +171,24 @@ export const exchangeCases = [
     { asOfSeq: 1, items: [], screens: [] },
     { asOfSeq: 1, items: [{ kind: 'draft' }], screens: [] },
   ],
+  [
+    'ChatFileSchema',
+    {
+      ...{ key: 'file:builder/a.md', source: 'written', agentId: 'builder', name: 'a.md' },
+      ...{ target: { kind: 'workspace', path: 'a.md' }, draftId: null, size: null },
+      at: '2026-12-23T00:00:00.000Z',
+    },
+    { key: 'file:builder/a.md', source: 'guessed', agentId: 'builder', name: 'a.md' },
+  ],
+  [
+    'ChatResultsJobSchema',
+    {
+      ...{ jobId: 'job_1', title: 'A page', isDefault: false, at: '2026-12-23T00:00:00.000Z' },
+      ...{ files: [], more: false, outside: 0 },
+    },
+    { jobId: 'job_1', title: 'A page', files: [], outside: -1 },
+  ],
+  ['ChatResultsSchema', { asOfSeq: 1, jobs: [], nextCursor: null }, { asOfSeq: 1, jobs: [{}] }],
   ['ExchangeOptionSchema', 'answer_to_lead', 'shrug'],
   [
     'ExchangeDecisionRequestSchema',

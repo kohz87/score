@@ -26,6 +26,7 @@ import { registerMessageReadRoutes } from './rooms/message-read-routes.ts'
 import { registerMessageRunRoutes } from './rooms/message-run-routes.ts'
 import { registerRewindRoutes } from './rooms/rewind-routes.ts'
 import { assertNotRewinding } from './rooms/rewind-guard.ts'
+import { registerRoomResultsRoute } from './rooms/results-route.ts'
 import { registerRoomCatalogueRoutes } from './rooms/room-routes.ts'
 import { registerSummaryRoutes } from './rooms/summary-routes.ts'
 import { registerVersionRoutes } from './rooms/version-routes.ts'
@@ -137,6 +138,7 @@ export function registerRoomRoutes(
   }
   registerRoomCatalogueRoutes(app, deps)
   registerMessageReadRoutes(app, deps)
+  registerRoomResultsRoute(app, deps)
   registerRewindRoutes(app, deps)
   registerSummaryRoutes(app, deps)
   registerVersionRoutes(app, deps)

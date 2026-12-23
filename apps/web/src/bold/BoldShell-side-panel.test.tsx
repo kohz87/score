@@ -5,14 +5,14 @@ import { open, shellState } from './BoldShell-helpers.tsx'
 // 3.22.0 replacements for the shell tests the Library/Runs/Thread modes took with them. Each says what it replaces.
 
 // was: 'the side-panel dropdown is a disclosure that closes and restores focus'
-test('the side panel has Results, Activity and Info tabs (Graph joins them on a run), not a dropdown of modes', () => {
+test('the side panel has Results, Files, Activity and Info tabs (Graph joins them on a run), not a dropdown of modes', () => {
   open('/b')
   const tabs = screen.getByRole('tablist', { name: 'Panel' })
   expect(
     within(tabs)
       .getAllByRole('tab')
       .map((tab) => tab.textContent),
-  ).toEqual(['Results', 'Activity', 'Info'])
+  ).toEqual(['Results', 'Files', 'Activity', 'Info'])
   // RT.U1-5: the panel opens on Results, as the prototype does.
   expect(within(tabs).getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe(
     'true',

@@ -11,6 +11,7 @@ import {
   room,
 } from '../room/room-test-utils.tsx'
 import { ChatInfo } from './ChatInfo.tsx'
+import type { ChatResultsRead } from './chat-results-queries.ts'
 import { FilesAndResults } from './FilesResults.tsx'
 import { InfoSection } from './InfoSection.tsx'
 import { resetInfoFolds } from './info-test-utils.ts'
@@ -40,6 +41,11 @@ const jobs = [
   makeJob({ id: 'job-2', title: 'Release notes', state: 'closed' }),
 ]
 
+const nothing: ChatResultsRead = {
+  ...{ jobs: [], pending: false, failed: false, error: null },
+  ...{ more: false, loadingMore: false, loadMore: () => {}, retry: () => {} },
+}
+
 function toggle(name: RegExp | string) {
   return screen.getByRole('button', { name })
 }
@@ -55,7 +61,7 @@ test('defaults: This job open, Files and results without a fold; Members, Worksp
   renderInRoom(
     <>
       <ChatInfo room={room} agents={agents} jobs={jobs} everyone />
-      <FilesAndResults jobId="job-1" agents={agents} />
+      <FilesAndResults jobId="job-1" agents={agents} chat={nothing} />
     </>,
     ['/b?job=job-1'],
   )
@@ -108,7 +114,7 @@ test('?work=results and the openTopics counter show their sections even when the
   renderInRoom(
     <>
       <ChatInfo room={room} agents={agents} jobs={jobs} everyone openTopics={1} />
-      <FilesAndResults jobId="job-1" agents={agents} />
+      <FilesAndResults jobId="job-1" agents={agents} chat={nothing} />
     </>,
     ['/b?work=results'],
   )

@@ -112,6 +112,7 @@ export function BoldRoom() {
         next.delete('message')
         next.delete('work')
         next.delete('file')
+        next.delete('of')
         if (sheet) setSheetOpen(false)
         // Same history state as the team room's own handler, so whichever runs last leaves the same entry.
         setParams(next, { replace: true, state: location.state })
@@ -302,6 +303,7 @@ export function BoldRoom() {
         phoneCloseRef={phoneCloseRef}
         needsRef={setCover}
         shownMode={shownMode}
+        listTab={panel.listTab}
         elsewhereAgent={elsewhereAgent}
         label={label}
         graphJob={graphJob}
@@ -318,7 +320,7 @@ export function BoldRoom() {
             ? {
                 work: workRequest,
                 name: params.get('file'),
-                jobId: params.get('job'),
+                jobId: params.get('of') ?? params.get('job'),
                 over,
                 onBack: openFile.toList,
                 onCards: openFile.toCards,

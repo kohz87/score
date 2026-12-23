@@ -99,7 +99,7 @@ test('Results says so quietly when nothing was made in the job', async () => {
   shellState.runJobs = [{ ...fullTopic(plainTopic as unknown as typeof runTopic), recipe: null }]
   open('/b?job=job-plain', [plainTopic])
   const section = await screen.findByTestId('files-results')
-  expect(await within(section).findByText('Nothing made in this job yet')).toBeDefined()
+  expect(await within(section).findByText('Nothing made in this chat yet')).toBeDefined()
   expect(within(section).queryByRole('link')).toBeNull()
 })
 

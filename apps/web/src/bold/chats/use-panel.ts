@@ -79,6 +79,8 @@ export function usePanel({
   const [params] = useSearchParams()
   const [mode, setMode] = useState<PanelMode>('open')
   const [tab, setTab] = useState<SideMode>('results')
+  /** The list a file was opened from, which closing it goes back to. */
+  const [listTab, setListTab] = useState<'results' | 'files'>('results')
   const [wanted, setWanted] = useState(readPanelWidth)
   const { main, list } = useMainSize(gridRef, noList)
   const width = clampPanel(wanted, main, list)
@@ -97,7 +99,11 @@ export function usePanel({
   if (chat !== seenChat) {
     setSeenChat(chat)
     setTab(tabFor(workRequest))
+    setListTab('results')
   }
+
+  if (tab === 'files' && listTab !== 'files') setListTab('files')
+  if (tab === 'results' && listTab !== 'results') setListTab('results')
 
   /** Counts the times an address asked for a file, so each one can take the focus. */
   const [fileAsks, setFileAsks] = useState(0)
@@ -113,7 +119,7 @@ export function usePanel({
     else if (workRequest) {
       setTab(tabFor(workRequest))
       show()
-    } else if (tab === 'file') setTab('results')
+    } else if (tab === 'file') setTab(listTab)
   }
 
   const [seenAddress, setSeenAddress] = useState(location)
@@ -193,6 +199,7 @@ export function usePanel({
     hidden: mode === 'hidden' && !sheet,
     tab,
     setTab,
+    listTab,
     width,
     max: panelMax(main, list),
     setWidth,

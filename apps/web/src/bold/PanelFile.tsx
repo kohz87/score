@@ -39,10 +39,13 @@ function Note({ children, alert = false }: { children: ReactNode; alert?: boolea
  */
 export function PanelFile({
   onBack,
+  list = 'results',
   cue,
   ...asked
 }: Asked & {
   onBack: () => void
+  /** Where the way back leads. */
+  list?: 'results' | 'files'
   /** Over the chat: the cue of a card that waits in it. */
   cue?: ReactNode
 }) {
@@ -51,7 +54,7 @@ export function PanelFile({
     <div className="bold-panel-file" data-testid="panel-file">
       <div className="bold-file-way">
         <button type="button" className="bold-file-back" onClick={onBack}>
-          <span aria-hidden="true">‹</span> All results
+          <span aria-hidden="true">‹</span> {list === 'files' ? 'All files' : 'All results'}
         </button>
         {cue}
       </div>

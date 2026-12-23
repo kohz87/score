@@ -3,11 +3,13 @@ import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName, agentMood, agentStateLabel } from '../bold-agents.ts'
 import { hasScreen } from '../direct/DirectHeader.tsx'
+import type { ChatResultsRead } from './chat-results-queries.ts'
 import { FilesAndResults } from './FilesResults.tsx'
 
-/** The panel's Results tab: what the current job made, then the chat's agents and their screens. */
+/** The panel's Results tab: what the chat made, then its agents and their screens. */
 export function PanelResults({
   jobId,
+  chat,
   agentIds,
   agents,
   members,
@@ -15,6 +17,7 @@ export function PanelResults({
   onNavigate,
 }: {
   jobId: string | null
+  chat: ChatResultsRead
   /** The job's own agents, whose screens' frames refresh the files. */
   agentIds: readonly string[]
   agents: AgentSummary[]
@@ -25,7 +28,13 @@ export function PanelResults({
 }) {
   return (
     <div className="sidebody">
-      <FilesAndResults jobId={jobId} agents={agents} visible={visible} agentIds={agentIds} />
+      <FilesAndResults
+        jobId={jobId}
+        chat={chat}
+        agents={agents}
+        visible={visible}
+        agentIds={agentIds}
+      />
       {members.length > 0 && (
         <section className="bold-panel-card" aria-labelledby="bold-panel-agents-title">
           <h3 id="bold-panel-agents-title">Agents in this chat</h3>

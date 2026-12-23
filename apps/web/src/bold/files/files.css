@@ -1,0 +1,163 @@
+/* Files in the side panel: the choice of whose files, the way to the current row, and the tree. In full screen the tree
+   stands at the left and the open file at the right. */
+[data-ui='bold'] .bold-files {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .bold-files-top {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  padding: var(--s4) var(--s5) 0;
+}
+
+[data-ui='bold'] .bold-files-top > * {
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--btn-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-files-filter {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-files-filter::placeholder {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-files-top > :focus-visible,
+[data-ui='bold'] .bold-files-crumbs button:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: 0;
+}
+
+[data-ui='bold'] .bold-files-crumbs {
+  flex: none;
+  padding: var(--s3) var(--s5) var(--s2);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-files-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-files-crumbs li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-files-crumbs li + li::before {
+  content: '/';
+  padding: 0 var(--s1);
+}
+
+[data-ui='bold'] .bold-files-crumbs button {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 var(--s1);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-files-crumbs li:first-child button {
+  margin-inline-start: calc(-1 * var(--s1));
+}
+
+[data-ui='bold'] .bold-files-crumbs button:hover {
+  color: var(--ink);
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-files-crumbs [aria-current] {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-files-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s3) var(--s4) var(--s5);
+}
+
+[data-ui='bold'] .bold-files-say {
+  margin: 0;
+  padding: var(--s3) var(--s2);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-files-more {
+  margin: var(--s3) var(--s2) 0;
+}
+
+[data-ui='bold'] .bold-files-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+}
+
+[data-ui='bold'] .bold-files-split > * {
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-files-split > .bold-files {
+  border-right: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-files-beside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-ui='bold'] .bold-files-none {
+  margin: auto;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-files-top {
+    padding: var(--s4) var(--s4) 0;
+  }
+
+  /* Under 16px a phone zooms into the field. */
+  [data-ui='bold'] .bold-files-top > * {
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .bold-files-crumbs {
+    padding-inline: var(--s4);
+  }
+
+  [data-ui='bold'] .bold-files-scroll {
+    padding-inline: var(--s2);
+  }
+}

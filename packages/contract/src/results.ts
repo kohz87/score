@@ -78,3 +78,44 @@ export const JobResultsSchema = z.object({
   ),
 })
 export type JobResults = z.infer<typeof JobResultsSchema>
+
+/** One file of a chat (RT.U1-18): an agent handed it over, or a recorded step wrote it and nobody handed it over. */
+export const ChatFileSchema = z.object({
+  /** One of its kind within its job. */
+  key: z.string().min(1),
+  source: z.enum(['handed', 'written']),
+  /** Whoever made it. A path below is always one of this agent's own folder. */
+  agentId: AgentIdSchema,
+  /** The file's name; for a path its last part. */
+  name: z.string().min(1),
+  target: ResultDraftSchema.shape.target,
+  /** The Results draft that opens it; null for a written file, which opens from the agent's folder. */
+  draftId: z.string().nullable(),
+  /** Known for an upload only; a file in a folder may have changed since (the workspace tree says). */
+  size: z.int().nonnegative().nullable(),
+  at,
+})
+export type ChatFile = z.infer<typeof ChatFileSchema>
+
+export const ChatResultsJobSchema = z.object({
+  jobId: z.string().min(1),
+  title: z.string(),
+  isDefault: z.boolean(),
+  /** When an agent last wrote in the job: jobs come in this order, newest first. */
+  at,
+  /** Newest first. */
+  files: z.array(ChatFileSchema),
+  /** Older files of a very long job were left out. */
+  more: z.boolean(),
+  /** Files that steps wrote outside the agent's own folder: counted, never named. */
+  outside: z.int().nonnegative(),
+})
+export type ChatResultsJob = z.infer<typeof ChatResultsJobSchema>
+
+/** `GET /api/rooms/:roomId/results`: the files of a chat by job, some jobs at a time. Jobs without a file are left out. */
+export const ChatResultsSchema = z.object({
+  asOfSeq: z.int().nonnegative(),
+  jobs: z.array(ChatResultsJobSchema),
+  nextCursor: z.string().nullable(),
+})
+export type ChatResults = z.infer<typeof ChatResultsSchema>

@@ -138,13 +138,17 @@ for (const size of sizes) {
       await page.route('**/api/rooms/*/jobs**', (route) =>
         route.fulfill({ json: { asOfSeq: 1, items: [] } }),
       )
+      // Results is of the whole chat (RT.U1-18), so a fresh room has no file of an earlier job either.
+      await page.route('**/api/rooms/*/results**', (route) =>
+        route.fulfill({ json: { asOfSeq: 1, jobs: [], nextCursor: null } }),
+      )
       // The live fake stream replays its seeded jobs into the room read; a hello-only stream keeps the empty room empty.
       const hello = `event: stream.hello\ndata: ${JSON.stringify(visualHello)}\n\n`
       await page.route('**/api/stream**', (route) =>
         route.fulfill({ contentType: 'text/event-stream', body: hello }),
       )
       const { files } = await openResults(page, size)
-      await expect(files.getByText('Nothing made in this job yet')).toBeVisible()
+      await expect(files.getByText('Nothing made in this chat yet')).toBeVisible()
       await expect(files.getByRole('link')).toHaveCount(0)
     })
 

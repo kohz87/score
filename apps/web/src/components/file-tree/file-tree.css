@@ -1,0 +1,105 @@
+/* The tree of files. Its ground is the caller's; sizes are 40px a row (44 for a finger), 56 with a quiet line. */
+.file-tree {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-tree-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 7px 12px 7px calc(6px + var(--depth) * 20px);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.35;
+  cursor: pointer;
+  user-select: none;
+}
+
+.file-tree-row:hover {
+  background: color-mix(in srgb, var(--field) 60%, transparent);
+}
+
+.file-tree-row[aria-selected='true'] {
+  background: var(--field);
+}
+
+.file-tree-row:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+.file-tree-row[data-type='note'] {
+  cursor: default;
+}
+
+.file-tree-turn {
+  flex: 0 0 12px;
+  display: flex;
+  color: var(--muted);
+}
+
+.file-tree-turn[data-open] svg {
+  transform: rotate(90deg);
+}
+
+.file-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.file-icon[data-look='page'] {
+  color: #5b8df0;
+}
+
+.file-icon[data-look='folder'] {
+  color: var(--ink2);
+}
+
+.file-tree-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-tree-name,
+.file-tree-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-tree-meta,
+.file-tree-other {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.file-tree-row[data-hidden] .file-tree-name {
+  color: var(--muted);
+}
+
+.file-tree-row[data-gone] .file-tree-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.file-tree-again {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.file-tree-row[data-type='more'] .file-tree-other {
+  color: var(--ink2);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .file-tree-row {
+    min-height: 44px;
+  }
+}

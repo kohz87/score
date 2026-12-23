@@ -1,5 +1,5 @@
-/* The Results tab's files and results: a light card each (the prototype's paper: a result is a light object, in both
-   looks). Spacing comes from space.css. */
+/* The Results tab's files and results: a page is a light card (the prototype's paper: a result is a light object, in both
+   looks), anything else a quiet row. Spacing comes from space.css. */
 [data-ui='bold'] .bold-panel-files {
   --paper: #f4f2ee;
   --paper-ink: #1d1f24;
@@ -13,7 +13,7 @@
   position: relative;
 }
 
-[data-ui='bold'] .bold-panel-files > :is(.bold-files-list, .bold-panel-card) {
+[data-ui='bold'] .bold-panel-files > :is(.bold-files-list, .bold-panel-card, .bold-earlier) {
   width: 100%;
 }
 
@@ -28,14 +28,33 @@
 
 [data-ui='bold'] .bold-files-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s1) var(--s4);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s1) var(--s3);
   align-items: center;
-  padding: var(--s4) var(--s5);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
   border-radius: calc(14px * var(--bold-r, 1));
+  color: var(--ink);
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-files-row:hover {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-files-row > .file-icon {
+  grid-row: 1 / span 2;
+}
+
+[data-ui='bold'] .bold-files-row[data-kind='page'] {
+  padding: var(--s4) var(--s5);
+  border-color: var(--paper);
   background: var(--paper);
   color: var(--paper-ink);
-  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-files-row[data-kind='page'] > .file-icon {
+  color: #2f6fe0;
 }
 
 [data-ui='bold'] .bold-files-row:focus-visible {
@@ -57,20 +76,85 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-files-row[data-kind='gone'] .bold-files-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+[data-ui='bold'] .bold-files-row[data-kind='page'] .bold-files-meta {
   color: var(--paper-sub);
 }
 
 [data-ui='bold'] .bold-files-open {
   grid-row: 1 / span 2;
-  grid-column: 2;
+  grid-column: 3;
   padding: var(--s1) var(--s3);
-  border: 1px solid var(--paper-line);
+  border: 1px solid var(--line);
   border-radius: 999px;
   font-size: 13px;
 }
 
-[data-ui='bold'] .bold-files-row:hover .bold-files-open {
+[data-ui='bold'] .bold-files-row[data-kind='page'] .bold-files-open {
+  border-color: var(--paper-line);
+}
+
+[data-ui='bold'] .bold-files-row[data-kind='page']:hover .bold-files-open {
   border-color: var(--paper-ink);
+}
+
+/* What the chat's other jobs made, a heading for each job. */
+[data-ui='bold'] .bold-earlier,
+[data-ui='bold'] .bold-earlier-job {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-earlier {
+  gap: var(--s5);
+}
+
+[data-ui='bold'] .bold-files-list + .bold-earlier,
+[data-ui='bold'] .btn + .bold-earlier {
+  margin-top: var(--s4);
+}
+
+[data-ui='bold'] .bold-earlier-job,
+[data-ui='bold'] .bold-earlier-job > :is(h3, .bold-files-list) {
+  width: 100%;
+}
+
+[data-ui='bold'] .bold-earlier h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-earlier h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin: 0;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-earlier h3 > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-earlier-at {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 @media (max-width: 600px) {
