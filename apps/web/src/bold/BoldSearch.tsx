@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { useNavigate } from 'react-router'
 import { apiFetch } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
+import { codeFolds } from '../routes/chat/code-fold.ts'
 import { clearDeviceLook, lookStore } from '../themes/look-store.ts'
 import { SETTINGS_SECTIONS } from './BoldSettings.tsx'
 import { SearchIcon } from './BoldIcons.tsx'
@@ -163,6 +164,7 @@ export function BoldSearch({
         finish(boldAgentRoutinesLink(result.agentId))
         break
       case 'message':
+        codeFolds.seek(result.messageId, result.snippet)
         finish(
           result.chatAgentId
             ? boldChatLink(result.chatAgentId, result.jobId, result.messageId)

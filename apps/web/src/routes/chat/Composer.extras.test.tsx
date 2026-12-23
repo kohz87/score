@@ -410,3 +410,32 @@ test('/compress in the team room (no ring anywhere) keeps the command and says w
   expect(box().value).toBe('/compress')
   expect(calls('POST')).toHaveLength(0)
 })
+
+// GATE-1j: the height was measured once and kept, also when the look of the page came after it.
+test.each([
+  ['fits', 57, ''],
+  ['wraps to more lines', 96, '96px'],
+])('the height of the room’s message box when its text %s', (_, needed, height) => {
+  const spies = [
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(needed),
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(57),
+  ]
+  try {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <Composer
+            roomId="general"
+            roomName="general"
+            agents={agents}
+            leadAgentId="lead"
+            roomMode
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(box().style.height.replace('auto', '')).toBe(height)
+  } finally {
+    spies.forEach((spy) => spy.mockRestore())
+  }
+})

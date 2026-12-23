@@ -96,7 +96,12 @@ for (const size of [
 
     test('a step’s whole result is read when the step is opened, once', async ({ page }) => {
       const { reads } = await openJob(page)
-      const step = streamOf(page).locator('details.chat-step').last()
+      // The step of that very reply: other specs write into this chat of the one server meanwhile.
+      const step = streamOf(page)
+        .getByRole('article')
+        .filter({ has: page.getByRole('link', { name: 'notes/not-there.md' }) })
+        .locator('details.chat-step')
+        .last()
       await expect(step).toBeVisible()
       expect(reads()).toBe(0)
       await step.locator('summary').click()

@@ -11,7 +11,7 @@ import { ComposerToPicker } from './ComposerToPicker.tsx'
 import { attachmentKey } from './attachments.ts'
 import { loadDraft, saveDraft } from './composer-model.ts'
 import { createLocalCommandRunner } from './composer-local-command.ts'
-import { useComposerSend } from './composer-send.ts'
+import { useComposerSend, useOnItsWay } from './composer-send.ts'
 import type { ComposerProps, Notice } from './composer-types.ts'
 import { useComposerMenu } from './use-composer-menu.ts'
 import { useComposerRoom } from './use-composer-room.ts'
@@ -151,6 +151,7 @@ export function Composer({
     setCompactSignal,
     queryClient,
   })
+  const onItsWay = useOnItsWay(text)
   const send = useComposerSend({
     roomId,
     roomMode,
@@ -185,6 +186,7 @@ export function Composer({
     latestSend,
     mounted,
     live,
+    onItsWay,
     textarea,
   })
   useEffect(() => {
@@ -223,7 +225,8 @@ export function Composer({
     const box = textarea.current
     if (!roomMode || !box) return
     box.style.height = 'auto'
-    if (box.scrollHeight > 0) box.style.height = `${box.scrollHeight}px`
+    // Text that fits needs no height of its own: one measured before the look was there would stay too low or too high.
+    if (box.scrollHeight > box.clientHeight) box.style.height = `${box.scrollHeight}px`
   }, [roomMode, text])
   const roomToLabel = to.length
     ? `To: ${to.map((id) => `@${id}`).join(', ')}`

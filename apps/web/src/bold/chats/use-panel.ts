@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import type { SideMode } from '../bold-room-types.ts'
 import {
@@ -79,6 +79,10 @@ export function usePanel({
   const [params] = useSearchParams()
   const [mode, setMode] = useState<PanelMode>('open')
   const [tab, setTab] = useState<SideMode>('results')
+  const shown = useRef(tab)
+  useLayoutEffect(() => {
+    shown.current = tab
+  }, [tab])
   /** The list a file was opened from, which closing it goes back to. */
   const [listTab, setListTab] = useState<'results' | 'files'>('results')
   const [wanted, setWanted] = useState(readPanelWidth)
@@ -91,6 +95,14 @@ export function usePanel({
     () => setMode((current) => (current === 'hidden' ? 'open' : current)),
     [],
   )
+
+  /**
+   * Shows a tab. Asking for the one that shows does nothing: React would keep that press and play it again after the next
+   * address, and a file opened then would give way to the list.
+   */
+  const pick = useCallback((next: SideMode) => {
+    if (next !== shown.current) setTab(next)
+  }, [])
 
   // Another room or agent starts on its own Results: the tab, and an Elsewhere session with it, belonged to the last one.
   const workRequest = params.get('work')
@@ -198,7 +210,7 @@ export function usePanel({
     full,
     hidden: mode === 'hidden' && !sheet,
     tab,
-    setTab,
+    setTab: pick,
     listTab,
     width,
     max: panelMax(main, list),

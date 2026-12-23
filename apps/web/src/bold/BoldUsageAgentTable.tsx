@@ -1,9 +1,14 @@
-import type { AgentSummary, Reports } from '@score/contract'
+import type { AgentSummary, Reports, Runtime } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { runtimeLabel } from '../components/runtime-label.ts'
 import { formatDuration, formatPercent } from '../routes/reports/reports-format.ts'
 import { agentFor, spendText } from './bold-usage-model.ts'
 
+/** The row of a Hermes agent, or of one without runs in the range, may name no engine: then none is blamed. */
+const noCache = (runtime: Runtime | undefined) =>
+  runtime
+    ? `${runtimeLabel(runtime) ?? 'Hermes'} gave no cache figures`
+    : 'No cache figures in this range'
 const noFigure = (why: string) => <span aria-label={why}>—</span>
 
 export function ByAgentTable({
@@ -66,7 +71,7 @@ export function ByAgentTable({
                     </td>
                     <td>
                       {row.cacheHitRate === null
-                        ? noFigure(`${runtimeLabel(row.runtime) ?? 'Hermes'} gave no cache figures`)
+                        ? noFigure(noCache(row.runtime))
                         : formatPercent(row.cacheHitRate)}
                     </td>
                     <td>{spendText(row, money)}</td>

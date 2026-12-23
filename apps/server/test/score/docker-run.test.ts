@@ -30,6 +30,9 @@ const make = (change: Partial<DockerDeps> = {}) =>
   createDockerSandbox(serverOn(docker, rows, change).deps)
 const run = (request: SandboxRequest, change: Partial<DockerDeps> = {}) =>
   clock.until(make(change).run(request))
+/** Whether both streams are exactly `text`. `toEqual` looks at a megabyte byte by byte, for seconds. */
+const bothAre = (end: Awaited<ReturnType<typeof run>>, text: Buffer) =>
+  'out' in end && { ...end, out: end.out.equals(text), err: end.err.equals(text) }
 const nothingLeft = () => {
   expect(docker.containers.size).toBe(0)
   expect(rows.open()).toEqual([])
@@ -78,12 +81,9 @@ test('at most 1 MB of each stream is kept', async () => {
       ['err', full],
     ],
   })
-  expect(await run(shell('a'))).toEqual({
-    kind: 'exited',
-    code: 0,
-    out: full,
-    err: full,
-    cut: false,
+  expect(bothAre(await run(shell('a')), full)).toEqual({
+    ...{ kind: 'exited', code: 0, cut: false },
+    ...{ out: true, err: true },
   })
   const more = [Buffer.alloc(MB - 1, 'a'), Buffer.from('ab'), Buffer.from('c')]
   docker.program = () => ({
@@ -94,12 +94,9 @@ test('at most 1 MB of each stream is kept', async () => {
       ['err', chunk],
     ]),
   })
-  expect(await run(shell('b'))).toEqual({
-    kind: 'exited',
-    code: 0,
-    out: full,
-    err: full,
-    cut: true,
+  expect(bothAre(await run(shell('b')), full)).toEqual({
+    ...{ kind: 'exited', code: 0, cut: true },
+    ...{ out: true, err: true },
   })
   docker.program = () => ({ ms: 1, code: 0, output: [] })
   expect(await run(shell('c'))).toMatchObject({ out: Buffer.alloc(0), err: Buffer.alloc(0) })

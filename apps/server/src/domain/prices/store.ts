@@ -6,6 +6,7 @@ import { presetOf } from '../../runtimes/score/presets.ts'
 import { providerRef, type ModelProviderRef } from '../model-provider-ref.ts'
 import type { AcceptedPrices, AcceptedRow } from './accept.ts'
 import type { PriceRow } from './parse.ts'
+import { providerWindow } from './provider-windows.ts'
 
 export type PriceListSource = 'models.dev' | 'bundled'
 const STALE_MS = 7 * 24 * 60 * 60_000
@@ -253,11 +254,13 @@ export function createPriceStore(db: ScoreDb) {
       return found && { row: found.row, version: found.version }
     },
 
-    /** How many tokens the model takes, from the list and by provider id; null when it isn't known. */
+    /** How many tokens the model takes: by the price list, else by the provider's own list; null when neither says it. */
     windowOf(providerId: string, model: string): number | null {
       const provider = providerRef(sqlite, providerId)
-      const listName = provider && priceListOf(provider)
-      return listName ? (listRow(listName, model)?.row.contextTokens ?? null) : null
+      if (!provider) return null
+      const listName = priceListOf(provider)
+      const listed = listName === null ? null : listRow(listName, model)?.row.contextTokens
+      return listed ?? providerWindow(sqlite, provider, model)
     },
 
     /** Whether the model takes pictures: the person's word first, then the list's. Not known is no. */

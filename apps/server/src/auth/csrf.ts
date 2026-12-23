@@ -32,9 +32,14 @@ export function registerCsrfGuard(app: FastifyInstance, config: Config): void {
     // A webhook call comes from an outside app, not a browser; its signature authenticates it (PLAN 11.1d).
     if (request.method === 'POST' && HOOK_PATH.test(request.url.split('?', 1)[0] ?? '')) return
 
+    if (request.headers['x-score-client'] !== 'web')
+      throw new HttpError(
+        403,
+        'forbidden',
+        'Score makes changes only for its own page. The header “x-score-client: web” is missing.',
+      )
     const origin = request.headers.origin
     if (
-      request.headers['x-score-client'] !== 'web' ||
       (config.remote && origin === undefined) ||
       (origin !== undefined && !allowedOrigins.has(origin))
     ) {

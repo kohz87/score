@@ -97,7 +97,7 @@ export function registerReportRoutes(
         .filter((agent) => agent.removedAt !== null)
         .map((agent) => agent.id),
     )
-    // Hermes's own agents: they alone have a spend trend, and one Hermes says nothing about is unknown, not $0.
+    // Hermes's own agents: their spend is their sessions', and one Hermes says nothing about is unknown, not $0.
     const runtimes = new Map(
       db ? db.read((sqlite) => agentIds.map((id) => [id, runtimeOfAgent(sqlite, id)])) : [],
     )
@@ -161,6 +161,7 @@ export function registerReportRoutes(
             runs: [...trendOwn.runs, ...trendAttempts, ...trendSeeded.runs].filter(countsRow),
             ...(trendSeeded.trendSpendUsd ? { demoSpendUsd: trendSeeded.trendSpendUsd } : {}),
             ...(trendCosts ? { costs: trendCosts, agentIds: hermesIds, sqlite } : {}),
+            ownSpend: (from, to) => runSpendInWindow(sqlite, from, to, counts),
           })
         })
       : computeTrend({

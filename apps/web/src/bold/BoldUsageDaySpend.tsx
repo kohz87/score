@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { DayBars } from './BoldUsageDayBars.tsx'
 import { dayTitle, spendDays } from './bold-usage-model.ts'
 
-/** Spend by day (RT.U1-10): the server keeps it for Hermes sessions of the last 30 days, and the note says so. */
+/** Spend by day (RT.U1-10), of every engine: the server has it for the last 30 days, and the note says what is left out. */
 export function DaySpendFigure({
   report,
   money,
@@ -35,7 +35,7 @@ export function DaySpendFigure({
         <DayBars
           days={days}
           everyValue={days.length <= 7}
-          label={`Spend by day: ${days.map((day) => `${dayTitle(day.date)}: ${day.text}`).join(', ')}.`}
+          label={`Spend by day: ${days.map((day) => `${dayTitle(day.date)}: ${day.text}${day.note}`).join(', ')}.`}
         />
       ) : (
         <p className="usage-empty">No day in this range has a known spend.</p>
@@ -57,7 +57,10 @@ export function DaySpendFigure({
             {days.map((day) => (
               <tr key={day.date}>
                 <th scope="row">{day.date}</th>
-                <td>{day.text}</td>
+                <td>
+                  {day.text}
+                  {day.note}
+                </td>
               </tr>
             ))}
           </tbody>

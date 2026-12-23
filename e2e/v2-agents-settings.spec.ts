@@ -201,6 +201,8 @@ test.describe('a finger on a phone', () => {
     await page.goto('/b/screen/builder')
     const head = page.locator('.bold-screen-head')
     await expect(head).toBeVisible()
+    // In the font that stands in meanwhile, the title is wider and takes a line of its own.
+    await page.evaluate(() => document.fonts.ready)
     // On a phone the buttons have a line of their own under the title.
     for (const [line, least] of [
       ['.bold-screen-back, h1', 2],

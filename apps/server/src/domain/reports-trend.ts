@@ -1,9 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Reports } from '@score/contract'
 import { addDays, reportWindow, startOfDay, type ReportRun } from './reports.ts'
+import type { RunSpend } from './run-spend.ts'
 import { profileSpendInWindow, type SessionCost } from './spend.ts'
 
 export type Trend = Reports['trend']
+type DaySpend = Omit<Trend[number], 'date' | 'runs'>
 
 const dayOf = (ms: number, tz: string) =>
   new Intl.DateTimeFormat('en-CA', {
@@ -18,10 +20,31 @@ export function trendWindow(now: number, tz?: string) {
   return reportWindow('30d', now, tz)
 }
 
+const roundUsd = (usd: number) => Math.round(usd * 1e6) / 1e6
+
 /**
- * Runs started and spend per local day. Spend is the sum over agents of that day's share of each session's cost
- * (Score's own snapshots); a day with any unreadable agent is null, never a partial sum. `costs` is omitted when the
- * adapter has no cost data, so every day is unknown.
+ * The day's Hermes sessions and the runs of the other engines as one figure, with the runs that have no amount counted
+ * beside it, as in the table by agent. A Hermes figure nobody has counts as one there: Hermes gives no number of runs.
+ */
+function daySpend(hermesUsd: number | null, own: readonly RunSpend[]): DaySpend {
+  const total = (of: (row: RunSpend) => number) => own.reduce((sum, row) => sum + of(row), 0)
+  const ownPriced = own.some((row) => row.basis !== 'unknown')
+  const unknown = total((row) => row.unknownRuns) + (hermesUsd === null && ownPriced ? 1 : 0)
+  const open = total((row) => row.openRuns)
+  // $0 counts as an amount only where a run said so: not an empty day of Hermes beside runs that all lack one.
+  const known = ownPriced || (hermesUsd !== null && (hermesUsd > 0 || unknown + open === 0))
+  return {
+    spendUsd: known ? roundUsd((hermesUsd ?? 0) + total((row) => row.knownUsd)) : null,
+    ...(unknown > 0 ? { spendUnknownRuns: unknown } : {}),
+    ...(open > 0 ? { spendOpenRuns: open } : {}),
+    ...(own.some((row) => row.basis === 'estimated') ? { spendEstimated: true as const } : {}),
+  }
+}
+
+/**
+ * Runs started and spend per local day: that day's share of each Hermes session's cost (Score's own snapshots), and what
+ * the runs of the other engines cost that started then. With any unreadable Hermes agent the Hermes part of a day is
+ * unknown, never a partial sum. `costs` is omitted when the adapter has no cost data, so that part is unknown every day.
  */
 export function computeTrend(input: {
   now: number
@@ -31,6 +54,8 @@ export function computeTrend(input: {
   /** Every agent that should have a reading: one missing from `costs` (unreadable) makes the spend unknown. */
   agentIds?: string[]
   sqlite?: DatabaseSync
+  /** What the runs of the other engines cost that started in [from, to]. */
+  ownSpend?: (from: number, to: number) => RunSpend[]
   /** Demo adapter: one value per day, oldest first, used when there are no cost readings. */
   demoSpendUsd?: number[]
 }): Trend {
@@ -41,10 +66,10 @@ export function computeTrend(input: {
     runsPerDay.set(day, (runsPerDay.get(day) ?? 0) + 1)
   }
   return days.map((date, index) => {
-    let spendUsd: number | null = input.costs ? null : (input.demoSpendUsd?.[index] ?? null)
+    const from = startOfDay(date, input.tz)
+    const to = Math.min(input.now, startOfDay(addDays(date, 1), input.tz) - 1)
+    let hermesUsd: number | null = input.costs ? null : (input.demoSpendUsd?.[index] ?? null)
     if (input.costs && input.sqlite) {
-      const from = startOfDay(date, input.tz)
-      const to = Math.min(input.now, startOfDay(addDays(date, 1), input.tz) - 1)
       let total: number | null = (input.agentIds ?? []).some((id) => !(id in input.costs!))
         ? null
         : 0
@@ -58,8 +83,12 @@ export function computeTrend(input: {
         }
         total += spend
       }
-      spendUsd = total === null ? null : Math.round(total * 1e6) / 1e6
+      hermesUsd = total
     }
-    return { date, runs: runsPerDay.get(date) ?? 0, spendUsd }
+    return {
+      date,
+      runs: runsPerDay.get(date) ?? 0,
+      ...daySpend(hermesUsd, input.ownSpend?.(from, to) ?? []),
+    }
   })
 }
