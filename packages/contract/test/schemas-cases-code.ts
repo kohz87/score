@@ -8,6 +8,7 @@ const digest = 'ab'.repeat(32)
 const ready = {
   ref: folder,
   name: 'Builder',
+  root: '/home/person/builder',
   git: { state: 'ok', reason: null },
   box: { state: 'off', reason: 'Docker isn’t running.' },
   writable: true,
@@ -88,7 +89,11 @@ export const codeThingChanged = { id: 'c1', folder } satisfies Contract.CodeThin
 export const codeCases = [
   ['FolderRefSchema', 'project:p 1', 'room:1'],
   ['CodeFolderSchema', ready, { ...ready, box: { state: 'off', reason: null } }],
-  ['CodeFolderListSchema', { folders: [ready] }, {}],
+  [
+    'CodeFolderListSchema',
+    { folders: [{ ...ready, root: null }] },
+    { folders: [{ ...ready, root: '' }] },
+  ],
   ['GitCommitIdSchema', commit, commit.toUpperCase()],
   ['GitBranchNameSchema', 'feature/feed', '--force'],
   ['GitChangeSchema', change, { ...change, kind: 'new' }],

@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { access, lstat } from 'node:fs/promises'
+import { access, lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import {
   FolderRefSchema,
@@ -9,6 +9,7 @@ import {
 } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
 import { listSharedWorkspaces, projectFolder } from '../domain/workspaces.ts'
+import { isOwnEngine } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import { folderKey, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
@@ -119,6 +120,13 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
     }
   }
 
+  /** Whether Score keeps the folder of this ref itself. To ask another program for it at every step would be too much. */
+  function isInDatabase(ref: FolderRef): boolean {
+    if (ref.startsWith('project:')) return true
+    const engine = port.engines.engineOf(idOf(ref))
+    return engine === null || isOwnEngine(engine)
+  }
+
   async function boxNow(): Promise<CodeFolder['box']> {
     const { ready, reason } = await deps.docker()
     return ready ? { state: 'ready', reason: null } : { state: 'off', reason: reason || NO_BOX }
@@ -159,10 +167,10 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
           const files = await openFiles(ref)
           if (isClosed(files)) {
             const git = { state: 'refused' as const, reason: files.reason }
-            return { ref, name, git, box, writable: false }
+            return { ref, name, root: null, git, box, writable: false }
           }
           const [git, writable] = await Promise.all([gitOf(files.root), canWrite(files.root)])
-          return { ref, name, git, box, writable }
+          return { ref, name, root: files.root, git, box, writable }
         }),
       )
       filled ??= Promise.resolve()
@@ -175,9 +183,7 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
         .catch(() => (filled = undefined))
       await filled
       const isRef = keyOrRef.includes(':')
-      // To ask Hermes for an agent's folder starts a program, too much for every step. The others' are in the database.
-      if (isRef && (!known.has(keyOrRef) || port.engines.engineOf(idOf(keyOrRef)) !== 'hermes'))
-        await openFiles(keyOrRef)
+      if (isRef && (!known.has(keyOrRef) || isInDatabase(keyOrRef))) await openFiles(keyOrRef)
       const key = isRef ? (known.get(keyOrRef) ?? null) : keyOrRef
       return [...known].flatMap(([ref, its]) => (key !== null && its === key ? [ref] : []))
     },
@@ -214,4 +220,18 @@ export async function gitOf(root: string): Promise<CodeFolder['git']> {
       reason: 'The Git repository of this folder belongs to another user of this computer.',
     }
   return { state: 'ok', reason: null }
+}
+
+/**
+ * Whether the repository has checks (hooks) of its own. The box can't tell: it shows an empty folder there. Only names are
+ * looked at; those Git makes itself end in `.sample`.
+ */
+export async function gitHooks(root: string): Promise<boolean> {
+  const folder = path.join(root, '.git', 'hooks')
+  try {
+    if (!(await lstat(folder)).isDirectory()) return false
+    return (await readdir(folder)).some((name) => !name.endsWith('.sample'))
+  } catch {
+    return false
+  }
 }

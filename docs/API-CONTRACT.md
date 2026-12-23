@@ -3777,7 +3777,7 @@ Under `/api/code/folders`:
 
 | Endpoint | Does |
 | --- | --- |
-| **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, git, box, writable }[] }` |
+| **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, root, git, box, writable }[] }` |
 | **H** `GET …/:ref/tree`, `GET`, `PUT …/:ref/file`, `POST`, `DELETE …/:ref/entries`, `POST …/:ref/move` | as `/api/agents/:agentId/workspace/…` in section 8: the same limits, secret names, `etag` and `412` with the current one |
 | **H** `POST …/:ref/commands` `{ line }` | → `201` `CodeCommand`: `running`, `asking` (its ask is `askId`) or `refused` with a `note` |
 | **H** `GET …/:ref/commands` | → `CodeCommandList`, the last 50, the oldest first |
@@ -3808,6 +3808,12 @@ And beside them:
 
 - **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and
   nothing was done. `entry` is a word of the server's that nobody reads.
+- `root` of a folder is its real path, null when it can't be opened. A page sends it back as `?root=` with every request for that
+  folder's files and Git: when the folder is another one by now the answer is `409 workspace_changed` with the current root.
+- Discard takes a file back to the last commit, staged or not. A copy is stored before anything is touched. `403 blocked`: a file whose
+  name says that it holds a key has no diff here and isn't discarded. `502 git_unclear`: Git was stopped or failed on the way, and a
+  part may be done; read the state again. `502 git_failed`: nothing was done. A `POST` repeated with its `Idempotency-Key` isn't done
+  again; its answer has today's `GitState`.
 - `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
   `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
 - `GitState` `{ branch, branches, head, ahead, behind, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by

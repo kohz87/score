@@ -167,10 +167,17 @@ test('the list: agents, then projects, each with Git, the box and whether it can
     ...{ state, reason: expect.stringMatching(/\.$/) },
   }))
   expect(folders).toEqual([
-    { ref: AGENT, name: 'Agent builder', git: ok, box, writable: true },
-    { ref: 'agent:reviewer', name: 'Agent reviewer', git: refused, box, writable: false },
-    { ref: PROJECT, name: 'The site', git: linked, box, writable: true },
-    { ref: TWIN, name: 'The twin', git: ok, box, writable: true },
+    { ref: AGENT, name: 'Agent builder', root: at.own, git: ok, box, writable: true },
+    {
+      ref: 'agent:reviewer',
+      name: 'Agent reviewer',
+      root: null,
+      git: refused,
+      box,
+      writable: false,
+    },
+    { ref: PROJECT, name: 'The site', root: at.site, git: linked, box, writable: true },
+    { ref: TWIN, name: 'The twin', root: at.own, git: ok, box, writable: true },
   ])
   const opened = await at.folders.openFolder(TWIN)
   if (isClosed(opened)) throw new Error(opened.reason)
@@ -294,10 +301,15 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
     ),
   )
   expect(opening).toEqual([expect.stringMatching(/^code\/folders\.ts: Workspace\.open\(place\.root, policy,/)]) // prettier-ignore
-  // `folders.ts` looks at `.git` and at whether the folder can be written; it reads and writes nothing.
+  // `folders.ts` looks at `.git`, at the names of its hooks and at whether the folder can be written; it reads and writes nothing.
+  // `undo-store.ts` keeps copies in Score's own folder and is never told where the person's is.
   const reach = texts.flatMap(
     ({ name, text }) =>
     [...text.matchAll(/import (.*) from 'node:fs(?:\/promises)?'/g)].map(([, what]) => `${name}: ${what}`), // prettier-ignore
   )
-  expect(reach).toEqual(['code/folders.ts: { constants }', 'code/folders.ts: { access, lstat }'])
+  expect(reach.sort()).toEqual([
+    'code/folders.ts: { access, lstat, readdir }',
+    'code/folders.ts: { constants }',
+    'code/git/undo-store.ts: { mkdir, open, readdir, readFile, rm }',
+  ])
 })
