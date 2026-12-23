@@ -5,7 +5,7 @@ import { personaWords } from './persona-model.ts'
 test('a Hermes agent, also one without a runtime, and a Score agent have two texts', () => {
   for (const runtime of [undefined, 'hermes', 'score'] as const)
     expect(personaWords({ runtime })).toEqual({
-      title: 'Persona',
+      title: 'Profile',
       persona: 'Persona',
       instructions: 'Instructions',
       single: null,

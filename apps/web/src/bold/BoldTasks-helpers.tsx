@@ -118,8 +118,8 @@ beforeEach(() => {
     'matchMedia',
     (query: string) =>
       ({
-        matches: query.includes('1280px')
-          ? !boldTasksState.narrow
+        matches: query.includes('1000px')
+          ? boldTasksState.narrow || boldTasksState.phone
           : boldTasksState.phone && query.includes('600px'),
         media: query,
         addEventListener() {},
@@ -208,5 +208,7 @@ export function mount() {
   )
 }
 
+/** The card whose title is this task's. */
+export const card = (id: string) => screen.getByRole('article', { name: `Task ${id}` })
 export const column = (name: string) => screen.getByRole('region', { name })
 export const posts = () => boldTasksState.requests.filter((item) => item.init?.method === 'POST')

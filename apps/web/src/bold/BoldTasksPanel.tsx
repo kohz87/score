@@ -2,12 +2,13 @@ import type { AgentSummary, TaskSummary } from '@score/contract'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { agentDisplayName } from './bold-agents.ts'
-import { BOARD_COLUMNS, boardColumn } from './bold-tasks-model.ts'
-import { taskStateLabel, useTaskDetail } from './room/task-queries.ts'
+import { elapsedLabel, placeOf, placeTitle, progressPercent, taskChat } from './bold-tasks-model.ts'
+import { useTaskDetail } from './room/task-queries.ts'
 import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
 import { NeedsBlock } from './BoldTasksNeeds.tsx'
 import { agentOf, roomName, type Lookup } from './bold-tasks-page-model.ts'
+import type { TaskMover } from './use-task-mover.ts'
 import { useTaskPost } from './use-task-post.ts'
 
 function CommentBox({ task, agent }: { task: TaskSummary; agent: AgentSummary | undefined }) {
@@ -41,7 +42,7 @@ function CommentBox({ task, agent }: { task: TaskSummary; agent: AgentSummary | 
           Comment
         </button>
       </span>
-      {post.sent && !post.error && <span role="status">Sent — waiting for Hermes</span>}
+      {post.sent && !post.error && <span role="status">Sent</span>}
       {post.error && (
         <span className="bold-request-error" role="alert">
           {post.error}
@@ -62,11 +63,13 @@ const when = (at: string) =>
 export function TaskPanel({
   task,
   lookup,
+  mover,
   onClose,
   onArchived,
 }: {
   task: TaskSummary
   lookup: Lookup
+  mover: TaskMover
   onClose: () => void
   onArchived: () => void
 }) {
@@ -75,13 +78,14 @@ export function TaskPanel({
   const [editing, setEditing] = useState(false)
   const agent = agentOf(lookup, task.assignee)
   const reviewer = agentOf(lookup, task.reviewer)
-  const column =
-    BOARD_COLUMNS.find((item) => item.id === boardColumn(task))?.title ?? taskStateLabel(task)
+  const percent = progressPercent(task)
+  const time = elapsedLabel(task)
+  const chat = taskChat(task, lookup.agents)
   return (
     <div className="bold-tb-panel-body">
       <span className="bold-tb-panel-top">
         <span>
-          {task.key} · Hermes: {task.hermesStatus}
+          {task.key} · {task.by === 'score' ? 'Score' : 'Hermes'}: {task.hermesStatus}
         </span>
         <button
           type="button"
@@ -111,18 +115,41 @@ export function TaskPanel({
       )}
       <dl className="bold-tb-facts">
         <dt>Room</dt>
-        <dd>{task.roomId ? <Link to="/b">{roomName(lookup, task.roomId)}</Link> : 'No room'}</dd>
+        <dd>
+          {task.roomId && chat ? <Link to={chat}>{roomName(lookup, task.roomId)}</Link> : 'No room'}
+        </dd>
         <dt>Doing it</dt>
         <dd>
           <AgentTag agent={agent} />
         </dd>
         <dt>Reviewer</dt>
         <dd>{reviewer ? <AgentTag agent={reviewer} /> : 'None'}</dd>
-        <dt>Column</dt>
-        <dd>{column}</dd>
+        <dt>Place</dt>
+        <dd>
+          {placeTitle(placeOf(task))}
+          {task.column === 'in_review' && ' · in review'}
+        </dd>
+        {time && (
+          <>
+            <dt>Time</dt>
+            <dd>{time}</dd>
+          </>
+        )}
       </dl>
-      <NeedsBlock task={task} detail={detail} />
-      <TaskMoves taskId={task.id} column={boardColumn(task)} />
+      {percent !== null && (
+        <span
+          className="bold-tb-progress"
+          role="progressbar"
+          aria-label={`Progress on ${task.title}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+        >
+          <span style={{ width: `${percent}%` }} />
+        </span>
+      )}
+      <NeedsBlock task={task} detail={detail} chat={chat} />
+      <TaskMoves task={task} mover={mover} />
       <section className="bold-tb-section" aria-label="Steps">
         <h3>Steps</h3>
         {detailQuery.isPending && <p className="bold-tb-empty">Reading steps…</p>}

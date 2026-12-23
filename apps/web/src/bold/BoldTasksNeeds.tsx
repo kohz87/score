@@ -5,8 +5,6 @@ import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { blockedTask, taskBlockedReason } from './room/task-queries.ts'
-import { CardBody } from './BoldTasksCards.tsx'
-import type { Lookup } from './bold-tasks-page-model.ts'
 import { useTaskPost } from './use-task-post.ts'
 
 function TaskApproval({ detail }: { detail: TaskDetail }) {
@@ -67,9 +65,12 @@ function TaskApproval({ detail }: { detail: TaskDetail }) {
 export function NeedsBlock({
   task,
   detail,
+  chat,
 }: {
   task: TaskSummary
   detail: TaskDetail | undefined
+  /** The task's own chat (`taskChat`); none for a task of nobody in no room. */
+  chat: string | null
 }) {
   const unblock = useTaskPost(task.id, 'unblock')
   const approval = detail?.pendingApproval ?? null
@@ -93,7 +94,7 @@ export function NeedsBlock({
               {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : 'Unblock'}
             </button>
           </span>
-          {unblock.sent && <span role="status">Sent — waiting for Hermes</span>}
+          {unblock.sent && <span role="status">Sent. It goes on when its agent is free.</span>}
           {unblock.error && (
             <span className="bold-request-error" role="alert">
               {unblock.error}
@@ -101,58 +102,11 @@ export function NeedsBlock({
           )}
         </>
       )}
-      <Link className="bold-tb-room-link" to="/b">
-        Open in its room
-      </Link>
-    </div>
-  )
-}
-
-export function PhoneNeedsCard({
-  task,
-  lookup,
-  onOpen,
-}: {
-  task: TaskSummary
-  lookup: Lookup
-  onOpen: () => void
-}) {
-  const unblock = useTaskPost(task.id, 'unblock')
-  // Unblock only what Hermes itself has blocked (it refuses the rest); anything else in Needs you, such as a task
-  // waiting on an approval, is decided in its details, where the approval is (the summary doesn't carry it).
-  const blocked = task.hermesStatus === 'blocked'
-  const reason = taskBlockedReason(task)
-  return (
-    <article className="bold-tb-need bold-tb-need--phone" data-protected="flex">
-      <CardBody task={task} lookup={lookup} />
-      {reason && reason !== task.badge?.label && <span>{reason}</span>}
-      <span className="bold-tb-actions">
-        {blocked ? (
-          <>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={unblock.busy || unblock.sent}
-              onClick={() => void unblock.run()}
-            >
-              {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : 'Unblock'}
-            </button>
-            <button type="button" className="btn sm ghost bold-tb-need-more" onClick={onOpen}>
-              Details
-            </button>
-          </>
-        ) : (
-          <button type="button" className="btn sm" onClick={onOpen}>
-            Review and decide
-          </button>
-        )}
-      </span>
-      {unblock.sent && <span role="status">Sent — waiting for Hermes</span>}
-      {unblock.error && (
-        <span className="bold-request-error" role="alert">
-          {unblock.error}
-        </span>
+      {chat && (
+        <Link className="bold-tb-room-link" to={chat}>
+          Open its chat
+        </Link>
       )}
-    </article>
+    </div>
   )
 }

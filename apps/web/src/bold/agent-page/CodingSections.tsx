@@ -1,6 +1,6 @@
 import type { AgentDetail } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { EffortChatsCard } from '../efforts/EffortChatsCard.tsx'
@@ -26,11 +26,14 @@ import { WorkSection } from './WorkSection.tsx'
  */
 export function CodingSections({
   agent,
+  menu,
   files,
   onCloseFiles,
   initialOpen,
 }: {
   agent: AgentDetail
+  /** The row of links, after Profile and Runs on. */
+  menu: ReactNode
   files: { path: string | null } | null
   onCloseFiles: () => void
   initialOpen?: string
@@ -89,6 +92,7 @@ export function CodingSections({
             <EffortChatsCard agentId={agent.id} />
             <SubagentsCard agent={agent} />
           </div>
+          {menu}
           <section className="bold-agent-section" id="agent-safety" aria-labelledby="coding-safety">
             <h2 id="coding-safety">Safety</h2>
             <div className="bold-agent-tiles">
@@ -109,6 +113,7 @@ export function CodingSections({
           </section>
         </>
       )}
+      {turnedOff && menu}
       <ToolsSection agent={agent} coding />
       {!turnedOff && <SectionGap agent={agent} section="agent-memory-skills" />}
       <WorkSection

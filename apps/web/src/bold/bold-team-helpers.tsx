@@ -1,6 +1,6 @@
 import type { AgentDetail } from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { App, appRoutes } from '../App.tsx'
@@ -321,4 +321,12 @@ export function stubDelete(reply: (call: Call) => Response | null) {
     }),
   )
   return calls
+}
+
+/** "Change name, role and look" is in the page's ⋯ menu. */
+export async function openAgentEdit() {
+  const more = await screen.findByRole('button', { name: 'More actions' })
+  fireEvent.click(more)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Change name, role and look' }))
+  return more
 }

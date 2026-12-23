@@ -1,40 +1,52 @@
 /* The agent page (mock-up 26, decision 180): section menu, one column of sections; the header is agent-head.css. Values from the mock-up;
    tokens only from the bold ground. */
-/* Menu and sections */
-[data-ui='bold'] .bold-agent-body {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s6);
+/* Profile and Runs on side by side; everything after them takes the whole width. */
+[data-ui='bold'] .bold-agent-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
 }
 
+[data-ui='bold'] .bold-agent-sections > :not(#agent-personality, #agent-model, .bold-coding),
+[data-ui='bold'] .bold-coding > :not(#agent-personality, #agent-model),
+[data-ui='bold'] #agent-personality:not(:has(+ #agent-model)) {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-coding {
+  display: contents;
+}
+
+/* The row of links to the sections below; it stays at the top of the page while they scroll under it. */
 [data-ui='bold'] .bold-agent-menu {
-  width: 200px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  font-size: 15px;
-  font-weight: 600;
-  /* Sticky in the page's flow, never viewport-tall: it stays beside the sections while they scroll. */
   position: sticky;
-  top: 16px;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s2) 0;
+  overflow-x: auto;
+  background: var(--bg);
+  font-size: 14px;
+  scrollbar-width: none;
 }
 
 [data-ui='bold'] .bold-agent-menu a,
 [data-ui='bold'] .bold-agent-menu-remove {
+  flex: none;
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: var(--s2) var(--s4);
-  line-height: 1.35;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
   border: 0;
-  border-radius: var(--r-in);
+  border-radius: 999px;
   background: transparent;
   color: var(--ink2);
   font: inherit;
-  font-weight: 600;
-  text-align: left;
+  font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 [data-ui='bold'] .bold-agent-menu a[aria-current='true'] {
@@ -42,39 +54,28 @@
   color: var(--ink);
 }
 
-[data-ui='bold'] .bold-agent-menu-rule {
-  height: 1px;
-  margin: var(--s3) 0;
-  background: var(--line);
-}
-
 [data-ui='bold'] .bold-agent-menu-remove {
+  margin-left: auto;
   color: var(--bad);
-}
-
-[data-ui='bold'] .bold-agent-sections {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
 }
 
 [data-ui='bold'] .bold-agent-section {
   min-width: 0;
-  scroll-margin-top: 16px;
+  /* Clear of the row of links. */
+  scroll-margin-top: 72px;
 }
 
 [data-ui='bold'] .bold-agent-section > h2 {
-  margin: 0 0 var(--s4);
+  margin: 0 0 var(--s3);
   font-family: var(--font-d);
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: -0.02em;
 }
 
 [data-ui='bold'] .bold-agent-sections > section.bold-agent-section:not(.card),
 [data-ui='bold'] .bold-coding > .bold-agent-section:not(.card) {
-  padding: var(--s5) var(--s5);
+  padding: var(--card-y) var(--card-x);
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--panel);
 }
@@ -154,10 +155,6 @@
   overflow-wrap: anywhere;
 }
 
-[data-ui='bold'] .bold-agent-files-hint {
-  margin: 0 0 var(--s3);
-}
-
 /* Tools (mock-up 26): Can use on the left; Plugins, Reachable on and Score access as one line each on the right. */
 [data-ui='bold'] .bold-agent-tools {
   display: grid;
@@ -217,35 +214,38 @@
   overflow-wrap: anywhere;
 }
 
-/* Persona: the heading and the two texts' toggles on one row. */
-[data-ui='bold'] .bold-agent-files-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
+/* Profile: a text under its words, and its buttons once there is something to save. */
+[data-ui='bold'] .bold-agent-files {
   min-width: 0;
-  margin-bottom: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
 }
 
-[data-ui='bold'] .bold-agent-files-head h2 {
+[data-ui='bold'] .bold-agent-files > h2 {
   margin: 0;
-  flex: none;
   font-family: var(--font-d);
-  font-size: 18px;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
-[data-ui='bold'] .bold-agent-files-toggles {
-  flex: 0 1 auto;
-  min-width: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+/* The texts share the height the card has beside a taller Runs on. */
+[data-ui='bold'] .bold-agent-files,
+[data-ui='bold'] .bold-agent-files > .team-file-editor {
+  flex: 1;
 }
 
-[data-ui='bold'] .bold-agent-files-toggles button {
-  flex: none;
-  min-height: 36px;
-  white-space: nowrap;
+[data-ui='bold'] #agent-personality:has(> .bold-agent-files) {
+  display: flex;
+}
+
+[data-ui='bold'] .bold-agent-files .team-file-text {
+  flex: 1;
+}
+
+[data-ui='bold'] .bold-agent-files label {
+  font-size: 14px;
 }
 
 /* Model rows */
@@ -254,14 +254,18 @@
   flex-direction: column;
 }
 
+/* The label over what it is now, its button at the right. */
 [data-ui='bold'] .bold-model-row {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s3) var(--s4);
-  min-height: 52px;
-  padding: var(--s2) 0;
+  gap: 2px var(--s4);
+  padding: var(--s3) 0;
   border-bottom: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-model-rows > :first-child {
+  padding-top: 0;
 }
 
 [data-ui='bold'] .bold-model-rows > :last-child {
@@ -269,10 +273,14 @@
 }
 
 [data-ui='bold'] .bold-model-label {
+  grid-column: 1;
   color: var(--muted);
+  font-size: 13px;
 }
 
 [data-ui='bold'] .bold-model-value {
+  grid-column: 1;
+  grid-row: 2;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -282,51 +290,24 @@
 }
 
 [data-ui='bold'] .bold-model-btn {
-  min-height: 40px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 [data-ui='bold'] .bold-model-form {
   grid-column: 1 / -1;
   min-width: 0;
+  padding-top: var(--s3);
 }
 
 @media (max-width: 860px) {
-  [data-ui='bold'] .bold-agent-body {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--s3);
-  }
-
-  /* A row of chips that scrolls sideways inside itself; the page never scrolls sideways. */
-  [data-ui='bold'] .bold-agent-menu {
-    position: static;
-    width: auto;
-    max-width: 100%;
-    flex-direction: row;
-    gap: var(--s2);
-    overflow-x: auto;
-    padding-bottom: var(--s1);
-    font-size: 14px;
-    scrollbar-width: none;
+  [data-ui='bold'] .bold-agent-sections {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   [data-ui='bold'] .bold-agent-menu a,
   [data-ui='bold'] .bold-agent-menu-remove {
-    flex: none;
     min-height: 44px;
-    padding: 0 var(--s4);
-    border-radius: 999px;
-    background: var(--panel);
-    white-space: nowrap;
-  }
-
-  [data-ui='bold'] .bold-agent-menu a[aria-current='true'] {
-    background: var(--hi-bg);
-    color: var(--hi-ink);
-  }
-
-  [data-ui='bold'] .bold-agent-menu-rule {
-    display: none;
   }
 
   [data-ui='bold'] .bold-agent-tiles,
@@ -336,44 +317,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  [data-ui='bold'] .bold-agent-sections > section.bold-agent-section:not(.card),
-  [data-ui='bold'] .bold-coding > .bold-agent-section:not(.card) {
-    padding: var(--card-y) var(--card-x);
-    border-radius: var(--r-card);
-  }
-
   [data-ui='bold'] .bold-agent-tools,
   [data-ui='bold'] .bold-agent-stack {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  [data-ui='bold'] .bold-agent-files-toggles button {
-    min-height: 44px;
-  }
-
-  [data-ui='bold'] .bold-model-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    min-height: 52px;
-  }
-
-  [data-ui='bold'] .bold-model-label {
-    grid-column: 1;
-    font-size: 13px;
-  }
-
-  [data-ui='bold'] .bold-model-value {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  [data-ui='bold'] .bold-model-btn {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    min-height: 44px;
-  }
-
   [data-ui='bold'] .bold-agent-more-btn,
-  [data-ui='bold'] .bold-agent-edit-btn,
   [data-ui='bold'] .bold-agent-sections .btn.sm,
   [data-ui='bold'] .bold-agent-edit .btn.sm,
   [data-ui='bold'] .bold-agent-sections .link {

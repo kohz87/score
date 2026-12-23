@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
 
 // Owner, 2026-10-26: on the agent page "Team" sat higher than the "/" beside it, and the header's actions did not line
-// up. Text links keep a 32px touch box; their text must line up with their neighbours' text. (Decision 180: "Look at its
+// up. RT.U1-10 gave the way back its own line and dropped the "/"; the rest must still line up. (Decision 180: "Look at its
 // screen" and Remove moved into the ⋯ menu, so Message and Pause are the pills to line up.)
 
 /** The vertical middle of an element's own text (not its box). */
@@ -39,24 +39,24 @@ for (const size of [
     await page.setViewportSize({ width: size.width, height: size.height })
     await page.goto('/b/agents/builder')
     await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
-    const head = '.bold-agent .pagehead'
-    const team = await textMiddle(page, `${head} > a.link`, 'Agents')
-    const slash = await textMiddle(page, `${head} > span.muted`, '/')
-    expect(Math.abs(team - slash)).toBeLessThanOrEqual(2)
+    // The way back stands on a line of its own, its arrow and word level.
+    const back = (await page.getByRole('link', { name: 'Back to agents' }).boundingBox())!
+    const title = (await page.getByRole('heading', { name: 'builder', level: 1 }).boundingBox())!
+    expect(back.y + back.height).toBeLessThanOrEqual(title.y)
     if (size.name === 'desktop') {
       const message = await textMiddle(page, '.bold-agent-actions .btn', 'Message')
       const pause = await textMiddle(page, '.bold-agent-actions .btn', 'Pause')
       expect(Math.abs(message - pause)).toBeLessThanOrEqual(1)
-      // Edit sits on the name's baseline with the role (mock-up 26): its text bottom is level with the role's.
+      // The role sits on the name's baseline: a smaller line's box ends a little higher.
       const textBottom = (sel: string) =>
         page.evaluate((selector) => {
           const range = document.createRange()
           range.selectNodeContents(document.querySelector(selector)!)
           return range.getBoundingClientRect().bottom
         }, sel)
-      const edit = await textBottom('.bold-agent-edit-btn')
+      const name = await textBottom('.bold-agent-namerow h1')
       const role = await textBottom('.bold-agent-namerow .bold-agent-role')
-      expect(Math.abs(edit - role)).toBeLessThanOrEqual(3)
+      expect(Math.abs(name - role)).toBeLessThanOrEqual(6)
     }
     // The ⋯ menu's items start at the same left edge, whether a link or a button.
     await page.getByRole('button', { name: 'More actions' }).click()

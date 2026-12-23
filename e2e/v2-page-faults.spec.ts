@@ -134,7 +134,7 @@ test.describe('phone', () => {
     expect(reach.track).toBeGreaterThanOrEqual(44)
   })
 
-  test('the agent page’s head: name and Edit on one line, the state over the width that is left', async ({
+  test('the agent page’s head: look and name on one line, the state over the width that is left', async ({
     page,
   }) => {
     await pair(page)
@@ -146,8 +146,8 @@ test.describe('phone', () => {
         return r.top + r.height / 2
       })
     const name = await middle(head.getByRole('heading', { level: 1 }))
-    const edit = await middle(head.getByRole('button', { name: 'Change name, role and look' }))
-    expect(Math.abs(name - edit)).toBeLessThanOrEqual(3)
+    const look = await middle(head.locator('.agent-glyph'))
+    expect(Math.abs(name - look)).toBeLessThanOrEqual(3)
     // Beside the look, to the page's edge; a link in the sentence is a word of it, so it starts no line of its own.
     expect((await head.locator('.bold-agent-who').boundingBox())!.width).toBeGreaterThanOrEqual(290)
     for (const link of await head.locator('.bold-agent-state a').all())

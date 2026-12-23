@@ -1,23 +1,78 @@
-import type { TaskColumn, TaskSummary } from '@score/contract'
+import type { AgentSummary, TaskColumn, TaskSummary } from '@score/contract'
 import { durationText } from '../live/run-summary.ts'
-import { blockedTask } from './room/task-queries.ts'
+import { canTalkTo } from './bold-agents.ts'
+import { blockedTask, type TaskActionName } from './room/task-queries.ts'
 
-// 3.16.0: the Tasks board's pure parts. The server decides a task's column; the board only moves a blocked task into
-// Needs you (a blocked badge is a decision of the person's even when Hermes still lists the task as working).
+// The Tasks board's pure parts (RT.U1-10): four places, and which move of a task leads to which. The server decides a
+// task's column; the board only moves a blocked task into Needs you (a blocked badge is a decision of the person's even
+// when the task is still listed as working) and shows "In review" inside Doing.
 
-export const BOARD_COLUMNS: { id: TaskColumn; title: string }[] = [
-  { id: 'planned', title: 'Planned' },
-  { id: 'working', title: 'Working' },
-  { id: 'in_review', title: 'In review' },
+export type BoardPlace = 'todo' | 'doing' | 'needs_you' | 'done'
+
+export const BOARD_PLACES: { id: BoardPlace; title: string }[] = [
+  { id: 'todo', title: 'To do' },
+  { id: 'doing', title: 'Doing' },
   { id: 'needs_you', title: 'Needs you' },
   { id: 'done', title: 'Done' },
 ]
+export const placeTitle = (place: BoardPlace) =>
+  BOARD_PLACES.find((item) => item.id === place)!.title
 
-/** Done lists this many newest tasks until "Show older". */
-export const DONE_LIMIT = 20
+/** Done lists this many newest tasks until "Show more". */
+export const DONE_LIMIT = 8
 
 export function boardColumn(task: TaskSummary): TaskColumn {
   return task.column !== 'done' && blockedTask(task) ? 'needs_you' : task.column
+}
+
+const PLACES: Record<TaskColumn, BoardPlace> = {
+  planned: 'todo',
+  working: 'doing',
+  in_review: 'doing',
+  needs_you: 'needs_you',
+  done: 'done',
+}
+export const placeOf = (task: TaskSummary): BoardPlace => PLACES[boardColumn(task)]
+
+export type TaskMove = {
+  action: Exclude<TaskActionName, 'comment' | 'archive'>
+  label: string
+  /** Where it leads on the board; none for a move that stays in its place. */
+  to?: BoardPlace
+}
+const START: TaskMove = { action: 'start', label: 'Start', to: 'doing' }
+const BLOCK: TaskMove = { action: 'block', label: 'Block', to: 'needs_you' }
+const COMPLETE: TaskMove = { action: 'complete', label: 'Mark done', to: 'done' }
+const REVIEW: TaskMove = { action: 'request_review', label: 'Ask for review' }
+const UNBLOCK: TaskMove = { action: 'unblock', label: 'Unblock', to: 'doing' }
+
+/**
+ * What a person may do with the task now. A task Score itself is working on takes no move until its run stops, and only
+ * a blocked one can be unblocked: what waits on an approval is decided in its details.
+ */
+export function taskMoves(task: TaskSummary): TaskMove[] {
+  switch (boardColumn(task)) {
+    case 'planned':
+      return [START, BLOCK]
+    case 'working':
+      return task.by === 'score' ? [] : [REVIEW, BLOCK, COMPLETE]
+    case 'in_review':
+      return [COMPLETE, BLOCK]
+    case 'needs_you':
+      return task.hermesStatus === 'blocked' ? [UNBLOCK] : []
+    case 'done':
+      return []
+  }
+}
+
+export const moveTo = (task: TaskSummary, place: BoardPlace) =>
+  taskMoves(task).find((move) => move.to === place)
+
+/** The chat a task belongs to: its room, else the direct chat with the agent that does it. */
+export function taskChat(task: TaskSummary, agents: AgentSummary[]): string | null {
+  if (task.roomId) return `/b?room=${encodeURIComponent(task.roomId)}`
+  const agent = agents.find((item) => item.id === task.assignee)
+  return agent && canTalkTo(agent) ? `/b?with=${encodeURIComponent(agent.id)}` : null
 }
 
 export type TaskFilter = { agent: string | null; room: string | null }
@@ -33,16 +88,10 @@ export function filterTasks(tasks: TaskSummary[], filter: TaskFilter): TaskSumma
   )
 }
 
-export function groupTasks(tasks: TaskSummary[]): Record<TaskColumn, TaskSummary[]> {
-  const columns: Record<TaskColumn, TaskSummary[]> = {
-    planned: [],
-    working: [],
-    in_review: [],
-    needs_you: [],
-    done: [],
-  }
-  for (const task of [...tasks].sort(newestFirst)) columns[boardColumn(task)].push(task)
-  return columns
+export function groupTasks(tasks: TaskSummary[]): Record<BoardPlace, TaskSummary[]> {
+  const places: Record<BoardPlace, TaskSummary[]> = { todo: [], doing: [], needs_you: [], done: [] }
+  for (const task of [...tasks].sort(newestFirst)) places[placeOf(task)].push(task)
+  return places
 }
 
 /** The room filter appears only when the tasks span two or more rooms; a task with no room is not a room. */

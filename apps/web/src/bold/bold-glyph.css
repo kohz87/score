@@ -27,11 +27,11 @@
   min-height: 44px;
 }
 
-/* The Agents page cards: the agent is the card's picture. */
+/* The Agents page's cards and the head of an agent's page. */
 [data-ui='bold'] .bold-agentcard-top > .agent-glyph,
-[data-ui='bold'] .bold-agentcard-glow > .agent-glyph {
-  width: 64px;
-  height: 64px;
+[data-ui='bold'] .bold-agent-head .agent-glyph {
+  width: 40px;
+  height: 40px;
 }
 
 /* A colour too close to the ground (AgentGlyph marks it, under 3:1) gets a thin edge in its own shade on that look only,

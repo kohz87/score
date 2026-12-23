@@ -1,61 +1,91 @@
-/* Team cards */
+/* The Agents page (v2 prototype): compact cards, and the whole card opens the agent. */
+[data-ui='bold'] .bold-team-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s4);
+}
+
 [data-ui='bold'] .agentcard {
-  background: var(--panel);
-  border-radius: var(--r-card);
-  padding: var(--card-y) var(--card-x);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  text-align: left;
-  border: 0;
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
   color: var(--ink);
 }
 
-/* 3.24.1: the cards reflow with the window (never narrower than 280px) instead of squeezing four across. */
-[data-ui='bold'] .bold-team-grid {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-}
-
-[data-ui='bold'] .bold-team-grid .agentcard {
-  min-height: 220px;
-  min-width: 0;
+[data-ui='bold'] .agentcard:hover {
+  border-color: var(--faint);
 }
 
 [data-ui='bold'] .bold-agentcard-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--s3);
-  min-height: 52px;
-}
-
-[data-ui='bold'] .bold-agentcard-glow {
-  display: inline-grid;
-  border-radius: calc(10px * var(--bold-r, 1));
 }
 
 [data-ui='bold'] .bold-agentcard-name {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 [data-ui='bold'] .bold-agentcard-name a {
-  font-family: var(--font-d);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.3;
   color: inherit;
   text-decoration: none;
 }
 
-[data-ui='bold'] .bold-agentcard-name a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+[data-ui='bold'] .bold-agentcard-name a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
-/* What it is doing and who runs it: two quiet pills. A long activity wraps inside its own. */
+[data-ui='bold'] .bold-agentcard-name a:focus-visible {
+  outline: none;
+}
+
+[data-ui='bold'] .agentcard:has(.bold-agentcard-name a:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .bold-agentcard-role {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* Above the card's own link, and quiet: the card leads to the agent, this one to its chat. */
+[data-ui='bold'] .bold-agentcard-message {
+  position: relative;
+  align-self: flex-start;
+  background: transparent;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-agentcard-message:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
 [data-ui='bold'] .bold-agentcard-tags {
   display: flex;
   flex-wrap: wrap;
@@ -63,17 +93,24 @@
 }
 
 [data-ui='bold'] :is(.bold-agentcard-state, .bold-agentcard-engine) {
-  min-width: 0;
-  padding: var(--s1) var(--s3);
-  border-radius: var(--r-card);
-  background: var(--field);
+  padding: 3px var(--s3);
+  border: 1px solid transparent;
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-agentcard-state {
+  background: var(--agent-jade-tint);
+  color: var(--ok);
+}
+
+[data-ui='bold'] .bold-agentcard-state:not([data-state='fine']) {
+  background: var(--tag-bg);
+  color: var(--tag-ink);
 }
 
 [data-ui='bold'] .bold-agentcard-engine {
-  color: var(--ink2);
+  border-color: var(--line);
 }
 
 [data-ui='bold'] .bold-agentcard-model {
@@ -83,18 +120,21 @@
   overflow-wrap: anywhere;
 }
 
+[data-ui='bold'] .bold-agentcard-activity {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 [data-ui='bold'] .bold-agentcard-figures {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s3);
-  /* On the card's floor with the buttons, so the lines of a row stand level. */
+  /* On the card's floor, so the lines of a row stand level. */
   margin: auto 0 0;
-  padding-top: var(--s4);
+  padding-top: var(--s3);
   border-top: 1px solid var(--line);
-}
-
-[data-ui='bold'] .bold-agentcard-figures + .bold-agentcard-actions {
-  margin-top: 0;
 }
 
 /* The number stands over its words; read aloud, the words come first. */
@@ -113,53 +153,33 @@
   margin: 0;
   font-family: var(--font-d);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-[data-ui='bold'] .bold-agentcard-actions {
+/* Pause everyone: an item of the page's ⋯ menu; while it holds, a line under the title says so. */
+[data-ui='bold'] .bold-team-pause {
+  display: flex;
+  flex-direction: column;
+  max-width: 280px;
+  padding: var(--s2) 0;
+}
+
+[data-ui='bold'] .bold-team-pause > .small {
+  font-weight: 400;
+}
+
+[data-ui='bold'] .bold-team-paused {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
-  margin-top: auto;
-  padding-top: var(--s2);
-}
-
-[data-ui='bold'] .bold-glimpse {
-  margin-left: auto;
-  flex: none;
-}
-
-[data-ui='bold'] .thumb {
-  width: 80px;
-  height: 50px;
-  border-radius: calc(10px * var(--bold-r, 1));
-  background: var(--code-bg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  padding: var(--s2);
-  flex: none;
-  overflow: hidden;
-}
-
-[data-ui='bold'] .thumb span {
-  height: 3px;
-  border-radius: calc(2px * var(--bold-r, 1));
-  background: var(--thumb-hi);
-}
-
-[data-ui='bold'] .thumb img {
-  width: calc(100% + 18px);
-  height: calc(100% + 18px);
-  margin: calc(-1 * var(--s2));
-  object-fit: cover;
-}
-
-[data-ui='bold'] .bold-pause {
-  flex-direction: row;
-  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: var(--r-card);
+  background: var(--need-bg);
 }
 
 [data-ui='bold'] .bold-team-error {

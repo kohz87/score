@@ -1,5 +1,6 @@
 /* Tasks board style entry; imports the area stylesheets in cascade order. */
 @import './bold-tasks-board.css';
 @import './bold-tasks-cards.css';
+@import './bold-tasks-chips.css';
 @import './bold-tasks-details.css';
 @import './bold-tasks-edit.css';

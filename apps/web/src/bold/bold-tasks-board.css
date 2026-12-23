@@ -1,7 +1,47 @@
+/* The Tasks board (v2 prototype): the title with its one or two small choices, then four equal columns. */
+[data-ui='bold'] .bold-tb-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-tb-new {
+  margin-left: auto;
+}
+
+/* A quiet pill with the browser's own menu: the filter beside the title, and a card's place. */
+[data-ui='bold'] :is(.bold-tb-filter, .bold-tb-place) {
+  min-width: 0;
+  max-width: 180px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+[data-ui='bold'] :is(.bold-tb-filter, .bold-tb-place) option {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-tb-filter {
+  height: var(--btn-h);
+}
+
+[data-ui='bold'] .bold-tb-place {
+  flex: none;
+  height: 32px;
+}
+
 [data-ui='bold'] .bold-tb-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: var(--s1) var(--s3);
+  border: 0;
   border-radius: 999px;
   background: var(--tag-bg);
   color: var(--tag-ink);
@@ -9,143 +49,78 @@
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-tb-quiet {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-tb-none {
-  padding: var(--s5);
-  border-radius: var(--r-card);
-  background: var(--panel);
-  text-align: center;
-}
-
-[data-ui='bold'] .bold-tb-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3) var(--s6);
-  align-items: center;
-}
-
-/* 3.24.1: one row that scrolls sideways (no wrapping into two rows); a fade marks the cut edge, and the padding keeps
-   the last chip clear of it when everything fits. */
-[data-ui='bold'] .bold-tb-chips {
-  display: flex;
-  gap: var(--s2);
-  flex-wrap: nowrap;
-  align-items: center;
-  max-width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  padding-right: var(--s6);
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-}
-
-[data-ui='bold'] .bold-tb-chips::-webkit-scrollbar {
-  display: none;
-}
-
-[data-ui='bold'] .bold-tb-chips button {
-  flex: none;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-tb-chips button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
+[data-ui='bold'] .bold-tb-jump {
+  align-self: flex-start;
   min-height: var(--btn-h);
   padding: 0 var(--s4);
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 500;
 }
 
-[data-ui='bold'] .bold-tb-chips button[aria-pressed='true'] {
-  background: var(--field);
-  border-color: var(--ink2);
-}
-
-[data-ui='bold'] .bold-tb-layout {
-  display: flex;
-  gap: var(--s5);
-  flex-wrap: wrap;
-  align-items: flex-start;
-}
-
-[data-ui='bold'] .bold-tb-scroll {
-  flex: 999 1 760px;
-  min-width: 0;
+/* Equal columns; where four don't fit, the board scrolls sideways inside itself and the next column peeks in. */
+[data-ui='bold'] .bold-tb-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  align-items: stretch;
+  gap: var(--s3);
   overflow-x: auto;
-  padding-bottom: var(--s3);
+  padding-bottom: var(--s2);
   scroll-snap-type: x proximity;
-  scroll-padding-inline: 2px;
   scrollbar-width: thin;
 }
 
-/* Below the wide layout the board is the whole row; the details open as a side sheet. */
-[data-ui='bold'] .bold-tb-layout.is-sheet .bold-tb-scroll {
-  flex: 1 1 100%;
-}
-
-[data-ui='bold'] .bold-tb-grid {
-  display: grid;
-  /* Columns are never narrower than 200px (prototype); when five do not fit, the board scrolls inside its own box (snap, and the
-     next column peeks in) instead of being cut off or squeezing the cards. */
-  grid-template-columns: repeat(5, minmax(200px, 1fr));
-  gap: var(--s4);
-  min-width: 0;
-}
-
-[data-ui='bold'] .bold-tb-grid > .bold-tb-col {
-  scroll-snap-align: start;
-}
-
 [data-ui='bold'] .bold-tb-col {
-  background: var(--panel);
-  border-radius: var(--r-card);
-  padding: var(--card-y) var(--card-x);
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  min-height: 420px;
   min-width: 0;
+  min-height: 240px;
+  padding: var(--s3);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-card);
+  background: var(--deep);
+  scroll-snap-align: start;
 }
 
-[data-ui='bold'] .bold-tb-phone-list .bold-tb-col {
-  min-height: 0;
-  border: 0;
-  background: transparent;
-  padding: 0;
+/* A dragged card may land here; elsewhere nothing answers. */
+[data-ui='bold'] .bold-tb-col[data-drop='open'] {
+  border-color: var(--faint);
+  border-style: dashed;
+}
+
+[data-ui='bold'] .bold-tb-col[data-drop='over'] {
+  border-color: var(--ink2);
+  background: var(--panel);
 }
 
 [data-ui='bold'] .bold-tb-col h2 {
-  margin: 0 var(--s1) 2px;
+  margin: 0;
+  min-height: 28px;
+  padding: 0 var(--s1);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  font-family: var(--font-b);
+  font-size: 15px;
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-tb-phone-list .bold-tb-col h2 {
-  display: none;
+[data-ui='bold'] .bold-tb-count {
+  font-family: var(--font-m);
+  font-size: 13px;
+  font-weight: 400;
 }
 
-[data-ui='bold'] .bold-tb-count {
-  min-width: 26px;
-  text-align: center;
-  padding: 2px var(--s2);
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--ink2);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+[data-ui='bold'] .bold-tb-count:not(.bold-tb-pill) {
+  color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  [data-ui='bold'] .bold-tb-board {
+    grid-template-columns: repeat(4, minmax(272px, 1fr));
+  }
+}
+
+@media (max-width: 1000px), (pointer: coarse) {
+  [data-ui='bold'] .bold-tb-place {
+    height: 44px;
+  }
 }

@@ -1,28 +1,50 @@
-import { cleanup, screen, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
 import { disposers, open, teamState } from './bold-team-helpers.tsx'
 
-test('Team cards show state, a Watch glimpse, Message and a way to open the agent', async () => {
+test('Team cards show state, engine, model and what it does; the name opens the agent, Message its chat', async () => {
   open('/b/agents')
   expect(await screen.findByRole('heading', { name: 'Agents' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Pause everyone' })).toBeDefined()
 
   const card = (await screen.findByRole('link', { name: 'builder' })).closest('article')!
-  expect(within(card).getByText('Working · Adding feed pagination')).toBeDefined()
-  expect(within(card).getByRole('img', { name: /builder.s screen: editor/ })).toBeDefined()
+  expect(within(card).getByText('Working')).toBeDefined()
+  expect(within(card).getByText('Adding feed pagination')).toBeDefined()
+  expect(within(card).getByText('Next model')).toBeDefined()
+  expect(within(card).getByRole('link', { name: 'builder' }).getAttribute('href')).toBe(
+    '/b/agents/builder',
+  )
   expect(within(card).getByRole('link', { name: 'Message' }).getAttribute('href')).toBe(
     '/b?with=builder',
   )
-  expect(within(card).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(
-    '/b/agents/builder',
-  )
-
   const coderCard = screen.getByRole('link', { name: 'coder' }).closest('article')!
-  expect(within(coderCard).queryByRole('img', { name: /coder.s screen/ })).toBeNull()
   expect(within(coderCard).getByText('Codex')).toBeDefined()
-  expect(within(card).getByText('Next model')).toBeDefined()
   // Neither the tasks nor the week's report could be read: no figure, never a 0.
   expect(document.querySelector('.bold-agentcard-figures')).toBeNull()
+})
+
+test('Pause everyone is in the ⋯ menu; while it holds, a line says so with Resume everyone', async () => {
+  const base = vi.mocked(fetch).getMockImplementation()!
+  let paused = false
+  const sent: string[] = []
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const { pathname } = new URL(String(input), 'http://x')
+    if (init?.method === 'POST' && /^\/api\/team\/(pause|resume)$/.test(pathname)) {
+      sent.push(pathname)
+      paused = pathname.endsWith('pause')
+    }
+    const response = await base(input, init)
+    return pathname === '/api/now'
+      ? Response.json({ ...((await response.json()) as object), paused })
+      : response
+  })
+  open('/b/agents')
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Pause everyone/ }))
+  await waitFor(() => expect(sent).toEqual(['/api/team/pause']))
+  expect(await screen.findByText(/^Everyone is paused/)).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Resume everyone' }))
+  await waitFor(() => expect(sent).toEqual(['/api/team/pause', '/api/team/resume']))
 })
 
 test('Team says so when there are no agents and when the list cannot load', async () => {

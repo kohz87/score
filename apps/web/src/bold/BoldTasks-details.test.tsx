@@ -3,14 +3,15 @@ import { expect, test } from 'vitest'
 import {
   approval,
   boldTasksState as state,
+  card,
+  column,
   detailOf,
   mount,
   posts,
   task,
 } from './BoldTasks-helpers.tsx'
 
-test('below 1280px a picked task opens as a side sheet, and no empty panel sits under the board', async () => {
-  state.narrow = true
+test('a picked task opens as a side sheet over the board, and no empty panel sits beside it', async () => {
   state.tasks = [task('t1')]
   state.details.t1 = detailOf(state.tasks[0]!)
   mount()
@@ -27,10 +28,12 @@ test('the panel shows the task, its steps and comments, and Comment posts', asyn
   state.details.t1 = detailOf(state.tasks[0]!)
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'T1 Task t1' }))
-  const panel = screen.getByRole('complementary', { name: 'Task details' })
+  const panel = screen.getByRole('dialog', { name: 'Task details' })
   await within(panel).findByText('Reproduce it')
   expect(panel.textContent).toContain('Hermes: running')
-  expect(within(panel).getByRole('link', { name: 'Feed team' })).toBeTruthy()
+  expect(within(panel).getByRole('link', { name: 'Feed team' }).getAttribute('href')).toBe(
+    '/b?room=room-a',
+  )
   expect(within(panel).getByText('Started on the fix')).toBeTruthy()
   fireEvent.change(within(panel).getByLabelText(/Add a comment for builder/), {
     target: { value: 'Check the edge case' },
@@ -57,12 +60,14 @@ test('a blocked task shows Unblock in a light protected block', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'T4 Task t4' }))
   const block = await screen.findByLabelText('Needs you', { selector: 'div' })
   expect(block.hasAttribute('data-protected')).toBe(true)
-  expect(within(block).getByRole('link', { name: 'Open in its room' })).toBeTruthy()
+  expect(within(block).getByRole('link', { name: 'Open its chat' }).getAttribute('href')).toBe(
+    '/b?room=room-a',
+  )
   expect(block.textContent).toContain('Needs a token')
   fireEvent.click(within(block).getByRole('button', { name: 'Unblock' }))
   await waitFor(() => expect(posts()).toHaveLength(1))
   expect(JSON.parse(String(posts()[0]!.init!.body))).toEqual({ action: 'unblock' })
-  await within(block).findByText('Sent — waiting for Hermes')
+  await within(block).findByText('Sent. It goes on when its agent is free.')
 })
 
 test('a pending approval is approved from the panel', async () => {
@@ -80,7 +85,7 @@ test('a pending approval is approved from the panel', async () => {
   expect(JSON.parse(String(posts()[0]!.init!.body))).toEqual({ choice: 'once' })
 })
 
-test('on a phone Needs you comes first with its actions, then the column tabs, and a card opens a sheet', async () => {
+test('where the columns scroll, what waits is said above them and one press goes there; the card itself unblocks', async () => {
   state.phone = true
   state.tasks = [
     task('t1'),
@@ -92,18 +97,21 @@ test('on a phone Needs you comes first with its actions, then the column tabs, a
     }),
   ]
   state.details.t1 = detailOf(state.tasks[0]!)
+  const went: (string | null)[] = []
+  Element.prototype.scrollIntoView = function (this: Element) {
+    went.push(this.getAttribute('data-column'))
+  }
   mount()
-  const needs = await screen.findByRole('region', { name: 'Needs you' })
-  expect(within(needs).getByRole('button', { name: 'Unblock' })).toBeTruthy()
-  const tabs = screen.getByRole('tablist', { name: 'Columns' })
-  expect(
-    within(tabs)
-      .getAllByRole('tab')
-      .map((tab) => tab.textContent?.split(' ')[0]),
-  ).toEqual(['Working', 'Planned', 'In', 'Done'])
-  expect(needs.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  fireEvent.click(within(needs).getByRole('button', { name: 'Unblock' }))
+  const jump = await screen.findByRole('button', { name: '1 task needs you' })
+  expect(jump.getAttribute('data-protected')).toBe('inline-flex')
+  const board = column('To do')
+  expect(jump.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  fireEvent.click(jump)
+  expect(went).toEqual(['needs_you'])
+  expect(card('t4').textContent).toContain('Needs a token')
+  fireEvent.change(within(card('t4')).getByRole('combobox'), { target: { value: 'doing' } })
   await waitFor(() => expect(posts()).toHaveLength(1))
+  expect(JSON.parse(String(posts()[0]!.init!.body))).toEqual({ action: 'unblock' })
   fireEvent.click(screen.getByRole('button', { name: 'T1 Task t1' }))
   const sheet = await screen.findByRole('dialog', { name: 'Task details' })
   await within(sheet).findByText('Reproduce it')
@@ -111,7 +119,7 @@ test('on a phone Needs you comes first with its actions, then the column tabs, a
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-// Review (3.16.0): the panel's state belongs to one task, and a phone card only unblocks a blocked task.
+// Review (3.16.0): the panel's state belongs to one task, and a card only unblocks a blocked task.
 test('switching tasks starts a fresh panel: one task’s Unblock or draft never carries to the next', async () => {
   state.tasks = [
     task('t4', {
@@ -131,7 +139,7 @@ test('switching tasks starts a fresh panel: one task’s Unblock or draft never 
   fireEvent.click(await screen.findByRole('button', { name: 'T4 Task t4' }))
   const first = await screen.findByLabelText('Needs you', { selector: 'div' })
   fireEvent.click(within(first).getByRole('button', { name: 'Unblock' }))
-  await within(first).findByText('Sent — waiting for Hermes')
+  await within(first).findByText('Sent. It goes on when its agent is free.')
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'half a thought' } })
   fireEvent.click(screen.getByRole('button', { name: 'T5 Task t5' }))
   const second = await screen.findByLabelText('Needs you', { selector: 'div' })
@@ -141,14 +149,13 @@ test('switching tasks starts a fresh panel: one task’s Unblock or draft never 
   expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
 })
 
-test('on a phone a task waiting on an approval offers Review and decide, never Unblock', async () => {
-  state.phone = true
+test('a task waiting on an approval offers Review and decide, never Unblock', async () => {
   // As the server sends it: an approval moves the task to Needs you and leaves Hermes' status and badge alone.
   state.tasks = [task('t6', { column: 'needs_you', hermesStatus: 'running', badge: null })]
   state.details.t6 = detailOf(state.tasks[0]!, { pendingApproval: approval() })
   mount()
   const needs = await screen.findByRole('region', { name: 'Needs you' })
-  expect(within(needs).queryByRole('button', { name: 'Unblock' })).toBeNull()
+  expect(within(needs).queryByRole('combobox')).toBeNull()
   fireEvent.click(within(needs).getByRole('button', { name: 'Review and decide' }))
   const sheet = await screen.findByRole('dialog', { name: 'Task details' })
   expect(await within(sheet).findByRole('button', { name: 'Allow' })).toBeTruthy()
