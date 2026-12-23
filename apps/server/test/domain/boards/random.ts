@@ -21,6 +21,11 @@ export const wishes: fc.Arbitrary<Wish> = fc.record({
   ...{ a: nat, b: nat, n: nat },
 })
 
+/** New frames only, for tests of what lies in what. */
+export const frames: fc.Arbitrary<Wish> = fc.record({
+  ...{ kind: fc.constant('add' as const), a: fc.constant(1), b: nat, n: nat },
+})
+
 /** Every id that was ever on the board: some wishes name what is long gone, or was never seen by this writer. */
 export interface Ids {
   cards: string[]
@@ -47,7 +52,12 @@ export function changeOf(
     // Now and then an id that was used before.
     const again = a % 11 === 0 ? ids.cards[b % (ids.cards.length || 1)] : undefined
     const kind = a % 4 === 1 ? 'frame' : 'sticky'
-    const item = card({ id: again ?? randomUUID(), kind, x, y: b, text: `${mark}: ${n}` })
+    // Of three sizes, so that some are opened inside another.
+    const size = kind === 'frame' ? [180, 1_500, 4_000][n % 3]! : 180
+    const item = card({
+      ...{ id: again ?? randomUUID(), kind, x, y: b, text: `${mark}: ${n}` },
+      ...(kind === 'frame' && { w: size, h: size }),
+    })
     if (!again) ids.cards.push(item.id)
     return { type: 'add', item }
   }

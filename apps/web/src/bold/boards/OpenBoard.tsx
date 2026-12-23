@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
 import { AskToDraw } from './AskToDraw.tsx'
-import { newCard } from './board-geometry.ts'
+import { linkNear, newCard, ZOOM, zoomed } from './board-geometry.ts'
 import {
   acted,
   begun,
@@ -17,9 +17,14 @@ import {
 } from './board-model.ts'
 import { BoardCanvas } from './BoardCanvas.tsx'
 import { BoardStatus } from './BoardStatus.tsx'
-import { BoardTools } from './BoardTools.tsx'
+import { BoardTools, EXPORT_BUTTON } from './BoardTools.tsx'
+import { joinedWords } from './board-words.ts'
 import { CardMenu } from './CardMenu.tsx'
 import type { ItemActs } from './BoardItemView.tsx'
+import { ExportDialog } from './ExportDialog.tsx'
+import { canUndo, unsentOf } from './undo-list.ts'
+import { useBoardKeys } from './use-board-keys.ts'
+import { focusBack } from '../move-from-hermes/MoveFrame.tsx'
 import { useBoard } from './use-board.ts'
 import { useBoardPointer } from './use-board-pointer.ts'
 
@@ -37,7 +42,11 @@ export function OpenBoard({
   const [zoom, setZoom] = useState(1)
   const [selected, setSelected] = useState<string | null>(null)
   const [connecting, setConnecting] = useState<{ from: string | null } | null>(null)
-  const [menu, setMenu] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ id: string; byKey: boolean } | null>(null)
+  const [exporting, setExporting] = useState(false)
+  /** For a screen reader; the same words said twice are heard twice. */
+  const [said, setSaid] = useState({ words: '', nth: 0 })
+  const say = useCallback((words: string) => setSaid(({ nth }) => ({ words, nth: nth + 1 })), [])
   const scroller = useRef<HTMLDivElement>(null)
 
   // What is at the canvas' corner stays there when the zoom changes.
@@ -57,30 +66,103 @@ export function OpenBoard({
       onText: (text) => session.act((now) => typing(now, text)),
       onSave: () => session.act(ended),
       onGiveUp: () => session.act(givenUp),
-      onMenu: setMenu,
+      onLeave(saved) {
+        scroller.current?.focus({ preventScroll: true })
+        say(saved ? 'Text saved.' : 'Text left as it was.')
+      },
+      onMenu: (id) => setMenu({ id, byKey: false }),
     }),
-    [session],
+    [session, say],
   )
 
   // Somebody may have deleted what was chosen.
   const chosenCard = selected !== null && view?.byId.has(selected) ? selected : null
+  const chosenLink = view?.links.find(({ id }) => id === selected)?.id ?? null
   const from = connecting?.from && view?.byId.has(connecting.from) ? connecting.from : null
+
+  /** A card as one end of the new connection. */
+  function pick(id: string) {
+    if (id === from || !view) return
+    if (from === null) {
+      setConnecting({ from: id })
+      return say('Now choose the target.')
+    }
+    session.act((now) => connectedBy(now, from, id))
+    setConnecting(null)
+    say(joinedWords(view, from, id))
+  }
+  function add(kind: BoardItemKind, write = false) {
+    const area = scroller.current
+    const card = newCard(kind, newId(), {
+      x: (area?.scrollLeft ?? 0) / zoom,
+      y: (area?.scrollTop ?? 0) / zoom,
+      w: (area?.clientWidth ?? 0) / zoom,
+      h: (area?.clientHeight ?? 0) / zoom,
+    })
+    session.act((now) => {
+      const next = acted(now, { type: 'add', item: card })
+      return write ? begun(next, card) : next
+    })
+    setSelected(card.id)
+  }
+  function edit(id: string) {
+    const card = view?.byId.get(id)
+    if (!card || connecting) return
+    setSelected(id)
+    session.act((now) => begun(now, card))
+  }
+  function remove(id: string) {
+    session.act((now) =>
+      view?.byId.has(id) ? deleted(now, id) : acted(now, { type: 'disconnect', id }),
+    )
+    setSelected(null)
+    say('Deleted. Undo with Control Z.')
+    // The button that did it, and the menu, are off now.
+    scroller.current?.focus({ preventScroll: true })
+  }
+  const undo = () => session.undo(() => say('Undone.'))
+
+  const keys = useBoardKeys({
+    ...{ view, zoom, scroller, say, edit, pick, undo },
+    chosen: chosenCard ?? chosenLink,
+    state: {
+      editing: Boolean(model?.draft),
+      dialog: menu !== null || exporting,
+      connecting: connecting && (from === null ? 'first' : 'second'),
+    },
+    choose: setSelected,
+    move: (id, by) => session.nudge(id, by, () => say('Moved.')),
+    connect() {
+      setConnecting({ from: chosenCard })
+      say(chosenCard ? 'Now choose the target.' : 'Choose the first card.')
+    },
+    leaveConnect() {
+      setConnecting(null)
+      say('Not connected.')
+    },
+    remove: () => remove((chosenCard ?? chosenLink)!),
+    menu: (id) => setMenu({ id, byKey: true }),
+    add: (kind) => add(kind, true),
+    zoomTo(to) {
+      const next = to === 'whole' ? 1 : zoomed(zoom, to === 'in' ? ZOOM.step : -ZOOM.step)
+      setZoom(next)
+      say(`${Math.round(next * 100)}%`)
+    },
+  })
 
   const onPointerDown = useBoardPointer({
     zoom,
     scroller,
     placeOf: (id) => view?.byId.get(id),
-    onDown(id) {
+    onDown(id, at) {
       if (!connecting) {
-        setSelected(id)
-        return false
+        // A frame lets the connections through; no other card does.
+        const open = id === null || view?.byId.get(id)?.kind === 'frame'
+        const link = view && open ? linkNear(view.links, view.byId, at) : null
+        setSelected(link ?? id)
+        return link !== null
       }
-      if (id === null || id === from) return true
-      if (from === null) setConnecting({ from: id })
-      else {
-        session.act((now) => connectedBy(now, from, id))
-        setConnecting(null)
-      }
+      if (id !== null) pick(id)
       return true
     },
     onDrag: (id, to) => session.act((now) => ({ ...now, drag: { id, ...to } })),
@@ -127,37 +209,19 @@ export function OpenBoard({
       </div>
     )
 
-  const add = (kind: BoardItemKind) => {
-    const area = scroller.current
-    const card = newCard(kind, newId(), {
-      x: (area?.scrollLeft ?? 0) / zoom,
-      y: (area?.scrollTop ?? 0) / zoom,
-      w: (area?.clientWidth ?? 0) / zoom,
-      h: (area?.clientHeight ?? 0) / zoom,
-    })
-    session.act((now) => acted(now, { type: 'add', item: card }))
-    setSelected(card.id)
-  }
-  const edit = (id: string) => {
-    const card = view.byId.get(id)
-    if (!card || connecting) return
-    setSelected(id)
-    session.act((now) => begun(now, card))
-  }
-  const remove = (id: string) => {
-    session.act((now) => deleted(now, id))
-    setSelected(null)
-  }
   return (
     <>
       <BoardTools
         connecting={connecting && (from === null ? 'first' : 'second')}
-        canDelete={chosenCard !== null}
+        canDelete={(chosenCard ?? chosenLink) !== null}
+        canUndo={canUndo(model) || model.draft !== null}
         zoom={zoom}
-        onAdd={add}
+        onAdd={(kind) => add(kind)}
         onConnect={() => setConnecting(connecting ? null : { from: null })}
-        onDelete={() => chosenCard && remove(chosenCard)}
+        onDelete={() => remove((chosenCard ?? chosenLink)!)}
+        onUndo={undo}
         onZoom={setZoom}
+        onExport={() => setExporting(true)}
       />
       <div className="board-cols">
         <div className="board-work">
@@ -166,43 +230,74 @@ export function OpenBoard({
             view={view}
             agents={agents}
             zoom={zoom}
-            selected={chosenCard}
+            selected={chosenCard ?? chosenLink}
             from={from}
-            menu={menu}
+            menu={menu?.id ?? null}
             scroller={scroller}
             acts={acts}
+            keys={keys}
             onPointerDown={onPointerDown}
             onEdit={edit}
-            onMenu={(id) => {
+            onMenu={(id, byKey) => {
               if (connecting) return
               setSelected(id)
-              setMenu(id)
+              setMenu({ id, byKey })
             }}
             onChoose={(id, keep) => session.act((now) => chosen(now, id, keep))}
           />
           {view.items.length === 0 && model.questions.length === 0 && (
             <p className="board-empty">Nothing here yet. Add a sticky, or ask an agent to draw.</p>
           )}
-          {menu !== null && menu === chosenCard && (
+          {menu !== null && menu.id === chosenCard && (
             <CardMenu
-              key={menu}
-              cardId={menu}
-              onEdit={() => edit(menu)}
-              onLayer={(to) => session.act((now) => acted(now, { type: 'layer', id: menu, to }))}
-              onDelete={() => remove(menu)}
+              key={menu.id}
+              cardId={menu.id}
+              back={menu.byKey ? scroller : undefined}
+              onEdit={() => edit(menu.id)}
+              onLayer={(to) => {
+                session.act((now) => acted(now, { type: 'layer', id: menu.id, to }))
+                say(to === 'front' ? 'Brought to the front.' : 'Sent to the back.')
+              }}
+              onDelete={() => remove(menu.id)}
               onClose={closeMenu}
             />
           )}
           <BoardStatus
             connected={connected}
-            waiting={model.waiting.length}
+            waiting={unsentOf(model)}
             error={error}
             notice={model.notice}
             onNotice={() => session.act((now) => ({ ...now, notice: null }))}
           />
         </div>
-        <AskToDraw board={{ id: boardId, name }} />
+        <AskToDraw board={{ id: boardId, name }}>
+          {model.runs
+            .filter(({ undoId }) => undoId === undefined)
+            .map(({ runId, by }) => (
+              <button
+                key={runId}
+                type="button"
+                className="btn ghost"
+                onClick={() => session.undoRun(runId, () => say('Undone.'))}
+              >
+                Undo what {by.name} drew
+              </button>
+            ))}
+        </AskToDraw>
       </div>
+      <p className="bold-sr-only" role="status">
+        <span key={said.nth}>{said.words}</span>
+      </p>
+      {exporting && (
+        <ExportDialog
+          name={name}
+          view={view}
+          onClose={() => {
+            setExporting(false)
+            focusBack(EXPORT_BUTTON)
+          }}
+        />
+      )}
     </>
   )
 }

@@ -75,13 +75,13 @@ for (const scheme of ['dark', 'light'] as const)
         const [title, first, last, canvas, tools] = await Promise.all([
           edges(page.getByRole('heading', { name: 'Boards' })),
           edges(button(page, '+ Sticky')),
-          edges(button(page, 'Zoom in')),
+          edges(button(page, 'Export')),
           edges(page.locator('.board-canvas')),
           edges(page.locator('.board-tools')),
         ])
         const hint = await edges(page.locator('.board-hint'))
         const nav = phone ? 0 : 76
-        // The title and the tools begin on one line; the hint and the zoom end on one, as far from the edge.
+        // The title and the tools begin on one line; the hint and Export end on one, as far from the edge.
         expect(first.left).toBeCloseTo(title.left, 0)
         expect(size.width - last.right).toBeCloseTo(title.left - nav, 0)
         expect(phone ? hint.left : hint.right).toBeCloseTo(phone ? title.left : last.right, 0)

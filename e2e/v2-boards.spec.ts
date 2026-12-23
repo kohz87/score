@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { BoardChangesSchema, BoardSchema, type Board } from '../packages/contract/src/index.ts'
+import {
+  BoardChangesSchema,
+  BoardSchema,
+  compareBoardLayers,
+  type Board,
+} from '../packages/contract/src/index.ts'
 import { openLine } from './cut-line.ts'
 import { pair } from './pair.ts'
 import { makeWorker } from './score-worker.ts'
@@ -67,11 +73,9 @@ async function onServer(page: Page, id: string): Promise<Board> {
   return BoardSchema.parse(await (await page.request.get(`/api/boards/${id}`)).json())
 }
 const asShown = ({ items, links }: Board) => ({
-  cards: [...items]
-    .sort((a, b) => a.layer - b.layer)
-    .map(({ id, kind, x, y, text, by }) => ({
-      ...{ id, kind, x, y, text, by: by.kind === 'person' ? 'you' : by.name },
-    })),
+  cards: [...items].sort(compareBoardLayers).map(({ id, kind, x, y, text, by }) => ({
+    ...{ id, kind, x, y, text, by: by.kind === 'person' ? 'you' : by.name },
+  })),
   arrows: links.length,
 })
 async function historyOf(page: Page, id: string) {
@@ -204,6 +208,141 @@ test('both windows write on one card: the second sees both texts and keeps its o
     change.type === 'text' ? [change.text] : [],
   )
   expect(texts).toEqual(['Draft notes', 'From the first window', 'From the second window'])
+  await Promise.all([first.context().close(), second.context().close()])
+})
+
+test('without a mouse: from an empty board to an exported SVG', async ({ page }) => {
+  await pair(page, 'score-agent')
+  const board = await newBoard(page, 'Launch: week 1/2')
+  await page.goto(`/b/boards/${board}`)
+  const canvas = page.getByRole('application', { name: 'Board' })
+  await expect(page.getByText(/^Nothing here yet/)).toBeVisible()
+  const { keyboard } = page
+  // From the page's own Tab order onto the canvas. An empty board holds nobody.
+  await expect(async () => {
+    await keyboard.press('Tab')
+    await expect(canvas).toBeFocused({ timeout: 100 })
+  }).toPass({ timeout: 20_000 })
+  const said = page.locator('.bold-sr-only[role=status]').filter({ hasText: /./ })
+
+  await keyboard.press('s')
+  await expect(field(page)).toBeFocused()
+  await keyboard.type('Sticks, boxes & <frames>')
+  await keyboard.press('Tab')
+  await expect(canvas).toBeFocused()
+  // Two hundred and more to the left, in keys that are held down: one change.
+  await keyboard.down('ArrowLeft')
+  for (let count = 0; count < 29; count++) await keyboard.down('ArrowLeft')
+  await keyboard.up('ArrowLeft')
+  await expect(said).toHaveText('Moved.')
+  await keyboard.press('b')
+  await keyboard.type('Launch on Friday')
+  await keyboard.press('Tab')
+  await keyboard.press('c')
+  await expect(said).toHaveText('Now choose the target.')
+  await keyboard.press('Shift+Tab')
+  await expect(said).toHaveText('Sticky, Sticks, boxes & <frames>, by you')
+  await keyboard.press('Enter')
+  await expect(said).toHaveText('Connected Launch on Friday to Sticks, boxes & <frames>')
+  await expect(page.locator('.board-lines > line')).toHaveCount(1)
+  // One too many goes, one that should stay comes back, and a text is corrected.
+  await keyboard.press('f')
+  await keyboard.press('Escape')
+  await keyboard.press('Delete')
+  await expect(said).toHaveText('Deleted. Undo with Control Z.')
+  await expect(page.locator('[data-board-item]')).toHaveCount(2)
+  await keyboard.press('Control+z')
+  await expect(page.locator('[data-board-item]')).toHaveCount(3)
+  await expect(said).toHaveText('Undone.')
+  await keyboard.press('Control+z')
+  await expect(page.locator('[data-board-item]')).toHaveCount(2)
+  await expect(async () => {
+    await keyboard.press('Tab')
+    await expect(said).toHaveText(/^Box, Launch on Friday, by you, connected to/, { timeout: 200 })
+  }).toPass()
+  await keyboard.press('Enter')
+  await keyboard.press('Control+a')
+  await keyboard.type('Launch on Monday')
+  await keyboard.press('Control+Enter')
+
+  await expect
+    .poll(async () => (await onServer(page, board)).items.map(({ text }) => text).sort())
+    .toEqual(['Launch on Monday', 'Sticks, boxes & <frames>'])
+  const history = await historyOf(page, board)
+  expect(history.filter(({ change }) => change.type === 'move')).toHaveLength(1)
+  expect(new Set(history.map(({ by }) => by.kind))).toEqual(new Set(['person']))
+
+  // Out of the canvas, back to the tools, and the dialog.
+  await keyboard.press('Escape')
+  await keyboard.press('Shift+Tab')
+  await expect(button(page, 'Export')).toBeFocused()
+  await keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Export board' })
+  await expect(dialog.getByLabel('Mermaid')).toHaveValue(
+    /^flowchart LR\n {2}n\d\["[^"]+"\]\n {2}n\d\["[^"]+"\]\n {2}n\d --> n\d$/,
+  )
+  await expect(async () => {
+    await keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Download SVG' })).toBeFocused({ timeout: 100 })
+  }).toPass({ timeout: 10_000 })
+  const [file] = await Promise.all([page.waitForEvent('download'), keyboard.press('Enter')])
+  expect(file.suggestedFilename()).toBe('Launch week 1 2.svg')
+  const svg = await readFile(await file.path(), 'utf8')
+  const read = await page.evaluate((source) => {
+    const drawn = new DOMParser().parseFromString(source, 'image/svg+xml')
+    return {
+      kinds: [...new Set([...drawn.querySelectorAll('*')].map(({ localName }) => localName))],
+      texts: [...drawn.querySelectorAll('text')].map(({ textContent }) => textContent),
+    }
+  }, svg)
+  expect(read.kinds.sort()).toEqual(['line', 'marker', 'rect', 'svg', 'text', 'tspan'])
+  expect(read.texts.sort()).toEqual(['Launch on Monday', 'Sticks, boxes & <frames>'])
+  await keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'Export')).toBeFocused()
+})
+
+test('undo in one window while the other works: each takes back its own, and nothing of anybody later', async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  await pair(page, 'score-agent')
+  const board = await newBoard(page, 'Two at work')
+  const [first, second] = await Promise.all([
+    windowOn(browser, baseURL!, board),
+    windowOn(browser, baseURL!, board),
+  ])
+  await write(first, 'Sticky', 'From the first')
+  await write(second, 'Box', 'From the second')
+  await expect(item(first, 'From the second')).toBeVisible()
+  // The first takes back its text and its card while the second goes on.
+  await Promise.all([
+    (async () => {
+      await button(first, 'Undo').click()
+      await button(first, 'Undo').click()
+    })(),
+    write(second, 'Sticky', 'Meanwhile'),
+  ])
+  await expect(button(first, 'Undo')).toBeDisabled()
+  for (const window of [first, second]) {
+    await expect(window.locator('[data-board-item]')).toHaveCount(2)
+    await expect(item(window, 'From the second')).toBeVisible()
+    await expect(item(window, 'Meanwhile')).toBeVisible()
+  }
+  // A text that was changed since stays, and the window says why.
+  await item(first, 'Meanwhile').dblclick()
+  await field(first).fill('Changed by the first')
+  await first.locator('.board-hint').click()
+  await expect(item(second, 'Changed by the first')).toBeVisible()
+  await button(second, 'Undo').click()
+  await expect(second.getByText('You have changed this card since.')).toBeVisible()
+  await expect(item(second, 'Changed by the first')).toBeVisible()
+  await expect(async () => {
+    const server = asShown(await onServer(page, board))
+    expect(await shown(first)).toEqual(server)
+    expect(await shown(second)).toEqual(server)
+  }).toPass({ timeout: 20_000 })
   await Promise.all([first.context().close(), second.context().close()])
 })
 

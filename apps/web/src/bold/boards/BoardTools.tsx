@@ -7,24 +7,33 @@ const ADD: [BoardItemKind, string][] = [
   ['frame', '+ Frame'],
 ]
 
-/** The tool row. Undo and Export come with RT.U2-5 and aren't shown until then. */
+/** Where the focus goes back to when the dialog closes. */
+export const EXPORT_BUTTON = 'board-export'
+
+/** The tool row. */
 export function BoardTools({
   connecting,
   canDelete,
+  canUndo,
   zoom,
   onAdd,
   onConnect,
   onDelete,
+  onUndo,
   onZoom,
+  onExport,
 }: {
   /** `first`: a click on the first card is waited for; `second`: on the target. */
   connecting: 'first' | 'second' | null
   canDelete: boolean
+  canUndo: boolean
   zoom: number
   onAdd: (kind: BoardItemKind) => void
   onConnect: () => void
   onDelete: () => void
+  onUndo: () => void
   onZoom: (zoom: number) => void
+  onExport: () => void
 }) {
   return (
     <div className="board-tools" role="group" aria-label="Tools">
@@ -48,6 +57,9 @@ export function BoardTools({
       <button type="button" className="board-tool" disabled={!canDelete} onClick={onDelete}>
         Delete
       </button>
+      <button type="button" className="board-tool" disabled={!canUndo} onClick={onUndo}>
+        Undo
+      </button>
       <span className="board-gap" />
       <span className="board-zooms">
         <button
@@ -70,6 +82,9 @@ export function BoardTools({
           +
         </button>
       </span>
+      <button type="button" className="board-tool" id={EXPORT_BUTTON} onClick={onExport}>
+        Export
+      </button>
     </div>
   )
 }

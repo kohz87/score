@@ -47,9 +47,83 @@ test('a new card lies on top, a new frame behind, and only front and back change
       expect(contract.boardLayerOf(change, 7), change.type).toBeNull()
 })
 
+const box = fc.record({
+  ...{ x: fc.nat({ max: 6 }), y: fc.nat({ max: 6 }) },
+  ...{ w: fc.integer({ min: 1, max: 6 }), h: fc.integer({ min: 1, max: 6 }) },
+})
+type Placed = Pick<contract.BoardItem, 'kind' | 'x' | 'y' | 'w' | 'h' | 'layer' | 'within'>
+const inside = (a: Placed, b: Placed) =>
+  a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
+
+test('a new frame lies just above the topmost frame it is wholly in, and otherwise behind all', () => {
+  const frames = { within: 0, behind: 0 }
+  const acts = fc.array(
+    fc.record({
+      box,
+      does: fc.constantFrom('frame', 'frame', 'sticky', 'front', 'back'),
+      at: fc.nat(),
+    }),
+    { minLength: 15, maxLength: 40 },
+  )
+  fc.assert(
+    fc.property(acts, (list) => {
+      let items: Placed[] = []
+      const order = () => [...items].sort(contract.compareBoardLayers)
+      list.forEach(({ box: place, does, at }, index) => {
+        const seq = index + 1
+        const before = order()
+        if (does === 'front' || does === 'back') {
+          const card = items[at % (items.length || 1)]
+          if (!card) return
+          items = items.filter((one) => one !== card)
+          items.push({ ...card, layer: does === 'front' ? seq : -seq, within: undefined })
+          return
+        }
+        const kind = does as 'frame' | 'sticky'
+        const change = { type: 'add', item: { ...newItem, ...place, kind } } as const
+        const card: Placed = {
+          ...{ ...place, kind, layer: contract.boardLayerOf(change, seq)! },
+          within: contract.boardWithinOf(change, items),
+        }
+        const around = before.filter((one) => one.kind === 'frame' && inside(card, one))
+        items.push(card)
+        const now = order()
+        // Nobody else changes places.
+        expect(now.filter((one) => one !== card)).toEqual(before)
+        const under = now[now.indexOf(card) - 1]
+        if (kind === 'sticky') expect(now.at(-1)).toBe(card)
+        else expect(under).toBe(around.at(-1))
+        if (kind === 'frame') frames[under ? 'within' : 'behind'] += 1
+      })
+    }),
+    { numRuns: 300 },
+  )
+  expect(Math.min(frames.within, frames.behind)).toBeGreaterThan(100)
+})
+
+test('frames in frames go 50 deep; a deeper one opens under the frame it is in', () => {
+  const items: Placed[] = []
+  for (let seq = 1; seq <= 60; seq++) {
+    const change = { type: 'add', item: { ...newItem, kind: 'frame' } } as const
+    const within = contract.boardWithinOf(change, items)
+    expect(contract.BoardItemSchema.shape.within.safeParse(within).success, String(seq)).toBe(true)
+    items.push({ ...change.item, layer: -seq, within })
+  }
+  expect([1, 50, 51, 60].map((at) => items[at - 1]!.within?.length ?? 0)).toEqual([0, 49, 50, 50])
+  expect(contract.compareBoardLayers(items[51]!, items[50]!)).toBeLessThan(0)
+  expect(contract.compareBoardLayers(items[51]!, items[49]!)).toBeGreaterThan(0)
+})
+
 test('no request names its author or its run, in any kind of change', () => {
   const by = { kind: 'agent', id: 'builder', name: 'Builder' }
-  for (const extra of [{ by }, { runId: 'run-1' }, { owner: by }, { undoes: 1 }, { layer: 9 }]) {
+  for (const extra of [
+    { by },
+    { runId: 'run-1' },
+    { owner: by },
+    { undoes: 1 },
+    { layer: 9 },
+    { within: [-1] },
+  ]) {
     for (const change of boardChanges) {
       expect(request({ ...change, ...extra }), change.type).toBe(false)
       expect(request(change, extra), change.type).toBe(false)

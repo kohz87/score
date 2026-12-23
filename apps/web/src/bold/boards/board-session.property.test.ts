@@ -1,4 +1,4 @@
-import type { StoredBoardChange, StreamEvent } from '@score/contract'
+import type { BoardAuthor, BoardUndoRequest, StoredBoardChange, StreamEvent } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../../data/api.ts'
@@ -6,6 +6,7 @@ import { acted, begun, connectedBy, ended, typing } from './board-model.ts'
 import { createBoardSession, type BoardApi, type BoardSession } from './board-session.ts'
 import type { BoardStorage } from './board-store.ts'
 import { agentOf, testCard, TestBoard } from './board-test-server.ts'
+import type { Act } from './undo-list.ts'
 
 // Two browsers on one scripted server: requests that wait, fail or lose their answer, events late or twice, pages that are
 // left and opened again. In the end both have the server's board.
@@ -20,10 +21,13 @@ class Browser {
   online = true
   open: (() => void)[] = []
   timers = new Set<() => void>()
+  waits = new Map<() => void, number>()
   inbox: StoredBoardChange[] = []
   listener: ((event: StreamEvent) => void) | undefined
   control: (() => void) | undefined
   kept = new Map<string, string>()
+  acts = new Map<string, readonly Act[]>()
+  undos: BoardUndoRequest[] = []
   calls = 0
   storage: BoardStorage = {
     getItem: (key) => this.kept.get(key) ?? null,
@@ -58,10 +62,15 @@ class Browser {
     load: () => this.ask(() => this.server.read()),
     since: (_, seq) => this.ask(() => this.server.since(seq)),
     send: (_, changes) => this.ask(() => this.server.send(changes, this.by)),
+    undo: (_, request) =>
+      this.ask(() => {
+        this.undos.push(request)
+        return this.server.undo(request, this.by)
+      }),
   }
   enter() {
     this.session = createBoardSession(this.server.id, {
-      ...{ api: this.api, storage: this.storage },
+      ...{ api: this.api, storage: this.storage, acts: this.acts },
       stream: {
         subscribe: (listener) => {
           this.listener = listener
@@ -76,8 +85,9 @@ class Browser {
           }
         },
       },
-      later: (run) => {
+      later: (run, ms) => {
         this.timers.add(run)
+        this.waits.set(run, ms)
         return () => this.timers.delete(run)
       },
     })
@@ -118,14 +128,37 @@ const steps = fc.array(
       { weight: 6, arbitrary: fc.constantFrom(...(['answer', 'hear', 'hear twice'] as const)) },
       { weight: 1, arbitrary: fc.constantFrom(...(['lose', 'cut', 'back'] as const)) },
       { weight: 1, arbitrary: fc.constantFrom(...(['tick', 'leave'] as const)) },
+      { weight: 3, arbitrary: fc.constantFrom(...(['undo', 'nudge'] as const)) },
     ),
     a: nat,
     b: nat,
   }),
-  { minLength: 10, maxLength: 70 },
+  { minLength: 20, maxLength: 70 },
 )
 
-test('two browsers end up with the same board, whatever is lost, late, doubled or left', async () => {
+/** What stands on the board of somebody else's: their cards, and the texts, places and layers that they set last. */
+function ofOthers({ copy, history }: TestBoard, me: BoardAuthor) {
+  const undone = new Set(history.map(({ undoes }) => undoes))
+  const others = history.filter(
+    ({ by, seq, undoes }) => by.id !== me.id && undoes === null && !undone.has(seq),
+  )
+  return [
+    ...[...copy.items.values()].filter(({ by }) => by.id !== me.id).map(({ id, by }) => [id, by]),
+    ...[...copy.links.values()].filter(({ by }) => by.id !== me.id),
+    ...others.flatMap(({ change, seq }) => {
+      if (change.type !== 'move' && change.type !== 'text') return []
+      const later = history.some(
+        (one) => one.seq > seq && one.change.type === change.type && one.change.id === change.id,
+      )
+      const item = copy.items.get(change.id)
+      if (later || !item) return []
+      return [change.type === 'move' ? [item.id, item.x, item.y] : [item.id, item.text]]
+    }),
+  ]
+}
+
+test('two browsers end up with the same board, whatever is lost, late, doubled, left or taken back', async () => {
+  let took = 0
   await fc.assert(
     fc.asyncProperty(steps, async (list) => {
       const server = new TestBoard()
@@ -138,6 +171,17 @@ test('two browsers end up with the same board, whatever is lost, late, doubled o
       const typed = new Map<string, string>()
       let count = 0
       const saved = (who: number, id: string) => `${who} ${id}`
+      // U2-5c: an undo names a change of one's own, and leaves what the other has done.
+      const { undo } = server
+      server.undo = (request, by = agentOf('nobody')) => {
+        const before = ofOthers(server, by)
+        const answer = undo.call(server, request, by)
+        expect('seq' in request && server.history[request.seq - 1]?.by).toEqual(by)
+        const after = ofOthers(server, by)
+        for (const thing of before) expect(after).toContainEqual(thing)
+        took += answer.undone.length
+        return answer
+      }
 
       for (const { who, does, a, b } of list) {
         const browser = browsers[who]!
@@ -163,7 +207,17 @@ test('two browsers end up with the same board, whatever is lost, late, doubled o
           browser.enter()
         } else if (does === 'add')
           session.act((model) => acted(model, { type: 'add', item: testCard({ x: a, y: b }) }))
-        else if (!card || !other) continue
+        else if (does === 'undo') {
+          const now = session.getSnapshot().model
+          const last = now?.acts.findLast(({ undoId }) => undoId === undefined)?.changeId
+          const { change } =
+            [...(now?.waiting ?? []), ...server.history].find((one) => one.changeId === last) ?? {}
+          session.undo(() => {})
+          // A text that the person takes back themselves isn't lost.
+          if (change?.type === 'text' && typed.get(saved(who, change.id)) === change.text)
+            typed.delete(saved(who, change.id))
+        } else if (!card || !other) continue
+        else if (does === 'nudge') session.nudge(card.id, { x: b % 2 ? 10 : -10, y: 0 }, () => {})
         else if (does === 'text') {
           const text = `typed ${++count}`
           const asks = session.getSnapshot().model!.questions.some(({ id }) => id === card.id)
@@ -200,14 +254,51 @@ test('two browsers end up with the same board, whatever is lost, late, doubled o
         expect(model!.server.seq).toBe(server.copy.seq)
         expect(new Map(model!.server.items)).toEqual(items)
         expect(new Map(model!.server.links)).toEqual(links)
+        // Nothing waits to be taken back, and each act that can still be is one's own.
+        for (const { seq, undoId, changeId } of model!.acts) {
+          expect(undoId).toBeUndefined()
+          expect(server.history[seq! - 1]).toMatchObject({ by: browser.by, changeId })
+        }
         const mine = new Set(model!.questions.map((question) => question.mine))
         for (const [key, text] of typed)
           if (key.startsWith(`${who} `)) expect(texts.has(text) || mine.has(text), text).toBe(true)
       })
     }),
-    { numRuns: 120 },
+    { numRuns: 200 },
   )
+  expect(took).toBeGreaterThan(50)
 }, 120_000)
+
+test('held arrow keys send nothing until they rest for 400 ms, and then one move', async () => {
+  const server = new TestBoard()
+  const card = testCard({ x: 100, y: 100 })
+  server.act({ type: 'add', item: card })
+  const browser = new Browser(server)
+  await browser.answer()
+  const { session, timers, waits } = browser
+  const done = vi.fn()
+  for (let count = 0; count < 5; count++) {
+    session.nudge(card.id, { x: 10, y: 0 }, done)
+    await settle()
+    // Each key begins the wait anew.
+    expect([...timers].map((run) => waits.get(run))).toEqual([400])
+    expect(browser.open).toHaveLength(0)
+  }
+  expect(session.getSnapshot().view!.byId.get(card.id)!.x).toBe(150)
+  expect(done).not.toHaveBeenCalled()
+  await browser.tick()
+  expect(done).toHaveBeenCalledTimes(1)
+  while (browser.open.length) await browser.answer()
+  expect(server.history.map(({ change }) => change)).toMatchObject([
+    { type: 'add' },
+    { type: 'move', id: card.id, x: 150, y: 100 },
+  ])
+  // Another act ends the wait too, and comes after the move.
+  session.nudge(card.id, { x: 0, y: 10 }, done)
+  session.act((model) => acted(model, { type: 'delete', id: card.id }))
+  while (browser.open.length) await browser.answer()
+  expect(server.history.slice(2).map(({ change }) => change.type)).toEqual(['move', 'delete'])
+})
 
 test('a refused batch goes one by one: only the wrong change is refused', async () => {
   const server = new TestBoard()

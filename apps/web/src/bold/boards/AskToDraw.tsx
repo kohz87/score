@@ -1,5 +1,5 @@
 import type { AgentSummary } from '@score/contract'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { ApiError } from '../../data/api.ts'
@@ -18,13 +18,13 @@ import { remember, remembered } from './remembered.ts'
 type Board = { id: string; name: string }
 
 /** The panel beside the canvas. From 1180px down it isn't there, as in the prototype, and reads nothing. */
-export function AskToDraw({ board }: { board: Board }) {
-  return useMediaQuery(NO_LIST) ? null : <AskPanel board={board} />
+export function AskToDraw(props: { board: Board; children?: ReactNode }) {
+  return useMediaQuery(NO_LIST) ? null : <AskPanel {...props} />
 }
 
 const NO_AGENTS: AgentSummary[] = []
 
-function AskPanel({ board }: { board: Board }) {
+function AskPanel({ board, children }: { board: Board; children?: ReactNode }) {
   const list = useStreamQuery(agentsQuery)
   const refetch = useStreamQueryRefetch(agentsQuery)
   const agents = list.data ?? NO_AGENTS
@@ -54,6 +54,7 @@ function AskPanel({ board }: { board: Board }) {
         </p>
       )}
       <p>Double-click a card to edit its text. Drag to move.</p>
+      {children}
     </aside>
   )
 }

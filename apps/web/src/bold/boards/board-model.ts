@@ -11,6 +11,7 @@ import {
 import { newId } from '../../data/ids.ts'
 import { connected, copyOf, draw, type BoardCopy } from './board-copy.ts'
 import { refreshed, type Question } from './board-questions.ts'
+import { forgotten, noted, numbered, runDrew, type Act, type DrawnRun } from './undo-list.ts'
 
 // What one browser knows of a board (RT.U2-4): the server's copy, one's own changes that the copy doesn't hold yet, the text
 // being typed and the card being dragged. Pure: every function gives a new model. What is drawn of it is in board-view.ts.
@@ -50,19 +51,22 @@ export interface BoardModel {
   drag: { id: string; x: number; y: number } | null
   /** Who deleted which card, for "builder deleted this card". */
   deletedBy: ReadonlyMap<string, BoardAuthor>
+  /** One's own last acts, for Undo. */
+  acts: readonly Act[]
+  runs: readonly DrawnRun[]
   /** The last thing that didn't work, as a sentence. */
   notice: string | null
 }
 
 export const modelOf = (
   board: Pick<Board, 'seq' | 'items' | 'links'>,
-  kept: Partial<Pick<BoardModel, 'waiting' | 'questions' | 'draft'>> = {},
+  kept: Partial<Pick<BoardModel, 'waiting' | 'questions' | 'draft' | 'acts'>> = {},
 ): BoardModel =>
   loaded(
     {
       server: { seq: 0, items: new Map(), links: new Map() },
-      ...{ waiting: [], questions: [], draft: null, ...kept },
-      ...{ drag: null, deletedBy: new Map(), notice: null },
+      ...{ waiting: [], questions: [], draft: null, acts: [], ...kept },
+      ...{ drag: null, deletedBy: new Map(), runs: [], notice: null },
     },
     board,
   )
@@ -73,15 +77,16 @@ export function loaded(
   board: Pick<Board, 'seq' | 'items' | 'links'>,
 ): BoardModel {
   const server = copyOf(board)
+  // A number the board hasn't got: it is asked for again, which gives the same answer or, on a board that was put back from
+  // a copy, a new one.
+  const waiting = model.waiting.map((one) =>
+    one.seq !== undefined && one.seq > server.seq ? { ...one, seq: undefined } : one,
+  )
   return {
     ...model,
     server,
-    waiting: model.waiting.flatMap((one) => {
-      if (one.seq === undefined) return [one]
-      // A number the board hasn't got: it is asked for again, which gives the same answer or, on a board that was put
-      // back from a copy, a new one.
-      return one.seq <= server.seq ? [] : [{ ...one, seq: undefined }]
-    }),
+    waiting: waiting.filter(({ seq }) => seq === undefined),
+    acts: numbered(forgotten(model.acts, server.seq), waiting, server),
     questions: model.questions.flatMap((one) => refreshed(one, server, null) ?? []),
   }
 }
@@ -115,6 +120,8 @@ export function received(
           question.id === id ? (refreshed(question, { items }, by) ?? []) : [question],
         ),
       }
+    if (by.kind === 'agent' && stored.runId !== null && stored.undoes === null)
+      next = { ...next, runs: runDrew(next.runs, stored.runId, by, seq) }
     next = settled(next, stored.changeId, seq)
   }
   if (seq === model.server.seq) return { model, gap }
@@ -123,6 +130,7 @@ export function received(
       ...next,
       ...{ server: { seq, items, links }, deletedBy },
       waiting: next.waiting.filter((one) => one.seq === undefined || one.seq > seq),
+      acts: numbered(next.acts, next.waiting, { seq, links }),
     },
     gap,
   }
@@ -158,6 +166,7 @@ export function answered(
     return {
       ...next,
       waiting: next.waiting.filter((one) => one.seq === undefined || one.seq > seq),
+      acts: numbered(next.acts, next.waiting, next.server),
     }
   }
   const one = model.waiting.find((waiting) => waiting.changeId === changeId)
@@ -166,9 +175,13 @@ export function answered(
   // A text that was typed on top of this one shares its fate.
   const above = model.waiting.find((waiting) => waiting.after === changeId)
   const { draft } = model
+  const waiting = model.waiting.filter((other) => other !== one && other !== above)
+  // What the person has taken back already asks and says nothing.
+  const hidden = model.acts.some((act) => act.changeId === changeId && act.undoId !== undefined)
   const next: BoardModel = {
     ...model,
-    waiting: model.waiting.filter((waiting) => waiting !== one && waiting !== above),
+    waiting,
+    acts: numbered(model.acts, waiting, model.server),
     draft:
       draft?.after === changeId
         ? {
@@ -178,8 +191,13 @@ export function answered(
           }
         : draft,
   }
-  const later = above?.change.type === 'text' ? above.change.text : undefined
+  // What the card asks about already was typed after this one, too.
+  const cardId = change.type === 'add' ? change.item.id : change.id
+  const later =
+    model.questions.find(({ id }) => id === cardId)?.mine ??
+    (above?.change.type === 'text' ? above.change.text : undefined)
   if (change.type === 'text') {
+    if (hidden && later === undefined) return next
     const card = one.card!
     const mine = later ?? change.text
     if (result.status === 'conflict') {
@@ -197,11 +215,14 @@ export function answered(
     const reason = result.status === 'refused' ? result.reason : NOT_ADDED
     // Whoever is typing in it goes on: the card stays until they have chosen.
     const now = draft?.id === change.item.id ? draft.text : undefined
-    const mine = now ?? later ?? (one.typed ? change.item.text : undefined)
+    const mine = now ?? later ?? (one.typed && !hidden ? change.item.text : undefined)
     return mine === undefined
-      ? { ...next, notice: reason }
+      ? hidden
+        ? next
+        : { ...next, notice: reason }
       : asked(next, { kind: 'refused', id: change.item.id, mine, reason, card: change.item })
   }
+  if (hidden) return next
   if (result.status === 'refused') return { ...next, notice: result.reason }
   // A card that is gone is seen to be gone; an arrow that doesn't come needs a word.
   return change.type === 'connect'
@@ -231,7 +252,12 @@ export function acted(
       one.change.type === 'move' &&
       one.change.id === change.id,
   )
-  return { ...model, notice: null, waiting: put(model.waiting, at, mine) }
+  const link = change.type === 'connect' ? change.id : undefined
+  return {
+    ...model,
+    ...{ notice: null, waiting: put(model.waiting, at, mine) },
+    acts: noted(model.acts, { changeId: mine.changeId, link }, model.waiting[at]?.changeId),
+  }
 }
 
 const put = (list: readonly Waiting[], at: number, one: Waiting): Waiting[] =>
@@ -255,10 +281,18 @@ function typedText(
   if (under && !under.sent && under.change.type === 'text') {
     const { baseRev: first } = under.change
     const mine = { ...under, changeId: newId(), change: { ...change, baseRev: first } }
-    return { ...model, notice: null, waiting: put(model.waiting, base, mine) }
+    return {
+      ...model,
+      ...{ notice: null, waiting: put(model.waiting, base, mine) },
+      acts: noted(model.acts, { changeId: mine.changeId }, under.changeId),
+    }
   }
   const mine: Waiting = { changeId: newId(), change, after: under && after, card }
-  return { ...model, notice: null, waiting: [...model.waiting, mine] }
+  return {
+    ...model,
+    ...{ notice: null, waiting: [...model.waiting, mine] },
+    acts: noted(model.acts, { changeId: mine.changeId }),
+  }
 }
 
 /** Only what a new card may hold: the contract takes nothing else, neither when the card is put back nor from this tab's store. */

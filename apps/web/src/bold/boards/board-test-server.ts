@@ -1,5 +1,6 @@
 import {
   boardLayerOf,
+  boardWithinOf,
   type Board,
   type BoardAuthor,
   type BoardChange,
@@ -7,9 +8,12 @@ import {
   type BoardChangeResult,
   type BoardChanges,
   type BoardNewItem,
+  type BoardUndoRequest,
+  type BoardUndoResponse,
   type StoredBoardChange,
 } from '@score/contract'
 import { connected, copyOf, draw, YOU, type BoardCopy } from './board-copy.ts'
+import { undoOn } from './board-test-undo.ts'
 
 // A server of boards for tests (unit tests here and e2e/v2-boards-page.spec.ts), written from contract section 28: numbers
 // without gaps, the first answer for an id that comes again, conflicts, cards that are gone. Not part of the app.
@@ -29,6 +33,9 @@ export const testCard = (over: Partial<BoardNewItem> = {}): BoardNewItem => ({
 export class TestBoard {
   copy: BoardCopy = { seq: 0, items: new Map(), links: new Map() }
   history: StoredBoardChange[] = []
+  /** The board before each change of the history. */
+  private before: BoardCopy[] = []
+  private undos = new Map<string, BoardUndoResponse>()
   private answers = new Map<string, BoardChangeResult>()
   /** Who wrote the text a card has now. */
   private textBy = new Map<string, BoardAuthor>()
@@ -50,9 +57,33 @@ export class TestBoard {
     })
     return { seq: this.copy.seq, results }
   }
-  /** One change of somebody else. */
-  act(change: BoardChange, by: BoardAuthor = agentOf('builder')): BoardChangeResult {
-    return this.send([{ changeId: testId(), change }], by).results[0]!
+  /** One change of somebody else, in a run when it is an agent that was asked to draw. */
+  act(
+    change: BoardChange,
+    by: BoardAuthor = agentOf('builder'),
+    runId: string | null = null,
+  ): BoardChangeResult {
+    this.runId = runId
+    const [result] = this.send([{ changeId: testId(), change }], by).results
+    this.runId = null
+    return result!
+  }
+  private runId: string | null = null
+
+  undo(request: BoardUndoRequest, by: BoardAuthor = YOU): BoardUndoResponse {
+    const known = this.undos.get(request.changeId)
+    if (known) return { ...known, seq: this.copy.seq }
+    const { history, before } = this
+    const answer = undoOn(
+      {
+        ...{ history, before, now: () => this.copy },
+        store: (change, who, { changeId, ...back }) => this.store(changeId, change, who, back),
+      },
+      request,
+      by,
+    )
+    this.undos.set(request.changeId, answer)
+    return answer
   }
 
   since(seq: number): BoardChanges {
@@ -90,6 +121,15 @@ export class TestBoard {
           by: this.textBy.get(item.id) ?? item.by,
         }
     }
+    return { status: 'applied', seq: this.store(changeId, change, by) }
+  }
+
+  private store(
+    changeId: string,
+    change: BoardChange,
+    by: BoardAuthor,
+    back?: Partial<StoredBoardChange>,
+  ): number {
     const seq = this.copy.seq + 1
     const stored: StoredBoardChange = {
       ...{
@@ -101,14 +141,16 @@ export class TestBoard {
         owner: null,
         layer: boardLayerOf(change, seq),
       },
-      ...{ runId: null, at: '2026-12-23T08:00:00.000Z', undoes: null },
+      ...{ runId: this.runId, at: '2026-12-23T08:00:00.000Z', undoes: null },
+      ...(back ?? { within: boardWithinOf(change, this.copy.items.values()) }),
     }
+    this.before.push(this.copy)
     const next = copyOf(this.read())
     draw(next.items as Map<string, never>, next.links as Map<string, never>, change, stored)
     this.copy = { ...next, seq }
     if (change.type === 'text') this.textBy.set(change.id, by)
     this.history.push(stored)
     this.onChange(stored)
-    return { status: 'applied', seq }
+    return seq
   }
 }

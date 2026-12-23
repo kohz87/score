@@ -297,18 +297,22 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
 - `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx` — the page with its title; the select of boards, with New, Rename and Delete.
 - `apps/web/src/bold/boards/OpenBoard.tsx` — one open board: joins tools, canvas, menu, status and panel.
-- `apps/web/src/bold/boards/BoardTools.tsx`, `apps/web/src/bold/boards/BoardStatus.tsx`, `apps/web/src/bold/boards/CardMenu.tsx` — the tool row; "Not connected" under the canvas; the ⋯ menu of a card with its layers.
+- `apps/web/src/bold/boards/BoardTools.tsx`, `apps/web/src/bold/boards/BoardStatus.tsx`, `apps/web/src/bold/boards/CardMenu.tsx` — the tool row with Undo and Export; "Not connected" under the canvas; the ⋯ menu of a card with its layers.
 - `apps/web/src/bold/boards/BoardCanvas.tsx`, `apps/web/src/bold/boards/BoardItemView.tsx`, `apps/web/src/bold/boards/BoardLines.tsx`, `apps/web/src/bold/boards/BoardQuestion.tsx` — the canvas; one card with its author; the arrows; the question when two wrote, or when the card is gone.
-- `apps/web/src/bold/boards/AskToDraw.tsx`, `apps/web/src/bold/boards/draw-request.ts` — the panel that asks an agent, and the words of that message.
+- `apps/web/src/bold/boards/AskToDraw.tsx`, `apps/web/src/bold/boards/draw-request.ts` — the panel that asks an agent, with what stands under it; the words of that message.
 - `apps/web/src/bold/boards/board-model.ts`, `apps/web/src/bold/boards/board-copy.ts`, `apps/web/src/bold/boards/board-questions.ts`, `apps/web/src/bold/boards/board-view.ts` — what one browser knows of a board and what is drawn of it (pure): the server’s copy, one’s own waiting changes, the text being typed, the drag.
 - `apps/web/src/bold/boards/board-session.ts`, `apps/web/src/bold/boards/use-board.ts` — loading, listening, sending and catching up for one board; the same as a hook.
 - `apps/web/src/bold/boards/board-store.ts`, `apps/web/src/bold/boards/remembered.ts` — what isn’t on the server yet, kept in the tab; the board opened last and the agent asked last.
 - `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging and two fingers.
+- `apps/web/src/bold/boards/board-keys.ts`, `apps/web/src/bold/boards/use-board-keys.ts`, `apps/web/src/bold/boards/board-words.ts` — what each key does in each state (pure); the same on the canvas; what a screen reader hears (RT.U2-5).
+- `apps/web/src/bold/boards/undo-list.ts` — one’s own last 30 acts, what an agent just drew, and what the server is asked to take back (pure).
+- `apps/web/src/bold/boards/ExportDialog.tsx`, `apps/web/src/bold/boards/export-mermaid.ts`, `apps/web/src/bold/boards/export-svg.ts`, `apps/web/src/bold/boards/export-file.ts` — the export: its dialog, a board as Mermaid text and as an SVG (pure), names, pictures and downloads.
 - `apps/web/src/bold/boards/boards-queries.ts` — the list of boards, its writes, and which agents may draw.
 - `apps/web/src/bold/boards/boards.css`, `apps/web/src/bold/boards/board-canvas.css` — the page and its panel; canvas, cards and questions.
-- `apps/web/src/bold/boards/board-test-server.ts`, `apps/web/src/bold/boards/boards-test-helpers.tsx` — a scripted server of boards for unit and browser tests; the page on it.
+- `apps/web/src/bold/boards/board-test-server.ts`, `apps/web/src/bold/boards/board-test-undo.ts`, `apps/web/src/bold/boards/boards-test-helpers.tsx` — a scripted server of boards for unit and browser tests; its undo; the page on it.
 - `e2e/v2-boards-page.spec.ts`, `e2e/boards-app.ts` — the page measured at six widths, dragging, fingers and a cut connection, on scripted boards.
-- `e2e/v2-boards.spec.ts`, `e2e/cut-line.ts` — two windows and an agent on one board of the real server, one window cut off in between; the proxy that cuts it. On the server of Score’s own agents.
+- `e2e/v2-boards-keys.spec.ts` — keys, the click beside an arrow, frames in frames, an agent’s run taken back and the downloaded files, on the same scripted boards (RT.U2-5).
+- `e2e/v2-boards.spec.ts`, `e2e/cut-line.ts` — from an empty board to an exported SVG by keys alone, undo in one window while the other works, and two windows and an agent on one board of the real server, one window cut off in between; the proxy that cuts it. On the server of Score’s own agents.
 - `apps/web/src/bold/connectors/` — the Connectors page.
 - `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: the grid, or one connector (`?connector=`) or one Hermes tool server (`?hermes=`).
 - `apps/web/src/bold/connectors/BoldConnectors.test.tsx` — tool servers, and what Settings › Tools and triggers keeps.

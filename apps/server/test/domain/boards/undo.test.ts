@@ -1,6 +1,17 @@
 import { randomUUID } from 'node:crypto'
+import { compareBoardLayers } from '@score/contract'
 import { expect, test } from 'vitest'
-import { BUILDER, card, desk, DESIGNER, done, onServer, YOU, type Desk } from './helpers.ts'
+import {
+  BUILDER,
+  card,
+  desk,
+  DESIGNER,
+  done,
+  onServer,
+  rebuilt,
+  YOU,
+  type Desk,
+} from './helpers.ts'
 
 const undo = ({ boards }: Desk, board: string, seq: number, by = YOU) =>
   boards.undo(board, randomUUID(), seq, by)
@@ -130,4 +141,26 @@ test('a run whose card the person has moved keeps that card, and the answer says
     ...{ seq: 4, undone: [second] },
     stayed: [{ seq: first, reason: 'You have changed this card since.' }],
   })
+})
+
+test('a frame that was opened in another one comes back just above it, after a delete and after “front”', async () => {
+  const server = desk()
+  const board = await server.board()
+  const frame = (x: number, side: number) => card({ kind: 'frame', x, y: x, w: side, h: side })
+  const [note, big, small] = [card(), frame(0, 900), frame(20, 300)]
+  for (const item of [note, big, small]) await done(server, board, YOU, { type: 'add', item })
+  const order = () => [...onServer(server, board).items].sort(compareBoardLayers)
+  const start = order().map((item) => ({ ...item, textRev: 0 }))
+  expect(start.map(({ id }) => id)).toEqual([big.id, small.id, note.id])
+  expect(start[1]).toMatchObject({ layer: -3, within: [-2] })
+  for (const change of [
+    { type: 'layer', id: small.id, to: 'front' },
+    { type: 'delete', id: small.id },
+  ] as const) {
+    const seq = await done(server, board, YOU, change)
+    expect(order().map(({ id }) => id)).not.toEqual(start.map(({ id }) => id))
+    expect(await undo(server, board, seq)).toMatchObject({ undone: [seq] })
+    expect(order().map((item) => ({ ...item, textRev: 0 }))).toEqual(start)
+    expect(rebuilt(server, board).board).toEqual(onServer(server, board))
+  }
 })

@@ -1,10 +1,15 @@
-import type { BoardChangeRequest, BoardChangeResult, StoredBoardChange } from '@score/contract'
-import { BoardChangeResultSchema } from '@score/contract'
+import type {
+  BoardChangeRequest,
+  BoardChangeResult,
+  BoardNewItem,
+  StoredBoardChange,
+} from '@score/contract'
+import { BoardChangeResultSchema, compareBoardLayers } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { applyChange, emptyBoard, type BoardState } from '../../../src/domain/boards/apply.ts'
 import { asked, Copy, desk, onServer, rebuilt, WRITERS, YOU, type Desk } from './helpers.ts'
-import { changeOf, wishes, type Ids } from './random.ts'
+import { changeOf, frames, wishes, type Ids } from './random.ts'
 
 // U2-2a, U2-2b, U2-2d, U2-2e: three writers on one board, whose answers get lost and whose connections are cut.
 
@@ -198,10 +203,15 @@ test('the store, which loads only a part of the board, gives what the whole boar
   )
 }, 120_000)
 
-test('a new card lies on top and a new frame behind, front and back put a card before or behind all others', async () => {
+const holds = (a: BoardNewItem, b: BoardNewItem) =>
+  b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h
+
+test('a new card lies on top, a new frame behind or just above the frame it is in; front and back put a card before or behind all others', async () => {
   const server = desk()
+  let nested = 0
+  const size = { minLength: 15, maxLength: 40 }
   await fc.assert(
-    fc.asyncProperty(fc.array(wishes, { minLength: 3, maxLength: 40 }), async (wanted) => {
+    fc.asyncProperty(fc.array(fc.oneof(wishes, frames), size), async (wanted) => {
       const board = await server.board()
       const ids: Ids = { cards: [], links: [] }
       for (const wish of wanted) {
@@ -209,16 +219,21 @@ test('a new card lies on top and a new frame behind, front and back put a card b
         if (!change) continue
         const { results } = await server.boards.change(board, [asked(change)], YOU, null)
         if (results[0]!.status !== 'applied') continue
-        const order = server.boards
-          .read(board)
-          .items.sort((a, b) => a.layer - b.layer)
-          .map(({ id }) => id)
+        const order = server.boards.read(board).items.sort(compareBoardLayers)
         if (change.type === 'add')
-          expect(change.item.kind === 'frame' ? order[0] : order.at(-1)).toBe(change.item.id)
+          if (change.item.kind === 'frame') {
+            const at = order.findIndex(({ id }) => id === change.item.id)
+            const around = order.filter(
+              (one) => one.kind === 'frame' && one.id !== change.item.id && holds(one, change.item),
+            )
+            expect(order[at - 1]?.id).toBe(around.at(-1)?.id)
+            if (around.length) nested += 1
+          } else expect(order.at(-1)!.id).toBe(change.item.id)
         if (change.type === 'layer')
-          expect(change.to === 'front' ? order.at(-1) : order[0]).toBe(change.id)
+          expect((change.to === 'front' ? order.at(-1) : order[0])!.id).toBe(change.id)
       }
     }),
     { numRuns: 40 },
   )
+  expect(nested).toBeGreaterThan(20)
 }, 60_000)

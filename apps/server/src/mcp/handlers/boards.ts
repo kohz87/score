@@ -1,6 +1,7 @@
 import {
   BOARD_CHANGES_PER_REQUEST,
   BoardIdSchema,
+  compareBoardLayers,
   type Board,
   type BoardAuthor,
   type BoardChangeResult,
@@ -61,7 +62,7 @@ function fitting(lines: readonly string[], room: number): { kept: string[]; used
 
 /** The board as short lines, from top to bottom, and the cards that are in them. */
 export function boardLines({ items, links }: Pick<Board, 'items' | 'links'>) {
-  const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.layer - b.layer)
+  const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x || compareBoardLayers(a, b))
   const cardLines = sorted.map(
     ({ id, kind, colour, x, y, w, h, by, text }) =>
       `${id} ${kind} ${colourName.get(colour)} at ${x},${y} size ${w}x${h} by ${redactKeys(nameOf(by))}: ${redactKeys(text)}`,

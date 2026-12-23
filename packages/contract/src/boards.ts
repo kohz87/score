@@ -65,15 +65,22 @@ export type BoardNewItem = z.infer<typeof BoardNewItemSchema>
 /**
  * Which card lies on top: the one with the higher number, and no two cards of a board share one. A new sticky or box, and a
  * card that is brought to the front, gets the number of that change; a new frame, and a card that is sent to the back, gets it
- * with a minus.
+ * with a minus. That number counts among the cards with the same `within`; `compareBoardLayers` has the whole order.
  */
 export const BoardLayerSchema = z.int()
+export const BOARD_WITHIN_MAX = 50
+/**
+ * Only of a frame that was opened wholly inside an older one: the layer of that frame, after the `within` that it has itself. So
+ * the new frame lies just above the older one, under everything that is above that.
+ */
+const WithinSchema = z.array(BoardLayerSchema).min(1).max(BOARD_WITHIN_MAX).optional()
 
 export const BoardItemSchema = z.object({
   ...BoardNewItemSchema.shape,
   /** The number of the change that last set the text. */
   textRev: BoardSeqSchema,
   layer: BoardLayerSchema,
+  within: WithinSchema,
   by: BoardAuthorSchema,
 })
 export type BoardItem = z.infer<typeof BoardItemSchema>
@@ -129,6 +136,37 @@ export function boardLayerOf(change: BoardChange, seq: number): number | null {
   return null
 }
 
+type Layered = Pick<BoardItem, 'layer' | 'within'>
+/** Under 0 when `a` lies under `b`. A frame comes before those that were opened in it, and these before whatever is above it. */
+export function compareBoardLayers(a: Layered, b: Layered): number {
+  if (!a.within && !b.within) return a.layer - b.layer
+  const [one, other] = [a, b].map(({ within = [], layer }) => [...within, layer]) as [
+    number[],
+    number[],
+  ]
+  const at = one.findIndex((layer, index) => layer !== other[index])
+  if (at < 0) return one.length - other.length
+  return at < other.length ? one[at]! - other[at]! : 1
+}
+
+/** The `within` that this change gives its card, on a board with these items. An undo gives back the old one. */
+export function boardWithinOf(
+  change: BoardChange,
+  items: Iterable<Layered & Pick<BoardItem, 'kind' | 'x' | 'y' | 'w' | 'h'>>,
+): number[] | undefined {
+  if (change.type !== 'add' || change.item.kind !== 'frame') return undefined
+  const { x, y, w, h } = change.item
+  let under: Layered | undefined
+  for (const item of items) {
+    const around =
+      x >= item.x && y >= item.y && x + w <= item.x + item.w && y + h <= item.y + item.h
+    if (item.kind === 'frame' && around && (!under || compareBoardLayers(item, under) > 0))
+      under = item
+  }
+  // Deeper than that it opens under the frame it is in, as every new frame did before.
+  return under && [...(under.within ?? []), under.layer].slice(0, BOARD_WITHIN_MAX)
+}
+
 export const BoardChangeRequestSchema = z.strictObject({
   /** The same id again gets the first answer: that is how a lost answer is asked for once more. */
   changeId: BoardChangeIdSchema,
@@ -163,6 +201,8 @@ export const StoredBoardChangeSchema = z.object({
   owner: BoardAuthorSchema.nullable(),
   /** Of an `add` or a `layer`: the card's layer from now on (an undo gives back the old one). Null for the others. */
   layer: BoardLayerSchema.nullable(),
+  /** Goes with `layer`. */
+  within: WithinSchema,
   /** The run in which an agent made the change; undo takes it. */
   runId: z.string().min(1).nullable(),
   at: z.iso.datetime(),

@@ -1,4 +1,8 @@
-import type { BoardChangeRequest, StoredBoardChange } from '@score/contract'
+import {
+  compareBoardLayers,
+  type BoardChangeRequest,
+  type StoredBoardChange,
+} from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { BoardCopy } from './board-copy.ts'
@@ -66,6 +70,7 @@ const texts = (model: BoardModel) => [
 ]
 
 test('any order of answers and events ends at the server’s board, and no typed text is lost', () => {
+  let nested = 0
   const outcomes = new Set<string>()
   fc.assert(
     fc.property(fc.array(step, { minLength: 10, maxLength: 80 }), (steps) => {
@@ -114,8 +119,12 @@ test('any order of answers and events ends at the server’s board, and no typed
         const card = pick(a)
         const theirs = [...server.copy.items.values()][a % (server.copy.items.size || 1)]
         const by = agentOf('builder')
-        if (does === 'add') model = acted(model, { type: 'add', item: testCard({ x: a, y: b }) })
-        else if (does === 'type' && card) model = typing(begun(model, card), `mine ${++count}`)
+        if (does === 'add') {
+          // Some are frames, large and small, so that they lie in one another.
+          const side = 200 + ((a + b) % 4) * 900
+          const size = b % 2 === 0 && { kind: 'frame' as const, w: side, h: side }
+          model = acted(model, { type: 'add', item: testCard({ x: a, y: b, ...size }) })
+        } else if (does === 'type' && card) model = typing(begun(model, card), `mine ${++count}`)
         else if (does === 'keep typing' && model.draft) model = typing(model, `mine ${++count}`)
         else if (does === 'save') save()
         else if (does === 'drag' && card) model = { ...model, drag: { id: card.id, x: a, y: b } }
@@ -177,13 +186,15 @@ test('any order of answers and events ends at the server’s board, and no typed
       expect(plain(model.server)).toEqual(plain(server.copy))
       const view = viewOf(model)
       expect(view.items.map(({ item }) => item)).toEqual(plain(server.copy).items)
-      const byLayer = [...view.items].sort((a, b) => a.rank - b.rank).map(({ item }) => item.layer)
-      expect(byLayer).toEqual([...byLayer].sort((a, b) => a - b))
+      const byLayer = [...view.items].sort((a, b) => a.rank - b.rank).map(({ item }) => item)
+      expect(byLayer).toEqual([...byLayer].sort(compareBoardLayers))
+      nested += byLayer.filter(({ within }) => within?.length).length
     }),
     { numRuns: 300 },
   )
   // The random acts reach what they are meant to reach.
   expect([...outcomes].sort()).toEqual(['applied', 'conflict', 'gone'])
+  expect(nested).toBeGreaterThan(0)
 }, 120_000)
 
 test('giving up leaves nothing behind', () => {
