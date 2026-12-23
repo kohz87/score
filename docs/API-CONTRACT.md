@@ -397,6 +397,8 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `watch.frame`           | `WatchFrame`                                                                                                                                                                                                                                                                                                                        | Watch                                                                                                     |
 | `memory.saved`          | `{ agentIds: AgentId[], text, source: Ref \| null }`                                                                                                                                                                                                                                                                                | Chat "Learned here", Team memory                                                                          |
 | `look.changed`          | `{ activeTheme, mode, resetGeneration }` (§16)                                                                                                                                                                                                                                                                                      | Every open device: switch to the shared look                                                              |
+| `board.changed` | `{ boardId, changes: StoredBoardChange[] }` (§28; 1 to 50, in the order of their numbers) | An open board: apply them by their numbers |
+| `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
 
 ## 3. System and search
 
@@ -848,21 +850,26 @@ imageUrl; live }` from the newest browser watch frame of the job's runs; `draft 
 'document'; mediaId } | { kind: 'workspace'; path } }` from the agents' attachments. `screens`: each agent's newest
     watch frame in the job (`live` while its run is running).
   - **S** `GET /api/rooms/:roomId/results?before&limit` → `ChatResults { asOfSeq; jobs: { jobId; title; isDefault; at; files:
-ChatFile[]; more; outside }[]; nextCursor }` (RT.U1-18; `packages/contract/src/results.ts`), derived on read: the files of
+ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/src/results.ts`), derived on read: the files of
     a chat by job, the job an agent wrote in last first, `limit` jobs (1–20, default 8) at a time; jobs without a file are
     left out, so an answer may hold fewer, even none, and still have a `nextCursor`. `ChatFile { key; source:
-'handed'|'written'; agentId; name; target; draftId; size; at }`: `handed` = an agent attached it, `written` = only a
+'handed'|'written'; agentId; name; target; draftId; size; at; fromCommand; removed }`: `handed` = an agent attached it, `written` = only a
     recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is always one of
     `agentId`'s own folder; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
     are left out. At most 500 files of a job (`more`). The content is read through the workspace and media routes, which need
     a paired browser. `404` for an unknown room, `400` for a cursor of another room.
+    What commands of Score agents did in their folder is listed too (RT.U1-22), as `written`, found by looking at the folder
+    before and after each command: `fromCommand` when nothing but commands is known of the file, `removed` when a command took
+    it away last. `cut`: there may be more of them, a limit was reached. `/workspace/…`, the folder's name in the sandbox, is
+    the agent's own folder. All three fields are read as false in answers of older servers.
     Each job also has `pages: ChatPage[]` (RT.U1-21; at most 100, newest first; missing in answers of older servers, read as
-    none): `{ messageId; block; agentId; title; at }`, an HTML code block that an agent typed into a finished message. A job
-    with only pages is listed too.
+    none): `{ messageId; block; agentId; title; at }`, an HTML code block that an agent typed into a finished message; `title` is the page's title, else its first heading, else "Page". A job
+    with only pages is listed too. `morePages` (RT.U1-24; read as false in answers of older servers): there may be older pages; of a job
+    the newest 1,000 messages that hold a code block and `htm` are looked at, and at most 200 with an HTML fence are read.
   - **S** `GET /api/messages/:messageId/blocks/:block` → `TypedBlockAnswer { messageId; block; agentId | null; kind:
 'page'|'drawing'; title; code }` (RT.U1-21; `packages/contract/src/typed-blocks.ts`): one HTML or SVG code block of a
     message, by its number over all its text parts, from 1; `typedBlocks` counts, on both sides. Readable by whoever may read
-    the message. `?view=page` answers the HTML as a page with the walls of `GET /api/media/:mediaId?view=page`, with
+    the message, in an earlier version of the chat too. `?view=page` answers the HTML as a page with the walls of `GET /api/media/:mediaId?view=page`, with
     `&scripts=1` its scripts run in a frame of Score; `?download=1` as an attachment. `404` for a message or job that is gone
     and a number that isn't there, `409` while the message is written, `413` over the size limit of a text file, `415` for
     another language, and for an SVG as a page.
@@ -1508,6 +1515,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `~/…` is expanded. The stored value is the resolved real path. Logged.
 - **H** `GET …/workspace/tree?path=` → `WorkspaceTree` `{ entries: { name; kind: 'file'|'dir'|'symlink'; size; mtime; hidden }[] }`
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
+- **H** `POST …/workspace/names` `{ names: string[] }` (1–200) → `{ files: { name; path }[] }` (RT.U1-22): which names in an
+  agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`
+  is always relative. What is missing, a folder, blocked, or outside is left out, without a reason. It changes nothing.
 - **H** `GET …/workspace/file?path=[&download=1][&view=page[&scripts=1]]`
   - text (UTF-8, no NUL, ≤ 1 MiB): `200 text/plain; charset=utf-8`, header `ETag` (quoted), `X-Content-Type-Options: nosniff`;
   - png/jpeg/gif/webp (extension + magic bytes, ≤ 25 MiB): the raw bytes, `Content-Disposition: inline`, nosniff, CSP `default-src 'none'; sandbox`;
@@ -1518,7 +1528,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
     Symlinks are followed for reading only when they resolve inside the root and the resolved path is allowed.
 - **H** `PUT …/workspace/file?path=` `{ content; etag: string | null }` → `{ etag }`. Atomic (temp file in the same directory,
   fsync, rename). `etag: null` creates and refuses an existing file (`409 exists`); a stale etag → `412 precondition_failed`
-  with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL.
+  with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL. With `etag: null` the folders
+  of the path that are missing are made (RT.U1-24); one of them that is a link or no folder → `400 bad_path`, with a sentence to show.
 - **H** `POST …/workspace/entries` `{ path; kind: 'file'|'dir' }` → `201 {}` (`409 exists`) · `POST …/workspace/move` `{ from; to }` → `{}`
   (never overwrites: `409 exists`) · `DELETE …/workspace/entries?path=[&recursive=1]` → `{}` (a non-empty folder without
   `recursive` → `409 not_empty`; a folder holding protected files or `.git` → `409 protected_inside`, never deleted from
@@ -3448,7 +3459,7 @@ absent while the approval waits, once it was answered, and for every other origi
 | --- | --- | --- | --- |
 | `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason, note }, desk: { ready, reason } }`; `desk`: screens with a browser (section 27); `reason` is a sentence, and null while `ready`; `note` says what is weaker here although it is ready, or null |
 | `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'`, for `network: true`, and for another folder while the agent is `local` | `sandbox`, `network`, `workspace` | `AgentProfile`; `422 workspace_unavailable` or `422 sandbox_unavailable` with a sentence |
-| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key; the security password while the agent is `local` | `MakeAgentFolderRequest` `{ password? }` | `AgentProfile` with the new folder, which only its owner can open; `422 workspace_unavailable` when something is there already that isn't this agent's folder |
+| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key; the security password while the agent is `local` | `MakeAgentFolderRequest` `{ password? }` | `AgentProfile` with the new folder, which only its owner can open; `422 workspace_unavailable` when something is there already that isn't this agent's folder. The folder that Score made for this same agent is given back with what is in it, only while Score's record proves that it is that very folder and no other Score agent works in it (RT.U1-22) |
 
 - `sandbox` is `docker` (a new container for each command) or `local` (a sandbox on this computer). `network` is off at first.
   `workspace: null`: no shell and no file tools; every other tool works.
@@ -3603,3 +3614,49 @@ Score, which asks the same questions as `web_fetch` (section 24).
   `shared-desk` ("in the shared browser, with your sign-ins"). No agent's own `sandbox` setting can be either. An allowed
   `web_fetch` or approvals set to `off` never open the shared browser.
 - `WatchFrame` is unchanged: a step in the browser has the surface `browser`.
+
+## 28. Boards (RT.U2; schemas in `packages/contract/src/boards.ts`; briefs docs/briefs/RT.U2-0-overview.md)
+
+A board is never saved whole. Every act is one small change; the server gives it the next number of that board (`seq`, from 1,
+without gaps), stores it with its author and tells everybody. All of these need a paired browser, reading too (`401 not_paired`).
+
+| Endpoint | Does |
+| --- | --- |
+| **H** `GET /api/boards` | → `BoardList` `{ boards: { id, name, seq, items }[] }`; `items` is their number |
+| **H** `POST /api/boards` `{ name }` | → `201` `BoardSummary`. `409 conflict` with a sentence at 100 boards |
+| **H** `PATCH /api/boards/:id` `{ name }` | → `BoardSummary` |
+| **H** `DELETE /api/boards/:id` | → `204` |
+| **H** `GET /api/boards/:id` | → `Board` `{ id, name, seq, items: BoardItem[], links: BoardLink[] }`, read in one transaction |
+| **H** `GET /api/boards/:id/changes?since=` | → `BoardChanges` `{ seq, reset, changes }`: every change after that number. `reset: true` (and no changes) when more than 500 are missing or `since` is ahead of the board: load it anew |
+| **H** `POST /api/boards/:id/changes` `{ changes }` | 1 to 50 × `{ changeId, change }` → `{ seq, results }`, one result each, in order |
+| **H** `POST /api/boards/:id/undo` `{ changeId, seq }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
+
+`404 not_found` for a board that isn't there or was deleted.
+
+- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, by }`: whole numbers, `x` and `y` 0 to
+  20,000, `w` and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
+  text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one.
+  `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
+- `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
+  author or a run is refused whole (`400`).
+- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `text { id, text, baseRev }`,
+  `layer { id, to: 'front'|'back' }`, `delete { id }`, `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and
+  the ids of new items and connections (UUIDs), and never uses one twice. The same `changeId` again gets the first answer and changes nothing (an answer other than `applied`, and the
+  `stayed` of an undo, are kept for a day).
+- **Results** (`status`): `applied { seq }`; `conflict { current, currentRev, by }`: somebody set the text since `baseRev`, and nothing was
+  changed; `gone`: the item, the connection or one end of it was deleted; `refused { reason }`, a sentence. A batch isn't all or nothing.
+  A second connection between the same two items in the same direction is `applied` with the number of the first: there is no new
+  change, and the id of the second is not on the board. At most 2,000 items and 5,000 connections on a board; over it, `refused`.
+- **Applying them**, on the server and in the browser: `delete` takes the item's connections with it; `add` and `text` set `textRev` to the
+  change's `seq`; `add` and `layer` set `layer` to the `layer` of the stored change; `add` and `connect` set `by` to
+  the change's `owner`, or to its `by` when `owner` is null.
+- `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, runId, at, undoes }`. `layer` is the change's `seq` for an
+  `add` and for `to: 'front'`, the same with a minus for `to: 'back'`, the old layer when an undo gives it back, and
+  null for the other changes. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
+- **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
+  agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its
+  connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
+  request's `changeId`, the others that id with `.2`, `.3` and so on. An undo can't be taken back itself, and a change only
+  once. `undone` holds the numbers that were taken back, `stayed` the others with a sentence each (`{ seq, reason }`).
+- U+0000 is taken out of a text or name, and half a character pair becomes U+FFFD; a name is one line.
+- The stream isn't kept from a browser on this computer that isn't paired (section 2), and `board.changed` holds the texts of cards.

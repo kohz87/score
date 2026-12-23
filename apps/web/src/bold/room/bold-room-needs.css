@@ -93,8 +93,13 @@
     display: block;
   }
 
-  [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) > * + * {
-    margin-left: var(--s1);
+  /* After a word, not before the next: a word that goes to the next line begins at the edge. */
+  [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) > * {
+    margin-right: var(--s1);
+  }
+
+  [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) > .agent-glyph--tile {
+    margin-right: calc(var(--s2) - 2px);
   }
 }
 
@@ -251,8 +256,7 @@
   font-weight: 700;
 }
 
-/* A trigger-started job's source: the prototype's deep card. Under a failing theme the fallback's tokens make it Score's
-   own deep. */
+/* A trigger-started job's source: a deep card, Score's own under a failing theme. */
 [data-ui='bold'] .bold-source {
   display: flex;
   flex-direction: column;
@@ -379,8 +383,8 @@
 [data-ui='bold'] .bold-task-agent {
   display: inline-flex;
   align-items: center;
-  gap: calc(6px * var(--bold-d, 1));
-  font-weight: 700;
+  gap: var(--s2);
+  font-weight: 600;
 }
 
 [data-ui='bold'] .bold-task-action-form {

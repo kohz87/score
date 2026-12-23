@@ -6,7 +6,9 @@ import { fileUrl, isImagePath } from '../team/workspace-queries.ts'
 import { normalizeBullets } from './bullets.ts'
 import { ChatCodeBlock } from './ChatCodeBlock.tsx'
 import { FileLink, NamedFile } from './FileLink.tsx'
-import { InLinkContext } from './message-files.ts'
+import { FILE_NAME_TAG, rehypeFileNames } from './markdown-files.ts'
+import { InLinkContext, useRoomFiles } from './message-files.ts'
+import { namedFile } from './named-file.ts'
 import { normalizeTables } from './tables.ts'
 import { rehypeDirection } from './markdown-direction.ts'
 import { isWorkspaceHref, parseWorkspaceLink, type WorkspaceTarget } from './workspace-link.ts'
@@ -41,7 +43,24 @@ export type WorkspaceLinkContext = {
   prepare?: (target: WorkspaceTarget) => Promise<void>
 }
 
+/** A name in plain words. */
+function FileName({ children }: { children?: ReactNode }) {
+  return typeof children === 'string' ? <NamedFile text={children}>{children}</NamedFile> : children
+}
+
+/** The path a link without a scheme leads to, when it names a file: models write `[the page](/workspace/page.html)`. */
+function linkedFile(href: string): string | null {
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/|[?#])/i.test(href)) return null
+  try {
+    return namedFile(decodeURIComponent(href.replace(/[?#].*$/, '')))
+  } catch {
+    return null
+  }
+}
+
 const baseComponents: Components = {
+  // The element of `rehypeFileNames`, which HTML doesn't know.
+  ...({ [FILE_NAME_TAG]: FileName } as Components),
   code: ({ children }) => <InlineCode>{children}</InlineCode>,
   pre: ({ children }) => {
     const block = codeOf(children)
@@ -127,6 +146,7 @@ export function Markdown({
 }) {
   const shown = useFrameText(text, streaming)
   const inRouter = useInRouterContext()
+  const inRoom = useRoomFiles() !== null
   const agentId = workspace?.agentId ?? null
   const agentIds = workspace?.agentIds
   const linkFor = workspace?.linkFor
@@ -177,6 +197,9 @@ export function Markdown({
             </FileLink>
           )
         }
+        // Such an address leads nowhere in a browser: the file opens, or the words stay.
+        const file = inRoom ? linkedFile(href) : null
+        if (file !== null) return <NamedFile text={file}>{children}</NamedFile>
         return (
           <a href={href} target="_blank" rel="noopener noreferrer">
             <InLinkContext value={true}>{children}</InLinkContext>
@@ -184,13 +207,13 @@ export function Markdown({
         )
       },
     }),
-    [agentId, agentIds, inRouter, linkFor, prepare],
+    [agentId, agentIds, inRoom, inRouter, linkFor, prepare],
   )
   return (
     <div className="chat-text chat-md">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeDirection]}
+        rehypePlugins={[rehypeDirection, rehypeFileNames]}
         components={components}
         // `workspace:` is ours (it only ever becomes an in-app link); every other scheme keeps the default filter.
         urlTransform={(url) => (isWorkspaceHref(url) ? url : defaultUrlTransform(url))}

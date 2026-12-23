@@ -251,7 +251,10 @@ test('a base that belongs to another user is refused before anything is made in 
 test('a new folder is never one that is there, nor a link; the agent’s own one is kept (NEW-2)', async () => {
   const policy = rootPolicyFor(configOf())
   const base = folder('agents')
-  const own = (path: string | null) => ({ mode: 0o700, onlyNew: { own: path } })
+  const own = (path: string | null) => ({
+    mode: 0o700,
+    onlyNew: { own: path === null ? [] : [path] },
+  })
   const made = await makeAgentWorkspace(base, 'lead', policy, own(null))
   expect(statSync(made).mode & 0o777).toBe(0o700)
   writeFileSync(join(made, 'notes.txt'), 'another agent’s work')

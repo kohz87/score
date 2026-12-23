@@ -110,6 +110,7 @@
 
 [data-ui='bold'] .start-limits input[type='range'] {
   width: 100%;
+  margin: 0;
 }
 
 [data-ui='bold'] .start-deadline {
@@ -135,12 +136,20 @@
 }
 
 [data-ui='bold'] .start-agent-chip {
+  background: var(--field);
   cursor: pointer;
+}
+
+[data-ui='bold'] .bold-team-lead-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
 }
 
 [data-ui='bold'] .start-agent-chip input {
   width: 18px;
   height: 18px;
+  margin: 0;
   accent-color: var(--ink);
 }
 

@@ -1,0 +1,132 @@
+import type { AgentSummary, BoardAuthor, BoardItem } from '@score/contract'
+import { memo, useEffect, useRef, type CSSProperties } from 'react'
+import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { UnattributedGlyph } from '../../components/UnattributedGlyph.tsx'
+import { isDark } from './board-geometry.ts'
+
+const KIND = { sticky: 'Sticky', box: 'Box', frame: 'Frame' } as const
+
+export interface ItemActs {
+  onText(text: string): void
+  /** The field was left: what was typed is saved. */
+  onSave(): void
+  onGiveUp(): void
+  onMenu(id: string): void
+}
+
+/** Who drew it: the agent with its colour and shape, or "you". An agent that isn't there any more keeps its name. */
+export function Author({ by, agent }: { by: BoardAuthor; agent: AgentSummary | undefined }) {
+  if (by.kind === 'person') return <span className="board-by">you</span>
+  return (
+    <span className="board-by">
+      {agent ? (
+        <AgentGlyph agent={agent} size="xs" bare decorative contrast="high" />
+      ) : (
+        <UnattributedGlyph size="xs" decorative />
+      )}
+      <span className="board-by-name">{by.name}</span>
+    </span>
+  )
+}
+
+/** One card. Drawn anew only when something about it changed, for there may be 2,000. */
+export const BoardItemView = memo(function BoardItemView({
+  item,
+  rank,
+  agent,
+  selected,
+  from,
+  menuOpen,
+  editing,
+  acts,
+}: {
+  item: BoardItem
+  rank: number
+  agent: AgentSummary | undefined
+  selected: boolean
+  /** The first of two cards to be connected. */
+  from: boolean
+  menuOpen: boolean
+  /** The text in the field; null while nobody types here. */
+  editing: string | null
+  acts: ItemActs
+}) {
+  const { id, kind, x, y, w, h, colour, text, by } = item
+  /** The press that closes the open menu isn't one that opens it again. */
+  const closes = useRef(false)
+  const author = by.kind === 'person' ? 'you' : by.name
+  return (
+    <div
+      role="group"
+      aria-label={`${KIND[kind]} by ${author}`}
+      className="board-item"
+      data-board-item={id}
+      data-kind={kind}
+      data-dark={(kind !== 'frame' && isDark(colour)) || undefined}
+      data-selected={selected || undefined}
+      data-from={from || undefined}
+      style={
+        {
+          ...{ left: x, top: y, width: w, height: h, zIndex: rank },
+          '--board-colour': colour,
+        } as CSSProperties
+      }
+    >
+      {editing === null ? (
+        <div className="board-text" dir="auto">
+          {text}
+        </div>
+      ) : (
+        <TextField text={editing} acts={acts} />
+      )}
+      <div className="board-foot">
+        <Author by={by} agent={agent} />
+        {selected && (
+          <button
+            type="button"
+            className="board-more"
+            id={`board-more-${id}`}
+            aria-label="Card menu"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onPointerDown={() => {
+              closes.current = menuOpen
+            }}
+            onClick={() => {
+              if (!closes.current) acts.onMenu(id)
+              closes.current = false
+            }}
+          >
+            <span aria-hidden="true">⋯</span>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+})
+
+function TextField({ text, acts }: { text: string; acts: ItemActs }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true })
+    field.current?.select()
+  }, [])
+  return (
+    <textarea
+      ref={field}
+      className="board-text"
+      aria-label="Text of the card"
+      dir="auto"
+      maxLength={2_000}
+      value={text}
+      onChange={(event) => acts.onText(event.target.value)}
+      onBlur={acts.onSave}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        event.stopPropagation()
+        acts.onGiveUp()
+      }}
+    />
+  )
+}

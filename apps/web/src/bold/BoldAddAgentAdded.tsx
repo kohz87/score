@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { FOLDER_RIGHTS_SHORT } from './agent-page/place-model.ts'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { PathText } from '../components/PathText.tsx'
 import { separatedLabels, type AddedAgent, type RunsOutcome } from './bold-add-agent-types.ts'
@@ -23,12 +24,16 @@ export function AddedView({
       <p className="muted">{added.detail}</p>
       {added.folder &&
         ('path' in added.folder ? (
-          <p className="muted">
-            Its files are in{' '}
-            <span className="mono small">
-              <PathText path={added.folder.path} />
-            </span>
-          </p>
+          <div className="bold-add-joined-runs" data-protected="flex">
+            <p>
+              Its files are in{' '}
+              <span className="mono small">
+                <PathText path={added.folder.path} />
+              </span>
+            </p>
+            <p>{FOLDER_RIGHTS_SHORT}</p>
+            <WhereItWorksLink id={added.id} close={close} />
+          </div>
         ) : (
           <div className="bold-add-joined-runs" data-protected="block">
             <p>It has no folder yet, so it can’t save files. {added.folder.problem}</p>

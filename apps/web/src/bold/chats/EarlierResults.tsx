@@ -1,17 +1,19 @@
 import type { ChatFile, ChatResultsJob } from '@score/contract'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { fileKind } from '../file-kind.ts'
 import { activityLabel } from './chat-model.ts'
 import type { ChatResultsRead } from './chat-results-queries.ts'
-import { FILE_ROWS_SHOWN, madeFileLink, typedLink, typedRow } from './files-model.ts'
-import { ResultRow } from './ResultRow.tsx'
-
-export const isPage = (file: ChatFile) => fileKind(file.name) === 'page'
-
-/** A job's files, the pages first, each newest first (the order they come in). */
-export const pagesFirst = (files: readonly ChatFile[]): ChatFile[] =>
-  [...files].sort((a, b) => Number(isPage(b)) - Number(isPage(a)))
+import {
+  FILE_ROWS_SHOWN,
+  isPage,
+  madeFileLink,
+  MORE_PAGES,
+  restLabel,
+  resultFiles,
+  typedLink,
+  typedRow,
+} from './files-model.ts'
+import { MoreFiles, ResultRow } from './ResultRow.tsx'
 
 /** What the chat's other jobs made (RT.U1-18), newest job first, some jobs at a time. */
 export function EarlierResults({
@@ -20,19 +22,21 @@ export function EarlierResults({
   inView,
   nameOf,
   isGone,
+  onFiles,
 }: {
   results: ChatResultsRead
   jobs: readonly ChatResultsJob[]
   inView: string | null
   nameOf: (agentId: string) => string
   isGone: (file: ChatFile) => boolean
+  onFiles: () => void
 }) {
   if (jobs.length === 0) return null
   return (
     <section className="bold-earlier" aria-labelledby="bold-earlier-title">
       <h2 id="bold-earlier-title">Earlier in this chat</h2>
       {jobs.map((job) => (
-        <EarlierJob key={job.jobId} job={job} inView={inView} nameOf={nameOf} isGone={isGone} />
+        <EarlierJob key={job.jobId} {...{ job, inView, nameOf, isGone, onFiles }} />
       ))}
       {results.more && (
         <button
@@ -53,15 +57,17 @@ function EarlierJob({
   inView,
   nameOf,
   isGone,
+  onFiles,
 }: {
   job: ChatResultsJob
   inView: string | null
   nameOf: (agentId: string) => string
   isGone: (file: ChatFile) => boolean
+  onFiles: () => void
 }) {
   const { search } = useLocation()
   const [all, setAll] = useState(false)
-  const files = pagesFirst(job.files)
+  const { files, rest } = resultFiles(job.files)
   const count = files.length + job.pages.length
   const left = Math.max(0, FILE_ROWS_SHOWN - job.pages.length)
   return (
@@ -94,6 +100,8 @@ function EarlierJob({
           />
         ))}
       </ul>
+      {rest > 0 && <MoreFiles label={restLabel(rest, count > 0)} onFiles={onFiles} />}
+      {job.morePages && <p className="bold-chat-note">{MORE_PAGES}</p>}
       {count > FILE_ROWS_SHOWN && (
         <button
           type="button"

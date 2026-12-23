@@ -1,6 +1,16 @@
-import type { JobResults } from '@score/contract'
+import type { ChatFile, JobResults } from '@score/contract'
+import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { dropFile, fileRows, viewerClosedSearch, viewerLink } from './files-model.ts'
+import {
+  FILE_ROWS_SHOWN,
+  dropFile,
+  fileRows,
+  isPage,
+  restLabel,
+  resultFiles,
+  viewerClosedSearch,
+  viewerLink,
+} from './files-model.ts'
 import { isViewerWork } from './panel-model.ts'
 
 const at = (minute: number) => `2026-10-24T10:${String(minute).padStart(2, '0')}:00.000Z`
@@ -128,4 +138,46 @@ test('a draft row names its draft, so the viewer opens that one', () => {
   )[0]!
   expect(row.file).toBe(id)
   expect(viewerLink('', 'job-1', row.tab, row.file)).toContain(`file=${encodeURIComponent(id)}`)
+})
+
+const made = (path: string, change: Partial<ChatFile> = {}): ChatFile => ({
+  ...{ key: `file:builder/${path}`, source: 'written', agentId: 'builder', draftId: null },
+  ...{ name: path.split('/').at(-1)!, target: { kind: 'workspace', path }, size: null, at: at(1) },
+  ...{ fromCommand: true, removed: false, ...change },
+})
+
+test('U22-l: of many files of a command Results lists the few a person would open, and counts the rest', () => {
+  const build = [
+    ...['dist/deep/other.html', 'dist/index.html', 'README.md'].map((path) => made(path)),
+    ...Array.from({ length: 38 }, (_, index) => made(`dist/${index}.js`)),
+  ]
+  const { files, rest } = resultFiles(build)
+  expect(files.map(({ name }) => name).sort()).toEqual(['README.md', 'index.html', 'other.html'])
+  expect(isPage(files[0]!)).toBe(true)
+  expect(restLabel(rest, files.length > 0)).toBe('38 more files')
+  expect([restLabel(1, true), restLabel(12, false)]).toEqual(['1 more file', '12 files'])
+
+  const file = fc.record({
+    name: fc.constantFrom('a.html', 'b.js', 'c.md', 'd.map', 'e'),
+    fromCommand: fc.boolean(),
+    removed: fc.boolean(),
+  })
+  fc.assert(
+    fc.property(fc.array(file, { maxLength: 30 }), (some) => {
+      const all = some.map(({ name, ...rest }, index) => made(`${index}/${name}`, rest))
+      const shown = resultFiles(all)
+      const there = all.filter(({ removed }) => !removed)
+      // Nothing is lost, nothing is there twice, what is gone isn't told as a result.
+      expect(shown.files.length + shown.rest).toBe(there.length)
+      expect(new Set(shown.files).size).toBe(shown.files.length)
+      expect(shown.files.every((one) => there.includes(one))).toBe(true)
+      // What tools wrote is always listed; what commands made, never more than a handful.
+      expect(shown.files.filter((one) => !one.fromCommand)).toHaveLength(
+        there.filter((one) => !one.fromCommand).length,
+      )
+      expect(shown.files.filter((one) => one.fromCommand).length).toBeLessThanOrEqual(
+        FILE_ROWS_SHOWN,
+      )
+    }),
+  )
 })

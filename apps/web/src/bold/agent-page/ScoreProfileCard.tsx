@@ -87,7 +87,7 @@ export function ScoreProfileCard({ profile }: { profile: AgentProfile }) {
             <textarea
               id={id}
               className="field"
-              rows={section === 'persona' ? 6 : 9}
+              rows={section === 'persona' ? 5 : 7}
               aria-describedby={note ? `${id}-note` : undefined}
               value={text}
               onChange={(event) => {

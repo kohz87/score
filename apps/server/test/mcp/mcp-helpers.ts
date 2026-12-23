@@ -9,6 +9,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { buildApp, buildBridgeApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
+import { createBoards, type Boards } from '../../src/domain/boards/boards.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import type { HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
@@ -22,6 +23,7 @@ export let db: ScoreDb
 export let ingest: Ingest
 export let vault: KnowledgeVault
 export let access: McpAccessStore
+export let boards: Boards
 export let bridge: FastifyInstance
 export let browser: FastifyInstance
 export let url: URL
@@ -88,6 +90,7 @@ export function setupMcpTest(state: McpTestState) {
     })
     await vault.start()
     access = new McpAccessStore(db, () => state.now)
+    boards = createBoards({ db, ingest })
     db.tx((sqlite) => {
       insertRoom(
         sqlite,
@@ -152,6 +155,7 @@ export function setupMcpTest(state: McpTestState) {
         ingest,
         port,
         knowledge: new KnowledgeAgentApi(vault, db, () => state.now),
+        boards,
         clock: () => state.now,
       },
     )

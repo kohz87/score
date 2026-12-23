@@ -17,6 +17,14 @@ export const WorkspaceEntrySchema = z.object({
   hidden: z.boolean(),
 })
 export const WorkspaceTreeSchema = z.object({ entries: z.array(WorkspaceEntrySchema) })
+/** `POST …/workspace/names`: which of the names in an agent's text are files of its folder (RT.U1-22). It changes nothing. */
+export const WorkspaceNamesRequestSchema = z.object({
+  names: z.array(z.string().min(1).max(4096)).min(1).max(200),
+})
+export const WorkspaceNamesSchema = z.object({
+  /** Each name that is an ordinary file there, as it was asked, with its path in the folder. */
+  files: z.array(z.object({ name: z.string(), path: z.string().min(1) })),
+})
 /** `GET …/workspace/file` for anything that is not shown as text, image or PDF. */
 export const WorkspaceBinarySchema = z.object({
   binary: z.literal(true),

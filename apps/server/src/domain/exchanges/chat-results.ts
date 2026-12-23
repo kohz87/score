@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { roomRow } from '../rooms-rows.ts'
 import type { Made } from './chat-files.ts'
+import { commandFiles } from './command-files.ts'
 import { resultMessages, resultTurns } from './result-reads.ts'
 import { jobScope } from './results.ts'
 import { typedPages } from './typed-pages.ts'
@@ -43,7 +44,7 @@ const isPath = (text: unknown): text is string =>
   typeof text === 'string' && /^[^\n\r\t{}…]{1,1000}$/u.test(text) && !text.startsWith('***')
 
 /** Everything a job's agents handed over or wrote, as it was recorded. */
-export function madeIn(sqlite: DatabaseSync, jobId: string): Made[] {
+export function madeIn(sqlite: DatabaseSync, jobId: string): { made: Made[]; cut: boolean } {
   const scope = jobScope(sqlite, jobId)
   const made: Made[] = []
   for (const { id, author, parts, createdAt: at } of resultMessages(sqlite, scope)) {
@@ -86,12 +87,17 @@ export function madeIn(sqlite: DatabaseSync, jobId: string): Made[] {
   for (const row of [...edits, ...steps] as { agent_id: string; at: string; path: unknown }[])
     if (isPath(row.path))
       made.push({ source: 'written', agentId: row.agent_id, at: row.at, path: row.path })
-  return made
+  const commands = commandFiles(sqlite, runs)
+  return { made: [...made, ...commands.made], cut: commands.cut }
 }
 
 export type RawJob = Pick<ChatResultsJob, 'jobId' | 'title' | 'isDefault' | 'at'> & {
   made: Made[]
+  /** There may be files that nothing wrote down. */
+  cut: boolean
   pages: ChatPage[]
+  /** There may be older pages. */
+  morePages: boolean
 }
 
 /** Some jobs of the chat with what was made in them, newest first, and where the next answer goes on. */
@@ -124,13 +130,13 @@ export function chatMade(
   for (const row of rows.slice(0, JOBS_LOOKED_AT)) {
     if (jobs.length === limit) break
     looked++
-    const made = madeIn(sqlite, row.id)
-    const pages = typedPages(sqlite, jobScope(sqlite, row.id))
-    if (made.length === 0 && pages.length === 0) continue
+    const { made, cut } = madeIn(sqlite, row.id)
+    const { pages, more: morePages } = typedPages(sqlite, jobScope(sqlite, row.id))
+    if (made.length === 0 && pages.length === 0 && !cut && !morePages) continue
     const isDefault = row.is_default === 1
     jobs.push({
       ...{ jobId: row.id, title: isDefault ? room.name : row.title, isDefault },
-      ...{ at: row.at, made, pages },
+      ...{ at: row.at, made, cut, pages, morePages },
     })
   }
   const last = rows[looked - 1]

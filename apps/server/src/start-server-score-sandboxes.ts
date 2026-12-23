@@ -7,6 +7,7 @@ import { realRunTool, SYSTEMCTL, type RunTool } from './runtimes/coding/unit-sys
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { localPrograms } from './runtimes/confine/open-bound.ts'
 import { confinementState, testConfinement } from './runtimes/confine/state.ts'
+import { createFolderWatch, type FolderWatch } from './runtimes/score/made-files/watch.ts'
 import { cleanUp } from './runtimes/score/sandbox/cleanup.ts'
 import { inTime, type StartDocker } from './runtimes/score/sandbox/docker-client.ts'
 import { dockerProbe, type DockerProbe } from './runtimes/score/sandbox/docker-probe.ts'
@@ -87,8 +88,8 @@ const LOOK_MS = 10_000
 const isDesk = (kind: Place['sandbox']): kind is 'desk' | 'shared-desk' =>
   kind === 'desk' || kind === 'shared-desk'
 
-export function fakeSandboxes(clock: Clock): ScoreSandboxes {
-  const sandbox = createFakeSandbox(clock)
+export function fakeSandboxes(clock: Clock, watch?: FolderWatch): ScoreSandboxes {
+  const sandbox = createFakeSandbox(clock, watch)
   const ready = { ready: true, reason: null }
   return {
     sandbox,
@@ -116,6 +117,7 @@ export interface LiveSandboxDeps {
 export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
   const { db, home, installationId, policy, clock, onError, programs = REAL } = deps
   const closed = new AbortController()
+  const watch = createFolderWatch({ db, clock, onError })
   const now = () => clock.now()
   let docker: DockerSandbox | null = null
   let local: DockerSandbox | null = null
@@ -174,7 +176,14 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       user: { uid: process.getuid!(), gid: process.getgid!() },
       leftoversListed: () => listed(),
     }
-    docker = createDockerSandbox({ ...common, store, checkRoot: root, runIsOpen, fileProgram })
+    docker = createDockerSandbox({
+      ...common,
+      store,
+      checkRoot: root,
+      runIsOpen,
+      fileProgram,
+      watch,
+    })
     const waits = store.open().length > 0
     const cleaned = cleanUp({ ...client, store, installationId: id, signal: closed.signal }).then(
       (answer) => {
@@ -200,7 +209,7 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       ...{ start: programs.startHeld, confinement: confine.state, bwrap: () => findBwrap() },
       ...{ python: () => pdeathsigSupport().python, forbidden, programs: localPrograms() },
       ...{ checkRoot: root, runIsOpen, leftoversListed: () => localListed() },
-      ...{ store, processes, units, clock },
+      ...{ store, processes, units, clock, watch },
     })
     const waits = store.open().length > 0
     const cleaned = cleanUpLocal({
@@ -260,6 +269,7 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
     localOffer: offer,
     close() {
       closed.abort()
+      watch.close()
       docker?.close()
       local?.close()
     },

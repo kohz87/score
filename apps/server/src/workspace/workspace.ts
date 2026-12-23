@@ -57,6 +57,11 @@ export class Workspace {
     return this.reads.list(input)
   }
 
+  /** Whether this is an ordinary file that `read` would open. */
+  async has(input: string): Promise<boolean> {
+    return this.reads.has(input)
+  }
+
   async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
     return this.reads.read(input, options)
   }
@@ -65,8 +70,9 @@ export class Workspace {
     input: string,
     content: string,
     etag: string | null,
+    options: { folders?: boolean } = {},
   ): Promise<{ etag: string; size: number }> {
-    return this.mutations.write(input, content, etag)
+    return this.mutations.write(input, content, etag, options)
   }
 
   async upload(input: string, bytes: Buffer): Promise<{ etag: string; size: number }> {

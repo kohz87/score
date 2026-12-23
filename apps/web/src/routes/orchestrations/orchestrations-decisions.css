@@ -92,11 +92,14 @@
 .orch-row > .orch-field {
   flex: 1 1 160px;
 }
-.orch-check {
+label.orch-check {
   display: flex;
   gap: var(--space-2);
   align-items: flex-start;
   margin: 6px 0;
+}
+label.orch-check > input {
+  flex: none;
 }
 .orch-policy small {
   display: block;

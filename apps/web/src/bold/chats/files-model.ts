@@ -1,4 +1,4 @@
-import type { ChatFile, ChatPage, JobResults } from '@score/contract'
+import { isFileToOpen, type ChatFile, type ChatPage, type JobResults } from '@score/contract'
 import type { FileTarget } from '../../routes/chat/message-files.ts'
 import { samePath, type WorkbenchTab } from '../bold-links.ts'
 import { fileKind } from '../file-kind.ts'
@@ -107,6 +107,42 @@ export function fileRows(
   )
 }
 
+export const isPage = (file: ChatFile) => fileKind(file.name) === 'page'
+
+const depthOf = ({ target }: ChatFile) =>
+  target.kind === 'workspace' ? target.path.split('/').length : 0
+
+/**
+ * What Results lists of the files of a job, the pages first and each newest first, and how many more there are. When its
+ * commands made many (a build), only those that a person would open are rows, the ones nearest to the top of the folder
+ * first (RT.U1-22). A file that a command removed is no result; Files names it.
+ */
+export function resultFiles(all: readonly ChatFile[]): { files: ChatFile[]; rest: number } {
+  const files = all.filter(({ removed }) => !removed)
+  const byCommands = files.filter(({ fromCommand }) => fromCommand)
+  const shown =
+    byCommands.length <= FILE_ROWS_SHOWN
+      ? byCommands
+      : byCommands
+          .filter(({ name }) => isFileToOpen(name))
+          .sort((a, b) => Number(isPage(b)) - Number(isPage(a)) || depthOf(a) - depthOf(b))
+          .slice(0, FILE_ROWS_SHOWN)
+  const rows = new Set(shown)
+  return {
+    files: files
+      .filter((file) => !file.fromCommand || rows.has(file))
+      .sort((a, b) => Number(isPage(b)) - Number(isPage(a))),
+    rest: byCommands.length - shown.length,
+  }
+}
+
+/** "38 more files", or "38 files" when none is listed above it. */
+export const restLabel = (rest: number, listed: boolean): string =>
+  `${rest} ${listed ? 'more ' : ''}${rest === 1 ? 'file' : 'files'}`
+
+/** Said under a job of which not every page is listed (RT.U1-24f). */
+export const MORE_PAGES = 'There may be older pages in the messages of this job.'
+
 /** The address that opens a row in the panel: the current address plus the topic, the tab and the file. */
 export function viewerLink(
   search: string,
@@ -182,13 +218,14 @@ export function agentFile(name: string | null): FileTarget | null {
 
 /**
  * Where a file named in a chat opens, always in that chat's panel: as the job's result when it is one, else from the
- * agent's folder. Null for a path outside that folder, which Score can't open. `loose`: see `RoomFiles.linkFor`.
+ * agent's folder. Null for a path outside that folder, which Score can't open. `loose`, `there`: see `RoomFiles.linkFor`.
  */
 export function chatFileLink(
   search: string,
   target: FileTarget,
   job: { id: string; results: JobResults } | null,
   loose = false,
+  there = true,
 ): string | null {
   const { agentId, path } = target
   if (job) {
@@ -204,7 +241,7 @@ export function chatFileLink(
     if (loose && called.length === 1)
       return viewerLink(search, job.id, called[0]!.tab, called[0]!.file)
   }
-  return /^[/~]/.test(path) ? null : agentFileLink(search, target)
+  return !there || /^[/~]/.test(path) ? null : agentFileLink(search, target)
 }
 
 /** The address that closes the open file, leaving everything else as it was. */

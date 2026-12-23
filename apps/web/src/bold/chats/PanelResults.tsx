@@ -15,6 +15,7 @@ export function PanelResults({
   members,
   visible,
   onNavigate,
+  onFiles,
 }: {
   jobId: string | null
   chat: ChatResultsRead
@@ -25,6 +26,7 @@ export function PanelResults({
   members: AgentSummary[]
   visible: boolean
   onNavigate: () => void
+  onFiles: () => void
 }) {
   return (
     <div className="sidebody">
@@ -34,6 +36,7 @@ export function PanelResults({
         agents={agents}
         visible={visible}
         agentIds={agentIds}
+        onFiles={onFiles}
       />
       {members.length > 0 && (
         <section className="bold-panel-card" aria-labelledby="bold-panel-agents-title">

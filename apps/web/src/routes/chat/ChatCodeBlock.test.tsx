@@ -14,6 +14,11 @@ afterEach(() => {
 const PAGE = '<title>Pricing</title><h1>Pricing</h1>'
 const fence = (language: string, code: string) => `\`\`\`${language}\n${code}\n\`\`\``
 const files = {
+  names: {
+    subscribe: () => () => undefined,
+    pathOf: (_: string, name: string) => name,
+    show: () => () => undefined,
+  },
   linkFor: (_, { agentId, path }) => `/b?work=file&file=${agentId}/${path}`,
   typedLink: (messageId, block) => `/b?work=typed&file=${messageId}/${block}`,
   partLink: () => null,

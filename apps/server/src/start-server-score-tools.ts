@@ -21,6 +21,7 @@ import {
   type DeskPart,
   type DeskQuestions,
 } from './runtimes/score/browser-desks.ts'
+import { createFolderWatch } from './runtimes/score/made-files/watch.ts'
 import { createGate } from './runtimes/score/gate.ts'
 import { inTime } from './runtimes/score/sandbox/docker-client.ts'
 import type { MakeGate } from './runtimes/score/sub-agents/child-gate.ts'
@@ -116,7 +117,9 @@ export function placeOf(sqlite: DatabaseSync, agentId: string): Place | null {
 
 export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   const { fake, db, ingest, clock, secrets, onError, onNote } = deps
-  const sandboxes = fake ? fakeSandboxes(clock) : liveSandboxes(deps)
+  const sandboxes = fake
+    ? fakeSandboxes(clock, createFolderWatch({ db, clock, onError }))
+    : liveSandboxes(deps)
   const net = fake ? NO_NETWORK : deps.net
   const text = (bytes: Buffer) => toolText(bytes, redactKeys)
   const seen = createSeenFiles()

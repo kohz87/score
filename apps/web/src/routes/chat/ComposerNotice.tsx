@@ -12,7 +12,8 @@ function CommandNotice({ command }: { command: CommandResult | null }) {
 }
 
 export function ComposerNotice({ notice, pending }: { notice: Notice | null; pending: boolean }) {
-  if (!notice) return null
+  // A message sent without a command has nothing to say: no box is drawn for it.
+  if (!notice || (notice.kind === 'result' && !notice.command)) return null
   return (
     <div
       className={`chat-composer-notice${notice.kind === 'error' ? ' chat-composer-notice--error' : ''}`}

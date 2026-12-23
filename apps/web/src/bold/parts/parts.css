@@ -1,0 +1,193 @@
+/* RT.U1-23: the parts a settings or detail page is made of, so no page spaces itself: rows (a label, what it is, a word of
+   explanation, a button at the end), checkbox lines, notes and list rows. The card, fields and buttons are in bold-page.css
+   and bold-base.css. Room comes from space.css. */
+
+/* Rows of a card, a line between them. `data-more` goes on where another list of rows ended, which has
+   `data-then`. */
+[data-ui='bold'] .bold-rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The label over its value, the button beside both. */
+[data-ui='bold'] .bold-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s4);
+  padding-block: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-rows:not([data-more]) > .bold-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-ui='bold'] .bold-rows:last-child:not([data-then]) > .bold-row:last-child {
+  padding-bottom: 0;
+}
+
+/* Without a button the value has the whole width. */
+[data-ui='bold'] .bold-row:not(:has(> .bold-row-end)) {
+  column-gap: 0;
+}
+
+[data-ui='bold'] .bold-row-label {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .bold-row-value {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  margin-top: var(--s1);
+  overflow-wrap: anywhere;
+}
+
+/* The explanation of a value, under it. */
+[data-ui='bold'] .bold-row-note {
+  display: block;
+  margin-top: var(--s1);
+}
+
+[data-ui='bold'] .bold-row-value > :is(select, input, .check) + .bold-row-note {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-row-value > .field {
+  display: block;
+  max-width: var(--field-w);
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-row-value > .field {
+    max-width: none;
+  }
+}
+
+[data-ui='bold'] .bold-row-end {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+[data-ui='bold'] .bold-row-form {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: var(--s4);
+}
+
+/* A card opened inside a row is the row's own form: no second ground, and the row already says its name. */
+[data-ui='bold'] .bold-row-form > .card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+[data-ui='bold'] .bold-row-form > .card > h3:first-child {
+  display: none;
+}
+
+/* In a card as wide as the page the label has a column of its own, on the first line of its value. */
+@media (min-width: 861px) {
+  [data-ui='bold'] .bold-rows[data-wide] > .bold-row {
+    grid-template-columns: calc(var(--label-w) - var(--s4)) minmax(0, 1fr) auto;
+    column-gap: var(--s4);
+    align-items: start;
+  }
+
+  [data-ui='bold'] .bold-rows[data-wide] > .bold-row:not(:has(> .bold-row-end)) {
+    grid-template-columns: calc(var(--label-w) - var(--s4)) minmax(0, 1fr);
+  }
+
+  [data-ui='bold'] .bold-rows[data-wide] > .bold-row > .bold-row-label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-rows[data-wide] > .bold-row > .bold-row-value {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+  }
+
+  [data-ui='bold'] .bold-rows[data-wide] > .bold-row > .bold-row-end {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* Under a wide row's label: a value of several lines, equally far apart, none wider than a sentence reads well. */
+[data-ui='bold'] .bold-row-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  max-width: 720px;
+}
+
+[data-ui='bold'] .bold-row-stack > :is(.field, [role='radiogroup'], .bold-note) {
+  width: 100%;
+}
+
+[data-ui='bold'] .bold-row-stack > p {
+  margin: 0;
+}
+
+/* The words of a checkbox line stand in the middle of 44px: what explains it is as near as under a field. */
+[data-ui='bold'] .check + :is(.small, .bold-row-note) {
+  margin-top: calc(-1 * var(--s3));
+}
+
+/* An agent's small icon is drawn 2px inside its box: at the start of a card's line it stands on the card's edge.
+   A bare one fills its box. */
+[data-ui='bold']
+  :is(.bold-request-head, .bold-capsule-faces, .bold-panel-card, .bold-connector-card-agents)
+  .agent-glyph--xs.agent-glyph--tile {
+  margin-inline: -2px;
+}
+
+/* Tables begin and end where the card's words do. */
+[data-ui='bold'] :is(.usage-table, .reports-table) :is(th, td):first-child {
+  padding-left: 0;
+}
+
+[data-ui='bold'] :is(.usage-table, .reports-table) :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* Words to read before going on. */
+[data-ui='bold'] .bold-note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-in);
+  background: var(--field);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Every select has Score's own arrow, with the room at the right that it has at the left (`--field-x`,
+   where that is less than a field's). The ID in :not() is on
+   nothing: it puts the rule above each page's own ground, which would paint over the arrow. */
+[data-ui='bold'] select:not(#never, [multiple], [size], .score-select) {
+  appearance: none;
+  padding-right: calc(var(--field-x, var(--s4)) + 14px + var(--s2));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23858c99' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right var(--field-x, var(--s4)) center;
+  background-repeat: no-repeat;
+  background-size: 14px;
+  text-overflow: ellipsis;
+}
+
+@media (forced-colors: active) {
+  [data-ui='bold'] select:not(#never, [multiple], [size]) {
+    appearance: auto;
+    padding-right: var(--s4);
+    background-image: none;
+  }
+}

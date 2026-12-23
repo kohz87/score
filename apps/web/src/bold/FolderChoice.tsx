@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FOLDER_RIGHTS, FOLDER_WARNING } from './agent-page/place-model.ts'
 import { useSharedWorkspaces } from './workspaces-queries.ts'
 
 /** Where a new agent works: undefined is a new folder of its own, null none, a text the path of another. */
@@ -8,7 +9,7 @@ const OWN = 'own'
 const NONE = 'none'
 const OTHER = 'other'
 
-/** The folder of an agent that is being made (RT.U1-21). */
+/** The folder of an agent that is being made (RT.U1-21), and what it may do there without asking (RT.U1-24a). */
 export function FolderChoice({
   value,
   onChange,
@@ -57,6 +58,12 @@ export function FolderChoice({
             onChange={(event) => onChange(event.target.value)}
           />
         </label>
+      )}
+      {value !== null && (
+        <div className="coding-reach small" data-protected="block" role="note">
+          <p>{FOLDER_RIGHTS}</p>
+          {value !== undefined && <p>{FOLDER_WARNING}</p>}
+        </div>
       )}
     </>
   )

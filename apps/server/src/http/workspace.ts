@@ -5,6 +5,8 @@ import {
   WorkspaceGitSchema,
   WorkspaceInfoSchema,
   WorkspaceMoveRequestSchema,
+  WorkspaceNamesRequestSchema,
+  WorkspaceNamesSchema,
   WorkspaceRootRequestSchema,
   WorkspaceTreeSchema,
   WorkspaceWriteRequestSchema,
@@ -16,6 +18,7 @@ import { runsScripts, sendPage } from './page-view.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { checkRoot, type RootPolicy, WorkspaceError } from '../workspace/policy.ts'
 import { createAgentWorkspaces, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
+import { ownPath } from '../domain/exchanges/chat-files.ts'
 import { gitStatus } from '../workspace/git.ts'
 import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, Workspace } from '../workspace/workspace.ts'
 
@@ -41,7 +44,11 @@ export function registerWorkspaceRoutes(
   policy: RootPolicy = rootPolicyFor(config),
   workspaces?: AgentWorkspaces,
 ): void {
-  const { info, open: openWorkspace } = workspaces ?? createAgentWorkspaces(port, config, policy)
+  const {
+    info,
+    open: openWorkspace,
+    alias,
+  } = workspaces ?? createAgentWorkspaces(port, config, policy)
 
   function assertRoot(request: FastifyRequest, current: string): void {
     const { root } = RootQuery.parse(request.query ?? {})
@@ -204,6 +211,27 @@ export function registerWorkspaceRoutes(
       }),
     )
 
+    // Which names in an agent's text are files of its folder. POST only because of the length of the question.
+    scope.post(
+      `${base}/names`,
+      { bodyLimit: MAX_TEXT_BYTES },
+      wrap(async (request) => {
+        const { agentId } = AgentParams.parse(request.params)
+        const { names } = WorkspaceNamesRequestSchema.parse(request.body)
+        const { root, cwd, available } = await info(agentId)
+        if (!available || root === null) return WorkspaceNamesSchema.parse({ files: [] })
+        const workspace = await open(request, agentId)
+        const folders = [root, cwd, alias(agentId)].filter((folder) => folder !== null)
+        const files: { name: string; path: string }[] = []
+        for (const name of new Set(names)) {
+          const own = ownPath(name, folders)
+          if (typeof own === 'object' && (await workspace.has(own.path)))
+            files.push({ name, path: own.path })
+        }
+        return WorkspaceNamesSchema.parse({ files })
+      }),
+    )
+
     scope.put(
       `${base}/file`,
       // The JSON-escaped form of 1 MiB of text can be several times larger than the text.
@@ -213,7 +241,9 @@ export function registerWorkspaceRoutes(
         const { path } = PathQuery.parse(request.query)
         const body = WorkspaceWriteRequestSchema.parse(request.body)
         const workspace = await open(request, agentId)
-        const { etag } = await workspace.write(path, body.content, body.etag)
+        const { etag } = await workspace.write(path, body.content, body.etag, {
+          folders: true,
+        })
         return { etag }
       }),
     )

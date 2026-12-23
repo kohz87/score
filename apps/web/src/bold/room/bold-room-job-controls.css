@@ -4,27 +4,6 @@
   z-index: 70;
 }
 
-[data-ui='bold'] .bold-job-fold {
-  display: flex;
-  align-items: center;
-  gap: calc(12px * var(--bold-d, 1));
-  border-radius: calc(18px * var(--bold-r, 1));
-  background: var(--panel);
-  padding: calc(10px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-}
-
-[data-ui='bold'] .bold-job-fold > button {
-  border: 0;
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  padding: calc(6px * var(--bold-d, 1)) calc(14px * var(--bold-d, 1));
-  cursor: pointer;
-}
-
 /* 2.3.0 (decision 128): an agent's question. The card is the needs-you object (light on the dark ground); the
    question reads as plain text with its line breaks, the options as pills, a free answer in the form box. */
 [data-ui='bold'] .bold-question-text {

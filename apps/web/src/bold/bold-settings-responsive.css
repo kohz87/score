@@ -105,14 +105,4 @@
   .bold-settings-page .bold-connect-row > .bold-connect-name {
     flex-basis: calc(100% - var(--s6));
   }
-
-  .bold-settings-page .settings-check {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .bold-settings-page .settings-check > .settings-muted {
-    flex: 1 0 100%;
-    padding-left: var(--s6);
-  }
 }

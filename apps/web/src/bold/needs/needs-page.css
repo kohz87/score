@@ -1,8 +1,12 @@
-/* Needs you page: one 860px column, centred (RT.U1-6, prototype work.js V['needs-you']). Cards inside it keep their own
-   styles. */
+/* Needs you page: its cards are one 860px column (prototype work.js V['needs-you']), which begins where every page begins.
+   Cards inside it keep their own styles. */
 [data-ui='bold'] .bold-needs-page.page {
-  max-width: 860px;
   gap: var(--s6);
+}
+
+[data-ui='bold'] .bold-needs-page > :not(.bold-sr-only) {
+  width: 100%;
+  max-width: 860px;
 }
 
 /* The sentence belongs to the title, not to the first section. */

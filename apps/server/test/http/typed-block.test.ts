@@ -7,6 +7,7 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createJob } from '../../src/domain/exchanges/store.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { JOB_PAGES, LOOKED_AT, READ } from '../../src/domain/exchanges/typed-pages.ts'
 import { sendPage } from '../../src/http/page-view.ts'
 import { setup } from '../hermes/live/gateway/helpers.ts'
 
@@ -97,8 +98,28 @@ test('a page goes out with exactly the walls of a file’s page', async () => {
     const walls = ({ headers }: typeof typed) =>
       Object.entries(headers).filter(([name]) => name !== 'date' && name !== 'x-request-id')
     expect(walls(typed)).toEqual(walls(file))
-    expect(typed.headers['content-security-policy']).toMatch(/sandbox/)
-    expect(typed.headers['content-security-policy']).not.toMatch(/allow-same-origin/)
+    // Said in full here: compared with a file's page alone, both could lose a wall together.
+    expect(typed.headers).toMatchObject({
+      ...{ 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff' },
+      ...{ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+      ...{ 'connection-allowlist': '()', 'x-dns-prefetch-control': 'off' },
+    })
+    const said = String(typed.headers['content-security-policy']).split('; ')
+    expect(said).toEqual([
+      scripts ? 'sandbox allow-scripts' : 'sandbox',
+      "default-src 'none'",
+      ...(scripts
+        ? [
+            "script-src 'unsafe-inline'",
+            'trusted-types default',
+            "require-trusted-types-for 'script'",
+          ]
+        : []),
+      ...["style-src 'unsafe-inline'", 'img-src data:', 'font-src data:', "connect-src 'none'"],
+      ...["worker-src 'none'", "frame-src 'none'", "form-action 'none'", 'base-uri about:'],
+      "frame-ancestors 'self'",
+    ])
+    expect(typed.body).toContain(`<iframe sandbox${scripts ? '="allow-scripts"' : ''} title=`)
   }
   // Opened as a page of its own, a browser says so: no script runs there.
   const alone = await get('/api/messages/m/blocks/1?view=page&scripts=1', {
@@ -156,9 +177,73 @@ test('Results list the pages that agents typed into the chat, newest first (RT.U
   expect(jobs[0]!.pages.map((page) => [page.messageId, page.block, page.title])).toEqual([
     ['new', 1, 'Pricing'],
     ['old', 2, 'Page'],
-    ['old', 1, 'Page'],
+    ['old', 1, 'One'],
   ])
   env.db.sqlite.exec("UPDATE messages SET deleted_at = created_at WHERE id = 'new'")
   const after = ChatResultsSchema.parse((await get('/api/rooms/one/results')).json())
   expect(after.jobs[0]!.pages.map((page) => page.messageId)).toEqual(['old', 'old'])
+})
+
+test('a page in an earlier version of the chat can be looked at like the version itself (RT.U1-24d)', async () => {
+  say('mine', 'Make a page', { by: 'you' })
+  say('theirs', fence('html', PAGE), { when: '2026-12-23T08:01:00.000Z' })
+  say('deleted', fence('html', PAGE))
+  env.db.sqlite.exec(`
+    INSERT INTO room_versions (id, room_id, anchor_id, mode, hidden_count, rewound, skipped, replaced_by, created_at)
+      VALUES ('v1', 'one', 'mine', 'edit', 2, '[]', '[]', NULL, '${at}');
+    UPDATE messages SET deleted_at = '${at}', version_id = 'v1' WHERE id IN ('mine', 'theirs');
+    UPDATE messages SET deleted_at = '${at}' WHERE id = 'deleted'`)
+  const version = await get('/api/rooms/one/versions/mine')
+  expect(version.json().items.map(({ id }: { id: string }) => id)).toEqual(['mine', 'theirs'])
+  expect((await block('theirs', 1)).json()).toMatchObject({ code: PAGE, title: 'Pricing' })
+  expect((await block('theirs', 1, '?view=page')).statusCode).toBe(200)
+  // Results are the chat's as it is now, and what was deleted stays gone.
+  expect((await get('/api/rooms/one/results')).json().jobs).toEqual([])
+  expect((await block('deleted', 1)).statusCode).toBe(404)
+  // A version that isn't of this chat opens nothing.
+  env.db.sqlite.exec("UPDATE messages SET version_id = 'none' WHERE id = 'theirs'")
+  expect((await block('theirs', 1)).statusCode).toBe(404)
+  env.db.sqlite.exec("UPDATE messages SET version_id = 'v1' WHERE id = 'theirs'")
+  env.db.sqlite.prepare('UPDATE jobs SET deleted_at = ? WHERE id = ?').run(at, job)
+  expect((await block('theirs', 1)).statusCode).toBe(404)
+})
+
+/** So many messages, each a minute newer than the one before. */
+function sayMany(count: number, text: string, from: number) {
+  env.db.sqlite.exec('BEGIN')
+  for (let n = from; n < from + count; n++)
+    say(`m${n}`, text, { when: new Date(Date.parse(at) + n * 60_000).toISOString() })
+  env.db.sqlite.exec('COMMIT')
+}
+const resultsNow = async () =>
+  ChatResultsSchema.parse((await get('/api/rooms/one/results')).json()).jobs[0]!
+
+test('messages that only name a page push none out of Results, and a limit is said (RT.U1-24f)', async () => {
+  say('page', fence('html', PAGE))
+  say('odd', `~~~~ \t HTM\n${PAGE}\n~~~~`)
+  sayMany(READ + 50, `See index.html\n\n${fence('js', 'one()')}`, 1)
+  const job = await resultsNow()
+  expect(job.pages.map(({ messageId }) => messageId)).toEqual(['page', 'odd'])
+  expect(job.morePages).toBe(false)
+  // Further back than Score looks: not found, but said, also when no page is listed at all.
+  sayMany(LOOKED_AT, `See index.html\n\n${fence('js', 'one()')}`, READ + 51)
+  expect(await resultsNow()).toMatchObject({ pages: [], morePages: true })
+})
+
+test('at most a hundred pages are listed, the newest, and only then there are more', async () => {
+  sayMany(JOB_PAGES, fence('html', PAGE), 1)
+  expect(await resultsNow()).toMatchObject({ morePages: false })
+  sayMany(1, fence('html', PAGE), JOB_PAGES + 1)
+  const job = await resultsNow()
+  expect(job.pages).toHaveLength(JOB_PAGES)
+  expect(job.pages.at(0)!.messageId).toBe(`m${JOB_PAGES + 1}`)
+  expect(job.pages.at(-1)!.messageId).toBe('m2')
+  expect(job.morePages).toBe(true)
+})
+
+test('of messages with an HTML block that is no page to list, a bounded number is read whole', async () => {
+  say('page', fence('html', PAGE))
+  // The words of a fence, but in the middle of a line.
+  sayMany(READ, 'Write ```html to begin a page.', 1)
+  expect(await resultsNow()).toMatchObject({ pages: [], morePages: true })
 })

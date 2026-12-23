@@ -84,7 +84,7 @@ function turn(agentId: string, roomId: string, state: JobState, helper = false):
   return run
 }
 const engine = (agentId: string, runId: string): Caller =>
-  ({ agentId, via: 'engine', runId, assertOpen: () => undefined }) as Caller
+  ({ agentId, via: 'engine', reply: 'sr_1:1', runId, assertOpen: () => undefined }) as Caller
 const mcp = (agentId: string): Caller => ({ agentId, via: 'mcp' })
 
 const tool = TASK_MAKE_TOOLS[0]!
@@ -165,6 +165,7 @@ test('without the switch, or when it went off while the call waited, nothing is 
   expect(await refusal(make(mcp('builder')))).toEqual([403, 'mcp_writes_off'])
   const stopped = {
     ...{ agentId: 'lead', via: 'engine' as const, runId: 'run-1' },
+    reply: 'sr_1:1',
     assertOpen() {
       throw new HttpError(409, 'turn_over', 'Stopped.')
     },
@@ -225,7 +226,9 @@ test('a comment says it came over MCP only when it did, and a stopped turn canâ€
     throw new HttpError(409, 'turn_over', 'Stopped.')
   }
   expect(
-    await refusal(say({ agentId: 'builder', via: 'engine', runId: 'run-1', assertOpen: over })),
+    await refusal(
+      say({ agentId: 'builder', via: 'engine', reply: 'sr_1:1', runId: 'run-1', assertOpen: over }),
+    ),
   ).toEqual([409, 'turn_over'])
   expect(said).toHaveLength(2)
 })

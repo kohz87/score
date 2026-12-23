@@ -7,6 +7,11 @@
   min-width: 0;
 }
 
+/* The sentence belongs to the title, as near as on every page. */
+[data-ui='bold'] .bold-connector-list > .bold-connector-head + p {
+  margin-top: calc(var(--s2) - var(--gap-card));
+}
+
 [data-ui='bold'] .bold-connector-list h1:focus {
   outline: none;
 }
@@ -60,8 +65,6 @@
 
 [data-ui='bold'] .bold-connector-card {
   gap: var(--s2);
-  padding: var(--s4);
-  border: 0;
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -145,6 +148,7 @@
 }
 
 [data-ui='bold'] .bold-connector-form {
+  border: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: var(--s4);

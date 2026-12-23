@@ -74,6 +74,63 @@ export class WorkspaceAccess {
     return this.acquireDir(real)
   }
 
+  /**
+   * `strictParent` for a new file whose name has folders in it: those that aren't there are made, each in the one before it,
+   * which is held open and checked like any other (RT.U1-24c). `made` is told of each.
+   */
+  async madeParent(
+    parentSegments: string[],
+    made: (segments: string[]) => void,
+  ): Promise<DirHandle> {
+    let dir = await this.strictParent([])
+    for (const [index, name] of parentSegments.entries()) {
+      const here = parentSegments.slice(0, index + 1)
+      try {
+        const child = `${dir.base}/${name}`
+        let found = await fs.lstat(child).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return null
+          throw error
+        })
+        if (found === null) {
+          this.assertReachable(path.join(this.root, ...here))
+          const isNew = await fs.mkdir(child, { mode: 0o777 }).then(
+            () => true,
+            (error: NodeJS.ErrnoException) => {
+              // Somebody else made it meanwhile.
+              if (error.code === 'EEXIST') return false
+              throw error
+            },
+          )
+          if (isNew) {
+            await dir.sync()
+            made(here)
+          }
+          found = await fs.lstat(child)
+        }
+        // Not `symlink` or `not_a_file`: those say that the file's own name is taken, and another number would help.
+        if (found.isSymbolicLink())
+          throw new WorkspaceError(
+            400,
+            'bad_path',
+            `“${name}” is a link, and Score doesn’t save through links. Choose another folder.`,
+          )
+        if (!found.isDirectory())
+          throw new WorkspaceError(
+            400,
+            'bad_path',
+            `“${name}” isn’t a folder, so nothing can be saved in it. Choose another name.`,
+          )
+        const next = await this.strictParent(here)
+        await dir.close()
+        dir = next
+      } catch (error) {
+        await dir.close()
+        throw mapFsError(error)
+      }
+    }
+    return dir
+  }
+
   /** Follows symlinks (read-only uses) but only into the workspace; returns the resolved real path. */
   async resolveForRead(segments: string[], use: 'list' | 'read'): Promise<string> {
     assertAllowedSegments(segments, use)

@@ -52,6 +52,16 @@ export class WorkspaceReader {
     }
   }
 
+  async has(input: string): Promise<boolean> {
+    try {
+      const segments = parseRelativePath(input)
+      if (segments.length === 0) return false
+      return (await fs.lstat(await this.access.resolveForRead(segments, 'read'))).isFile()
+    } catch {
+      return false
+    }
+  }
+
   async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
     const segments = parseRelativePath(input)
     if (segments.length === 0) throw new WorkspaceError(400, 'bad_path', 'That path is a folder.')

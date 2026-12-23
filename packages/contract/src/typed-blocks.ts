@@ -107,16 +107,24 @@ function within(line: string, containers: readonly Container[]) {
   return { rest, matched }
 }
 
-/** The fenced code blocks of a Markdown text, as CommonMark reads them, in lists and quotes too. */
-export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
-  const lines = text.split(/\r\n|\n|\r/)
-  if (lines.at(-1) === '') lines.pop()
+/**
+ * Lists and quotes inside each other that are followed; what is deeper counts as words. Each one costs a look at the rest of
+ * the line, so without an end one long line of bullets would hold up the server (RT.U1-24e).
+ */
+export const NESTED_MAX = 32
+
+/** Reads a Markdown text line by line, without the line ends, and finds its fenced code blocks as CommonMark does. */
+export function fenceReader() {
   const found: Fence[] = []
   let containers: Container[] = []
   let fence: Fence | null = null
   /** What the line before is, when not everything may interrupt it: a paragraph, or code by its indent. */
   let open: 'words' | 'indented' | null = null
-  for (const line of lines) {
+  /** Whether this line, read next, would stand in the open fence: as its code, or as its end. */
+  const inside = (line: string): boolean =>
+    fence !== null && within(line, containers).matched === containers.length
+  /** Takes the next line. True when it belongs to a fence: its beginning, its code or its end. */
+  const read = (line: string): boolean => {
     const start = within(line, containers)
     const { matched } = start
     let { rest } = start
@@ -126,15 +134,15 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
         const closes = end && end[2]![0] === fence.mark && end[2]!.length >= fence.length
         if (closes && end[3]!.trim() === '') fence = null
         else fence.lines.push(without(rest, Math.min(widthOf(rest), fence.indent)).text)
-        continue
+        return true
       }
       fence = null
     }
     const before = { containers, open }
     containers = containers.slice(0, matched)
     // Outside the list or quote it stands in a new list may begin with any number.
-    let inside = open !== null && matched === before.containers.length
-    for (;;) {
+    let nested = open !== null && matched === before.containers.length
+    while (containers.length < NESTED_MAX) {
       const shown = spaced(rest)
       const item = RULE.test(shown) ? null : ITEM.exec(shown)
       if (QUOTE.test(shown)) {
@@ -145,14 +153,14 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
         const next = past(rest, marker!.length, false)
         const empty = next.text.trim() === ''
         // Inside it a list begins only with a bullet or 1, and with words.
-        if (inside && (empty || (number !== undefined && Number(number) !== 1))) break
+        if (nested && (empty || (number !== undefined && Number(number) !== 1))) break
         const gap = widthOf(next)
         const wide = !empty && gap <= 4 ? gap : 1
         containers.push({ indent: lead!.length + marker!.length + wide, empty })
         rest = empty ? { ...next, text: '' } : without(next, wide)
       } else break
       open = null
-      inside = false
+      nested = false
     }
     const shown = spaced(rest)
     const opens = OPEN.exec(shown)
@@ -163,27 +171,90 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
       fence = { mark: marks![0]!, length: marks!.length, indent: lead!.length, language, lines: [] }
       found.push(fence)
       open = null
-    } else if (shown.trim() === '' || RULE.test(shown) || HEADING.test(shown)) {
+      return true
+    }
+    if (shown.trim() === '' || RULE.test(shown) || HEADING.test(shown)) {
       if (shown.trim() !== '' || open === 'words') open = null
     }
     // Words right after a paragraph go on with it, also without the marks of its list or quote.
     else if (before.open === 'words' && open) containers = before.containers
     else open = widthOf(rest) < 4 ? 'words' : 'indented'
+    return false
   }
+  return { inside, read, found: found as readonly Fence[] }
+}
+
+/** The fenced code blocks of a Markdown text, in lists and quotes too. */
+export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
+  const lines = text.split(/\r\n|\n|\r/)
+  if (lines.at(-1) === '') lines.pop()
+  const { read, found } = fenceReader()
+  lines.forEach(read)
   return found.map(({ language, lines: code }) => ({ language, code: code.join('\n') }))
 }
 
 const TITLE_MAX = 80
-/** What a page or a drawing calls itself, in one line; "Page" or "Drawing" when it doesn't say. */
-export function typedBlockTitle(kind: TypedBlockKind, code: string): string {
-  // The title of a page stands near its beginning.
-  const [, words = ''] = /<title(?:\s[^<>]*)?>([^<]{1,400})/i.exec(code.slice(0, 20_000)) ?? []
-  const line = words
+const HEADING_WORDS = /<h([1-6])(?:\s[^<>]*)?>/gi
+
+/** One line without tags, or ''. */
+function plainLine(html: string): string {
+  const line = html
+    .replace(/<[^<>]*>/g, ' ')
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/[\p{C}\p{Z}\s]+/gu, ' ')
     .trim()
-  const short = [...line].slice(0, TITLE_MAX).join('').trim()
-  return short || (kind === 'page' ? 'Page' : 'Drawing')
+  return [...line].slice(0, TITLE_MAX).join('').trim()
+}
+
+/** Only A to Z: `toLowerCase` makes some letters longer ("İ"), and every place after one would be off. */
+const sameLengthLower = (text: string) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+
+/** Text without what isn't shown: each of these begins and ends with its own words. */
+function withoutHidden(html: string): string {
+  let shown = html
+  for (const [begin, end] of [
+    ['<!--', '-->'],
+    ['<script', '</script'],
+    ['<style', '</style'],
+  ] as const) {
+    const [lower, parts] = [sameLengthLower(shown), [] as string[]]
+    let at = 0
+    for (;;) {
+      const from = lower.indexOf(begin, at)
+      parts.push(shown.slice(at, from < 0 ? undefined : from))
+      const to = from < 0 ? -1 : lower.indexOf(end, from)
+      if (to < 0) break
+      at = to + end.length
+    }
+    shown = parts.join(' ')
+  }
+  return shown
+}
+
+/** The words of the first heading that has any. */
+function firstHeading(page: string): string {
+  const shown = withoutHidden(page)
+  const lower = sameLengthLower(shown)
+  for (const found of shown.matchAll(HEADING_WORDS)) {
+    const from = found.index + found[0].length
+    const to = lower.indexOf(`</h${found[1]}`, from)
+    if (to < 0) return ''
+    const words = plainLine(shown.slice(from, Math.min(to, from + 2000)))
+    if (words !== '') return words
+  }
+  return ''
+}
+
+/**
+ * What a page or a drawing calls itself, in one line: its title, a page's first heading (RT.U1-22), else "Page" or "Drawing".
+ */
+export function typedBlockTitle(kind: TypedBlockKind, code: string): string {
+  // Both stand near the beginning of a page.
+  const start = code.slice(0, 20_000)
+  const [, words = ''] = /<title(?:\s[^<>]*)?>([^<]{1,400})/i.exec(start) ?? []
+  const title = plainLine(words)
+  if (title !== '' || kind === 'drawing') return title || 'Drawing'
+  return firstHeading(start) || 'Page'
 }
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
 

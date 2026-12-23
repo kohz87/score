@@ -26,6 +26,12 @@ export const NETWORK_NOTE = {
 }
 export const FOLDER_WARNING =
   'Commands in this folder can change its Git settings and scripts. Look at what changed before you run Git, install or build here yourself.'
+/** What a new agent may do without a question, said before it is added (RT.U1-24a; the table of RT-runtime.md 7.2). */
+export const FOLDER_RIGHTS =
+  'Without asking, it can read, write and edit files in its folder, and run commands there that raise no warning. Commands run in a sandbox without network. You can change this later on its page, under Where it works.'
+/** The same once more, when it is there. */
+export const FOLDER_RIGHTS_SHORT =
+  'Without asking, it can change files there and run commands that raise no warning, without network.'
 export const RESETS = 'Questions you allowed for this job will be asked again.'
 
 /** Only what changed. The server ends the grants of the agent when one of these changes. */

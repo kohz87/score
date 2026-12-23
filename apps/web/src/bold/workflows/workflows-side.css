@@ -4,7 +4,8 @@
   box-sizing: border-box;
   width: 240px;
   overflow-y: auto;
-  padding: var(--s4) var(--s3);
+  /* The heading is on the line of the workflow's name. */
+  padding: var(--s3) var(--s3) var(--s4);
   border-right: 1px solid var(--line2);
   display: flex;
   flex-direction: column;

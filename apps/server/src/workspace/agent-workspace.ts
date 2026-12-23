@@ -1,5 +1,6 @@
 import { rootPolicyFor, type RootPolicyConfig } from './root-policy.ts'
 import type { WorkspaceInfo } from '@score/contract'
+import { folderAlias } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { checkRoot, type RootPolicy } from './policy.ts'
@@ -7,6 +8,8 @@ import { Workspace, type WriteEvent } from './workspace.ts'
 
 export interface AgentWorkspaces {
   info(agentId: string): Promise<WorkspaceInfo & { cwd: string | null }>
+  /** What the agent calls its folder (`/workspace` in a sandbox), or null. */
+  alias(agentId: string): string | null
   /**
    * Opens the agent's workspace; throws 409 `workspace_unavailable` with the reason when it has none. `checkRoot` sees
    * the resolved root first (the Workspace routes refuse a root that changed since the page showed it).
@@ -61,5 +64,5 @@ export function createAgentWorkspaces(
     checkResolved?.(state.root)
     return Workspace.open(state.root, policy, onWrite)
   }
-  return { info, open }
+  return { info, open, alias: (agentId) => folderAlias(port.engines.engineOf(agentId)) }
 }

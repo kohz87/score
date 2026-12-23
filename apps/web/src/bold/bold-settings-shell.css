@@ -87,6 +87,7 @@
 /* A section that is one card (Notifications, Advanced) stands on the page like the others: its title is the page's. */
 .bold-settings-page .setmain > .settings-card {
   padding: 0;
+  border: 0;
   background: none;
 }
 
@@ -231,7 +232,7 @@
 /* The classic Settings cards keep their data and behaviour; the bold shell changes only their surface. */
 .bold-settings-page .settings-card {
   background: var(--panel);
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);
   gap: var(--s3);
@@ -318,32 +319,4 @@
   background: var(--code-bg);
   color: var(--code-ink);
   border-radius: var(--r-in);
-}
-
-.bold-settings-page .settings-origins {
-  border: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2) var(--s4);
-}
-
-.bold-settings-page .settings-check {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 44px;
-}
-
-.bold-settings-page .settings-check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--ink);
-  flex: none;
-}
-
-/* One choice to a line. */
-.bold-settings-page .settings-origins:has(> .settings-check) {
-  flex-direction: column;
-  gap: var(--s1);
 }

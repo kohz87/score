@@ -16,7 +16,7 @@ const MAX_SECONDS = 86_400
 
 /**
  * SA.3 part 10 (decision 173): the agent's ceiling for its subagents. Hermes agents get the limits; Claude Code gets
- * an on/off; Codex says it isn't supported yet. A job or a chat can only narrow what is set here. Helpers of Score's own
+ * an on/off; Codex has none (SubagentsRow says so). A job or a chat can only narrow what is set here. Helpers of Score's own
  * agents work with the agent's model and Score's own limits of steps and time, so those three fields aren't drawn.
  */
 export function SubagentsCard({ agent }: { agent: AgentDetail }) {
@@ -67,17 +67,6 @@ function SubagentsForm({
   const [minutes, setMinutes] = useState(
     value.timeoutSeconds === null ? '' : String(value.timeoutSeconds / 60),
   )
-  if (value.control === 'none') {
-    return (
-      <>
-        <p className="bold-mc-strong">Subagents aren’t supported here yet</p>
-        <p className="small muted">
-          Score can’t turn them off or follow them on Codex yet, so it asks this agent not to use
-          them. That’s a request, not a limit.
-        </p>
-      </>
-    )
-  }
   const concurrent = whole(atOnce)
   const stepCount = steps.trim() === '' ? null : whole(steps)
   const seconds = minutes.trim() === '' ? null : Math.round(Number(minutes) * 60)
@@ -196,7 +185,7 @@ function SubagentsForm({
         </>
       )}
       <span className="row">
-        <button type="submit" className="btn" disabled={save.isPending || !valid}>
+        <button type="submit" className="btn primary" disabled={save.isPending || !valid}>
           {save.isPending ? 'Saving…' : 'Save'}
         </button>
         {save.isSuccess && (

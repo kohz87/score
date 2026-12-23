@@ -1,7 +1,6 @@
 import type { AgentDetail } from '@score/contract'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
-import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { AgentConnectorsSection } from './AgentConnectorsSection.tsx'
 import { agentCan, sectionGap } from './engine-sections.ts'
 import { MemorySection } from './MemorySection.tsx'
@@ -11,6 +10,7 @@ import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
 import { ScoreProfileCard } from './ScoreProfileCard.tsx'
 import { ScoreSafetySection } from './ScoreSafetySection.tsx'
 import { SectionGap } from './SectionGap.tsx'
+import { SubagentsRow } from './SubagentsRow.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
 /**
@@ -32,6 +32,7 @@ export function ScoreSections({
   initialOpen?: string
 }) {
   const profile = useProfile(agent.id)
+  const [subagents, setSubagents] = useState(initialOpen === 'subagents')
   return (
     <>
       <section
@@ -62,13 +63,24 @@ export function ScoreSections({
         {profile.data ? (
           <RunsOnScoreCard agent={agent} profile={profile.data} initialOpen={initialOpen} />
         ) : (
-          <p className="bold-agent-gap">
-            <b>{agent.model?.label ?? 'Model unavailable'}</b>
-            {agent.model && ` · Through ${agent.model.via}.`}
-            {agent.model?.fallback && ` If it’s unavailable: ${agent.model.fallback}.`}
-          </p>
+          <>
+            <p className="bold-agent-gap">
+              <b>{agent.model?.label ?? 'Model unavailable'}</b>
+              {agent.model && ` · Through ${agent.model.via}.`}
+              {agent.model?.fallback && ` If it’s unavailable: ${agent.model.fallback}.`}
+            </p>
+            {!profile.isLoading && agentCan(agent, 'subagents') && (
+              // Its helpers are no part of the profile: they can be set when it can’t be read.
+              <div className="bold-rows">
+                <SubagentsRow
+                  agent={agent}
+                  open={subagents}
+                  onToggle={() => setSubagents(!subagents)}
+                />
+              </div>
+            )}
+          </>
         )}
-        {agentCan(agent, 'subagents') && <SubagentsCard agent={agent} />}
       </section>
       {menu}
       <ScoreSafetySection agent={agent} profile={profile.data} initialOpen={initialOpen} />

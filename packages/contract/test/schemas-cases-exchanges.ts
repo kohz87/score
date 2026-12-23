@@ -176,6 +176,7 @@ export const exchangeCases = [
     {
       ...{ key: 'file:builder/a.md', source: 'written', agentId: 'builder', name: 'a.md' },
       ...{ target: { kind: 'workspace', path: 'a.md' }, draftId: null, size: null },
+      ...{ fromCommand: true, removed: false },
       at: '2026-12-23T00:00:00.000Z',
     },
     { key: 'file:builder/a.md', source: 'guessed', agentId: 'builder', name: 'a.md' },
@@ -184,7 +185,7 @@ export const exchangeCases = [
     'ChatResultsJobSchema',
     {
       ...{ jobId: 'job_1', title: 'A page', isDefault: false, at: '2026-12-23T00:00:00.000Z' },
-      ...{ files: [], pages: [], more: false, outside: 0 },
+      ...{ files: [], pages: [], more: false, outside: 0, cut: false, morePages: false },
     },
     { jobId: 'job_1', title: 'A page', files: [], outside: -1 },
   ],

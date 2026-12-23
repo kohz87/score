@@ -35,6 +35,10 @@ export function engineOfRuntime(runtime: string | null | undefined): Engine | nu
   return OFFERED.has(runtime) ? (runtime as Engine) : null
 }
 
+/** What an agent of this engine calls its own folder, where that isn't the folder's real path. */
+export const folderAlias = (engine: Engine | null): string | null =>
+  engine === 'score' ? '/workspace' : null
+
 /** An engine whose agents Score keeps itself. */
 export type OwnEngine = Exclude<Engine, 'hermes'>
 export const isOwnEngine = (engine: Engine): engine is OwnEngine => engine !== 'hermes'

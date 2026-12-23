@@ -1,8 +1,7 @@
 import type { AgentDetail } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { EffortChatsCard } from '../efforts/EffortChatsCard.tsx'
 import { ModelChatsCard } from '../models/ModelChatsCard.tsx'
 import { codingAgentsQuery } from '../../routes/team/coding-agent-queries.ts'
@@ -16,7 +15,9 @@ import { turnedOffReason } from '../../routes/team/turned-off.ts'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
 import { EngineChange } from './EngineChange.tsx'
 import { changeableEngine } from './engine-change-model.ts'
+import { PartRow } from '../parts/PartRow.tsx'
 import { SectionGap } from './SectionGap.tsx'
+import { SubagentsRow } from './SubagentsRow.tsx'
 import { ToolsSection } from './ToolsSection.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
@@ -40,6 +41,7 @@ export function CodingSections({
 }) {
   const queryClient = useQueryClient()
   const list = useQuery(codingAgentsQuery)
+  const [subagentsOpen, setSubagentsOpen] = useState(initialOpen === 'subagents')
   const coding = list.data?.find((item) => item.id === agent.id)
   // The page scrolls to a link's section when the agent is read, and these sections come after that: once more here.
   const { hash } = useLocation()
@@ -82,15 +84,20 @@ export function CodingSections({
               coding={coding}
               onChanged={changed}
             />
-            {engine && (
-              <div className="bold-engine-row">
-                <span className="bold-model-label">Engine</span>
-                <EngineChange agent={agent} from={engine} />
-              </div>
-            )}
+            <div className="bold-rows" data-more>
+              {engine && (
+                <PartRow label="Engine">
+                  <EngineChange agent={agent} from={engine} />
+                </PartRow>
+              )}
+              <SubagentsRow
+                agent={agent}
+                open={subagentsOpen}
+                onToggle={() => setSubagentsOpen(!subagentsOpen)}
+              />
+            </div>
             <ModelChatsCard agentId={agent.id} own={agent.model?.id} />
             <EffortChatsCard agentId={agent.id} />
-            <SubagentsCard agent={agent} />
           </div>
           {menu}
           <section className="bold-agent-section" id="agent-safety" aria-labelledby="coding-safety">

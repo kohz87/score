@@ -83,7 +83,6 @@
 /* Above the card's own link, and quiet: the card leads to the agent, this one to its chat. */
 [data-ui='bold'] .bold-agentcard-message {
   position: relative;
-  align-self: flex-start;
   background: transparent;
   color: var(--muted);
 }

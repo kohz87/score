@@ -1,0 +1,113 @@
+import type {
+  Board,
+  BoardAuthor,
+  BoardChange,
+  BoardChangeRequest,
+  BoardChangeResult,
+  BoardChanges,
+  BoardNewItem,
+  StoredBoardChange,
+} from '@score/contract'
+import { connected, copyOf, draw, YOU, type BoardCopy } from './board-copy.ts'
+
+// A server of boards for tests (unit tests here and e2e/v2-boards-page.spec.ts), written from contract section 28: numbers
+// without gaps, the first answer for an id that comes again, conflicts, cards that are gone. Not part of the app.
+
+export const agentOf = (id: string): BoardAuthor => ({ kind: 'agent', id, name: id })
+
+let made = 0
+/** An id that is a UUID, and the same in every run. */
+export const testId = (): string => `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`
+
+export const testCard = (over: Partial<BoardNewItem> = {}): BoardNewItem => ({
+  ...{ id: testId(), kind: 'sticky', x: 60, y: 90, w: 180, h: 80, colour: '#ffd666' },
+  text: 'Draft notes',
+  ...over,
+})
+
+export class TestBoard {
+  copy: BoardCopy = { seq: 0, items: new Map(), links: new Map() }
+  history: StoredBoardChange[] = []
+  private answers = new Map<string, BoardChangeResult>()
+  /** Who wrote the text a card has now. */
+  private textBy = new Map<string, BoardAuthor>()
+  /** Told of each change, once and in turn. */
+  onChange: (change: StoredBoardChange) => void = () => {}
+
+  constructor(
+    readonly id = 'board-1',
+    public name = 'Release 2.4 plan',
+  ) {}
+
+  send(requests: readonly BoardChangeRequest[], by: BoardAuthor = YOU) {
+    const results = requests.map(({ changeId, change }) => {
+      const known = this.answers.get(changeId)
+      if (known) return known
+      const result = this.apply(changeId, change, by)
+      this.answers.set(changeId, result)
+      return result
+    })
+    return { seq: this.copy.seq, results }
+  }
+  /** One change of somebody else. */
+  act(change: BoardChange, by: BoardAuthor = agentOf('builder')): BoardChangeResult {
+    return this.send([{ changeId: testId(), change }], by).results[0]!
+  }
+
+  since(seq: number): BoardChanges {
+    const reset = seq > this.copy.seq || this.copy.seq - seq > 500
+    return { seq: this.copy.seq, reset, changes: reset ? [] : this.history.slice(seq) }
+  }
+  read(): Board {
+    const { seq, items, links } = this.copy
+    return {
+      ...{ id: this.id, name: this.name, seq },
+      ...{ items: [...items.values()], links: [...links.values()] },
+    }
+  }
+
+  private apply(changeId: string, change: BoardChange, by: BoardAuthor): BoardChangeResult {
+    const { items, links } = this.copy
+    const gone = { status: 'gone' } as const
+    if (change.type === 'connect') {
+      if (!items.has(change.from) || !items.has(change.to)) return gone
+      if (connected(links.values(), change.from, change.to)) {
+        const first = this.history.findLast(
+          ({ change: old }) =>
+            old.type === 'connect' && old.from === change.from && old.to === change.to,
+        )!
+        return { status: 'applied', seq: first.seq }
+      }
+    } else if (change.type === 'disconnect') {
+      if (!links.has(change.id)) return gone
+    } else if (change.type !== 'add') {
+      const item = items.get(change.id)
+      if (!item) return gone
+      if (change.type === 'text' && change.baseRev !== item.textRev)
+        return {
+          ...{ status: 'conflict', current: item.text, currentRev: item.textRev },
+          by: this.textBy.get(item.id) ?? item.by,
+        }
+    }
+    const seq = this.copy.seq + 1
+    const layer =
+      change.type === 'add'
+        ? seq
+        : change.type === 'layer'
+          ? change.to === 'front'
+            ? seq
+            : -seq
+          : null
+    const stored: StoredBoardChange = {
+      ...{ boardId: this.id, seq, changeId, change, by, owner: null, layer },
+      ...{ runId: null, at: '2026-12-23T08:00:00.000Z', undoes: null },
+    }
+    const next = copyOf(this.read())
+    draw(next.items as Map<string, never>, next.links as Map<string, never>, change, stored)
+    this.copy = { ...next, seq }
+    if (change.type === 'text') this.textBy.set(change.id, by)
+    this.history.push(stored)
+    this.onChange(stored)
+    return { status: 'applied', seq }
+  }
+}

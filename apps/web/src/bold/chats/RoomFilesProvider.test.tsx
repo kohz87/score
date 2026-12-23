@@ -11,6 +11,18 @@ import { isViewerWork } from './panel-model.ts'
 import { RoomFilesProvider } from './RoomFilesProvider.tsx'
 
 // RT.U1-13: a file named anywhere in a chat opens in the panel of that chat.
+// What the server says of the names in a text, known at once: every one inside the folder is there, but for "missing".
+vi.mock('./named-files.ts', () => ({
+  NamedFiles: class {
+    subscribe = () => () => undefined
+    show = () => () => undefined
+    refresh = () => undefined
+    pathOf = (_: string, name: string) => {
+      const path = name.replace(/^\/workspace\//, '')
+      return /^[/~]|missing/.test(path) ? null : path
+    }
+  },
+}))
 beforeEach(() => {
   vi.stubGlobal('fetch', () => Promise.resolve(new Response(null, { status: 503 })))
 })
@@ -101,6 +113,22 @@ test('a link, a name in code letters, a chip and a step open the file they name'
   })
   expect(await click([step('read_file', 'Makefile', 'all:')], 'Makefile')).toEqual(['file', 'builder/Makefile']) // prettier-ignore
   expect(await click([step('search_files', 'cursor in api/', 'api/a.py:6\nnone')], 'api/a.py:6')).toEqual(['file', 'builder/api/a.py']) // prettier-ignore
+})
+
+test('NEW U1-22b: the path a command wrote to is a link in every way of writing it, and a missing file is none', () => {
+  const saved = 'I saved the page as `/workspace/coffee.html`, see [it](/workspace/coffee.html) or /workspace/coffee.html. Not missing.html, `missing.html` or `/workspace/missing.html`.' // prettier-ignore
+  const links = [...show('/b?room=r1', [text(saved)]).querySelectorAll('a')]
+  expect(links.map((link) => link.textContent)).toEqual([
+    ...['/workspace/coffee.html', 'it', '/workspace/coffee.html'],
+  ])
+  for (const link of links)
+    expect(new URLSearchParams(link.getAttribute('href')!.split('?')[1]).get('file')).toBe(
+      'builder/coffee.html',
+    )
+  // The sentence reads as before.
+  expect(screen.getByRole('article').textContent).toContain(
+    'I saved the page as /workspace/coffee.html, see it or /workspace/coffee.html. Not missing.html, missing.html or /workspace/missing.html.',
+  )
 })
 
 test('a page handed over is a card that says where it opens; other files stay chips', () => {

@@ -10,6 +10,7 @@ import {
   stateArgs,
   type DockerTarget,
 } from './docker-args.ts'
+import type { FolderWatch } from '../made-files/watch.ts'
 import { askDocker, keepOutput, startDocker, waited, type DockerClient } from './docker-client.ts'
 import { abortOf, createLiveRuns, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
 import { createRemover } from './removal.ts'
@@ -40,6 +41,7 @@ export interface DockerDeps extends DockerClient {
   ): { program: readonly string[]; stdin: Buffer }
   /** `cleanUp`: until Docker has listed what an earlier server left, a new container could be taken for one of those. */
   leftoversListed(): boolean
+  watch?: FolderWatch
 }
 
 export const OUTPUT_MAX_BYTES = 1024 * 1024
@@ -150,5 +152,5 @@ export function createDockerSandbox(deps: DockerDeps): DockerSandbox {
     }
   }
 
-  return createLiveRuns(deps.clock, remover, execute)
+  return createLiveRuns(deps.clock, remover, execute, deps.watch)
 }

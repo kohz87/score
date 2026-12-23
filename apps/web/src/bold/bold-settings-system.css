@@ -29,17 +29,23 @@
   align-items: flex-end;
 }
 
-.bold-settings-page .logs-controls label {
+.bold-settings-page .logs-controls > .settings-pill {
+  min-height: 44px;
+}
+
+/* On the card's ground a field has the field's. */
+.bold-settings-page .logs-controls :is(select, input[type='search']) {
+  width: 100%;
+  background-color: var(--field);
+}
+
+.bold-settings-page .logs-controls label:not(.check) {
+  flex: 1 1 140px;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
   color: var(--muted);
   font-size: 13px;
-}
-
-.bold-settings-page .logs-controls label:has(input[type='checkbox']) {
-  flex-direction: row;
-  align-items: center;
 }
 
 .bold-settings-page .logs-scroll {
