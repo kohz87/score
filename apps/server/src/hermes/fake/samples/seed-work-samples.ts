@@ -93,11 +93,11 @@ function seedTasks(sqlite: DatabaseSync, worker: string, nowMs: number): void {
   move(3, looked, 'request_review', 'It takes 40 seconds, but every row is there. Good enough?')
   const stuck = task(28, 'Check the links in the notes', 'reviewer', 'List the broken ones.')
   move(2, stuck, 'block', 'Two links need a sign-in I don’t have. Shall I leave them out?')
-  // `[fake:hold]`: the made-up agent goes on with it until somebody stops it.
+  // `[fake:hold]`: the made-up agent goes on with it until somebody stops it. Not builder, who answers comments in Code.
   const doing = task(
     1,
     'Fix the same mistake in the audit log',
-    'builder',
+    'designer',
     'As in the feed. [fake:hold]',
   )
   move(1, doing, 'start')

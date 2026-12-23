@@ -304,5 +304,7 @@ test('every rail page is found by its name once typed, Reports by “usage” to
     )
   for (const item of RAIL_ITEMS) expect(pages(item.label)).toContain(item.to)
   expect(pages('usage')).toEqual(['/b/reports'])
+  // No page of the rail any more, but still found by its name (RT.U1-30).
+  expect(pages('needs you')).toEqual(['/b/needs-you'])
   expect(pages('')).toEqual([])
 })

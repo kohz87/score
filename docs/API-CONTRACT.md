@@ -341,6 +341,10 @@ type WorkItem = { kind: 'run'; run: RunSummary } | { kind: 'attempt'; attempt: A
 
 ### `GET /api/stream?since=<seq>&epoch=<epoch>`, `text/event-stream`
 
+- **Paired browsers only, in every mode** (RT.U1-30): the events hold what people and agents write. Without a paired session the
+  answer is `401 not_paired` before anything else of the stream, no `stream.hello` either. Signing out, revoking and the end of a
+  session close its open streams (on this computer an ended session within the hour). The page then asks `GET /api/session` and,
+  when that says `paired: false`, goes to `/pair`.
 - Resume with the `Last-Event-ID` header (wins over `since`). `epoch` is the value from the last `stream.hello`
   the client saw. The first connection has no epoch yet, so the client **manages reconnects itself**:
   close the EventSource on error and open a new one with `?since=<lastSeq>&epoch=<epoch>` (backoff 0.5–10 s).
@@ -1454,7 +1458,7 @@ string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; wa
   - `CodingSignInRun` is `{ id, state: 'starting' }`, `{ id, state: 'waiting', address, code, secondsLeft: number|null }`, `{ id, state: 'ending' }` or `{ id, state: 'ended', outcome }` (kept for 10 minutes) with `outcome`
     `signed_in` (its own status says so), `unconfirmed` (ended well, status doesn't say so), `cancelled`, `expired`, `refused` (device code login isn't allowed), `unrecognised`, `failed`. `address` is always
     `https://auth.openai.com/<path>` without user, port, query or fragment. No code within 60 seconds is `unrecognised`; the whole takes 16 minutes at most.
-  - The address and the code are in these answers only: never in `/api/stream` (an unpaired browser on this computer can read it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
+  - The address and the code are in these answers only: never in `/api/stream` (every paired browser reads it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
 - `GET /api/coding-agents` → `{ items: CodingAgent[] }`: `{ id; name; role; instructions: string; instructionsEtag: string; runtime; workspace; permission: 'read-only'|'workspace-write'|'full';
 model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolean; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `maySchedule` (default false) is only a setting of switched runtimes: `true` for another one is `400`. `quotaFloorPercent` (0–50, default **10**, for Claude Code and Antigravity **20**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
 - `GET /api/coding-agents/backend` → `CodingBackend` `{ kind: 'unit'|'process-group'; note: string; checks: { name; ok; detail }[]; checkedAt }` (7.7a): how coding runs launch now. `unit` = each run is a supervised systemd user service whose end Score proves from the service's cgroup; `process-group` = the fallback (the CLI dies with Score, tools it started may keep running until Score restarts and stops them). `checks` is the capability check behind the choice (manager reachable, cgroup v2, linger, socket path, unit properties accepted, Python, notify socket). **H** `POST /api/coding-agents/backend/check` `{}` → the same shape after rerunning the check ("Check again"); new runs follow it, a run already started keeps its backend. In `heldGroups`, a held supervised run has `pgid: 0` and `unit` set; `canRelease` is true once Score cannot read the service at all (releasing records a waiver, signals nothing).
@@ -3742,7 +3746,7 @@ too (`401 not_paired`).
 
 | Endpoint | Does |
 | --- | --- |
-| **H** `GET /api/apps` | → `AppList` `{ apps: AppSummary[] }` |
+| **H** `GET /api/apps` | → `AppList` `{ apps: AppSummary[], scripts }`: `scripts` as in `AppDetail`, whether the small pictures run |
 | **H** `GET /api/apps/:id` | → `AppDetail` |
 | **H** `POST /api/apps` `{ roomId, messageId, file, etag, name? }` | → `201` `AppDetail`. `Idempotency-Key` honoured |
 | **H** `POST /api/apps/check` `{ roomId, messageId, file, etag }` | only reads the page and stores nothing → `AppCheck` `{ name, problems }`: the name it would get, and sentences on what won't work. For the dialog before saving; refused as saving would be |
@@ -3770,7 +3774,8 @@ too (`401 not_paired`).
   `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
   `GET /api/messages/:messageId/blocks/:block`), and `messageId` is that of the request (`400` for another). The server reads the text
   itself; no request holds HTML, an author or a run (`400`). `etag` is the workspace file's as the person saw it (null for an upload
-  and for a typed page); another one by now is `412 precondition_failed`. HTML of at most 2 MB, name of at most 80 characters on one line.
+  and for a typed page); another one by now is `412 precondition_failed`. HTML of at most 2 MB, name of at most 80 characters
+  on one line. Hidden characters and those that turn the letters around are taken out of names and of agents' notes (`seenLine`).
 - **Versions** `{ n, by, at, note, state }`, `state` `waiting`, `accepted` or `declined`. A version's text never changes and numbers only
   grow. A person's version runs at once; an agent's waits until a person accepts it. New data needs nobody's yes.
 - **`refresh`**: `'never'`, `'on_open'`, `{ job }` (a repeating job, section 22) or `{ recipeSchedule }` (the id of its recipe). A request names
@@ -3791,6 +3796,9 @@ too (`401 not_paired`).
   - `older`: "This app's buttons work in Chrome or Edge 153 or newer."
   - `other`: the same. A browser on another computer without HTTPS says nothing about itself and gets this too, also Chrome;
     a page knows by `isSecureContext`, and then says "This app's buttons work over HTTPS, or on the computer Score runs on."
+- **A small picture** on the page of the apps is the same page in the same closed frame, with `GET …/data` and the news of new data. The web app
+  sends nothing else for it: it saves no state, refuses each question itself and starts no refresh. Where scripts don't run, and for an app that
+  hangs, floods, takes the keyboard or fills the tab's history, it is the page with `?still=1`.
 - **At most 100 different scripts** in a page (`APP_SCRIPTS_MAX`): over it none runs, `problems` names it, and the page says so above the app.
 - **The page** is `no-store`: one address answers a frame, a tab and another browser differently. If an `ETag` is ever added, it includes
   whether scripts run (and not only the version's text), or an updated browser goes on running a page it kept, or never starts to.

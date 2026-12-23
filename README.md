@@ -61,6 +61,12 @@ you look at it and use it, and you can always go back. If you allow it, an app m
 
 ![An app that runs: a cost dashboard with the figures of a week, and above it a new version that waits to be looked at or used](docs/screenshots/apps.png)
 
+### Code
+
+**Code** opens the folder of an agent, or a project: its files with an editor, a terminal whose commands run in a sandbox without
+network, and comments on a line that the agent answers right there. A push or a pull shows you a card first, and nothing leaves this
+computer before you allow it.
+
 ### Needs you and questions
 
 When an agent wants to run a risky command, an exchange between agents uses up its turns, or an agent asks you something,

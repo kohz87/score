@@ -12,6 +12,7 @@ import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
 import { PreviewWords, SaveAsApp } from './apps/SaveAsApp.tsx'
 import { boldAgentWorkspaceLink } from './bold-links.ts'
 import { AgentName } from './BoldWorkbenchAgentName.tsx'
+import { codeLink } from './code/code-links.ts'
 import { agentFileLink } from './chats/files-model.ts'
 import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
 import {
@@ -215,9 +216,12 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
           {draft.agentId !== null && <AgentName agent={agent} id={draft.agentId} />}
           {draft.target.kind === 'typed' && <span>From a message in the chat</span>}
           {draft.target.kind === 'workspace' && draft.agentId !== null && (
-            <Link to={boldAgentWorkspaceLink(draft.agentId, draft.target.path)}>
-              Open in the workspace
-            </Link>
+            <>
+              <Link to={codeLink(`agent:${draft.agentId}`, draft.target.path)}>Open in Code</Link>
+              <Link to={boldAgentWorkspaceLink(draft.agentId, draft.target.path)}>
+                Open in the workspace
+              </Link>
+            </>
           )}
         </>
       }

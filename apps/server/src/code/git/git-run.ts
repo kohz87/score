@@ -49,12 +49,18 @@ export type GitAsk =
   | { act: 'switch'; head: string | null; branch: string; create: boolean }
   | { act: 'undo'; body: Buffer }
   | TransferAsk
+  | ReviewAsk
 /** `transfer.ts`. `name`: of the file; `known`: commits that needn't be in it; `tracking`: the ref that says what the remote has. */
 export type TransferAsk =
   | { act: 'pack'; head: string; branch: string; name: string; known: readonly string[] }
   | { act: 'aim'; head: string | null; branch: string }
   | ({ act: 'pull'; branch: string; name: string; packed: boolean; source: string } & Tracked)
   | ({ act: 'pushed'; branch: string; remote: string } & Tracked)
+/** `review-git.ts` */
+export type ReviewAsk =
+  | { act: 'branchTip'; branch: string }
+  | { act: 'compare'; base: string; id: string }
+  | { act: 'texts'; id: string; paths: readonly string[] }
 interface Tracked {
   id: string
   tracking: string
@@ -103,6 +109,11 @@ const DoneSchema = z.object({
   settings: bytes.optional(),
   tips: z.array(z.string().refine(isId)).max(TIPS_MAX).optional(),
   moved: z.boolean().optional(),
+  changes: z
+    .array(z.object({ path: bytes, from: bytes.nullable(), text: bytes.nullable() }))
+    .max(CODE_PATHS_MAX)
+    .optional(),
+  texts: z.array(z.object({ path: z.string(), text: bytes })).optional(),
 })
 const AnswerSchema = z.discriminatedUnion('outcome', [
   DoneSchema,

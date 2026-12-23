@@ -260,7 +260,6 @@ export class PairingService {
   }
 
   watch(cookie: string | undefined, close: () => void): () => void {
-    if (!this.remote) return () => {}
     const hash = this.sessionHash(cookie)
     if (!hash || !this.isPaired(cookie)) {
       close()
@@ -311,13 +310,7 @@ export class PairingService {
   private scheduleExpiry(hash: string): void {
     clearTimeout(this.#timers.get(hash))
     if (!this.#streams.has(hash)) return
-    const session = this.sessions.getRemote(hash)
-    if (!session) {
-      this.revokeHash(hash)
-      return
-    }
-    const remaining =
-      Math.min(session.expiresAt, session.lastSeenAt + SESSION_IDLE_MS) - this.clock()
+    const remaining = this.untilExpiry(hash)
     if (remaining <= 0) {
       this.revokeHash(hash)
       return
@@ -325,6 +318,15 @@ export class PairingService {
     const timer = setTimeout(() => this.scheduleExpiry(hash), Math.min(remaining, 2_147_483_647))
     timer.unref()
     this.#timers.set(hash, timer)
+  }
+
+  /** Milliseconds a watched session may go on before it is looked at again; 0 or less when it has ended. */
+  private untilExpiry(hash: string): number {
+    // This computer's sessions have one far end and no last use, so an hourly look is enough.
+    if (!this.remote) return this.sessions.has(hash, this.clock()) ? 60 * 60 * 1000 : 0
+    const session = this.sessions.getRemote(hash)
+    if (!session) return 0
+    return Math.min(session.expiresAt, session.lastSeenAt + SESSION_IDLE_MS) - this.clock()
   }
 
   private limitAttempts(peer: string): void {

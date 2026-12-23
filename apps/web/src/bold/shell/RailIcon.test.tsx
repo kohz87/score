@@ -10,7 +10,7 @@ const NAMES: Record<IconName, true> = {
   room: true,
   tasks: true,
   workflows: true,
-  needs: true,
+  bell: true,
   code: true,
   knowledge: true,
   boards: true,
@@ -23,7 +23,7 @@ const NAMES: Record<IconName, true> = {
   more: true,
 }
 
-test('every destination has a drawn icon of one size, also Code, which has no page yet', () => {
+test('every destination has a drawn icon of one size', () => {
   for (const name of Object.keys(NAMES) as IconName[]) {
     const { container, unmount } = render(<RailIcon view={name} />)
     const svg = container.querySelector('svg')!

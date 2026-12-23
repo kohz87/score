@@ -1,4 +1,5 @@
 import { IMAGE_NODE } from '../../runtimes/score/tools/file-script.ts'
+import { REVIEW_SCRIPT } from './box-review.ts'
 import { TRANSFER_SCRIPT } from './box-transfer.ts'
 import { GIT_ENV } from './git-args.ts'
 
@@ -382,8 +383,9 @@ function undo() {
 }
 
 ${TRANSFER_SCRIPT}
+${REVIEW_SCRIPT}
 /** Answered without the state. */
-const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, ...TRANSFERS }
+const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, ...TRANSFERS, ...REVIEWS }
 const ACTS = { stage, unstage, commit, switch: change, discard, undo }
 function answer() {
   try {

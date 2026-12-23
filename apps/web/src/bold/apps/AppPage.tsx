@@ -43,6 +43,9 @@ function Known({ app }: { app: AppDetail }) {
   const [params] = useSearchParams()
   const settings = params.get('view') === 'settings'
   const [look, setLook] = useState<number | null>(null)
+  /** The waiting version that was on the screen first, or that the person looked at last. */
+  const [known, setKnown] = useState(app.waiting)
+  if (known !== app.waiting && (known === null || app.waiting === null)) setKnown(app.waiting)
   const navigate = useNavigate()
   const change = useChangeByAsking(app)
   // Only while that very version waits: answered in another window, or a newer one made, the running one is back.
@@ -77,9 +80,11 @@ function Known({ app }: { app: AppDetail }) {
           key={app.waiting}
           app={app}
           n={app.waiting}
+          instead={known === null || known === app.waiting ? null : known}
           looking={looking && !settings}
           onLook={(n) => {
             setLook(n)
+            if (n !== null) setKnown(n)
             if (n !== null && settings) void navigate(appsLink(app.id), { replace: true })
           }}
         />

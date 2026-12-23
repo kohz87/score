@@ -4,7 +4,8 @@ import { approval, at, job } from './bold-needs-you-helpers.ts'
 import { room as team } from './bold-room-fixture-data.ts'
 import { pair } from './pair.ts'
 
-// RT.U1-6: Needs you shows the room's own cards from every chat, its count is the badge, and answering clears both.
+// RT.U1-6, RT.U1-30: the bell's panel shows the room's own cards from every chat, its count is the badge, and answering
+// clears both.
 
 const crew = { ...team, id: 'crew', name: 'Review crew', everyone: false }
 const direct = {
@@ -110,19 +111,23 @@ const sizes = [
   { width: 390, height: 844 },
 ] as const
 
+/** The panel's edge towards the page. */
+const RULE = (width: number) => (width > 600 ? 1 : 0)
+
 async function openNeeds(page: Page) {
   await mockBoldRoom(page, { handle: waiting(), exchanges: [] })
   await pair(page)
   await page.goto('/b/needs-you')
-  await expect(page.getByRole('heading', { name: 'Needs you', level: 1 })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Needs you' })).toBeVisible()
 }
 
-const cards = (page: Page) => page.locator('.bold-needs-page [data-pin-key]')
+const PANEL = '.bold-needs-panel'
+const cards = (page: Page) => page.locator(`${PANEL} [data-pin-key]`)
 const badge = (page: Page) => page.locator('.bold-nav-count, .bold-tab-count')
 
 /** What a card looks like, without what only its place decides: the job name, its order, its width. */
-const look = async (page: Page, key: string) => {
-  const card = page.locator(`[data-pin-key="${key}"]`)
+const look = async (page: Page, key: string, place = '.main') => {
+  const card = page.locator(`${place} [data-pin-key="${key}"]`)
   // The agent's mark comes with the team, which may be read after the card.
   await expect(card.locator('.bold-request-head .agent-glyph')).toBeVisible()
   return card.evaluate((card) => {
@@ -170,19 +175,25 @@ for (const scheme of ['dark', 'light'] as const) {
           'Team room',
           'Review crew',
           'builder',
-        ])
-        const main = (await page.locator('main.main').boundingBox())!
-        const column = (await page.locator('.bold-needs-page').boundingBox())!
-        // RT.U1-23: the page begins where every page begins; its cards are one column of at most 860px.
-        for (const section of await page.locator('.bold-needs-section').all()) {
-          const box = (await section.boundingBox())!
-          expect(box.x).toBe(column.x)
-          expect(box.width).toBeLessThanOrEqual(860)
-          if (size.width === 1440) expect(Math.round(box.width)).toBe(860)
+        ]) // newest first: two of the same minute, then one a minute older
+        // Beside the rail at 420px; on a phone the whole width, down to the bar with the bell.
+        const panel = (await page.locator(PANEL).boundingBox())!
+        if (size.width > 600) {
+          expect(panel).toEqual({ x: 76, y: 0, width: 420, height: size.height })
+        } else {
+          const bar = (await page.locator('.bold-tabbar').boundingBox())!
+          expect(panel).toEqual({ x: 0, y: 0, width: size.width, height: bar.y })
         }
-        const left = column.x - main.x
-        const right = main.x + main.width - column.x - column.width
-        expect(Math.abs(left - right)).toBeLessThanOrEqual(1)
+        // Every card has the same column, and nothing in it runs out sideways.
+        for (const card of await cards(page).all()) {
+          const box = (await card.boundingBox())!
+          expect(box.x - panel.x).toBe(panel.x + panel.width - box.x - box.width - RULE(size.width))
+        }
+        expect(
+          await page
+            .locator('.bold-needs-scroll')
+            .evaluate((element) => element.scrollWidth - element.clientWidth),
+        ).toBe(0)
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -196,22 +207,22 @@ for (const scheme of ['dark', 'light'] as const) {
       }) => {
         await openNeeds(page)
         const key = 'approval:approval-package'
-        await expect(page.locator(`[data-pin-key="${key}"]`)).toBeVisible()
-        const onPage = await look(page, key)
+        await expect(page.locator(`${PANEL} [data-pin-key="${key}"]`)).toBeVisible()
+        const onPage = await look(page, key, PANEL)
         await page.goto('/b?open=1')
         await expect(page.locator(`[data-pin-key="${key}"]`)).toBeVisible()
         expect(await look(page, key)).toEqual(onPage)
 
         await page.goto('/b/needs-you')
-        const card = page.locator(`[data-pin-key="${key}"]`)
-        const asked = page.locator('[data-pin-key="question:question-branch"]')
+        const card = page.locator(`${PANEL} [data-pin-key="${key}"]`)
+        const asked = page.locator(`${PANEL} [data-pin-key="question:question-branch"]`)
         await asked.getByRole('button', { name: 'main' }).focus()
         await page.keyboard.press('Enter')
         await expect(asked).toHaveCount(0)
         await expect(badge(page)).toHaveText('2')
         await expect(cards(page)).toHaveCount(2)
         // Focus goes on to another card, never to the page body.
-        await expect(page.locator('[data-pin-key]:focus')).toHaveCount(1)
+        await expect(page.locator(`${PANEL} [data-pin-key]:focus`)).toHaveCount(1)
 
         await card.getByRole('button', { name: 'Allow', exact: true }).focus()
         await page.keyboard.press('Enter')

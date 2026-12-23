@@ -68,6 +68,7 @@ const folderEvents = (refs: readonly FolderRef[]): DomainEventDraft[] =>
 
 export function createCodeReviews(deps: CodeReviewsDeps): CodeReviews {
   const { db, ingest, folders, agents, media, git, kick, onError } = deps
+  let closing = false
 
   async function withGit(ref: FolderRef): Promise<OpenFolder> {
     const folder = opened(await folders.openFolder(ref))
@@ -116,6 +117,8 @@ export function createCodeReviews(deps: CodeReviewsDeps): CodeReviews {
     if (state === row.state) return
     const findings = answer
       ? await placed(row, findingsIn(answer.text)).catch((error: unknown) => {
+          // Git was ended with Score: the next start looks at this answer again.
+          if (closing) throw error
           onError(error)
           return []
         })
@@ -139,8 +142,13 @@ export function createCodeReviews(deps: CodeReviewsDeps): CodeReviews {
     for (const row of db.read(notAnswered)) await settle(row).catch(onError)
   }
 
+  const follower = followReplies({ db, ingest, look, onError })
   return {
-    ...followReplies({ db, ingest, look, onError }),
+    idle: () => follower.idle(),
+    close() {
+      closing = true
+      return follower.close()
+    },
 
     async list(ref) {
       const { key } = opened(await folders.openFiles(ref))

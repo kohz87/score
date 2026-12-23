@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { FolderRef } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
+import { HttpError } from '../../errors.ts'
+import { inTime } from '../../runtimes/score/sandbox/docker-client.ts'
+import type { Clock } from '../../runtimes/score/types.ts'
 
 // The rows of Git in `code_commands`: no box starts without one, and after a crash it says whose the box was (U4-1a).
 
@@ -53,6 +56,54 @@ export function createGitRows(db: ScoreDb, clock: () => number = Date.now): GitR
           sqlite.prepare('DELETE FROM code_commands WHERE id = ?').run(row['id']!)
         }
       })
+    },
+  }
+}
+
+/** What Git has begun may finish by itself for so long when Score stops, and then its box is ended. */
+export const GIT_GRACE_MS = 10_000
+const GIT_END_MS = 5_000
+
+export interface StoppableRows extends GitRows {
+  /** Refuses new ones at once, and waits for those under way. Afterwards nothing is stored: the next start calls the rest lost. */
+  close(): Promise<void>
+}
+
+/** The same rows, for a server that stops: everything Git does in a box goes through them. */
+export function stoppableRows(
+  rows: GitRows,
+  deps: {
+    stopCommand(id: string): Promise<unknown>
+    clock: Clock
+    onError(this: void, error: unknown): void
+  },
+): StoppableRows {
+  const { stopCommand, clock, onError } = deps
+  const open = new Map<string, PromiseWithResolvers<void>>()
+  let state: 'open' | 'closing' | 'closed' = 'open'
+  const over = () => Promise.all([...open.values()].map(({ promise }) => promise))
+  return {
+    begin(row) {
+      if (state !== 'open')
+        throw new HttpError(409, 'conflict', 'Score is being stopped, so nothing new starts.')
+      const id = rows.begin(row)
+      open.set(id, Promise.withResolvers())
+      return id
+    },
+    end(id, code) {
+      try {
+        if (state !== 'closed') rows.end(id, code)
+      } finally {
+        open.get(id)?.resolve()
+        open.delete(id)
+      }
+    },
+    async close() {
+      state = 'closing'
+      await inTime(clock, over(), GIT_GRACE_MS)
+      const left = [...open.keys()].map((id) => stopCommand(id).catch(onError))
+      if (left.length > 0) await inTime(clock, Promise.all([...left, over()]), GIT_END_MS)
+      state = 'closed'
     },
   }
 }

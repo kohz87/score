@@ -6,6 +6,8 @@ export type AskingRun = {
   kind: 'orchestration' | 'workflow'
   briefId: string
   name: string
+  /** When the run last changed: when it began to ask, as near as its summary says. */
+  at: string
   /** One per card the run asks for, in the keys the room's run cards register (RunPin). */
   keys: string[]
 }
@@ -22,6 +24,7 @@ export function askingRuns(
       kind: 'orchestration',
       briefId: run.briefId,
       name: run.title,
+      at: run.updatedAt,
       keys: orchestrationNeedEntries(run).map((entry) => `run:${run.id}:${entry.key}`),
     })
   for (const run of workflows)
@@ -30,6 +33,7 @@ export function askingRuns(
       kind: 'workflow',
       briefId: run.briefId,
       name: run.workflowName,
+      at: run.updatedAt,
       keys: workflowNeedEntries(run).map((entry) => `workflow:${run.id}:${entry.key}`),
     })
   return [...runs.values()].filter((run) => run.keys.length > 0)
@@ -40,5 +44,5 @@ export function askingRuns(
  * run may still ask, and a run may be on no chat at all, so the page hands the cards one of these per run.
  */
 export function runJob(run: AskingRun, jobId: string): Job {
-  return { id: jobId, recipe: { kind: run.kind, ref: run.id } } as Job
+  return { id: jobId, recipe: { kind: run.kind, ref: run.id }, updatedAt: run.at } as Job
 }

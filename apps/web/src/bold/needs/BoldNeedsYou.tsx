@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { AgentSummary } from '@score/contract'
 import { useStreamQuery } from '../../data/query-client.ts'
@@ -10,7 +10,6 @@ import { chatAddress } from '../chats/chat-model.ts'
 import { useChatLists } from '../chats/chat-queries.ts'
 import { RoomApprovals } from '../room/ApprovalRequests.tsx'
 import { RoomExchanges } from '../room/ExchangeRequests.tsx'
-import { NeedsFocusTracker } from '../room/NeedsFocusTracker.tsx'
 import { PinsProvider, usePinRegistry } from '../room/PinCards.tsx'
 import { OneAtATime } from '../room/one-at-a-time.tsx'
 import { RoomReportBacks } from '../room/ReportBackRequests.tsx'
@@ -21,6 +20,7 @@ import { teamRoomsQuery } from '../room/room-queries.ts'
 import { BlockedTaskCard } from '../room/RoomTasks.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
 import { NO_CHAT, type NeedsSection } from './needs-model.ts'
+import { sectionAt, useKeptOrder, useKeptRanks } from './needs-order.ts'
 import { useNeedsAnnounce } from './use-needs-announce.ts'
 import { useNeedsEverywhere, type NeedsEverywhere } from './use-needs-everywhere.ts'
 import '../room/bold-room.css'
@@ -140,8 +140,19 @@ function Section({
   )
 }
 
-/** RT.U1-6: everything waiting for an answer, from every chat and workflow run, with the room's own cards. */
-export function BoldNeedsYouPage() {
+/**
+ * RT.U1-6: everything waiting for an answer, from every chat and workflow run, with the room's own cards. The bell's panel
+ * holds it (NeedsPanel.tsx): `title` takes the focus when the last card goes, `engaged` says a person is at the cards.
+ */
+export function NeedsCards({
+  title,
+  open,
+  engaged,
+}: {
+  title: RefObject<HTMLElement | null>
+  open: boolean
+  engaged: boolean
+}) {
   const needs = useNeedsEverywhere()
   const agents = useStreamQuery(agentsQuery).data ?? []
   const approvals = useApprovals()
@@ -149,7 +160,6 @@ export function BoldNeedsYouPage() {
   const chatOf = useChatOf(needs.teamId)
   const pins = usePinRegistry()
   const page = useRef<HTMLDivElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
   const { announcement, questionAnnouncement, onFocusKey } = useNeedsAnnounce({
     cards: pins.cards,
     total: needs.total,
@@ -163,6 +173,15 @@ export function BoldNeedsYouPage() {
   // A later reread is not "Loading…" again: the line is a live region and would be spoken each time.
   const [wasReady, setWasReady] = useState(false)
   if (needs.ready && !wasReady) setWasReady(true)
+  // Newest first until everything is read and drawn, or a person is at the cards: then nothing changes places.
+  const drawnAll = useStillShort(open && wasReady)
+  const hold = open && (engaged || drawnAll)
+  const ranks = useKeptRanks(pins.cards, hold)
+  const order = useKeptOrder(
+    needs.sections.map((section) => ({ id: section.id, at: sectionAt(section, pins.cards) })),
+    hold,
+  )
+  const sections = needs.sections.toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
 
   let empty: ReactNode = null
   if (needs.total === 0 && !needs.incomplete)
@@ -176,21 +195,21 @@ export function BoldNeedsYouPage() {
       )
 
   return (
-    <PinsProvider value={pins.value}>
-      <div ref={page} className="page bold-needs-page" data-ui-page="needs-you">
-        <h1 ref={title} tabIndex={-1}>
-          Needs you
-        </h1>
-        <p className="bold-needs-lede">
-          Everything waiting for your answer, from every chat and workflow run.
-        </p>
+    <PinsProvider value={{ register: pins.value.register, ranks }}>
+      <div
+        ref={page}
+        className="bold-needs-page"
+        onFocus={(event) => {
+          const card = event.target.closest('[data-pin-key]')
+          onFocusKey(card?.getAttribute('data-pin-key') ?? '')
+        }}
+      >
         <span className="bold-sr-only" role="status">
           {announcement}
         </span>
         <span className="bold-sr-only" role="status">
           {questionAnnouncement}
         </span>
-        <NeedsFocusTracker onFocusKey={onFocusKey} />
         {needs.incomplete && (
           <p className="bold-needs-empty" role="alert">
             Couldn’t check everything. There may be more.
@@ -205,7 +224,7 @@ export function BoldNeedsYouPage() {
             <RoomFence />
           </div>
         )}
-        {needs.sections.map((section) => (
+        {sections.map((section) => (
           <Section
             key={section.id}
             section={section}

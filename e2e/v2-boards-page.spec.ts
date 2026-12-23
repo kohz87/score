@@ -305,5 +305,39 @@ test.describe('with fingers', () => {
     await page.waitForTimeout(300)
     expect(server.sent).toHaveLength(1)
     expect(board.copy.items.get(id)).toMatchObject({ x: 110, y: 120 })
+
+    // RT.U1-30: apart and to the side at once. The place of the board between the fingers stays between them.
+    const between = (mx: number, my: number) =>
+      canvas.evaluate(
+        (area, [px, py]) => {
+          const corner = area.getBoundingClientRect()
+          const zoom = Number(
+            area.querySelector<HTMLElement>('.board-inner')!.style.getPropertyValue('--board-zoom'),
+          )
+          return {
+            x: (px! - corner.left + area.scrollLeft) / zoom,
+            y: (py! - corner.top + area.scrollTop) / zoom,
+          }
+        },
+        [mx, my],
+      )
+    const [mx, my] = [200, 520]
+    const spread = (apart: number, right: number): [number, number][] => [
+      [mx + right - apart, my],
+      [mx + right + apart, my],
+    ]
+    const middle = await between(mx, my)
+    await send('touchStart', [spread(40, 0)[0]!])
+    await send('touchStart', spread(40, 0))
+    for (let step = 1; step <= 5; step++) await send('touchMove', spread(40 + step * 4, -step * 6))
+    await expect(page.getByText('150%')).toBeVisible()
+    const after = await between(mx - 30, my)
+    expect(Math.abs(after.x - middle.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(after.y - middle.y)).toBeLessThanOrEqual(1)
+    // Together again: as small as it was, and no smaller than half, however close they come.
+    for (let step = 1; step <= 5; step++) await send('touchMove', spread(60 - step * 11, -30))
+    await expect(page.getByText('50%')).toBeVisible()
+    await send('touchEnd', [])
+    expect(server.sent).toHaveLength(1)
   })
 })

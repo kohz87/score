@@ -261,7 +261,13 @@ test('looping pauses ten seconds then emits fresh identities and entities on the
   await scheduler.advance(9999)
   expect(events()).toEqual(first)
   await scheduler.advance(1 + scenarioDuration)
-  const second = events().slice(first.length)
+  // The one thing a round adds: the push it never got an answer to is asked anew, so the old ask closes (RT.U1-30).
+  const all = events().slice(first.length)
+  const closed = all.filter(
+    (event) => event.type === 'approval.updated' && event.data.id === 'approval-gateway-0',
+  )
+  expect(closed).toMatchObject([{ data: { status: 'withdrawn' } }])
+  const second = all.filter((event) => !closed.includes(event))
   expect(second).toHaveLength(first.length)
   expect(new Set(observations.map(({ identity }) => identity)).size).toBe(
     createScenario(schedulerStart).length * 2,

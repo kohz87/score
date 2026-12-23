@@ -48,6 +48,10 @@ test('keys of a run or a turn go once it is over and stay while it isn’t, howe
         const { sqlite } = h.db
         h.ask('lead', 'Go.')
         const { id: root } = sqlite.prepare('SELECT id FROM messages').get() as { id: string }
+        // The turn it starts would keep the job at work.
+        sqlite.prepare("UPDATE message_runs SET state = 'completed'").run()
+        const isOpen = (turn: string | null) => turn === 'pending' || turn === 'active'
+        const atWork = turns.some(({ turn }) => isOpen(turn))
         const stays: string[] = []
         const submit = async (source: string, identity: string, kept: boolean) => {
           await ingest.submit({ source, identity, apply: () => [] })
@@ -72,7 +76,8 @@ test('keys of a run or a turn go once it is over and stay while it isn’t, howe
           await submit('score:runs', `score:sr_${at}:end`, true)
           for (let n = 1; n <= pieces; n++) await submit('score:lead', `score:sr_${at}:${n}`, open)
           for (const step of STEPS)
-            await submit('routing', `${step}:t-${at}`, turn === 'pending' || turn === 'active')
+            // What a turn was given is asked after while its job is at work, and a day longer (NEW U3-9a).
+            await submit('routing', `${step}:t-${at}`, isOpen(turn) || (step === 'input' && turn !== null && (atWork || days < 1))) // prettier-ignore
         }
         await submit('routing', crypto.randomUUID(), days < 1)
         // Another source is not touched, whatever its keys look like.

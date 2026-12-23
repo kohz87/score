@@ -1,5 +1,5 @@
 import type { AgentSummary } from '@score/contract'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
@@ -34,6 +34,7 @@ import { focusBack } from '../move-from-hermes/MoveFrame.tsx'
 import { useBoard } from './use-board.ts'
 import { useBoardPointer } from './use-board-pointer.ts'
 import { useBoardSize } from './use-board-size.ts'
+import { useBoardZoom } from './use-board-zoom.ts'
 
 /** One board: tools, canvas and the panel beside it. Its `key` is the board's id. */
 export function OpenBoard({
@@ -47,7 +48,6 @@ export function OpenBoard({
 }) {
   const { phase, error, model, view: raw, session, connected } = useBoard(boardId)
   const { view, fit } = useBoardFit(raw, model?.draft ?? null)
-  const [zoom, setZoom] = useState(1)
   const [connecting, setConnecting] = useState<{ from: string | null } | null>(null)
   const [menu, setMenu] = useState<{ id: string; byKey: boolean } | null>(null)
   /** The frame that Shift and the mouse are drawing, to choose what it covers. */
@@ -60,20 +60,10 @@ export function OpenBoard({
   const [said, setSaid] = useState({ words: '', nth: 0 })
   const say = useCallback((words: string) => setSaid(({ nth }) => ({ words, nth: nth + 1 })), [])
   const scroller = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useBoardZoom(scroller, Boolean(model && view))
   const chooser = useRef<HTMLInputElement>(null)
   const choice = useBoardChoice(view, say)
   const size = useBoardSize({ raw, view, fit, draft: model?.draft ?? null, session, say })
-
-  // What is at the canvas' corner stays there when the zoom changes.
-  const shown = useRef(zoom)
-  useLayoutEffect(() => {
-    const area = scroller.current
-    if (area && shown.current !== zoom) {
-      area.scrollLeft *= zoom / shown.current
-      area.scrollTop *= zoom / shown.current
-    }
-    shown.current = zoom
-  }, [zoom])
 
   const closeMenu = useCallback(() => setMenu(null), [])
   const acts = useMemo<ItemActs>(

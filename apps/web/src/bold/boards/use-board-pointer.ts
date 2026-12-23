@@ -5,7 +5,7 @@ import { isGrip, type Grip } from './board-size.ts'
 
 export interface BoardPointer {
   zoom: number
-  /** The board's scroller: two fingers move it. */
+  /** The board's scroller. Two fingers on it move and zoom it (use-board-zoom.ts). */
   scroller: RefObject<HTMLElement | null>
   /** The cards that a drag from this one moves, where they are drawn now and how large. */
   placesOf(id: string): ReadonlyMap<string, Box>
@@ -58,19 +58,11 @@ export function useBoardPointer(board: BoardPointer) {
     const from = event.pointerType === 'touch' ? TOUCH_FROM : DRAG_FROM
     const seen = { x: area.scrollLeft, y: area.scrollTop }
     let moved = false
-    /** The fingers, once there are two. */
-    let fingers: Map<number, Point> | undefined
+    /** The fingers, once there are two: no card follows them any more. */
+    let fingers: Set<number> | undefined
 
     const move = (now: globalThis.PointerEvent) => {
-      if (fingers) {
-        const before = fingers.get(now.pointerId)
-        if (!before) return
-        fingers.set(now.pointerId, { x: now.clientX, y: now.clientY })
-        area.scrollLeft -= (now.clientX - before.x) / fingers.size
-        area.scrollTop -= (now.clientY - before.y) / fingers.size
-        return
-      }
-      if (now.pointerId !== first) return
+      if (fingers || now.pointerId !== first) return
       const dx = now.clientX - clientX + area.scrollLeft - seen.x
       const dy = now.clientY - clientY + area.scrollTop - seen.y
       if (!moved && Math.abs(dx) + Math.abs(dy) <= from) return
@@ -86,10 +78,7 @@ export function useBoardPointer(board: BoardPointer) {
       if (now.pointerType !== 'touch' || now.pointerId === first || fingers) return
       if (moved) board.onCancel()
       moved = false
-      fingers = new Map([
-        [first, { x: last.x, y: last.y }],
-        [now.pointerId, { x: now.clientX, y: now.clientY }],
-      ])
+      fingers = new Set([first, now.pointerId])
     }
     const last = { x: clientX, y: clientY }
     /** From where the button went down to where the pointer is. */

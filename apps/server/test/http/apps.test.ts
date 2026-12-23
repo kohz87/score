@@ -68,7 +68,11 @@ test('an app is saved from an agent’s folder, renamed, deleted and brought bac
   ] as const)
     // prettier-ignore
     expect((await server.send(method, url)).statusCode, `${method} ${url}`).toBe(404)
-  expect(AppListSchema.parse((await server.send('GET', '/api/apps')).json())).toEqual({ apps: [] })
+  expect(AppListSchema.parse((await server.send('GET', '/api/apps')).json())).toEqual({
+    ...{ apps: [], scripts: { run: false, reason: 'other', needs: 153 } },
+  })
+  const inFrame = await server.send('GET', '/api/apps', undefined, FRAME)
+  expect(AppListSchema.parse(inFrame.json()).scripts).toEqual({ run: true })
   expect(detailOf(await server.send('POST', `${at}/undelete`))).toMatchObject({
     name: 'Daily timer',
   })

@@ -9,12 +9,12 @@ import {
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { requirePaired } from '../auth/human.ts'
 import { opened, type CodeComments } from '../code/comments.ts'
 import type { CodeFolders } from '../code/folders.ts'
 import type { CodePresenceReader } from '../code/presence.ts'
 import type { CodeReviews } from '../code/reviews.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { codeRoutes } from './code-guard.ts'
 import { answering } from './folder-files.ts'
 import { requestIdempotency } from './idempotency.ts'
 
@@ -37,12 +37,7 @@ export function registerCodeCommentRoutes(
   },
 ): void {
   const { db, folders, comments, presence, reviews, clock = Date.now } = deps
-  void app.register(async (scope) => {
-    // onRequest: before a body is read.
-    scope.addHook('onRequest', async (request, reply) => {
-      requirePaired(app.pairing, request.headers.cookie)
-      void reply.header('Cache-Control', 'no-store')
-    })
+  codeRoutes(app, (scope) => {
     const once = requestIdempotency(db, clock, ANSWER_MAX_BYTES)
     const base = '/api/code/folders/:ref'
 
