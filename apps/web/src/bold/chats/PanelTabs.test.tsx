@@ -96,3 +96,49 @@ test('an arrow held with Alt, Ctrl or Meta picks no tab and stays the browser’
     expect(fireEvent.keyDown(activity, { key: 'ArrowLeft', ...held })).toBe(true)
   expect(props.onPick).not.toHaveBeenCalled()
 })
+
+// Bug 301 (RT.U1-12): with a fourth tab the one that shows could be cut off or out of sight.
+test('the tab that shows is brought into sight: when picked, when a count arrives, when the row narrows', () => {
+  const seen: (string | null)[] = []
+  const before = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen.push(this.textContent)
+  }
+  let resized = () => {}
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(run: () => void) {
+        resized = run
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  try {
+    const rest = {
+      onPick: vi.fn(),
+      mode: 'open' as const,
+      sheet: true,
+      onMode: vi.fn(),
+      onClose: vi.fn(),
+      closeRef: createRef<HTMLButtonElement>(),
+    }
+    const tabs = [...TABS.map(({ id, label }) => ({ id, label })), { id: 'file', label: 'File' }]
+    const row = (counted: boolean, active: PanelTab) => (
+      <PanelTabs
+        {...rest}
+        active={active}
+        tabs={(counted ? [...TABS, tabs[3]!] : tabs) as typeof TABS}
+      />
+    )
+    const { rerender } = render(row(false, 'results'))
+    rerender(row(false, 'file'))
+    rerender(row(true, 'file'))
+    resized()
+    expect(seen).toEqual(['Results', 'File', 'File', 'File'])
+  } finally {
+    Element.prototype.scrollIntoView = before
+    vi.unstubAllGlobals()
+  }
+})

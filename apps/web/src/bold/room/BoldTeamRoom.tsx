@@ -6,6 +6,7 @@ import { DeleteRoomDialog } from '../../routes/chat/DeleteRoomDialog.tsx'
 import { ShareDialog } from '../../routes/chat/ShareDialog.tsx'
 import { roomsQuery } from '../../routes/chat/queries.ts'
 import '../../routes/chat/chat.css'
+import { dropFile } from '../chats/files-model.ts'
 import { NO_HEAD, type HeadSlots } from '../chats/room-head-slots.ts'
 import { LoadedTeamRoom } from './LoadedTeamRoom.tsx'
 import { isPersonBusy } from './menu-primitives.tsx'
@@ -115,6 +116,7 @@ export function BoldTeamRoom({
     next.delete('job')
     // Picking a chat from the job list's switcher opens that chat's conversation, not its job list.
     next.delete('jobs')
+    dropFile(next)
     next.delete('message')
     next.delete('command')
     setParams(next)
@@ -124,6 +126,7 @@ export function BoldTeamRoom({
     const next = new URLSearchParams(params)
     next.delete('room')
     next.delete('job')
+    dropFile(next)
     next.delete('message')
     next.delete('command')
     setParams(next)

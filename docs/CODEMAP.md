@@ -58,13 +58,12 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-team-agent.css` — one-agent page frame, Persona/Asks cards and classic editor recolours (header: `agent-page/agent-head.css`; menu and sections: `agent-page/agent-page.css`).
 - `apps/web/src/bold/bold-team-responsive.css` — narrow and portrait-tablet layouts for Team pages and cards.
 - `apps/web/src/bold/bold-team-status.css` — where-it-works badges, removal panel and setup/removal status cards.
-- `apps/web/src/bold/bold-workbench.css` — Workbench style entry; imports the area stylesheets in cascade order.
-- `apps/web/src/bold/bold-workbench-head.css` — Workbench panel tokens, head, tabs and state/error lines.
+- `apps/web/src/bold/bold-workbench.css` — style entry of an open file in the panel; imports the area stylesheets in cascade order.
+- `apps/web/src/bold/bold-workbench-head.css` — the tokens recorded screens and notes read from the panel, and the Live mark.
 - `apps/web/src/bold/bold-workbench-code.css` — code view, authorship, cursors, comments and loose notes.
 - `apps/web/src/bold/bold-workbench-screen.css` — read-only screen frame and caption.
-- `apps/web/src/bold/bold-workbench-drafts.css` — the card a draft lies on.
-- `apps/web/src/bold/bold-workbench-file.css` — a file in the panel: page, picture, table and text.
-- `apps/web/src/bold/bold-workbench-responsive.css` — reduced-motion caret and narrow Workbench layout.
+- `apps/web/src/bold/bold-workbench-file.css` — an open file: its bar and footer, and page, picture, table, text and source.
+- `apps/web/src/bold/bold-workbench-responsive.css` — reduced-motion caret.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, recipe test suites and other bold-only styles.
 - `apps/web/src/bold/` — the new dark shell: screens, navigation, room, look, settings section styles, feature-split Task and recipe test suites and other bold-only styles.
 - `apps/web/src/bold/BoldTasks-helpers.tsx` — shared Task test state, fixtures, fetch stub, render setup and query helpers.
@@ -392,8 +391,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShell-fetch.ts` — the shell tests' canned server replies.
 - `apps/web/src/bold/BoldShell-run-fixtures.ts` — shared run topic and run summary fixtures for the bold shell suites.
 - `apps/web/src/bold/BoldRoom.tsx` — team-room page composition, address state and chat/panel coordination.
-- `apps/web/src/bold/BoldRoomChatColumn.tsx` — direct or team chat column and its viewer sheet.
-- `apps/web/src/bold/BoldRoomSidePanel.tsx` — the side panel: its Results, Activity, Info and Graph tabs and the Elsewhere view, beside the chat or as a sheet; what Results and Activity read.
+- `apps/web/src/bold/BoldRoomChatColumn.tsx` — direct or team chat column.
+- `apps/web/src/bold/BoldRoomSidePanel.tsx` — the side panel: its Results, Activity, Info, Graph and File tabs and the Elsewhere view, beside the chat or as a sheet; what Results and Activity read.
 - `apps/web/src/bold/BoldRoomSidePanel.test.tsx` — which form of the panel reads the messages, and how often.
 - `apps/web/src/bold/bold-room-types.ts` — what the side panel shows: one of its tabs, or Elsewhere.
 - `apps/web/src/bold/BoldScreen.tsx` — agent screen page data, replay state and composition.
@@ -519,18 +518,18 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldUsageSpendFigure.tsx` — spend by agent bars, note and accessible table.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
 - `apps/web/src/bold/BoldUsageHeadline.tsx` — Usage headline stat card.
-- `apps/web/src/bold/BoldWorkbench.tsx` — Workbench entry: job pick, tab list and view composition.
-- `apps/web/src/bold/bold-workbench-model.ts` — Workbench types, comment labels, authorship and cursor helpers.
-- `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — Workbench agent name and glyph.
-- `apps/web/src/bold/BoldWorkbenchTabDot.tsx` — Workbench tab colour dot.
+- `apps/web/src/bold/bold-workbench-model.ts` — which item an address opens (`openItem`), comment labels, authorship and cursor helpers.
+- `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — an agent’s name in its readable colour, with its glyph.
 - `apps/web/src/bold/BoldWorkbenchCodeText.tsx` — highlighted code text.
 - `apps/web/src/bold/BoldWorkbenchCommentCard.tsx` — review, approval and send-back note card.
 - `apps/web/src/bold/BoldWorkbenchCursorMark.tsx` — an agent cursor and its caret.
 - `apps/web/src/bold/BoldWorkbenchCodeView.tsx` — file lines, authorship, cursors and comments.
 - `apps/web/src/bold/BoldWorkbenchLooseComments.tsx` — notes on files the job did not change.
-- `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and replay link.
-- `apps/web/src/bold/BoldWorkbenchDraftView.tsx` — a draft's heading, its file and the workspace link.
-- `apps/web/src/bold/BoldWorkbenchFile.tsx` — shows a file as what it is (HTML in a sandboxed frame), with Source, Copy and Download.
+- `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and caption.
+- `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a sandboxed frame), with Preview, Source, Copy, Download and the workspace link.
+- `apps/web/src/bold/PanelFile.tsx` — the panel's File tab: the way back, and the changed file, handed-over file or screen the address names.
+- `apps/web/src/bold/PanelFileFrame.tsx` — the bar, scroll area and footer of an open file, and its Copy button.
+- `apps/web/src/bold/PanelFile.test.tsx` — changed files, screens, drafts, a missing file, and that an address never opens another item (property).
 - `apps/web/src/bold/file-kind.ts` — a file's kind and language by its name; JSON laid out.
 - `apps/web/src/bold/bold-settings-connections.css` — Connection lists, statuses, local models and phone pairing.
 - `apps/web/src/bold/providers/` — Settings › Connections for Score's own engine (RT.R2-13):
@@ -573,7 +572,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/chats-layout.css` — the chat screen’s columns, side-panel widths and phone page padding.
 - `apps/web/src/bold/chats/chats-conversation.css` — topic line, system line, composer palette, the quiet facts under the message box and top-bar links.
 - `apps/web/src/bold/chats/chats-topic.css` — This topic, context details, Graph tab and phone topic targets.
-- `apps/web/src/bold/chats/chats-files.css` — the Results tab's light file cards, and the viewer sheet.
+- `apps/web/src/bold/chats/chats-files.css` — the Results tab's light file cards, and the cue of a waiting card in an open file's bar.
 - `apps/web/src/bold/chats/chats-panel.css` — the side panel's separator and its touch area, tab row, body, cards, quiet buttons, Agents and Activity lists, and the sheet over the chat above 900px.
 - `apps/web/src/bold/chats/chats-v2.css` — room head, chips, chat picker, and the one 860px column shared by the job line, messages and message box, down to the phone shape.
 - `apps/web/src/bold/chats/ChatSelect.tsx` — the chat picker shown where the list is hidden: Rooms and Direct option groups, labels with needs you or unread.
@@ -592,17 +591,19 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/chats-head.test.tsx` — the head at each width: picker, panel button, sheet and New room in the menu.
 - `apps/web/src/bold/chats/chats-params.test.tsx` — every `/b` address parameter still opens what it did.
 - `apps/web/src/bold/chats/chats-test-helpers.tsx` — width-aware mounting for the chats tests.
-- `apps/web/src/bold/chats/panel-model.ts` — the side panel's width rules (default, minimum, maximum, keys, when it fits beside a 640px chat column), storage of the width, and when full screen ends.
+- `apps/web/src/bold/chats/panel-model.ts` — the side panel's width rules (default, minimum, maximum, keys, when it fits beside a 640px chat column), storage of the width, which `?work=` is an open file, and when full screen ends.
 - `apps/web/src/bold/chats/panel-model.test.ts` — panel width limits, separator keys, when full screen ends, and stored width (with properties).
 - `apps/web/src/bold/chats/PanelResizer.tsx` — the separator between the room and the panel: drag, double-click reset and keys.
 - `apps/web/src/bold/chats/PanelResizer.test.tsx` — separator attributes, drag start and end, secondary button, reset and key handling.
-- `apps/web/src/bold/chats/PanelTabs.tsx` — the panel's tab row (Results, Activity, Info, Graph) and its full-screen, hide or close control.
+- `apps/web/src/bold/chats/PanelTabs.tsx` — the panel's tab row (Results, Activity, Info, Graph, File), kept so the tab that shows is in sight, and its full-screen, hide or close control.
 - `apps/web/src/bold/chats/PanelTabs.test.tsx` — tab roles and roving focus, arrow and Home/End keys, full-screen and close controls.
 - `apps/web/src/bold/chats/step-activity.ts` — every tool call of a chat as one Activity row: agent, verb, target and status.
 - `apps/web/src/bold/chats/step-activity.test.ts` — Activity rows: order, agent, running-to-ok, and unique keys (with a property).
 - `apps/web/src/bold/chats/ActivityTab.tsx` — the Activity tab: "Every step in this chat", its empty and older-messages notes.
 - `apps/web/src/bold/chats/ActivityTab.test.tsx` — Activity rows as lines, agent glyph only on agent steps, empty and older notes, Running word.
 - `apps/web/src/bold/chats/use-panel.ts` — the panel's mode (open, full, hidden), whether it is a sheet, tab and width: measuring, `?work=`, when full screen ends, Escape.
+- `apps/web/src/bold/chats/use-open-file.ts` — opening the file an address names, the way back to its row or the chat, and focus.
+- `apps/web/src/bold/chats/WaitingCue.tsx` — "N need you · Back to the chat" in an open file's bar while it lies over the chat.
 - `apps/web/src/bold/chats/PanelResults.tsx` — the Results tab: Files and results, then Agents in this chat with Watch for a screen.
 - `apps/web/src/bold/chats/ChatSteps.tsx` — reads the messages the room has loaded for the Activity tab and its count.
 - `apps/web/src/bold/chats/loaded-pages.ts` — which older message pages a chat's stream has on screen (cursors only).
@@ -726,17 +727,23 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ContextMeterCountdown.tsx` — animated compaction token countdown.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
 - `apps/web/src/routes/chat/message-item-types.ts` — expansion and tool-part types shared by message rendering.
-- `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; arguments and result inside).
+- `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
+- `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output.
+- `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
+- `apps/web/src/routes/chat/diff-lines.ts` — a unified diff as rows with line numbers (pure).
 - `apps/web/src/routes/chat/step-model.ts` — one-line steps: the verb for a tool name and where each call sits in its run (pure).
 - `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the step verb and run places.
 - `apps/web/src/routes/chat/StepHead.tsx` — the head drawn once above a run of steps (agent, working or done, count).
-- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows, the coloured rail, the detail panel and the spinner (classic and bold).
+- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows, the coloured rail and the spinner (classic and bold).
+- `apps/web/src/routes/chat/chat-step-detail.css` — the inside of an opened step, with the change card.
 - `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/MessageActions.tsx` — finished-message action row, retry and rewind controls.
 - `apps/web/src/routes/chat/MessageStopReply.tsx` — streaming stop control and stalled-reply line.
+- `apps/web/src/routes/chat/ReplyStatus.tsx` — what a running reply is doing, or that it waits for the person.
+- `apps/web/src/routes/chat/use-waits-for-you.ts` — whether a reply's run waits for an approval or an answer.
 - `apps/web/src/routes/chat/chat.css` — ordered entry for the classic chat stylesheets.
 - `apps/web/src/routes/chat/chat-shell.css` — New chat actions, direct-room link, thread frame and title.
 - `apps/web/src/routes/chat/chat-messages.css` — message rows and text, plan cards and approval cards.

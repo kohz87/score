@@ -165,7 +165,7 @@ stage were removed), so every cited path was checked to exist at HEAD.
 | 122 | 11.10d: recipe editor edge ids, moves, round trips, graph-only drafts, unsaved work, failed checks | `2b635446` | covered: `apps/web/src/bold/recipe-model-edit.test.ts`, `apps/web/src/bold/recipe-model-graph.test.ts` |
 | 123 | 11.8c: Works-on offered for coding tools; runs-on outcome not honest; closing while busy | `991589d5` | covered: `apps/web/src/bold/bold-add-agent.test.ts` |
 | 124 | 11.9a: Triggers wizard, tool-server notes, an unfinished live trigger left without asking | `bd335d74` `f4145bf0` | covered: `apps/web/src/bold/BoldTriggers.test.tsx` |
-| 125 | 11.6b: Workbench tab keys, refresh scope, cursor gaps, author labels, closed jobs | `721c145a` | covered: `apps/web/src/bold/BoldWorkbench.test.tsx` |
+| 125 | 11.6b: Workbench tab keys, refresh scope, cursor gaps, author labels, closed jobs | `721c145a` | covered: `apps/web/src/bold/PanelFile.test.tsx` |
 | 126 | 11.5: the Workbench link lost the job, results refreshed while hidden, invented labels | `aae8512a` | covered: `apps/web/src/bold/bold-results-queries.test.tsx`, `apps/web/src/bold/bold-links.test.ts` — Refresh only for the topic shown: bold-results-queries.test.tsx:100. |
 | 127 | 11.9c: Usage showed the wrong currency and an unknown section stayed blank | `99d7c4cb` | covered: `apps/web/src/bold/BoldUsage.test.tsx` |
 | 128 | 11.9b: pages were clipped below the fold (only the room fixes the window height); no scroll padding above the phone tab bar | `157d339a` | not testable: visual layout |

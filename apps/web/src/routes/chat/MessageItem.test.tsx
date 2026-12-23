@@ -95,10 +95,10 @@ test('a sub-agent card nests the sub-agent’s calls, collapsed, with a one-line
   expect(details.open).toBe(false)
   expect(screen.getByText('sub-agent')).toBeTruthy()
   // The nested call lives inside the Agent card; the orphan stays beside it.
-  expect(details.textContent).toContain('Bash')
+  expect(details.contains(screen.getByTitle('Bash'))).toBe(true)
   expect(screen.getByTitle('Read').closest('details')).not.toBe(details)
   expect(details.contains(screen.getByTitle('Read'))).toBe(false)
-  expect(screen.getAllByText('Bash')).toHaveLength(1)
+  expect(screen.getAllByTitle('Bash')).toHaveLength(1)
 })
 
 test('a failed tool says so, and a running one only counts as running while the reply streams', () => {

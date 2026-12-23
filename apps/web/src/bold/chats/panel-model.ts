@@ -18,8 +18,11 @@ const BIG_STEP = 64
 
 /** Query parameters whose change moves the person to another conversation. */
 const CHAT_KEYS = ['room', 'with', 'chat', 'job', 'message', 'ref'] as const
-/** Views that hide the conversation when they open: changing to one of them ends full screen. */
-const FULL_WORKS: readonly string[] = ['workbench', 'code', 'screen', 'draft']
+/** The `?work=` values that open a file in the panel (`graph` and `results` open tabs of their own). */
+export const VIEWER_WORK = ['workbench', 'code', 'screen', 'draft'] as const
+export function isViewerWork(work: string | null): boolean {
+  return work !== null && (VIEWER_WORK as readonly string[]).includes(work)
+}
 
 /** Whether the narrowest panel fits beside the narrowest chat column; when it doesn't, it opens over the chat. */
 export function panelFits(main: number, list: number): boolean {
@@ -74,20 +77,21 @@ type Address = {
  */
 export function endsFull(from: Address, to: Address, pushed = false): boolean {
   if (from.pathname !== to.pathname) return true
-  // The same address asked for again (Chats in the rail while on `/b`): the person wants the chat itself.
-  if (from.search === to.search) return from.key !== to.key
-  // So does the bare address, whatever view of the panel's own the last one named (`?work=graph`).
-  if (pushed && to.search === '') return true
   const before = new URLSearchParams(from.search)
   const after = new URLSearchParams(to.search)
+  // The same address asked for again (Chats in the rail while on `/b`): the person wants the chat itself. On a file's
+  // address it is the file's row pressed again, which the panel shows where it is.
+  if (from.search === to.search) return from.key !== to.key && !isViewerWork(after.get('work'))
+  // So does the bare address, whatever view of the panel's own the last one named (`?work=graph`).
+  if (pushed && to.search === '') return true
+  // A file's row names the job the panel was already showing: that is no move to another one.
+  const file = isViewerWork(before.get('work')) || isViewerWork(after.get('work'))
   // An absent parameter and an empty one are the same.
   for (const key of CHAT_KEYS) {
-    if ((before.get(key) ?? '') !== (after.get(key) ?? '')) return true
-  }
-  const work = after.get('work') ?? ''
-  if ((before.get('work') ?? '') !== work && FULL_WORKS.includes(work)) return true
-  if ((before.get('file') ?? '') !== (after.get('file') ?? '') && FULL_WORKS.includes(work))
+    const [was, is] = [before.get(key) ?? '', after.get(key) ?? '']
+    if (was === is || (key === 'job' && file && (was === '' || is === ''))) continue
     return true
+  }
   return false
 }
 

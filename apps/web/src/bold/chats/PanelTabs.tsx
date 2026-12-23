@@ -1,7 +1,7 @@
-import { useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import type { PanelMode } from './panel-model.ts'
 
-export type PanelTab = 'results' | 'activity' | 'info' | 'graph'
+export type PanelTab = 'results' | 'activity' | 'info' | 'graph' | 'file'
 
 export type PanelTabsProps = {
   tabs: readonly { id: PanelTab; label: string; count?: number }[]
@@ -28,6 +28,21 @@ export function PanelTabs({
   closeRef,
 }: PanelTabsProps) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  // In a narrow panel the row scrolls: the tab that shows is never the one out of sight, also once a count arrives
+  // beside it or the panel is made narrower.
+  const listRef = useRef<HTMLDivElement>(null)
+  const at = tabs.findIndex((tab) => tab.id === active)
+  const wording = tabs.map((tab) => `${tab.label} ${tab.count ?? ''}`).join()
+  useEffect(() => {
+    const show = () =>
+      tabRefs.current[at]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    show()
+    if (!listRef.current || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(show)
+    observer.observe(listRef.current)
+    return () => observer.disconnect()
+  }, [at, wording])
 
   function pickAt(index: number) {
     const tab = tabs[index]
@@ -64,7 +79,7 @@ export function PanelTabs({
   return (
     <div className="bold-panel-tabs">
       {/* Only tabs belong in the list; the panel's own buttons sit beside it. */}
-      <div className="bold-panel-tablist" role="tablist" aria-label="Panel">
+      <div ref={listRef} className="bold-panel-tablist" role="tablist" aria-label="Panel">
         {tabs.map((tab, index) => {
           const selected = tab.id === active
           return (

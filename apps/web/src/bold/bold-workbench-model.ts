@@ -1,8 +1,40 @@
-import type { AgentSummary, Job, WorkbenchComment, WorkbenchFile } from '@score/contract'
-import type { WorkbenchTab } from './bold-links.ts'
+import type { AgentSummary, Workbench, WorkbenchComment, WorkbenchFile } from '@score/contract'
+import { samePath } from './bold-links.ts'
 
-export type BenchTab = Extract<WorkbenchTab, 'code' | 'screen' | 'draft'>
-export type JobFace = Pick<Job, 'id' | 'title' | 'state'>
+export type OpenItem =
+  | { kind: 'code'; file: WorkbenchFile }
+  | { kind: 'screen'; screen: Workbench['screens'][number] }
+  | { kind: 'draft'; draft: Workbench['drafts'][number] }
+
+/**
+ * What an address (`?work=`, `?file=`) opens: a changed file by its path, a screen by its agent, a draft by its id. A
+ * name nothing has opens nothing, never another item; without a name it is the first of that kind.
+ */
+export function openItem(
+  workbench: Workbench,
+  work: string | null,
+  name: string | null,
+): OpenItem | null {
+  const files = workbench.files.map((file): OpenItem => ({ kind: 'code', file }))
+  const screens = workbench.screens.map((screen): OpenItem => ({ kind: 'screen', screen }))
+  const drafts = workbench.drafts.map((draft): OpenItem => ({ kind: 'draft', draft }))
+  const all =
+    work === 'code'
+      ? files
+      : work === 'screen'
+        ? screens
+        : work === 'draft'
+          ? drafts
+          : [...files, ...screens, ...drafts]
+  if (name === null) return all[0] ?? null
+  const named = (item: OpenItem) =>
+    item.kind === 'code'
+      ? samePath(item.file.path, name)
+      : item.kind === 'screen'
+        ? item.screen.frame.agentId === name
+        : item.draft.id === name
+  return all.find(named) ?? null
+}
 
 export const COMMENT_LABEL: Record<WorkbenchComment['kind'], string> = {
   review: 'Review note',
@@ -16,7 +48,7 @@ export function agentsOfFile(file: WorkbenchFile): string[] {
   return [...new Set([...file.editedBy, ...file.cursors.map((cursor) => cursor.agentId)])].sort()
 }
 
-/** The agent a tab takes its colour from: the one that edited last, else the first author. */
+/** The agent a file is said to be by: the one that edited last, else the first author. */
 export function fileAgent(file: WorkbenchFile): string | undefined {
   const cursor = [...file.cursors].sort((a, b) => b.at.localeCompare(a.at))[0]
   return cursor?.agentId ?? agentsOfFile(file)[0]

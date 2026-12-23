@@ -38,7 +38,16 @@ function codeOf(children: ReactNode): { text: string; language: string | null } 
   return { text, language }
 }
 
-export function CodeBlock({ code, language }: { code: string; language: string | null }) {
+export function CodeBlock({
+  code,
+  language,
+  bare = false,
+}: {
+  code: string
+  language: string | null
+  /** Without its own head: the place around it names the file and has Copy. */
+  bare?: boolean
+}) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -54,17 +63,19 @@ export function CodeBlock({ code, language }: { code: string; language: string |
   const highlighted = !mermaid && normalizeLanguage(language) !== null
   return (
     <figure className="chat-code" dir="ltr" data-plain={language === null || undefined}>
-      <figcaption className="chat-code-head">
-        <span>{label}</span>
-        <button type="button" onClick={() => void copy()} aria-label={`Copy ${label} code`}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-        {copied && (
-          <span className="chat-sr-only" role="status">
-            Copied
-          </span>
-        )}
-      </figcaption>
+      {!bare && (
+        <figcaption className="chat-code-head">
+          <span>{label}</span>
+          <button type="button" onClick={() => void copy()} aria-label={`Copy ${label} code`}>
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+          {copied && (
+            <span className="chat-sr-only" role="status">
+              Copied
+            </span>
+          )}
+        </figcaption>
+      )}
       <pre tabIndex={0}>
         <code>
           {highlighted

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
 import { visualHello } from './visual-fixtures.ts'
 
-// PLAN 11.5, moved in 3.25.0: Results folded into Info's "Files and results" (and the viewer sheet). The seeded team room at the two review sizes, with reduced motion. The fake demo moves on over
+// PLAN 11.5, moved in 3.25.0: Results folded into Info's "Files and results" (and the open file beside it). The seeded team room at the two review sizes, with reduced motion. The fake demo moves on over
 // time, so the assertions use the seeded jobs' stable content rather than transient status or timestamps.
 
 const sizes = [
@@ -96,7 +96,7 @@ for (const size of sizes) {
       }
     })
 
-    test('the seeded draft is a row that opens the draft in the viewer', async ({ page }) => {
+    test('the seeded draft is a row that opens the draft in the panel', async ({ page }) => {
       await pair(page)
       let draftJob: string | undefined
       for (const job of (await teamRoom(page)).jobs) {
@@ -124,11 +124,9 @@ for (const size of sizes) {
       )
       await expect(draft).not.toContainText('Saved to the Library')
       await draft.click()
-      const sheet = page.getByRole('dialog', { name: 'Workbench viewer' })
-      await expect(sheet.getByRole('heading', { name: 'Announcement image.md' })).toBeVisible()
-      await expect(
-        sheet.getByRole('heading', { name: 'Two pictures to choose from' }),
-      ).toBeVisible()
+      const open = page.getByTestId('panel-file')
+      await expect(open.getByRole('heading', { name: 'Announcement image.md' })).toBeVisible()
+      await expect(open.getByRole('heading', { name: 'Two pictures to choose from' })).toBeVisible()
     })
 
     test('a fresh team room shows the empty state', async ({ page }) => {
@@ -236,7 +234,7 @@ for (const size of sizes) {
       await expect(page.getByTestId('bold-results')).toHaveCount(0)
     })
 
-    test('a row opens the viewer sheet on the carried topic, with a visible focus target, and Escape returns to the row', async ({
+    test('a row opens its file on the carried topic, with a visible focus target, and Escape returns to the row', async ({
       page,
     }) => {
       await pair(page)
@@ -262,13 +260,13 @@ for (const size of sizes) {
           return [url.pathname, url.searchParams.get('job'), url.searchParams.get('work')]
         })
         .toEqual(['/b', job.id, 'code'])
-      const sheet = page.getByRole('dialog', { name: 'Workbench viewer' })
-      await expect(sheet.getByRole('heading', { name: 'Activity feed', level: 2 })).toBeVisible({
+      const open = page.getByTestId('panel-file')
+      await expect(open.getByRole('heading', { name: 'api/events.py', level: 2 })).toBeVisible({
         timeout: 20_000,
       })
 
       await page.keyboard.press('Escape')
-      await expect(sheet).toHaveCount(0)
+      await expect(open).toHaveCount(0)
       await expect(row).toBeFocused()
       await expect.poll(() => new URL(page.url()).searchParams.get('work')).toBeNull()
     })

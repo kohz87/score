@@ -140,26 +140,6 @@
   content: '⌄';
 }
 
-.chat-step-detail {
-  margin-top: 6px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--chat-card-border);
-  background: var(--bg, var(--subtle));
-  font-family: var(--font-m, var(--font-code));
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 420px;
-  overflow: auto;
-}
-
-.chat-tool-body {
-  margin: 6px 0 0;
-  font: inherit;
-  white-space: pre-wrap;
-}
-
 .chat-step-spin {
   display: inline-block;
   width: 12px;

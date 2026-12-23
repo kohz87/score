@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { disposers, open, shellState } from './BoldShell-helpers.tsx'
 import { fullTopic, plainTopic, runTopic } from './BoldShell-run-fixtures.ts'
 
-// 3.25.0: the Files and results section and the viewer sheet. RT.U1-5: the section lives in the panel's Results tab.
+// 3.25.0: Files and results. RT.U1-5: in the panel's Results tab. RT.U1-12: a file opens in the panel, beside the chat.
 const madeAt = (minute: number) => `2026-10-24T10:${String(minute).padStart(2, '0')}:00.000Z`
 const filesResults = (count: number) => ({
   asOfSeq: 2,
@@ -114,127 +114,130 @@ test('more than six rows fold behind Show all (N)', async () => {
   expect(within(section).getAllByRole('link')).toHaveLength(6)
 })
 
-test('the conversation under the viewer sheet is inert, and a waiting card is cued on the sheet', async () => {
+const file = () => screen.queryByTestId('panel-file')
+const findFile = () => screen.findByTestId('panel-file')
+const picked = () => screen.getByRole('tab', { selected: true }).textContent
+const column = () => document.querySelector<HTMLElement>('.roomcol')!
+const waitingCard = () => {
+  const card = document.createElement('div')
+  card.setAttribute('data-pin-key', 'approval:a1')
+  card.tabIndex = -1
+  card.getBoundingClientRect = () => ({ top: 10, bottom: 60, height: 50 }) as DOMRect
+  document.getElementById('bold-room-stream')!.appendChild(card)
+  return card
+}
+
+test('a file opens in the panel’s own tab beside a chat that stays in use', async () => {
   const router = openWithFiles('/b?job=job-plain')
   const section = await screen.findByTestId('files-results')
   fireEvent.click(await within(section).findByRole('link', { name: /Release notes/ }))
-  const sheet = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  const column = sheet.closest('.roomcol')!
-  const under = [...column.children].filter((child) => child !== sheet)
-  expect(under.length).toBeGreaterThan(0)
-  for (const child of under) expect(child.hasAttribute('inert')).toBe(true)
-  expect(sheet.hasAttribute('inert')).toBe(false)
-  // The title is not a .bold-chat-kicker, which a phone hides visually.
-  const title = within(sheet).getByRole('heading', { name: 'Files and results' })
-  expect(title.className).toBe('bold-viewer-title')
-  // No card waits: no cue.
-  expect(within(sheet).queryByText(/need.* you/)).toBeNull()
-
-  // A needs-you card appears in the conversation under the sheet.
-  const stream = document.getElementById('bold-room-stream')!
-  const card = document.createElement('div')
-  card.setAttribute('data-pin-key', 'approval:a1')
-  card.tabIndex = -1
-  card.getBoundingClientRect = () => ({ top: 10, bottom: 60, height: 50 }) as DOMRect
-  stream.appendChild(card)
-  const cue = await within(sheet).findByRole('button', { name: '1 needs you · Back to the chat' })
-  expect(cue.getAttribute('data-protected')).not.toBeNull()
-  fireEvent.click(cue)
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Workbench viewer' })).toBeNull())
-  expect(router.state.location.search).not.toContain('work=')
-  for (const child of under) expect(child.hasAttribute('inert')).toBe(false)
-  await waitFor(() => expect(document.activeElement).toBe(card))
+  const open = await findFile()
+  expect(open.closest('#bold-side-panel')).not.toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(router.state.location.search).toContain('work=draft')
+  expect(router.state.location.search).toContain('job=job-plain')
+  expect(await within(open).findByRole('heading', { name: 'Release notes' })).toBeDefined()
+  expect(picked()).toBe('File')
+  expect(column().hasAttribute('inert')).toBe(false)
+  for (const child of column().children) expect(child.hasAttribute('inert')).toBe(false)
+  // The card is in sight beside the file: no cue.
+  waitingCard()
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  expect(screen.queryByText(/needs? you · Back/)).toBeNull()
 })
 
-test('on a phone the cue also closes the Info sheet, so the card it goes to is not covered', async () => {
+test('the way back, by button and by Escape in the file, returns focus to the row', async () => {
+  const router = openWithFiles('/b?job=job-plain')
+  for (const leave of ['button', 'escape']) {
+    fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
+    const back = await screen.findByRole('button', { name: 'All results' })
+    await waitFor(() => expect(document.activeElement).toBe(back))
+    if (leave === 'button') fireEvent.click(back)
+    else fireEvent.keyDown(back, { key: 'Escape' })
+    await waitFor(() => expect(file()).toBeNull())
+    expect(router.state.location.search).not.toContain('work=')
+    expect(picked()).toBe('Results')
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-files-row')).toBe('draft:draft-notes'),
+    )
+  }
+})
+
+test('Escape pressed in the chat leaves the open file alone', async () => {
+  openWithFiles('/b?job=job-plain&work=draft')
+  await findFile()
+  fireEvent.keyDown(await screen.findByRole('combobox', { name: /^Message/ }), { key: 'Escape' })
+  expect(file()).not.toBeNull()
+})
+
+test('another tab keeps the file; pressing its row again shows it once more', async () => {
+  const router = openWithFiles('/b?job=job-plain')
+  fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
+  await findFile()
+  const search = router.state.location.search
+  fireEvent.click(screen.getByRole('tab', { name: 'Results' }))
+  expect(file()).toBeNull()
+  expect(screen.getByRole('tab', { name: 'File' })).toBeDefined()
+  fireEvent.click(await screen.findByRole('link', { name: /Release notes/ }))
+  expect(await findFile()).toBeDefined()
+  expect(router.state.location.search).toBe(search)
+})
+
+test('on a phone the file fills the sheet; its bar counts the waiting card and leads back to it', async () => {
   shellState.phone = true
-  openWithFiles('/b?job=job-plain')
+  const router = openWithFiles('/b?job=job-plain')
   fireEvent.click(await screen.findByRole('button', { name: 'Results' }))
   const panel = await screen.findByRole('complementary', { name: 'Side panel' })
   fireEvent.click(await within(panel).findByRole('link', { name: /Release notes/ }))
-  const sheet = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  const stream = document.getElementById('bold-room-stream')!
-  const card = document.createElement('div')
-  card.setAttribute('data-pin-key', 'approval:a1')
-  card.tabIndex = -1
-  card.getBoundingClientRect = () => ({ top: 10, bottom: 60, height: 50 }) as DOMRect
-  stream.appendChild(card)
-  fireEvent.click(
-    await within(sheet).findByRole('button', { name: '1 needs you · Back to the chat' }),
-  )
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Workbench viewer' })).toBeNull())
+  const open = await findFile()
+  expect(within(open).queryByText(/needs? you · Back/)).toBeNull()
+  const card = waitingCard()
+  const cue = await within(open).findByRole('button', { name: '1 needs you · Back to the chat' })
+  expect(cue.getAttribute('data-protected')).not.toBeNull()
+  fireEvent.click(cue)
   await waitFor(() =>
     expect(screen.queryByRole('complementary', { name: 'Side panel' })).toBeNull(),
   )
+  expect(file()).toBeNull()
+  expect(router.state.location.search).not.toContain('work=')
   await waitFor(() => expect(document.activeElement).toBe(card))
 })
 
-test('a row opens the viewer sheet over the conversation; Escape and the close button return focus to the row', async () => {
-  const router = openWithFiles('/b?job=job-plain')
-  const section = await screen.findByTestId('files-results')
-  const row = await within(section).findByRole('link', { name: /Release notes/ })
-  row.focus()
-  fireEvent.click(row)
-  const sheet = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  expect(router.state.location.search).toContain('work=draft')
-  expect(router.state.location.search).toContain('job=job-plain')
-  // The sheet sits in the conversation column; the side panel stays.
-  expect(sheet.closest('.roomcol')).not.toBeNull()
-  expect(screen.getByRole('complementary', { name: 'Side panel' })).toBeDefined()
-  expect(await within(sheet).findByText('Release notes', { selector: 'h2' })).toBeDefined()
-  expect(document.activeElement).toBe(
-    within(sheet).getByRole('button', { name: 'Close the viewer' }),
-  )
-
-  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Workbench viewer' })).toBeNull())
-  expect(router.state.location.search).not.toContain('work=')
-  await waitFor(() =>
-    expect(document.activeElement?.getAttribute('data-files-row')).toBe('draft:draft-notes'),
-  )
-
-  fireEvent.click(screen.getByRole('link', { name: /Release notes/ }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Close the viewer' }))
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Workbench viewer' })).toBeNull())
-  await waitFor(() =>
-    expect(document.activeElement?.getAttribute('data-files-row')).toBe('draft:draft-notes'),
-  )
-})
-
-test('on a phone the viewer is a full-screen sheet of its own', async () => {
+test('on a phone an address with a file opens the sheet on it; Escape goes to the list, then to the chat', async () => {
   shellState.phone = true
   openWithFiles('/b?job=job-plain&work=draft')
-  const sheet = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  expect(sheet.className).toContain('phone')
-  expect(sheet.closest('.roomcol')).toBeNull()
+  await findFile()
+  const panel = screen.getByRole('complementary', { name: 'Side panel' })
+  expect(panel.getAttribute('aria-modal')).toBe('true')
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  await waitFor(() => expect(file()).toBeNull())
+  expect(within(panel).getByTestId('files-results')).toBeDefined()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  await waitFor(() =>
+    expect(screen.queryByRole('complementary', { name: 'Side panel' })).toBeNull(),
+  )
 })
 
-test('?work=draft and ?work=code&file= open the viewer on that item', async () => {
+test('?work=draft and ?work=code&file= open on that item', async () => {
   openWithFiles('/b?job=job-plain&work=code&file=api%2Ffile-1.py')
-  const sheet = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  const fileTab = await within(sheet).findByRole('button', { name: 'api/file-1.py' })
-  expect(fileTab.getAttribute('aria-pressed')).toBe('true')
-  expect(sheet.textContent).toContain('PAGE_SIZE')
-  // Nothing opened a dead tab: the viewer's rows are in Results, so that is the tab.
-  const tabs = screen.getByRole('tablist', { name: 'Panel' })
-  expect(within(tabs).getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe(
-    'true',
-  )
+  const open = await findFile()
+  expect(await within(open).findByRole('heading', { name: 'api/file-1.py' })).toBeDefined()
+  expect(open.textContent).toContain('PAGE_SIZE')
+  expect(picked()).toBe('File')
   cleanup()
   disposers.splice(0).forEach((dispose) => dispose())
   openWithFiles('/b?job=job-plain&work=draft')
-  const draft = await screen.findByRole('dialog', { name: 'Workbench viewer' })
-  expect(await within(draft).findByText('Release notes', { selector: 'h2' })).toBeDefined()
+  expect(
+    await within(await findFile()).findByRole('heading', { name: 'Release notes' }),
+  ).toBeDefined()
 })
 
-test('?work=results opens Results at Files and results, with no viewer sheet', async () => {
+test('?work=results opens Results at Files and results, with no file open', async () => {
   openWithFiles('/b?job=job-plain&work=results')
   await screen.findByTestId('files-results')
-  expect(screen.queryByRole('dialog', { name: 'Workbench viewer' })).toBeNull()
-  const tabs = screen.getByRole('tablist', { name: 'Panel' })
-  expect(within(tabs).getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe(
-    'true',
-  )
+  expect(file()).toBeNull()
+  expect(screen.queryByRole('tab', { name: 'File' })).toBeNull()
+  expect(picked()).toBe('Results')
   expect(screen.getByRole('heading', { name: 'Files and results' })).toBeDefined()
 })
 

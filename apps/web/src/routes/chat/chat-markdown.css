@@ -151,10 +151,6 @@
   cursor: pointer;
   min-height: 36px;
 }
-.chat-tool-name {
-  font-family: var(--font-code);
-  font-weight: 600;
-}
 .chat-subagent-label {
   flex: none;
   padding: 1px 8px;

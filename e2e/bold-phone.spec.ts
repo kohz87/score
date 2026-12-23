@@ -255,8 +255,10 @@ for (const size of sizes) {
 
       const row = panel.getByTestId('files-results').locator('[data-files-row]').first()
       await row.click()
-      const viewer = page.getByRole('dialog', { name: 'Workbench viewer' })
+      const viewer = page.getByTestId('panel-file')
       await expect(viewer).toBeVisible()
+      await expectAtLeast44(viewer.getByRole('button', { name: 'All results' }))
+      await expect(panel.getByRole('tab', { name: 'File' })).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('Escape')
       await expect(viewer).toHaveCount(0)
       await expect(panel).toBeVisible()

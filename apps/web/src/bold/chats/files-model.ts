@@ -1,7 +1,8 @@
 import type { JobResults } from '@score/contract'
 import type { WorkbenchTab } from '../bold-links.ts'
+import { isViewerWork } from './panel-model.ts'
 
-/** One line of Info's Files and results (3.25.0): a file, a draft, a screen or a link a topic produced. */
+/** One line of Files and results (3.25.0): a file, a draft, a screen or a link a topic produced. */
 export type FileRow = {
   key: string
   kind: 'file' | 'draft' | 'screen' | 'link'
@@ -14,7 +15,7 @@ export type FileRow = {
   file?: string
 }
 
-/** How many rows Info shows before "Show all (N)". */
+/** How many rows Results shows before "Show all (N)". */
 export const FILE_ROWS_SHOWN = 6
 
 function baseName(path: string): string {
@@ -78,6 +79,7 @@ export function fileRows(
         by: [card.agentId],
         at: card.at,
         tab: 'screen',
+        file: card.agentId,
       })
     }
   }
@@ -91,12 +93,13 @@ export function fileRows(
       by: [screen.agentId],
       at: screen.at,
       tab: 'screen',
+      file: screen.agentId,
     })
   }
   return [...rows.values()].sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key))
 }
 
-/** The address that opens the viewer sheet on a row: the current address plus the topic, the tab and the file. */
+/** The address that opens a row in the panel: the current address plus the topic, the tab and the file. */
 export function viewerLink(
   search: string,
   jobId: string,
@@ -111,7 +114,7 @@ export function viewerLink(
   return `/b?${params.toString()}`
 }
 
-/** The address that closes the viewer sheet, leaving everything else as it was. */
+/** The address that closes the open file, leaving everything else as it was. */
 export function viewerClosedSearch(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params)
   next.delete('work')
@@ -119,8 +122,8 @@ export function viewerClosedSearch(params: URLSearchParams): URLSearchParams {
   return next
 }
 
-/** The `?work=` values that open the viewer sheet (`graph` and `results` open Info's tabs instead). */
-export const VIEWER_WORK = ['workbench', 'code', 'screen', 'draft'] as const
-export function isViewerWork(work: string | null): boolean {
-  return work !== null && (VIEWER_WORK as readonly string[]).includes(work)
+/** Takes an open file out of an address that goes to another job: the file belongs to the one it was opened from. */
+export function dropFile(params: URLSearchParams): void {
+  if (isViewerWork(params.get('work'))) params.delete('work')
+  params.delete('file')
 }

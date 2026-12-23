@@ -1,8 +1,5 @@
-[data-ui='bold'] .bold-workbench[hidden] {
-  display: none;
-}
-
-[data-ui='bold'] .bold-workbench {
+/* What the recorded screens (routes/watch) and the notes read from the panel around them. */
+[data-ui='bold'] .bold-panel-file {
   --font-code: var(--font-m);
   --watch-text: var(--code-ink);
   --watch-bright: #e8eaf0;
@@ -18,99 +15,18 @@
   --radius-12: 12px;
 }
 
-[data-ui='bold'] .bold-bench-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-
-[data-ui='bold'] .bold-bench-head > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-[data-ui='bold'] .bold-bench-head h2 {
-  font-size: 18px;
-  line-height: 1.15;
-}
-
 [data-ui='bold'] .bold-bench-kicker {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-bench-status,
 [data-ui='bold'] .bold-bench-live {
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  color: var(--muted);
+  color: var(--bad);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-bench-status.is-live,
-[data-ui='bold'] .bold-bench-live {
-  color: var(--live);
-}
-
-[data-ui='bold'] .bold-bench-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  display: inline-block;
-  flex: none;
-}
-
-[data-ui='bold'] .bold-bench-tabs {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  flex-wrap: wrap;
-}
-
-[data-ui='bold'] .bold-bench-tab {
-  background: var(--panel);
-  color: var(--ink2);
-  min-height: 36px;
-  max-width: 100%;
-}
-
-[data-ui='bold'] .bold-bench-tab > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-bench-tab.on {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-}
-
-[data-ui='bold'] .bold-bench-tab:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-[data-ui='bold'] .bold-bench-state {
-  margin: 0;
-  color: var(--muted);
-}
-
-[data-ui='bold'] .bold-bench-error,
-[data-ui='bold'] .bold-bench-inline-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-  color: var(--bad);
-}
-
-[data-ui='bold'] .bold-bench-error p {
-  margin: 0;
 }

@@ -11,6 +11,7 @@ import { setShowDeleted, useShowDeleted } from '../../routes/chat/deleted-toggle
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldAsideLink, boldChatLink, boldOneToOneLink } from '../bold-links.ts'
 import { useBoldTeamRoom } from '../bold-search-queries.ts'
+import { dropFile } from '../chats/files-model.ts'
 import { ContextBar } from '../room/ContextBar.tsx'
 import { useFollowEnd } from '../room/follow-end.ts'
 import { beginJobUndo } from '../room/job-undo.ts'
@@ -78,6 +79,7 @@ export function LoadedDirect({
       if (jobId) next.set('chat', jobId)
       else next.delete('chat')
       next.delete('message')
+      dropFile(next)
       setParams(next, { replace: true, state: location.state })
     },
     [location.state, params, setParams],
