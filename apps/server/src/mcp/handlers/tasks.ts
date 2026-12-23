@@ -6,6 +6,7 @@ import { roomMembers } from '../../domain/exchanges/actions.ts'
 import { readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { createTask } from '../../domain/score-tasks/store.ts'
 import { projectedTasks, taskSummary } from '../../domain/tasks.ts'
+import { workOrigin } from '../../domain/work/origin.ts'
 import { assertTakesTasks } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
@@ -77,6 +78,8 @@ const TurnSchema = z.object({
   roomId: z.string(),
   role: z.string(),
   leads: z.literal([0, 1]).transform((value) => value === 1),
+  chainId: z.string(),
+  jobId: z.string().nullable(),
 })
 type Turn = z.infer<typeof TurnSchema>
 
@@ -89,7 +92,7 @@ function turnOf(sqlite: DatabaseSync, caller: Caller): Turn | null {
   const runId = caller.via === 'engine' ? caller.runId : null
   const turns = sqlite
     .prepare(
-      `SELECT m.room_id AS roomId, r.role, r.role != 'direct' AND r.lead_agent_id IS m.agent_id AND EXISTS (
+      `SELECT m.room_id AS roomId, m.chain_id AS chainId, m.job_id AS jobId, r.role, r.role != 'direct' AND r.lead_agent_id IS m.agent_id AND EXISTS (
            SELECT 1 FROM jobs j WHERE j.id = m.job_id AND j.is_default = 0 AND j.deleted_at IS NULL
              AND j.state IN ('open', 'working', 'waiting_on_you')) AS leads
        FROM message_runs m JOIN rooms r ON r.id = m.room_id
@@ -171,11 +174,13 @@ const create: OwnTool<NewAgentTask> = {
             ? turn.role !== 'direct'
             : roomMembers(sqlite, turn.roomId).includes(assignee))
         const wanted = here && turn.leads && assignee !== undefined
+        const from = wanted ? workOrigin(sqlite, turn) : 'person'
         const { task, drafts } = createTask(
           sqlite,
           {
             ...{ title, body, assignee, dependsOn, createdBy: agentId, origin: 'agent', wanted },
             ...(here ? { roomId: turn.roomId } : {}),
+            ...(from === 'person' ? {} : { began: from }),
           },
           now,
         )

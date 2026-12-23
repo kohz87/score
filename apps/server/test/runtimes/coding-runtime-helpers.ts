@@ -167,6 +167,7 @@ export async function addAgent(over: Record<string, unknown> = {}): Promise<Codi
     runtime: 'claude-code',
     workspace,
     style,
+    acknowledgeReads: true,
     ...over,
   })
   expect(response.statusCode, response.body).toBe(201)

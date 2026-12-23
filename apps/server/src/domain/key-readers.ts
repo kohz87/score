@@ -18,6 +18,8 @@ export interface KeyReaderFacts {
 const CAN_READ: Record<Engine, (facts: KeyReaderFacts) => boolean> = {
   hermes: () => true,
   codex: (facts) => !facts.codexConfined,
+  // Its own rules keep it from some folders; no wall does.
+  'claude-code': () => true,
   score: () => false,
 }
 

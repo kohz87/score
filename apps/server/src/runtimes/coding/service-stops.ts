@@ -116,7 +116,10 @@ export class CodingRuntimeStops extends CodingRuntimeAdmission {
 
   protected requestStop(entry: ActiveRun, reason: StopReason): void {
     if (entry.process) entry.process.stop(reason)
-    else entry.stopBeforeStart ??= reason
+    else {
+      entry.stopBeforeStart ??= reason
+      this.places.look()
+    }
   }
 
   /** A stop asked outside any live process (a recorded group): its cause goes to the hook like any other. */

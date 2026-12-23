@@ -39,6 +39,7 @@ import { locatorForMode } from './runtimes/coding/cli.ts'
 import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/unit-backend.ts'
 import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
 import { enginePort } from './engines/registry.ts'
+import { readSwitch } from './engines/switches.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { buildDesks } from './start-server-desks.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
@@ -227,7 +228,7 @@ export async function startServer(
             detail: `The service ${name} carries this installation’s prefix but no journal launch owns it.`,
           })),
         ),
-      locator: locatorForMode(config.mode, process.env),
+      locator: locatorForMode(config.mode, process.env, (id) => readSwitch(database.sqlite, id).on),
       home: config.home,
       policy: rootPolicyFor(config, database),
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),

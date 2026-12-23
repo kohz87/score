@@ -21,11 +21,18 @@ import {
   type AddProblem,
   type EngineDraft,
   type NewEngine,
+  type NewProgram,
   type Runs,
 } from './bold-add-agent-types.ts'
 import type { FolderPick } from './FolderChoice.tsx'
 import { useModelProviders } from './providers/provider-queries.ts'
-import { useCodexState } from './providers/sign-in-queries.ts'
+import {
+  useCodexState,
+  useCodingSwitches,
+  useSwitchedState,
+  type ProgramState,
+} from './providers/sign-in-queries.ts'
+import { SWITCH_WORDS } from './providers/switch-model.ts'
 import { settingProblem } from './setting-problem.ts'
 import { useSecretForm } from './use-secret-form.ts'
 
@@ -42,19 +49,38 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const [role, setRole] = useState('')
   const [picked, setStyle] = useState<AgentStyle | null>(null)
   const [chosen, setEngine] = useState<NewEngine>('score')
-  const engines = ENGINES.filter(({ ofHermes }) => !withoutHermes || !ofHermes)
-  const { value: engine, signsIn = false } =
-    engines.find(({ value }) => value === chosen) ?? ENGINES[0]!
+  const { query: switches } = useCodingSwitches()
+  const engines = [
+    ...ENGINES.filter(({ ofHermes }) => !ofHermes),
+    ...(switches.data ?? [])
+      .filter(({ on }) => on)
+      .map(({ runtime }) => ({ value: runtime, label: SWITCH_WORDS[runtime].label })),
+    ...ENGINES.filter(({ ofHermes }) => ofHermes && !withoutHermes),
+  ]
+  const { value: engine } = engines.find(({ value }) => value === chosen) ?? ENGINES[0]!
+  const chose = (one: NewProgram) => engine === one
   const style = freeStyle(agents, picked)
   const who = { id: name, name, role: role.trim(), style }
   const score = useScoreDraft(who, onAdded)
-  const codex = useCodexDraft(who, signsIn, onAdded)
+  const codex = useProgramDraft(who, 'codex', 'Codex', useCodexState(chose('codex')), onAdded)
+  const claude = useProgramDraft(
+    who,
+    'claude-code',
+    SWITCH_WORDS['claude-code'].label,
+    useSwitchedState('claude-code', chose('claude-code')),
+    onAdded,
+  )
   const hermes = useHermesDraft(who)
-  const draft: EngineDraft = { score, codex, hermes }[engine]
+  const programs = { codex, 'claude-code': claude } satisfies Record<NewProgram, EngineDraft>
+  const drafts: Record<NewEngine, EngineDraft> = { score, hermes, ...programs }
+  const draft = drafts[engine]
+  const program = Object.hasOwn(programs, engine) ? programs[engine as NewProgram] : null
   return {
     ...{ agents, engines },
     ...{ name, setName, role, setRole, style, setStyle, engine, setEngine },
-    ...{ score, codex, hermes, draft },
+    ...{ score, hermes, draft },
+    /** The coding program that is chosen, if one is. */
+    program,
     /** The changes of a Hermes profile, once they are shown. */
     preview: draft === hermes ? hermes.create.preview : null,
     // While it is being added it can already be in the list.
@@ -62,6 +88,7 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   }
 }
 export type AddAgent = ReturnType<typeof useAddAgent>
+export type ProgramDraft = NonNullable<AddAgent['program']>
 
 /** Score's own engine: an endpoint and a model, and a folder of its own unless another is chosen. */
 function useScoreDraft({ role, ...who }: Who, onAdded: OnAdded) {
@@ -123,27 +150,32 @@ function useScoreDraft({ role, ...who }: Who, onAdded: OnAdded) {
   }
 }
 
-const CODEX_FIELDS: Readonly<Record<string, AddProblem['field']>> = {
+const PROGRAM_FIELDS: Readonly<Record<string, AddProblem['field']>> = {
   conflict: 'id',
   workspace_unavailable: 'folder',
 }
 
-/** Codex on this computer. What it can read is accepted with a tick; full access takes the security password. */
-function useCodexDraft({ role, ...who }: Who, wanted: boolean, onAdded: OnAdded) {
+/** A coding program on this computer. What it can read is accepted with a tick; full access takes the security password. */
+function useProgramDraft(
+  { role, ...who }: Who,
+  runtime: NewProgram,
+  label: string,
+  program: ProgramState,
+  onAdded: OnAdded,
+) {
   const client = useQueryClient()
-  const program = useCodexState(wanted)
   const [model, setModel] = useState('')
   const [folder, setFolder] = useState('')
   const [permission, setPermission] = useState<CodingPermission>('workspace-write')
   const [accepted, setAccepted] = useState(false)
   const [refused, setRefused] = useState<{ text: string; problem: AddProblem } | null>(null)
-  const secret = useSecretForm('Codex can’t be added on this Score.')
-  const asksReads = readsOutsideWorkspace('codex', permission)
+  const secret = useSecretForm(`${label} can’t be added on this Score.`)
+  const asksReads = readsOutsideWorkspace(runtime, permission)
   const unverified = program.info?.unverifiedPermissions ?? []
   const body = {
     ...who,
     ...(role && { role }),
-    ...{ runtime: 'codex', permission },
+    ...{ runtime, permission },
     ...(folder.trim() && { workspace: folder.trim() }),
     ...(model.trim() && { model: model.trim() }),
     ...(asksReads && { acknowledgeReads: true }),
@@ -153,7 +185,18 @@ function useCodexDraft({ role, ...who }: Who, wanted: boolean, onAdded: OnAdded)
   const problem = refused?.text === text ? refused.problem : null
   const usable = !unverified.includes(permission)
   return {
-    ...{ program, model, setModel, folder, setFolder, permission, setPermission, unverified },
+    ...{
+      runtime,
+      label,
+      program,
+      model,
+      setModel,
+      folder,
+      setFolder,
+      permission,
+      setPermission,
+      unverified,
+    },
     ...{ asksReads, accepted, setAccepted, full, password: secret.field },
     busy: secret.busy,
     ready:
@@ -185,13 +228,13 @@ function useCodexDraft({ role, ...who }: Who, wanted: boolean, onAdded: OnAdded)
           })
         },
         (error) => {
-          const said = settingProblem(error, 'Codex can’t be added on this Score.')
+          const said = settingProblem(error, `${label} can’t be added on this Score.`)
           const code = error instanceof ApiError ? error.code : ''
           setRefused({
             text,
             problem: {
-              field: said.password ? 'password' : (CODEX_FIELDS[code] ?? 'form'),
-              text: CODEX_FIELDS[code] === 'id' ? NAME_TAKEN : said.text,
+              field: said.password ? 'password' : (PROGRAM_FIELDS[code] ?? 'form'),
+              text: PROGRAM_FIELDS[code] === 'id' ? NAME_TAKEN : said.text,
               ...(said.setPassword && { setPassword: true }),
             },
           })

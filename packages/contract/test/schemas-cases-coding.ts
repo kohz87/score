@@ -1,12 +1,59 @@
 import * as contract from '../src/index.ts'
 
+const RUN_ID = '3f0c1f4e-7a55-4c0b-9d52-0d7f6f1f8a11'
+
 export const codingCases = [
   // PLAN 7.2: coding agents
   ['RuntimeSchema', 'opencode', 'gemini'],
-  ['EngineSchema', 'score', 'claude-code'],
+  ['EngineSchema', 'claude-code', 'antigravity'],
+  ['ChangeableEngineSchema', 'codex', 'claude-code'],
   ['CostKindSchema', 'estimated', 'free'],
   ['CodingRuntimeSchema', 'opencode', 'score'],
   ['OfferedCodingRuntimeSchema', 'codex', 'claude-code'],
+  // RT.CX-1
+  ['CodingSignedInSchema', 'signed_out', 'no'],
+  [
+    'SignInAddressSchema',
+    'https://auth.openai.com/codex/device',
+    'https://auth.openai.com.example.com/codex/device',
+  ],
+  ['SignInCodeSchema', 'TEST-00000', 'test-00000'],
+  ['CodingSignInOutcomeSchema', 'expired', 'late'],
+  ['CodingSignInRunSchema', { id: RUN_ID, state: 'starting' }, { id: 'one', state: 'starting' }],
+  [
+    'CodingSignInSchema',
+    { status: 'signed_in', run: { id: RUN_ID, state: 'ended', outcome: 'signed_in' } },
+    { status: 'signed_in', run: null, output: 'text of the program' },
+  ],
+  ['StartCodingSignInRequestSchema', { password: 'example' }, {}],
+  // RT.CC-1
+  ['SwitchedCodingRuntimeSchema', 'claude-code', 'codex'],
+  ['CodingAtOnceSchema', 3, 4],
+  [
+    'CodingSwitchSchema',
+    {
+      ...{ runtime: 'claude-code', label: 'Claude Code', on: true, atOnce: 1 },
+      program: { state: 'ready', version: '2.1.302', message: null, signedIn: 'signed_in' },
+    },
+    // Whatever else the program says of the account has no place here.
+    {
+      ...{ runtime: 'claude-code', label: 'Claude Code', on: true, atOnce: 1 },
+      program: {
+        ...{ state: 'ready', version: '2.1.302', message: null, signedIn: 'signed_in' },
+        email: 'someone',
+      },
+    },
+  ],
+  [
+    'CodingSwitchesResponseSchema',
+    {
+      items: [
+        { runtime: 'claude-code', label: 'Claude Code', on: false, atOnce: 1, program: null },
+      ],
+    },
+    { items: [{ runtime: 'claude-code' }] },
+  ],
+  ['CodingSwitchPatchSchema', { on: false }, { password: 'only this' }],
   ['RequestedCodingRuntimeSchema', 'claude-code', 'opencode'],
   ['CodingPermissionSchema', 'workspace-write', 'root'],
   ['CliStateSchema', 'untested_version', 'broken'],
@@ -95,6 +142,7 @@ export const codingCases = [
       style: { color: '#19C39A', shape: 'hexagon' },
       quota: 'Uses your ChatGPT plan quota.',
       quotaFloorPercent: 10,
+      maySchedule: false,
       cli: { state: 'ready', version: '0.160.1', testedVersions: ['0.160.1'], problem: null },
       heldGroups: [{ runId: 'cr_1', pgid: 4242, canRelease: true }],
       createdAt: '2026-10-09T10:00:00.000Z',

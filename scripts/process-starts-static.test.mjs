@@ -136,3 +136,34 @@ test('the live session asks the locator whether the engine is offered before it 
   expect(gate).toBeLessThan(views.indexOf('resolveOnPath(driver.executable'))
   expect(views.match(/driver\.executable/g)).toHaveLength(1)
 })
+
+// RT.CC-1: what could start Claude Code besides the person's switch.
+const mentions = (pattern) => sources.filter((file) => pattern.test(file.text)).map((f) => f.rel)
+
+test('one switch decides about a switched program, written by one route and read where the real locator is made', () => {
+  expect(mentions(/coding\.switch\./)).toEqual(['engines/switches.ts'])
+  expect(mentions(/\bwriteSwitch\(/).sort()).toEqual([
+    'engines/switches.ts',
+    'http/coding-switches.ts',
+  ])
+  expect(mentions(/\bnew CliLocator\(/)).toEqual(['runtimes/coding/cli.ts'])
+  expect(mentions(/\blocatorForMode\(/).sort()).toEqual([
+    'runtimes/coding/cli.ts',
+    'start-server.ts',
+  ])
+  const start = sources.find((file) => file.rel === 'start-server.ts').text
+  expect(start).toMatch(/locatorForMode\([^)]*\(id\) => readSwitch\(database\.sqlite, id\)\.on\)/)
+})
+
+test('an app that asks a model, and a request from outside, have no way to a coding program', () => {
+  // The agents' table alone starts nothing: a removed agent loses its access.
+  const reach = /runtimes\/coding\/(?!store\.ts)|engineFor\(|\.startRun\(/
+  expect(mentions(reach).filter((file) => /^(?:apps|mcp)\//.test(file))).toEqual([])
+})
+
+test('Score has no words that sign a person in to Claude Code, or that hold its token', () => {
+  // Hermes signs in its own providers, with its own program.
+  const words = /['"`]setup-token['"`]|['"`]auth['"`],\s*['"`]log(?:in|out)['"`]/
+  expect(mentions(words).filter((file) => !file.startsWith('hermes/'))).toEqual([])
+  expect(mentions(/CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_AUTH_TOKEN/)).toEqual([])
+})

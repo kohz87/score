@@ -517,8 +517,11 @@ line without it; the launcher shows the link once from a 0600 `pair-link` file a
 Agents › Add an agent with the engine Codex runs the CLI you already have, signed in with its own login (Score never reads or
 passes credentials): `codex` (Codex CLI, tested with exactly 0.160.1). It must be on the `PATH` Score starts with. Sign it in
 from the browser (Settings › Connections › Engines, or Add an agent with the engine Codex; needs a security password and device code
-login allowed in ChatGPT's security settings), or with `codex login` in a terminal as the user Score runs as. Claude
-Code and Antigravity are turned off in this version and are never started. Turns use your ChatGPT plan quota. Tests and the fake mode never start a
+login allowed in ChatGPT's security settings), or with `codex login` in a terminal as the user Score runs as. Its turns use your ChatGPT plan quota.
+Claude Code (`claude`, the program as you installed it, found on the same `PATH`) is off until you turn it on in Settings › Connections ›
+Engines, which needs a security password too; sign it in by running `claude` in a terminal as the user Score runs as. Its turns use your
+Claude plan. No environment variable turns it on. Antigravity is turned off in this version and is never started. Tests and the fake mode never start a
 real CLI: `SCORE_CODING_FAKE_CLI` (honoured only in fake mode and under test) points at a script that prints hand-made fixtures.
 With it, fake mode also shows a made-up Codex sign-in: the code `TEST-00000`, and signed in 12 seconds later without anything
-being typed (`SCORE_CODING_FAKE_LOGIN_MS` changes the time, `SCORE_CODING_FAKE_LOGIN=refused` shows a refusal).
+being typed (`SCORE_CODING_FAKE_LOGIN_MS` changes the time, `SCORE_CODING_FAKE_LOGIN=refused` shows a refusal). Claude Code is shown as signed in
+there (`SCORE_CODING_FAKE_CLAUDE_LOGIN=out` or `odd` shows the other two answers).

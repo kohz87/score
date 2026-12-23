@@ -6,9 +6,10 @@ import {
   type CodingRuntime,
   type CodingRuntimeInfo,
   type CodingSignedIn,
+  type SwitchedCodingRuntime,
 } from '@score/contract'
-import { signedInFrom } from './codex-login-output.ts'
-import { DRIVERS, isTestedVersion } from './drivers.ts'
+import { isSwitched } from '../../engines/switches.ts'
+import { DRIVERS, isAtLeast, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
 import type { CodingDriver } from './types.ts'
@@ -32,9 +33,11 @@ export interface CliLocatorOptions {
    * for its version. Its agents, old runs, stops and recovery still work. Absent: every runtime (tests of the launcher).
    */
   offered?: readonly CodingRuntime[]
+  /** Whether a person's switch is on (RT.CC-1), read at every question. It widens `offered`, and nothing else does. */
+  switchedOn?: (runtime: SwitchedCodingRuntime) => boolean
 }
 
-/** What a real server offers (RT.E1): set once, by `locatorForMode`. No environment variable widens it. */
+/** What a real server always offers (RT.E1): set by `locatorForMode`. No environment variable widens it. */
 export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = OfferedCodingRuntimeSchema.options
 
 export interface DetectedCli {
@@ -56,7 +59,10 @@ export class CliLocator {
 
   /** False for a runtime that is turned off (RT.E1): nothing below gives out or runs its program. */
   offers(driver: CodingDriver): boolean {
-    return driver.supported && (this.options.offered?.includes(driver.runtime) ?? true)
+    const { offered, switchedOn } = this.options
+    if (!driver.supported) return false
+    if (offered === undefined || offered.includes(driver.runtime)) return true
+    return isSwitched(driver.runtime) && switchedOn?.(driver.runtime) === true
   }
 
   /**
@@ -124,10 +130,20 @@ export class CliLocator {
     return answer?.exitCode === 0 ? answer.stdout : null
   }
 
-  /** Whether Codex says it is signed in (RT.CX-1). Its text can quote a part of a key: only the state leaves here. */
+  /**
+   * Whether the program says it is signed in (RT.CX-1, RT.CC-1). Its text can quote a part of a key or name the account:
+   * only the state leaves here.
+   */
   async signedIn(driver: CodingDriver, signal?: AbortSignal): Promise<CodingSignedIn> {
-    const answer = await this.ask(driver, ['login', 'status'], signal)
-    return answer ? signedInFrom(answer.exitCode, `${answer.stdout}\n${answer.stderr}`) : 'unknown'
+    const question = driver.signInStatus
+    if (!question) return 'unknown'
+    if (question.since !== undefined) {
+      // The program may have been replaced since the last look, and an older one would take the words for a prompt.
+      const { version } = await this.detect(driver, { fresh: true })
+      if (version === null || !isAtLeast(version, question.since)) return 'unknown'
+    }
+    const answer = await this.ask(driver, question.args, signal)
+    return answer ? question.read(answer.exitCode, answer.stdout, answer.stderr) : 'unknown'
   }
 
   /** One short question that is never a prompt; null when the program can't be asked. */
@@ -164,6 +180,9 @@ export class CliLocator {
 
   /** `fresh` skips the cache: used right before a spawn, where a stale reading must not decide. */
   async detect(driver: CodingDriver, { fresh = false } = {}): Promise<DetectedCli> {
+    // Before the cache: a reading from before the switch says nothing about now.
+    if (!this.offers(driver))
+      return { state: 'not_supported', version: null, message: turnedOff(driver) }
     const now = (this.options.clock ?? Date.now)()
     const hit = this.cache.get(driver.runtime)
     if (!fresh && hit && now - hit.at < this.options.cacheMs) return hit.value
@@ -173,8 +192,6 @@ export class CliLocator {
   }
 
   private read(driver: CodingDriver): Promise<DetectedCli> {
-    if (!this.offers(driver))
-      return Promise.resolve({ state: 'not_supported', version: null, message: turnedOff(driver) })
     if (this.options.disabled)
       return Promise.resolve({
         state: 'not_installed',
@@ -255,23 +272,29 @@ export class CliLocator {
   }
 }
 
-export const turnedOff = (driver: CodingDriver): string =>
-  `${driver.label} is turned off in this version of Score.`
+export const turnedOff = ({ runtime, label }: CodingDriver): string =>
+  isSwitched(runtime)
+    ? `${label} is turned off. You can turn it on in Settings › Connections.`
+    : `${label} is turned off in this version of Score.`
 
 /**
  * The locator for a server mode. Fake mode never executes a real CLI, whatever the environment says: it uses the
  * fake script when `SCORE_CODING_FAKE_CLI` names one, and otherwise coding agents are unavailable. Under test the
  * override is honoured in any mode; a live server ignores it.
  */
-export function locatorForMode(mode: 'live' | 'fake', env: NodeJS.ProcessEnv): CliLocator {
-  const offered = OFFERED_CODING_RUNTIMES
+export function locatorForMode(
+  mode: 'live' | 'fake',
+  env: NodeJS.ProcessEnv,
+  switchedOn: NonNullable<CliLocatorOptions['switchedOn']> = () => false,
+): CliLocator {
+  const offers = { offered: OFFERED_CODING_RUNTIMES, switchedOn }
   const fakeCli = env.SCORE_CODING_FAKE_CLI
   if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test'))
-    return new CliLocator({ fakeCli, offered })
+    return new CliLocator({ fakeCli, ...offers })
   if (mode === 'fake')
     return new CliLocator({
-      offered,
+      ...offers,
       disabled: 'Coding agents need a real CLI, which fake mode never starts.',
     })
-  return new CliLocator({ offered })
+  return new CliLocator(offers)
 }

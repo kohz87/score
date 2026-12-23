@@ -1,9 +1,19 @@
 import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { driverFor } from './drivers.ts'
+import { isSwitched } from '../../engines/switches.ts'
+import { originOfTurn } from '../../domain/work/origin.ts'
+import { turnedOff } from './cli.ts'
 import { helpMismatch } from './help-check.ts'
 import { CodingRuntimeBase } from './service-base.ts'
-import type { StoredCodingAgent } from './store.ts'
+import type { ActiveRun } from './service-types.ts'
+import { getCodingAgent, type StoredCodingAgent } from './store.ts'
+
+/** Why a turn's program isn't started after all: the cause for an executor, the sentence for the person. */
+export interface LateRefusal {
+  cause: string
+  message: string
+}
 
 export class CodingRuntimeCli extends CodingRuntimeBase {
   /** Why this CLI may not run for this agent right now, or null. Read fresh when `fresh` (before a spawn). */
@@ -41,6 +51,44 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
         }
     }
     return null
+  }
+
+  /**
+   * Whose work a switched program may do (RT.CC-1): the person's own, and of schedules only where its agent may. Never an
+   * app's or an outside request's. Null when it may.
+   */
+  protected originRefusal(agent: StoredCodingAgent, turnId: string): string | null {
+    if (!isSwitched(agent.runtime)) return null
+    const origin = originOfTurn(this.deps.db.sqlite, turnId)
+    if (origin === 'person' || (origin === 'schedule' && agent.maySchedule)) return null
+    const { label } = driverFor(agent.runtime)
+    return origin === 'schedule'
+      ? `This work was started by a schedule, and ${agent.name} may not work on schedules. You can allow it on the agent’s page, under Access.`
+      : `This work was started by an app or from outside Score. ${label} works only for you, so ${agent.name} didn’t start.`
+  }
+
+  /**
+   * What may have changed since the turn was admitted, read in one step as the last thing before its program is started
+   * (RT.CC-1). Null: go.
+   */
+  protected lateRefusal(
+    agentId: string,
+    entry: Pick<ActiveRun, 'runId' | 'turnId'>,
+  ): LateRefusal | null {
+    const agent = getCodingAgent(this.deps.db.sqlite, agentId)
+    if (!agent) return { cause: 'agent_changed', message: 'This coding agent was removed' }
+    const driver = driverFor(agent.runtime)
+    if (!this.deps.locator.offers(driver))
+      return { cause: 'engine_off', message: turnedOff(driver) }
+    const origin = this.originRefusal(agent, entry.turnId)
+    if (origin !== null) return { cause: 'origin', message: origin }
+    // It gave up waiting because the program was turned off, and that was undone before this line.
+    return this.places.has(agent.runtime, entry.runId)
+      ? null
+      : {
+          cause: 'hold',
+          message: `${driver.label} was turned off while this waited, so it didn’t start. Send it again.`,
+        }
   }
 
   /**

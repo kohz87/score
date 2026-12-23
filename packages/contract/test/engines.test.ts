@@ -5,6 +5,8 @@ import {
   ENGINE_CAPABILITIES,
   EngineSchema,
   OfferedCodingRuntimeSchema,
+  SwitchedCodingRuntimeSchema,
+  defaultQuotaFloor,
   RequestedCodingRuntimeSchema,
   RuntimeSchema,
 } from '../src/index.ts'
@@ -18,6 +20,17 @@ test('the known lists hold every offered one', () => {
     expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
     expect(EngineSchema.options).toContain(runtime)
   }
+})
+
+test('a switched program is a known engine that works like Codex, never one that is always offered', () => {
+  for (const runtime of SwitchedCodingRuntimeSchema.options) {
+    expect(OfferedCodingRuntimeSchema.options).not.toContain(runtime)
+    expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
+    expect(EngineSchema.options).toContain(runtime)
+    expect(ENGINE_CAPABILITIES[runtime]).toEqual(ENGINE_CAPABILITIES.codex)
+    expect(defaultQuotaFloor(runtime)).toBe(20)
+  }
+  expect(defaultQuotaFloor('codex')).toBe(10)
 })
 
 test('every engine has a row; Score’s own works in rooms, leads and asks, on models of its own providers', () => {

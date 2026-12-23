@@ -11,10 +11,13 @@ export function readsOutsideWorkspace(
   runtime: CodingRuntime,
   permission: CodingPermission,
 ): boolean {
-  if (runtime === 'codex') return true
   if (runtime === 'antigravity') return permission === 'full'
-  return false
+  return true
 }
+
+/** What full access switches off in the program itself: only Codex has a sandbox of its own. */
+export const fullTurnsOff = (runtime: CodingRuntime): string =>
+  runtime === 'codex' ? 'sandbox' : 'checks'
 
 /** The short name used in "not verified for agy yet". */
 export const shortNames: Partial<Record<CodingRuntime, string>> = { antigravity: 'agy' }
