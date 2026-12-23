@@ -45,7 +45,7 @@ export function registerRepeatingRoutes(
     clock?: () => number
     every?: number | null
   },
-): { tick: () => Promise<void>; settle: () => Promise<void> } {
+): Pick<ReturnType<typeof repeatingRunner>, 'tick' | 'settle'> {
   const { db, port } = deps
   const clock = deps.clock ?? Date.now
   const { tick, settle, fire } = repeatingRunner({ ...deps, clock })

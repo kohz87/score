@@ -44,3 +44,9 @@ export function readableText(name: string, text: string): string {
     return text
   }
 }
+
+/** Whether a page has something that a browser would run: a script, or an attribute or a link with one. */
+export const hasScripts = (page: string): boolean =>
+  /<script[\s/>]|<[a-z][^>]*[\s"'/]on[a-z]+\s*=|(?:href|src|action)\s*=\s*["']?\s*javascript:/i.test(
+    page,
+  )

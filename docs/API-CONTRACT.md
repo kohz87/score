@@ -981,9 +981,10 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   `text/markdown`, `text/csv`, `application/json` or `text/html`. `400` empty or malformed, `413` over 8 MB for an image
   or 25 MiB for anything else, `415` unsupported or contradicting type, `507 media_quota_exceeded`. `GET /api/media/:mediaId`
   serves by kind: images and text (HTML as `text/plain`) inline under `default-src 'none'; sandbox`; an HTML file asked for with
-  `?view=page` as `text/html` for the panel's frame (RT.U1-11), under `sandbox allow-scripts; default-src 'none'` plus inline
-  scripts and styles and `data:` pictures and fonts, framed by Score only (an origin of its own: no cookies, no network, no
-  forms; `view` does nothing for another type, and `download=1` wins); PDF,
+  `?view=page` as `text/html` for the panel's frame (RT.U1-11), under `sandbox; default-src 'none'` plus inline
+  styles and `data:` pictures and fonts, framed by Score only (an origin of its own: no cookies, no scripts, no network, no
+  forms, no redirect). The answer is a page of Score's own that holds the file in a frame, so that a clicked link opens nothing,
+  also in a tab of its own; a link to a place in the page works (`view` does nothing for another type, and `download=1` wins); PDF,
   DOCX/XLSX, and any file with `?download=1[&name=]`, as `attachment` (octet-stream, `nosniff`, sandbox CSP; a PDF is never rendered
   from Score's origin, because Chrome's viewer cannot run under a sandbox CSP). Messages reference uploads with an `image` part, or a `document` part for everything else, plus
   `workspace` parts for workspace files (`{ workspace: { agentId, path } }`, checked against that agent's workspace, no
@@ -1297,8 +1298,8 @@ Deletion clears the agent's pause. Import still refuses a retired name.
     enabled: boolean
   }
   ```
-- `GET /api/agents/:agentId/files/:file` (`file` ∈ `SOUL.md|AGENTS.md`) → `{ content: string; etag: string }`
-- `POST /api/agents/:agentId/files/:file/preview` `{ content }` → `{ diff: string }`
+- **H** `GET /api/agents/:agentId/files/:file` (`file` ∈ `SOUL.md|AGENTS.md`) → `{ content: string; etag: string }`
+- **H** `POST /api/agents/:agentId/files/:file/preview` `{ content }` → `{ diff: string }`
 - **H** `PUT /api/agents/:agentId/files/:file` `{ content; etag }` → `{ etag }` (409 `conflict` on etag mismatch, with
   `details: { etag /* current */; diff /* current → submitted */ }`)
 - `PUT /api/agents/:agentId/model` `{ model: string; provider?: string }` → `AgentDetail`. A `model` without `provider` that
@@ -1323,7 +1324,7 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
   The agent's Hermes todo list (the `todo_list` tool keeps it in memory but every call is also a tool result in `state.db`; the
   newest `{ todos, revision, summary }` result wins, read-only). `null` when the agent never wrote one or its database is
   missing; malformed items are dropped. Shown as the Todo card on Team › agent › Overview and on Now for working agents.
-- `GET /api/agents/:agentId/memory?q=&cursor=` → `MemoryPage` `{ items: AgentDetail['memory']; nextCursor: string | null }` ·
+- **H** `GET /api/agents/:agentId/memory?q=&cursor=` → `MemoryPage` `{ items: AgentDetail['memory']; nextCursor: string | null }` ·
   `POST …/memory` `{ text }` · `DELETE …/memory/:id`
   `MemoryPage.writable: false` (live Hermes has no per-entry memory command) means both writes answer 501 and clients hide the controls; absent = writable.
   Skills and memory of a Score agent use these same routes; §25 says what differs.
@@ -3410,10 +3411,11 @@ absent while the approval waits, once it was answered, and for every other origi
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/agents/:id/engine?to=score\|codex\|hermes` | | | `EngineChangePreview` |
-| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` | `PutEngineRequest` `{ engine, model?, confirm: true, password?, instructionsDigest? }` | `EngineChanged`; `409 engine_change_blocked`, or `409 agent_busy` when only runs are in the way, both with `details.blockers`; `409 instructions_changed`; `400` without `instructionsDigest` for `codex`; `422` without a `model` for `score`; `422 unsupported_agent` for `hermes` when the agent can't go back there |
+| `PUT /api/agents/:id/engine` | paired browser, Idempotency-Key; the security password for `codex` and `hermes`, each time | `PutEngineRequest` `{ engine, model?, confirm: true, password?, instructionsDigest? }` | `EngineChanged`; `409 engine_change_blocked`, or `409 agent_busy` when only runs are in the way, both with `details.blockers`; `409 instructions_changed`; `400` without `instructionsDigest` for `codex`; `422` without a `model` for `score`; `422 unsupported_agent` for `hermes` when the agent can't go back there |
 
 - `hermes` is the way back for an agent that was moved from there (§26) and hasn't gone back since; for any other it is
-  `422 unsupported_agent`. It asks for no password: the agent gets the rights back that the person gave it in Hermes, and none new.
+  `422 unsupported_agent`. It asks for the security password every time, like `codex`: the agent
+  gets the rights back that it had in Hermes, which Score doesn't limit.
 - `EngineChangePreview` `{ from, to, blockers, instructions, access, back? }`. `back` comes with `to=hermes` alone and is what the change
   would answer (§26). A blocker `{ kind, id, label, target }` is what the new engine can't do or what
   isn't finished: `room`, `lead`, `schedule` (a repeating job of the agent, also one that is turned off), `workflow`, `task` (an open
@@ -3488,9 +3490,9 @@ change there the person does with a command that is shown.
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:id/hermes-copy?to=score\|codex&part=` | | | `HermesCopyPreview` |
+| `GET /api/agents/:id/hermes-copy?to=score\|codex&part=` | paired browser | | `HermesCopyPreview` |
 | `POST /api/agents/:id/hermes-copy` | paired browser, Idempotency-Key; the security password for `codex` | `HermesCopyRequest` `{ digest, to, model, notes, skills, jobs, tasks, keep, password? }` | `EngineChanged` (§24); `409 copy_changed`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422` without a `model` for `score` |
-| `PUT /api/agents/:id/engine` (§24) with `engine: 'hermes'` | paired browser, Idempotency-Key | `PutEngineRequest` | `EngineChanged` with `back` |
+| `PUT /api/agents/:id/engine` (§24) with `engine: 'hermes'` | paired browser, Idempotency-Key; the security password | `PutEngineRequest` | `EngineChanged` with `back` |
 | `PUT /api/agents/:id/left-in-hermes` | paired browser, Idempotency-Key | | `LeftInHermes` `{ agentId, name, leftAt }`; `409 engine_change_blocked` with the blockers in `details`; `409 agent_busy`; `422 unsupported_agent` for an agent that isn't on Hermes |
 | `DELETE /api/agents/:id/left-in-hermes` | paired browser, Idempotency-Key | | `204`; the agent is in the team again |
 | `GET /api/settings/hermes-left` | | | `HermesLeftResponse` `{ onHermes, left, lastMove, onTwice, unreadable }` |
@@ -3511,8 +3513,10 @@ change there the person does with a command that is shown.
   the texts of `changedInScore` that stay as they are in Score; Hermes' text is taken for the others.
 - A copy never gives a right: sandbox `docker`, no network, no connectors, no allowed commands. Copied jobs are turned off.
 - `EngineChanged.newFolder`: Score doesn't work in the folder the agent had, so it made this one. `EngineChanged.back` `{ turns, texts, jobsOff,
-  commands }`: what Hermes doesn't know (turns since the move, texts changed in Score), the copied jobs that were turned off, and the
-  commands that turn things on again in Hermes.
+  openTasks, commands }`: what Hermes doesn't know (turns since the move, texts changed in Score), the copied jobs that were turned off
+  (only those this agent still has: one that was given to another agent stays on, and its command is left out), the copied
+  tasks that aren't done `{ id, key, title, agentId }` with whose each is now (null: nobody's), and the commands that turn things on
+  again in Hermes: jobs, tasks that were on hold there, the gateway.
 - Hermes' jobs and tasks whose copy stands in Score are in no list and no event while the agent is away from Hermes. After the move an open
   board gets `task.upserted` for each copy, and for each original with `hermesStatus: 'archived'`, which takes it off the board.
 - `hermes-left`: `lastMove` `{ agentId, at, waitUntil }` is the latest move that wasn't taken back, and 14 days later. `unreadable` names the

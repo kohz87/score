@@ -198,14 +198,15 @@ function copyTask(
   const { title, body, state, assignee, comments, dependsOn } = next
   const seen = task.comments.length
   const given = digest([title, body, state, next.note, assignee, dependsOn, seen])
-  const noted = { part: 'task' as const, agentId: move.agentId, hermesId: task.id, given }
+  const held = task.status === 'scheduled'
+  const noted = { part: 'task' as const, agentId: move.agentId, hermesId: task.id, given, held }
   if (old) {
     // Somebody who started a task that waits for this one has built on it: finishing it here would start that work.
     const builtOn = childrenOf(tx, old.id).some(
       (child) => child.wanted && child.completed_at === null,
     )
     if (!untouched(old.id) || builtOn) {
-      writeNote(tx, id, { ...note!, agentId: move.agentId }, move.at)
+      writeNote(tx, id, { ...note!, agentId: move.agentId, held }, move.at)
       return null
     }
     if (note!.given !== given) {
@@ -246,6 +247,17 @@ function copyTasks(tx: DatabaseSync, move: CopyMove): Taken['tasks'] {
   return [...mine].map((id) => ({ id, revision: needTask(tx, id).revision }))
 }
 
+/** The copied jobs that the agent's return turns off. One that a person gave to another agent is that agent's by now. */
+export const jobsToTurnOff = (
+  tx: DatabaseSync,
+  agentId: string,
+  { jobs }: Pick<Taken, 'jobs'>,
+): RepeatingRow[] =>
+  jobs.flatMap((id) => {
+    const row = readRow(tx, id)
+    return row?.enabled && row.removed_at === null && row.agent_id === agentId ? [row] : []
+  })
+
 export const copiedWork: CopiedWork = {
   copy(tx, move) {
     if (!tx.isTransaction) throw new Error('Copying work requires the transaction of the move')
@@ -255,14 +267,12 @@ export const copiedWork: CopiedWork = {
     const jobs = move.jobs.flatMap((job) => copyJob(tx, move, job, have) ?? [])
     return { jobs: [...new Set(jobs)], tasks: copyTasks(tx, move) }
   },
-  undo(tx, taken, now) {
+  undo(tx, agentId, taken, now) {
     if (!tx.isTransaction)
       throw new Error('Taking a copy back requires the transaction of the return')
-    return taken.jobs.flatMap((id) => {
-      const row = readRow(tx, id)
-      if (!row?.enabled || row.removed_at !== null) return []
+    return jobsToTurnOff(tx, agentId, taken).map(({ id, title }) => {
       turnOff(tx, id, WENT_BACK, now)
-      return [row.title]
+      return title
     })
   },
 }

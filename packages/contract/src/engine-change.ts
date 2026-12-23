@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { CodingPermissionSchema } from './coding.ts'
 import { ModelChoiceSchema } from './model-providers.ts'
 import { EngineSchema } from './run-kinds.ts'
+import { AgentIdSchema } from './types.ts'
 
 // Changing the engine of an agent (RT-runtime.md 2.3; contract section 24). From Hermes only by a copy (`hermes-copy.ts`), and
 // to `hermes` only for an agent that was moved from there and can still go back.
@@ -30,7 +31,18 @@ export const BackToHermesSchema = z.object({
   texts: z.array(z.enum(['role', 'persona', 'instructions'])),
   /** Names of the copied jobs that are on in Score, which going back turns off. */
   jobsOff: z.array(z.string()),
-  /** They turn its jobs and its gateway in Hermes on again. */
+  /** Copied tasks that aren't done: the original shows in Hermes again, so each could be done twice. */
+  openTasks: z.array(
+    z.object({
+      id: z.string(),
+      /** As people see it: `T-12`. */
+      key: z.string(),
+      title: z.string(),
+      /** Whose it is in Score now; null: nobody's. */
+      agentId: AgentIdSchema.nullable(),
+    }),
+  ),
+  /** They turn its jobs and its gateway in Hermes on again, and let go of its tasks there. */
   commands: z.array(HermesCommandSchema),
 })
 export type BackToHermes = z.infer<typeof BackToHermesSchema>
@@ -62,7 +74,7 @@ export const PutEngineRequestSchema = z.strictObject({
   /** Needed for `score`. */
   model: ModelChoiceSchema.optional(),
   confirm: z.literal(true),
-  /** The security password, needed for `codex`: it runs commands as the person's own account. */
+  /** The security password, needed for `codex` and `hermes`: both run commands as the person's own account. */
   password: z.string().min(1).max(1024).optional(),
   /** `instructions.digest` of the preview the person saw, needed for `codex`: nothing else is given to it. */
   instructionsDigest: DigestSchema.optional(),

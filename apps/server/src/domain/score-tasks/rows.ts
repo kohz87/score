@@ -96,6 +96,18 @@ export const childrenOf = (sqlite: DatabaseSync, id: string): TaskRow[] =>
       )
       .all(id),
   )
+/**
+ * Whether an agent made the task, or one that it waits for over any number of tasks: their results stand in what its agent is
+ * told. A task that isn't there counts as one.
+ */
+export const isAgentMade = (sqlite: DatabaseSync, id: string): boolean =>
+  sqlite
+    .prepare(
+      `WITH RECURSIVE up(id) AS (SELECT ?
+         UNION SELECT l.depends_on FROM score_task_links l JOIN up ON l.task_id = up.id)
+       SELECT 1 FROM up LEFT JOIN score_tasks t ON t.id = up.id WHERE t.id IS NULL OR t.origin = 'agent' LIMIT 1`,
+    )
+    .get(id) !== undefined
 export const isOpen = (sqlite: DatabaseSync, id: string) =>
   parentsOf(sqlite, id).some((parent) => parent.open === 1)
 

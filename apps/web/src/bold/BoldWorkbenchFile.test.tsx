@@ -37,12 +37,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('an HTML page lies in a frame that may run its script and nothing else; its source can be copied', async () => {
+test('an HTML page lies in a frame that may do nothing; its source can be copied', async () => {
   const write = vi.fn(() => Promise.resolve())
   vi.stubGlobal('navigator', { clipboard: { writeText: write } })
   const container = show(draft('page.html'), '<h1>Jobs</h1>')
   const frame = (await screen.findByTitle('page.html')) as HTMLIFrameElement
-  expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
+  expect(frame.getAttribute('sandbox')).toBe('')
   expect(frame.getAttribute('src')).toBe('/api/media/media-1?view=page')
   expect(container.querySelector('h1')).toBeNull()
   expect(screen.getByText('Sandboxed · no network')).toBeTruthy()
@@ -51,6 +51,24 @@ test('an HTML page lies in a frame that may run its script and nothing else; its
   expect(container.querySelector('pre')!.textContent).toBe('<h1>Jobs</h1>')
   fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
   await waitFor(() => expect(write).toHaveBeenCalledWith('<h1>Jobs</h1>'))
+})
+
+test('a page with a script says that it doesn’t run here; one without says nothing', async () => {
+  const note = 'Scripts are off in previews.'
+  for (const [page, has] of [
+    ['<p>Jobs</p><script>go()</script>', true],
+    ['<img src="x" onerror="go()">', true],
+    ['<a href="javascript:go()">Go</a>', true],
+    ['<h1>Our scripts, once = more</h1><p title="on">x</p>', false],
+    ['<table><tr><td>JavaScript: 3</td></tr></table>', false],
+  ] as const) {
+    show(draft('page.html'), page)
+    await screen.findByTitle('page.html')
+    expect(screen.queryByText(note) !== null, page).toBe(has)
+    fireEvent.click(screen.getByRole('button', { name: 'Source' }))
+    expect(screen.queryByText(note)).toBeNull()
+    cleanup()
+  }
 })
 
 test('a drawing is a picture, so its script never runs', async () => {

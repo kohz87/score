@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { addNote, notesOf, removeNote } from '../../src/domain/score-agents/memory.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
+import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { memorySpecs } from '../../src/runtimes/score/tools/memory-tools.ts'
 import { shapedKey } from '../helpers/made-up-keys.ts'
 import { AT, copyOf, engineSuite, rows } from './engine-helpers.ts'
@@ -116,24 +117,46 @@ test('no argument names another agent, and another agent’s note can’t be for
   expect(texts(world.db)).toEqual([])
 })
 
-const source = (kind?: string) =>
+const source = (kind?: string, triggerId = 'x') =>
   JSON.stringify({
     ...(kind === undefined ? {} : { kind }),
-    ...{ app: 'Tickets', ref: 'T-1', title: null, link: null, triggerId: 'x', missing: [] },
+    ...{ app: 'Tickets', ref: 'T-1', title: null, link: null, triggerId, missing: [] },
   })
+/** The source of a job for a task that is there, whoever made it. */
+const taskBy = (db: ScoreDb, origin: 'person' | 'agent') =>
+  source(
+    'task',
+    db.tx((sqlite) =>
+      createTask(sqlite, { title: 'Look', createdBy: 'lead', wanted: false, origin }, AT),
+    ).task.id,
+  )
 
 test('in a job a trigger started, and for a helper, there is no such tool: a call made anyway is an unknown one', async () => {
   await fc.assert(
     fc.asyncProperty(
-      fc.constantFrom(null, source('schedule'), source('task'), source(), source('trigger')),
+      fc.constantFrom(
+        null,
+        'schedule',
+        'task',
+        'task of an agent',
+        'no such task',
+        'old',
+        'trigger',
+      ),
       fc.boolean(),
       fc.stringMatching(/^[a-z]{1,12}$/),
       async (from, helper, text) => {
         const world = copyOf()
         world.db.sqlite
           .prepare("UPDATE jobs SET source = ? WHERE room_id = 'direct-builder'")
-          .run(from)
-        const inside = from === null || /schedule|task/.test(from)
+          .run(
+            from === null
+              ? null
+              : from === 'task' || from === 'task of an agent'
+                ? taskBy(world.db, from === 'task' ? 'person' : 'agent')
+                : source(from === 'old' ? undefined : from === 'no such task' ? 'task' : from),
+          )
+        const inside = from === null || from === 'schedule' || from === 'task'
         const engine = memoryEngine(world, once(['remember', { text, about: 'person' }]), {
           helper,
         })
@@ -147,7 +170,7 @@ test('in a job a trigger started, and for a helper, there is no such tool: a cal
         }
       },
     ),
-    { numRuns: 24 },
+    { numRuns: 40 },
   )
 })
 

@@ -1,9 +1,11 @@
 import type { BackToHermes as BackToHermesFacts, EngineChanged } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { enginePreviewQuery } from '../agent-page/engine-change-queries.ts'
+import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { settingProblem } from '../setting-problem.ts'
+import { useSecretForm } from '../use-secret-form.ts'
 import { HermesCommands } from './HermesCommands.tsx'
 import { listed, PART_NAME } from './move-model.ts'
 import { blockersNow, returnToHermes, useReadAgain } from './move-queries.ts'
@@ -87,24 +89,24 @@ function BackDialog({
   const client = useQueryClient()
   const readAgain = useReadAgain(agentId)
   const preview = useQuery(enginePreviewQuery(agentId, 'hermes'))
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const form = useSecretForm(GONE)
+  const { busy } = form
   const [refused, setRefused] = useState<ReturnType<typeof blockersNow>>(null)
   const [done, setDone] = useState<EngineChanged | null>(null)
   const blockers = refused ?? preview.data?.blockers ?? []
+  const free = preview.isSuccess && !preview.isFetching && blockers.length === 0
 
-  async function back() {
-    setBusy(true)
-    setProblem(null)
-    try {
-      setDone(await returnToHermes(client, agentId))
-      readAgain()
-    } catch (error) {
-      setRefused(blockersNow(error))
-      setProblem(settingProblem(error, GONE).text)
-    } finally {
-      setBusy(false)
-    }
+  function back(event: FormEvent) {
+    event.preventDefault()
+    if (!free || busy || form.password === '') return
+    void form.send(
+      () => returnToHermes(client, agentId, form.password),
+      (changed) => {
+        setDone(changed)
+        readAgain()
+      },
+      (error) => setRefused(blockersNow(error)),
+    )
   }
   if (done)
     return (
@@ -122,81 +124,89 @@ function BackDialog({
       </MoveFrame>
     )
   const facts = preview.data?.back
-  const free = preview.isSuccess && !preview.isFetching && blockers.length === 0
   return (
-    <MoveFrame
-      title={`Take ${name} back to Hermes`}
-      onClose={busy ? undefined : onClose}
-      foot={
-        <>
-          <button
-            type="button"
-            className="btn ghost bold-move-cancel"
-            disabled={busy}
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!free || busy}
-            onClick={() => void back()}
-          >
-            {busy ? 'Going back…' : 'Back to Hermes'}
-          </button>
-        </>
-      }
-    >
-      <p>
-        Its chats stay in Score. From the next message Hermes answers in them, with the texts, notes
-        and skills it has.
-      </p>
-      <div className="bold-move-reset" data-protected="block">
-        <h4>What Hermes doesn’t know</h4>
-        <ul>
-          <li>What was said and done here since the move{facts && `: ${turnsOf(facts.turns)}`}.</li>
-          {facts && facts.texts.length > 0 && <li>{oldTexts(facts.texts)}</li>}
-          <li>Texts, notes and skills you changed in Score. They stay stored here.</li>
-        </ul>
-        <h4>What is turned off in Score</h4>
-        <ul>
-          <li>
-            The repeating jobs that came along
-            {facts &&
-              (facts.jobsOff.length > 0
-                ? `. On now: ${facts.jobsOff.join(', ')}`
-                : '. None of them is on')}
-            .
-          </li>
-          <li>The network, and everything you allowed.</li>
-        </ul>
-      </div>
-      <p>Score shows you afterwards how to turn its jobs and gateway in Hermes on again.</p>
-      {preview.isFetching && <p role="status">Checking whether something is in the way…</p>}
-      {preview.isError && !preview.isFetching && (
-        <p role="alert">{settingProblem(preview.error, GONE).text}</p>
-      )}
-      {problem && <p role="alert">{problem}</p>}
-      {blockers.length > 0 && (
-        <section className="bold-move-block">
-          <h4>In the way</h4>
-          <BlockerList blockers={blockers} agentId={agentId} />
-          <button
-            type="button"
-            className="btn"
-            disabled={preview.isFetching}
-            onClick={() => {
-              setRefused(null)
-              setProblem(null)
-              void preview.refetch()
-            }}
-          >
-            Look again
-          </button>
-        </section>
-      )}
-    </MoveFrame>
+    <form autoComplete="off" onSubmit={back}>
+      <MoveFrame
+        title={`Take ${name} back to Hermes`}
+        onClose={busy ? undefined : onClose}
+        foot={
+          <>
+            <button
+              type="button"
+              className="btn ghost bold-move-cancel"
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn primary"
+              disabled={!free || busy || form.password === ''}
+            >
+              {busy ? 'Going back…' : 'Back to Hermes'}
+            </button>
+          </>
+        }
+      >
+        <p>
+          Its chats stay in Score. From the next message Hermes answers in them, with the texts,
+          notes and skills it has.
+        </p>
+        <div className="bold-move-reset" data-protected="block">
+          <h4>What Hermes doesn’t know</h4>
+          <ul>
+            <li>
+              What was said and done here since the move{facts && `: ${turnsOf(facts.turns)}`}.
+            </li>
+            {facts && facts.texts.length > 0 && <li>{oldTexts(facts.texts)}</li>}
+            <li>Texts, notes and skills you changed in Score. They stay stored here.</li>
+          </ul>
+          <h4>What is turned off in Score</h4>
+          <ul>
+            <li>
+              Its repeating jobs that came along
+              {facts &&
+                (facts.jobsOff.length > 0
+                  ? `. On now: ${facts.jobsOff.join(', ')}`
+                  : '. None of them is on')}
+              .
+            </li>
+            <li>The network, and everything you allowed.</li>
+          </ul>
+          {facts && facts.openTasks.length > 0 && <OpenTasks tasks={facts.openTasks} />}
+        </div>
+        <p>Score shows you afterwards how to turn its jobs and gateway in Hermes on again.</p>
+        {preview.isFetching && <p role="status">Checking whether something is in the way…</p>}
+        {preview.isError && !preview.isFetching && (
+          <p role="alert">{settingProblem(preview.error, GONE).text}</p>
+        )}
+        <SettingRefusal problem={form.problem} />
+        {blockers.length > 0 && (
+          <section className="bold-move-block">
+            <h4>In the way</h4>
+            <BlockerList blockers={blockers} agentId={agentId} />
+            <button
+              type="button"
+              className="btn"
+              disabled={preview.isFetching}
+              onClick={() => {
+                setRefused(null)
+                form.setProblem(null)
+                void preview.refetch()
+              }}
+            >
+              Look again
+            </button>
+          </section>
+        )}
+        <p role="note">
+          In Hermes an agent can run commands as your own account on this computer, so this needs
+          your password.
+        </p>
+        <PasswordField {...form.field} />
+      </MoveFrame>
+    </form>
   )
 }
 
@@ -204,9 +214,26 @@ const turnsOf = (turns: number) => (turns === 1 ? '1 turn' : `${turns} turns`)
 const oldTexts = (texts: BackToHermesFacts['texts']) =>
   `Hermes still has the old ${listed(texts.map((part) => PART_NAME[part].toLowerCase()))}.`
 
+/** Their originals show in Hermes again. */
+function OpenTasks({ tasks }: { tasks: BackToHermesFacts['openTasks'] }) {
+  return (
+    <>
+      <h4>Copied tasks that aren’t done</h4>
+      <p>They stay in Score, and Hermes has them too. Do each in one place only.</p>
+      <ul>
+        {tasks.map(({ id, key, title, agentId }) => (
+          <li key={id}>
+            {key}, {title}: {agentId === null ? 'nobody’s yet' : `given to ${agentId}`}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 function BackDone({ back }: { back: EngineChanged['back'] }) {
   if (!back) return <p>Turn on its jobs and gateway in Hermes if they were on before.</p>
-  const { turns, texts, jobsOff, commands } = back
+  const { turns, texts, jobsOff, openTasks, commands } = back
   return (
     <>
       <div className="bold-move-reset" data-protected="block">
@@ -219,6 +246,7 @@ function BackDone({ back }: { back: EngineChanged['back'] }) {
           {texts.length > 0 && <li>{oldTexts(texts)}</li>}
           {jobsOff.length > 0 && <li>Turned off in Score: {jobsOff.join(', ')}.</li>}
         </ul>
+        {openTasks.length > 0 && <OpenTasks tasks={openTasks} />}
       </div>
       {commands.length > 0 && (
         <section className="bold-move-block" aria-labelledby="back-commands">

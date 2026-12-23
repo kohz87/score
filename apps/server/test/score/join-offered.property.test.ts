@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { mcpSecrets } from '../../src/domain/mcp-servers/store.ts'
+import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { setCeiling } from '../../src/domain/subagents.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { DELEGATE } from '../../src/runtimes/score/sub-agents/delegate.ts'
@@ -27,7 +28,14 @@ test('R4-9a: for a helper or not, from outside or not, with a skill or not, with
     fc.asyncProperty(
       fc.record({
         helper: fc.boolean(),
-        outside: fc.constantFrom(null, 'schedule', 'task', 'trigger', 'before R5'),
+        outside: fc.constantFrom(
+          null,
+          'schedule',
+          'task',
+          'task of an agent',
+          'trigger',
+          'before R5',
+        ),
         skill: fc.boolean(),
         helpers: fc.boolean(),
       }),
@@ -38,12 +46,31 @@ test('R4-9a: for a helper or not, from outside or not, with a skill or not, with
         const { db } = made
         save(db, skillFiles('notes'))
         if (skill) giveSkill(db, 'builder', 'notes')
+        // A job names the task it is for.
+        const ofTask = outside?.startsWith('task')
+          ? db.tx((sqlite) =>
+              createTask(
+                sqlite,
+                {
+                  ...{ title: 'Look', createdBy: 'lead', wanted: false },
+                  origin: outside === 'task' ? 'person' : 'agent',
+                },
+                '2026-12-22T00:00:00.000Z',
+              ),
+            ).task.id
+          : null
         if (outside)
           db.sqlite.prepare("UPDATE jobs SET source = ? WHERE room_id = 'direct-builder'").run(
             JSON.stringify({
               // Stored before RT.R5 a source had no kind, and was a trigger.
-              ...(outside === 'before R5' ? {} : { kind: outside }),
-              ...{ app: 'Tickets', ref: 'T-1', title: null, link: null, triggerId: 'x-1' },
+              ...(outside === 'before R5' ? {} : { kind: ofTask ? 'task' : outside }),
+              ...{
+                app: 'Tickets',
+                ref: 'T-1',
+                title: null,
+                link: null,
+                triggerId: ofTask ?? 'x-1',
+              },
               missing: [],
             }),
           )

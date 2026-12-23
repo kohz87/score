@@ -16,7 +16,8 @@ import { dropRights, refuseBlocked, settleChange } from '../engine-change/shared
 import { noSuchAgent } from '../score-agents/lifecycle.ts'
 import { commandsBack } from './blockers.ts'
 import { boardChanges } from './board.ts'
-import { hiddenHermesWork, originalJobs } from './copy-notes.ts'
+import { jobsToTurnOff } from './copied-work.ts'
+import { hiddenHermesWork, openCopies, originalJobs } from './copy-notes.ts'
 import type { Moved } from './apply.ts'
 import { justAfter, openMove, writeTexts } from './moved-rows.ts'
 import { changedSinceMove } from './preview.ts'
@@ -62,14 +63,24 @@ function whatItMeans(
   const side = isCodingRuntime(from) ? codingSide(sqlite, agentId) : null
   const texts = new Set(changedSinceMove(sqlite, agentId, side?.role))
   if (side && oneText(sqlite, agentId) !== side.text) texts.add('persona').add('instructions')
+  // On in Score with another agent: turning the original on again would make it run twice.
+  const goesOn = (id: string) => {
+    const job = readRow(sqlite, id)
+    return job?.enabled === true && job.removed_at === null && job.agent_id !== agentId
+  }
+  const jobs = move.taken.jobs.filter((id) => !goesOn(id))
+  const open = openCopies(sqlite, agentId)
+  const held = open.flatMap(({ row, original, held }) =>
+    original && held !== false ? [{ ...original, title: row.title }] : [],
+  )
   return {
     turns,
     texts: CopyTextSchema.options.filter((part) => texts.has(part)),
-    jobsOff: move.taken.jobs.flatMap((id) => {
-      const job = readRow(sqlite, id)
-      return job?.enabled && job.removed_at === null ? [job.title] : []
-    }),
-    commands: commandsBack(agentId, originalJobs(sqlite, agentId, move.taken.jobs)),
+    jobsOff: jobsToTurnOff(sqlite, agentId, move.taken).map(({ title }) => title),
+    openTasks: open.map(({ row }) => ({
+      ...{ id: row.id, key: `T-${row.n}`, title: row.title, agentId: row.assignee },
+    })),
+    commands: commandsBack(agentId, originalJobs(sqlite, agentId, jobs), held),
   }
 }
 
@@ -106,7 +117,7 @@ export function returnToHermes(
   restProfile(sqlite, agentId, HERMES, now)
   writeAgentStyle(sqlite, agentId, style, now)
 
-  back.jobsOff = work.undo(sqlite, move.taken, now)
+  back.jobsOff = work.undo(sqlite, agentId, move.taken, now)
   sqlite.prepare('UPDATE hermes_copies SET returned_at = ? WHERE id = ?').run(now, move.id)
   const drafts = settleChange(sqlite, { agentId, from, to: HERMES }, now)
   return {

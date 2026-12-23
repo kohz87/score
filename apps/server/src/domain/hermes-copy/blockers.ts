@@ -62,36 +62,59 @@ export function ownBlockers(
 const PROFILE = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const JOB = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
-/** The command, or null when a word of it isn't one that is known to be harmless. */
-export const pauseCommand = (agentId: string, jobId: string): string | null =>
-  PROFILE.test(agentId) && JOB.test(jobId) ? `hermes -p ${agentId} cron pause ${jobId}` : null
-/** On hold a task is `scheduled`: it doesn't start by itself, and it comes along as one that waits for a person. */
-const boardCommand = ({ board, id }: Pick<HermesTask, 'board' | 'id'>, verb: string) =>
-  PROFILE.test(board) && JOB.test(id)
-    ? `hermes -p default kanban --board ${board} ${verb} ${id}`
-    : null
-export const holdCommand = (task: Pick<HermesTask, 'board' | 'id'>): string | null =>
-  boardCommand(task, 'schedule')
-const stopCommand = (agentId: string): string | null =>
-  PROFILE.test(agentId) ? `hermes -p ${agentId} gateway stop` : null
+/** What the person does in Hermes for a move, each with what undoes it. Every command that Score shows is made from this. */
+const PAIRS = {
+  job: { first: 'cron pause', back: 'cron resume' },
+  // On hold a task is `scheduled`: it doesn't start by itself, and it comes along as one that waits for a person.
+  task: { first: 'schedule', back: 'unblock' },
+  gateway: { first: 'gateway stop', back: 'gateway start' },
+} as const
+type Pair = Record<'first' | 'back', string>
+type TaskRef = Pick<HermesTask, 'board' | 'id'>
 
-/** After the way back: the opposite of each command above. `jobs`: the ones that were copied, by their ids there. */
+/** Both commands, or null when a word of them isn't one that is known to be harmless. */
+const pairOf = (known: boolean, { first, back }: Pair, line: (verb: string) => string) =>
+  known ? { first: line(first), back: line(back) } : null
+const jobPair = (agentId: string, id: string): Pair | null =>
+  pairOf(
+    PROFILE.test(agentId) && JOB.test(id),
+    PAIRS.job,
+    (verb) => `hermes -p ${agentId} ${verb} ${id}`,
+  )
+const taskPair = ({ board, id }: TaskRef): Pair | null =>
+  pairOf(
+    PROFILE.test(board) && JOB.test(id),
+    PAIRS.task,
+    (verb) => `hermes -p default kanban --board ${board} ${verb} ${id}`,
+  )
+const gatewayPair = (agentId: string): Pair | null =>
+  pairOf(PROFILE.test(agentId), PAIRS.gateway, (verb) => `hermes -p ${agentId} ${verb}`)
+
+export const pauseCommand = (agentId: string, jobId: string): string | null =>
+  jobPair(agentId, jobId)?.first ?? null
+export const holdCommand = (task: TaskRef): string | null => taskPair(task)?.first ?? null
+
+/** After the way back: the opposite of what `commandsFor` said, for what was copied, by its ids there. */
 export function commandsBack(
   agentId: string,
   jobs: readonly { id: string; title: string }[],
+  tasks: readonly (TaskRef & { title: string })[],
 ): HermesCommand[] {
-  if (!PROFILE.test(agentId)) return []
+  const say = (why: string, pair: Pair | null) => (pair ? [{ why, command: pair.back }] : [])
   return [
-    ...jobs
-      .filter(({ id }) => JOB.test(id))
-      .map(({ id, title }) => ({
-        why: `Turn “${title}” on again in Hermes, if you paused it for the move.`,
-        command: `hermes -p ${agentId} cron resume ${id}`,
-      })),
-    {
-      why: 'Start its gateway in Hermes again, if you stopped it.',
-      command: `hermes -p ${agentId} gateway start`,
-    },
+    ...jobs.flatMap(({ id, title }) =>
+      say(
+        `Turn “${title}” on again in Hermes, if you paused it for the move.`,
+        jobPair(agentId, id),
+      ),
+    ),
+    ...tasks.flatMap((task) =>
+      say(
+        `Let go of “${task.title}” in Hermes, if you held it for the move and it is to be done there. Archive its copy in Score then, or it can be done twice.`,
+        taskPair(task),
+      ),
+    ),
+    ...say('Start its gateway in Hermes again, if you stopped it.', gatewayPair(agentId)),
   ]
 }
 
@@ -129,23 +152,23 @@ export function commandsFor(
   }
   for (const task of tasks) {
     if (task.status !== 'ready' || task.assignee !== agentId) continue
-    const command = holdCommand(task)
-    if (command !== null)
+    const pair = taskPair(task)
+    if (pair !== null)
       commands.push({
-        why: `Hold “${task.title}”, or Hermes can start it too. If the agent goes back: ${boardCommand(task, 'unblock')}`,
-        command,
+        why: `Hold “${task.title}”, or Hermes can start it too. If the agent goes back: ${pair.back}`,
+        command: pair.first,
       })
   }
   for (const { id, state } of gateways) {
-    const command = state === 'off' ? null : stopCommand(id)
-    if (command === null) continue
+    const pair = state === 'off' ? null : gatewayPair(id)
+    if (pair === null) continue
     const why = [
       state === 'on'
         ? 'After the move: stop its gateway in Hermes.'
         : 'After the move: stop its gateway in Hermes, if it is on. Score couldn’t see that.',
       id === SHARED ? 'This can stop the gateway of all your Hermes agents.' : null,
     ]
-    commands.push({ why: why.filter((one) => one !== null).join(' '), command })
+    commands.push({ why: why.filter((one) => one !== null).join(' '), command: pair.first })
   }
   return commands
 }

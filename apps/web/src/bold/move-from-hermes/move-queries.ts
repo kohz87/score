@@ -201,9 +201,23 @@ export async function moveAgent(
   }
 }
 
-export async function returnToHermes(client: QueryClient, agentId: string): Promise<EngineChanged> {
-  const body = { engine: 'hermes', confirm: true }
-  const answer = await sendOnce(client, agentId, 'PUT', pathOf(agentId, 'engine'), body)
+/** A plain function, for the same reason. */
+export async function returnToHermes(
+  client: QueryClient,
+  agentId: string,
+  password: string,
+): Promise<EngineChanged> {
+  const known = { engine: 'hermes', confirm: true }
+  const answer = await sendOnce(
+    ...([
+      client,
+      agentId,
+      'PUT',
+      pathOf(agentId, 'engine'),
+      { ...known, password },
+      known,
+    ] as const),
+  )
   return EngineChangedSchema.parse(answer)
 }
 export async function leaveInHermes(client: QueryClient, agentId: string) {

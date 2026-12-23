@@ -302,7 +302,9 @@ test('documents: stored by their bytes and served by kind', async () => {
   const page = await app.inject({ method: 'GET', url: pageUrl, headers })
   expect(page.headers['content-type']).toBe('text/html; charset=utf-8')
   const policy = String(page.headers['content-security-policy']).split('; ')
-  expect(policy).toContain('sandbox allow-scripts')
+  // Without a word more: no scripts, no new tabs, no way out for a redirect.
+  expect(policy).toContain('sandbox')
+  expect(policy.join()).not.toMatch(/allow-|script-src/)
   expect(policy).toContain("default-src 'none'")
   expect(policy).toContain("form-action 'none'")
   expect(policy).toContain("frame-ancestors 'self'")

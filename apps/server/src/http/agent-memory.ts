@@ -8,6 +8,7 @@ import {
 import type { FastifyInstance } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { humanGuard } from '../auth/human.ts'
 import { noSuchAgent } from '../domain/score-agents/lifecycle.ts'
 import {
   addNote,
@@ -38,19 +39,23 @@ export function registerAgentMemoryRoutes(
   }
   const now = () => new Date(clock()).toISOString()
 
-  app.get('/api/agents/:agentId/memory', async (request) => {
-    const { agentId } = AgentParams.parse(request.params)
-    const query = MemoryQuerySchema.parse(request.query)
-    const own = store(agentId)
-    return MemoryPageSchema.parse(
-      own
-        ? own.read((sqlite) => {
-            assertThere(sqlite, agentId)
-            return memoryPage(sqlite, agentId, query)
-          })
-        : await port.listMemory(agentId, query),
-    )
-  })
+  app.get(
+    '/api/agents/:agentId/memory',
+    { preHandler: humanGuard(app.pairing) },
+    async (request) => {
+      const { agentId } = AgentParams.parse(request.params)
+      const query = MemoryQuerySchema.parse(request.query)
+      const own = store(agentId)
+      return MemoryPageSchema.parse(
+        own
+          ? own.read((sqlite) => {
+              assertThere(sqlite, agentId)
+              return memoryPage(sqlite, agentId, query)
+            })
+          : await port.listMemory(agentId, query),
+      )
+    },
+  )
 
   const adding = {
     ...mutation,

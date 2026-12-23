@@ -62,8 +62,11 @@ export const hermesCopyCases = [
   ['HermesCopyQuerySchema', { to: 'score', part: 'notes' }, { to: 'score', part: 'secrets' }],
   [
     'BackToHermesSchema',
-    { turns: 2, texts: ['role'], jobsOff: ['Morning report'], commands: [] },
-    { turns: -1, texts: [], jobsOff: [], commands: [] },
+    {
+      ...{ turns: 2, texts: ['role'], jobsOff: ['Morning report'], commands: [] },
+      openTasks: [{ id: 'st_1', key: 'T-1', title: 'Release notes', agentId: null }],
+    },
+    { turns: 2, texts: [], jobsOff: [], commands: [] },
   ],
   ['HermesCopyRequestSchema', request, { ...request, to: 'hermes' }],
   ['LeftInHermesSchema', left, { ...left, leftAt: 'today' }],

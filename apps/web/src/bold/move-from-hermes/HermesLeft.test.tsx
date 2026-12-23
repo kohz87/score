@@ -136,38 +136,57 @@ test('"Remove agent" says that the profile goes, only for an agent on Hermes', a
   expect(screen.queryByText(/Removing coder/)).toBeNull()
 })
 
+const PASSWORD = 'made-up-password-0077'
 const ENGINE = 'agents/lead/engine'
 const free = { from: 'score', to: 'hermes', blockers: [], instructions: null, access: null }
 test('back to Hermes: what it doesn’t know, then the commands exactly as they came', async () => {
   const command = 'hermes -p lead cron resume a1b2c3d4e5f6'
   const { by } = world({
     [`GET ${ENGINE}`]: () => Response.json(free),
-    [`PUT ${ENGINE}`]: () =>
-      Response.json({
-        ...{ engine: 'hermes', reset: ['network'], taken: [] },
-        back: {
-          ...{ turns: 4, texts: ['persona'], jobsOff: ['Morning overview'] },
-          commands: [{ why: 'Turn “Morning overview” on again.', command }],
-        },
-      }),
+    [`PUT ${ENGINE}`]: (body) =>
+      (body as { password?: string }).password !== PASSWORD
+        ? refusal('wrong_password', 403)
+        : Response.json({
+            ...{ engine: 'hermes', reset: ['network'], taken: [] },
+            back: {
+              ...{ turns: 4, texts: ['persona'], jobsOff: ['Morning overview'] },
+              openTasks: [{ id: 'st_1', key: 'T-7', title: 'Release notes', agentId: 'reviewer' }],
+              commands: [{ why: 'Turn “Morning overview” on again.', command }],
+            },
+          }),
   })
   renderInRoom(<BackToHermes agentId="lead" name="lead" asks />)
   fireEvent.click(await screen.findByRole('button', { name: 'Back to Hermes' }))
   const dialog = screen.getByRole('dialog')
   expect(dialog.textContent).toContain('What was said and done here since the move.')
   const go = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back to Hermes' })
-  await waitFor(() => expect(go.disabled).toBe(false))
+  await waitFor(() => expect(screen.queryByText(/^Checking whether/)).toBeNull())
+  // Not without the password.
+  expect(go.disabled).toBe(true)
+  const field = within(dialog).getByLabelText<HTMLInputElement>('Security password')
+  fireEvent.change(field, { target: { value: 'not it' } })
+  fireEvent.click(go)
+  expect((await within(dialog).findByRole('alert')).textContent).toMatch(/password/i)
+  expect([field.value, go.disabled]).toEqual(['', true])
+  fireEvent.change(field, { target: { value: PASSWORD } })
   fireEvent.click(go)
   expect(await screen.findByText('lead runs on Hermes again')).toBeDefined()
-  expect(by('PUT').map(({ body }) => body)).toEqual([{ engine: 'hermes', confirm: true }])
+  expect(by('PUT').map(({ body }) => body)).toEqual([
+    { engine: 'hermes', confirm: true, password: 'not it' },
+    { engine: 'hermes', confirm: true, password: PASSWORD },
+  ])
   const done = screen.getByRole('dialog').textContent
   expect(done).toContain('Hermes doesn’t know the last 4 turns it made in Score.')
   expect(done).toContain('Hermes still has the old persona.')
+  expect(done).toContain('T-7, Release notes: given to reviewer')
   expect(screen.getByText(command).tagName).toBe('CODE')
 })
 
 test('before going back: how many turns, which texts and which jobs', async () => {
-  const back = { turns: 4, texts: ['role', 'persona'], jobsOff: ['Morning overview'], commands: [] }
+  const back = {
+    ...{ turns: 4, texts: ['role', 'persona'], jobsOff: ['Morning overview'], commands: [] },
+    openTasks: [{ id: 'st_1', key: 'T-7', title: 'Release notes', agentId: null }],
+  }
   const { by } = world({ [`GET ${ENGINE}`]: () => Response.json({ ...free, back }) })
   renderInRoom(<BackToHermes agentId="lead" name="lead" asks />)
   fireEvent.click(await screen.findByRole('button', { name: 'Back to Hermes' }))
@@ -175,6 +194,7 @@ test('before going back: how many turns, which texts and which jobs', async () =
   await waitFor(() => expect(dialog.textContent).toContain('since the move: 4 turns.'))
   expect(dialog.textContent).toContain('Hermes still has the old role and persona.')
   expect(dialog.textContent).toContain('that came along. On now: Morning overview.')
+  expect(dialog.textContent).toContain('T-7, Release notes: nobody’s yet')
   expect(by('PUT')).toEqual([])
 })
 

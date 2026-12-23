@@ -39,6 +39,7 @@ afterEach(async () => {
   rmSync(env.home, { recursive: true, force: true })
 })
 const url = (file = 'SOUL.md', agent = 'builder') => `/api/agents/${agent}/files/${file}`
+const read = (path: string) => app.inject({ url: path, headers: { cookie } })
 const put = (body: object, file = 'SOUL.md', headers: Record<string, string> | null = null) =>
   app.inject({
     method: 'PUT',
@@ -54,16 +55,16 @@ const events = () =>
 
 test('GET returns content and etag for both files; other names and agents are 404', async () => {
   for (const file of ['SOUL.md', 'AGENTS.md']) {
-    const body = (await app.inject(url(file))).json()
+    const body = (await read(url(file))).json()
     expect(body.etag).toBe(etagOf(body.content))
     expect(body.content.length).toBeGreaterThan(0)
   }
-  expect((await app.inject(url('config.yaml'))).statusCode).toBe(404)
-  expect((await app.inject(url('soul.md'))).statusCode).toBe(404)
-  expect((await app.inject(url('SOUL.md', 'missing'))).statusCode).toBe(404)
+  expect((await read(url('config.yaml'))).statusCode).toBe(404)
+  expect((await read(url('soul.md'))).statusCode).toBe(404)
+  expect((await read(url('SOUL.md', 'missing'))).statusCode).toBe(404)
 })
 test('preview returns a unified diff against the current file and writes nothing', async () => {
-  const before = (await app.inject(url())).json()
+  const before = (await read(url())).json()
   const response = await app.inject({
     method: 'POST',
     url: `${url()}/preview`,
@@ -72,7 +73,7 @@ test('preview returns a unified diff against the current file and writes nothing
   })
   expect(response.statusCode).toBe(200)
   expect(response.json().diff).toContain('+Always test.')
-  expect((await app.inject(url())).json()).toEqual(before)
+  expect((await read(url())).json()).toEqual(before)
   const same = await app.inject({
     method: 'POST',
     url: `${url()}/preview`,
@@ -83,12 +84,12 @@ test('preview returns a unified diff against the current file and writes nothing
 })
 test('PUT saves with a matching etag, returns the new etag and emits agent.updated with the new excerpt', async () => {
   await app.inject('/api/agents')
-  const before = (await app.inject(url())).json()
+  const before = (await read(url())).json()
   const count = events().length
   const response = await put({ content: '# Builder\n\nCareful and fast.\n', etag: before.etag })
   expect(response.statusCode).toBe(200)
   expect(response.json()).toEqual({ etag: etagOf('# Builder\n\nCareful and fast.\n') })
-  expect((await app.inject(url())).json().content).toBe('# Builder\n\nCareful and fast.\n')
+  expect((await read(url())).json().content).toBe('# Builder\n\nCareful and fast.\n')
   expect(
     events()
       .slice(count)
@@ -98,7 +99,7 @@ test('PUT saves with a matching etag, returns the new etag and emits agent.updat
   expect(detail.personality.excerpt).toBe('Careful and fast.')
 })
 test('PUT with a stale etag is 409 conflict with the current etag and a diff, and changes nothing', async () => {
-  const first = (await app.inject(url())).json()
+  const first = (await read(url())).json()
   await put({ content: 'Theirs.\n', etag: first.etag })
   const response = await put({ content: 'Mine.\n', etag: first.etag })
   expect(response.statusCode).toBe(409)
@@ -107,12 +108,12 @@ test('PUT with a stale etag is 409 conflict with the current etag and a diff, an
   expect(error.details.etag).toBe(etagOf('Theirs.\n'))
   expect(error.details.diff).toContain('-Theirs.')
   expect(error.details.diff).toContain('+Mine.')
-  expect((await app.inject(url())).json().content).toBe('Theirs.\n')
+  expect((await read(url())).json().content).toBe('Theirs.\n')
   // Overwrite: re-PUT with the etag from the conflict.
   expect((await put({ content: 'Mine.\n', etag: error.details.etag })).statusCode).toBe(200)
 })
 test('PUT is guarded (session, CSRF), validated and replays idempotent receipts', async () => {
-  const { etag } = (await app.inject(url())).json()
+  const { etag } = (await read(url())).json()
   expect(
     (await put({ content: 'x', etag }, 'SOUL.md', { 'x-score-client': 'web' })).statusCode,
   ).toBe(401)
@@ -156,15 +157,15 @@ test('live: reads and writes real profile files through HTTP, only SOUL.md / AGE
   cookie = await pair(app)
   try {
     const soul = join(upstream, 'profiles', 'builder', 'SOUL.md')
-    const current = (await app.inject(url())).json()
+    const current = (await read(url())).json()
     expect(current.content).toBe(readFileSync(soul, 'utf8'))
     const response = await put({ content: '# Builder\n\nShips.\n', etag: current.etag })
     expect(response.statusCode).toBe(200)
     expect(readFileSync(soul, 'utf8')).toBe('# Builder\n\nShips.\n')
     expect((await put({ content: 'again', etag: current.etag })).statusCode).toBe(409)
-    expect((await app.inject(url('AGENTS.md'))).json().content).toBeTypeOf('string')
-    expect((await app.inject(url('auth.json'))).statusCode).toBe(404)
-    expect((await app.inject(url('SOUL.md', 'nobody'))).statusCode).toBe(404)
+    expect((await read(url('AGENTS.md'))).json().content).toBeTypeOf('string')
+    expect((await read(url('auth.json'))).statusCode).toBe(404)
+    expect((await read(url('SOUL.md', 'nobody'))).statusCode).toBe(404)
     expect(readFileSync(join(upstream, 'profiles', 'builder', 'auth.json'), 'utf8')).toBe(
       'planted-secret',
     )

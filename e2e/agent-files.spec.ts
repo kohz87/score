@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pair } from './pair.ts'
 
 // Reads hit the fake server. Browser POSTs are rejected by the origin check when the web port is not the
 // default (SCORE_WEB_PORT), so the preview is forwarded to the real server without an Origin header, and
@@ -7,6 +8,7 @@ import { expect, test } from '@playwright/test'
 test('edit SOUL.md: preview the diff, hit a conflict, see the diff and overwrite', async ({
   page,
 }) => {
+  await pair(page)
   await page.goto('/b/agents/builder')
   // The personality file is the editor the page opens with (the Persona section).
   const box = page.getByRole('textbox', { name: 'SOUL.md contents' })
@@ -57,6 +59,7 @@ test('edit SOUL.md: preview the diff, hit a conflict, see the diff and overwrite
 })
 
 test('the rules file is reachable from the agent page', async ({ page }) => {
+  await pair(page)
   await page.goto('/b/agents/lead')
   await expect(page.getByRole('textbox', { name: 'AGENTS.md contents' })).toHaveValue(
     /Keep changes small/,

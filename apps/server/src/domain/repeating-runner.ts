@@ -18,6 +18,8 @@ import { endedFires, failFire, fireJob, settleFire } from './repeating/fire.ts'
 import { correctJob, dueRows, jobsAhead } from './repeating/rows.ts'
 import { advanceTarget, postOutput, targets } from './routine-targets.ts'
 
+const never = (): boolean => false
+
 /**
  * Decision 183: what Score does on its own every tick: do its own repeating jobs that are due (RT.R5-3), start the recipe
  * fires that are due (or record the ones it found too late as missed), and post Hermes jobs' new results into their chats.
@@ -32,9 +34,10 @@ export function repeatingRunner(deps: {
   dispatch?: () => void
   onError?: (message: string) => void
 }): {
-  tick: () => Promise<void>
+  /** `stopped`: asked before each thing it starts. What is under way is finished, and the rest is for the next start. */
+  tick: (stopped?: () => boolean) => Promise<void>
   /** Only stores how runs of Score's own jobs ended, which frees their group chats. */
-  settle: () => Promise<void>
+  settle: (stopped?: () => boolean) => Promise<void>
   fire: (
     workflowId: string,
     at: string,
@@ -62,25 +65,29 @@ export function repeatingRunner(deps: {
     }
   }
 
-  async function settle(): Promise<void> {
-    for (const fire of db.read(endedFires))
+  async function settle(stopped = never): Promise<void> {
+    for (const fire of db.read(endedFires)) {
+      if (stopped()) return
       await write(`Storing how repeating job ${fire.id} ended`, (sqlite) =>
         settleFire(sqlite, fire, now()),
       )
+    }
   }
 
   /** Ends first: a job whose last run has ended is free for its next time, and so is its chat. */
-  async function ownJobs(): Promise<void> {
+  async function ownJobs(stopped: () => boolean): Promise<void> {
     if (db.read((sqlite) => jobsAhead(sqlite, now())).length)
       await write('Correcting the times of repeating jobs', (sqlite) => {
         for (const job of jobsAhead(sqlite, now())) correctJob(sqlite, job, now())
         return []
       })
-    await settle()
+    await settle(stopped)
     let started = false
-    const hold = port.executionHold?.() ?? null
     for (const { id, dueAt } of db.read((sqlite) => dueJobs(dueRows(sqlite, now()), now()))) {
+      if (stopped()) break
       const ok = await write(`Repeating job ${id}`, (sqlite) => {
+        // Read here: a hold may have begun while the job before it was stored.
+        const hold = port.executionHold?.() ?? null
         const fired = fireJob(sqlite, id, dueAt, now(), { hold })
         started ||= fired?.outcome === 'started'
         return fired?.drafts ?? []
@@ -91,7 +98,8 @@ export function repeatingRunner(deps: {
           return []
         })
     }
-    if (started) deps.dispatch?.()
+    // A turn that is reserved when Score closes is sent by the next start.
+    if (started && !stopped()) deps.dispatch?.()
   }
 
   /**
@@ -103,7 +111,7 @@ export function repeatingRunner(deps: {
     at: string,
   ): Promise<{ outcome: 'started' } | { outcome: 'failed'; reason: string }> {
     const refusal = db.tx((sqlite) => {
-      const why = cannotFire(sqlite, workflowId)
+      const why = port.executionHold?.() ?? cannotFire(sqlite, workflowId)
       recordFire(
         sqlite,
         workflowId,
@@ -125,11 +133,12 @@ export function repeatingRunner(deps: {
     }
   }
 
-  async function tick(): Promise<void> {
-    await ownJobs().catch((error: unknown) =>
+  async function tick(stopped = never): Promise<void> {
+    await ownJobs(stopped).catch((error: unknown) =>
       onError(redactBounded(`Repeating jobs went wrong: ${String(error)}`, 500)),
     )
     for (const due of db.read((sqlite) => dueFires(sqlite, now()))) {
+      if (stopped()) return
       if (due.late)
         db.tx((sqlite) =>
           recordFire(
@@ -142,6 +151,7 @@ export function repeatingRunner(deps: {
       else await fire(due.workflowId, due.at)
     }
     for (const target of db.read((sqlite) => targets(sqlite))) {
+      if (stopped()) return
       const outputs = await port.readRoutineOutputs(target.routineId, target.since).catch(() => [])
       for (const output of outputs)
         await ingest.submit({

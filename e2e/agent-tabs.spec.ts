@@ -1,4 +1,5 @@
 import { expect, test, type Route } from '@playwright/test'
+import { pair } from './pair.ts'
 
 type Skill = { name: string; enabled: boolean }
 type Memory = { id: string; text: string; source: string; at: string }
@@ -145,10 +146,15 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
   ])
 })
 
-test('the fake server serves the tab reads and rejects unpaired writes', async ({ request }) => {
+test('the fake server serves the tab reads and rejects unpaired writes', async ({
+  page,
+  request,
+}) => {
   const skills = await request.get('/api/agents/lead/skills')
   expect((await skills.json()).items.length).toBeGreaterThan(0)
-  const memory = await request.get('/api/agents/lead/memory?q=friday')
+  expect((await request.get('/api/agents/lead/memory')).status()).toBe(401)
+  await pair(page)
+  const memory = await page.request.get('/api/agents/lead/memory?q=friday')
   expect((await memory.json()).items).toHaveLength(1)
   const hub = await request.get('/api/skills/hub?q=changelog')
   expect((await hub.json()).items[0].name).toBe('changelog-writer')
