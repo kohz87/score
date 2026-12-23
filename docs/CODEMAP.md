@@ -1240,6 +1240,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
 - `apps/server/migrations/0131_typed_pages.sql` — an index of the messages that may hold a page (RT.U1-21).
 - `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
+- `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
 - `apps/server/scripts/` — server maintenance scripts.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
@@ -1945,6 +1946,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes-copy/` — tests of the copy.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
+- `apps/server/test/boards-migration.test.ts` — migration 0133: a used database, each CHECK, and what can’t be altered.
 
 ## packages/contract/src
 
@@ -1985,6 +1987,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/workflows.ts` — workflow schemas and types.
 - `packages/contract/src/themes.ts` — theme schemas and types.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
+- `packages/contract/src/boards.ts` — boards: items, connections, the six changes, their results, undo and the two events (section 28).
 
 ## packages/contract/test
 
@@ -2035,6 +2038,8 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
 - `packages/contract/test/schemas-cases-score-tools.ts` — sandbox, engine change and MCP server cases.
 - `packages/contract/test/schemas-score-tools.test.ts` — sandbox, engine change, MCP server and Score approval schema tests; no answer holds a secret.
+- `packages/contract/test/schemas-cases-boards.ts` — boards cases, one change of each kind.
+- `packages/contract/test/boards.test.ts` — boards schema tests: limits, no author in a request, texts and names.
 - `packages/contract/test/schemas-agent-tabs.test.ts` — memory and team skill requests.
 - `packages/contract/test/schemas-cases-agent-tabs.ts` — their cases.
 - `packages/contract/test/own-work.test.ts` — tasks and jobs Score keeps: older tabs, older rows, schedules, dependencies.

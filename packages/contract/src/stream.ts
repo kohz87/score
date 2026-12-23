@@ -11,6 +11,7 @@ import { RoomDeletedSchema, SessionCompactedSchema } from './compaction.ts'
 import { GlobalFenceSchema, OrchestrationSummarySchema } from './orchestration.ts'
 import { WorkflowRunSummarySchema } from './workflows.ts'
 import { LookChangedSchema } from './themes.ts'
+import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
 import {
   AgentIdSchema,
@@ -202,6 +203,9 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   StreamEnvelopeSchema.extend({ type: z.literal('memory.saved'), data: MemorySavedSchema }),
   // Themes (PLAN 9.1): the shared look changed, so other open devices switch.
   StreamEnvelopeSchema.extend({ type: z.literal('look.changed'), data: LookChangedSchema }),
+  // Boards (RT.U2, section 28).
+  StreamEnvelopeSchema.extend({ type: z.literal('board.changed'), data: BoardChangedSchema }),
+  StreamEnvelopeSchema.extend({ type: z.literal('board.upserted'), data: BoardUpsertedSchema }),
 ])
 export type StreamEvent = z.infer<typeof StreamEventSchema>
 

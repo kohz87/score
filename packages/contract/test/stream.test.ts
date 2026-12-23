@@ -9,6 +9,7 @@ import {
 } from '../src/index.ts'
 import type { AgentSummary, StreamEvent } from '../src/index.ts'
 import * as f from './fixtures.ts'
+import { boardChanged, boardUpserted } from './schemas-cases-boards.ts'
 
 const eventData = {
   'system.status': f.system,
@@ -162,6 +163,8 @@ const eventData = {
   'watch.frame': f.watch,
   'memory.saved': f.memory,
   'look.changed': f.lookChanged,
+  'board.changed': boardChanged,
+  'board.upserted': boardUpserted,
 } satisfies { [Type in StreamEvent['type']]: Extract<StreamEvent, { type: Type }>['data'] }
 
 describe.each(Object.entries(eventData))('%s', (type, data) => {
