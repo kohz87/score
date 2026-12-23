@@ -352,7 +352,7 @@ likely to be the entry point for a change.
 - `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
 - `e2e/v2-page-scripts.spec.ts` — what the scripts of a page can and can't do in Score's frame, way by way; `e2e/v2-page-panel.spec.ts` — a page that never ends, and Stop the page.
 - `e2e/page-reach-helpers.ts` — the made-up outside and the ways out that the page specs share.
-- `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score and in a tab.
+- `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
@@ -1276,6 +1276,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
 - `apps/server/migrations/0131_typed_pages.sql` — an index of the messages that may hold a page (RT.U1-21).
 - `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
+- `apps/server/migrations/0134_apps.sql` — apps, their versions and their questions to a model (RT.U3-2).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
 - `apps/server/scripts/` — server maintenance scripts.
@@ -1323,9 +1324,10 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.
-- `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the policy with the hash of each script, the guard before each, and what was left out.
+- `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the two policies (the hash of each script; none from an address), the guard before each, the limit of scripts, and what was left out.
 - `apps/server/src/apps/scan.ts` — finds scripts and attributes in HTML by the standard's rules, in one pass.
-- `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own, else the still page of `page-view.ts`.
+- `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
+- `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`); add a newer one here when the reach test says so.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1858,7 +1860,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
-- `apps/server/test/apps/` — the page of an app, its properties and who gets its scripts; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
+- `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
 - `apps/server/test/domain/` — domain tests split by feature, with shared approval, exchange, and budget harnesses.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, including feature-split SQLite and SSE suites.
@@ -1992,6 +1994,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes-copy/` — tests of the copy.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
+- `apps/server/test/apps-migration.test.ts` — migration 0134: a used database, each CHECK, and what can’t be altered.
 - `apps/server/test/boards-migration.test.ts` — migration 0133: a used database, each CHECK, and what can’t be altered.
 
 ## packages/contract/src
@@ -2033,6 +2036,8 @@ likely to be the entry point for a change.
 - `packages/contract/src/workflows.ts` — workflow schemas and types.
 - `packages/contract/src/themes.ts` — theme schemas and types.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
+- `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).
+- `packages/contract/src/texts.ts` — texts as the database keeps them, and on one line.
 - `packages/contract/src/boards.ts` — boards: items, connections, the seven changes, their results, undo and the two events (section 28).
 
 ## packages/contract/test
@@ -2084,6 +2089,8 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-score-agents.test.ts` — model provider, profile and price schema tests; no answer holds a key or password.
 - `packages/contract/test/schemas-cases-score-tools.ts` — sandbox, engine change and MCP server cases.
 - `packages/contract/test/schemas-score-tools.test.ts` — sandbox, engine change, MCP server and Score approval schema tests; no answer holds a secret.
+- `packages/contract/test/schemas-cases-apps.ts` — apps cases, one message of each kind.
+- `packages/contract/test/apps.test.ts` — apps schema tests: limits, no author in a request, whatever an app sends.
 - `packages/contract/test/schemas-cases-boards.ts` — boards cases, one change of each kind.
 - `packages/contract/test/boards.test.ts` — boards schema tests: limits, no author in a request, texts and names.
 - `packages/contract/test/schemas-agent-tabs.test.ts` — memory and team skill requests.

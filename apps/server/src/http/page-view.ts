@@ -48,17 +48,37 @@ export const FIRST =
 
 const attribute = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 
-/** Score's own page with one frame in it, which holds `held` and nothing else. */
-export const frameAround = (held: string, title: string, attributes: string): string =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>` +
-  'html,body{height:100%;margin:0;background:#fff}iframe{display:block;width:100%;height:100%;border:0}' +
-  `</style></head><body><iframe ${attributes} title="${title}" srcdoc="${attribute(held)}"></iframe></body></html>`
+/**
+ * The policies again in the page itself, for the day a proxy drops the header: the frame inherits them. A `<meta>` can't say
+ * who may sandbox or frame the page.
+ */
+const repeated = (policies: readonly string[]): string =>
+  policies
+    .map((one) => one.split('; ').filter((part) => !/^(?:sandbox|frame-ancestors)\b/.test(part)))
+    .map((one) => `<meta http-equiv="Content-Security-Policy" content="${one.join('; ')}">`)
+    .join('')
+
+/** Score's own page with one frame in it, which holds `held` and nothing else, and `note` above it, in plain words. */
+export const frameAround = (
+  held: string,
+  title: string,
+  attributes: string,
+  policies: readonly string[],
+  note = '',
+): string =>
+  `<!doctype html><html><head><meta charset="utf-8">${repeated(policies)}<title>${title}</title><style>` +
+  'html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}' +
+  'iframe{display:block;flex:1;min-height:0;width:100%;border:0}' +
+  'p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}' +
+  `</style></head><body>${note && `<p role="status">${note}</p>`}` +
+  `<iframe ${attributes} title="${title}" srcdoc="${attribute(held)}"></iframe></body></html>`
 
 export const pageAround = (page: string, scripts = false): string =>
   frameAround(
     `${FIRST}${scripts ? `<script>${PAGE_GUARD}</script>` : ''}${quiet(page)}`,
     'Preview',
     scripts ? 'sandbox="allow-scripts"' : 'sandbox',
+    [policy(scripts)],
   )
 
 /**

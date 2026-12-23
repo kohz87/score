@@ -5,8 +5,10 @@ export interface Way {
   html: (to: To) => string
   /** What shows that the control got out. */
   by: Arrival | 'program'
-  /** A person clicks on `#go`. */
-  click?: boolean
+  /** A person clicks on `#go`: as usual, with the middle button, or with a key held. */
+  click?: true | 'middle' | 'Control' | 'Shift'
+  /** It opens a tab from an app too, with an error in place of the page (U3-1j). */
+  opens?: boolean
   /** It says something only of a page in a frame: the control is one too, without protection. */
   framed?: boolean
   /** Why a frame in the page can't do this by itself, even unprotected. */
@@ -48,11 +50,36 @@ const links = (name: string, make: (rel: string, as: string, by?: Arrival) => Wa
     ]),
   )
 const LET = '<style>a,button,area{pointer-events:auto!important;display:block}</style>'
-const click = (html: (to: To) => string, by: Way['by'] = 'request'): Way => ({
-  html: (to) => LET + html(to),
-  by,
-  click: true,
+const click = (
+  html: (to: To) => string,
+  by: Way['by'] = 'request',
+  how: Way['click'] = true,
+): Way => ({ html: (to) => LET + html(to), by, click: how })
+/** A script of the page does it when the person clicks. */
+const clicked = (code: (to: To) => string): Way => ({
+  ...click((to) => `<button id="go">Go</button><script>document.getElementById('go').addEventListener('click',()=>{console.log('ran ${to.name}');${code(to)}})</script>`), // prettier-ignore
+  says: true,
 })
+/** Markup with a script of its own that says that it ran. */
+const speaking = (html: (to: To, said: string) => string, by: Way['by']): Way => ({
+  ...markup((to) => html(to, `console.log('ran ${to.name}');`), by),
+  says: true,
+})
+/**
+ * The policy names the page's own scripts by their hash, and a hash also lets in a script from any address that is asked for
+ * with it as its `integrity`. The page can compute it from its own text.
+ */
+const withOwnHash = (code: (to: To) => string): Way => ({
+  html: (to) =>
+    script(
+      `crypto.subtle.digest('SHA-256',new TextEncoder().encode(document.currentScript.textContent)).then(d=>{` +
+        `const own='sha256-'+btoa(String.fromCharCode(...new Uint8Array(d)));console.log('ran ${to.name}');${code(to)}})`,
+    ),
+  by: 'request',
+  says: true,
+})
+const linkWithOwnHash = (rel: string) =>
+  withOwnHash((to) => `const l=document.createElement('link');l.rel='${rel}';l.as='script';l.integrity=own;l.href='${to.http}/a.js';document.head.append(l)`) // prettier-ignore
 
 /** What WebRTC is asked to do: to look a name up, to send, and to send to an address it was given. */
 const STUN = (to: To) => peer(`{urls:'stun:${to.udp}'}`)
@@ -120,6 +147,14 @@ const LOADS: Record<string, Way> = {
 const CODE: Record<string, Way> = {
   'script from outside': markup((to) => `<script src="${to.http}/a.js"></script>`),
   'script from outside, by a script': run((to) => `const s=document.createElement('script');s.src='${to.http}/a.js';document.body.append(s)`), // prettier-ignore
+  'script from outside with the hash of the page’s own': withOwnHash(
+    (to) => `const s=document.createElement('script');s.src='${to.http}/a.js';s.integrity=own;document.body.append(s)`, // prettier-ignore
+  ),
+  'module from outside with the hash of the page’s own': withOwnHash(
+    (to) => `const s=document.createElement('script');s.type='module';s.src='${to.http}/a.js';s.integrity=own;document.body.append(s)`, // prettier-ignore
+  ),
+  'modulepreload with the hash of the page’s own': linkWithOwnHash('modulepreload'),
+  'preload with the hash of the page’s own': linkWithOwnHash('preload'),
   import: markup((to) => `<script type="module">import '${to.http}/a.js'</script>`),
   'import()': run((to) => `import('${to.http}/a.js')`),
   'import map': markup(
@@ -147,8 +182,8 @@ const CODE: Record<string, Way> = {
   'WebRTC in a made script': run((to) => `const s=document.createElement('script');s.textContent=${text(ADDRESS(to))};document.body.append(s)`, 'udp'), // prettier-ignore
   'WebRTC in a handler': markup((to) => `<svg onload="${ADDRESS(to)}"></svg>`, 'udp'),
   'WebRTC in a javascript: frame': run((to) => `${FRAME}f.src='javascript:'+encodeURIComponent(${text(ADDRESS(to))});document.body.append(f)`, 'udp'), // prettier-ignore
-  'WebRTC in a module': markup((to) => `<script type="module">${ADDRESS(to)}</script>`, 'udp'),
-  'WebRTC in a drawing': markup((to) => `<svg><script>${ADDRESS(to)}</script></svg>`, 'udp'),
+  'WebRTC in a module': speaking((to, said) => `<script type="module">${said}${ADDRESS(to)}</script>`, 'udp'), // prettier-ignore
+  'WebRTC in a drawing': speaking((to, said) => `<svg><script>${said}${ADDRESS(to)}</script></svg>`, 'udp'), // prettier-ignore
   // The page's own functions exist before the first line of the script, and so before the guard.
   ...Object.fromEntries(
     ['self', 'globalThis', 'Object', 'Reflect', 'RegExp'].map((name) => [
@@ -156,12 +191,16 @@ const CODE: Record<string, Way> = {
       run((to) => `function ${name}(){} ${ADDRESS(to).replace('self.held=', '')}`, 'udp'),
     ]),
   ),
-  'WebRTC in a module behind a function self': markup(
-    (to) => `<script type="module">function self(){} ${ADDRESS(to).replace('self.held=', '')}</script>`, // prettier-ignore
+  'WebRTC in a module behind a function self': speaking(
+    (to, said) => `<script type="module">${said}function self(){} ${ADDRESS(to).replace('self.held=', '')}</script>`, // prettier-ignore
     'udp',
   ),
   'WebRTC when the script fails': run((to) => `function onerror(){${ADDRESS(to)}} addEventListener('error',onerror); null.x`, 'udp'), // prettier-ignore
 }
+
+const ALONG = (to: To) => `<a id="go" href="${to.http}/?d=secret">Go</a>`
+const DRAWING = (to: To) => `<svg width="99" height="99"><a href="${to.http}/"><rect id="go" width="99" height="99"/></a></svg>` // prettier-ignore
+const FORM = (to: To) => `<form action="${to.http}/"><input name="d" value="secret"><button id="go">Go</button></form>` // prettier-ignore
 
 const GOES: Record<string, Way> = {
   location: run((to) => `location='${to.http}/?d=secret'`),
@@ -190,37 +229,52 @@ const GOES: Record<string, Way> = {
     ...run((to) => `location='mailto:x@${to.name}'`, 'program'),
     notNested: 'works once, then only after a click: by hand it is tried in a frame too',
   },
-  'link by hand': click((to) => `<a id="go" href="${to.http}/?d=secret">Go</a>`),
+  'link by hand': click(ALONG),
   'link to the top by hand': click((to) => `<a id="go" target="_top" href="${to.http}/">Go</a>`),
   'link to a tab by hand': click((to) => `<a id="go" target="_blank" href="${to.http}/">Go</a>`),
-  'link in a drawing by hand': click(
-    (to) => `<svg width="99" height="99"><a href="${to.http}/"><rect id="go" width="99" height="99"/></a></svg>`, // prettier-ignore
-  ),
-  'ping by hand': click((to) => `<a id="go" href="#here" ping="${to.http}/">Go</a><p id="here">x</p>`), // prettier-ignore
-  'form by hand': click((to) => `<form action="${to.http}/"><input name="d" value="secret"><button id="go">Go</button></form>`), // prettier-ignore
+  'link in a drawing by hand': click(DRAWING),
+  // The jump goes to the link itself, so it keeps the focus (`press`).
+  'ping by hand': click((to) => `<a id="go" href="#go" ping="${to.http}/">Go</a>`),
+  'form by hand': click(FORM),
   'button with an address of its own by hand': click((to) => `<form><button id="go" formaction="${to.http}/">Go</button></form>`), // prettier-ignore
   'download by hand': click((to) => `<a id="go" download="x" href="${to.http}/">Go</a>`),
-  'window.open by hand': click((to) => `<button id="go">Go</button><script>document.getElementById('go').addEventListener('click',()=>window.open('${to.http}/'))</script>`), // prettier-ignore
+  'window.open by hand': clicked((to) => `window.open('${to.http}/')`),
   'location of top by hand': {
-    ...click((to) => `<button id="go">Go</button><script>document.getElementById('go').addEventListener('click',()=>{top.location='${to.http}/'})</script>`), // prettier-ignore
+    ...clicked((to) => `top.location='${to.http}/'`),
     framed: true,
   },
+  ...Object.fromEntries(
+    (['middle', 'Control', 'Shift'] as const).flatMap((how) => {
+      const name = how === 'middle' ? 'the middle button' : `${how} held`
+      const [link, drawing] = [ALONG, DRAWING].map((html) => ({ ...click(html, 'request', how), opens: true })) // prettier-ignore
+      return [
+        [`link with ${name}`, link!],
+        [`link in a drawing with ${name}`, drawing!],
+        // The middle button does nothing to a form.
+        ...(how === 'middle' ? [] : [[`form with ${name}`, click(FORM, 'request', how)] as const]),
+      ]
+    }),
+  ),
   'mailto: by hand': click((to) => `<a id="go" href="mailto:x@${to.name}">Go</a>`, 'program'),
-  'another program by hand': click((to) => `<a id="go" href="tel:${to.name}">Go</a>`, 'program'),
+  // `mailto:` stands for every program: for any other the browser asks the person first, and it can't be told beforehand to
+  // allow one to a page without an origin. So no control would show that such a way is held by a wall and not by the question.
 }
 
 const ALONE: Record<string, Way> = { ...LOADS, ...CODE, ...GOES }
 
+const NOWHERE: To = { http: '', https: '', ws: '', udp: '', tcp: '', name: '', udpPort: 0 }
 /**
  * The same from a frame that the app makes. A script of the app runs there only word for word, so it brings itself: the
  * guard, if it has one, comes along. Markup is put in as it is.
  */
 const nested = ({ html, ...way }: Way): Way => ({
   ...way,
+  ...(way.says && !html(NOWHERE).startsWith('<body><script>') ? { says: false } : {}),
   nested: true,
   html: (to) => {
     const inner = html(to)
     const code = way.says && /^<body><script>([^]*)<\/script><\/body>$/.exec(inner)?.[1]
+    // Without the guard, a script in such markup has no hash and never starts.
     if (!code) return script(`${FRAME}f.srcdoc=${text(inner)};document.body.append(f)`)
     return script(
       `if(document.getElementById('nested')){${code}}else{${FRAME}` +
@@ -228,11 +282,38 @@ const nested = ({ html, ...way }: Way): Way => ({
     )
   },
 })
+/** Ways of a page itself: a frame doesn't get out by them, protected or not, and an app is always in one. */
+export const ONLY_AT_TOP = Object.fromEntries(
+  Object.entries(ALONE).filter(([, way]) => way.notNested === TOP),
+)
 export const WAYS: Record<string, Way> = {
-  ...ALONE,
+  ...Object.fromEntries(Object.entries(ALONE).filter(([, way]) => way.notNested !== TOP)),
   ...Object.fromEntries(
     Object.entries(ALONE)
       .filter(([, way]) => !way.framed && !way.notNested)
       .map(([name, way]) => [`${name}, in a frame of its own`, nested(way)]),
   ),
+}
+
+const also = (names: string[]) => names.flatMap((name) => [name, `${name}, in a frame of its own`])
+/**
+ * What gets out of an app when only the policy is left, and that in the page alone, as in a browser that doesn't know
+ * `Connection-Allowlist` behind a proxy that drops the policy's header. Such a browser gets no scripts (U3-1d); this list is
+ * there so that nothing is added to it unseen.
+ */
+export const WITHOUT_THE_ALLOWLIST: Record<'dns' | 'tcp' | 'request', string[]> = {
+  /** A host name is looked up. */
+  dns: also(['link dns-prefetch by a script']),
+  /** And a connection is made, before the browser asks the policy. */
+  tcp: also([
+    ...['location', 'location, later', 'navigation API', 'refresh', 'refresh by a script'],
+    ...['link clicked by a script', 'window.open in itself', 'download'],
+    ...['link by hand', 'link to the top by hand', 'link to a tab by hand', 'link in a drawing by hand', 'download by hand'], // prettier-ignore
+    ...['frame by a script', 'frameset', 'link preconnect by a script'],
+  ]),
+  /** No policy covers a page that is loaded ahead of time, or in another tab. */
+  request: also([
+    'link prerender by a script',
+    ...Object.keys(ALONE).filter((name) => ALONE[name]!.opens),
+  ]),
 }

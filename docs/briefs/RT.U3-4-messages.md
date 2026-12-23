@@ -14,9 +14,9 @@ Read `RT.U3-0-overview.md` and `RT.U3-1-proof.md` first. **Goal:** the app gets 
 **3. `AppFrame.tsx`**: the frame, its title, the states loading, running, stopped, "Restart". It has `data` and `state` sent after `ready`; new data (`app.data.changed`) is sent into the running page without a reload.
 - **While a dialog of Score is open** (approval, password, delete) the frame is `inert`, covered and gets no focus. Leaving the app removes the frame.
 - Keys pressed in the app stay in it. Escape can't be caught reliably, so the way back is Score's own row above the frame, which the app can't cover.
-- An app that doesn't answer a ping for 5 seconds: "This app doesn't answer." with "Restart" and "Stop".
+- `ping` and `pong` (contract section 29; lead, 2026-12-23): Score asks, and a small script of Score's own in the app's page answers, not the app's scripts. No answer within 5 seconds: "This app has stopped answering" with a button to reload it. That script starts before the app's, takes its port only from `top` (two open apps can reach each other through `top.frames`).
 
-**4. `app-guide.ts`**: the short text an agent gets about writing an app: one file, `addEventListener`, no addresses, and the six messages with an example. Tasks 5 and 7 use it.
+**4. `app-guide.ts`**: the short text an agent gets about writing an app: one file, `addEventListener`, no addresses, and the messages with an example (not `ping` and `pong`), and at most 100 different scripts. Tasks 5 and 7 use it.
 
 ## Tests
 - **Property:** random and hostile messages (deep objects, `__proto__`, getters, huge text, wrong ids, floods): never an exception, never an act that isn't one of `ready`, `save`, `ask`; memory of the line stays within its limit.

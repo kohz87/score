@@ -11,7 +11,7 @@ Read `RT.U3-0-overview.md` first, then the prototype: `make.js` (`V.apps`), `cha
    - A waiting version: a bar "designer made version 4" with "Look at it", "Use it", "No". Looking runs it with the data, and without `ask` and `save`.
    - "Change it by asking" opens the maker's Direct chat with the draft `Change the app "standup timer": ` and leaves a draft that is there already alone (then the text goes to the clipboard, with a notice).
 3. **`AppSettings.tsx`** with one file per card: Keeping it fresh; asking a model, with the daily limit, the amount, the model, today's use; "Sites it may reach": "None. The app cannot reach the network."; versions with "Go back to version N"; "What doesn't work in this page"; delete, which asks and offers "Undo".
-4. **`SaveAsApp.tsx`**: the dialog with name and what won't work.
+4. **`SaveAsApp.tsx`**: the dialog with name and what won't work, from `POST /api/apps/check`. Also on a page typed into the chat.
 
 ## Edits
 - `bold/BoldWorkbenchFile.tsx`: "Save as app" in the page bar of an HTML file; the app exists already: "Save as new version". The words "Preview. Scripts run once it is saved as an app." when `hasScripts`.
@@ -21,7 +21,7 @@ Read `RT.U3-0-overview.md` first, then the prototype: `make.js` (`V.apps`), `cha
 - **What is Score's and what is the app's is always visible:** Score's row stands above the frame, with "App by designer". The frame never fills the window and never lies over Score.
 - `AgentGlyph` with colour and shape for the maker. Spacing from RT.U1-8; tokens only.
 - 390 wide: one card a row; the app under the row, full width.
-- A browser in which the proof hasn't passed (overview, question 3): the still page and "This browser shows apps without their scripts."
+- A browser in which the proof hasn't passed (overview, question 3): the still page and the sentence of contract section 29 (`scripts`).
 
 ## Tests
 - Every setting: saved, refused, a lost answer; a limit that isn't a number.

@@ -5,7 +5,7 @@ Read `RT.U3-0-overview.md` first, then how `http/media.ts` and `http/workspace.t
 
 ## Files
 **1. `store.ts`**, the only SQL on `apps` and `app_versions`: list, read, create, patch, remove, `addVersion`, `accept`, `decline`, `restore`.
-- **From a file:** Score reads the bytes itself, from the file the message names, through the same readers and rights as the panel. The browser never sends HTML. Only `text/html`, at most 2 MB, valid UTF-8.
+- **From a file:** Score reads the bytes itself, from the file the message names, through the same readers and rights as the panel. The browser never sends HTML. A page typed into the chat (`kind: 'typed'`, message and block) is read by `typedBlockOf`; a drawing is refused. Only `text/html`, at most 2 MB, valid UTF-8.
 - Name: from the file's name, without ending and with spaces ("standup timer"); a double gets " 2". At most 80 characters, one line.
 - `madeBy`: the agent of the message. A person's own upload: the chat's agent, else none, and "Change it by asking" then lets the person choose.
 - The same text as the current version: no new version, "Nothing changed."
@@ -23,7 +23,7 @@ Going back keeps data and saved state. At most 50 versions: older ones lose thei
 
 **3. `problems.ts`**: turns `left` of `appPage` into sentences: "3 buttons use onclick, which doesn't work in an app. Ask designer to change it." They come with the save and stand in Settings. The text for the agent is in the draft of "Change it by asking".
 
-**4. `http/apps.ts`**: all routes but `ask` and `refresh`. Writes through `ingest.submit`, events after them. `page` uses `sendApp`; `ETag` from the version's `sha256`, `Cache-Control: private, no-cache`.
+**4. `http/apps.ts`**: all routes but `ask` and `refresh`. Writes through `ingest.submit`, events after them. `page` uses `sendApp` and stays `no-store`; an `ETag`, if ever added, includes whether scripts run (contract section 29). `POST /api/apps/check` reads a page as saving would, stores nothing and says what won't work.
 
 **5. `tidy.ts`**: an app deleted 30 days ago goes with its versions. Until then "Undo" in the notice brings it back.
 
