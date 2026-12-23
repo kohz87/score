@@ -302,7 +302,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/apps/app-calls.ts` — the page's address and the three calls to the server; one state after the other.
 - `apps/web/src/bold/apps/app-words.ts` — every sentence about a running app.
 - `apps/web/src/bold/apps/AppsPage.tsx`, `apps/web/src/bold/apps/AppCard.tsx`, `apps/web/src/bold/apps/apps.css` — the grid with "Undo" after deleting, one card, and the styles of all pages of the apps.
-- `apps/web/src/bold/apps/AppPicture.tsx`, `apps/web/src/bold/apps/picture-queue.ts` — the page of an app, small and without scripts, loaded in view; how many load at once (pure).
+- `apps/web/src/bold/apps/AppPicture.tsx`, `apps/web/src/bold/apps/picture-queue.ts` — the page of an app, small, as it looks when open, in view only; how many load at once (pure).
+- `apps/web/src/bold/apps/picture-runs.ts`, `apps/web/src/bold/apps/use-taken-focus.ts` — which small pictures may run after one hung or misbehaved; when a frame took the keyboard, and giving it back.
 - `apps/web/src/bold/apps/AppPage.tsx`, `apps/web/src/bold/apps/RunningApp.tsx`, `apps/web/src/bold/apps/WaitingBar.tsx` — one app: its head and two views; the one place where an app runs, with what Score says above it; a version that waits.
 - `apps/web/src/bold/apps/ChangeByAsking.tsx`, `apps/web/src/bold/apps/change-draft.ts` — the first words of a request in the maker's chat, never over a draft.
 - `apps/web/src/bold/apps/AppSettings.tsx` — the settings without the running app; one file per card: `NameCard.tsx`, `FreshCard.tsx`, `AsksCard.tsx`, `VersionsCard.tsx`, `DeleteCard.tsx`.
@@ -406,6 +407,7 @@ likely to be the entry point for a change.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-build.ts` builds Score with the two routes (or those of Code), `e2e/apps-app.ts` puts the real routes of the apps behind it.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-app.ts` puts the real routes over a store of their own behind the page.
 - `e2e/v2-apps-use.spec.ts` — apps as a person uses them, on the real server with the scripted model: from a page in the chat to a new version, a refresh that fails, the limit of questions, a false password box, deleting and undoing.
+- `e2e/v2-apps-pictures.spec.ts` — the small pictures run with their figures; one that loops, takes the keyboard or fills the history.
 - `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
@@ -1212,6 +1214,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/` — API routes, one file per contract section.
 - `apps/server/src/http/rooms/` — split room catalogue, message, rewind, summary and version route groups.
 - `apps/server/src/hub/` — ordered event ingest, projections, SSE fan-out, snapshots and retention.
+- `apps/server/src/hub/retire-turn-keys.ts` — when the keys of a turn and of a person's message are over, and who still reads them.
 - `apps/server/src/knowledge/` — vault files, notes, document index/uploads/scanning/zip, links, extraction, export and staging.
 - `apps/server/src/locks/` — OS-level lock helpers.
 - `apps/server/src/mcp/` — MCP access control, routes, and the server that checks switches and limits.
@@ -2023,6 +2026,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/typed-blocks.property.test.ts` — the count of a message's blocks against a CommonMark reader.
 - `apps/server/test/domain/job-results-bounds.property.test.ts` — what Results and the Workbench read of a long job.
 - `apps/server/test/domain/summary-after-stop.test.ts` — no automatic summary after Stop or in a closed job.
+- `apps/server/test/domain/step-ins-retention.test.ts` — the hourly clean-up never makes a turn miss what a person wrote.
 - `apps/server/test/hub/turn-key-retention.property.test.ts` — when the keys of a run and a turn are deleted.
 - `apps/server/test/orchestration/kick-before-recovery.test.ts` — a run started while the orchestrator still recovers.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.

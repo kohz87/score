@@ -87,7 +87,7 @@ for (const [width, height] of [
       expect(prices).toBeTruthy()
     })
 
-test('U3-7a: a hostile page in a card runs nothing and leaves the grid as it is', async ({
+test('U3-7a: a hostile page in a card leaves the grid as it is, and ends as a still picture', async ({
   page,
 }) => {
   await pair(page)
@@ -117,12 +117,14 @@ test('U3-7a: a hostile page in a card runs nothing and leaves the grid as it is'
   stage.calls.splice(0)
   await page.reload()
   await expect(page.getByText('version 2')).toBeVisible()
+  // It loops: it is found out, and every picture starts anew without it.
+  const still = page.locator('.app-picture iframe[src$="?still=1"]')
+  await expect(still).toHaveAttribute('src', new RegExp(timer), { timeout: 25_000 })
   await expect(page.locator('.app-picture iframe')).toHaveCount(2)
   await page.waitForTimeout(1500)
   expect(await boxes()).toEqual(before)
   expect(stage.calls).toEqual([])
   expect(stage.pages.length).toBeGreaterThan(2)
-  expect(stage.pages.filter((one) => !one.endsWith('?still=1'))).toEqual([])
   expect(page.url()).toMatch(/\/b\/apps$/)
   expect(page.context().pages()).toHaveLength(1)
   // Whatever lies in the picture, the card opens the app.

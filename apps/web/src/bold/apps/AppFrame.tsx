@@ -20,12 +20,13 @@ interface Props {
   tools?: ReactNode
 }
 
-/** A running app (RT.U3-4), under a row of Score's own that it can't reach. Another app, version or start is a new frame. */
+/** A running app (RT.U3-4), under a row of Score's own that it can't reach. Another app, version or start is a new
+ *  frame, and so is one that was only looked at and is used now: its channel saved nothing (U3-9c). */
 export function AppFrame(props: Props) {
   const [start, setStart] = useState(0)
   return (
     <OneRun
-      key={`${start} ${props.version} ${props.id}`}
+      key={`${start} ${props.version} ${props.looking ? 'looks' : 'runs'} ${props.id}`}
       {...props}
       onRestart={() => setStart(start + 1)}
     />

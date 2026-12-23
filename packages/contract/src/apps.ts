@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { BoardAuthorSchema } from './boards.ts'
 import { ModelChoiceSchema } from './model-providers.ts'
 import { ScoreScheduleSchema, TimeZoneSchema } from './repeating.ts'
-import { oneLine } from './texts.ts'
+import { seenLine } from './texts.ts'
 import { AgentIdSchema } from './types.ts'
 
 // Contract section 29 (RT.U3): apps. An app is an HTML page of an agent's with a name, versions that never change, data that
@@ -54,7 +54,12 @@ export const AppDataValueSchema = json(APP_DATA_MAX_BYTES)
 export const AppStateValueSchema = json(APP_STATE_MAX_BYTES)
 
 export const AppIdSchema = z.string().min(1).max(100)
-export const AppNameSchema = z.string().overwrite(oneLine).trim().min(1).max(APP_NAME_MAX)
+/** An agent can have chosen it: nothing in it is hidden or turns the letters around. */
+export const AppNameSchema = z
+  .string()
+  .overwrite(seenLine)
+  .min(1, 'Give the app a name.')
+  .max(APP_NAME_MAX)
 export const AppVersionNumberSchema = z.int().positive()
 
 /** What an app was made from: a file of the message, or a page typed into it as a code block, by its number. */
@@ -83,7 +88,7 @@ export type AppRefresh = z.infer<typeof AppRefreshSchema>
 
 export const AppSummarySchema = z.object({
   id: AppIdSchema,
-  name: AppNameSchema,
+  name: z.string().min(1).max(APP_NAME_MAX),
   /** Null once the chat is gone. `file` says whether a file in the panel already has an app. */
   from: z
     .object({ roomId: z.string().min(1), title: z.string(), file: AppFileSchema.nullable() })
@@ -98,9 +103,6 @@ export const AppSummarySchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 export type AppSummary = z.infer<typeof AppSummarySchema>
-export const AppListSchema = z.object({ apps: z.array(AppSummarySchema) })
-export type AppList = z.infer<typeof AppListSchema>
-
 export const AppVersionStateSchema = z.enum(['waiting', 'accepted', 'declined'])
 export const AppVersionSchema = z.object({
   n: AppVersionNumberSchema,
@@ -132,6 +134,13 @@ export const AppScriptsSchema = z.discriminatedUnion('run', [
   }),
 ])
 export type AppScripts = z.infer<typeof AppScriptsSchema>
+
+export const AppListSchema = z.object({
+  apps: z.array(AppSummarySchema),
+  /** Whether the small pictures can run. */
+  scripts: AppScriptsSchema,
+})
+export type AppList = z.infer<typeof AppListSchema>
 
 export const AppDetailSchema = z.object({
   ...AppSummarySchema.shape,
@@ -173,7 +182,7 @@ export const AppCheckRequestSchema = z.strictObject(from).refine(isOfMessage, OF
 export type AppCheckRequest = z.infer<typeof AppCheckRequestSchema>
 export const AppCheckSchema = z.object({
   /** The name it would get. */
-  name: AppNameSchema,
+  name: z.string().min(1).max(APP_NAME_MAX),
   /** Sentences: what of the page won't work. */
   problems: z.array(z.string().min(1)),
 })

@@ -1,4 +1,4 @@
-import { APP_SCRIPTS_MAX } from '@score/contract'
+import { APP_SCRIPTS_MAX, seenLine } from '@score/contract'
 import { quiet } from '../http/page-guard.ts'
 import { appPage, type Problem } from './page.ts'
 import { rewrite, type Attribute } from './scan.ts'
@@ -34,7 +34,7 @@ const listed = (all: readonly string[]): string => {
   return words.length === 0 ? last : `${words.join(', ')} and ${last}`
 }
 const short = (address: string): string => {
-  const line = address.replace(/[\s\p{Cc}]+/gu, ' ')
+  const line = seenLine(address)
   return line.length <= 80 ? line : `${line.slice(0, 79).toWellFormed()}…`
 }
 

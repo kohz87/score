@@ -1,14 +1,14 @@
 import type { AppSummary } from '@score/contract'
 import { Link } from 'react-router'
 import { appsLink } from './app-links.ts'
-import { AppPicture } from './AppPicture.tsx'
+import { AppPicture, type PictureMay } from './AppPicture.tsx'
 
 /** One app in the grid (RT.U3-7): the prototype's card. */
-export function AppCard({ app }: { app: AppSummary }) {
+export function AppCard({ app, runs }: { app: AppSummary; runs: PictureMay }) {
   const { id, name, from, version, waiting, refresh, asksModel } = app
   return (
     <article className="card app-card">
-      <AppPicture id={id} version={version} />
+      <AppPicture id={id} version={version} may={runs} />
       {/* Its own room is the whole card: a page can't lie inside a link. */}
       <Link className="app-card-name" to={appsLink(id)} dir="auto">
         {name}
