@@ -21,7 +21,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function open(doc: string, missing: string[] = [], tableKey?: string) {
+function open(doc: string, missing: string[] = [], tableKey?: string, readOnly = false) {
   const parent = document.createElement('div')
   document.body.append(parent)
   view = new EditorView({
@@ -30,6 +30,7 @@ function open(doc: string, missing: string[] = [], tableKey?: string) {
       doc,
       extensions: [
         history(),
+        EditorState.readOnly.of(readOnly),
         markdown({ base: markdownLanguage }),
         livePreview({
           onOpenWikilink: () => undefined,
@@ -188,6 +189,27 @@ test('a task checkbox toggles the source and is a named checkbox', () => {
   expect(v.state.doc.toString()).toBe('- [x] write tests\n- [x] ship\n')
   v.contentDOM.querySelectorAll<HTMLElement>('[role="checkbox"]')[1]!.click()
   expect(v.state.doc.toString()).toBe('- [x] write tests\n- [ ] ship\n')
+})
+
+// RT.U1-10: a saved version, and the formatted half of Split, show a note; nothing in them may change it.
+test('a read-only view shows tables and tasks, and no click or key changes its text', () => {
+  const doc = `${TABLE}\n- [ ] write tests\n- [x] ship\n`
+  const v = open(doc, [], undefined, true)
+  const table = v.dom.querySelector<HTMLElement>('.cm-lp-table table')!
+  expect([...table.querySelectorAll('td')].map((td) => td.textContent)).toContain('Apples')
+  expect(table.querySelector('[contenteditable="true"], input, textarea, button')).toBeNull()
+  const boxes = [...v.contentDOM.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')]
+  expect(boxes.map((b) => [b.getAttribute('aria-checked'), b.disabled])).toEqual([
+    ['false', true],
+    ['true', true],
+  ])
+  for (const element of [...boxes, ...table.querySelectorAll<HTMLElement>('td, th')]) {
+    click(element)
+    key(element, 'x')
+    key(element, 'Enter')
+    expect(v.dom.querySelector('input')).toBeNull()
+  }
+  expect(v.state.doc.toString()).toBe(doc)
 })
 
 test('the text stays byte-for-byte what was typed while editing around decorations', () => {

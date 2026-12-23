@@ -1,289 +1,160 @@
-import type { AgentSummary, KnowledgeTree } from '@score/contract'
+import type { KnowledgeTree } from '@score/contract'
 import type { UseQueryResult } from '@tanstack/react-query'
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react'
-import { TYPE_LABEL } from '../routes/knowledge/knowledge-files.ts'
-import { AuthorLabel } from '../routes/knowledge/NotePanels.tsx'
-import { baseName, folderOf, timeAgo } from '../routes/knowledge/knowledge-paths.ts'
-import { PlusIcon } from './BoldIcons.tsx'
+import { useMemo, useState } from 'react'
+import { KnowledgeMenu } from '../routes/knowledge/KnowledgeMenu.tsx'
+import { baseName } from '../routes/knowledge/knowledge-paths.ts'
+import { FileIcon, NoteIcon } from './KnowledgeIcons.tsx'
+import { chipRows, DOCUMENTS, filesInDrag, folderChain, listEntries } from './bold-library-model.ts'
 
-// 3.19.0: the pieces only the Knowledge page uses (folder rail, flat note list). Mock-up:
-// docs/design/bold/mockups/16-knowledge.dc.html. The editor, dialogs and queries stay in BoldLibrary.
+/** Beyond this many top folders the rest wait behind a chip, so the notes stay in sight. */
+const TOP_SHOWN = 8
 
-/** The rail's filter value for "uploaded files"; real folder paths never start with a slash. */
-export const PAGE_DOCUMENTS = '/documents'
-
-const inside = (path: string, folder: string) => path.startsWith(`${folder}/`)
-
-/** The ⋯ on a folder row: Rename, Move and Delete, as a real menu (arrows, Home/End, Escape returns focus). */
-function FolderMenu({
+/** The folders as chips: everything, the top folders, the uploaded files; the chosen folder's own folders below it. */
+export function FolderChips({
+  tree,
   folder,
+  dropTarget,
+  onFolder,
+  onDropTarget,
+  onDragging,
+  onUpload,
   onRename,
-  onMove,
   onDelete,
 }: {
+  tree: KnowledgeTree | undefined
   folder: string
+  dropTarget: string | null
+  onFolder: (next: string) => void
+  onDropTarget: (folder: string | null) => void
+  onDragging: (dragging: boolean) => void
+  onUpload: (files: File[], folder: string) => void
   onRename: (folder: string) => void
-  onMove: (folder: string) => void
   onDelete: (folder: string) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLSpanElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const menuId = useId()
-  const name = baseName(folder)
-  useEffect(() => {
-    if (!open) return
-    const first = requestAnimationFrame(() => {
-      root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-    })
-    const outside = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      event.stopPropagation()
-      setOpen(false)
-      trigger.current?.focus()
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('focusin', outside)
-    document.addEventListener('keydown', escape, true)
-    return () => {
-      cancelAnimationFrame(first)
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('focusin', outside)
-      document.removeEventListener('keydown', escape, true)
-    }
-  }, [open])
-  function move(event: ReactKeyboardEvent<HTMLElement>) {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    event.preventDefault()
-    const at = items.indexOf(document.activeElement as HTMLElement)
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : event.key === 'ArrowDown'
-            ? (at + 1) % items.length
-            : (at - 1 + items.length) % items.length
-    items[next]?.focus()
-  }
-  const pick = (action: (folder: string) => void) => () => {
-    setOpen(false)
-    action(folder)
-  }
-  return (
-    <span className="bold-knowledge-fmenu" ref={root}>
-      <button
-        ref={trigger}
-        type="button"
-        className="bold-knowledge-dots"
-        aria-label={`Folder actions for ${name}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
+  const [all, setAll] = useState(false)
+  const chain = folder === DOCUMENTS ? [] : folderChain(folder)
+  const [top = [], ...deeper] = useMemo(() => chipRows(tree?.folders ?? [], folder), [tree, folder])
+  const shownTop = all ? top : top.filter((item, index) => index < TOP_SHOWN || item === chain[0])
+  const chip = (value: string, label: string) => {
+    const on = folder === value
+    const real = value !== '' && value !== DOCUMENTS
+    return (
+      <span
+        key={value || 'all'}
+        className={`bold-knowledge-frow${on ? ' is-on' : ''}${chain.includes(value) ? ' is-path' : ''}${dropTarget === value ? ' is-drop' : ''}`}
+        {...(real && {
+          onDragOver: (event) => {
+            if (!filesInDrag(event)) return
+            event.preventDefault()
+            event.stopPropagation()
+            onDragging(true)
+            onDropTarget(value)
+          },
+          onDragLeave: (event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+            onDropTarget(null)
+          },
+          onDrop: (event) => {
+            if (!filesInDrag(event)) return
+            event.preventDefault()
+            event.stopPropagation()
+            onUpload([...event.dataTransfer.files], value)
+          },
+        })}
       >
-        <span className="bold-dots" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-      </button>
-      {open && (
-        // 3.27.1 review: a real scrim (shown only on a phone) takes the dismissing tap, so it can't open what lies beneath.
-        <span
-          className="bold-knowledge-scrim"
-          aria-hidden="true"
-          onClick={() => {
-            setOpen(false)
-            trigger.current?.focus()
-          }}
-        />
-      )}
-      {open && (
-        <div
-          className="menu bold-knowledge-menu"
-          id={menuId}
-          role="menu"
-          aria-label={`${name} actions`}
-          onKeyDown={move}
-        >
-          <span className="bold-knowledge-menu-head" aria-hidden="true">
-            <span className="bold-knowledge-menu-grip" />
-            {name}
-          </span>
-          <button type="button" className="mi" role="menuitem" onClick={pick(onRename)}>
-            Rename…
-          </button>
-          <button type="button" className="mi" role="menuitem" onClick={pick(onMove)}>
-            Move to…
-          </button>
-          <button type="button" className="mi bad" role="menuitem" onClick={pick(onDelete)}>
-            Delete…
-          </button>
-        </div>
-      )}
-    </span>
-  )
-}
-
-export function FolderRail({
-  tree,
-  filter,
-  onFilter,
-  onNewNote,
-  onNewFolder,
-  onRenameFolder,
-  onMoveFolder,
-  onDeleteFolder,
-}: {
-  tree: KnowledgeTree | undefined
-  filter: string
-  onFilter: (next: string) => void
-  onNewNote: () => void
-  onNewFolder: () => void
-  onRenameFolder: (folder: string) => void
-  onMoveFolder: (folder: string) => void
-  onDeleteFolder: (folder: string) => void
-}) {
-  const rows = useMemo(() => {
-    if (!tree) return []
-    return [...tree.folders]
-      .sort((a, b) => a.localeCompare(b))
-      .map((folder) => ({
-        folder,
-        depth: folder.split('/').length - 1,
-        count:
-          tree.notes.filter((note) => inside(note.path, folder)).length +
-          tree.documents.filter((doc) => inside(doc.path, folder)).length,
-      }))
-  }, [tree])
-  // Only real folders have the ⋯ ("All notes" and "Documents" are filters, not folders).
-  const item = (value: string, label: string, count: number, depth = 0, actions = false) => (
-    <div key={value || 'all'} className={`bold-knowledge-frow${filter === value ? ' is-on' : ''}`}>
-      <button
-        type="button"
-        className={`bold-knowledge-folder${filter === value ? ' is-on' : ''}`}
-        aria-current={filter === value ? 'true' : undefined}
-        style={{ paddingLeft: `calc(12px + ${depth * 14}px)` }}
-        onClick={() => onFilter(value)}
-      >
-        <span>{label}</span>
-        <span className="bold-knowledge-count">{count}</span>
-      </button>
-      {actions && (
-        <FolderMenu
-          folder={value}
-          onRename={onRenameFolder}
-          onMove={onMoveFolder}
-          onDelete={onDeleteFolder}
-        />
-      )}
-    </div>
-  )
-  return (
-    <aside className="bold-knowledge-rail" aria-label="Folders">
-      <div className="bold-knowledge-railhead">
-        <h1>Knowledge</h1>
         <button
           type="button"
-          className="bold-knowledge-plus"
-          aria-label="New note"
-          onClick={onNewNote}
+          className="bold-knowledge-folder"
+          aria-pressed={on}
+          title={real ? value : undefined}
+          onClick={() => onFolder(value)}
         >
-          <PlusIcon size={16} />
+          {label}
         </button>
+        {/* Only the chosen folder carries its ⋯: one on every chip would drown the names. */}
+        {on && real && (
+          <KnowledgeMenu
+            label={`Folder actions for ${label}`}
+            name={`${label} actions`}
+            head={label}
+            items={[
+              { label: 'Rename…', onPick: () => onRename(value) },
+              { label: 'Move to…', onPick: () => onRename(value) },
+              { label: 'Delete…', bad: true, onPick: () => onDelete(value) },
+            ]}
+          />
+        )}
+      </span>
+    )
+  }
+  return (
+    <div className="bold-knowledge-folders" role="group" aria-label="Folders">
+      <div className="bold-knowledge-chips">
+        {chip('', 'All')}
+        {shownTop.map((item) => chip(item, item))}
+        {(tree?.documents.length ?? 0) > 0 && chip(DOCUMENTS, 'Files')}
+        {shownTop.length < top.length && (
+          <button type="button" className="bold-knowledge-morefolders" onClick={() => setAll(true)}>
+            {top.length - shownTop.length} more
+          </button>
+        )}
       </div>
-      <div className="bold-knowledge-folders">
-        {item('', 'All notes', tree ? tree.notes.length + tree.documents.length : 0)}
-        {rows.map((row) => item(row.folder, baseName(row.folder), row.count, row.depth, true))}
-        {item(PAGE_DOCUMENTS, 'Documents', tree?.documents.length ?? 0)}
-      </div>
-      <button type="button" className="bold-knowledge-newfolder" onClick={onNewFolder}>
-        <PlusIcon size={14} /> New folder
-      </button>
-      <p className="bold-knowledge-newfolder-hint">Goes inside the folder you picked.</p>
-    </aside>
+      {deeper.map((row, index) => (
+        <div
+          key={chain[index]}
+          className="bold-knowledge-chips is-inside"
+          role="group"
+          aria-label={`Inside ${row[0]!.split('/').slice(0, -1).join('/')}`}
+        >
+          {row.map((item) => chip(item, baseName(item)))}
+        </div>
+      ))}
+    </div>
   )
 }
 
-/** The middle column: notes and files of the chosen folder, newest first, as the mock-up's rows. */
+/** One line per note or file of the chosen folder, newest first. */
 export function PageList({
   tree,
-  agents,
-  filter,
+  folder,
   active,
   onOpen,
 }: {
   tree: UseQueryResult<KnowledgeTree>
-  agents: AgentSummary[]
-  filter: string
+  folder: string
   active: string | null
   onOpen: (path: string) => void
 }) {
-  const rows = useMemo(() => {
-    const data = tree.data
-    if (!data) return []
-    const wanted =
-      filter === ''
-        ? [...data.notes, ...data.documents]
-        : filter === PAGE_DOCUMENTS
-          ? data.documents
-          : [...data.notes, ...data.documents].filter((entry) => inside(entry.path, filter))
-    return [...wanted].sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime))
-  }, [tree.data, filter])
+  const entries = useMemo(
+    () => (tree.data ? listEntries(tree.data, folder) : []),
+    [tree.data, folder],
+  )
   return (
     <div className="bold-knowledge-list">
       {tree.isPending && <p role="status">Loading notes…</p>}
       {tree.isError && <p role="alert">Couldn’t load the notes.</p>}
-      {tree.data && rows.length === 0 && (
+      {tree.data && entries.length === 0 && (
         <p className="bold-library-empty-list">
           {tree.data.notes.length === 0 && tree.data.documents.length === 0
-            ? 'No notes yet. Start one with the + or upload a file.'
+            ? 'No notes yet. Start one, or add a file.'
             : 'Nothing in here yet.'}
         </p>
       )}
-      {rows.map((entry) => {
-        const note = 'title' in entry
-        const folder = folderOf(entry.path)
-        return (
-          <button
-            key={entry.path}
-            data-path={entry.path}
-            type="button"
-            className={`bold-knowledge-row${active === entry.path ? ' is-on' : ''}`}
-            aria-current={active === entry.path ? 'page' : undefined}
-            onClick={() => onOpen(entry.path)}
-          >
-            <strong>{note ? entry.title || baseName(entry.path) : baseName(entry.path)}</strong>
-            <span className="bold-knowledge-meta">
-              {folder ? `${baseName(folder)} · ` : ''}
-              {!note && `${TYPE_LABEL[entry.type]} · `}
-              {entry.lastAuthor === 'outside' ? (
-                'edited outside Score'
-              ) : entry.lastAuthor ? (
-                <>
-                  edited by <AuthorLabel author={entry.lastAuthor} agents={agents} />
-                </>
-              ) : (
-                'author not recorded'
-              )}{' '}
-              · {timeAgo(entry.mtime)}
-            </span>
-          </button>
-        )
-      })}
+      {entries.map((entry) => (
+        <button
+          key={entry.path}
+          data-path={entry.path}
+          type="button"
+          className={`bold-knowledge-row${active === entry.path ? ' is-on' : ''}`}
+          aria-current={active === entry.path ? 'page' : undefined}
+          title={entry.path}
+          onClick={() => onOpen(entry.path)}
+        >
+          {entry.document ? <FileIcon /> : <NoteIcon />}
+          <span className="bold-knowledge-title">{entry.title}</span>
+          {entry.folder && <span className="bold-knowledge-in">{entry.folder}</span>}
+        </button>
+      ))}
     </div>
   )
 }

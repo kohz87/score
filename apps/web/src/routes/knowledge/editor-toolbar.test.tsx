@@ -43,6 +43,8 @@ function Harness({ initial, source = false }: { initial: string; source?: boolea
 }
 const editor = () => EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!
 const button = (name: string) => screen.getByRole('button', { name })
+/** Everything past the first six tools stands in the second row. */
+const openMore = () => fireEvent.click(button('More formatting'))
 const select = (from: number, to = from) =>
   act(() => editor().dispatch({ selection: { anchor: from, head: to } }))
 const doc = () => editor().state.doc.toString()
@@ -85,6 +87,7 @@ describe('formatting buttons', () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
     render(<Harness initial={'one\ntwo'} />)
     await screen.findByRole('toolbar', { name: 'Formatting' })
+    openMore()
     expect((button('Undo') as HTMLButtonElement).disabled).toBe(true)
     select(0, 7)
     fireEvent.click(button('Bulleted list'))
@@ -121,6 +124,7 @@ describe('formatting buttons', () => {
   test('code block language and callout type menus', async () => {
     render(<Harness initial="" />)
     await screen.findByRole('toolbar', { name: 'Formatting' })
+    openMore()
     fireEvent.click(button('Code block'))
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Code block language' })).getByRole('button', {
@@ -198,6 +202,7 @@ describe('tables', () => {
   test('the size grid inserts a table; row and column buttons keep it canonical GFM; Tab moves between cells', async () => {
     render(<Harness initial="" />)
     await screen.findByRole('toolbar', { name: 'Formatting' })
+    openMore()
     fireEvent.click(button('Table'))
     fireEvent.click(screen.getByRole('button', { name: '2 columns by 3 rows' }))
     expect(doc()).toBe('| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n|  |  |\n')

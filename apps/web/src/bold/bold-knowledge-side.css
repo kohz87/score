@@ -1,0 +1,143 @@
+/* The right column: About, Linked from, Used in, then the cards that open on a click. */
+[data-ui='bold'] .bold-library .kn-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s3);
+}
+
+[data-ui='bold'] .bold-library .kn-panel {
+  flex: none;
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-library .kn-panel h3 {
+  margin: 0 0 var(--s2);
+  font-family: var(--font-b);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+[data-ui='bold'] .bold-library .kn-panel p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-library .kn-panel .kn-muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Lines with a hairline between them, as the prototype's rows. */
+[data-ui='bold'] .bold-library .kn-panel :is(.kn-row, li) {
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .bold-library .kn-panel :is(.kn-row, li):last-child {
+  padding-bottom: 0;
+}
+
+[data-ui='bold'] .bold-library .kn-panel .kn-doc-props {
+  border-radius: 0;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+
+[data-ui='bold'] .bold-library .kn-panel .kn-props dd {
+  font-family: var(--font-b);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-library .kn-panel .kn-author .agent-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+[data-ui='bold'] .bold-library .kn-fold h3 {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-library .kn-fold h3 > button {
+  width: 100%;
+  height: auto;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+[data-ui='bold'] .bold-library .kn-fold-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+[data-ui='bold'] .bold-library .kn-fold-mark {
+  width: 7px;
+  height: 7px;
+  margin: 0 var(--s1) 0 auto;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+
+[data-ui='bold'] .bold-library [aria-expanded='true'] > .kn-fold-mark {
+  transform: rotate(-135deg) translate(-2px, -2px);
+}
+
+[data-ui='bold'] .bold-library .kn-fold h3 + div {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-library :is(.kn-version-body, .kn-diff) {
+  background: var(--field);
+}
+
+@media (min-width: 861px) {
+  [data-ui='bold'] .bold-library[data-width='wide'] .kn-side {
+    flex: 0 0 var(--kn-side);
+    overflow: auto;
+    border-left: 1px solid var(--line2);
+    background: var(--deep);
+  }
+
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-side {
+    padding: var(--s4);
+    border-top: 1px solid var(--line2);
+  }
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-library .kn-side {
+    padding: var(--s4) 0 0;
+    border-top: 1px solid var(--line2);
+  }
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  [data-ui='bold'] .bold-library .kn-fold h3 > button {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-library .kn-panel :is(.kn-link-button, a) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

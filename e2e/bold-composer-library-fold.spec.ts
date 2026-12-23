@@ -72,18 +72,17 @@ for (const size of sizes) {
     await pair(page)
     await openLibrary(page, size.width, size.height)
     const folder = `fold${Date.now().toString(36)}`
-    await page
-      .getByRole('complementary', { name: 'Folders' })
-      .getByRole('button', { name: /New folder/ })
-      .click()
+    await page.getByRole('button', { name: 'More for Knowledge' }).click()
+    await page.getByRole('menuitem', { name: 'New folder…' }).click()
     const dialog = page.getByRole('dialog', { name: 'New folder' })
     await dialog.getByLabel('Folder path').fill(folder)
     await dialog.getByRole('button', { name: /^Create/ }).click()
-    // 3.22.0: the Knowledge page lists folders in its Folders rail (no collapsible folder headings in the notes list).
-    const rail = page.getByRole('complementary', { name: 'Folders' })
-    const heading = rail.getByRole('button', { name: new RegExp(`^${folder}`) })
-    await expect(heading).toBeVisible()
-    await heading.click()
+    // RT.U1-10: the folders are chips over the one list; the new one is chosen, so the note starts in it.
+    const folders = page.getByRole('group', { name: 'Folders' })
+    await expect(folders.getByRole('button', { name: folder, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await page.getByRole('button', { name: 'New note' }).first().click()
     const note = page.getByRole('dialog', { name: 'New note' })
     await expect(note.getByLabel('Path in Knowledge')).toHaveValue(`${folder}/`)

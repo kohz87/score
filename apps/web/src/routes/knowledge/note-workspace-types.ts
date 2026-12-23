@@ -1,4 +1,5 @@
 import type { AgentSummary, KnowledgeChanged, KnowledgeNoteSummary } from '@score/contract'
+import type { ReactNode } from 'react'
 
 export type Session = { body: string; etag: string; version: number }
 export type Status = 'saved' | 'dirty' | 'saving' | 'error'
@@ -15,6 +16,14 @@ export type NoteWorkspaceProps = {
   onCreateLink: (target: string) => void
   onMove: () => void
   onDelete: () => void
+  /** Leaves a reference to this note in a chat's message box; missing while no chat can take it. */
+  onShare?: () => void
+  /** Whether the page is wide enough for text and formatted text side by side. */
+  roomForSplit: boolean
+  /** Settings' switch for agents (undefined until it is read). */
+  agentAccess: boolean | undefined
+  /** The card that says where the note is used. */
+  usedIn?: ReactNode
   /** Lets the page save the open draft before it moves the note. */
   registerFlush: (flush: (() => Promise<boolean>) | null) => void
 }

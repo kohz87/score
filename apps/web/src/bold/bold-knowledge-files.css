@@ -1,0 +1,97 @@
+/* A file's page, the files view and what stands in the middle when nothing is open. */
+[data-ui='bold'] .bold-library .kn-doc-body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s5);
+}
+
+[data-ui='bold'] .bold-library .kn-doc-body > * {
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+[data-ui='bold'] .bold-library .kn-doc-body h3 {
+  margin: 0 0 var(--s3);
+  color: var(--muted);
+  font-family: var(--font-b);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-library .kn-doc-text {
+  max-height: none;
+}
+
+[data-ui='bold'] .bold-library-main > .kn-files {
+  gap: var(--s4);
+  padding: var(--page-top) var(--s5) var(--s6);
+}
+
+[data-ui='bold'] .bold-library .kn-files h2 {
+  min-height: var(--btn-h);
+  display: flex;
+  align-items: center;
+  font-family: var(--font-d);
+  font-size: 28px;
+  font-weight: 700;
+}
+
+[data-ui='bold'] .bold-library .kn-table-wrap {
+  border-color: var(--line);
+}
+
+[data-ui='bold'] .bold-library .kn-table th {
+  border-bottom-color: var(--line);
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-library .kn-table td {
+  border-bottom-color: var(--line);
+}
+
+[data-ui='bold'] .bold-library-main > :is(.kn-banner, [role='status'], [role='alert']) {
+  flex: none;
+  margin: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .bold-library-blank {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: var(--s5);
+  color: var(--muted);
+  text-align: center;
+}
+
+[data-ui='bold'] .bold-library-blank b {
+  color: var(--ink);
+  font-family: var(--font-d);
+  font-size: 22px;
+}
+
+[data-ui='bold'] .bold-library-blank span {
+  max-width: 320px;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-library :is(.kn-backdrop, .kn-upload-progress) {
+  z-index: 70;
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-library .kn-doc-body {
+    padding: var(--s4) 0;
+  }
+
+  [data-ui='bold'] .bold-library-main > .kn-files {
+    padding: 0;
+  }
+
+  [data-ui='bold'] .bold-library-main > :is(.kn-banner, [role='status'], [role='alert']) {
+    margin-inline: 0;
+  }
+}

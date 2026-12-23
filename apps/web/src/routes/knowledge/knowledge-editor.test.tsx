@@ -96,6 +96,9 @@ const { editorView, mount, openEditor, puts, type } = createKnowledgeHarness({
   },
 })
 
+const openMore = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: 'More formatting' }))
+
 test('[[ completion offers titles and paths from the tree', () => {
   const summaries = [
     { path: 'projects/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
@@ -121,6 +124,7 @@ test('Source keeps the text and the caret, and typing continues in either view',
   await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 })
   await screen.findByText('Saved')
   act(() => view.dispatch({ selection: { anchor: 3 } }))
+  await openMore()
   const source = screen.getByRole('button', { name: 'Source' })
   expect(source.getAttribute('aria-pressed')).toBe('false')
   fireEvent.click(source)
@@ -145,19 +149,20 @@ test('a Markdown link with a malformed #wiki: target does not crash the editor',
   expect(editorView().state.doc.toString()).toContain('broken')
 })
 
-// PLAN 6.8: one editor, no Preview; Source is remembered per device.
-test('a note opens in the live editor with a toolbar and no Preview / Edit / Split switch', async () => {
+// PLAN 6.8 as RT.U1-10 left it: one editor with a toolbar; without room for two columns it is the live one.
+test('on a narrow page a note opens in the live editor with a toolbar, and Split is not offered', async () => {
   mount('/knowledge/projects/Plan.md')
   expect(await screen.findByLabelText('Contents of projects/Plan.md')).toBeDefined()
   expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeDefined()
-  for (const name of ['Preview', 'Split']) expect(screen.queryByRole('button', { name })).toBeNull()
-  // The page's Edit only moves focus into the editor; it is not a mode switch.
-  expect(screen.getByRole('button', { name: 'Edit' }).hasAttribute('aria-pressed')).toBe(false)
+  expect(screen.queryByRole('button', { name: 'Split' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Edit' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: 'Read' }).getAttribute('aria-pressed')).toBe('false')
   expect(document.querySelector('.cm-lp-h1')).not.toBeNull()
 })
 
 test('Source is remembered on this device', async () => {
   mount('/knowledge/projects/Plan.md')
+  await openMore()
   fireEvent.click(await screen.findByRole('button', { name: 'Source' }))
   expect(localStorage.getItem('score.knowledge.source')).toBe('1')
   cleanup()
@@ -165,6 +170,7 @@ test('Source is remembered on this device', async () => {
   registry.dispose()
   mount('/knowledge/projects/Plan.md')
   await screen.findByLabelText('Contents of projects/Plan.md')
+  await openMore()
   expect(screen.getByRole('button', { name: 'Source' }).getAttribute('aria-pressed')).toBe('true')
   expect(document.querySelector('.cm-editor.cm-source')).not.toBeNull()
 })
@@ -177,6 +183,7 @@ test('a blocked localStorage does not break the Source switch', async () => {
     throw new Error('blocked')
   })
   mount('/knowledge/projects/Plan.md')
+  await openMore()
   fireEvent.click(await screen.findByRole('button', { name: 'Source' }))
   expect(document.querySelector('.cm-editor.cm-source')).not.toBeNull()
   vi.restoreAllMocks()
@@ -195,6 +202,7 @@ test('a note with an embedded image shows the picture, never the data, and saves
   await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 })
   expect(puts()[0]!.body).toEqual({ body: `# Plan\n\n${image}\nMore`, etag: 'p1' })
   // Source collapses it to a chip.
+  await openMore()
   fireEvent.click(screen.getByRole('button', { name: 'Source' }))
   expect(dom.querySelector('.cm-lp-image-chip')?.textContent).toBe('data:image/png · 70 B')
   expect(dom.textContent).not.toContain('base64')

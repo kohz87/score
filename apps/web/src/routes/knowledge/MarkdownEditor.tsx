@@ -10,6 +10,7 @@ import { baseName, linkTargetFor } from './knowledge-paths.ts'
 import { addImageFiles, imageFilesOf } from './image-insert.ts'
 import { tableTab, toggleInline, toggleList } from './editor-commands.ts'
 import { livePreview, refreshLive, setLiveFocus, sourceMode } from './live-preview.ts'
+import { textChange } from './text-change.ts'
 
 type Props = {
   initial: string
@@ -17,7 +18,7 @@ type Props = {
   /** Latest note list for `[[` completion; read on every completion, so it may change without a remount. */
   notes: () => KnowledgeNoteSummary[]
   onChange: (text: string) => void
-  /** Ctrl/Cmd-click on a `[[wikilink]]`. */
+  /** Ctrl/Cmd-click on a `[[wikilink]]`; a plain click where nothing can be edited. */
   onOpenWikilink?: (target: string) => void
   /** True when no note matches the link target (drawn as missing). */
   isMissing?: (target: string) => boolean
@@ -25,7 +26,7 @@ type Props = {
   refreshKey?: unknown
   /** Plain Markdown: no formatting, images collapse to a chip (PLAN 6.8). Changing it keeps the text and caret. */
   source?: boolean
-  /** Shows the note but accepts no edits (a saved version). */
+  /** Shows the note but accepts no edits (a saved version, Read, the right half of Split). It follows `initial`. */
   readOnly?: boolean
   /** The editor, once it exists (null when it is gone), and again with its state after every change or caret move. */
   onView?: (view: EditorView | null) => void
@@ -132,6 +133,12 @@ export function MarkdownEditor({
     viewRef.current?.dispatch({ effects: access.current.reconfigure(accessExtensions(readOnly)) })
   }, [readOnly])
   useEffect(() => {
+    const view = viewRef.current
+    if (!view || !readOnly) return
+    const changes = textChange(view.state.doc.toString(), initial)
+    if (changes) view.dispatch({ changes })
+  }, [initial, readOnly])
+  useEffect(() => {
     const parent = host.current
     if (!parent) return
     const report = (message: string | null) => latest.current.onNotice?.(message)
@@ -173,8 +180,9 @@ export function MarkdownEditor({
           }),
           EditorView.contentAttributes.of({
             'aria-label': label,
-            'aria-multiline': 'true',
-            role: 'textbox',
+            ...(initialReadOnly.current
+              ? { role: 'document' }
+              : { role: 'textbox', 'aria-multiline': 'true' }),
           }),
           EditorView.domEventHandlers({
             paste(event, v) {

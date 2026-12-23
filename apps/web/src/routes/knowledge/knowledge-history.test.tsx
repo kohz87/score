@@ -96,7 +96,8 @@ const { editorView, mount, openEditor, puts, type } = createKnowledgeHarness({
 test('history: view a version, diff it against the current text, and restore it', async () => {
   await openEditor()
   const section = await screen.findByRole('heading', { name: 'History' })
-  const panel = section.parentElement!
+  const panel = section.closest<HTMLElement>('.kn-panel')!
+  fireEvent.click(within(panel).getByRole('button', { name: 'History' }))
   fireEvent.click(await within(panel).findByRole('button', { name: 'Create Plan' }))
   const region = await within(panel).findByRole('region', { name: 'Version bbbbbbb' })
   expect(await within(region).findByText(/Old goals/)).toBeDefined()
@@ -138,6 +139,7 @@ test('a note outside history shows the badge, the reason, and warns before overw
   expect(
     screen.getByText(/\.gitignore excludes this folder, so Score saves the note/),
   ).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'History' }))
   expect((await screen.findByTestId('history-not-kept')).textContent).toMatch(
     /\.gitignore excludes this folder/,
   )
@@ -151,7 +153,8 @@ test('a note outside history shows the badge, the reason, and warns before overw
   fireEvent.click(within(banner).getByRole('button', { name: 'Overwrite' }))
   await waitFor(() => expect(screen.queryByTestId('conflict')).toBeNull())
 
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Note actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
   const confirm = await screen.findByRole('dialog', { name: 'Delete Plan?' })
   await within(confirm).findByText(/no earlier version to restore/)
 })

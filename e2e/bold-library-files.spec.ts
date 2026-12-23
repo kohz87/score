@@ -6,6 +6,7 @@ import {
   createNote,
   editor,
   openLibrary,
+  pickFrom,
   readZip,
   setupLibrary,
   showFiles,
@@ -53,7 +54,7 @@ for (const size of sizes) {
       // 3.22.0: a phone's Knowledge page shows the Files view or the list; Back returns to the list with Search.
       const backToList = page.getByRole('button', { name: /Back to the notes/ })
       if (await backToList.isVisible()) await backToList.click()
-      await page.getByPlaceholder('Search', { exact: true }).fill(word)
+      await page.getByPlaceholder('Search knowledge').fill(word)
       const results = page.getByRole('region', { name: 'Search results' })
       await results
         .getByRole('button', { name: new RegExp(pdfName.replaceAll('.', '\\.')) })
@@ -89,7 +90,7 @@ for (const size of sizes) {
 
       const listBack = page.getByRole('button', { name: /Back to the notes/ })
       if (await listBack.isVisible()) await listBack.click()
-      await page.getByRole('button', { name: 'Export', exact: true }).click()
+      await pickFrom(page, 'More for Knowledge', 'Export everything…')
       const dialog = page.getByRole('dialog', { name: 'Export all of Knowledge' })
       await expect(dialog.getByText(/before compression/)).toBeVisible()
       const vaultDownload = page.waitForEvent('download')
@@ -156,7 +157,7 @@ for (const size of sizes) {
       await table.getByRole('button', { name: noteName.replace(/\.md$/i, ''), exact: true }).click()
       await expect(editor(page, `${folder}/${noteName}`)).toBeVisible()
       const noteDownload = page.waitForEvent('download')
-      await page.getByRole('link', { name: 'Download', exact: true }).click()
+      await pickFrom(page, 'Note actions', 'Download')
       const note = await noteDownload
       expect(note.suggestedFilename()).toBe(noteName)
       expect(readFileSync((await note.path())!, 'utf8')).toBe('# Notes\n\nDownload me.\n')
@@ -231,6 +232,7 @@ for (const size of sizes) {
         '# Private note\n\nKept on disk only.\n',
       )
       await expect(page.getByTestId('not-in-history')).toHaveText('Not kept in history')
+      await page.getByRole('button', { name: 'History', exact: true }).click()
       await expect(page.getByTestId('history-not-kept')).toContainText(
         '.gitignore excludes this folder',
       )

@@ -4,6 +4,7 @@ import {
   editor,
   noteButton,
   openLibrary,
+  pickFrom,
   setupLibrary,
   sizes,
   unfold,
@@ -70,7 +71,10 @@ for (const size of sizes) {
           return ((await newest.json()) as { body: string }).body.includes('second version')
         })
         .toBe(true)
-      const history = page.getByRole('heading', { name: 'History' }).locator('..')
+      const history = page
+        .locator('.kn-panel')
+        .filter({ has: page.getByRole('heading', { name: 'History' }) })
+      await history.getByRole('button', { name: 'History', exact: true }).click()
       await expect(history.getByRole('listitem')).toHaveCount(items.length)
       await history.getByRole('listitem').nth(1).getByRole('button').click()
       await expect(history.getByText('first version')).toBeVisible()
@@ -111,7 +115,7 @@ for (const size of sizes) {
       await unfold(page)
       await noteButton(page, target).click()
       await expect(editor(page, targetPath)).toBeVisible()
-      await page.getByRole('button', { name: 'Rename or move' }).click()
+      await pickFrom(page, 'Note actions', 'Rename or move…')
       const dialog = page.getByRole('dialog', {
         name: new RegExp(`Rename or move ${target}`),
       })
@@ -148,7 +152,7 @@ for (const size of sizes) {
       await unfold(page)
       await noteButton(page, first).click()
       await expect(editor(page, firstPath)).toBeVisible()
-      await page.getByRole('button', { name: 'Delete', exact: true }).click()
+      await pickFrom(page, 'Note actions', 'Delete…')
       const dialog = page.getByRole('dialog', { name: `Delete ${first}?` })
       await dialog.getByRole('button', { name: 'Delete note' }).click()
       // A phone's Knowledge page goes back to the list (its blank state); wider screens say "Pick a note".

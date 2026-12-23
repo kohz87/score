@@ -1,10 +1,11 @@
 import type { AgentSummary, KnowledgeDocument } from '@score/contract'
 import { ApiError } from '../../data/api.ts'
 import { CsvTable, TextPreview } from '../chat/DocumentPreview.tsx'
-import { AuthorLabel } from './NotePanels.tsx'
+import { KnowledgeMenu } from './KnowledgeMenu.tsx'
+import { AgentReach, AuthorLabel } from './NoteAbout.tsx'
 import { fileHref, formatBytes, TYPE_LABEL } from './knowledge-files.ts'
 import { knowledgeFailure, useDocument } from './knowledge-queries.ts'
-import { timeAgo } from './knowledge-paths.ts'
+import { folderOf, timeAgo } from './knowledge-paths.ts'
 
 const NO_TEXT: Record<string, string> = {
   unavailable:
@@ -74,11 +75,15 @@ function Body({ doc }: { doc: KnowledgeDocument }) {
 export function DocumentWorkspace({
   path,
   agents,
+  agentAccess,
+  onShare,
   onMove,
   onDelete,
 }: {
   path: string
   agents: AgentSummary[]
+  agentAccess: boolean | undefined
+  onShare?: () => void
   onMove: () => void
   onDelete: () => void
 }) {
@@ -98,68 +103,89 @@ export function DocumentWorkspace({
     )
   }
   if (!doc) return <p role="status">Opening file…</p>
+  const name = path.split('/').pop() ?? path
   return (
-    <section className="kn-doc" aria-label="File">
-      <header className="kn-note-head">
-        <div>
-          <h2>{path.split('/').pop()}</h2>
-          <p className="kn-path">{path}</p>
-        </div>
-        <div className="kn-actions">
+    <div className="kn-note">
+      <section className="kn-note-main kn-doc" aria-label="File">
+        <header className="kn-note-head">
+          <h2 title={path}>{name}</h2>
+          <p className="kn-status">
+            {TYPE_LABEL[doc.type]} · {formatBytes(doc.size)}
+          </p>
           <a className="kn-button" href={fileHref(path, true)} download>
             Download
           </a>
-          <button type="button" onClick={onMove}>
-            Rename or move
-          </button>
-          <button type="button" onClick={onDelete}>
-            Delete
-          </button>
+          <KnowledgeMenu
+            label="File actions"
+            name={`${name} actions`}
+            head={name}
+            items={[
+              { label: 'Rename or move…', onPick: onMove },
+              { label: 'Delete…', bad: true, onPick: onDelete },
+            ]}
+          />
+        </header>
+        <div className="kn-doc-body">
+          <Body doc={doc} />
         </div>
-      </header>
-      <dl className="kn-props kn-doc-props">
-        <div>
-          <dt>Type</dt>
-          <dd>{TYPE_LABEL[doc.type]}</dd>
-        </div>
-        <div>
-          <dt>Size</dt>
-          <dd>{formatBytes(doc.size)}</dd>
-        </div>
-        <div>
-          <dt>Modified</dt>
-          <dd>{timeAgo(doc.mtime)}</dd>
-        </div>
-        {doc.lastAuthor && (
-          <div>
-            <dt>Added by</dt>
-            <dd>
-              <AuthorLabel author={doc.lastAuthor} agents={agents} />
-            </dd>
-          </div>
+      </section>
+      <aside className="kn-side" aria-label="File details">
+        {onShare && (
+          <section className="kn-panel" aria-labelledby="kn-doc-ask">
+            <h3 id="kn-doc-ask">Ask about this file</h3>
+            <button type="button" className="kn-tb-share" onClick={onShare}>
+              Share to a chat
+            </button>
+          </section>
         )}
-        <div>
-          <dt>Versions</dt>
-          <dd>
-            {doc.versioned
-              ? 'In Knowledge history (git)'
-              : 'Not versioned: stored without history (files over 10 MB, or in a folder .gitignore excludes)'}
-          </dd>
-        </div>
-        <div>
-          <dt>Search</dt>
-          <dd>
-            {doc.textStatus === 'indexed' || doc.textStatus === 'truncated'
-              ? 'Text is indexed'
-              : doc.textStatus === 'none'
-                ? 'Not indexed'
-                : doc.textStatus === 'too_large'
-                  ? 'Not indexed (over 25 MB)'
-                  : 'Text not available'}
-          </dd>
-        </div>
-      </dl>
-      <Body doc={doc} />
-    </section>
+        <section className="kn-panel" aria-labelledby="kn-doc-about">
+          <h3 id="kn-doc-about">About</h3>
+          <p className="kn-row">Folder: {folderOf(path) || 'top level'}</p>
+          <dl className="kn-props kn-doc-props">
+            <div>
+              <dt>Type</dt>
+              <dd>{TYPE_LABEL[doc.type]}</dd>
+            </div>
+            <div>
+              <dt>Size</dt>
+              <dd>{formatBytes(doc.size)}</dd>
+            </div>
+            <div>
+              <dt>Modified</dt>
+              <dd>{timeAgo(doc.mtime)}</dd>
+            </div>
+            {doc.lastAuthor && (
+              <div>
+                <dt>Added by</dt>
+                <dd>
+                  <AuthorLabel author={doc.lastAuthor} agents={agents} />
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Versions</dt>
+              <dd>
+                {doc.versioned
+                  ? 'In Knowledge history (git)'
+                  : 'Not versioned: stored without history (files over 10 MB, or in a folder .gitignore excludes)'}
+              </dd>
+            </div>
+            <div>
+              <dt>Search</dt>
+              <dd>
+                {doc.textStatus === 'indexed' || doc.textStatus === 'truncated'
+                  ? 'Text is indexed'
+                  : doc.textStatus === 'none'
+                    ? 'Not indexed'
+                    : doc.textStatus === 'too_large'
+                      ? 'Not indexed (over 25 MB)'
+                      : 'Text not available'}
+              </dd>
+            </div>
+          </dl>
+          <AgentReach allowed={agentAccess} />
+        </section>
+      </aside>
+    </div>
   )
 }

@@ -1,182 +1,134 @@
+/* The frame: three columns from edge to edge, each scrolling on its own. */
 [data-ui='bold'] .bold-knowledge {
-  /* 3.24.1: no fixed cap; the columns follow the window (folders 240, list 260-360, note the rest, right column 280-320). */
   width: 100%;
-  max-width: none;
-  margin: 0;
-}
-
-[data-ui='bold'] .sidebody.bold-library.is-page {
-  flex-wrap: nowrap;
-  align-items: stretch;
-  gap: 0;
-  /* The frame's own padding above and below: there is no top bar (RT.U1-1). */
-  min-height: calc(100vh - 40px);
-  padding: 0;
-  /* The page scrolls, not this box: with overflow auto the note toolbar's sticky top stuck to a box that never scrolls.
-     `clip` (not a scroll container, so sticky still works) keeps a wide note or table from pushing the page sideways. */
-  overflow: visible;
-  overflow-x: clip;
-}
-
-@media (max-width: 600px) {
-  [data-ui='bold'] .sidebody.bold-library.is-page {
-    min-height: calc(100vh - 96px);
-  }
-}
-
-[data-ui='bold'] .is-page > .bold-knowledge-rail {
-  flex: 0 0 256px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  padding: 0 var(--s4) var(--s4);
-  border-right: 1px solid var(--line);
-  box-sizing: border-box;
-}
-
-[data-ui='bold'] .bold-knowledge-railhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--s4);
-}
-
-[data-ui='bold'] .bold-knowledge-railhead h1 {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-}
-
-[data-ui='bold'] .bold-knowledge-plus {
-  width: var(--btn-h);
-  height: var(--btn-h);
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: var(--hi-bg);
-  color: var(--hi-ink);
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-knowledge-folders {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-[data-ui='bold'] .bold-knowledge-folder {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s2);
-  min-height: var(--btn-h);
-  align-items: center;
-  padding: 0 var(--s3);
-  border: 0;
-  border-radius: var(--r-in);
-  background: transparent;
-  color: var(--ink2);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-knowledge-folder.is-on {
-  background: var(--field);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-[data-ui='bold'] .bold-knowledge-count {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-/* 3.27.1: each folder row carries a ⋯ (Rename, Move, Delete); "New folder" sits under the list. */
-[data-ui='bold'] .bold-knowledge-frow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-[data-ui='bold'] .bold-knowledge-frow > .bold-knowledge-folder {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
-[data-ui='bold'] .bold-knowledge-scrim,
-[data-ui='bold'] .bold-knowledge-menu-head {
+[data-ui='bold'] .bold-library {
+  display: flex;
+  min-width: 0;
+  --kn-list: 280px;
+  --kn-side: 288px;
+  --kn-bar: 64px;
+  /* The editor and its panels read these older tokens; map them onto the shell's palette. */
+  --card: var(--panel);
+  --hairline: var(--line);
+  --subtle: var(--field);
+  --subtle-2: var(--field);
+  --ink-muted: var(--muted);
+  --font-heading: var(--font-d);
+  --font-body: var(--font-b);
+  --font-code: var(--font-m);
+  --agent-violet-text: var(--agent-violet-name);
+  --agent-jade-text: var(--agent-jade-name);
+  --agent-saffron-text: var(--agent-saffron-name);
+  --agent-coral-text: var(--agent-coral-name);
+  --agent-violet-tint: color-mix(in srgb, var(--agent-violet-name) 18%, transparent);
+  --agent-jade-tint: color-mix(in srgb, var(--agent-jade-name) 18%, transparent);
+  --agent-saffron-tint: color-mix(in srgb, var(--agent-saffron-name) 18%, transparent);
+  --agent-coral-tint: color-mix(in srgb, var(--agent-coral-name) 18%, transparent);
+}
+
+[data-ui='bold'] .bold-library > [hidden] {
   display: none;
 }
 
-[data-ui='bold'] .bold-knowledge-fmenu {
-  position: relative;
-  flex: none;
+[data-ui='bold'] .bold-library-nav {
+  flex: 0 0 var(--kn-list);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-right: 1px solid var(--line2);
 }
 
-[data-ui='bold'] .bold-knowledge-dots {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
+[data-ui='bold'] .bold-library-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
-  color: var(--ink2);
-  cursor: pointer;
-  /* Space stays reserved so rows don't jump; the button shows on hover, focus and while its menu is open. */
-  opacity: 0;
 }
 
-[data-ui='bold'] .bold-knowledge-frow:hover .bold-knowledge-dots,
-[data-ui='bold'] .bold-knowledge-frow:focus-within .bold-knowledge-dots,
-[data-ui='bold'] .bold-knowledge-dots[aria-expanded='true'] {
-  opacity: 1;
+/* Text for screen readers is placed absolutely: without a box of its own it would leave the scrolling column and make the
+   whole page scroll. */
+[data-ui='bold']
+  :is(
+    .bold-library-nav,
+    .bold-library-main,
+    .kn-side,
+    .kn-edit-area,
+    .kn-read,
+    .kn-doc-body,
+    .bold-knowledge-list
+  ) {
+  position: relative;
 }
 
-[data-ui='bold'] .bold-knowledge-dots:hover,
-[data-ui='bold'] .bold-knowledge-dots[aria-expanded='true'] {
-  background: var(--field);
-  color: var(--ink);
+/* On a wide page the list says where you are; the title is for the phone and for screen readers. */
+[data-ui='bold'] .bold-knowledge-h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-@media (hover: none) {
-  [data-ui='bold'] .bold-knowledge-dots {
-    opacity: 1;
+@media (min-width: 861px) {
+  [data-ui='bold'] .main.bold-main-wide:has(> .bold-knowledge) {
+    height: 100dvh;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The safe-look banner shortens the shell; the page ends above it (bold-fit.css). */
+  body:has(.look-banner) [data-ui='bold'] .main.bold-main-wide:has(> .bold-knowledge) {
+    height: auto;
+  }
+
+  /* A notice above the page keeps the room the page's own padding gave it. */
+  [data-ui='bold'] .main.bold-main-wide > :not(.bold-knowledge):has(~ .bold-knowledge) {
+    margin: var(--s3) var(--s4);
+  }
+
+  [data-ui='bold'] .bold-knowledge {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  [data-ui='bold'] .bold-library {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Without the right column at its side, and in the files view, the middle scrolls as one. */
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .bold-library-main,
+  [data-ui='bold'] .bold-library-main:not([data-view='open']) {
+    overflow: auto;
   }
 }
 
-[data-ui='bold'] .bold-knowledge-menu {
-  top: 100%;
-  right: 0;
-  min-width: 180px;
-}
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-library-nav {
+    flex: 1;
+    gap: var(--s4);
+    padding: 0;
+    border-right: 0;
+  }
 
-[data-ui='bold'] .bold-knowledge-newfolder {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-height: var(--btn-h);
-  margin-top: var(--s1);
-  padding: 0 var(--s3);
-  border: 1px dashed var(--line);
-  border-radius: var(--r-in);
-  background: transparent;
-  color: var(--ink2);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-[data-ui='bold'] .bold-knowledge-newfolder-hint {
-  margin: var(--s1) var(--s3) 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-[data-ui='bold'] .bold-knowledge-newfolder:hover {
-  background: var(--field);
-  color: var(--ink);
+  [data-ui='bold'] .bold-knowledge-h1 {
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: var(--btn-h);
+    clip-path: none;
+    display: flex;
+    align-items: center;
+  }
 }

@@ -235,7 +235,8 @@ test('a zip page lists its files', async () => {
 
 test('delete asks first, and only then removes the document', async () => {
   mount('/knowledge/inbox/spec.pdf')
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'File actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
   const dialog = await screen.findByRole('dialog', { name: /Delete spec\.pdf\?/ })
   expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete file' }))
@@ -250,7 +251,8 @@ test('delete asks first, and only then removes the document', async () => {
 
 test('moving a document keeps its type and offers no link update', async () => {
   mount('/knowledge/inbox/spec.pdf')
-  fireEvent.click(await screen.findByRole('button', { name: 'Rename or move' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'File actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Rename or move…' }))
   const dialog = await screen.findByRole('dialog', { name: /Rename or move spec\.pdf/ })
   expect(within(dialog).queryByRole('checkbox')).toBeNull()
   fireEvent.change(within(dialog).getByLabelText('New path'), {

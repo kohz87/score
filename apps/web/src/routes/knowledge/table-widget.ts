@@ -1,5 +1,6 @@
 import { WidgetType, type EditorView } from '@codemirror/view'
-import { modelOf } from './table-ops.ts'
+import { renderInline } from './live-table.ts'
+import { modelOf, type TableModel } from './table-ops.ts'
 import { createTableCellController } from './table-widget-cells.ts'
 import { takeRequestedCellFocus } from './table-widget-focus.ts'
 import { createTableResize } from './table-widget-resize.ts'
@@ -17,6 +18,31 @@ export type { TableHooks } from './table-widget-types.ts'
  * Typing on a focused cell starts editing it. The editor's selection follows the focused cell, so the toolbar's table
  * tools act on it.
  */
+
+/** The same grid where nothing can be edited: a saved version, Read, the right half of Split. */
+function plainTable(model: TableModel, hooks: TableHooks): HTMLTableElement {
+  const table = document.createElement('table')
+  table.setAttribute('aria-label', 'Table')
+  const head = table.createTHead().insertRow()
+  const body = table.createTBody()
+  for (const [row, values] of [model.header, ...model.rows].entries()) {
+    const tr = row === 0 ? head : body.insertRow()
+    for (let column = 0; column < model.header.length; column += 1) {
+      const cell = document.createElement(row === 0 ? 'th' : 'td')
+      if (row === 0) cell.scope = 'col'
+      const align = model.align[column]
+      if (align) cell.style.textAlign = align
+      cell.className = 'cm-lp-cell'
+      renderInline(cell, values[column] ?? '', hooks)
+      tr.append(cell)
+    }
+  }
+  table.addEventListener('click', (event) => {
+    const link = (event.target as Element).closest<HTMLElement>('[data-wikilink]')
+    if (link) hooks.onOpenWikilink(link.dataset.wikilink!)
+  })
+  return table
+}
 
 export class TableWidget extends WidgetType {
   constructor(
@@ -40,6 +66,10 @@ export class TableWidget extends WidgetType {
     wrap.className = 'cm-lp-table'
     if (!model) {
       wrap.textContent = source
+      return wrap
+    }
+    if (view.state.readOnly) {
+      wrap.append(plainTable(model, hooks))
       return wrap
     }
     const table = document.createElement('table')

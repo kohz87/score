@@ -12,7 +12,7 @@ import type {
   useKnowledgeTree,
 } from '../routes/knowledge/knowledge-queries.ts'
 import { BookIcon } from './BoldIcons.tsx'
-import { SelectedByline } from './BoldLibraryByline.tsx'
+import { KnowledgeUsedIn } from './KnowledgeUsedIn.tsx'
 import type { Dialog } from './bold-library-model.ts'
 
 export function BoldLibraryMain({
@@ -36,9 +36,9 @@ export function BoldLibraryMain({
   onSelectFilesFolder,
   onShare,
   onUpload,
-  page,
-  pagePhone,
+  phone,
   reading,
+  roomForSplit,
   section,
   tree,
 }: {
@@ -62,18 +62,20 @@ export function BoldLibraryMain({
   onSelectFilesFolder: (folder: string) => void
   onShare?: (path: string) => void
   onUpload: (files: File[], folder: string) => void
-  page: boolean
-  pagePhone: boolean
+  phone: boolean
   reading: boolean
+  roomForSplit: boolean
   section: 'notes' | 'files'
   tree: ReturnType<typeof useKnowledgeTree>
 }) {
+  const share = active && onShare ? () => onShare(active) : undefined
   return (
     <section
       className="kn-main bold-library-main"
+      data-view={section === 'files' ? 'files' : active ? 'open' : 'blank'}
       aria-label="Library note"
       ref={mainRef}
-      hidden={page && pagePhone && !reading}
+      hidden={phone && !reading}
     >
       {reading && <h1 className="kn-sr">Knowledge</h1>}
       {reading && (
@@ -125,70 +127,48 @@ export function BoldLibraryMain({
           onRenameFolder={(folder) => onDialog({ kind: 'folder-move', path: folder })}
         />
       ) : active ? (
-        <>
-          {page && (
-            <div className="bold-knowledge-actions">
-              <button
-                type="button"
-                className="bold-knowledge-share"
-                disabled={!onShare}
-                onClick={() => onShare?.(active)}
-              >
-                Share to a chat
-              </button>
-              {isNotePath(active) && (
-                <button
-                  type="button"
-                  className="bold-knowledge-edit"
-                  onClick={() =>
-                    mainRef.current
-                      ?.querySelector<HTMLElement>('[contenteditable="true"], textarea')
-                      ?.focus()
-                  }
-                >
-                  Edit
-                </button>
-              )}
-            </div>
-          )}
-          <SelectedByline path={active} agents={agents} />
-          {isNotePath(active) ? (
-            <NoteWorkspace
-              key={active}
-              path={active}
-              notes={notes}
-              agents={agents}
-              onOpenPath={onOpen}
-              external={external?.forPath === active ? external.event : null}
-              onDismissExternal={onDismissExternal}
-              onCreateLink={(target) =>
-                onDialog({
-                  kind: 'new',
-                  initial: pathForLinkTarget(target).replace(/\.md$/i, ''),
-                })
-              }
-              onMove={() => onDialog({ kind: 'move', path: active })}
-              onDelete={() => onDialog({ kind: 'delete', path: active })}
-              registerFlush={onRegisterFlush}
-            />
-          ) : (
-            <DocumentWorkspace
-              key={active}
-              path={active}
-              agents={agents}
-              onMove={() => onDialog({ kind: 'move', path: active })}
-              onDelete={() => onDialog({ kind: 'delete', path: active })}
-            />
-          )}
-        </>
+        isNotePath(active) ? (
+          <NoteWorkspace
+            key={active}
+            path={active}
+            notes={notes}
+            agents={agents}
+            agentAccess={info.data?.agentAccess}
+            roomForSplit={roomForSplit}
+            usedIn={<KnowledgeUsedIn path={active} notes={notes} agents={agents} />}
+            onOpenPath={onOpen}
+            external={external?.forPath === active ? external.event : null}
+            onDismissExternal={onDismissExternal}
+            onCreateLink={(target) =>
+              onDialog({
+                kind: 'new',
+                initial: pathForLinkTarget(target).replace(/\.md$/i, ''),
+              })
+            }
+            onShare={share}
+            onMove={() => onDialog({ kind: 'move', path: active })}
+            onDelete={() => onDialog({ kind: 'delete', path: active })}
+            registerFlush={onRegisterFlush}
+          />
+        ) : (
+          <DocumentWorkspace
+            key={active}
+            path={active}
+            agents={agents}
+            agentAccess={info.data?.agentAccess}
+            onShare={share}
+            onMove={() => onDialog({ kind: 'move', path: active })}
+            onDelete={() => onDialog({ kind: 'delete', path: active })}
+          />
+        )
       ) : (
         <div className="bold-library-blank">
           <BookIcon size={34} />
-          <b>{tree.data?.notes.length === 0 ? 'The Library is empty' : 'Pick a note'}</b>
+          <b>{tree.data?.notes.length === 0 ? 'Knowledge is empty' : 'Pick a note'}</b>
           <span>
             {tree.data?.notes.length === 0
-              ? 'Start with a note, or upload files and folders.'
-              : 'Choose one on the left, or search the whole vault.'}
+              ? 'Start with a note, or add files.'
+              : 'Choose one on the left, or search all of them.'}
           </span>
         </div>
       )}

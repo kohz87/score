@@ -1,7 +1,8 @@
 import type { AgentSummary, KnowledgeChanged } from '@score/contract'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '../data/use-media.ts'
 import { useExport } from '../routes/knowledge/knowledge-export.ts'
+import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
 import { folderOf } from '../routes/knowledge/knowledge-paths.ts'
 import {
   useKnowledgeActions,
@@ -14,66 +15,52 @@ import { summaryText, useUploadFlow } from '../routes/knowledge/UploadFlow.tsx'
 import { BoldLibraryDialogs } from './BoldLibraryDialogs.tsx'
 import { BoldLibraryMain } from './BoldLibraryMain.tsx'
 import { BoldLibraryNav } from './BoldLibraryNav.tsx'
-import { PAGE_DOCUMENTS } from './KnowledgePageParts.tsx'
 import {
-  COLLAPSED_KEY,
-  PAGE_PHONE,
+  DOCUMENTS,
   PHONE,
   filesInDrag,
-  folderChain,
-  noteGroups,
-  readCollapsed,
+  folderInForce,
+  isShown,
+  listEntries,
+  widthOf,
   type Dialog,
   type ExportRequest,
 } from './bold-library-model.ts'
-import './bold-library.css'
 
-/** The bold Library: the prototype's two-column side panel, backed by the classic Knowledge hooks and editors. */
+/** The Knowledge page: one list left, the note in the middle, what is known about it right (prototype `V.knowledge`). */
 export function BoldLibrary({
   agents,
-  hidden = false,
   openPath = null,
-  page = false,
   onOpened,
   onShare,
 }: {
   agents: AgentSummary[]
-  hidden?: boolean
-  /** 3.19.0: the Knowledge page (folders, list and note in three columns) instead of the side panel. */
-  page?: boolean
   /** The page keeps `?note=` in step with the open note (null: none open). */
   onOpened?: (path: string | null) => void
-  /** The page's Share to a chat; missing while no chat can take it (the button stays disabled). */
+  /** Share to a chat; missing while no chat can take it. */
   onShare?: (path: string) => void
   /** A note named by `?note=` (Search); a new path wins even after someone picked another note by hand. */
   openPath?: string | null
 }) {
   const phone = useMediaQuery(PHONE)
-  const pagePhone = useMediaQuery(PAGE_PHONE)
-  // The page's folder rail: '' is every note and file, PAGE_DOCUMENTS the uploaded files, else a folder.
-  const [pageFilter, setPageFilter] = useState('')
-  // On a phone the notes list folds while a note is open (3.8.1); this unfolds it.
-  const [listOpen, setListOpen] = useState(false)
+  const [folder, setFolder] = useState('')
   // The phone page's Back returns focus to the note just left in the list (or the list).
   const [returnedFrom, setReturnedFrom] = useState<string | null | undefined>(undefined)
   const [picks, setPicks] = useState(0)
-  // The panel's width picks the layout (rail ≥ 1180, two-column panels ≥ 860): measured, since a CSS container would
-  // also contain the editor's fixed dialogs and upload toast.
+  // Measured, since a CSS container would also contain the editor's fixed dialogs and upload toast.
   const rootRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState<'narrow' | 'mid' | 'wide'>('narrow')
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = rootRef.current
     if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      const size = entry?.contentRect.width ?? 0
-      // The page also holds the folders and the list beside the note, so its right column joins the note a little
-      // later (window ~1320, so the note keeps 420px+) than in the side panel.
-      const wide = page ? 1320 : 1180
-      setWidth(size >= wide ? 'wide' : size >= 860 ? 'mid' : 'narrow')
-    })
+    // Before the first paint, so a wide page doesn't open its first note as a narrow one.
+    setWidth(widthOf(element.getBoundingClientRect().width))
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(widthOf(entry?.contentRect.width ?? 0)),
+    )
     observer.observe(element)
     return () => observer.disconnect()
-  }, [page])
+  }, [])
   const info = useKnowledgeInfo()
   const tree = useKnowledgeTree()
   const actions = useKnowledgeActions()
@@ -94,31 +81,10 @@ export function BoldLibrary({
   const focusNote = useRef(false)
   const lastOpenedPath = useRef<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
-  // The folder New note and New folder start in; set by clicking a folder heading. Collapsed folders last the session.
-  const [pickedFolder, setPickedFolder] = useState('')
-  const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed)
-  function changeCollapsed(change: (next: Set<string>) => void) {
-    setCollapsed((current) => {
-      const next = new Set(current)
-      change(next)
-      try {
-        sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]))
-      } catch {
-        // Storage can be blocked; the choice then only lasts while the panel is open.
-      }
-      return next
-    })
-  }
-  function toggleFolder(folder: string) {
-    changeCollapsed((next) => {
-      if (!next.delete(folder)) next.add(folder)
-    })
-  }
-  // A note opened from Search or a link must not sit inside a folded folder.
+  const inForce = folderInForce(folder, tree.data)
+  // A note opened from Search or a link must not be missing from the list beside it.
   function revealPath(path: string) {
-    const chain = folderChain(folderOf(path))
-    if (chain.some((folder) => collapsed.has(folder)))
-      changeCollapsed((next) => chain.forEach((folder) => next.delete(folder)))
+    if (!isShown(path, inForce, !isNotePath(path))) setFolder('')
   }
   const [dialogError, setDialogError] = useState<unknown>(null)
   const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null)
@@ -133,26 +99,18 @@ export function BoldLibrary({
     const text = summaryText(summary)
     if (text) setNotice(text)
   })
-  // A picked folder that was deleted or moved is no longer there: fall back to the top level.
-  const picked = tree.data && !tree.data.folders.includes(pickedFolder) ? '' : pickedFolder
   const notes = useMemo(() => tree.data?.notes ?? [], [tree.data])
-  const groups = useMemo(() => (tree.data ? noteGroups(tree.data) : []), [tree.data])
-  const searching = query.trim() !== ''
-  // Like the prototype, a note is already open when the panel has one. An explicit choice wins even while the tree is
-  // refetching after a create or move; without one, fall back to the first note (or the empty state).
+  // A note is already open when there is one: the list's first. An explicit choice wins even while the tree is
+  // refetching after a create or move.
   const active = useMemo(() => {
     if (selected !== undefined) return selected
-    // A phone page starts on the list; the first note opens only on wider screens.
-    if (page && pagePhone) return null
-    return section === 'notes' ? (tree.data?.notes[0]?.path ?? null) : null
-  }, [page, pagePhone, section, selected, tree.data])
-  // Folded only once the person chose a note (not the first one shown by default), and not while browsing files.
-  const chosen = !page && phone && section === 'notes' && selected != null
-  // The phone page shows the list or, once a note is chosen, the note full width with Back.
-  // The Files view is a full-width view too (it was hidden on a phone page with no way to see it).
-  const reading =
-    page && pagePhone && (section === 'files' || (section === 'notes' && selected != null))
-  const folded = chosen && !listOpen
+    // A phone starts on the list; the first note opens only on wider screens.
+    if (phone || section !== 'notes' || !tree.data) return null
+    return listEntries(tree.data, '').find((entry) => !entry.document)?.path ?? null
+  }, [phone, section, selected, tree.data])
+  // The phone shows the list or, once a note is chosen, the note full width with Back. The Files view is a full-width
+  // view too.
+  const reading = phone && (section === 'files' || selected != null)
 
   if (openPath && openPath !== openedPath) {
     setOpenedPath(openPath)
@@ -163,7 +121,8 @@ export function BoldLibrary({
   }
   // Search's `?note=` is removed once consumed: forget it with the parameter, so the same note can be requested again.
   if (!openPath && openedPath !== null) setOpenedPath(null)
-  const uploadFolder = section === 'files' ? filesFolder : folderOf(active ?? '')
+  const chosenFolder = inForce === DOCUMENTS ? '' : inForce
+  const uploadFolder = section === 'files' ? filesFolder : chosenFolder || folderOf(active ?? '')
 
   useEffect(() => {
     if (openedPath === null) {
@@ -187,7 +146,6 @@ export function BoldLibrary({
   })
 
   function open(next: string) {
-    setListOpen(false)
     // Picking the note already open still moves focus to it (the list button that had focus folds away).
     setPicks((count) => count + 1)
     revealPath(next)
@@ -204,7 +162,7 @@ export function BoldLibrary({
     let tries = 0
     const moveToHeading = () => {
       const main = mainRef.current
-      const heading = main?.querySelector<HTMLElement>('.kn-note-head h2, .kn-doc h2')
+      const heading = main?.querySelector<HTMLElement>('.kn-note-head h2')
       if (!heading && tries++ < 40) {
         frame = requestAnimationFrame(moveToHeading)
         return
@@ -254,10 +212,9 @@ export function BoldLibrary({
   return (
     <div
       ref={rootRef}
-      className={`sidebody bold-library${page ? ' is-page' : ''}${reading ? ' is-reading' : ''}${dragging ? ' is-dragging' : ''}`}
+      className="bold-library"
       data-testid="bold-library"
       data-width={width}
-      hidden={hidden}
       onDragOver={(event) => {
         if (!filesInDrag(event)) return
         event.preventDefault()
@@ -290,15 +247,11 @@ export function BoldLibrary({
         </p>
       )}
       <BoldLibraryNav
-        active={active}
-        agents={agents}
-        chosen={chosen}
-        collapsed={collapsed}
+        active={section === 'notes' ? active : null}
         debounced={debounced}
         dropTarget={dropTarget}
         flowBusy={flow.busy}
-        folded={folded}
-        groups={groups}
+        folder={inForce}
         onDialog={openDialog}
         onDragging={setDragging}
         onDropTarget={setDropTarget}
@@ -309,25 +262,16 @@ export function BoldLibrary({
           setSection('files')
           setQuery('')
         }}
-        onFilter={(next) => {
-          setPageFilter(next)
-          setPickedFolder(next === PAGE_DOCUMENTS ? '' : next)
+        onFolder={(next) => {
+          setFolder(next)
           setSection('notes')
         }}
         onOpen={open}
-        onPickedFolder={setPickedFolder}
         onQueryChange={setQuery}
-        onToggleFolder={toggleFolder}
-        onToggleList={() => setListOpen((value) => !value)}
         onUpload={upload}
-        page={page}
-        pageFilter={pageFilter}
-        picked={picked}
         query={query}
         reading={reading}
         search={search}
-        searching={searching}
-        section={section}
         tree={tree}
         uploadFolder={uploadFolder}
       />
@@ -358,9 +302,9 @@ export function BoldLibrary({
         onSelectFilesFolder={setFilesFolder}
         onShare={onShare}
         onUpload={upload}
-        page={page}
-        pagePhone={pagePhone}
+        phone={phone}
         reading={reading}
+        roomForSplit={width !== 'narrow'}
         section={section}
         tree={tree}
       />
@@ -378,11 +322,10 @@ export function BoldLibrary({
         onDialogError={setDialogError}
         onOpen={open}
         onSelect={setSelected}
-        onSetCollapsed={setCollapsed}
         onSetExportRequest={setExportRequest}
         onSetFilesFolder={setFilesFolder}
         onSetNotice={setNotice}
-        onSetPickedFolder={setPickedFolder}
+        onSetPickedFolder={setFolder}
         onSetSection={setSection}
         tree={tree}
         uploadDialogs={flow.dialogs}
@@ -390,5 +333,3 @@ export function BoldLibrary({
     </div>
   )
 }
-
-export { folderChain }

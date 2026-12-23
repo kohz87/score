@@ -72,6 +72,7 @@ export const ICONS = {
       <path d="M11.5 8.5a3 3 0 0 0-4.2 0L4.7 11.1a3 3 0 0 0 4.2 4.2l.9-.9" />
     </>,
   ),
+  more: svg(<path d="M5 10h.01M10 10h.01M15 10h.01" strokeWidth="2.6" />),
   codeblock: svg(
     <>
       <rect x="3" y="4" width="14" height="12" rx="2" />

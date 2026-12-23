@@ -244,19 +244,22 @@ likely to be the entry point for a change.
 
 - `apps/web/src/main.tsx` — browser bootstrap: routers, providers, stream, theme and service worker.
 - `apps/web/src/App.tsx` — route table and classic/bold shell choice.
-- `apps/web/src/bold/BoldLibrary.tsx` — Library page: state, queries and the layout of nav, main and dialogs.
-- `apps/web/src/bold/BoldLibraryNav.tsx` — Library folder tree, note groups and drag-and-drop.
-- `apps/web/src/bold/BoldLibraryMain.tsx` — Library main pane: the selected note or folder and its actions.
+- `apps/web/src/bold/BoldLibrary.tsx` — the Knowledge page: state, queries, width, and the layout of list, note and dialogs.
+- `apps/web/src/bold/BoldLibraryNav.tsx` — the page's one list column: search, folder chips, New note, Add file, its ⋯ and the list.
+- `apps/web/src/bold/BoldLibraryMain.tsx` — the middle and right: the open note or file, the files view, or the blank state.
 - `apps/web/src/bold/BoldLibraryDialogs.tsx` — Library dialogs: new note, new folder, move and delete (notes and folders).
 - `apps/web/src/bold/BoldLibrarySearchResults.tsx` — Library search results list.
-- `apps/web/src/bold/BoldLibraryByline.tsx` — who wrote a note, and the selected note's byline.
 - `apps/web/src/bold/BoldLibrary-helpers.tsx` — shared Library test harness: state, fetch fixtures, mounting and cleanup.
 - `apps/web/src/bold/BoldLibrary-*.test.tsx` — Library suites split by feature: notes/editor and folders/files.
 - `apps/web/src/bold/BoldScreen-helpers.tsx` — shared agent-screen test harness: agents, frames, approvals and cleanup.
 - `apps/web/src/bold/BoldScreen-*.test.tsx` — agent-screen suites split by feature: approvals and replay/stage.
 - `apps/web/src/bold/BoldSettings-helpers.tsx` — shared Settings test harness: API fixtures, router mounting and cleanup.
 - `apps/web/src/bold/BoldSettings-*.test.tsx` — Settings suites split by feature: sections, system, security and recipes.
-- `apps/web/src/bold/bold-library-model.ts` — Library types, layout constants, collapsed-state storage and grouping helpers.
+- `apps/web/src/bold/bold-library-model.ts` — Knowledge page types, width steps, folder chips, the folder in force and the list's rows.
+- `apps/web/src/bold/KnowledgeIcons.tsx` — the note and file marks of the list.
+- `apps/web/src/bold/KnowledgePageParts.tsx` — the folder chips and the list of notes and files.
+- `apps/web/src/bold/KnowledgeUsedIn.tsx` — the right column's Used in: the chats that link the note.
+- `apps/web/src/bold/knowledge-used-in.ts` — how a chat may link a note, and the search for those links.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the route outlet.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/needs/` — the Needs you page: everything waiting from every chat and run, and the badge that counts it.
@@ -347,17 +350,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTasksSheet.tsx` — task details sheet with focus and Escape handling.
 - `apps/web/src/bold/bold-tasks-page-model.ts` — task page lookup types and agent/room lookup helpers.
 - `apps/web/src/bold/use-task-post.ts` — task unblock/comment request hook and failure copy.
-- `apps/web/src/bold/bold-library.css` — Library style entry; imports the panel stylesheets in cascade order.
-- `apps/web/src/bold/bold-library-panel.css` — Library panel surface, navigation, search, groups, note rows, byline and empty list.
-- `apps/web/src/bold/bold-library-tools.css` — Library list tools, search results and result snippets.
-- `apps/web/src/bold/bold-library-main.css` — Library main pane, blank state and classic note, editor and side panels.
-- `apps/web/src/bold/bold-library-files.css` — Library note toolbar, files and document headings, tables, versions and dialog layering.
-- `apps/web/src/bold/bold-library-layout.css` — Library width-driven note and side-panel layouts and phone layout bases.
-- `apps/web/src/bold/bold-library-fold.css` — Library folder picker and toggle, and the folded phone notes bar.
 - `apps/web/src/bold/bold-knowledge.css` — Knowledge page style entry; imports the page stylesheets in cascade order.
-- `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame and folder rail, folder rows, menus and new-folder control.
-- `apps/web/src/bold/bold-knowledge-list.css` — Knowledge note-list column, search shell, note rows and note actions.
-- `apps/web/src/bold/bold-knowledge-note.css` — Knowledge note and side-panel layout with mid-width and phone page layouts.
+- `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame: the three columns and what scrolls.
+- `apps/web/src/bold/bold-knowledge-list.css` — the list column: search, chips, tools, rows and search results.
+- `apps/web/src/bold/bold-knowledge-note.css` — the open note: its bar, the row of tools, Edit, Split and Read.
+- `apps/web/src/bold/bold-knowledge-side.css` — the right column's cards.
+- `apps/web/src/bold/bold-knowledge-files.css` — an open file and the files view on the Knowledge page.
+- `apps/web/src/bold/bold-knowledge-menu.css` — the page's ⋯ menus and the phone's bottom sheet.
 - `apps/web/src/bold/direct/DirectChat.tsx` — one-to-one chat entry: loads the agent's chats and switches between loading, empty and loaded states.
 - `apps/web/src/bold/direct/DirectAssigned.tsx` — Info's "Assigned to {agent}": repeating jobs, recipe steps and open tasks as links into Tasks.
 - `apps/web/src/bold/direct/DirectAssigned.test.tsx` — the Assigned section: each kind's words and links, empty, following a link.
@@ -835,11 +834,21 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/team/coding-agent-test-helpers.ts` — shared coding-agent test fixtures, default fetch lifecycle and JSON responses.
 - `apps/web/src/routes/team/CodingAgent.tsx` — coding-agent detail page.
 - `apps/web/src/routes/knowledge/EditorLinkForm.tsx` — toolbar link dialog for web addresses and note wikilinks.
-- `apps/web/src/routes/knowledge/EditorToolbar.tsx` — editor toolbar composition: formatting strip, menus, table actions and image input.
+- `apps/web/src/routes/knowledge/EditorToolbar.tsx` — the row of tools: six in sight, the rest and Source behind More formatting, menus and image input.
 - `apps/web/src/routes/knowledge/EditorToolbarControls.tsx` — toolbar button and strip primitives with keyboard roving and shortcut labels.
 - `apps/web/src/routes/knowledge/EditorToolbarPanels.tsx` — code-language and table-size toolbar menus.
-- `apps/web/src/routes/knowledge/NoteHeader.tsx` — note title, path, history badge and file actions.
-- `apps/web/src/routes/knowledge/NoteNotices.tsx` — note save status, history, agent-edit, external-change and conflict notices.
+- `apps/web/src/routes/knowledge/NoteHeader.tsx` — note title, save state, Edit / Split / Read and the note's ⋯.
+- `apps/web/src/routes/knowledge/KnowledgeMenu.tsx` — the one ⋯ menu of the Knowledge page (list, folder, note, file).
+- `apps/web/src/routes/knowledge/NoteBody.tsx` — the note's text in the three modes; the editor stays mounted in all of them.
+- `apps/web/src/routes/knowledge/NoteAbout.tsx` — the About card: folder, who edited it, undo of an agent's edit, what agents may do.
+- `apps/web/src/routes/knowledge/NoteFold.tsx` — a right-column card that opens on its title.
+- `apps/web/src/routes/knowledge/NoteHistory.tsx` — saved versions, compare and restore.
+- `apps/web/src/routes/knowledge/NotePanels.tsx` — the note's right column.
+- `apps/web/src/routes/knowledge/EditorTableStrip.tsx` — the row of table tools while the caret is in a table.
+- `apps/web/src/routes/knowledge/note-mode.ts` — Edit, Split or Read, and Source, as remembered on this device.
+- `apps/web/src/routes/knowledge/text-change.ts` — the smallest change between two texts; the formatted half follows typing with it.
+- `apps/web/src/routes/knowledge/live-checkbox.ts` — a task's checkbox in the live editor.
+- `apps/web/src/routes/knowledge/NoteNotices.tsx` — history, outside-change, conflict and save-failure notices over the note.
 - `apps/web/src/routes/knowledge/NotePane.tsx` — note editor pane state, autosave lifecycle and editor/panel composition.
 - `apps/web/src/routes/knowledge/NoteWorkspace.tsx` — note editor workspace loader, missing-note state and pane replacement.
 - `apps/web/src/routes/knowledge/editor-block-commands.ts` — block insertion, code-block and callout commands.

@@ -24,13 +24,26 @@ import {
 import { CodeLanguage, TablePicker } from './EditorToolbarPanels.tsx'
 import { ICONS } from './editor-toolbar-icons.tsx'
 import { Strip, Tool } from './EditorToolbarControls.tsx'
+import { TableStrip } from './EditorTableStrip.tsx'
 import { LinkForm } from './EditorLinkForm.tsx'
 import type { EditorToolbarProps as Props, Panel } from './editor-toolbar-types.ts'
 import { addImageFiles } from './image-insert.ts'
 import { IMAGE_TYPES } from './knowledge-images.ts'
 import type { TableOp } from './table-ops.ts'
 
-export function EditorToolbar({ view, state, notes, notice, onNotice, linkRequest }: Props) {
+export function EditorToolbar({
+  view,
+  state,
+  notes,
+  notice,
+  onNotice,
+  linkRequest,
+  source,
+  onToggleSource,
+  aside,
+}: Props) {
+  // The prototype's six tools stand in one row; the rest wait behind the seventh and stay open once asked for.
+  const [more, setMore] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
   const files = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -73,163 +86,192 @@ export function EditorToolbar({ view, state, notes, notice, onNotice, linkReques
         }
       }}
     >
-      <Strip label="Formatting">
-        <Tool
-          id={'undo'}
-          label={'Undo'}
-          icon={ICONS.undo}
-          onRun={() => run((v) => undo(v))}
-          shortcut={'Mod-z'}
-          disabled={!ready || !state || undoDepth(state) === 0}
-        />
-        <Tool
-          id={'redo'}
-          label={'Redo'}
-          icon={ICONS.redo}
-          onRun={() => run((v) => redo(v))}
-          shortcut={'Mod-Shift-z'}
-          disabled={!ready || !state || redoDepth(state) === 0}
-        />
-        <span className="kn-tb-sep" aria-hidden="true" />
-        <Tool
-          id={'heading'}
-          label={'Heading'}
-          icon={ICONS.heading}
-          onRun={(event) => toggle('heading', event)}
-          pressed={(active?.heading ?? 0) > 0 ? true : undefined}
-          expanded={panel === 'heading'}
-          controls={'kn-tb-panel'}
-          disabled={!ready}
-        />
-        <Tool
-          id={'bold'}
-          label={'Bold'}
-          icon={ICONS.bold}
-          onRun={() => inline('bold')}
-          shortcut={'Mod-b'}
-          pressed={active?.bold ?? false}
-          disabled={!ready}
-        />
-        <Tool
-          id={'italic'}
-          label={'Italic'}
-          icon={ICONS.italic}
-          onRun={() => inline('italic')}
-          shortcut={'Mod-i'}
-          pressed={active?.italic ?? false}
-          disabled={!ready}
-        />
-        <Tool
-          id={'strike'}
-          label={'Strikethrough'}
-          icon={ICONS.strike}
-          onRun={() => inline('strike')}
-          shortcut={'Mod-Shift-x'}
-          pressed={active?.strike ?? false}
-          disabled={!ready}
-        />
-        <Tool
-          id={'code'}
-          label={'Inline code'}
-          icon={ICONS.code}
-          onRun={() => inline('code')}
-          shortcut={'Mod-e'}
-          pressed={active?.code ?? false}
-          disabled={!ready}
-        />
-        <span className="kn-tb-sep" aria-hidden="true" />
-        <Tool
-          id={'bullet'}
-          label={'Bulleted list'}
-          icon={ICONS.bullet}
-          onRun={() => list('bullet')}
-          shortcut={'Mod-Shift-8'}
-          pressed={active?.bullet ?? false}
-          disabled={!ready}
-        />
-        <Tool
-          id={'numbered'}
-          label={'Numbered list'}
-          icon={ICONS.numbered}
-          onRun={() => list('numbered')}
-          shortcut={'Mod-Shift-7'}
-          pressed={active?.numbered ?? false}
-          disabled={!ready}
-        />
-        <Tool
-          id={'task'}
-          label={'Checklist'}
-          icon={ICONS.task}
-          onRun={() => list('task')}
-          shortcut={'Mod-Shift-9'}
-          pressed={active?.task ?? false}
-          disabled={!ready}
-        />
-        <Tool
-          id={'quote'}
-          label={'Quote'}
-          icon={ICONS.quote}
-          onRun={() => run((v) => toggleQuote(v))}
-          pressed={active?.quote ?? false}
-          disabled={!ready}
-        />
-        <span className="kn-tb-sep" aria-hidden="true" />
-        <Tool
-          id={'link'}
-          label={'Link'}
-          icon={ICONS.link}
-          onRun={(event) => toggle('link', event)}
-          shortcut={'Mod-Alt-k'}
-          pressed={active?.link ?? false}
-          expanded={panel === 'link'}
-          controls={'kn-tb-panel'}
-          disabled={!ready}
-        />
-        <Tool
-          id={'codeblock'}
-          label={'Code block'}
-          icon={ICONS.codeblock}
-          onRun={(event) => toggle('code', event)}
-          pressed={active?.codeBlock ?? false}
-          expanded={panel === 'code'}
-          controls={'kn-tb-panel'}
-          disabled={!ready}
-        />
-        <Tool
-          id={'callout'}
-          label={'Callout'}
-          icon={ICONS.callout}
-          onRun={(event) => toggle('callout', event)}
-          pressed={active?.callout ?? false}
-          expanded={panel === 'callout'}
-          controls={'kn-tb-panel'}
-          disabled={!ready}
-        />
-        <Tool
-          id={'rule'}
-          label={'Horizontal rule'}
-          icon={ICONS.rule}
-          onRun={() => run((v) => insertRule(v))}
-          disabled={!ready}
-        />
-        <Tool
-          id={'table'}
-          label={'Table'}
-          icon={ICONS.table}
-          onRun={(event) => toggle('table', event)}
-          pressed={active?.table ?? false}
-          expanded={panel === 'table'}
-          controls={'kn-tb-panel'}
-          disabled={!ready}
-        />
-        <Tool
-          id={'image'}
-          label={'Image'}
-          icon={ICONS.image}
-          onRun={() => files.current?.click()}
-          disabled={!ready}
-        />
-      </Strip>
+      <div className="kn-tb-row">
+        <Strip label="Formatting">
+          <Tool
+            id={'bold'}
+            label={'Bold'}
+            icon={ICONS.bold}
+            onRun={() => inline('bold')}
+            shortcut={'Mod-b'}
+            pressed={active?.bold ?? false}
+            disabled={!ready}
+          />
+          <Tool
+            id={'italic'}
+            label={'Italic'}
+            icon={ICONS.italic}
+            onRun={() => inline('italic')}
+            shortcut={'Mod-i'}
+            pressed={active?.italic ?? false}
+            disabled={!ready}
+          />
+          <Tool
+            id={'heading'}
+            label={'Heading'}
+            icon={ICONS.heading}
+            onRun={(event) => toggle('heading', event)}
+            pressed={(active?.heading ?? 0) > 0 ? true : undefined}
+            expanded={panel === 'heading'}
+            controls={'kn-tb-panel'}
+            disabled={!ready}
+          />
+          <Tool
+            id={'bullet'}
+            label={'Bulleted list'}
+            icon={ICONS.bullet}
+            onRun={() => list('bullet')}
+            shortcut={'Mod-Shift-8'}
+            pressed={active?.bullet ?? false}
+            disabled={!ready}
+          />
+          <Tool
+            id={'link'}
+            label={'Link'}
+            icon={ICONS.link}
+            onRun={(event) => toggle('link', event)}
+            shortcut={'Mod-Alt-k'}
+            pressed={active?.link ?? false}
+            expanded={panel === 'link'}
+            controls={'kn-tb-panel'}
+            disabled={!ready}
+          />
+          <Tool
+            id={'code'}
+            label={'Inline code'}
+            icon={ICONS.code}
+            onRun={() => inline('code')}
+            shortcut={'Mod-e'}
+            pressed={active?.code ?? false}
+            disabled={!ready}
+          />
+          <Tool
+            id={'more'}
+            label={'More formatting'}
+            icon={ICONS.more}
+            onRun={() => setMore(!more)}
+            expanded={more}
+            controls={'kn-tb-more'}
+          />
+        </Strip>
+        {aside}
+      </div>
+      {more && (
+        <div id="kn-tb-more">
+          <Strip label="More formatting" className="kn-tb-more">
+            <Tool
+              id={'undo'}
+              label={'Undo'}
+              icon={ICONS.undo}
+              onRun={() => run((v) => undo(v))}
+              shortcut={'Mod-z'}
+              disabled={!ready || !state || undoDepth(state) === 0}
+            />
+            <Tool
+              id={'redo'}
+              label={'Redo'}
+              icon={ICONS.redo}
+              onRun={() => run((v) => redo(v))}
+              shortcut={'Mod-Shift-z'}
+              disabled={!ready || !state || redoDepth(state) === 0}
+            />
+            <span className="kn-tb-sep" aria-hidden="true" />
+            <Tool
+              id={'strike'}
+              label={'Strikethrough'}
+              icon={ICONS.strike}
+              onRun={() => inline('strike')}
+              shortcut={'Mod-Shift-x'}
+              pressed={active?.strike ?? false}
+              disabled={!ready}
+            />
+            <Tool
+              id={'numbered'}
+              label={'Numbered list'}
+              icon={ICONS.numbered}
+              onRun={() => list('numbered')}
+              shortcut={'Mod-Shift-7'}
+              pressed={active?.numbered ?? false}
+              disabled={!ready}
+            />
+            <Tool
+              id={'task'}
+              label={'Checklist'}
+              icon={ICONS.task}
+              onRun={() => list('task')}
+              shortcut={'Mod-Shift-9'}
+              pressed={active?.task ?? false}
+              disabled={!ready}
+            />
+            <Tool
+              id={'quote'}
+              label={'Quote'}
+              icon={ICONS.quote}
+              onRun={() => run((v) => toggleQuote(v))}
+              pressed={active?.quote ?? false}
+              disabled={!ready}
+            />
+            <span className="kn-tb-sep" aria-hidden="true" />
+            <Tool
+              id={'codeblock'}
+              label={'Code block'}
+              icon={ICONS.codeblock}
+              onRun={(event) => toggle('code', event)}
+              pressed={active?.codeBlock ?? false}
+              expanded={panel === 'code'}
+              controls={'kn-tb-panel'}
+              disabled={!ready}
+            />
+            <Tool
+              id={'callout'}
+              label={'Callout'}
+              icon={ICONS.callout}
+              onRun={(event) => toggle('callout', event)}
+              pressed={active?.callout ?? false}
+              expanded={panel === 'callout'}
+              controls={'kn-tb-panel'}
+              disabled={!ready}
+            />
+            <Tool
+              id={'rule'}
+              label={'Horizontal rule'}
+              icon={ICONS.rule}
+              onRun={() => run((v) => insertRule(v))}
+              disabled={!ready}
+            />
+            <Tool
+              id={'table'}
+              label={'Table'}
+              icon={ICONS.table}
+              onRun={(event) => toggle('table', event)}
+              pressed={active?.table ?? false}
+              expanded={panel === 'table'}
+              controls={'kn-tb-panel'}
+              disabled={!ready}
+            />
+            <Tool
+              id={'image'}
+              label={'Image'}
+              icon={ICONS.image}
+              onRun={() => files.current?.click()}
+              disabled={!ready}
+            />
+            {onToggleSource && (
+              <>
+                <span className="kn-tb-sep" aria-hidden="true" />
+                <Tool
+                  id={'source'}
+                  label={'Source'}
+                  icon={null}
+                  text={'Source'}
+                  onRun={onToggleSource}
+                  pressed={source ?? false}
+                />
+              </>
+            )}
+          </Strip>
+        </div>
+      )}
       <input
         ref={files}
         type="file"
@@ -307,110 +349,13 @@ export function EditorToolbar({ view, state, notes, notice, onNotice, linkReques
       )}
 
       {table && (
-        <Strip label="Table" className="kn-tb-table">
-          <span className="kn-tb-label" aria-hidden="true">
-            Table
-          </span>
-          <Tool
-            id={'row-above'}
-            label={'Add row above'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'row', where: 'above' })}
-            text={'+ Row above'}
-            disabled={!ready || !can({ kind: 'row', where: 'above' })}
-          />
-          <Tool
-            id={'row-below'}
-            label={'Add row below'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'row', where: 'below' })}
-            text={'+ Row below'}
-            disabled={!ready || !can({ kind: 'row', where: 'below' })}
-          />
-          <Tool
-            id={'row-delete'}
-            label={'Delete row'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'delete-row' })}
-            text={'Delete row'}
-            disabled={!ready || !can({ kind: 'delete-row' })}
-          />
-          <span className="kn-tb-sep" aria-hidden="true" />
-          <Tool
-            id={'col-left'}
-            label={'Add column left'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'column', where: 'left' })}
-            text={'+ Col left'}
-            disabled={!ready}
-          />
-          <Tool
-            id={'col-right'}
-            label={'Add column right'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'column', where: 'right' })}
-            text={'+ Col right'}
-            disabled={!ready}
-          />
-          <Tool
-            id={'col-delete'}
-            label={'Delete column'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'delete-column' })}
-            text={'Delete column'}
-            disabled={!ready || !can({ kind: 'delete-column' })}
-          />
-          <Tool
-            id={'col-move-left'}
-            label={'Move column left'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'move-column', direction: 'left' })}
-            text={'← Move'}
-            disabled={!ready || !can({ kind: 'move-column', direction: 'left' })}
-          />
-          <Tool
-            id={'col-move-right'}
-            label={'Move column right'}
-            icon={null}
-            onRun={() => tableOp({ kind: 'move-column', direction: 'right' })}
-            text={'Move →'}
-            disabled={!ready || !can({ kind: 'move-column', direction: 'right' })}
-          />
-          <span className="kn-tb-sep" aria-hidden="true" />
-          <Tool
-            id={'align-left'}
-            label={'Align column left'}
-            icon={null}
-            onRun={() => run((v) => alignColumn(v, 'left'))}
-            text={'Left'}
-            disabled={!ready}
-          />
-          <Tool
-            id={'align-center'}
-            label={'Align column centre'}
-            icon={null}
-            onRun={() => run((v) => alignColumn(v, 'center'))}
-            text={'Centre'}
-            disabled={!ready}
-          />
-          <Tool
-            id={'align-right'}
-            label={'Align column right'}
-            icon={null}
-            onRun={() => run((v) => alignColumn(v, 'right'))}
-            text={'Right'}
-            disabled={!ready}
-          />
-          <span className="kn-tb-sep" aria-hidden="true" />
-          <Tool
-            id={'table-delete'}
-            label={'Delete table'}
-            icon={null}
-            onRun={() => run((v) => deleteTable(v))}
-            text={'Delete table'}
-            disabled={!ready}
-          />
-        </Strip>
+        <TableStrip
+          ready={ready}
+          can={can}
+          onTable={tableOp}
+          onAlign={(align) => run((v) => alignColumn(v, align))}
+          onDelete={() => run((v) => deleteTable(v))}
+        />
       )}
 
       {notice && (

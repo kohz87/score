@@ -460,3 +460,9 @@ COUNTEREXAMPLE (FIXED) or COUNTEREXAMPLE (OPEN). Evidence names at least one exi
 | R7-6b | The page sends the digest it showed | `apps/web/src/bold/move-from-hermes/MoveDialog.tsx` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/MoveDialog.test.tsx` |
 | R7-6c | Nothing that stays is asked for, and another reading ticks nothing that was turned down | `apps/web/src/bold/move-from-hermes/move-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/move-from-hermes/move-model.test.ts` |
 | R7-6d | No custom look reaches what a move asks a person to agree to | `apps/web/src/themes/protected-surfaces.ts` | PROPERTY-TESTED | `apps/web/src/themes/sanitise.move.test.ts`, `e2e/v2-move-from-hermes.spec.ts` |
+| U1-10c | The formatted half of a note always shows what the editor holds, whatever the line ends | `apps/web/src/routes/knowledge/text-change.ts` | PROPERTY-TESTED | `apps/web/src/routes/knowledge/text-change.test.ts` |
+| U1-10d | Changing between Edit, Split and Read keeps the text, the caret and undo | `apps/web/src/routes/knowledge/NoteBody.tsx` | PROPERTY-TESTED | `apps/web/src/bold/BoldLibrary-modes.test.tsx` |
+| U1-10e | A view that is only for reading never changes the note | `apps/web/src/routes/knowledge/table-widget.ts` | COUNTEREXAMPLE (FIXED) | `apps/web/src/routes/knowledge/live-preview.test.ts` |
+| U1-10f | Every folder is reached chip by chip, and every note and file is in the list of its folder | `apps/web/src/bold/bold-library-model.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-library-model.test.ts` |
+| U1-10g | The list is only narrowed by a chip that is there | `apps/web/src/bold/bold-library-model.ts` | COUNTEREXAMPLE (FIXED) | `apps/web/src/bold/bold-library-model.test.ts`, `apps/web/src/bold/BoldLibrary-folders.test.tsx` |
+| U1-10h | Used in counts a written link to the note, never the mere words | `apps/web/src/bold/knowledge-used-in.ts` | PROPERTY-TESTED | `apps/web/src/bold/bold-library-model.test.ts` |

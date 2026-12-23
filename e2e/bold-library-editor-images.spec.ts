@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   createNote,
   editor,
+  moreTools,
   noteBody,
   openLibrary,
   setupLibraryEditor,
@@ -72,6 +73,7 @@ test.describe('images inside a note', () => {
       buffer: samplePng(300, 200),
     })
     await expect(editor(page, path).locator('.cm-lp-image img')).toBeVisible()
+    await moreTools(page)
     await page.getByRole('button', { name: 'Source' }).click()
     const chip = editor(page, path).locator('.cm-lp-image-chip')
     await expect(chip).toHaveText(/^data:image\/png · \d+(\.\d)? (KB|MB)$/)
