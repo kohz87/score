@@ -170,8 +170,9 @@ test('two tabs, or one request twice: one move, and the second is told', async (
       moveFromHermes(deps, 'lead', request),
       moveFromHermes(deps, 'lead', request),
     ])
-    expect(answers.map(({ status }) => status)).toEqual(['fulfilled', 'rejected'])
-    expect((answers[1] as PromiseRejectedResult).reason).toMatchObject({
+    expect(answers.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected'])
+    const told = answers.find(({ status }) => status === 'rejected')
+    expect((told as PromiseRejectedResult).reason).toMatchObject({
       message: 'This agent doesn’t run on Hermes.',
     })
     const count = (table: string) => db.sqlite.prepare(`SELECT 1 FROM ${table}`).all().length

@@ -11,24 +11,25 @@ test('the runbook has every command Score shows, and no other that names an agen
     new URL('../../../../docs/runbooks/RT.R7-move.md', import.meta.url),
     'utf8',
   )
+  const task = taskOf({ status: 'ready', assignee: 'builder' })
   const written = [...text.matchAll(/\bhermes (?:-p|--profile)[^`\n]*/g)].map(([line]) =>
-    line.trim().replaceAll('<id>', 'builder').replaceAll('<job>', 'a1b2'),
+    line
+      .trim()
+      .replaceAll('<id>', 'builder')
+      .replaceAll('<job>', 'a1b2')
+      .replaceAll('<board>', task.board)
+      .replaceAll('<task>', task.id),
   )
+  const [hold] = commandsFor('builder', { jobs: [], tasks: [task] }, [])
   const jobs = [jobOf({ id: 'a1b2', enabled: true })]
   const shown = [
     ...commandsFor('builder', { jobs, tasks: [] }, [{ id: 'builder', state: 'on' }]),
     ...commandsBack('builder', [{ id: 'a1b2', title: 'Digest' }]),
+    hold!,
+    { command: hold!.command.replace(' schedule ', ' unblock ') },
   ].map(({ command }) => command)
-  expect(shown).toHaveLength(4)
+  expect(shown).toHaveLength(6)
   expect([...new Set(written)].sort()).toEqual([...shown].sort())
-  // A ready task has its own command, which names its board; the runbook sends the person to it.
-  const [hold] = commandsFor(
-    'builder',
-    { jobs: [], tasks: [taskOf({ status: 'ready', assignee: 'builder' })] },
-    [],
-  )
-  expect(hold?.command).toMatch(/^hermes kanban .*schedule/)
-  expect(text).toMatch(/hermes kanban … schedule/)
   // The hash, the folder and the gateway are what tells a rehearsal from the real thing.
   for (const name of ['SCORE_HERMES_HOME', 'SCORE_HERMES_URL', 'sha256sum'])
     expect(text).toContain(name)

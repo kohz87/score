@@ -100,7 +100,7 @@ Those that matter are imported with the button in Score while the agent is still
 | # | What | How | It worked when | Undone by |
 |---|---|---|---|---|
 | 1 | Pause its jobs, one by one | `hermes -p <id> cron pause <job>` | the page no longer names the job | `hermes -p <id> cron resume <job>` |
-| 1b | Hold its tasks that are ready to start | the command Score shows with the task (`hermes kanban … schedule`) | the page no longer names the task | the command beside it (`… unblock`) |
+| 1b | Hold its tasks that are ready to start | `hermes -p default kanban --board <board> schedule <task>` | the page no longer names the task | `hermes -p default kanban --board <board> unblock <task>` |
 | 2 | Look | the agent's page, "Move to Score" | nothing is in the way, and the owner has read what stays behind | - |
 | 3 | Move | "Move" | the page says Score, or Codex | "Back to Hermes" on the same page |
 | 4 | A turn in an old chat | ask what was said last | it knows, from the recap | - |
