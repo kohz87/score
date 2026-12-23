@@ -52,7 +52,8 @@ export function registerRoomResultsRoute(app: FastifyInstance, deps: RoomRouteDe
         .map(({ made, ...job }) => ({ ...job, ...filesOf(made, folders) }))
         // Only secret files: nothing a person may see here.
         .filter(
-          (job) => job.files.length > 0 || job.outside > 0 || job.pages.length > 0 || job.cut,
+          ({ files, outside, pages, cut, morePages }) =>
+            files.length > 0 || outside > 0 || pages.length > 0 || cut || morePages,
         ),
       nextCursor: data.nextCursor,
     })

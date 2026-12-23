@@ -1,4 +1,5 @@
-const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/
+import { fenceReader } from '@score/contract'
+
 // One dash is enough in GFM (`:-:`, `--:`): asking for three made a second separator, and showed the real one as a row.
 const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 
@@ -26,34 +27,31 @@ export function normalizeTables(text: string): string {
   if (!text.includes('|')) return text
   const lines = text.split('\n')
   const out: string[] = []
-  let fence: string | null = null
+  // Fenced code is left as it is, in lists too: it is copied and saved from what is drawn (RT.U1-24b).
+  const { read } = fenceReader()
+  const code = lines.map((line) => read(line.replace(/\r$/, '')))
   for (let i = 0; i < lines.length;) {
     const line = lines[i]!
-    const open = FENCE.exec(line)
-    if (open) {
-      const marker = open[1]!
-      if (fence === null) fence = marker
-      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null
+    if (code[i]) {
       out.push(line)
       i++
       continue
     }
     // A real table: its separator row and every row under it stay as written, those with code or an empty cell too.
-    if (fence === null && separator(line)) {
+    if (separator(line)) {
       out.push(line)
       i++
-      while (i < lines.length && lines[i]!.includes('|') && !FENCE.test(lines[i]!))
-        out.push(lines[i++]!)
+      while (i < lines.length && lines[i]!.includes('|') && !code[i]) out.push(lines[i++]!)
       continue
     }
-    const first = fence === null ? cells(line) : null
+    const first = cells(line)
     if (!first) {
       out.push(line)
       i++
       continue
     }
     let end = i + 1
-    while (end < lines.length && cells(lines[end]!)?.length === first.length) end++
+    while (end < lines.length && !code[end] && cells(lines[end]!)?.length === first.length) end++
     // A header row followed by a separator is a real table's header.
     const separated = end < lines.length && separator(lines[end]!)
     if (end - i < 3 || separated) {

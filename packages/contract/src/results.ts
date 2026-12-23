@@ -121,6 +121,8 @@ export const ChatResultsJobSchema = z.object({
   files: z.array(ChatFileSchema),
   /** Newest first, a bounded number. Beside `files`, so that a tab opened before an update still reads the answer. */
   pages: z.array(ChatPageSchema).default([]),
+  /** There may be older pages that aren't listed: the job has very many messages with code (RT.U1-24). */
+  morePages: z.boolean().default(false),
   /** Older files of a very long job were left out. */
   more: z.boolean(),
   /** Files that steps wrote outside the agent's own folder: counted, never named. */

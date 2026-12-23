@@ -13,6 +13,7 @@ import {
   fileRows,
   isPage,
   madeFileLink,
+  MORE_PAGES,
   restLabel,
   resultFiles,
   typedLink,
@@ -87,7 +88,7 @@ export function FilesAndResults({
   const earlier = chat.jobs.filter(
     (job) =>
       job.jobId !== jobId &&
-      job.pages.length + job.files.filter((file) => !file.removed).length > 0,
+      (job.morePages || job.pages.length + job.files.filter((file) => !file.removed).length > 0),
   )
   // A page is a big card: one that is gone must not look like a result. Only the folders with pages are read for it.
   const pages = useMemo(
@@ -133,7 +134,7 @@ export function FilesAndResults({
               Retry
             </button>
           </p>
-        ) : earlier.length > 0 ? null : looking ? (
+        ) : earlier.length > 0 || here?.morePages ? null : looking ? (
           <p className="bold-panel-card bold-chat-note" role="status">
             Looking at what was made…
           </p>
@@ -174,6 +175,7 @@ export function FilesAndResults({
           )}
         </>
       )}
+      {here?.morePages && <p className="bold-chat-note">{MORE_PAGES}</p>}
       <EarlierResults
         results={chat}
         jobs={earlier}

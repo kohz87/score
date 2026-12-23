@@ -107,16 +107,24 @@ function within(line: string, containers: readonly Container[]) {
   return { rest, matched }
 }
 
-/** The fenced code blocks of a Markdown text, as CommonMark reads them, in lists and quotes too. */
-export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
-  const lines = text.split(/\r\n|\n|\r/)
-  if (lines.at(-1) === '') lines.pop()
+/**
+ * Lists and quotes inside each other that are followed; what is deeper counts as words. Each one costs a look at the rest of
+ * the line, so without an end one long line of bullets would hold up the server (RT.U1-24e).
+ */
+export const NESTED_MAX = 32
+
+/** Reads a Markdown text line by line, without the line ends, and finds its fenced code blocks as CommonMark does. */
+export function fenceReader() {
   const found: Fence[] = []
   let containers: Container[] = []
   let fence: Fence | null = null
   /** What the line before is, when not everything may interrupt it: a paragraph, or code by its indent. */
   let open: 'words' | 'indented' | null = null
-  for (const line of lines) {
+  /** Whether this line, read next, would stand in the open fence: as its code, or as its end. */
+  const inside = (line: string): boolean =>
+    fence !== null && within(line, containers).matched === containers.length
+  /** Takes the next line. True when it belongs to a fence: its beginning, its code or its end. */
+  const read = (line: string): boolean => {
     const start = within(line, containers)
     const { matched } = start
     let { rest } = start
@@ -126,15 +134,15 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
         const closes = end && end[2]![0] === fence.mark && end[2]!.length >= fence.length
         if (closes && end[3]!.trim() === '') fence = null
         else fence.lines.push(without(rest, Math.min(widthOf(rest), fence.indent)).text)
-        continue
+        return true
       }
       fence = null
     }
     const before = { containers, open }
     containers = containers.slice(0, matched)
     // Outside the list or quote it stands in a new list may begin with any number.
-    let inside = open !== null && matched === before.containers.length
-    for (;;) {
+    let nested = open !== null && matched === before.containers.length
+    while (containers.length < NESTED_MAX) {
       const shown = spaced(rest)
       const item = RULE.test(shown) ? null : ITEM.exec(shown)
       if (QUOTE.test(shown)) {
@@ -145,14 +153,14 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
         const next = past(rest, marker!.length, false)
         const empty = next.text.trim() === ''
         // Inside it a list begins only with a bullet or 1, and with words.
-        if (inside && (empty || (number !== undefined && Number(number) !== 1))) break
+        if (nested && (empty || (number !== undefined && Number(number) !== 1))) break
         const gap = widthOf(next)
         const wide = !empty && gap <= 4 ? gap : 1
         containers.push({ indent: lead!.length + marker!.length + wide, empty })
         rest = empty ? { ...next, text: '' } : without(next, wide)
       } else break
       open = null
-      inside = false
+      nested = false
     }
     const shown = spaced(rest)
     const opens = OPEN.exec(shown)
@@ -163,13 +171,25 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
       fence = { mark: marks![0]!, length: marks!.length, indent: lead!.length, language, lines: [] }
       found.push(fence)
       open = null
-    } else if (shown.trim() === '' || RULE.test(shown) || HEADING.test(shown)) {
+      return true
+    }
+    if (shown.trim() === '' || RULE.test(shown) || HEADING.test(shown)) {
       if (shown.trim() !== '' || open === 'words') open = null
     }
     // Words right after a paragraph go on with it, also without the marks of its list or quote.
     else if (before.open === 'words' && open) containers = before.containers
     else open = widthOf(rest) < 4 ? 'words' : 'indented'
+    return false
   }
+  return { inside, read, found: found as readonly Fence[] }
+}
+
+/** The fenced code blocks of a Markdown text, in lists and quotes too. */
+export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
+  const lines = text.split(/\r\n|\n|\r/)
+  if (lines.at(-1) === '') lines.pop()
+  const { read, found } = fenceReader()
+  lines.forEach(read)
   return found.map(({ language, lines: code }) => ({ language, code: code.join('\n') }))
 }
 

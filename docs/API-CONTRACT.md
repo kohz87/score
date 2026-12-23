@@ -861,11 +861,12 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
     the agent's own folder. All three fields are read as false in answers of older servers.
     Each job also has `pages: ChatPage[]` (RT.U1-21; at most 100, newest first; missing in answers of older servers, read as
     none): `{ messageId; block; agentId; title; at }`, an HTML code block that an agent typed into a finished message; `title` is the page's title, else its first heading, else "Page". A job
-    with only pages is listed too.
+    with only pages is listed too. `morePages` (RT.U1-24; read as false in answers of older servers): there may be older pages; of a job
+    the newest 1,000 messages that hold a code block and `htm` are looked at, and at most 200 with an HTML fence are read.
   - **S** `GET /api/messages/:messageId/blocks/:block` → `TypedBlockAnswer { messageId; block; agentId | null; kind:
 'page'|'drawing'; title; code }` (RT.U1-21; `packages/contract/src/typed-blocks.ts`): one HTML or SVG code block of a
     message, by its number over all its text parts, from 1; `typedBlocks` counts, on both sides. Readable by whoever may read
-    the message. `?view=page` answers the HTML as a page with the walls of `GET /api/media/:mediaId?view=page`, with
+    the message, in an earlier version of the chat too. `?view=page` answers the HTML as a page with the walls of `GET /api/media/:mediaId?view=page`, with
     `&scripts=1` its scripts run in a frame of Score; `?download=1` as an attachment. `404` for a message or job that is gone
     and a number that isn't there, `409` while the message is written, `413` over the size limit of a text file, `415` for
     another language, and for an SVG as a page.
@@ -1523,7 +1524,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
     Symlinks are followed for reading only when they resolve inside the root and the resolved path is allowed.
 - **H** `PUT …/workspace/file?path=` `{ content; etag: string | null }` → `{ etag }`. Atomic (temp file in the same directory,
   fsync, rename). `etag: null` creates and refuses an existing file (`409 exists`); a stale etag → `412 precondition_failed`
-  with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL.
+  with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL. With `etag: null` the folders
+  of the path that are missing are made (RT.U1-24); one of them that is a link or no folder → `400 bad_path`, with a sentence to show.
 - **H** `POST …/workspace/entries` `{ path; kind: 'file'|'dir' }` → `201 {}` (`409 exists`) · `POST …/workspace/move` `{ from; to }` → `{}`
   (never overwrites: `409 exists`) · `DELETE …/workspace/entries?path=[&recursive=1]` → `{}` (a non-empty folder without
   `recursive` → `409 not_empty`; a folder holding protected files or `.git` → `409 protected_inside`, never deleted from

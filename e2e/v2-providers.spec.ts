@@ -72,8 +72,14 @@ test('a Score agent is made; a reply its provider refused offers Retry, not anot
   await dialog.getByLabel('Name', { exact: true }).fill('helper')
   await expect(dialog).toContainText('My models has no key Score can use.')
   await dialog.getByRole('combobox', { name: 'Model' }).selectOption('fake-large')
+  // What it may do without asking stands there before it is added, and once more after (RT.U1-24a).
+  await expect(dialog.getByRole('note')).toContainText(
+    'Without asking, it can read, write and edit',
+  )
   await dialog.getByRole('button', { name: 'Add agent' }).click()
   await expect(dialog.getByText(/Score runtime · fake-large/)).toBeVisible({ timeout: 15_000 })
+  await expect(dialog.getByText(/^Without asking, it can change files there/)).toBeVisible()
+  await expect(dialog.getByRole('link', { name: 'Where it works' })).toBeVisible()
 
   const chat = await makeDirectChat(page, 'helper', 'First words')
   await page.goto(`/b?with=helper&chat=${chat.id}`)

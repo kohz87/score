@@ -140,6 +140,9 @@ export function resultFiles(all: readonly ChatFile[]): { files: ChatFile[]; rest
 export const restLabel = (rest: number, listed: boolean): string =>
   `${rest} ${listed ? 'more ' : ''}${rest === 1 ? 'file' : 'files'}`
 
+/** Said under a job of which not every page is listed (RT.U1-24f). */
+export const MORE_PAGES = 'There may be older pages in the messages of this job.'
+
 /** The address that opens a row in the panel: the current address plus the topic, the tab and the file. */
 export function viewerLink(
   search: string,

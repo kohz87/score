@@ -491,7 +491,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldAddAgentNewPanel.tsx` — new Hermes agent form and review-changes block.
 - `apps/web/src/bold/BoldAddAgentRuns.tsx` — where-an-agent-runs fields, save hook and progress state.
 - `apps/web/src/bold/BoldAddAgentScorePanel.tsx` — new agent on Score's own engine: endpoint and model, or the link to add an endpoint; tested beside it.
-- `apps/web/src/bold/FolderChoice.tsx` — the folder of an agent that is being made: its own, a shared one, another, none.
+- `apps/web/src/bold/FolderChoice.tsx` — the folder of an agent that is being made: its own, a shared one, another, none; and what it may do there.
 - `apps/web/src/bold/bold-add-agent-types.ts` — Add agent dialog, runs and result types with option labels.
 - `apps/web/src/bold/bold-add-agent.css` — Add agent style entry; imports the form stylesheets in cascade order.
 - `apps/web/src/bold/bold-add-agent-dialog.css` — Add agent dialog surface, header, source switch and form/main shell.
@@ -841,7 +841,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view.
 - `apps/web/src/routes/chat/ChatCodeBlock.tsx` — a code block of a message: Preview, Open larger, Save to Files (with `typed-code.css`, `ChatCodeBlock.test.tsx`).
-- `apps/web/src/routes/chat/typed-code.ts` — which blocks of the message can be shown or saved, their addresses and file names (with `typed-code.property.test.tsx`).
+- `apps/web/src/routes/chat/typed-code.ts` — which blocks of the message can be shown or saved, their addresses and file names (with `typed-code.property.test.tsx`; that lists and tables leave code alone: `typed-lines.property.test.tsx`).
 - `apps/web/src/routes/chat/MessageActions.tsx` — finished-message action row, retry and rewind controls.
 - `apps/web/src/routes/chat/MessageStopReply.tsx` — streaming stop control and stalled-reply line.
 - `apps/web/src/routes/chat/ReplyStatus.tsx` — what a running reply is doing, or that it waits for the person.
@@ -1254,7 +1254,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
 - `apps/server/test/themes/` — theme route and store tests split by feature, plus shared package fixtures and store-swap fault-injection helpers.
-- `apps/server/test/workspace/` — workspace policy, listing, reading, writing, entry and opening tests split by feature; shared setup lives in `workspace-fixtures.ts`.
+- `apps/server/test/workspace/` — workspace policy, listing, reading, writing, entry, opening and new-folder tests split by feature; shared setup lives in `workspace-fixtures.ts`.
 
 ### Key files
 
@@ -1274,7 +1274,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app and route registration.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
-- `apps/server/src/workspace/workspace-access.ts` — root containment checks and safe directory handles.
+- `apps/server/src/workspace/workspace-access.ts` — root containment checks, safe directory handles, and the missing folders of a new file.
 - `apps/server/src/workspace/workspace-content.ts` — file hashing, blocked-name checks, raw-media detection and text decoding.
 - `apps/server/src/workspace/workspace-fs.ts` — filesystem error mapping, bounded reads and protected tree removal.
 - `apps/server/src/workspace/workspace-mutations.ts` — write, upload, create, move and remove operations.
