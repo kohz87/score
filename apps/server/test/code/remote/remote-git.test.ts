@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach, expect, test } from 'vitest'
-import { fetchProblem, pushResult } from '../../../src/code/remote/how-it-ended.ts'
+import { fetchProblem, gitWords, pushResult } from '../../../src/code/remote/how-it-ended.ts'
 import { createRemoteGit, NETWORK_MS } from '../../../src/code/remote/remote-git.ts'
 import { dir } from '../../db-helpers.ts'
 import { MadeUpClock } from '../../score/docker-made-up.ts'
@@ -65,7 +65,7 @@ test('two kinds of call: one without the person’s settings and sign-in and onl
   const read = async (end: Promise<{ out: Buffer }>) => (await end).out.toString().trim().split('\n').filter((line) => !/^(?:PWD|SHLVL|_|OLDPWD)=/.test(line)) // prettier-ignore
   const local = await read(both.local(copy, ['x', '--y z']))
   const network = await read(both.network(copy, ['push'], never()))
-  const same = ['GIT_ASKPASS=/bin/false', 'GIT_NO_LAZY_FETCH=1', 'GIT_NO_REPLACE_OBJECTS=1', 'GIT_TERMINAL_PROMPT=0', 'LANG=C', 'LC_ALL=C', `PATH=${person.PATH}`] // prettier-ignore
+  const same = ['GIT_ALLOC_LIMIT=600m', 'GIT_ASKPASS=/bin/false', 'GIT_NO_LAZY_FETCH=1', 'GIT_NO_REPLACE_OBJECTS=1', 'GIT_TERMINAL_PROMPT=0', 'LANG=C', 'LC_ALL=C', `PATH=${person.PATH}`] // prettier-ignore
   const env = (lines: string[]) => lines.filter((line) => !line.startsWith('arg ')).sort()
   expect(env(local)).toEqual(
     [...same, 'HOME=/nonexistent', 'GIT_ALLOW_PROTOCOL=file', 'GIT_ATTR_NOSYSTEM=1', 'GIT_CONFIG_GLOBAL=/dev/null', 'GIT_CONFIG_NOSYSTEM=1'].sort(), // prettier-ignore
@@ -82,11 +82,13 @@ test('two kinds of call: one without the person’s settings and sign-in and onl
       'push.recurseSubmodules=no',
       'core.hooksPath=/dev/null',
       'transfer.fsckObjects=true',
+      'fetch.unpackLimit=1',
     ])
       // prettier-ignore
       expect(lines).toContain(`arg ${wanted}`)
   }
   expect(local.slice(-2)).toEqual(['arg x', 'arg --y z'])
+  expect(await read(both.local(copy, ['x'], { lists: true }))).toContain('GIT_ALLOC_LIMIT=8m')
 })
 
 test('SSH asks nothing, and an unknown host or no sign-in is a sentence, not a yes', async () => {
@@ -251,6 +253,12 @@ test('the person’s own settings rewrite an address: the card shows where it re
   expect(at.arrived()).not.toBe(at.head())
 })
 
+test('a long line of blanks from the remote is read at once', () => {
+  const start = performance.now()
+  expect(gitWords(Buffer.from(`remote: x${' '.repeat(60_000)}y  \nz\t \n`))).toMatch(/z$/)
+  expect(performance.now() - start).toBeLessThan(500)
+})
+
 test('an end that isn’t sure is never called failed', () => {
   const end = (out: string, err = '', code: number | null = 1) => ({
     ...{ code, why: 'ended' as const, cut: false, out: Buffer.from(out), err: Buffer.from(err) },
@@ -270,5 +278,14 @@ test('an end that isn’t sure is never called failed', () => {
   expect(pushResult(end('', 'remote: Permission denied (x)\nfatal: gone'), 'main').state).toBe(
     'unknown',
   )
+  // The connection broke after it was open, whatever the words sound like.
+  for (const said of [
+    'Read from remote host git.example: Connection timed out\nclient_loop: send disconnect: Broken pipe\nfatal: Could not read from remote repository.',
+    'error: RPC failed; curl 56 Recv failure: Connection timed out\nfatal: the remote end hung up unexpectedly',
+  ])
+    expect(pushResult(end('', said), 'main').state, said).toBe('unknown')
+  const refused =
+    'ssh: connect to host git.example port 22: Connection refused\nfatal: Could not read from remote repository.'
+  expect(pushResult(end('', refused), 'main').state).toBe('failed')
   expect(pushResult({ ...line(' ', 'a..b'), code: 0 }, 'main').state).toBe('ok')
 })

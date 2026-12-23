@@ -1,6 +1,6 @@
 import { CodeAskSchema, GitRemoteRequestSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
-import { requirePaired } from '../auth/human.ts'
+import { humanGuard, requirePaired } from '../auth/human.ts'
 import type { CodeRemote } from '../code/remote/push-pull.ts'
 import type { CodeFolders } from '../code/folders.ts'
 import type { ScoreDb } from '../db/index.ts'
@@ -20,6 +20,8 @@ export function registerCodeRemoteRoutes(
       requirePaired(app.pairing, request.headers.cookie)
       void reply.header('Cache-Control', 'no-store')
     })
+    // And once the body is there: a browser that was removed meanwhile could have held it back.
+    scope.addHook('preHandler', humanGuard(app.pairing))
     const once = requestIdempotency(db, clock, ASK_MAX_BYTES)
     for (const way of ['push', 'pull'] as const)
       scope.post(`/api/code/folders/:ref/git/${way}`, once, async (request, reply) => {

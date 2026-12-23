@@ -45,6 +45,38 @@ test('a push: the card, nothing before the answer, then exactly that, and 0 comm
   expect(server.told).toEqual([at.folder.key])
 })
 
+test('a first push of a new branch: the folder follows it from then on, and what it follows already stays', async () => {
+  const at = world()
+  const server = serve(at)
+  const follows = (branch: string) => {
+    const of = (name: string) => at.run('config', '--get', `branch.${branch}.${name}`).trim()
+    return `${of('remote')} ${of('merge')}`
+  }
+  const ahead = async () =>
+    Number(/# branch\.ab \+(\d+)/.exec(at.run('status', '--porcelain=v2', '--branch'))?.[1])
+  expect(await ahead()).toBeNaN()
+  await allow(server, await press(server, 'push', at))
+  expect([follows('main'), await ahead()]).toEqual(['origin refs/heads/main', 0])
+  at.commit('b.txt', 'b\n')
+  expect(await ahead()).toBe(1)
+
+  // A name that isn't ASCII, with a dot in it; and one half of the setting is there.
+  at.run('checkout', '-q', '-b', 'größe.1/x')
+  at.run('config', 'branch.größe.1/x.remote', 'gone')
+  const ask = await press(server, 'push', at, 'größe.1/x')
+  expect((await allow(server, ask)).text).not.toMatch(/doesn’t know/)
+  const name = Buffer.from('größe.1/x').toString('latin1')
+  expect([follows('größe.1/x'), await ahead()]).toEqual([`origin refs/heads/${name}`, 0])
+  expect(await allow(server, await press(server, 'pull', at, 'größe.1/x'))).toEqual({
+    ...{ state: 'ok', text: 'There was nothing new to pull.' },
+  })
+
+  at.run('checkout', '-q', '-b', 'feed', '--track', 'origin/main')
+  expect((await allow(server, await press(server, 'push', at, 'feed'))).state).toBe('ok')
+  expect(follows('feed')).toBe('origin refs/heads/main')
+  expect(server.errors).toEqual([])
+})
+
 test('the remote is ahead: nothing is pushed; after a pull it goes, and both sides changed is said and touches nothing', async () => {
   const at = world()
   const server = serve(at)
@@ -163,6 +195,16 @@ test('what can’t be asked: no remote, an address with a password, another form
   expect(await push()).toMatch(/^409 .*newest part of the history/)
   expect(server.asks.list()).toEqual([])
   expect(server.errors).toEqual([])
+})
+
+test('an "Allow" that comes while Score is being stopped starts nothing, and the question stays open', async () => {
+  const at = world()
+  const server = serve(at)
+  const ask = await press(server, 'push', at)
+  await server.remote.close()
+  await expect(server.asks.answer(ask.id, 'allow', ask.digest)).rejects.toThrow(/being stopped/)
+  expect(askNow(server, ask.id)).toMatchObject({ state: 'open', result: null })
+  expect(at.arrived()).toBeNull()
 })
 
 test('refused, or the server ends while it runs: nothing goes, or the person is told to look', async () => {

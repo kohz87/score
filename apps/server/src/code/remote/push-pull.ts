@@ -6,6 +6,7 @@ import type { CodeAsk, GitRemoteRequest } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import { HttpError } from '../../errors.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
+import { escapeUnseen } from '../../runtimes/score/tools/card.ts'
 import type { Clock } from '../../runtimes/score/types.ts'
 import type { AskStart, CodeAsks, StoredAsk } from '../asks.ts'
 import type { CodeChanged } from '../changed.ts'
@@ -89,6 +90,11 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
     if (closing) throw conflict(CLOSING)
     if (!isBranch(branch))
       throw new HttpError(400, 'bad_request', 'Git doesn’t take this name for a branch.')
+    // It stands on the card and is what is pushed to, so both have to be the same to the eye.
+    if (escapeUnseen(branch) !== branch)
+      throw conflict(
+        'The name of this branch has characters that can’t be seen, so Code doesn’t push or pull it. Rename the branch first.',
+      )
     if ([...running.values()].some((one) => one.key === key))
       throw conflict('A push or pull is still running in this folder. Wait for it, then try again.')
   }

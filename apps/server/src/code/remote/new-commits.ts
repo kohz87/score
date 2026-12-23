@@ -7,7 +7,6 @@ import {
   isLargeFilePointer,
   isSecretPath,
   keysInFile,
-  linesWithKeys,
   SEARCH_MAX_BYTES,
   SEARCH_ONE_MAX_BYTES,
 } from './find-keys.ts'
@@ -28,7 +27,7 @@ const BATCH_BYTES = 8 * 1024 * 1024
 /** Git in the clean copy: what it printed, or null when it failed or printed more than `max`. */
 export type ReadGit = (
   args: readonly string[],
-  options?: { input?: string; max?: number },
+  options?: { input?: string; max?: number; lists?: boolean },
 ) => Promise<Buffer | null>
 export type CommitFacts = Pick<
   PushCard,
@@ -46,7 +45,13 @@ const cut = (text: string, max: number): string => {
   const letters = [...text]
   return letters.length > max ? `${letters.slice(0, max - 1).join('')}…` : text
 }
-const subjectOf = (latin1: string) => cut(redactKeys(wordsOf(latin1, 5000)), SUBJECT_MAX)
+/** One in which nothing can be seen is written out: a line that looks empty would hide a commit. */
+function subjectOf(latin1: string): string {
+  const text = redactKeys(wordsOf(latin1, 5000))
+  const written = escapeUnseen(text)
+  const isSeen = written.replace(/\\u\{[0-9a-f]+\}|\s/g, '') !== ''
+  return cut(isSeen ? text : written, SUBJECT_MAX)
+}
 /** The end of a path says more than its beginning. */
 function shownPath(latin1: string): string {
   const text = escapeUnseen(redactKeys(nameOf(latin1) ?? wordsOf(latin1, 4096)))
@@ -91,6 +96,19 @@ function* textsOf(out: Buffer): Generator<{ id: string; bytes: Buffer }> {
 }
 
 /**
+ * Where a key stands in a commit itself, as its bytes are and not as Git would show them: a commit names its own encoding, and
+ * its names go to the remote like its message.
+ */
+function* keysInCommit(id: string, bytes: Buffer): Generator<Found> {
+  const headers = bytes.toString('latin1').split('\n\n', 1)[0]!.split('\n').length
+  const short = id.slice(0, 10)
+  for (const line of keysInFile(bytes, KEYS_MAX))
+    yield line !== null && line > headers + 1
+      ? { path: `Message of commit ${short}`, line: line - headers - 1 }
+      : { path: `Names in commit ${short}`, line: null }
+}
+
+/**
  * `known`: arguments for what the remote has already. Without new commits the newest one stands on the card: a new branch can
  * begin at an old commit. Null: there is too much of it for a card, or Git failed.
  */
@@ -119,9 +137,9 @@ export async function readNewCommits(
       '--no-show-signature',
       '--no-color',
       '--encoding=UTF-8',
-      '--format=%H%x00%s%x00%B',
+      '--format=%H%x00%s',
     ],
-    { input, max: LIST_MAX_BYTES },
+    { input, max: LIST_MAX_BYTES, lists: true },
   )
   const raw = await git(
     [
@@ -136,35 +154,31 @@ export async function readNewCommits(
       '--no-ext-diff',
       '--no-textconv',
     ],
-    { input, max: LIST_MAX_BYTES },
+    { input, max: LIST_MAX_BYTES, lists: true },
   )
   const files = raw && filesOf(raw.toString('latin1'))
   if (log === null || !files) return null
 
   const keys: Found[] = []
   let searchedAll = true
-  const add = (path: string, lines: (number | null)[]) => {
-    for (const line of lines)
-      if (keys.length < KEYS_MAX) keys.push({ path, line })
-      else searchedAll = false
-  }
+  const isFull = () => keys.length >= KEYS_MAX
 
   const words = log.toString('latin1').split('\0')
   const commits: PushCard['commits'] = []
   for (const [n, wanted] of ids.entries()) {
-    const [commit, subject = '', message = ''] = words.slice(n * 3)
+    const [commit, subject = ''] = words.slice(n * 2, n * 2 + 2)
     if (commit !== wanted) return null
     commits.push({ id: commit, subject: subjectOf(subject) })
-    const text = Buffer.from(message, 'latin1').toString('utf8')
-    if (text.length > SEARCH_ONE_MAX_BYTES) searchedAll = false
-    else add(`Message of commit ${commit.slice(0, 10)}`, linesWithKeys(text))
   }
-  for (const paths of files.texts.values())
-    for (const path of paths)
-      if (isSecretPath(Buffer.from(path, 'latin1').toString('utf8'))) add(shownPath(path), [null])
+  secrets: for (const paths of files.texts.values())
+    for (const path of paths) {
+      if (isFull()) break secrets
+      if (isSecretPath(Buffer.from(path, 'latin1').toString('utf8')))
+        keys.push({ path: shownPath(path), line: null })
+    }
 
   const sizes = await git(['cat-file', '--batch-check=%(objectname) %(objectsize)'], {
-    ...{ input: [...files.texts.keys(), ''].join('\n'), max: LIST_MAX_BYTES },
+    ...{ input: [...ids, ...files.texts.keys(), ''].join('\n'), max: LIST_MAX_BYTES },
   })
   if (sizes === null) return null
   // The small ones first, so that one large file doesn't keep a hundred others from being searched.
@@ -176,7 +190,7 @@ export async function readNewCommits(
     .sort((a, b) => a.size - b.size)
   let largeFiles = false
   let searched = 0
-  for (let n = 0; n < bySize.length && keys.length < KEYS_MAX;) {
+  for (let n = 0; n < bySize.length && !isFull();) {
     const batch: string[] = []
     let size = 0
     for (; n < bySize.length && (batch.length === 0 || size < BATCH_BYTES); n += 1) {
@@ -196,14 +210,26 @@ export async function readNewCommits(
     })
     if (out === null) return null
     for (const { id: text, bytes } of textsOf(out)) {
+      const paths = files.texts.get(text)
+      if (paths === undefined) {
+        keys.push(...keysInCommit(text, bytes))
+        continue
+      }
       largeFiles ||= isLargeFilePointer(bytes)
-      const lines = keysInFile(bytes)
-      if (lines.length > 0)
-        for (const path of files.texts.get(text) ?? []) add(shownPath(path), lines)
+      if (isFull()) continue
+      const lines = keysInFile(bytes, KEYS_MAX)
+      if (lines.length === 0) continue
+      // One text can stand at a hundred thousand paths.
+      for (const path of paths) {
+        if (isFull()) break
+        const shown = shownPath(path)
+        keys.push(...lines.map((line) => ({ path: shown, line })))
+      }
     }
     // Others get their turn between two batches.
     await setImmediate()
   }
-  if (keys.length >= KEYS_MAX) searchedAll = false
-  return { commits, files: files.paths.size, keys, searchedAll, largeFiles }
+  if (isFull()) searchedAll = false
+  const first = keys.slice(0, KEYS_MAX)
+  return { commits, files: files.paths.size, keys: first, searchedAll, largeFiles }
 }

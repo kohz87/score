@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { filesOf, KEYS_MAX } from '../../../src/code/remote/new-commits.ts'
 import { keysInFile, linesWithKeys } from '../../../src/code/remote/find-keys.ts'
+import { redactKeys } from '../../../src/redact-keys.ts'
 import { MADE_UP } from './made-up-keys.ts'
 import { gitIn } from '../git/helpers.ts'
 import { allow, cardOf, press, serve, world } from './helpers.ts'
@@ -30,6 +31,33 @@ test('a key is found on its line, wherever it stands; a text without one gives n
   // Only the end of a key file.
   expect(linesWithKeys(`${MADE_UP.pem.slice(1).join('\n')}\nc`)).toEqual([1])
   expect(linesWithKeys(`${pem}\n${MADE_UP.oneLine[0]}`)).toEqual([1, 6])
+})
+
+test('the search by halves finds the lines that a look at each line finds, the first ones when there are many', () => {
+  const alone = (line: string) => /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY/.test(line) || linesWithKeys(line).length > 0 // prettier-ignore
+  const pem = MADE_UP.pem
+  const line = fc.oneof(
+    fc.stringMatching(/^[a-z =:"{}]{0,20}$/),
+    fc.constantFrom(...MADE_UP.oneLine, ...pem, 'x'.repeat(50), ''),
+  )
+  let several = 0
+  fc.assert(
+    fc.property(
+      fc.array(line, { maxLength: 40 }),
+      fc.integer({ min: 1, max: 5 }),
+      (lines, most) => {
+        // The mere mention of a key's first line is none.
+        if (redactKeys(lines.join('\n')) === lines.join('\n')) return
+        const wanted = lines.flatMap((one, n) => (alone(one) ? [n + 1] : []))
+        if (wanted.length === 0) return
+        if (wanted.length > most) several += 1
+        expect(linesWithKeys(lines.join('\n'))).toEqual(wanted)
+        expect(linesWithKeys(lines.join('\n'), most)).toEqual(wanted.slice(0, most))
+      },
+    ),
+    { numRuns: 500 },
+  )
+  expect(several).toBeGreaterThan(20)
 })
 
 test('the card names file and line, a secret name, a message and large files, and never the text found', async () => {

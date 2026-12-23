@@ -10,15 +10,32 @@ export const SEARCH_ONE_MAX_BYTES = 8 * 1024 * 1024
 
 const BEGIN = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY/
 
-/** The numbers of the lines, from 1. */
-export function linesWithKeys(text: string): number[] {
+// A private key goes over many lines, of which none is one by itself.
+const hasKey = (text: string): boolean => BEGIN.test(text) || redactKeys(text) !== text
+
+function lineEnds(text: string): number {
+  let count = 0
+  for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) count += 1
+  return count
+}
+
+/** The numbers of the lines, from 1; the first `most` of them. */
+export function linesWithKeys(text: string, most = Infinity): number[] {
   const clean = redactKeys(text)
   if (clean === text) return []
-  const lines = text.split('\n')
-  const found = lines.flatMap((line, n) =>
-    // A private key goes over many lines, of which none is one by itself.
-    BEGIN.test(line) || redactKeys(line) !== line ? [n + 1] : [],
-  )
+  const found: number[] = []
+  // By halves: a text can have millions of lines, and to look at each by itself would hold everything else up.
+  const search = (part: string, first: number): void => {
+    if (found.length >= most || !hasKey(part)) return
+    const middle = part.length >> 1
+    const after = part.indexOf('\n', middle)
+    const end = after >= 0 ? after : part.lastIndexOf('\n', middle)
+    if (end < 0) return void found.push(first)
+    const before = part.slice(0, end)
+    search(before, first)
+    search(part.slice(end + 1), first + lineEnds(before) + 1)
+  }
+  search(text, 1)
   if (found.length > 0) return found
   let same = 0
   while (text[same] === clean[same]) same += 1
@@ -26,9 +43,9 @@ export function linesWithKeys(text: string): number[] {
 }
 
 /** Null instead of a number: it is there, but this isn't a text with lines. */
-export function keysInFile(bytes: Buffer): (number | null)[] {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return linesWithKeys(bytes.toString('utf16le'))
-  const lines = linesWithKeys(bytes.toString('utf8'))
+export function keysInFile(bytes: Buffer, most = Infinity): (number | null)[] {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return linesWithKeys(bytes.toString('utf16le'), most)
+  const lines = linesWithKeys(bytes.toString('utf8'), most)
   // As Git tells it: a NUL among the first 8,000 bytes.
   return lines.length > 0 && bytes.subarray(0, 8000).includes(0) ? [null] : lines
 }
