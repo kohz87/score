@@ -1,0 +1,246 @@
+@import './board-canvas.css';
+
+/* Boards (RT.U2-4), from the prototype's `.btools`, `.bcanvas`, `.bitem`, `.bby` and `.bask`; the room between things is
+   that of the shell (space.css). The page is one screen at every width: only the canvas and the panel scroll. */
+[data-ui='bold'] .main:has(.board-page) {
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+[data-ui='bold'] .board-page {
+  /* What marks the chosen card. */
+  --board-mark: #7c6cf2;
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+}
+
+[data-ui='bold'] .board-page p {
+  margin: 0;
+}
+
+[data-ui='bold'] .board-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  padding: var(--page-top) var(--head-x);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .board-gap {
+  flex: 1 1 0;
+}
+
+[data-ui='bold'] .board-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .board-select {
+  max-width: min(320px, 100%);
+  height: var(--btn-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+/* The tool row */
+[data-ui='bold'] .board-tools {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--head-x);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .board-tool {
+  height: var(--btn-h);
+  padding: 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] :is(.board-tool, .board-zoom):hover:not(:disabled) {
+  background: var(--field);
+}
+
+[data-ui='bold'] :is(.board-tool, .board-zoom):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+[data-ui='bold'] .board-tool-connect[aria-pressed='true'],
+[data-ui='bold'] .board-tool-connect[aria-pressed='true']:hover {
+  border-color: var(--you);
+  background: var(--you);
+  color: var(--need-btn-ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .board-zooms {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .board-zoom {
+  width: var(--btn-h);
+  height: var(--btn-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-in);
+  background: transparent;
+  color: var(--ink2);
+  font-size: 16px;
+}
+
+[data-ui='bold'] .board-percent {
+  min-width: 4ch;
+  color: var(--muted);
+  font-family: var(--font-m);
+  font-size: var(--text-quiet);
+  text-align: center;
+}
+
+/* What is said instead of cards */
+[data-ui='bold'] .board-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: var(--s5);
+  color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+}
+
+[data-ui='bold'] .board-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  overflow: auto;
+  padding: var(--s5) var(--head-x);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .board-unsaved {
+  max-width: 100%;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .board-status > * {
+  padding: var(--s2) var(--head-x);
+  border-top: 1px solid var(--line2);
+  color: var(--ink2);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .board-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .board-name label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+/* The panel */
+[data-ui='bold'] .board-ask {
+  flex: none;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  overflow-y: auto;
+  padding: var(--s4);
+  border-left: 1px solid var(--line2);
+  background: var(--deep);
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .board-ask h2 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+[data-ui='bold'] .board-ask form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .board-ask textarea {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  resize: vertical;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-ask .board-select {
+  max-width: none;
+}
+
+@media (max-width: 600px) {
+  /* The bar of the shell is fixed over the page's end. */
+  [data-ui='bold'] .main:has(.board-page) {
+    padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Two rows that share both edges. What Connect says next takes a second line instead of more room, so that no card
+     moves away under the finger. */
+  [data-ui='bold'] .board-tool {
+    padding: 0 var(--s3);
+    font-size: 13px;
+  }
+
+  [data-ui='bold'] .board-zooms {
+    gap: 0;
+  }
+
+  [data-ui='bold'] .board-tool-connect {
+    flex: 1 1 80px;
+    padding: 0 var(--s2);
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
