@@ -294,13 +294,22 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the line over a run of no chat.
 - `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
-- `apps/web/src/bold/apps/` — a running app (RT.U3-4): its frame and the only messages in and out. No page shows it yet (RT.U3-7).
+- `apps/web/src/bold/apps/` — the apps: the grid, one app, its settings and saving one (RT.U3-7), and the running app with the only messages in and out (RT.U3-4). The routes come with RT.U3-8.
 - `apps/web/src/bold/apps/AppFrame.tsx`, `apps/web/src/bold/apps/app-frame.css` — the frame under a row of Score's own: loading, running, stopped, Restart.
 - `apps/web/src/bold/apps/app-messages.ts` — `checkMessage` (pure): what an app may say, how much and how often.
 - `apps/web/src/bold/apps/app-channel.ts` — `openChannel`: the port, data and state, saving, the line of questions, `ping`.
 - `apps/web/src/bold/apps/use-score-asks.ts` — whether a dialog or a password field of Score's is open, and when the app has to leave the page for it.
 - `apps/web/src/bold/apps/app-calls.ts` — the page's address and the three calls to the server; one state after the other.
-- `apps/web/src/bold/apps/app-words.ts`, `apps/web/src/bold/apps/app-guide.ts` — every sentence about a running app; what an agent is told about writing one, with an example that is tested.
+- `apps/web/src/bold/apps/app-words.ts` — every sentence about a running app.
+- `apps/web/src/bold/apps/AppsPage.tsx`, `apps/web/src/bold/apps/AppCard.tsx`, `apps/web/src/bold/apps/apps.css` — the grid with "Undo" after deleting, one card, and the styles of all pages of the apps.
+- `apps/web/src/bold/apps/AppPicture.tsx`, `apps/web/src/bold/apps/picture-queue.ts` — the page of an app, small and without scripts, loaded in view; how many load at once (pure).
+- `apps/web/src/bold/apps/AppPage.tsx`, `apps/web/src/bold/apps/RunningApp.tsx`, `apps/web/src/bold/apps/WaitingBar.tsx` — one app: its head and two views; the one place where an app runs, with what Score says above it; a version that waits.
+- `apps/web/src/bold/apps/ChangeByAsking.tsx`, `apps/web/src/bold/apps/change-draft.ts` — the first words of a request in the maker's chat, never over a draft.
+- `apps/web/src/bold/apps/AppSettings.tsx` — the settings without the running app; one file per card: `FreshCard.tsx`, `AsksCard.tsx`, `VersionsCard.tsx`, `DeleteCard.tsx`.
+- `apps/web/src/bold/apps/app-limits.ts`, `apps/web/src/bold/apps/refresh-choice.ts` — pure: limits as typed and shown, today's use in words; what "Refresh its data" offers and asks for.
+- `apps/web/src/bold/apps/SaveAsApp.tsx`, `apps/web/src/bold/apps/save-source.ts` — "Save as app" and "Save as new version" in the panel; which message and file a request names.
+- `apps/web/src/bold/apps/apps-queries.ts`, `apps/web/src/bold/apps/app-links.ts` — the list, one app, and every change with its key, refusal and lost answer; the addresses.
+- `apps/web/src/bold/apps/apps-test-helpers.tsx` — these pages on a scripted server, for the tests beside them.
 - `apps/web/src/bold/apps/app-frame-trial.tsx` — `AppFrame` alone on a page, only for `e2e/v2-app-frame.spec.ts`.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
 - `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx` — the page with its title; the select of boards, with New, Rename and Delete.
@@ -368,6 +377,7 @@ likely to be the entry point for a change.
 - `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
+- `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-build.ts` builds Score with the two routes, `e2e/apps-app.ts` puts the real routes of the apps behind it.
 - `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
@@ -1898,6 +1908,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
+- `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`. `apps-stage.ts`, the real routes over a store of their own for `e2e/v2-apps.spec.ts`.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; `helpers.ts`, an agent, two projects and a clock turned by hand.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
@@ -2083,6 +2094,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
 - `packages/contract/src/code.ts` — Code: folders, Git, commands, asks with their cards, comments, reviews and the events (section 30).
 - `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).
+- `packages/contract/src/app-guide.ts` — what an agent is told about writing an app, with an example that is tested.
 - `packages/contract/src/texts.ts` — texts as the database keeps them, and on one line.
 - `packages/contract/src/boards.ts` — boards: items, connections, the seven changes, their results, undo and the two events (section 28).
 
