@@ -185,7 +185,7 @@ for (const size of sizes) {
       await expectAtLeast44(card.getByRole('button', { name: 'Don’t allow' }))
 
       await card.getByRole('button', { name: 'Allow', exact: true }).click()
-      await expect(card.getByRole('status')).toContainText('Approved by you')
+      await expect(card).toHaveCount(0)
       expect(
         state.requests.find(
           (request) =>

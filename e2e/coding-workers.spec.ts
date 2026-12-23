@@ -234,6 +234,8 @@ test.describe('a coding step on the Job map', () => {
         },
       },
     })
+    // RT.U1-20: a run's decisions take turns in one place; this one was asked last.
+    await page.getByRole('button', { name: 'Previous decision' }).click()
     const card = page.getByRole('region', { name: 'New settings for reviewer' })
     await expect(card).toBeVisible()
     await expect(card.getByRole('button', { name: 'Use the new settings' })).toBeEnabled()

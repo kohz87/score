@@ -1,10 +1,9 @@
 import type { WatchMarker } from '@score/contract'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import fc from 'fast-check'
-import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { ActivityItem } from '../routes/watch/watch-model.ts'
-import { builder, choose, frames, markers } from './BoldScreen-helpers.tsx'
+import { builder, choose, frames, markers, ScreenRoot } from './BoldScreen-helpers.tsx'
 import { BoldScreenView, bySlider } from './BoldScreen.tsx'
 import { BoldScreenReplay } from './BoldScreenReplay.tsx'
 
@@ -62,9 +61,9 @@ test('it can’t be moved in control, nor without a step', () => {
 test('the ⋯ menu goes back 30 seconds, and plays the steps up to live', () => {
   vi.useFakeTimers()
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView agent={builder} frames={frames} markers={markers} approvals={[]} />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   choose('Back 30 seconds')
   expect(screen.getByText('replay · step 2 of 3')).toBeDefined()

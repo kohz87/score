@@ -210,7 +210,7 @@ for (const scheme of ['dark', 'light'] as const) {
 
         await card.getByRole('button', { name: 'Allow', exact: true }).focus()
         await page.keyboard.press('Enter')
-        await expect(card.getByRole('status')).toContainText('Approved')
+        await expect(card).toHaveCount(0)
         await page.goto('/b?open=1')
         await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
         await expect(badge(page)).toHaveText('1')

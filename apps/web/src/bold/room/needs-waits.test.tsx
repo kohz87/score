@@ -46,19 +46,17 @@ test('the job line offers "Show what waits" only while a card is out of view, an
 })
 
 test('the chip gives way to "Show what waits" only while no other card is out of view', async () => {
-  // The second approval names no message and no job: its card has no job either (docs/bugs/v2.md).
-  const loose = {
-    ...approval,
-    id: 'approval-loose',
-    refs: [{ kind: 'room' as const, roomId: 'room-1' }],
-  }
-  stub({ approvals: [approval, loose] })
+  // The second card is of no job at all (docs/bugs/v2.md). Permission requests take turns in one card (RT.U1-20), so it
+  // is another kind: starting work is blocked.
+  stub({ approvals: [approval], fenced: true })
   renderChat(<JobBar job={makeJob({ id: 'job-1', needsYou: true })} agents={agents} />)
-  const cards = await screen.findAllByRole('article', {
-    name: /Needs you: May I install a package/,
+  const ofJob = await screen.findByRole('article', { name: /Needs you: May I install a package/ })
+  const other = await waitFor(() => {
+    const card = document.querySelector('[data-pin-key="global-fence"]')
+    expect(card).not.toBeNull()
+    return card!
   })
-  const ofJob = cards.find((card) => card.closest('[data-pin-job="job-1"]'))!
-  const other = cards.find((card) => card !== ofJob)!
+  expect(ofJob.closest('[data-pin-job="job-1"]')).not.toBeNull()
   expect(other.closest('[data-pin-job]')).toBeNull()
   cardBoxes[ofJob.getAttribute('data-pin-key')!] = { top: -200, bottom: -100 }
   cardBoxes[other.getAttribute('data-pin-key')!] = { top: 900, bottom: 1000 }

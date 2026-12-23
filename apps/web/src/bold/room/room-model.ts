@@ -6,6 +6,7 @@ import {
   type Job,
   type Room,
 } from '@score/contract'
+import { requestState } from './approval-queue.ts'
 
 export function jobStateLabel(job: Job): string {
   // 3.30.1: the agents are done and it is the person's move; a decision is `needsYou`, not this state.
@@ -16,15 +17,12 @@ export function jobStateLabel(job: Job): string {
   return 'Closed'
 }
 
-/** The one rule for an approval that still waits on the person, shared by the dock, strip and screen. */
-export function approvalNeedsYou(approval: Approval): boolean {
-  if (approval.phase !== 'human_pending') return false
-  if (approval.delivery === 'not_pending' || approval.delivery === 'unknown') return false
-  if (approval.delivery === 'intent' || approval.delivery === 'delivering') return true
-  if (approval.delivery === 'failed') return true
-  if (approval.decision) return false
-  return approval.status === 'pending'
-}
+/**
+ * The one rule for an approval that still waits on the person, shared by the chat, the badges, Needs you and the screen. One
+ * whose answer is on its way asks nothing; it comes back when the answer couldn't be delivered.
+ */
+export const approvalNeedsYou = (approval: Approval): boolean =>
+  requestState(approval) === 'waiting'
 
 const PAUSE_TITLE: Record<string, string> = {
   exchange_budget: 'The exchange used its turns without agreeing',

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openBoldRoomWith, type RoomRequest } from './bold-room-fixtures.ts'
-import { approval, at, roomJobs } from './bold-needs-you-helpers.ts'
+import { approval, at, exchange, roomJobs } from './bold-needs-you-helpers.ts'
 import { mockThemes } from './themes-fixtures.ts'
 import { hostile } from './themes-safety-helpers.ts'
 
@@ -58,10 +58,11 @@ async function openRoom(page: Page, path: string, safeLook = false) {
     page,
     {
       jobs: roomJobs(),
-      exchanges: [],
+      // RT.U1-20: requests take turns in one card, so a card of another kind is the second one in the view.
+      exchanges: [exchange('exchange-needs')],
       approvals: [
         approval('approval-package', 'May I install a package?'),
-        approval('approval-deploy', 'May I deploy?'),
+        { ...approval('approval-deploy', 'May I deploy?'), createdAt: at(8) },
       ],
       handle: (request: RoomRequest) => {
         if (request.method === 'DELETE' && request.path === '/api/jobs/job-notes')
@@ -88,7 +89,7 @@ async function openRoom(page: Page, path: string, safeLook = false) {
   )
   await page.goto(path)
   await expect(page.getByRole('article', { name: /May I install a package/ })).toBeAttached()
-  await expect(page.getByRole('article', { name: /May I deploy/ })).toBeAttached()
+  await expect(page.getByRole('article', { name: /The exchange used its turns/ })).toBeAttached()
 }
 
 /** Scrolls the conversation top to bottom; returns every button point something else is on top of. */

@@ -1,9 +1,8 @@
 import type { BotScreenStatus } from '@score/contract'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { BoldScreenView } from '../BoldScreen.tsx'
-import { builder, frames, markers } from '../BoldScreen-helpers.tsx'
+import { builder, frames, markers, ScreenRoot } from '../BoldScreen-helpers.tsx'
 import type { LiveScreen } from './use-live-screen.ts'
 
 // Invariant U1-16a, every case: the page says "You have control" exactly while keys and pointer reach the desktop, and
@@ -55,7 +54,7 @@ const desktop = (over: Partial<LiveScreen>): LiveScreen => ({
 
 test.each(cases)('$status hidden=$hidden failed=$failed replay=$replay', (at) => {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={frames}
@@ -64,7 +63,7 @@ test.each(cases)('$status hidden=$hidden failed=$failed replay=$replay', (at) =>
         from={at.replay ? 1 : null}
         desktop={desktop(at)}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   const input = screen.queryByRole('application') !== null
   const inControl = Boolean(at.status?.control) && !at.hidden
@@ -90,7 +89,7 @@ test.each(cases)('$status hidden=$hidden failed=$failed replay=$replay', (at) =>
 test('taking over from the past goes live first', () => {
   const live = desktop({ status: { state: 'running', ...size } })
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={frames}
@@ -99,7 +98,7 @@ test('taking over from the past goes live first', () => {
         from={1}
         desktop={live}
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.queryByAltText('builder’s screen, live')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Take over' }))

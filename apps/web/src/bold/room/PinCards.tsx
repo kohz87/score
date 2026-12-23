@@ -1,10 +1,12 @@
 import { createPortal } from 'react-dom'
 import { useNeedsTarget, type PinAnchor } from './needs-slots.tsx'
+import { useTurn } from './one-at-a-time.tsx'
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -17,6 +19,8 @@ export type PinCardMeta = {
   since: string
   /** A notice carries no decision: human decisions sort before notices at the same time. */
   notice: boolean
+  /** How many decisions wait in the card's place (one when it isn't named). */
+  count?: number
 }
 
 function sortPinCards(cards: PinCardMeta[]): PinCardMeta[] {
@@ -38,7 +42,12 @@ export function usePinRegistry() {
   const register = useCallback((card: PinCardMeta) => {
     setCards((current) => {
       const existing = current.find((item) => item.key === card.key)
-      if (existing && existing.since === card.since && existing.notice === card.notice)
+      if (
+        existing &&
+        existing.since === card.since &&
+        existing.notice === card.notice &&
+        existing.count === card.count
+      )
         return current
       return [...current.filter((item) => item.key !== card.key), card]
     })
@@ -63,6 +72,8 @@ export function PinCard({
   variant,
   region = false,
   anchor,
+  count = 1,
+  follows = false,
   children,
 }: {
   pinKey: string
@@ -75,14 +86,21 @@ export function PinCard({
   region?: boolean
   /** 3.24.0: where in the conversation the card sits (its message, else its topic's end, else the end). */
   anchor?: PinAnchor
+  /** How many wait in this card's place, this one with them. */
+  count?: number
+  /** It took an answered one's place, so its buttons wait a moment. */
+  follows?: boolean
   children: ReactNode
 }) {
   const context = useContext(PinsContext)
   const register = context?.register
+  const turn = useTurn(pinKey, since)
+  const { drawn } = turn
+  const stands = Math.max(count, turn.count)
   useEffect(() => {
-    if (!register) return
-    return register({ key: pinKey, since, notice })
-  }, [notice, pinKey, register, since])
+    if (!register || !drawn) return
+    return register({ key: pinKey, since, notice, count: stands })
+  }, [drawn, notice, pinKey, register, since, stands])
   const rank = context?.ranks.get(pinKey)
   const { inSlots, target } = useNeedsTarget(anchor)
   const card = (
@@ -91,12 +109,21 @@ export function PinCard({
       data-protected="flex"
       data-pin-key={pinKey}
       data-pin-rank={rank}
+      data-pin-count={stands > 1 ? stands : undefined}
+      data-follows={follows || turn.follows ? '' : undefined}
       tabIndex={-1}
       style={rank === undefined ? undefined : { order: rank }}
       role={region ? 'region' : undefined}
       aria-label={region ? label : `Needs you: ${label}`}
+      onClickCapture={(event) => {
+        // The card that took an answered one's place: the second press of a double click never reaches its answers.
+        if ((event.target as Element).closest('.bold-queue-row') || turn.settled(event)) return
+        event.preventDefault()
+        event.stopPropagation()
+      }}
     >
       {children}
+      {turn.row}
     </article>
   )
   // Inside a conversation the card lives in one host element that is moved between slots (a new message can change where
@@ -108,8 +135,9 @@ export function PinCard({
     element.setAttribute('data-protected', 'block')
     return element
   })
-  useEffect(() => {
-    if (!inSlots || !target) {
+  // Before the page is painted: the next request takes the last one's place with no empty frame between them.
+  useLayoutEffect(() => {
+    if (!inSlots || !target || !drawn) {
       host.remove()
       return
     }
@@ -118,7 +146,7 @@ export function PinCard({
     const hadFocus = active instanceof HTMLElement && host.contains(active) ? active : null
     target.appendChild(host)
     hadFocus?.focus({ preventScroll: true })
-  }, [host, inSlots, target])
+  }, [drawn, host, inSlots, target])
   // The card's job is named on the host, not the card: the card is the same element on the Needs you page.
   const job = anchor?.job
   useEffect(() => {
@@ -126,6 +154,7 @@ export function PinCard({
     else host.removeAttribute('data-pin-job')
   }, [host, job])
   useEffect(() => () => host.remove(), [host])
+  if (!drawn) return null
   if (!inSlots) return card
   return createPortal(card, host)
 }

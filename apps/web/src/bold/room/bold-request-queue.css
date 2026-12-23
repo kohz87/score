@@ -1,0 +1,240 @@
+/* RT.U1-20: the card one chat's permission requests take turns in, the row to step through them, and the list behind it. */
+[data-ui='bold'] .bold-approval-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+/* A card that has just come can't be pressed for a moment (use-settled.ts is the rule; this shows it, and ends a little
+   later, so no button looks ready before a press on it counts). It is no movement but a state: it shows with reduced
+   motion too, where a press would else go unheard without a sign. */
+@keyframes bold-settle {
+  from,
+  99% {
+    pointer-events: none;
+  }
+
+  from {
+    opacity: 0.55;
+  }
+}
+
+[data-ui='bold'] [data-follows] > .bold-approval-body,
+[data-ui='bold'] :is(.bold-question, .bold-run-request)[data-follows] > :not(.bold-queue-row) {
+  animation: bold-settle 550ms ease-out !important;
+}
+
+/* A long command scrolls inside, so the answers stay in reach under it. */
+[data-ui='bold'] .bold-approval .bold-request-command {
+  max-height: max(22dvh, 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .bold-queue-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  box-sizing: content-box;
+  min-height: var(--btn-h);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--need-line);
+}
+
+[data-ui='bold'] .bold-queue-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-queue-steps > .btn.btn {
+  min-width: var(--btn-h);
+  padding: 0;
+  justify-content: center;
+}
+
+[data-ui='bold'] .bold-queue-place {
+  min-width: 5ch;
+  color: var(--need-sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-queue-list,
+[data-ui='bold'] .bold-queue-all {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Short enough that the card it opens under stays in view with it. */
+[data-ui='bold'] .bold-queue-list {
+  max-height: max(26dvh, 130px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .bold-queue-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s3);
+  padding: var(--s2) 0;
+}
+
+[data-ui='bold'] .bold-queue-list > li + li {
+  border-top: 1px solid var(--need-line);
+}
+
+[data-ui='bold'] .bold-queue-who {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  color: var(--need-sub);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-queue-who > b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-queue-list code {
+  grid-column: 1;
+  overflow: hidden;
+  font-family: var(--font-m);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Allow stands beside it, so all of it is in view. */
+[data-ui='bold'] .bold-queue-list code.is-whole {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+[data-ui='bold'] .bold-queue-answers {
+  display: flex;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-queue-list .bold-request-error {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-queue-all {
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
+  background: var(--need-code-bg);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-queue-all > li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .bold-queue-all > li + li {
+  border-top: 1px solid var(--need-line);
+}
+
+[data-ui='bold'] .bold-queue-all code {
+  font-family: var(--font-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-queue-all span {
+  color: var(--need-sub);
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-queue-row {
+    min-height: 44px;
+  }
+
+  /* A finger needs 44px. */
+  [data-ui='bold'] :is(.bold-queue-row, .bold-queue-list) .btn.btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* A phone: the card fits the part of the chat between the job line and the message box, and never takes more than half the
+   height. What is long scrolls inside it; the answers stay out. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-approval {
+    --card-y: 12px;
+    --card-most: clamp(264px, 100dvh - 580px, 50dvh);
+    gap: var(--s2);
+  }
+
+  [data-ui='bold'] .bold-approval-body {
+    /* The card's own edges take 26px; with others behind it the row and its gap 61px more. */
+    max-height: calc(var(--card-most) - 26px);
+    gap: var(--s2);
+  }
+
+  [data-ui='bold'] .bold-approval-body:has(+ .bold-queue-row) {
+    max-height: calc(var(--card-most) - 87px);
+  }
+
+  [data-ui='bold'] .bold-approval-body > * {
+    flex: none;
+  }
+
+  [data-ui='bold'] .bold-approval-body > .bold-request-head {
+    flex: 0 1 auto;
+    min-height: 1.5em;
+    overflow-y: auto;
+  }
+
+  [data-ui='bold'] .bold-approval-body > :is(.bold-request-command, .bold-queue-all) {
+    flex: 0 1 auto;
+    min-height: 44px;
+  }
+
+  /* A Score agent's card says more: where the call runs, why it asks, what a wider yes covers. */
+  [data-ui='bold'] .bold-approval-body--score {
+    overflow-y: auto;
+  }
+
+  [data-ui='bold'] .bold-approval-body--score > .score-approval-call {
+    flex: 0 1 auto;
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-queue-row {
+    flex-wrap: nowrap;
+    gap: var(--s2);
+    overflow-x: auto;
+  }
+
+  [data-ui='bold'] .bold-queue-row > .btn {
+    flex: none;
+    padding: 0 var(--s3);
+  }
+
+  [data-ui='bold'] .bold-queue-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-ui='bold'] .bold-queue-answers {
+    grid-row: auto;
+    grid-column: 1;
+  }
+}

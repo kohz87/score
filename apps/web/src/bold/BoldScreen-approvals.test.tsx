@@ -1,8 +1,14 @@
 import type { Approval, Job, Message } from '@score/contract'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { approval, builder, frames, markers, renderScreen } from './BoldScreen-helpers.tsx'
+import {
+  approval,
+  builder,
+  frames,
+  markers,
+  renderScreen,
+  ScreenRoot,
+} from './BoldScreen-helpers.tsx'
 import { BoldScreenView } from './BoldScreen.tsx'
 
 test('shows the plain-step log, live screen, markers and the protected approval bar', () => {
@@ -75,7 +81,8 @@ test('the approval bar sends the same decision as the classic Watch card', async
   vi.stubGlobal('fetch', fetchMock)
   renderScreen()
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
-  expect(await screen.findByText('Answer sent.')).toBeDefined()
+  // RT.U1-20: an answered request leaves at once.
+  expect(screen.queryByRole('group', { name: 'Approval needed' })).toBeNull()
   await waitFor(() => expect(fetchMock).toHaveBeenCalled())
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
   expect(url).toBe('/api/approvals/approval-ws/decision')
@@ -83,13 +90,17 @@ test('the approval bar sends the same decision as the classic Watch card', async
   expect(JSON.parse(String(init.body))).toEqual({ choice: 'once' })
 })
 
-test('a sending approval disables both answers and says Sending', () => {
-  renderScreen([{ ...approval, delivery: 'delivering' }])
+test('a request whose answer is on its way can’t be answered again, and the oldest other one is shown', () => {
+  const older = { ...approval, id: 'older', command: 'ls', createdAt: '2026-10-24T09:01:00.000Z' }
+  const newer = { ...approval, id: 'newer', command: 'pwd', createdAt: '2026-10-24T09:20:00.000Z' }
+  renderScreen([newer, { ...approval, delivery: 'delivering' }, older])
   const bar = screen.getByRole('group', { name: 'Approval needed' })
-  expect(bar.textContent).toContain('Sending…')
-  for (const button of within(bar).getAllByRole('button', { name: 'Sending…' }))
-    expect(button).toHaveProperty('disabled', true)
-  expect(within(bar).getAllByRole('button', { name: 'Sending…' })).toHaveLength(2)
+  expect(bar.textContent).toContain('ls')
+  expect(bar.textContent).toContain('1 of 2')
+  expect(bar.textContent).not.toContain('npm install ws@8')
+  cleanup()
+  renderScreen([{ ...approval, delivery: 'delivering' }])
+  expect(screen.queryByRole('group', { name: 'Approval needed' })).toBeNull()
 })
 
 test('a failed delivery offers a retry', () => {
@@ -101,7 +112,7 @@ test('a failed delivery offers a retry', () => {
 
 test('a non-actionable approval links to its job when its card names one', () => {
   render(
-    <MemoryRouter>
+    <ScreenRoot>
       <BoldScreenView
         agent={builder}
         frames={frames}
@@ -124,7 +135,7 @@ test('a non-actionable approval links to its job when its card names one', () =>
           ] satisfies Message[]
         }
       />
-    </MemoryRouter>,
+    </ScreenRoot>,
   )
   expect(screen.getByRole('link', { name: 'Answer in the job' }).getAttribute('href')).toBe(
     '/b?job=job-feed',

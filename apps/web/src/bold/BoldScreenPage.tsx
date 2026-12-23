@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../data/api.ts'
 import { useStreamQuery } from '../data/query-client.ts'
-import { approvalsQuery } from '../routes/chat/queries.ts'
+import { useApprovals } from '../routes/chat/approval-answers.ts'
 import {
   fetchCurrentSession,
   pendingApprovalsQuery,
@@ -76,7 +76,7 @@ function BoldScreenAgent({ agentId }: { agentId: string }) {
   )
   const onLive = useCallback(() => setAnchor(null), [])
   useWatchLiveRefresh(agentId, anchor, data?.agent.status === 'paused')
-  const all = useStreamQuery(approvalsQuery)
+  const all = useApprovals()
   const pending = useStreamQuery(pendingApprovalsQuery(agentId))
   const approvals = useMemo(() => {
     const open = pending.data ?? []

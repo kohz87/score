@@ -32,8 +32,8 @@ for (const viewport of sizes) {
       )
       await card.getByRole('button', { name: 'Approve for this session' }).click()
 
-      // The card stays with the answer until the stream says it is resolved (no stream on this mock).
-      await expect(card.getByRole('status')).toContainText('Approved')
+      // RT.U1-20: an answered card leaves at once; nothing is left in its place.
+      await expect(card).toHaveCount(0)
       expect(
         state.requests.find(
           (request) =>
@@ -101,7 +101,9 @@ for (const viewport of sizes) {
       await expect(card).toHaveCount(0)
       await expect(page.getByText('Waiting in Needs you')).toHaveCount(0)
       const stream = page.locator('.stream')
-      await expect(stream.getByText('Approved by you')).toBeVisible()
+      // RT.U1-20: an allowed request leaves no line in the chat (Activity keeps the record).
+      await expect(stream.locator('.bold-request-note')).toHaveCount(0)
+      await expect(stream.getByText('Approved by you')).toHaveCount(0)
       expect(state.requests.some((request) => request.path === '/api/approvals')).toBe(true)
     })
 

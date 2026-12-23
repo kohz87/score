@@ -211,8 +211,19 @@ export function messagesQuery(roomId: string, before: string | null = null) {
 export const approvalsQuery = defineStreamQuery<Approval[]>({
   key: ['chat', 'approvals'],
   async fetch(signal) {
-    const { asOfSeq, items } = readApprovalsPage(await apiFetch('approvals?status=all', { signal }))
-    return { asOfSeq, data: items }
+    const newest = readApprovalsPage(await apiFetch('approvals?status=all', { signal }))
+    const found = new Map(newest.items.map((item) => [item.id, item]))
+    const { asOfSeq } = newest
+    // The page holds the newest 50: a request that waits longer than that is still asked for, so none is lost in a flood.
+    for (let more = newest.nextCursor !== null, cursor: string | null = null; more;) {
+      const params = new URLSearchParams({ status: 'pending', ...(cursor ? { cursor } : {}) })
+      const page = readApprovalsPage(await apiFetch(`approvals?${params}`, { signal }))
+      // A later page is the newer word. The snapshot counts from the first: events since then are replayed on it.
+      for (const item of page.items) found.set(item.id, item)
+      cursor = page.nextCursor
+      more = cursor !== null
+    }
+    return { asOfSeq, data: [...found.values()] }
   },
   types: ['approval.requested', 'approval.updated'],
   reduce(data, event) {

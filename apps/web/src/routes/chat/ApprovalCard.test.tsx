@@ -162,7 +162,8 @@ test('an actionable approval shows its details and posts the chosen decision wit
     },
     2,
   )
-  await screen.findByText('Approved by you')
+  // RT.U1-20: an allowed request leaves nothing behind in the chat (its record is in Activity).
+  await waitFor(() => expect(screen.queryByText(/pnpm add ws@8|approved|allowed/i)).toBeNull())
 })
 
 test('deny and the More menu send their own choices', async () => {
@@ -208,54 +209,58 @@ test('a rejected decision shows the error and keeps the buttons', async () => {
   expect(screen.getByRole('button', { name: 'Approve' })).toBeDefined()
 })
 
-test.each<[string, Partial<Approval>, string]>([
-  ['not_pending delivery', { delivery: 'not_pending', actionable: false }, 'Answered elsewhere'],
-  ['unknown delivery', { delivery: 'unknown', actionable: false }, 'May have been answered'],
+// RT.U1-20: one line for a request nobody allowed, in the words of what happened; nothing for an allowed one.
+const COMMAND = 'pnpm add ws@8'
+const by = (who: 'you' | 'elsewhere' | 'guardian', choice: 'once' | 'session' | 'deny') => ({
+  actionable: false,
+  decision: { choice, by: who, at: base.createdAt },
+})
+test.each<[string, Partial<Approval>, string | null]>([
+  [
+    'not_pending delivery',
+    { delivery: 'not_pending', actionable: false },
+    `It was no longer waiting when you answered: builder, ${COMMAND}`,
+  ],
+  [
+    'unknown delivery',
+    { delivery: 'unknown', actionable: false },
+    `Score doesn’t know whether an answer arrived: builder, ${COMMAND}`,
+  ],
   ['delivering', { delivery: 'delivering', actionable: false }, 'Sending…'],
   ['intent', { delivery: 'intent', actionable: false }, 'Sending…'],
   [
     'applied deny',
-    {
-      delivery: 'applied',
-      actionable: false,
-      status: 'denied',
-      decision: { choice: 'deny', by: 'you', at: base.createdAt },
-    },
-    'Rejected',
+    { delivery: 'applied', status: 'denied', ...by('you', 'deny') },
+    `You didn’t allow builder: ${COMMAND}`,
   ],
-  [
-    'applied session',
-    {
-      delivery: 'applied',
-      actionable: false,
-      decision: { choice: 'session', by: 'you', at: base.createdAt },
-    },
-    'Approved for this session',
-  ],
-  [
-    'decided elsewhere',
-    {
-      actionable: false,
-      status: 'approved',
-      decision: { choice: 'once', by: 'elsewhere', at: base.createdAt },
-    },
-    'Answered elsewhere (approved)',
-  ],
+  ['applied session', { delivery: 'applied', ...by('you', 'session') }, null],
+  ['decided elsewhere', { status: 'approved', ...by('elsewhere', 'once') }, null],
   [
     'guardian',
-    {
-      actionable: false,
-      status: 'denied',
-      decision: { choice: 'deny', by: 'guardian', at: base.createdAt },
-    },
-    'Guardian denied this',
+    { status: 'denied', ...by('guardian', 'deny') },
+    `Guardian didn’t allow builder: ${COMMAND}`,
   ],
-  ['expired', { actionable: false, status: 'expired' }, 'Expired'],
-  ['withdrawn', { actionable: false, status: 'withdrawn' }, 'Withdrawn'],
+  [
+    'expired',
+    { actionable: false, status: 'expired' },
+    `Nobody answered in time: builder, ${COMMAND}`,
+  ],
+  [
+    'stopped',
+    { actionable: false, status: 'withdrawn', closedReason: 'stopped' },
+    `The agent was stopped before an answer: builder, ${COMMAND}`,
+  ],
+  [
+    'withdrawn',
+    { actionable: false, status: 'withdrawn' },
+    `It ended without an answer: builder, ${COMMAND}`,
+  ],
 ])('delivery and outcome text: %s', async (_name, patch, text) => {
   current = [{ ...base, ...patch }]
   renderCard()
-  await screen.findByText(text)
+  await waitFor(() => expect(screen.queryByText('Loading approval…')).toBeNull())
+  const line = document.querySelector('.bold-request-note > summary, .chat-approval-outcome')
+  expect(line?.textContent ?? null).toBe(text)
   expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
 })
 
@@ -317,7 +322,8 @@ test('an approval outside the list is read by id and follows approval.updated', 
     },
     2,
   )
-  await screen.findByText('Approved by you')
+  // RT.U1-20: an allowed request leaves nothing behind in the chat (its record is in Activity).
+  await waitFor(() => expect(screen.queryByText(/pnpm add ws@8|approved|allowed/i)).toBeNull())
 })
 
 test('outcome is null while an approval is open', () => {

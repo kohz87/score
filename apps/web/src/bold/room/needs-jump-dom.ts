@@ -11,7 +11,15 @@ export function waitingCards(scroller: Element | null, jobId?: string): JumpCard
       return []
     const rect = card.getBoundingClientRect()
     if (rect.height === 0) return []
-    return [{ key: card.getAttribute('data-pin-key') ?? '', top: rect.top, bottom: rect.bottom }]
+    const count = Number(card.getAttribute('data-pin-count') ?? 1)
+    return [
+      {
+        key: card.getAttribute('data-pin-key') ?? '',
+        top: rect.top,
+        bottom: rect.bottom,
+        ...(count > 1 ? { count } : {}),
+      },
+    ]
   })
 }
 

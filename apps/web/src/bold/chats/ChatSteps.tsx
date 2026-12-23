@@ -3,6 +3,7 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { MessagePageCollector, pageKey } from '../room/room-message-pages.tsx'
 import { useMessagePages } from '../room/use-message-pages.ts'
 import { ActivityTab } from './ActivityTab.tsx'
+import { ChatRequests } from './RequestsRecord.tsx'
 import { useLoadedOlder } from './loaded-pages.ts'
 import { stepCount } from './step-activity.ts'
 
@@ -58,7 +59,14 @@ export function ChatActivity({ source, agents, onCount }: Counted & { agents: Ag
     <LoadedMessages key={source.roomId} {...source}>
       {(messages, older) => (
         <>
-          <ActivityTab messages={messages} agents={agents} older={older} />
+          <ActivityTab messages={messages} agents={agents} older={older}>
+            <ChatRequests
+              roomId={source.roomId}
+              messages={messages}
+              agents={agents}
+              older={older}
+            />
+          </ActivityTab>
           <Report messages={messages} onCount={onCount} />
         </>
       )}

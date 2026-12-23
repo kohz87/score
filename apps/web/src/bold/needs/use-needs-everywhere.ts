@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
 import { useUnreadApprovals } from '../../data/unread-approvals.ts'
-import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
@@ -46,7 +47,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const rooms = useStreamQuery(roomsQuery)
   const teamRooms = useStreamQuery(teamRoomsQuery)
   const agents = useStreamQuery(agentsQuery)
-  const approvals = useStreamQuery(approvalsQuery)
+  const approvals = useApprovals()
   const questions = useStreamQuery(questionsQuery)
   const tasks = useStreamQuery(needsTasksQuery)
   const orchestrations = useStreamQuery(orchestrationsQuery)

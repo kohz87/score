@@ -166,7 +166,8 @@ for (const size of [
           ? { body: { asOfSeq: 12, items: [], nextCursor: null, jobId: null } }
           : undefined,
     })
-    await expect(page.getByRole('article', { name: /May I do step 4/ })).toBeAttached()
+    // RT.U1-20: they take turns in one card.
+    await expect(page.getByRole('article', { name: /May I do step 1/ })).toContainText('1 of 4')
     const box = page.locator('.chat-composer-box--room')
     await expect(box).toBeInViewport({ ratio: 1 })
     if (size.width === 390) {
@@ -174,7 +175,8 @@ for (const size of [
       const own = (await box.boundingBox())!
       expect(own.y + own.height).toBeLessThanOrEqual(tabs.y)
     }
-    // Every card can still be reached and answered: the last one scrolls into view, whole and on top.
+    // Every one can still be reached and answered: the last one comes into view, whole and on top.
+    await page.getByRole('button', { name: 'Previous request' }).click()
     const allow = page
       .getByRole('article', { name: /May I do step 4/ })
       .getByRole('button', { name: 'Allow', exact: true })

@@ -38,7 +38,9 @@ for (const viewport of sizes) {
         ]),
       })
       await showAllJobsOnPhone(page)
-      // 3.22.0: no fold; every card is already in view.
+      // RT.U1-20: a run's decisions take turns in one place. A card that has just come can't be pressed for a moment.
+      const settle = () => page.waitForTimeout(650)
+      await expect(page.locator('[data-pin-key^="workflow:"]')).toHaveCount(1)
 
       const retry = page
         .getByRole('article', { name: /A step needs another try/ })
@@ -46,12 +48,14 @@ for (const viewport of sizes) {
       await retry.getByLabel(/earlier try may still be running/).check()
       await retry.getByRole('button', { name: 'Retry Review the draft' }).click()
       await expect(retry).toHaveCount(0)
+      await settle()
 
       const refusal = page
         .getByRole('article', { name: /A step needs another try/ })
         .filter({ hasText: 'Hermes has refused this step 3 times' })
       await refusal.getByRole('button', { name: 'Try again' }).click()
       await expect(refusal).toHaveCount(0)
+      await settle()
 
       const remap = page.getByRole('article', { name: /An agent was replaced/ })
       await remap.getByRole('button', { name: 'Use the new reviewer for this run' }).click()

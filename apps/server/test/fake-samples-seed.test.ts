@@ -11,6 +11,7 @@ import { filesOf } from '../src/domain/exchanges/chat-files.ts'
 import { chatMade } from '../src/domain/exchanges/chat-results.ts'
 import { ensureTeamRoom } from '../src/domain/team-room.ts'
 import { FakePort } from '../src/hermes/fake/fake-port.ts'
+import { REQUESTS_ROOM } from '../src/hermes/fake/samples/sample-requests.ts'
 import { SAMPLES_ROOM, seedSamples } from '../src/hermes/fake/samples/seed-samples.ts'
 import { seedFakeTeam } from '../src/hermes/fake/team-seed.ts'
 import { MediaStore } from '../src/media/store.ts'
@@ -135,6 +136,32 @@ test('the folders come once into the older samples; their files are there except
     ['site/scripts/map.ts', 'written', true],
     ['site/styles/page.css', 'written', true],
   ])
+})
+
+test('the chat with many requests comes once: ten wait, the others ended in every way', async () => {
+  const byStatus = () =>
+    db.sqlite
+      .prepare(
+        `SELECT a.status, count(*) AS n FROM approvals a JOIN messages m ON m.id = 'approval:' || a.id
+         JOIN rooms r ON r.id = m.room_id WHERE r.name = ? GROUP BY a.status ORDER BY a.status`,
+      )
+      .all(REQUESTS_ROOM)
+      .map((row) => ({ ...row }))
+  const all = [
+    { status: 'approved', n: 2 },
+    { status: 'denied', n: 3 },
+    { status: 'expired', n: 1 },
+    { status: 'pending', n: 10 },
+  ]
+  await seedSamples({ db, media, port }, NOW)
+  expect(byStatus()).toEqual(all)
+  // An older data folder gets it once; a renamed room doesn't bring it back.
+  db.sqlite.exec("DELETE FROM meta WHERE key = 'demo_samples_requests'")
+  db.sqlite.prepare("UPDATE rooms SET name = 'Older' WHERE name = ?").run(REQUESTS_ROOM)
+  await seedSamples({ db, media, port }, NOW + 60_000)
+  expect(byStatus()).toEqual(all)
+  await seedSamples({ db, media, port }, NOW + 120_000)
+  expect(byStatus()).toEqual(all)
 })
 
 test('every kind is there as the real store keeps it, and every file can be read', async () => {

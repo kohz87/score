@@ -51,7 +51,7 @@ forEachRoomViewport((at) => {
     await expect(review).toContainText('Release notes 2.4')
 
     await approval.getByRole('button', { name: 'Allow', exact: true }).click()
-    await expect(approval.getByRole('status')).toContainText('Approved by you')
+    await expect(approval).toHaveCount(0)
     expect(
       state.requests.find(
         (request) =>

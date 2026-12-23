@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import type { AgentSummary } from '@score/contract'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionNeedsYou, questionsQuery } from '../../data/question-queries.ts'
-import { agentsQuery, approvalsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { boldRunLink } from '../bold-links.ts'
 import { chatAddress } from '../chats/chat-model.ts'
 import { useChatLists } from '../chats/chat-queries.ts'
@@ -11,6 +12,7 @@ import { RoomApprovals } from '../room/ApprovalRequests.tsx'
 import { RoomExchanges } from '../room/ExchangeRequests.tsx'
 import { NeedsFocusTracker } from '../room/NeedsFocusTracker.tsx'
 import { PinsProvider, usePinRegistry } from '../room/PinCards.tsx'
+import { OneAtATime } from '../room/one-at-a-time.tsx'
 import { RoomReportBacks } from '../room/ReportBackRequests.tsx'
 import { reportBackWaiting } from '../room/room-model.ts'
 import { RoomFence } from '../room/RoomFenceCard.tsx'
@@ -71,13 +73,14 @@ function Section({
   section: NeedsSection
   needs: NeedsEverywhere
   agents: AgentSummary[]
-  /** The pin keys of the cards on the page. */
-  drawn: ReadonlySet<string>
+  /** The cards on the page, by pin key, each with how many wait in its place. */
+  drawn: ReadonlyMap<string, number>
   chat: { name: string; to: string | null }
 }) {
   const { roomId, run, jobs, exchangeJobs, runJobs } = section
   const allJobs = needs.jobsByRoom[roomId] ?? []
-  const short = section.keys.filter((key) => !drawn.has(key)).length
+  const shown = section.keys.reduce((sum, key) => sum + (drawn.get(key) ?? 0), 0)
+  const short = Math.max(0, section.keys.length - shown)
   const stillShort = useStillShort(short > 0)
   const more = stillShort && (
     <span className="bold-needs-more" role="status">
@@ -121,10 +124,14 @@ function Section({
           selectedJob="all"
           agents={agents}
         />
-        <RoomQuestions questions={section.questions} jobs={allJobs} agents={agents} />
+        <OneAtATime what="question">
+          <RoomQuestions questions={section.questions} jobs={allJobs} agents={agents} />
+        </OneAtATime>
         {exchangeJobs.length > 0 && <RoomExchanges jobs={exchangeJobs} agents={agents} />}
         {reportBackWaiting(jobs).length > 0 && <RoomReportBacks roomId={roomId} jobs={jobs} />}
-        <RunSafetyRequests jobs={runJobs} agents={agents} />
+        <OneAtATime what="decision">
+          <RunSafetyRequests jobs={runJobs} agents={agents} />
+        </OneAtATime>
         {section.tasks.map((task) => (
           <BlockedTaskCard key={task.id} task={task} agents={agents} />
         ))}
@@ -137,7 +144,7 @@ function Section({
 export function BoldNeedsYouPage() {
   const needs = useNeedsEverywhere()
   const agents = useStreamQuery(agentsQuery).data ?? []
-  const approvals = useStreamQuery(approvalsQuery)
+  const approvals = useApprovals()
   const questions = (useStreamQuery(questionsQuery).data ?? []).filter(questionNeedsYou)
   const chatOf = useChatOf(needs.teamId)
   const pins = usePinRegistry()
@@ -152,7 +159,7 @@ export function BoldNeedsYouPage() {
     page,
     title,
   })
-  const drawn = new Set(pins.cards.map((card) => card.key))
+  const drawn = new Map(pins.cards.map((card) => [card.key, card.count ?? 1]))
   // A later reread is not "Loading…" again: the line is a live region and would be spoken each time.
   const [wasReady, setWasReady] = useState(false)
   if (needs.ready && !wasReady) setWasReady(true)
