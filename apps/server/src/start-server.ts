@@ -40,6 +40,7 @@ import { startBackgroundServices, startHoldRecovery } from './start-server-backg
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { buildScoreParts } from './start-server-score.ts'
+import { jobsOfPort } from './hermes/fake/copy-source.ts'
 import { buildScoreWork } from './start-server-work.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
@@ -240,6 +241,7 @@ export async function startServer(
     const guarded = enginePort({ port, db: database, coding, score: score.engine })
     // Score's own tasks and repeating jobs (RT.R5-7). What a restart cut off ends here; they start as the last step below.
     const work = buildScoreWork({
+      source: jobsOfPort(port),
       ...{ db: database, ingest, guarded, provider: score.provider },
       onError: (error) => app?.log.error({ err: error }, 'Tasks and repeating jobs failed'),
     })

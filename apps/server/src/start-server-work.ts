@@ -7,7 +7,7 @@ import { runningTasks } from './domain/score-tasks/rows.ts'
 import { FINISH } from './domain/score-tasks/opening.ts'
 import { taskRunner, type StartFacts, type TaskRunner } from './domain/score-tasks/runner.ts'
 import { actsInProcess } from './engines/engine-of.ts'
-import { ownWork, type OwnWork } from './engines/own-work.ts'
+import { ownWork, type OwnWork, type OwnWorkDeps } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { REPEATING_TICK_MS } from './http/repeating.ts'
 import type { Ingest } from './hub/ingest.ts'
@@ -37,6 +37,8 @@ export interface ScoreWorkDeps {
   /** The composite port without `own`. */
   guarded: EnginePort
   provider: ProviderFor
+  /** Reads the jobs of an agent in Hermes, for one that is moved to Score. */
+  source: OwnWorkDeps['source']
   onError(this: void, error: unknown): void
   clock?: () => number
   /** Tests drive `app.repeating.tick()` themselves with null. */
@@ -126,7 +128,7 @@ export function buildScoreWork(deps: ScoreWorkDeps): ScoreWork {
 
   return {
     own: ownWork({
-      ...{ db, ingest, guarded, engineOf: guarded.engines.engineOf },
+      ...{ db, ingest, guarded, source: deps.source, engineOf: guarded.engines.engineOf },
       ...(clock ? { clock } : {}),
       // A changed task wakes them by its event; "Run now" reserved a turn, which only has to be sent.
       wake: () => {
