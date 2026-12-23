@@ -187,10 +187,13 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     session?: string,
   ) => object | null | Promise<object>
   const gone = null
+  let readable = false
   const handlers: Record<Method, Handler> = {
     'Target.setAutoAttach': ({ autoAttach }, session) => {
-      if (autoAttach === false && session === undefined) letGo()
-      else attach(false)
+      if (autoAttach === false && session === undefined) {
+        readable = false
+        letGo()
+      } else attach(false)
       return {}
     },
     'Target.getTargets': () => {
@@ -249,7 +252,13 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     'Fetch.continueRequest': ({ requestId }) => decide(String(requestId), true),
     'Fetch.failRequest': ({ requestId }) => decide(String(requestId), false),
     'Accessibility.getFullAXTree': ({ frameId }) => ({ nodes: tree(String(frameId)) }),
+    'Accessibility.enable': () => {
+      readable = true
+      return {}
+    },
     'Accessibility.getAXNodeAndAncestors': ({ backendNodeId }) => {
+      // As the real Chrome: "Accessibility has not been enabled."
+      if (!readable) return gone
       let one: Placed | null | undefined = byId(backendNodeId)
       if (!one) return gone
       const nodes = []

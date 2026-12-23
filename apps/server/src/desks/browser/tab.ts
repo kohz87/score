@@ -338,6 +338,7 @@ export class Tab {
     const { wire, pages } = this
     await Promise.all([
       wire.send('Page.enable', {}, session),
+      wire.send('Accessibility.enable', {}, session),
       wire.send('Network.enable', NOTHING_KEPT, session),
       wire.send('Target.setAutoAttach', ATTACH, session),
       wire.send(

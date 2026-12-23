@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs'
 import { createServer, get } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { hostname, networkInterfaces } from 'node:os'
+import { hostname, networkInterfaces, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 import { probeDesk } from '../../src/desks/desk-probe.ts'
 import { createDeskProxy } from '../../src/desks/proxy/desk-proxy.ts'
 import { NODE_DEPS } from '../../src/net/pinned-deps.ts'
@@ -52,7 +52,10 @@ test.skipIf(!DESK_ASKED)(
   'live check 1: the box passes its test, and fails it with any wall taken away',
   async () => {
     const { units, common } = await realPrograms()
-    const home = mkdtempSync(join(dir, 'home-'))
+    // Below the real login folder, as Score's home is: the tests' own one lies in /tmp, and there the wall in front of
+    // /home would not be tried.
+    const home = mkdtempSync(join(userInfo().homedir, '.score-desk-check-'))
+    onTestFinished(() => rmSync(home, { recursive: true, force: true }))
     const probed = (change: (args: string[]) => string[]) =>
       probeDesk({
         ...{ ...common, home, runtimeDir: process.env.XDG_RUNTIME_DIR, limited: units.ready },

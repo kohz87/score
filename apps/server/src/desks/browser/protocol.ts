@@ -75,6 +75,8 @@ export const METHODS = {
   }>()(nothing),
   'Fetch.continueRequest': method<{ requestId: string }>()(nothing),
   'Fetch.failRequest': method<{ requestId: string; errorReason: 'Aborted' }>()(nothing),
+  /** Without it Chrome gives the whole tree, but refuses to look at one element again. */
+  'Accessibility.enable': method<object>()(nothing),
   'Accessibility.getFullAXTree': method<{ frameId: string }>()(list),
   'Accessibility.getAXNodeAndAncestors': method<{ backendNodeId: number }>()(list),
   'DOM.describeNode': method<{ backendNodeId: number; depth: number }>()(
