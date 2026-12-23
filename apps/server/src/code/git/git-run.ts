@@ -88,7 +88,7 @@ const RawStateSchema = z.object({
     )
     .max(CODE_PATHS_MAX),
   more: z.int().nonnegative(),
-  ...{ branches: bytes, log: bytes, settings: bytes },
+  ...{ branches: bytes, log: bytes, settings: bytes, there: z.boolean() },
 })
 /** Names and texts in it are bytes, written as latin1. */
 export type RawState = z.infer<typeof RawStateSchema>

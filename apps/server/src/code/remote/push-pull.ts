@@ -5,7 +5,6 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CodeAsk, GitRemoteRequest } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import { HttpError } from '../../errors.ts'
-import { withKeyedLock } from '../../keyed-lock.ts'
 import { escapeUnseen } from '../../runtimes/score/tools/card.ts'
 import type { Clock } from '../../runtimes/score/types.ts'
 import type { AskStart, CodeAsks, StoredAsk } from '../asks.ts'
@@ -17,6 +16,7 @@ import type { GitTransfer } from '../git/transfer.ts'
 import { checkAddress, type AddressCheck } from './address.ts'
 import { BUNDLE_REF, openCleanCopy, type CleanCopy, type Way } from './clean-copy.ts'
 import { fetchProblem, pushResult, type Result } from './how-it-ended.ts'
+import { inCopyOf, noteCopy } from './old-copies.ts'
 import type { RemoteGit } from './remote-git.ts'
 
 // Push and pull (RT.U4-5). A press makes a question and touches no network. Only the person's "Allow" does, and then with what
@@ -75,10 +75,15 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
   ready.catch(onError)
 
   /** One use of a clean copy at a time. */
-  const inCopy = <T>(key: string, like: string | null, work: (copy: CleanCopy) => Promise<T>) =>
-    withKeyedLock(`code-remote:${key}`, async () =>
-      work(await openCleanCopy({ git, home, key, like })),
-    )
+  const inCopy = <T>(
+    { key, ref }: Pick<GitFolder, 'key' | 'ref'>,
+    like: string | null,
+    work: (copy: CleanCopy) => Promise<T>,
+  ) =>
+    inCopyOf(key, async () => {
+      noteCopy(db, key, ref)
+      return work(await openCleanCopy({ git, home, key, like }))
+    })
   async function withFile<T>(work: (file: string) => Promise<T>): Promise<T> {
     await ready
     await mkdir(onTheWay, { recursive: true, mode: 0o700 })
@@ -192,10 +197,10 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
     }
   }
 
-  onAllow('push', ({ card, key }, { remote }, folder, signal) => {
+  onAllow('push', ({ card }, { remote }, folder, signal) => {
     const { address, branch } = card
     const { id } = card.commits[0]!
-    return inCopy(key, id, async (copy) => {
+    return inCopy(folder, id, async (copy) => {
       if ((await copy.here([id])).length === 0) throw conflict(AGAIN)
       if (!(await copy.goesTo(address, 'push'))) throw conflict(SENT_ON)
       const result = pushResult(await copy.push(address, id, branch, signal), branch)
@@ -212,9 +217,9 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
     })
   })
 
-  onAllow('pull', ({ card, key }, { remote, tips }, folder, signal) => {
+  onAllow('pull', ({ card }, { remote, tips }, folder, signal) => {
     const { address, branch } = card
-    return inCopy(key, tips[0] ?? null, async (copy) => {
+    return inCopy(folder, tips[0] ?? null, async (copy) => {
       if (!(await copy.goesTo(address, 'pull'))) throw conflict(SENT_ON)
       const { end, id } = await copy.fetch(address, branch, signal)
       if (id === null) return fetchProblem(end, branch)
@@ -244,7 +249,7 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
       assertFree(key, request)
       if (head === null)
         throw conflict('Nothing was committed here yet, so there is nothing to push.')
-      return inCopy(key, head, async (copy) => {
+      return inCopy(folder, head, async (copy) => {
         const remote = await withFile(async (target) => {
           const known = await copy.known()
           const out = await transfer.pack(folder, { head, branch, known, target })
@@ -268,7 +273,7 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
       const { key } = folder
       const { branch, head } = request
       assertFree(key, request)
-      return inCopy(key, head, async (copy) => {
+      return inCopy(folder, head, async (copy) => {
         const { remote, tips } = await transfer.aim(folder, { head, branch })
         const address = await addressOf(copy, remote.address, 'pull')
         const card = { address, addressIsNew: isNew(key, address), branch }

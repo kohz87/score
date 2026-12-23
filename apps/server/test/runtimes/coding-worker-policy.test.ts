@@ -57,7 +57,9 @@ describe('the declarations', () => {
     }
     const claude = DRIVERS['claude-code']
     const codex = DRIVERS.codex
-    expect(claude.buildArgs(base)).not.toContain('--strict-mcp-config')
+    // In chats too (RT.CC-4).
+    for (const permission of ['read-only', 'workspace-write', 'full'] as const)
+      expect(claude.buildArgs({ ...base, permission })).toContain('--strict-mcp-config')
     expect(claude.buildArgs({ ...base, worker: true })).toContain('--strict-mcp-config')
     expect(codex.buildArgs(base)).not.toContain('--ignore-user-config')
     expect(codex.buildArgs({ ...base, worker: true })).toEqual(

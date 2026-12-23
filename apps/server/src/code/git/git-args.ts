@@ -73,6 +73,8 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['log', `--max-count=${CODE_LOG_MAX}`, '-z', '--no-show-signature', '--no-color'],
     ...['--format=%H%x00%ct%x00%an%x00%s', 'HEAD', '--'],
   ),
+  /** Whether the folder knows this branch at any remote; no branch's name has a `*`. */
+  there: read('for-each-ref', '--count=1', '--format=%(refname)', '{there}'),
   settings: read(
     ...['config', '--local', '--includes', '-z', '--get-regexp'],
     '^(remote\\..*\\.url|branch\\..*\\.remote|core\\.hookspath)$',

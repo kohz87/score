@@ -64,6 +64,7 @@ export function shellFetch(input: RequestInfo | URL): Promise<Response> {
         jobs: [],
       }),
     )
+  if (url.pathname === '/api/code/asks') return Promise.resolve(Response.json({ asks: [] }))
   if (url.pathname === '/api/approvals' || url.pathname === '/api/questions')
     return Promise.resolve(Response.json({ asOfSeq: 0, items: [], nextCursor: null }))
   if (url.pathname === '/api/knowledge')

@@ -35,6 +35,27 @@ test('the state: branches, changes of every kind, history and address', async ()
   expect((await at.state()).branch).toBe(null)
 })
 
+test('whether the remote has this branch, as far as the folder knows; a similar name doesn’t count', async () => {
+  const at = work(dir)
+  at.run('config', 'remote.origin.url', 'https://git.example/team/app')
+  at.run('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*')
+  const seenThere = async () => (await at.state()).atRemote
+  expect(await seenThere()).toBe(false)
+  at.run('update-ref', 'refs/remotes/origin/feed/main', 'HEAD')
+  expect(await seenThere()).toBe(false)
+  // Pushed in a terminal, without following it.
+  at.run('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  expect(await seenThere()).toBe(true)
+  at.run('checkout', '-q', '-b', 'größe.1/x')
+  expect(await seenThere()).toBe(false)
+  at.run('update-ref', 'refs/remotes/origin/größe.1/x', 'HEAD')
+  expect(await seenThere()).toBe(true)
+  at.run('checkout', '-q', '-b', 'other', '--track', 'origin/main')
+  expect(await seenThere()).toBe(true)
+  at.run('checkout', '-q', '--detach')
+  expect(await seenThere()).toBe(false)
+})
+
 test('hooks are shown: those of the folder and those a setting names, not the samples', async () => {
   const at = work(dir)
   expect((await at.state()).hooks).toBe(false)

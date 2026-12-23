@@ -24,10 +24,13 @@ export function CodeTabs({
   folder,
   model,
   session,
+  onChoose,
 }: {
   folder: FolderKey
   model: TabsModel
   session: TabsSession
+  /** A tab was pressed, also the one that is open. */
+  onChoose: () => void
 }) {
   const { open, current } = tabsOf(model, folder)
   const row = useRef<HTMLDivElement>(null)
@@ -49,6 +52,7 @@ export function CodeTabs({
     if (to === undefined) return
     event.preventDefault()
     session.open(folder, open[to]!.path)
+    onChoose()
     row.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus()
   }
   if (open.length === 0) return null
@@ -67,7 +71,10 @@ export function CodeTabs({
                 aria-label={`${name}${inside && ` in ${inside}`}${isUnsaved(file) ? ', not saved' : ''}`}
                 tabIndex={on ? 0 : -1}
                 title={written(file.path)}
-                onClick={() => session.open(folder, file.path)}
+                onClick={() => {
+                  session.open(folder, file.path)
+                  onChoose()
+                }}
                 onKeyDown={(event) => onKeyDown(event, at)}
                 // The middle button closes, as in a browser.
                 onAuxClick={(event) => event.button === 1 && close(file)}

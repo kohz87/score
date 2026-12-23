@@ -1,5 +1,8 @@
+import { gitAnswer, TestAsks, type Discard } from './code-test-git.ts'
 import type {
+  CodeAuthor,
   CodeCommand,
+  CodeReview,
   CodeComment,
   CodeFolder,
   CodePresence,
@@ -31,8 +34,8 @@ export const FILES: Record<string, string> = {
   'package.json': '{\n  "name": "score",\n  "version": "2.4.0",\n  "private": true\n}\n',
 }
 const NOW = Date.parse('2026-12-23T08:00:00.000Z')
-const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
-const id40 = (start: string) => start.padEnd(40, '0')
+export const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
+export const id40 = (start: string) => start.padEnd(40, '0')
 
 export const etagOf = (text: string): string => {
   let sum = 7
@@ -48,6 +51,10 @@ export class TestFolder {
   presence: CodePresence['agents'] = []
   comments: CodeComment[] = []
   commands: CodeCommand[] = []
+  reviews: CodeReview[] = []
+  /** What a diff of a file says; without one it is the prototype's. */
+  readonly diffs = new Map<string, unknown>()
+  readonly discarded = new Map<string, Discard>()
   git: GitState | null
   readonly about: CodeFolder
 
@@ -60,7 +67,9 @@ export class TestFolder {
     this.files = new Map(Object.entries(files))
     this.git = {
       ...{ branch: 'release/2.4', branches: ['release/2.4', 'main', 'fix/feed-order'] },
-      ...{ head: id40('4f2a91c'), ahead: 1, behind: 0, remote: null, notShown: 0, hooks: false },
+      ...{ head: id40('4f2a91c'), ahead: 1, behind: 0, notShown: 0, hooks: false },
+      atRemote: true,
+      remote: { name: 'origin', address: 'https://git.example/team/score.git' },
       changes: [
         {
           ...{ path: FEED, kind: 'changed', staged: false, unstaged: true },
@@ -81,6 +90,7 @@ export class TestFolder {
     const comment: CodeComment = {
       id: `comment-${this.comments.length + 1}`,
       ...{ folder: this.about.ref, path: FEED, line: 5, place: 'here', answerTo: null },
+      reviewId: null,
       lineText: '  const rows = await db.events.where({ roomId }).above(since)',
       by: { kind: 'agent', id: 'reviewer', name: 'reviewer' },
       text: 'Sort is stable here, good. Add a test with two equal timestamps?',
@@ -116,11 +126,16 @@ export class TestFolder {
   }
 }
 
-const refusal = (status: number, code: string, message: string, details?: unknown): Answer => ({
+export const refusal = (
+  status: number,
+  code: string,
+  message: string,
+  details?: unknown,
+): Answer => ({
   status,
   json: { error: { code, message, ...(details === undefined ? {} : { details }) } },
 })
-const NOT_THERE = refusal(404, 'not_found', 'That is no longer there.')
+export const NOT_THERE = refusal(404, 'not_found', 'That is no longer there.')
 
 export class TestCode {
   /** Every request that changes something: `METHOD path`, and what it brought. */
@@ -128,6 +143,8 @@ export class TestCode {
   private readonly answered = new Map<string, Answer>()
   /** Requests that fail while they are named here, as a part of their address. */
   readonly broken = new Set<string>()
+  readonly asks = new TestAsks()
+  author: CodeAuthor | null = { name: 'Ana Lee', email: 'ana@example.com' }
 
   constructor(readonly folders: TestFolder[]) {}
 
@@ -149,6 +166,12 @@ export class TestCode {
     const [, , , , ref, area, id] = url.pathname.split('/').map(decodeURIComponent)
     if (url.pathname === '/api/code/folders')
       return { status: 200, json: { folders: this.folders.map(({ about }) => about) } }
+    if (url.pathname === '/api/code/author') {
+      if (method === 'PUT') this.author = body as unknown as CodeAuthor
+      return { status: 200, json: { author: this.author } }
+    }
+    if (url.pathname.startsWith('/api/code/asks'))
+      return this.asks.answer(this, url.pathname.split('/')[4], body)
     const folder = this.folders.find(({ about }) => about.ref === ref)
     if (!folder) return NOT_THERE
     const root = url.searchParams.get('root')
@@ -170,10 +193,10 @@ export class TestCode {
     }
     if (area === 'entries') return remove(folder, path, url.searchParams.get('recursive') === '1')
     if (area === 'move') return move(folder, body as { from: string; to: string })
-    if (area === 'git') return folder.git ? { status: 200, json: folder.git } : NOT_THERE
+    if (area === 'git' || area === 'reviews') return gitAnswer(this, folder, method, url, body)
     if (area === 'presence') return { status: 200, json: { agents: folder.presence } }
     if (area === 'comments') return comments(folder, method, path, id, body)
-    if (area === 'commands') return commands(folder, method, url, id, body)
+    if (area === 'commands') return commands(this, folder, method, url, id, body)
     return NOT_THERE
   }
 }
@@ -226,7 +249,10 @@ function comments(
   body: Record<string, unknown> | null,
 ): Answer {
   if (method === 'GET')
-    return { status: 200, json: { comments: folder.comments.filter((one) => one.path === path) } }
+    return {
+      status: 200,
+      json: { comments: folder.comments.filter((one) => path === '' || one.path === path) },
+    }
   const sent = (agentId: unknown) =>
     typeof agentId === 'string' ? { agentId, roomId: `direct-${agentId}`, messageId: 'm1' } : null
   if (method === 'POST') {
@@ -244,6 +270,7 @@ function comments(
   return { status: 200, json: comment }
 }
 function commands(
+  { asks }: TestCode,
   folder: TestFolder,
   method: string,
   url: URL,
@@ -254,8 +281,11 @@ function commands(
   if (!id) {
     const open = { code: null, endedAt: null }
     const command = body!.line as string
-    const asks = command.startsWith('rm ')
-    const how = asks ? { state: 'asking', askId: 'ask-1' } : { state: 'running' }
+    const risky = command.startsWith('rm ')
+    const reasons = ['It deletes files.']
+    const how = risky
+      ? { state: 'asking', askId: asks.open(folder, 'command', { command, reasons }).id }
+      : { state: 'running' }
     return {
       status: 201,
       json: folder.command({ command, ...open, ...how } as Parameters<TestFolder['command']>[0]),

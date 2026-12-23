@@ -24,6 +24,7 @@ import { UnitBackend, type UnitBackendDeps } from '../../src/runtimes/coding/uni
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { FakeSystemd } from '../helpers/fake-systemd.ts'
 import { FAKE_CLI } from './coding-fixtures.ts'
+import { withoutLock } from './turn-lock-helpers.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
 
 // 7.7a part 3: the real CodingRuntime on the unit backend, with the real supervisor and Score socket and a fake
@@ -60,6 +61,8 @@ export function setEnv(name: string, value: string | undefined) {
 
 export interface BootOptions {
   locator?: CliLocator
+  /** A made-up home of a person: turns then run inside the real lock (RT.CC-4). */
+  person?: string
   maxTurnMs?: number
   graceMs?: number
   stopObserveMs?: number
@@ -117,6 +120,7 @@ export async function boot(options: BootOptions = {}) {
     locator: options.locator ?? new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
     home,
     policy: defaultRootPolicy([home]),
+    ...(options.person ? { person: options.person } : { lock: withoutLock }),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
     graceMs: options.graceMs ?? 300,
     terminalRetryMs: 10,
@@ -310,6 +314,7 @@ export async function rebootWithKill(killGroup: CodingRuntimeDeps['killGroup']) 
     locator: new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
     home,
     policy: defaultRootPolicy([home]),
+    lock: withoutLock,
     unit: backend,
     killGroup,
     terminalRetryMs: 10,

@@ -169,13 +169,15 @@ export interface WorkerDeclaration {
   /**
    * 3.7.7 (decision 138): how Score checks a version not in `versions` itself. `<cli> …args` (help only, never a prompt)
    * must still document every flag a worker launch relies on, each with these phrases in its own entry (whitespace
-   * collapsed). The same check the lead did by hand for each release; it can't see a new default-on configuration source.
+   * collapsed). A phrase with several wordings holds when one of them stands there: a version may say the same in other
+   * words. The same check the lead did by hand for each release; it can't see a new default-on configuration source.
    */
   readonly help: {
     readonly args: readonly string[]
-    readonly flags: readonly { readonly flag: string; readonly phrases: readonly string[] }[]
+    readonly flags: readonly { readonly flag: string; readonly phrases: readonly HelpPhrase[] }[]
   }
 }
+export type HelpPhrase = string | readonly string[]
 
 export interface CodingDriver {
   readonly runtime: CodingRuntime
@@ -196,6 +198,8 @@ export interface CodingDriver {
   /** True when the agent can read files outside its workspace at this level, so adding it needs the person's
    *  acknowledgement (every runtime today). */
   readonly requiresReadAck: (permission: CodingPermission) => boolean
+  /** What the person is asked to confirm, where it isn't that the agent can read every file of theirs. */
+  readonly acknowledge?: string
   /** Whether the CLI can print its own quota, and how (never a model turn). */
   readonly usage?: { args: readonly string[]; parse(output: string): UsageReading }
   /**
@@ -225,6 +229,12 @@ export interface CodingDriver {
    * Absent: no such flag, so Score puts the block in front of the first message of a session.
    */
   readonly instructions?: 'file'
+  /** What Score asks of this CLI with every message at a level, in one or two sentences; null for nothing. */
+  levelNote?(permission: CodingPermission): string | null
+  /** Its turns run only inside Score's own lock (RT.CC-4), at every level it offers; without the lock there is no turn. */
+  readonly onlyLocked?: true
+  /** It may keep a plan in its own folder and answer with the address of that; the chat then says so. */
+  readonly keepsOwnPlans?: true
   /** Argument vector after the executable. The prompt is never in it: it goes to stdin. */
   buildArgs(options: DriverRunOptions): string[]
   createParser(options: { cwd: string }): LineParser

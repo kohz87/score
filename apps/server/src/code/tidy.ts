@@ -41,5 +41,7 @@ export const tidyCode = (
            AND id NOT IN (SELECT ask_id FROM code_commands WHERE ask_id IS NOT NULL)`,
       )
       .run(before).changes
+    // A run whose recorded changes are gone can't be undone.
+    sqlite.prepare('DELETE FROM run_files WHERE at < ?').run(before)
     return { commands: Number(commands), asks: Number(asks) }
   })

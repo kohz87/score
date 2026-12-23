@@ -107,6 +107,22 @@ export function editorFramesSince(sqlite: DatabaseSync, since: string): EditorFr
   )
 }
 
+/** Every change of a file in a run, in the order they were made. Null: more than `most`. */
+export function editorFramesOf(
+  sqlite: DatabaseSync,
+  runId: string,
+  most: number,
+): Pick<EditorFrame, 'path' | 'diff'>[] | null {
+  const rows = sqlite
+    .prepare(
+      `SELECT payload FROM watch_frames WHERE run_id = ? AND surface = 'editor' ORDER BY seq LIMIT ?`,
+    )
+    .all(runId, most + 1)
+  return rows.length > most
+    ? null
+    : rows.map((row) => EditorFrameRow.shape.payload.parse(row['payload']))
+}
+
 export function isLive(sqlite: DatabaseSync, agentId: string): boolean {
   return (
     sqlite

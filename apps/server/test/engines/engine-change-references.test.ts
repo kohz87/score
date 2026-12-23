@@ -49,6 +49,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   // `ref` names the folder the person had open, an agent's own or a project's: the folder stays the agent's.
   code_asks: { ref: 'moves along', decided_by: 'no agent' },
   code_commands: { ref: 'moves along' },
+  code_copies: { ref: 'moves along' },
   code_reviews: { ref: 'moves along', reviewer: 'moves along' },
   coding_agents: { id: 'changed' },
   coding_launches: {
@@ -222,7 +223,7 @@ const NONE =
   mcp_server_tools mcp_servers media meta model_calls model_prices model_providers model_visibility orc_checks
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
-  routine_targets run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links sessions share_media task_rooms team_paused_briefs team_paused_tasks
+  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links sessions share_media task_rooms team_paused_briefs team_paused_tasks
   team_rules team_state theme_swaps themes tool_results trigger_calls triggers wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)
 

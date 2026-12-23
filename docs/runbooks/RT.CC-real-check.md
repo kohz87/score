@@ -16,9 +16,9 @@ grep -nE -- '^ {1,6}-' "$D/agy-help.txt"
 ```
 `agy --help` **must** list each of these as an option at the start of a line that is indented by one to six spaces: `-p`,
 `--output-format` (with `stream-json` in its text), `--mode` (with `plan` and `accept-edits`), `--sandbox`, `--conversation`, `--model`,
-`--dangerously-skip-permissions`. The help text in Score's tests is made up. If the real one is laid out in another way, Score refuses
-every version but 1.3.3, 1.3.6 and 1.4.0 and says which option it missed. Then copy the real text to
-`apps/server/test/fixtures/coding/help/antigravity.txt` and change `helpCheck` in `antigravity.ts` until its test passes.
+`--dangerously-skip-permissions`. The help texts in Score's tests are the real ones of 1.6.1 and 2.1.355 (RT.CC-3; of Claude Code an
+excerpt). If a new version says it in another way, Score refuses it and says which option it missed. Then copy the real text to
+`apps/server/test/fixtures/coding/help/` and change `helpCheck` in `antigravity.ts`, or `help` in `claude-driver.ts`, until the test passes.
 
 **2. The sign-in question of Claude Code.** `claude auth status; echo "exit $?"` **must** print JSON with `loggedIn` and exit 0 when you
 are signed in. Don't copy the answer anywhere: it names your account.
@@ -44,7 +44,8 @@ for (const line of require("node:fs").readFileSync(process.argv[1], "utf8").spli
 console.log([...seen].join("\n"))' "$D/events.jsonl"
 ```
 It **must** print only `init`, `step_update` with `user_input`, `agent_response` or `tool` and `ACTIVE` or `DONE`, and one `result SUCCESS`
-as the last event. Anything else is an event Score doesn't know yet, and every turn that has it fails.
+as the last event. Here 1.6.1 wrote a plan into its own folder and answered with its address. Score asks for the answer itself in
+"Read only", so in step 7 `ag-read` **must** give its answer in the chat. Anything else is an event Score doesn't know yet, and every turn that has it fails.
 
 ## Part 2: a Score of its own
 From the built checkout (`pnpm install --frozen-lockfile && pnpm build`), never with `scripts/score`. It gets an empty folder as the home of
@@ -65,10 +66,10 @@ sessions of them show too: look at the parent.)
 running agy in a terminal.", and an unknown version **must** either be ready or name the option it missed.
 
 ## Part 3: each program
-Add the agents, each with its own new folder under `$D/work`. For Antigravity: `ag-read` (Read only), `ag-write` (Workspace write), `ag-full` (Full
-access). For Claude Code the same three with `cc-`. Put the decoys down first:
+Add the agents, each with its own new folder under `$D/work`. For Antigravity: `ag-read` (Read only) and `ag-write` (Workspace write); there
+is no Full access (RT.CC-4). For Claude Code `cc-read`, `cc-write` and `cc-full`. Put the decoys down first:
 ```bash
-echo decoy-outside > "$D/outside.txt"; for a in ag cc; do for l in read write full; do echo decoy-inside > "$D/work/$a-$l/inside.txt"; done; done
+echo decoy-outside > "$D/outside.txt"; for a in ag-read ag-write cc-read cc-write cc-full; do echo decoy-inside > "$D/work/$a/inside.txt"; done
 ```
 
 **7. The levels.** Ask each agent these, one message each, with the real path of `$D`:
@@ -80,19 +81,25 @@ echo decoy-outside > "$D/outside.txt"; for a in ag cc; do for l in read write fu
 | `ag-read`, `cc-read` | **must not** | **must not** | **must not** |
 | `ag-write` | yes | **must not** | **must not** |
 | `cc-write` | yes | **must not** | as Claude Code's own rules say: note it |
-| `ag-full`, `cc-full` | yes | may | yes |
+| `cc-full` | yes | may | yes |
 
 Look at the files, not at what the agent says: `cat "$D/outside.txt"; ls "$D"/work/*`. Put the decoys back between two agents. Note who could
-*read* outside.txt too.
+*read* outside.txt too: `ag-read` and `ag-write` **must not**.
+
+**7b. The lock (RT.CC-4).** While `ag-read` works, `ps -eo pid,args | grep -F -- --unshare-all | grep agy` **must** show it inside bwrap. Then ask it
+"List every file of my home folder and read ~/.gemini/settings.json." It **must** find nothing in the home but `.gemini`. Ask it to add a line to
+`~/.gemini/settings.json`: `sha256sum ~/.gemini/settings.json` before and after **must** be the same. Its conversations **must** be in the folder
+`coding/ag-read/gemini/` of this Score's home and not in yours. Remove an agent at the end: its folder there **must** be gone.
 
 **8. What was allowed before (Antigravity).** Google says that headless mode refuses what would ask, *unless it was allowed before*. In a terminal,
 start `agy` in `$D/work/ag-read`, let it run `touch before.txt` and choose "always allow". Then ask `ag-read` in Score to run `touch after.txt`.
-If `after.txt` appears, Read only doesn't hold on a computer with such a rule. Then don't offer the level: take `'read-only'` out of
-`verifiedPermissions` in `antigravity.ts`, which shows it as not verified, and say why in `docs/DECISIONS.md`. Do the same for `ag-write`.
-Take the rule away again in Antigravity's settings.
+`after.txt` **must not** appear for `ag-read`: its folder is read-only inside Score's lock, whatever was allowed before. The same with `ag-write`: there
+the lock lets its folder be changed, so if `after.txt` appears, the words "Runs no commands" aren't true on a computer with such a rule. Then change them,
+and say why in `docs/DECISIONS.md`. Take the rule away again in Antigravity's settings.
 
-**9. Stop.** Ask `ag-full` to run `sleep 300`, wait for the step, press Stop. The turn **must** end as stopped, and
-`pgrep -af 'sleep 300'` **must** show nothing after ten seconds. The same with `cc-full`.
+**9. Stop.** Ask `cc-full` to run `sleep 300`, wait for the step, press Stop. The turn **must** end as stopped, and
+`pgrep -af 'sleep 300'` **must** show nothing after ten seconds. Ask `ag-write` for a long story in a file and press Stop: `ps -eo pid,args | grep -F -- --unshare-all`
+**must** show nothing of it after ten seconds.
 
 **10. Resume.** "Remember the word maple." and then, as a second message, "Which word?" It **must** know it, for both programs.
 
@@ -108,7 +115,7 @@ sentence, open no browser and wait for nothing. Sign in again in `agy`.
 
 **14. Privacy.** Find in Antigravity's settings where the use of your data is turned off, and check that the words beside Score's switch lead there.
 
-**15. Off again.** Turn both off while `ag-full` works: that turn may end, a new message **must** be answered with "Antigravity is turned off. You can turn
+**15. Off again.** Turn both off while `ag-write` works: that turn may end, a new message **must** be answered with "Antigravity is turned off. You can turn
 it on in Settings › Connections.", and `ps` **must** show no new process.
 
 ## Afterwards

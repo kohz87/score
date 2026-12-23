@@ -94,6 +94,8 @@ export const GitStateSchema = z.object({
   /** Against the remote's branch as the folder knows it; 0 without one. */
   ahead: count,
   behind: count,
+  /** False: the folder knows no branch of the remote for this one, so nobody knows how many commits it doesn't have. */
+  atRemote: z.boolean(),
   /** The address as the folder says it: it proves nothing, and the ask of a push shows the real one. */
   remote: GitRemoteSchema.nullable(),
   changes: z.array(GitChangeSchema).max(CODE_PATHS_MAX),
@@ -271,6 +273,8 @@ export const CodeCommentSchema = z.object({
   text: z.string().min(1),
   at,
   answerTo: id.nullable(),
+  /** A finding of this review. */
+  reviewId: id.nullable(),
   resolvedAt: at.nullable(),
   /** The message that took it to an agent, or that its answer is from. Null: a note, only for the person. */
   sent: z
@@ -304,6 +308,38 @@ export const CodePresenceSchema = z.object({
   ),
 })
 export type CodePresence = z.infer<typeof CodePresenceSchema>
+
+/** `GET /api/code/messages/:id/changes`: what the run of an agent's message changed in files. */
+export const CodeRunChangesSchema = z.object({
+  /** Where "Open in Code" leads; null when the folder can't be opened. */
+  folder: FolderRefSchema.nullable(),
+  /** How many files; `files` has the first hundred. */
+  count,
+  files: z
+    .array(
+      z.object({
+        path,
+        /** False: it lies outside the folder, so Code can't open it. */
+        inside: z.boolean(),
+        /** The first lines of its diff, each with its ` `, `+` or `-`. */
+        lines: z.array(z.string()),
+        more: z.boolean(),
+      }),
+    )
+    .max(100),
+  /**
+   * `stands`: every file is what the run left, and can be undone. `undone`: that was done, and can be brought back. `changed`:
+   * somebody changed one since. `unknown`: what was there before wasn't recorded.
+   */
+  state: z.enum(['stands', 'undone', 'changed', 'unknown']),
+})
+export type CodeRunChanges = z.infer<typeof CodeRunChangesSchema>
+/** `POST` to the same address: `409 conflict` when a file isn't what the run, or the undoing, left. */
+export const CodeRunChangesRequestSchema = z.strictObject({ to: z.enum(['undone', 'stands']) })
+export type CodeRunChangesRequest = z.infer<typeof CodeRunChangesRequestSchema>
+/** Where a file lies that a run changed: the folder it worked in, and the path in it. */
+export const CodeRunFileSchema = z.object({ folder: FolderRefSchema, path })
+export type CodeRunFile = z.infer<typeof CodeRunFileSchema>
 
 export const CodeReviewRequestSchema = z.strictObject({
   branch: GitBranchNameSchema,

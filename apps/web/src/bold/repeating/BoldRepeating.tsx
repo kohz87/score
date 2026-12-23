@@ -175,7 +175,7 @@ export function BoldRepeatingPage() {
         <div className="bold-wfp-lede-row">
           <p>
             Prompts and workflows that run on their own. A run can land in a chat; what needs you
-            waits in Needs you.
+            waits under the bell.
           </p>
           {options.length > 2 && (
             <label className="bold-rj-filter">

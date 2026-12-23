@@ -6,6 +6,7 @@ import { expect, test } from 'vitest'
 import { SESSION_COOKIE } from '../../src/auth/cookies.ts'
 import { PairingService } from '../../src/auth/pairing.ts'
 import { registerErrorHandlers } from '../../src/errors.ts'
+import { registerCodeChangesRoutes } from '../../src/http/code-changes.ts'
 import { registerCodeCommandRoutes } from '../../src/http/code-commands.ts'
 import { registerCodeCommentRoutes } from '../../src/http/code-comments.ts'
 import { registerCodeFileRoutes } from '../../src/http/code-files.ts'
@@ -42,7 +43,9 @@ function everyRoute() {
     ...{ db, folders: part('folders'), changed: part('changed'), commands: part('commands') },
     ...{ asks: part('asks'), git: part('git'), remote: part('remote') },
     ...{ comments: part('comments'), presence: part('presence'), reviews: part('reviews') },
+    changes: part('changes'),
   }
+  registerCodeChangesRoutes(app, deps)
   registerCodeFileRoutes(app, deps)
   registerCodeCommandRoutes(app, deps)
   registerCodeGitRoutes(app, deps)
@@ -102,7 +105,14 @@ test('U4-9b: every file with routes of Code makes them inside `codeRoutes`, and 
   })) // prettier-ignore
   const withRoutes = files.filter(({ text }) => /['"`]\/api\/code\//.test(text))
   expect(withRoutes.map(({ name }) => name).sort()).toEqual([
-    ...['code-commands.ts', 'code-comments.ts', 'code-files.ts', 'code-git.ts', 'code-remote.ts'],
+    ...[
+      'code-changes.ts',
+      'code-commands.ts',
+      'code-comments.ts',
+      'code-files.ts',
+      'code-git.ts',
+      'code-remote.ts',
+    ],
   ])
   for (const { name, text } of withRoutes) {
     expect(text.match(/\bcodeRoutes\(app, /g), name).toHaveLength(1)

@@ -1,24 +1,44 @@
-import type { CodeFolder, GitState } from '@score/contract'
+import type { AgentSummary, CodeAsk, CodeFolder, GitChange, GitState } from '@score/contract'
+import { useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
-import { timeAgo } from '../../routes/knowledge/knowledge-paths.ts'
-import { written } from './code-words.ts'
+import { GitPanel } from './GitPanel.tsx'
+import { ReviewPanel } from './ReviewPanel.tsx'
+import type { FolderKey } from './tabs-model.ts'
+import './code-git.css'
 
-const SHOWN = 100
-
-/** The place of Git and Review. RT.U4-8 builds them; until then it shows what is changed and what was committed, to read. */
+/** The right side of Code: Git and Review. A folder without them has one sentence and no dead buttons. */
 export function CodeSide({
   folder,
+  folderKey,
   git,
+  reading,
   error,
   onRetry,
+  asks,
+  agents,
+  receivers,
+  diff,
+  onDiff,
+  onAsk,
   onOpen,
 }: {
   folder: CodeFolder
+  folderKey: FolderKey
   git: GitState | undefined
+  reading: boolean
   error: unknown
   onRetry: () => void
-  onOpen: (path: string) => void
+  asks: readonly CodeAsk[]
+  agents: readonly AgentSummary[]
+  /** Those that can read this folder. */
+  receivers: readonly AgentSummary[]
+  /** The file whose changes are in the middle. */
+  diff: string | null
+  onDiff: (change: GitChange) => void
+  onAsk: (id: string) => void
+  onOpen: (path: string, line: number) => void
 }) {
+  const [part, setPart] = useState<'git' | 'review'>('git')
   // One sentence for the folder: without Git the box doesn't matter.
   const reason = folder.git.reason ?? folder.box.reason
   if (reason !== null)
@@ -28,53 +48,35 @@ export function CodeSide({
         <p>{reason}</p>
       </section>
     )
-  if (!git)
-    return error ? (
-      <LoadProblem error={error} what="the state of Git" onRetry={onRetry} />
-    ) : (
-      <p role="status">Reading Git…</p>
-    )
-  const { changes, notShown, log } = git
-  const left = notShown + Math.max(0, changes.length - SHOWN)
+  const problem = error ? (
+    <LoadProblem className="code-news" error={error} what="the state of Git" onRetry={onRetry} />
+  ) : null
+  if (!git) return problem ?? <p role="status">Reading Git…</p>
   return (
     <>
-      <section className="card code-card">
-        <h3>
-          Changes <span className="code-quiet">{changes.length + notShown}</span>
-        </h3>
-        {changes.length === 0 && notShown === 0 && <p>No changes.</p>}
-        <ul>
-          {changes.slice(0, SHOWN).map(({ path, kind, submodule }) => (
-            <li key={path}>
-              {kind === 'removed' || submodule ? (
-                <span className="code-path">
-                  {written(path)}{' '}
-                  <span className="code-quiet">{submodule ? 'submodule' : 'deleted'}</span>
-                </span>
-              ) : (
-                <button type="button" className="code-path" onClick={() => onOpen(path)}>
-                  {written(path)}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {left > 0 && <p>And {left} more.</p>}
-      </section>
-      <section className="card code-card">
-        <h3>History</h3>
-        {log.length === 0 && <p>Nothing was committed yet.</p>}
-        <ul>
-          {log.map(({ id, subject, author, at }) => (
-            <li key={id}>
-              <code>{id.slice(0, 7)}</code> {written(subject)}
-              <span className="code-quiet code-by">
-                {written(author)} · {timeAgo(at)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="seg code-seg" role="group" aria-label="What to show">
+        {(['git', 'review'] as const).map((one) => (
+          <button
+            key={one}
+            type="button"
+            className={part === one ? 'on' : undefined}
+            aria-pressed={part === one}
+            onClick={() => setPart(one)}
+          >
+            {one === 'git' ? 'Git' : 'Review'}
+          </button>
+        ))}
+      </div>
+      {problem}
+      {part === 'git' ? (
+        <GitPanel
+          folder={folderKey}
+          {...{ git, reading, asks, diff, onDiff, onAsk }}
+          agent={receivers[0]}
+        />
+      ) : (
+        <ReviewPanel folder={folder.ref} {...{ git, reading, agents, receivers, onOpen }} />
+      )}
     </>
   )
 }

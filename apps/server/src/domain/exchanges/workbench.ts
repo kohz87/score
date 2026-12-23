@@ -27,13 +27,14 @@ export function jobWorkbench(sqlite: DatabaseSync, jobId: string): Omit<Workbenc
   // more edits than this shows the first ones and says the rest isn't exact; so does one with more turns than are read.
   const rows = sqlite
     .prepare(
-      `SELECT agent_id, seq, at, payload FROM watch_frames
+      `SELECT agent_id, run_id, seq, at, payload FROM watch_frames
          WHERE surface = 'editor'
            AND run_id IN (SELECT value FROM json_each(?))
          ORDER BY at, rowid LIMIT ?`,
     )
     .all(runs, MAX_FRAMES + 1) as {
     agent_id: string
+    run_id: string
     seq: number
     at: string
     payload: string
@@ -53,6 +54,7 @@ export function jobWorkbench(sqlite: DatabaseSync, jobId: string): Omit<Workbenc
       at: row.at,
       order,
       agentId: row.agent_id,
+      runId: row.run_id,
       path: editor.path,
       diff: editor.diff,
       language: editor.language ?? null,

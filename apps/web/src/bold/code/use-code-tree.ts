@@ -11,7 +11,7 @@ import { partsOfKey, type FolderKey } from './tabs-model.ts'
 const KIND = { dir: 'folder', file: 'file', symlink: 'link' } as const
 
 /** The letter beside a file, as Git writes it, and what it means. */
-const LETTERS = {
+export const LETTERS = {
   ...{ added: ['A', 'new'], changed: ['M', 'changed'], type: ['M', 'changed'] },
   ...{ renamed: ['R', 'renamed'], copied: ['A', 'new'], conflict: ['!', 'in conflict'] },
   removed: ['D', 'deleted'],

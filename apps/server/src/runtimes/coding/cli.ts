@@ -40,6 +40,12 @@ export interface CliLocatorOptions {
 /** What a real server always offers (RT.E1): set by `locatorForMode`. No environment variable widens it. */
 export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = OfferedCodingRuntimeSchema.options
 
+const LEVEL_NAMES: Readonly<Record<CodingPermission, string>> = {
+  'read-only': '“Read only”',
+  'workspace-write': '“Workspace write”',
+  full: '“Full access”',
+}
+
 export interface DetectedCli {
   state: CliState
   version: string | null
@@ -105,8 +111,8 @@ export class CliLocator {
   }
 
   /**
-   * The levels offered for a driver. The driver lists what has been live-verified; the owner's environment can widen it
-   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only,workspace-write`) while a level is being verified.
+   * The levels offered for a driver. The driver lists them; the owner's environment can take some away
+   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only`), and never adds one (RT.CC-4).
    */
   verifiedPermissions(driver: CodingDriver): CodingPermission[] {
     const raw = (this.options.env ?? process.env)[
@@ -114,7 +120,16 @@ export class CliLocator {
     ]
     if (raw === undefined) return [...driver.verifiedPermissions]
     const wanted = new Set(raw.split(',').map((item) => item.trim()))
-    return (['read-only', 'workspace-write', 'full'] as const).filter((level) => wanted.has(level))
+    return driver.verifiedPermissions.filter((level) => wanted.has(level))
+  }
+
+  /** Why this level can't be had for a driver, or null. */
+  levelProblem(driver: CodingDriver, level: CodingPermission): string | null {
+    if (!driver.verifiedPermissions.includes(level))
+      return `Score doesn’t run ${driver.label} with ${LEVEL_NAMES[level]}. Choose ${driver.verifiedPermissions.map((offered) => LEVEL_NAMES[offered]).join(' or ')} for this agent.`
+    return this.verifiedPermissions(driver).includes(level)
+      ? null
+      : `${driver.label} is not verified for ${level} access yet.`
   }
 
   invalidate(): void {
@@ -127,7 +142,9 @@ export class CliLocator {
    */
   async help(driver: CodingDriver, args: readonly string[]): Promise<string | null> {
     const answer = await this.ask(driver, args)
-    return answer?.exitCode === 0 ? answer.stdout : null
+    if (answer?.exitCode !== 0) return null
+    // `agy --help` writes it to stderr (1.6.1, 1.6.3).
+    return answer.stdout.trim() === '' ? answer.stderr : answer.stdout
   }
 
   /**

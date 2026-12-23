@@ -1,8 +1,8 @@
 import type { BotInputEvent } from '@score/contract'
 import fc from 'fast-check'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
-import { MadeUpClock } from '../score/docker-made-up.ts'
+import { MadeUpClock, realWork } from '../score/docker-made-up.ts'
 import {
   deskFolder,
   everythingIn,
@@ -14,6 +14,19 @@ import {
 
 // R6-7a, R6-7b, R6-7c: two people and two agents at one desk of Score's, in random orders, with crashes of the desk and of
 // Score. The viewer, the take-over, the lease and the table are the real ones.
+
+// The viewer asks the real disk who owns the socket.
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  const lstat = (path: string) => {
+    const look = real.lstat(path)
+    const done = () => realWork.delete(look)
+    realWork.add(look)
+    look.then(done, done)
+    return look
+  }
+  return { ...real, lstat }
+})
 
 let folder: Awaited<ReturnType<typeof deskFolder>>
 beforeAll(async () => void (folder = await deskFolder()))

@@ -1,0 +1,275 @@
+/* Git and Review, at the right of Code (the prototype's `.cside`). */
+[data-ui='bold'] .code-seg {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+[data-ui='bold'] .code-side > .code-seg {
+  display: flex;
+}
+
+[data-ui='bold'] .code-side > .code-seg > button {
+  flex: 1;
+}
+
+[data-ui='bold'] .code-side-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  transition: opacity 0.15s;
+}
+
+/* Read anew: only when that takes a moment, so that a tick doesn't make it flicker. */
+[data-ui='bold'] .code-side-in[data-waits] {
+  opacity: 0.75;
+  transition-delay: 0.3s;
+}
+
+[data-ui='bold'] .code-side .code-card {
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .code-grow {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-side .code-select {
+  min-width: 0;
+  margin: 0;
+}
+
+[data-ui='bold'] .code-branch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-branch-row > .code-select {
+  flex: 1 1 0;
+  text-overflow: ellipsis;
+}
+
+[data-ui='bold'] .code-branch-row > .code-grow {
+  flex-basis: 96px;
+}
+
+[data-ui='bold'] .code-pill[aria-disabled='true'],
+[data-ui='bold'] .code-icon[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+[data-ui='bold'] .code-both {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+/* The changes: a tick, the name, Git's letter, and the way back to the last commit. */
+[data-ui='bold'] .code-card .code-change {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+}
+
+[data-ui='bold'] .code-change[data-on] .code-path {
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-change > .code-path {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+}
+
+[data-ui='bold'] .code-change .code-quiet {
+  display: block;
+  font-family: var(--font-b);
+}
+
+[data-ui='bold'] .code-change-tick {
+  flex: none;
+  display: grid;
+  place-items: center start;
+  width: 20px;
+  min-height: 32px;
+}
+
+[data-ui='bold'] .code-change-tick > input {
+  margin: 0;
+}
+
+[data-ui='bold'] .code-letter {
+  flex: none;
+  color: var(--agent-saffron-name);
+  font-family: var(--font-m);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 15px;
+}
+
+[data-ui='bold'] .code-icon:hover:not([aria-disabled='true']) {
+  background: var(--field);
+}
+
+[data-ui='bold'] .code-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-commit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-commit textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-commit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* The name of an agent can be longer than the column. */
+[data-ui='bold'] .code-side .code-pill {
+  padding-block: var(--s1);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A subject can be as long as somebody made it. */
+[data-ui='bold'] .code-subject {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+[data-ui='bold'] .code-news {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .code-news[data-bad] {
+  border-color: var(--tag-ink);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
+}
+
+[data-ui='bold'] .code-news .code-icon {
+  margin: calc(-1 * var(--s1)) calc(-1 * var(--s2)) 0 0;
+  color: inherit;
+}
+
+[data-ui='bold'] .code-news ul {
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .code-news code {
+  font-family: var(--font-m);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-block {
+  display: block;
+  padding: var(--s3) var(--s4);
+  border-radius: 8px;
+  background: var(--field);
+  font-family: var(--font-m);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Review */
+[data-ui='bold'] .code-review-what {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin: 0;
+}
+
+[data-ui='bold'] .code-review-what dt {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-review-what dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-card .code-review p {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-card .code-review p.code-quiet {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-card .code-finding-text {
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* In the narrow column it takes the whole row. */
+@media (901px <= width <= 1280px) {
+  [data-ui='bold'] .code-commit-row .code-pill:not([data-first]) {
+    flex: 1 0 100%;
+    padding-inline: var(--s2);
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-side .code-select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] :is(.code-change-tick, .code-icon) {
+    width: 44px;
+    min-height: 44px;
+  }
+
+  /* The cross stands beside the first line. */
+  [data-ui='bold'] .code-news .code-icon {
+    margin-top: -12px;
+  }
+
+  /* A field under 16px makes a phone zoom in. */
+  [data-ui='bold'] .code-commit textarea {
+    font-size: 16px;
+  }
+}

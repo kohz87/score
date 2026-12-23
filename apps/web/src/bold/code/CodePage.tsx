@@ -11,6 +11,7 @@ import { written } from './code-words.ts'
 import { FolderSelect } from './FolderSelect.tsx'
 import { OpenFolder } from './OpenFolder.tsx'
 import { folderKeyOf, partsOfKey, workUnderAll, type FolderKey } from './tabs-model.ts'
+import './code-form.css'
 import './code-page.css'
 
 const NO_AGENTS: AgentSummary[] = []

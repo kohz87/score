@@ -16,10 +16,12 @@ const PROGRAMS = [
   {
     ...{ runtime: 'claude-code', label: 'Claude Code', short: 'cc', signedIn: 'Signed in' },
     ready: 'Ready · uses your Claude plan',
+    accepts: 'can read any file my account can',
   },
   {
     ...{ runtime: 'antigravity', label: 'Antigravity', short: 'ag', signedIn: 'Couldn’t check' },
     ready: 'Sign in by running agy in a terminal.',
+    accepts: 'can use the network and its own Google sign-in',
   },
 ]
 const web = { 'x-score-client': 'web' }
@@ -39,7 +41,7 @@ test.beforeEach(async ({ page }) => {
   await setScorePassword(page)
 })
 
-for (const { runtime, label, short, signedIn, ready } of PROGRAMS) {
+for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
   const NAME = `Use ${label} on this computer`
   const panel = (page: Page) => page.getByRole('form', { name: NAME })
   const theSwitch = (page: Page) => page.getByRole('switch', { name: NAME })
@@ -90,7 +92,7 @@ for (const { runtime, label, short, signedIn, ready } of PROGRAMS) {
           await dialog.getByLabel('Name', { exact: true }).fill(id)
           await dialog
             .getByRole('checkbox', {
-              name: new RegExp(`${label} can read any file my account can`),
+              name: new RegExp(`${label} ${accepts}`),
             })
             .check()
           await dialog.getByRole('button', { name: 'Add agent' }).click()

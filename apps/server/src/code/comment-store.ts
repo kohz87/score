@@ -124,6 +124,7 @@ export function shownComments(
       ...placeOf(anchorOf(row), files.get(row.path) ?? null),
       by: named({ kind: row.by_kind, id: row.by_id }),
       ...{ text: row.text, at: row.at, answerTo: row.answer_to, resolvedAt: row.resolved_at },
+      reviewId: row.review_id,
       sent:
         row.message_id === null
           ? null

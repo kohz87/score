@@ -1,0 +1,257 @@
+/* An ask of Code (RT.U4-8): in its dialog, under the bell, and as one row. The amber is that of every card that needs the
+   person (tokens.css --need-*); a custom look gives it Score's own pair (styles/protected-setup.css). */
+[data-ui='bold'] .code-ask-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-ask-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+[data-ui='bold'] .code-ask-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-height: calc(100dvh - 34px);
+  padding: var(--s5);
+}
+
+[data-ui='bold'] .code-ask-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .code-ask-head h2 {
+  margin: 0;
+  font-family: var(--font-d);
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+[data-ui='bold'] .code-ask-foot {
+  flex: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+  min-height: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* In the dialog the card has its own ground, and what is over the buttons scrolls as one. */
+[data-ui='bold'] .code-ask-dialog .code-ask {
+  overflow: hidden;
+  padding: var(--s4) 0 var(--s4) var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: var(--r-in);
+  background: var(--need-bg);
+}
+
+[data-ui='bold'] .code-ask-dialog .code-ask-body {
+  overflow-y: auto;
+}
+
+[data-ui='bold'] .code-ask-dialog .code-ask > * {
+  padding-right: var(--s4);
+}
+
+[data-ui='bold'] .code-ask-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+/* Each part keeps its height; the body scrolls. */
+[data-ui='bold'] .code-ask-body > * {
+  flex: none;
+}
+
+[data-ui='bold'] .code-ask :is(p, h4, ul, ol) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-ask :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .code-ask-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .code-ask-part > h4 {
+  color: var(--need-title);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-ask-words {
+  display: block;
+  padding: var(--s2) var(--s3);
+  border-radius: 8px;
+  background: var(--need-code-bg);
+  color: var(--ink);
+  font-family: var(--font-m);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-ask [data-new] {
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-ask-risk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 2px solid var(--need-title);
+  border-radius: 8px;
+}
+
+[data-ui='bold'] .code-ask-risk > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-ask-commits {
+  border-radius: 8px;
+  background: var(--need-code-bg);
+}
+
+/* Under the bell the panel scrolls, and a long list by itself. */
+[data-ui='bold'] .bold-request .code-ask-commits {
+  max-height: 264px;
+  overflow-y: auto;
+}
+
+[data-ui='bold'] .code-ask-commits > li {
+  padding: var(--s2) var(--s3);
+}
+
+[data-ui='bold'] .code-ask-commits > li + li {
+  border-top: 1px solid var(--need-line);
+}
+
+[data-ui='bold'] .code-ask-subject {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-ask-commits code {
+  display: block;
+  color: var(--need-sub);
+  font-family: var(--font-m);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-ask-state {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-ask-problem {
+  flex: none;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-ask-answers {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .code-ask-answers .btn {
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  background: var(--need-btn);
+  color: var(--need-btn-ink);
+  box-shadow: inset 0 0 0 1px var(--need-btn-line);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-ask-answers .btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+}
+
+[data-ui='bold'] .code-ask-answers .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* One row, in the terminal and among the cards of the side. */
+[data-ui='bold'] .code-ask-row {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--need-line);
+  border-radius: 8px;
+  background: var(--need-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .code-ask-row > .code-ask-row-words {
+  flex: 1 1 80px;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-family: var(--font-m);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .code-term .code-ask-row {
+  margin: 0 var(--s4) var(--s1);
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .code-ask-dialog {
+    width: calc(100vw - 24px);
+  }
+
+  [data-ui='bold'] .code-ask-frame {
+    padding: var(--s4);
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-ask-answers .btn {
+    min-height: 44px;
+  }
+}
