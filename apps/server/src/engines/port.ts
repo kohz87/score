@@ -66,6 +66,7 @@ import type {
   TaskActionRequestSchema,
   TaskFilter,
 } from '../hermes/index.ts'
+import type { ScreenPort } from '../desks/screen-port.ts'
 import type { EngineRegistry } from './registry.ts'
 
 // What the server needs of the engines behind it. Hermes' port is defined by this one (hermes/port.ts), so it goes on without
@@ -331,4 +332,6 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
 /** The guarded port with the registry beside it: what everything outside `engines/` and `hermes/` is handed. */
 export interface EnginePort extends ServerPort {
   readonly engines: EngineRegistry
+  /** The screens of Score's own desks by the desk's id: for the shared browser, which is no agent's. */
+  readonly desks?: ScreenPort | undefined
 }

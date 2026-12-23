@@ -57,6 +57,8 @@ export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
 export interface DeskKeeper extends Desks {
   /** Ends what an earlier server left. Until it is known what that is, no desk starts. */
   cleanUp(): Promise<void>
+  /** Where the sockets of a running one are; null for any other. It starts nothing, and isn't a use. */
+  pathsOf(id: DeskId): DeskPaths | null
   /** The person pressed "Try again" after three crashes. */
   tryAgain(id: DeskId): void
   /** "Forget this browser". Throws `DeskError` while it isn't off. */
@@ -299,6 +301,8 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
         }
       }
     },
+
+    pathsOf: (id) => desks.get(id)?.on?.place.paths ?? null,
 
     used(id) {
       const desk = desks.get(id)

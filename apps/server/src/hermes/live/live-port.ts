@@ -3,9 +3,10 @@ import type { ScoreDb } from '../../db/index.ts'
 import type { HermesPort, ObservationSink } from '../port.ts'
 import { AcceptedBuilds } from './accepted-builds.ts'
 import { LiveAgentTabs } from './agent-tabs.ts'
+import { BotTakeovers } from '../../desks/takeover.ts'
 import { BotScreens } from '../../desks/view/screens.ts'
 import { hermesScreenSource } from './bot-screen-source.ts'
-import { BotTakeovers } from './bot-takeover.ts'
+import { hermesLeaseKeeper } from './hermes-lease.ts'
 import { cachingRunner } from './config-cache.ts'
 import { createLiveConfigService } from './config.ts'
 import { registerStoredKeys } from './credentials.ts'
@@ -97,9 +98,13 @@ const LivePortCore = class LivePort {
       const broker = this.options.rewindBroker
       this.botTakeoversValue = new BotTakeovers({
         screens: this.botScreens,
-        ask: broker ? (profile, req, timeoutMs) => broker.ask(profile, req, timeoutMs) : undefined,
+        keeper: hermesLeaseKeeper({
+          ask: broker
+            ? (profile, req, timeoutMs) => broker.ask(profile, req, timeoutMs)
+            : undefined,
+          profileHome: this.botProfileHome,
+        }),
         db: this.options.db,
-        profileHome: this.botProfileHome,
       })
     }
     return this.botTakeoversValue

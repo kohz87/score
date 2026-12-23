@@ -77,6 +77,17 @@ test('it goes off after 15 minutes without use, and never while a person has it 
   expect(desks.state('lead')).toEqual({ state: 'off', reason: null })
 })
 
+test('looking where a screen is starts nothing and isn’t a use', async () => {
+  const { clock, desks, started } = await ready()
+  expect(desks.pathsOf('lead')).toBeNull()
+  expect(started).toHaveLength(0)
+  const paths = await clock.until(desks.open('lead', never))
+  await clock.pass(IDLE_MS - 1000)
+  expect(desks.pathsOf('lead')).toEqual(paths)
+  await clock.pass(2000)
+  expect(desks.pathsOf('lead')).toBeNull()
+})
+
 test('after a crash the next open starts it; three in ten minutes, and it waits for the person', async () => {
   const { clock, desks, started } = await ready()
   for (let n = 1; n <= 3; n += 1) {
