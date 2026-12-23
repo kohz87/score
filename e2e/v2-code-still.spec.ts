@@ -45,6 +45,12 @@ for (const [width, height] of [
       }
     }
     await expect(refuse).toBeVisible()
+    // The last of the cards that aren't held may come after a pause: until then there may be nothing to scroll.
+    await expect
+      .poll(() =>
+        page.locator('.bold-needs-scroll').evaluate((one) => one.scrollHeight - one.clientHeight),
+      )
+      .toBeGreaterThan(100)
     await settled()
     await refuse.scrollIntoViewIfNeeded()
     // At the very top nothing is held: there a new card shows itself.
