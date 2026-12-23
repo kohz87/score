@@ -63,6 +63,7 @@ for (const scheme of ['dark', 'light'] as const)
     { width: 1180, height: 800 },
     { width: 1100, height: 800 },
     { width: 1000, height: 800 },
+    { width: 960, height: 800 },
     { width: 390, height: 844 },
   ])
     test.describe(`${scheme} ${size.width}px`, () => {
@@ -112,7 +113,9 @@ for (const scheme of ['dark', 'light'] as const)
           .locator('.board-tools > button')
           .evaluateAll((all) => new Set(all.map((one) => one.getBoundingClientRect().top)).size)
         expect(rows).toBe(phone ? 2 : 1)
-        for (const one of await page.locator('.board-head select, .board-tools button').all())
+        for (const one of await page
+          .locator('.board-head select, .board-tools button:visible')
+          .all())
           expect((await edges(one)).height).toBe(phone ? 44 : 40)
         expect(await overlaps(page, PARTS)).toEqual([])
         // The cards are where the prototype has them.

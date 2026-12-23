@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { capsOf, KEYS } from './board-keys.ts'
 import { agentOf, testCard, TestBoard } from './board-test-server.ts'
 import { cardWith, openBoards } from './boards-test-helpers.tsx'
 import { actsOfTab } from './use-board.ts'
@@ -175,6 +176,57 @@ test('what an agent just drew has a button of its own, for a minute', async () =
   fireEvent.click(button('Undo what designer drew'))
   await waitFor(() => expect(board.copy.items.size).toBe(2))
   expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
+})
+
+test('without the panel the button stands with Undo, for the same minute, and the focus goes to the board', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    ...{
+      matches: query === '(max-width: 1180px)',
+      addEventListener() {},
+      removeEventListener() {},
+    },
+  }))
+  await openBoards([board])
+  expect(screen.queryByText('Ask an agent to draw')).toBeNull()
+  vi.useFakeTimers()
+  const draw = () =>
+    board.act({ type: 'add', item: testCard({ y: 400 }) }, agentOf('designer'), 'run-1')
+  act(() => void draw())
+  act(() => void vi.advanceTimersByTime(59_000))
+  expect(button('Undo').parentElement!.contains(button('Undo what designer drew'))).toBe(true)
+  act(() => void vi.advanceTimersByTime(1_000))
+  expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
+  act(() => void draw())
+  vi.useRealTimers()
+  fireEvent.click(button('Undo what designer drew'))
+  expect(document.activeElement).toBe(canvas())
+  await waitFor(() => expect(board.copy.items.size).toBe(2))
+  expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
+})
+
+test('the list of keys is the table of the keyboard, and the focus goes back to where it was opened', async () => {
+  await openBoards([board])
+  const list = () => document.querySelector('dialog')
+  const shown = () =>
+    [...list()!.querySelectorAll('.board-keys > div')].map((row) => [
+      [...row.querySelectorAll('kbd')].map((cap) => cap.textContent),
+      row.querySelector('dd')!.textContent,
+    ])
+  act(() => canvas().focus())
+  expect(key('?', { shiftKey: true })).toBe(true)
+  expect(shown()).toEqual(KEYS.map((row) => [capsOf(row), row.words]))
+  // Under the open list the keys of the board are off.
+  act(() => canvas().focus())
+  expect(key('s')).toBe(false)
+  fireEvent(list()!, new Event('cancel', { cancelable: true }))
+  expect(list()).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(canvas()))
+  act(() => button('Keys').focus())
+  expect(key('?')).toBe(false)
+  fireEvent.click(button('Keys'))
+  fireEvent.click(screen.getByText('Close', { selector: 'button' }))
+  await waitFor(() => expect(document.activeElement).toBe(button('Keys')))
+  expect(board.copy.items.size).toBe(2)
 })
 
 test('the export shows Mermaid and saves an SVG under the board’s name', async () => {

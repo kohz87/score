@@ -15,6 +15,9 @@ import { BoardItemView, type ItemActs } from './BoardItemView.tsx'
 import { BoardLines } from './BoardLines.tsx'
 import { BoardQuestion } from './BoardQuestion.tsx'
 
+/** Where the focus goes back to when a dialog that a key opened closes. */
+export const CANVAS = 'board-canvas'
+
 /** Room for a question below its card, so that the canvas can be scrolled to all of it. */
 const ASKS = { w: 300, h: 320 }
 
@@ -71,6 +74,7 @@ export function BoardCanvas({
   return (
     <div
       ref={scroller}
+      id={CANVAS}
       className="board-canvas"
       data-canvas=""
       // One stop of the page's Tab order. The focus stays here while keys go from card to card, so that a card that somebody

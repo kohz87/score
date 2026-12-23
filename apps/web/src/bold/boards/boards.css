@@ -50,6 +50,11 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   font-size: var(--text-quiet);
 }
 
+[data-ui='bold'] .board-hint svg {
+  width: 14px;
+  height: 14px;
+}
+
 [data-ui='bold'] .board-select {
   max-width: min(320px, 100%);
   height: var(--btn-h);
@@ -64,6 +69,7 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
 
 /* The tool row */
 [data-ui='bold'] .board-tools {
+  position: relative;
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -84,7 +90,7 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   white-space: nowrap;
 }
 
-[data-ui='bold'] :is(.board-tool, .board-zoom):hover:not(:disabled) {
+[data-ui='bold'] :is(.board-tool, .board-zoom, .board-quiet):hover:not(:disabled) {
   background: var(--field);
 }
 
@@ -99,6 +105,14 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   background: var(--you);
   color: var(--need-btn-ink);
   font-weight: 600;
+}
+
+/* Together at the end, also when they take a line of their own. */
+[data-ui='bold'] .board-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
 }
 
 [data-ui='bold'] .board-zooms {
@@ -116,6 +130,42 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   background: transparent;
   color: var(--ink2);
   font-size: 16px;
+}
+
+[data-ui='bold'] .board-quiet {
+  height: var(--btn-h);
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-in);
+  background: transparent;
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+/* What an agent has just drawn hangs under Undo, over the canvas: in the row it would push the tools into another line, and
+   every card would move away under the finger, and back a minute later. */
+[data-ui='bold'] .board-undo {
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+[data-ui='bold'] .board-drawn {
+  /* Below the whole tool row, however many lines it has, and sideways where Undo is: that side has no value here. */
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--s2));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .board-drawn .board-tool {
+  max-width: min(320px, calc(100vw - 2 * var(--head-x)));
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  text-overflow: ellipsis;
 }
 
 [data-ui='bold'] .board-percent {
@@ -191,6 +241,47 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   white-space: pre;
 }
 
+/* The list of the keys: two columns, one on a phone */
+[data-ui='bold'] .board-keys-when {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .board-keys {
+  margin: 0;
+  columns: 2;
+  column-gap: var(--s6);
+}
+
+[data-ui='bold'] .board-keys > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+  break-inside: avoid;
+}
+
+/* What makes something new begins the second column. */
+[data-ui='bold'] .board-keys > div:nth-child(9) {
+  break-before: column;
+}
+
+[data-ui='bold'] .board-keys dt {
+  flex: none;
+  display: flex;
+  gap: var(--s1);
+  width: 140px;
+}
+
+[data-ui='bold'] .board-keys dd {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* In a low window the list scrolls and has the focus: its ring is inside, whole. */
+[data-ui='bold'] .bold-move-body:has(.board-keys):focus-visible {
+  outline-offset: -2px;
+}
+
 /* The panel */
 [data-ui='bold'] .board-ask {
   flex: none;
@@ -234,14 +325,31 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   max-width: none;
 }
 
+@media (max-width: 1180px) {
+  /* What Connect says next takes a second line instead of more room, so that the row doesn't break and move the cards. */
+  [data-ui='bold'] .board-tool-connect {
+    flex: 0 0 106px;
+    padding: 0 var(--s2);
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 700px) {
+  /* Undo is in the second line, anywhere: they begin where the tools do. */
+  [data-ui='bold'] .board-drawn {
+    left: var(--head-x);
+    align-items: flex-start;
+  }
+}
+
 @media (max-width: 600px) {
   /* The bar of the shell is fixed over the page's end. */
   [data-ui='bold'] .main:has(.board-page) {
     padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Two rows that share both edges. What Connect says next takes a second line instead of more room, so that no card
-     moves away under the finger. */
+  /* Two rows that share both edges. */
   [data-ui='bold'] .board-tool {
     padding: 0 var(--s3);
     font-size: 13px;
@@ -251,10 +359,16 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
     gap: 0;
   }
 
+  /* No room for it in two rows, and a phone has no keys; "?" still opens the list. */
+  [data-ui='bold'] .board-tools .board-quiet {
+    display: none;
+  }
+
+  [data-ui='bold'] .board-keys {
+    columns: auto;
+  }
+
   [data-ui='bold'] .board-tool-connect {
     flex: 1 1 80px;
-    padding: 0 var(--s2);
-    line-height: 1.2;
-    white-space: normal;
   }
 }

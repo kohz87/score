@@ -1,0 +1,219 @@
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type {
+  AppCheck,
+  AppCheckRequest,
+  AppCreateRequest,
+  AppData,
+  AppDetail,
+  AppJson,
+  AppPatch,
+  AppSummary,
+  AppVersionRequest,
+} from '@score/contract'
+import { PERSON } from '../domain/boards/apply.ts'
+import { todayKey } from '../domain/reports-time.ts'
+import { HttpError } from '../errors.ts'
+import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
+import { findProblems, problemsIn, type Found } from './problems.ts'
+import type { Renewal } from './renewal.ts'
+import { pageOf, readSource, type SourceDeps } from './source.ts'
+import {
+  addVersion,
+  createApp,
+  decideVersion,
+  deleteApp,
+  freeAppName,
+  listApps,
+  makerOf,
+  movedTo,
+  patchApp,
+  readApp,
+  readData,
+  readPage,
+  renewedApp,
+  restoreVersion,
+  saveState,
+  sha256Of,
+  summaryOf,
+  undeleteApp,
+} from './store.ts'
+import { lostSince } from './tidy.ts'
+import { usedOn } from './today.ts'
+
+/** Without what depends on the browser that asks. */
+export type App = Omit<AppDetail, 'scripts'>
+
+/** The way in to apps. All of it is the person's, but for `propose`. */
+export interface Apps {
+  list(): AppSummary[]
+  read(id: string): App
+  page(id: string, n: number): string
+  data(id: string): AppData
+  check(request: AppCheckRequest): Promise<AppCheck>
+  create(request: AppCreateRequest): Promise<App>
+  saveVersion(id: string, request: AppVersionRequest): Promise<{ app: App; changed: boolean }>
+  /** A version of an agent's: it waits for a person. */
+  propose(
+    id: string,
+    version: { html: string; agentId: string; runId: string | null; note: string },
+  ): Promise<{ changed: boolean }>
+  /** `restore` makes a new version with the text of an old one. */
+  decide(id: string, n: number, what: 'accept' | 'decline' | 'restore' | 'forget'): Promise<App>
+  change(id: string, patch: AppPatch): Promise<App>
+  remove(id: string): Promise<void>
+  undelete(id: string): Promise<App>
+  saveState(id: string, state: AppJson): void
+}
+
+export interface AppsDeps extends SourceDeps {
+  ingest: Ingest
+  renewal?: Renewal
+  clock?: () => number
+}
+
+/** Pages whose problems are remembered, by their text's hash. */
+const REMEMBERED = 50
+const NOTE_MAX = 500
+
+export function createApps({ ingest, renewal, clock = Date.now, ...sources }: AppsDeps): Apps {
+  const { db } = sources
+
+  /** Through the one queue of writers: the events leave in the order of the changes. */
+  async function write<T>(
+    apply: (sqlite: DatabaseSync, now: string) => { value: T; drafts: DomainEventDraft[] },
+  ): Promise<T> {
+    const made: T[] = []
+    await ingest.submit({
+      source: 'apps',
+      identity: randomUUID(),
+      apply({ sqlite, now }) {
+        const { value, drafts } = apply(sqlite, now)
+        made.push(value)
+        return drafts
+      },
+    })
+    return made[0]!
+  }
+  const upserted = (sqlite: DatabaseSync, id: string): DomainEventDraft => ({
+    type: 'app.upserted',
+    data: { ...summaryOf(sqlite, id), deleted: false },
+  })
+  /** Changes one app and tells everybody, unless nothing changed. */
+  const changing = (id: string, act: (sqlite: DatabaseSync, now: string) => boolean) =>
+    write((sqlite, now) => {
+      const value = act(sqlite, now)
+      return { value, drafts: value ? [upserted(sqlite, id)] : [] }
+    })
+
+  // Reading a page of 2 MB takes a while, and its text never changes.
+  const known = new Map<string, Found>()
+  const problemsOf = (sha256: string, html: () => string): Found => {
+    const found = known.get(sha256) ?? findProblems(html())
+    known.delete(sha256)
+    known.set(sha256, found)
+    if (known.size > REMEMBERED) known.delete(known.keys().next().value!)
+    return found
+  }
+
+  const read = (id: string): App =>
+    db.read((sqlite) => {
+      const { sha256, ...app } = readApp(sqlite, id)
+      const found = problemsOf(sha256, () => readPage(sqlite, id, app.version))
+      return {
+        ...app,
+        today: usedOn(sqlite, id, todayKey(clock())),
+        problems: problemsIn(found, app.madeBy?.name ?? null),
+        refreshProblem: renewal?.problem(sqlite, id) ?? null,
+      }
+    })
+
+  return {
+    read,
+    list: () => db.read(listApps),
+    page: (id, n) => db.read((sqlite) => readPage(sqlite, id, n)),
+    data: (id) => db.read((sqlite) => readData(sqlite, id)),
+    async check(request) {
+      const { html, name, maker } = await readSource(sources, request)
+      const found = problemsOf(sha256Of(html), () => html)
+      return db.read((sqlite) => ({
+        name: freeAppName(sqlite, name),
+        problems: problemsIn(found, makerOf(sqlite, maker)?.name ?? null),
+      }))
+    },
+    async create({ name, ...request }) {
+      const source = await readSource(sources, request)
+      const { roomId, file } = request
+      const id = await write((sqlite, now) => {
+        const { html, maker } = source
+        const origin = { roomId, file, maker }
+        const first = { html, by: PERSON, runId: null, note: '' }
+        const value = createApp(sqlite, name ?? source.name, origin, first, now)
+        return { value, drafts: [upserted(sqlite, value)] }
+      })
+      return read(id)
+    },
+    async saveVersion(id, request) {
+      const { html, maker } = await readSource(sources, request)
+      const { roomId, file } = request
+      const changed = await changing(id, (sqlite, now) => {
+        const added = addVersion(sqlite, id, { html, by: PERSON, runId: null, note: '' }, now)
+        if (added) movedTo(sqlite, id, { roomId, file, maker })
+        return added
+      })
+      return { app: read(id), changed }
+    },
+    async propose(id, { html, agentId, runId, note }) {
+      const page = pageOf(Buffer.from(html))
+      const by = { kind: 'agent', id: agentId } as const
+      const line = note.slice(0, NOTE_MAX).toWellFormed().replace(/[\s\p{Cc}]+/gu, ' ').trim() // prettier-ignore
+      const changed = await changing(id, (sqlite, now) =>
+        addVersion(sqlite, id, { html: page, by, runId, note: line }, now),
+      )
+      return { changed }
+    },
+    async decide(id, n, what) {
+      await changing(id, (sqlite, now) =>
+        what === 'restore'
+          ? restoreVersion(sqlite, id, n, PERSON, now)
+          : decideVersion(sqlite, id, { do: what, n }, now),
+      )
+      return read(id)
+    },
+    async change(id, { refresh: wish, ...patch }) {
+      await write((sqlite, now) => {
+        const drafts: DomainEventDraft[] = []
+        // A new name goes in first: a job's text names the app.
+        patchApp(sqlite, id, patch, now)
+        if (wish !== undefined) {
+          const chosen = renewal?.choose(sqlite, renewedApp(sqlite, id), wish, now)
+          if (!chosen && typeof wish !== 'string')
+            throw new HttpError(409, 'conflict', 'Score can’t renew an app on a schedule yet.')
+          const refresh = chosen?.refresh ?? (wish as 'never' | 'on_open')
+          patchApp(sqlite, id, { refresh }, now)
+          drafts.push(...(chosen?.drafts ?? []))
+        }
+        return { value: undefined, drafts: [upserted(sqlite, id), ...drafts] }
+      })
+      return read(id)
+    },
+    remove: (id) =>
+      write((sqlite, now) => {
+        const data = { ...summaryOf(sqlite, id), deleted: true, updatedAt: now }
+        const drafts = renewal?.deleted(sqlite, renewedApp(sqlite, id), true, now) ?? []
+        deleteApp(sqlite, id, now)
+        return { value: undefined, drafts: [{ type: 'app.upserted', data }, ...drafts] }
+      }),
+    async undelete(id) {
+      await write((sqlite, now) => {
+        if (!undeleteApp(sqlite, id, lostSince(Date.parse(now)), now))
+          return { value: undefined, drafts: [] }
+        const drafts = renewal?.deleted(sqlite, renewedApp(sqlite, id), false, now) ?? []
+        return { value: undefined, drafts: [upserted(sqlite, id), ...drafts] }
+      })
+      return read(id)
+    },
+    // Not through the queue: an app may save every two seconds, nobody is told, and each entry there leaves a row.
+    saveState: (id, state) => db.tx((sqlite) => saveState(sqlite, id, state)),
+  }
+}
