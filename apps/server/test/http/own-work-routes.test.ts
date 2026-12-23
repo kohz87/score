@@ -163,3 +163,44 @@ test('a job of Hermes still answers the changes it always did, and moves as a co
   })
   expect(hermesWrites).toEqual(['patchRoutine'])
 })
+
+test('keeping the jobs on the agent’s model keeps Score’s own too, whatever it changes to', async () => {
+  const make = (title: string, more: object = {}) =>
+    w.post('/api/agents/builder/routines', {
+      ...{ title, prompt: 'Look.', schedule: '0 9 * * *', timezone: 'UTC' },
+      ...more,
+    })
+  const jobs = async () =>
+    (await w.get('/api/agents/builder/routines')).json().items as {
+      id: string
+      title: string
+      model: string | null
+    }[]
+  await w.hermes.createRoutine(
+    'builder',
+    { title: 'Old', prompt: 'Look.', schedule: '0 9 * * *' },
+    'j',
+  )
+  await make('Follows')
+  await make('Set', { model: { model: 'local-gpt-mini', provider: 'local' } })
+  const now = (await w.get('/api/agents/builder')).json().model.id as string
+  const pinned = (await w.post('/api/agents/builder/routines/pin')).json().pinned as string[]
+  const kept = await jobs()
+  expect(kept.filter(({ id }) => pinned.includes(id)).map(({ title }) => title)).toEqual([
+    'Follows',
+    'Old',
+  ])
+  expect(Object.fromEntries(kept.map(({ title, model }) => [title, model]))).toEqual({
+    ...{ Follows: now, Old: now, Set: 'local-gpt-mini' },
+  })
+  // Pressed again it finds nothing that follows.
+  expect((await w.post('/api/agents/builder/routines/pin')).json()).toEqual({ pinned: [] })
+  // Another agent's jobs were not asked about.
+  await w.post('/api/agents/lead/routines', {
+    title: 'Other',
+    prompt: 'Look.',
+    schedule: '0 9 * * *',
+  })
+  await w.post('/api/agents/builder/routines/pin')
+  expect((await w.get('/api/agents/lead/routines')).json().items[0].model).toBeNull()
+})

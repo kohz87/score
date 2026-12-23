@@ -130,8 +130,30 @@ export function registerRoutineRoutes(
   // Decision 182: before the agent's model changes, keep its following jobs on the model it has now.
   app.post('/api/agents/:agentId/routines/pin', mutation, async (request) => {
     const { agentId } = AgentParamsSchema.parse(request.params)
-    return RoutinesPinnedSchema.parse({ pinned: await port.pinFollowingRoutines(agentId) })
+    // Hermes first: when it refuses, none of Score's own has changed.
+    const pinned = await port.pinFollowingRoutines(agentId)
+    return RoutinesPinnedSchema.parse({ pinned: [...pinned, ...(await pinOwn(agentId))] })
   })
+  /** Hermes pins only its own jobs; Score's follow the agent's model too, so they are kept here. */
+  async function pinOwn(agentId: string): Promise<string[]> {
+    const following = db
+      ? db.read((sqlite) => jobsOf(sqlite, agentId)).filter((one) => !one.model)
+      : []
+    if (!following.length) return []
+    const agent = (await port.engines.listAgentDetails()).find(({ id }) => id === agentId)
+    if (!agent?.model)
+      throw new HttpError(409, 'conflict', 'Couldn’t read the agent’s model, so no job was kept.')
+    const { id: model, via } = agent.model
+    const offers = (await port.listModels(undefined, undefined, Infinity).catch(() => [])).filter(
+      (one) => one.model === model,
+    )
+    const offer =
+      offers.find((one) => one.provider === via || one.providerLabel === via) ??
+      (offers.length === 1 ? offers[0] : undefined)
+    const pin = { model, provider: offer?.provider || null }
+    for (const { id } of following) await port.patchRoutine(id, { model: pin })
+    return following.map(({ id }) => id)
+  }
   app.patch('/api/routines/:routineId', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)
     const req = PatchRepeatingJobSchema.parse(request.body)

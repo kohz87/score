@@ -157,7 +157,8 @@ export function BoldShellFrame() {
         state: { terminalFrom: `${location.pathname}${location.search}` },
       })
   }, [onTerminal, navigate, location.state, location.pathname, location.search])
-  useEffect(() => {
+  // In the same step as the page: a key pressed right after Back must not meet the listener of the page just left.
+  useLayoutEffect(() => {
     if (preview || !terminalOffered) return
     function onKeyDown(event: KeyboardEvent) {
       if (!isTerminalShortcut(event)) return

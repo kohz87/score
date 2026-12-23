@@ -121,8 +121,11 @@ const cards = (page: Page) => page.locator('.bold-needs-page [data-pin-key]')
 const badge = (page: Page) => page.locator('.bold-nav-count, .bold-tab-count')
 
 /** What a card looks like, without what only its place decides: the job name, its order, its width. */
-const look = (page: Page, key: string) =>
-  page.locator(`[data-pin-key="${key}"]`).evaluate((card) => {
+const look = async (page: Page, key: string) => {
+  const card = page.locator(`[data-pin-key="${key}"]`)
+  // The agent's mark comes with the team, which may be read after the card.
+  await expect(card.locator('.bold-request-head .agent-glyph')).toBeVisible()
+  return card.evaluate((card) => {
     const copy = card.cloneNode(true) as HTMLElement
     copy.querySelector('.bold-request-job')?.remove()
     for (const name of ['data-pin-rank', 'style']) copy.removeAttribute(name)
@@ -150,6 +153,7 @@ const look = (page: Page, key: string) =>
       parts: [...card.querySelectorAll('button, code, .bold-request-head')].map(style),
     }
   })
+}
 
 for (const scheme of ['dark', 'light'] as const) {
   for (const size of sizes) {

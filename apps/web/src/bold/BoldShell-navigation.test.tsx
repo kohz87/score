@@ -38,6 +38,35 @@ test('Ctrl+` opens the terminal and returns, but not while typing', async () => 
   await waitFor(() => expect(router.state.location.pathname).toBe('/b/agents'))
 })
 
+test('Ctrl+` pressed the moment Back has left the terminal opens it again', async () => {
+  shellState.terminalFixture = { terminal: true, terminalUnavailable: null }
+  const router = open('/b/agents')
+  fireEvent.click(await screen.findByRole('button', { name: 'Terminal' }))
+  await screen.findByRole('button', { name: '← Back' })
+  // As in a browser: act() would run every effect before the key, and hide a listener that is a step behind the page.
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const before = env.IS_REACT_ACT_ENVIRONMENT
+  env.IS_REACT_ACT_ENVIRONMENT = false
+  try {
+    const pressed = new Promise<void>((resolve) => {
+      const watch = new MutationObserver(() => {
+        if (document.querySelector('.bold-terminal-back')) return
+        watch.disconnect()
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: '`', ctrlKey: true, bubbles: true }),
+        )
+        resolve()
+      })
+      watch.observe(document.body, { childList: true, subtree: true })
+    })
+    void router.navigate('/b/agents')
+    await pressed
+    await waitFor(() => expect(router.state.location.pathname).toBe('/b/terminal'))
+  } finally {
+    env.IS_REACT_ACT_ENVIRONMENT = before
+  }
+})
+
 // was: 'opening the same run again after the phone sheet was closed opens the sheet again'
 test('an old ?run= address lands on the Recipes page’s run every time, even the same one again', async () => {
   shellState.phone = true
