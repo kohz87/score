@@ -38,3 +38,23 @@ export const FAKE_PAGE = `Here is a first page for the harbour walk.
 \`\`\`
 
 Tell me what to change.`
+
+/** 84 lines of code between two sentences: long enough to fold in the chat (RT.U1-25). */
+export const FAKE_CODE = [
+  'Here is the list of stops.',
+  '',
+  '```ts',
+  "import { minutes } from './time.ts'",
+  '',
+  'export const stops = [',
+  ...Array.from(
+    { length: 78 },
+    (_, i) => `  { name: 'Stop ${i + 1}', walk: minutes(${5 + ((i * 7) % 12)}) },`,
+  ),
+  ']',
+  "export const title = 'Harbour walk'",
+  'export const last = stops.at(-1)',
+  '```',
+  '',
+  'Each stop has its name and the minutes to the next one.',
+].join('\n')
