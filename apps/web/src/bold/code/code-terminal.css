@@ -111,4 +111,9 @@
     order: 1;
     flex: 1 0 100%;
   }
+
+  /* A command that asks needs a row of its own, and the field stays whole under it. */
+  [data-ui='bold'] .code-term:has(.code-ask-row) {
+    height: 250px;
+  }
 }

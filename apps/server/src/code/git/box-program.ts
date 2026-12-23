@@ -154,7 +154,9 @@ function state() {
     if (rows.length === ask.most || size > 3000000) break
     rows.push({ line: row.line, from: row.from, entry: entryOf(row, seen.ref), binary: isBinary(row.path) })
   }
+  const name = seen.ref?.startsWith('refs/heads/') ? bytes(seen.ref.slice(11)).toString('utf8') : null
   return {
+    there: name !== null && git('there', { fill: { '{there}': 'refs/remotes/*/' + name } }).out !== '',
     ...{ heads: seen.heads, ref: seen.ref, rows, more: seen.rows.length - rows.length },
     branches: git('branches', { max: 1000000 }).out,
     // One broken commit ends the list there; those before it are shown.

@@ -138,6 +138,7 @@ export function stateOf(raw: RawState, hooks: boolean): GitState {
     branches,
     head: GitCommitIdSchema.safeParse(oid).data ?? null,
     ...{ ahead: Number(ahead), behind: Number(behind) },
+    atRemote: raw.there || head('ab') !== undefined,
     remote: remoteOf(settings, branch),
     changes: shown,
     notShown: raw.more + changes.length - shown.length,

@@ -24,14 +24,16 @@ export abstract class FakePortRuns extends FakePortTasks {
   readonly botTakeovers = new FakeBotTakeovers()
   /**
    * Scripted agents for tests and e2e (PLAN 7.5a): called when a run starts, with the input as Hermes would receive it
-   * (an orchestration capability included). May return the reply text; the run completes afterwards.
+   * (an orchestration capability included). May return the reply text; the run completes afterwards. `ownSteps`: it has stored
+   * the steps it took, so none are made up for it.
    */
-  runHook?: (run: {
-    agentId: string
-    input: string
-    turnId: string
-    runId: string
-  }) => Promise<{ text?: string; hold?: boolean; fail?: boolean; lose?: boolean } | void>
+  runHook?: (run: { agentId: string; input: string; turnId: string; runId: string }) => Promise<{
+    text?: string
+    hold?: boolean
+    fail?: boolean
+    lose?: boolean
+    ownSteps?: boolean
+  } | void>
 
   private readonly refusals = new Map<string, number>()
 
@@ -83,7 +85,7 @@ export abstract class FakePortRuns extends FakePortTasks {
       const withImages = seen
         ? { ...base, text: `${base.text} I can see ${seen} image${seen === 1 ? '' : 's'}.` }
         : base
-      const response = received
+      let response = received
         ? { ...withImages, text: `${withImages.text} I received: ${received}.` }
         : withImages
       let cancelled = false
@@ -136,6 +138,7 @@ export abstract class FakePortRuns extends FakePortTasks {
           }
           if (hooked && typeof hooked.text === 'string') replyText = hooked.text
           failRun = hooked?.fail === true
+          if (hooked?.ownSteps) response = { ...response, tools: [] }
         }
         // Demo hook (decision 128): "ask me" makes the agent ask the person and wait; "ask me to pick" offers options,
         // "ask me to choose several" lets several be picked. The reply then says what it got. The run waits outside the

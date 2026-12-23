@@ -6,6 +6,7 @@ import { LoadProblem } from '../components/LoadProblem.tsx'
 import { useWorkspace, workspaceKey } from '../routes/team/workspace-queries.ts'
 import { problem } from './agent-more/MoreCard.tsx'
 import { agentDisplayName, onTeam } from './bold-agents.ts'
+import { CommitAuthorCard } from './code/CommitAuthorCard.tsx'
 import { directOnlyNote, isDirectOnly } from './direct-only.ts'
 import { RemoveConfirm } from './RemoveConfirm.tsx'
 import {
@@ -322,6 +323,7 @@ export function BoldWorkspaces({
         {team.some((agent) => !isCoding(agent)) &&
           ' A Hermes agent has one folder: use “Use as its folder” to switch it.'}
       </p>
+      <CommitAuthorCard />
     </div>
   )
 }

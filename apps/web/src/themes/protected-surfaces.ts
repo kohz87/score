@@ -197,6 +197,11 @@ export const protectedClasses = [
   'app-run-row',
   'app-waiting',
   'app-asks',
+  // RT.U4-8: a push, a pull or a risky command of Code: its dialog, the card, the answers, and the row that says it waits
+  'code-ask-dialog',
+  'code-ask',
+  'code-ask-answers',
+  'code-ask-row',
   // Permission, sandbox and password screens
   'rules-card',
   'team-permissions',

@@ -17,6 +17,7 @@ import { saveCandidates, SaveToKnowledge } from '../../routes/knowledge/SaveToKn
 import { ComposerNotice } from '../../routes/chat/ComposerNotice.tsx'
 import { focusTaken, useEditSaid, useIsEditing, useWantsFocus } from '../message-edit/edit-store.ts'
 import { useEditButton } from '../message-edit/use-edit-button.tsx'
+import { ChangeCard } from '../code/ChangeCard.tsx'
 import { ReplyGroup, type ReplyGroupParts } from './ReplyGroup.tsx'
 import { ReplyRemedy } from './ReplyRemedy.tsx'
 import { clearPickedVersion, groupKey, groupReplies, isFailedReply } from './reply-versions.ts'
@@ -285,6 +286,7 @@ export function BoldMessage({
           <MessageVersionControl messageId={message.id} versions={versions} onSelect={onView} />
         }
       />
+      <ChangeCard key={`changes-${message.id}`} message={message} readOnly={readOnly} />
       {replyGroup && (
         <div className="bold-reply-versions">
           {replyGroup.pager}

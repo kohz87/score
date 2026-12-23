@@ -87,7 +87,8 @@ export class Workspace {
     return this.mutations.move(fromInput, toInput)
   }
 
-  async remove(input: string, recursive: boolean): Promise<void> {
-    return this.mutations.remove(input, recursive)
+  /** `etag`: only while the file is still that one. */
+  async remove(input: string, recursive: boolean, etag?: string): Promise<void> {
+    return this.mutations.remove(input, recursive, etag)
   }
 }

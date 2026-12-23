@@ -10,7 +10,7 @@ const big = (path: string, size: number) => ({ path, diff: `+${'x'.repeat(size -
 test('asked, reading, answered: its findings stand at their lines, everything else stays in the chat', async () => {
   const h = commentPlace()
   h.file('a.ts', 'zero\none\ntwo\nthree\n')
-  const review = await h.ok('POST', url, ask)
+  const review = await h.ok<{ id: string }>('POST', url, ask)
   expect(review).toMatchObject({ state: 'asked', branch: BRANCH, commitId: COMMIT, folder: AGENT })
   const [message] = h.messages()
   expect(message!.parts).toMatchObject([
@@ -42,6 +42,8 @@ test('asked, reading, answered: its findings stand at their lines, everything el
   // Written on the commit's text, and shown where that stands in today's file.
   const shown = await h.comments(AGENT)
   expect(shown).toHaveLength(2)
+  // Each stands under its review.
+  expect(shown.map(({ reviewId }) => reviewId)).toEqual([review.id, review.id])
   expect(shown).toMatchObject([
     { path: 'a.ts', text: 'this is never used', lineText: 'two', line: 3, place: 'moved' },
     { path: 'a.ts', text: 'named in full', lineText: 'one', line: 2, sent: null },

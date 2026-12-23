@@ -413,7 +413,8 @@ ask fails, with a sentence.
 What Code keeps in `$SCORE_HOME/code/`, all of it part of a backup of that folder:
 - `undo/`: what you discarded, for 7 days. Without it “Undo” can't bring it back.
 - `<key>.git`: Score's copy for push and pull, one for each folder. It can be deleted while Score is stopped, and is made again; the next
-  question may then list more commits. Score never deletes one by itself.
+  question may then list more commits. It goes with the project or
+  the agent it was made for, together with your yes to its address.
 - `transfer/` and `bin/`: only while something runs.
 
 Commands, their output and answered questions are kept for 30 days, at most 500 of a folder. After a restore, what was running is called lost.

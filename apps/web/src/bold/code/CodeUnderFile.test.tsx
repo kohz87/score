@@ -135,9 +135,15 @@ test('arrow up brings the last lines back, and clear empties only this screen', 
 }, 30_000)
 
 test('a command that asks first says that it waits', async () => {
-  await open()
+  const { hold } = await open()
+  // Until its card can be read, the sentence stands alone.
+  const free = hold('/api/code/asks')
   give('rm -rf dist')
   expect(await screen.findByText(/“rm -rf dist” asks first, and waits for your answer/)).toBeTruthy() // prettier-ignore
+  free()
+  expect(await screen.findByRole('dialog', { name: 'Command needs your approval' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+  expect(screen.getByText('Command waits for your answer.')).toBeTruthy()
   give('ls')
   expect(screen.getByText('One command at a time. The last one waits for your answer.')).toBeTruthy() // prettier-ignore
 }, 30_000)
