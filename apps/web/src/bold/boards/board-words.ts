@@ -45,6 +45,10 @@ export function cardWords({ links, byId }: Known): (item: BoardItem) => string {
     ].join(', ')
 }
 
+/** After a card was made larger or smaller. */
+export const sizeWords = ({ w, h }: { w: number; h: number }): string =>
+  `Now ${w} wide and ${h} high.`
+
 const textOf = ({ byId }: Known, id: string) => short(byId.get(id)?.text ?? '')
 export const linkWords = ({ from, to }: BoardLink, known: Known): string =>
   `Connection from ${textOf(known, from)} to ${textOf(known, to)}`
@@ -52,4 +56,4 @@ export const joinedWords = (known: Known, from: string, to: string): string =>
   `Connected ${textOf(known, from)} to ${textOf(known, to)}`
 
 export const KEYS_HELP =
-  'Tab goes to the next card, arrows move what is chosen, Enter edits its text, Delete deletes it. Period makes an image larger, comma smaller. Space keeps a card chosen while Tab goes on. C connects it with another card. S, B and F make a sticky, a box or a frame, I adds images. Control C, X, V and D copy, cut, paste and duplicate. Control Z undoes. Shift F10 opens the menu of the card. Escape, then Tab, leaves the board. Question mark lists the keys.'
+  'Tab goes to the next card, arrows move what is chosen, Enter edits its text, Delete deletes it. Period makes the card wider, comma narrower, T higher and Shift T lower; an image keeps its proportions. Space keeps a card chosen while Tab goes on. C connects it with another card. S, B and F make a sticky, a box or a frame, I adds images. Control C, X, V and D copy, cut, paste and duplicate. Control Z undoes. Shift F10 opens the menu of the card. Escape, then Tab, leaves the board. Question mark lists the keys.'

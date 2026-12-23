@@ -1,5 +1,6 @@
 @import './board-canvas.css';
 @import './board-images.css';
+@import './board-grips.css';
 
 /* Boards (RT.U2-4), from the prototype's `.btools`, `.bcanvas`, `.bitem`, `.bby` and `.bask`; the room between things is
    that of the shell (space.css). The page is one screen at every width: only the canvas and the panel scroll. */

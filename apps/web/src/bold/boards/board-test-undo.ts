@@ -24,6 +24,12 @@ export interface Undoing {
 }
 
 const idOf = (change: BoardChange) => (change.type === 'add' ? change.item.id : change.id)
+/** What a change sets, as far as an undo cares: the size of an image is its own thing, that of any other card goes with its place. */
+const setBy = (change: BoardChange, isImage: boolean): string[] => {
+  if (change.type !== 'size') return [change.type]
+  const places = !isImage || change.x !== undefined || change.y !== undefined
+  return [...(places ? ['move'] : []), ...(isImage ? ['size'] : [])]
+}
 const same = (a: BoardAuthor, b: BoardAuthor) => a.kind === b.kind && a.id === b.id
 
 export function undoOn(
@@ -97,14 +103,20 @@ function undoOne(
     case 'layer': {
       const item = items.get(id)
       if (!item) return 'This card was deleted since.'
+      const isImage = item.image !== undefined
       const other = since.findLast(
-        (one) => one.change.type === change.type && idOf(one.change) === id,
+        (one) =>
+          idOf(one.change) === id &&
+          setBy(one.change, isImage).some((thing) => setBy(change, isImage).includes(thing)),
       )
       if (other) return changedBy(other.by)
-      const { x, y, w, text, layer, within } = old.items.get(id)!
+      const { x, y, w, h, text, layer, within } = old.items.get(id)!
       if (change.type === 'move') store({ type: 'move', id, x, y }, seq)
-      else if (change.type === 'size') store({ type: 'size', id, w }, seq)
-      else if (change.type === 'text') store({ type: 'text', id, text, baseRev: item.textRev }, seq)
+      else if (change.type === 'size') {
+        const places = setBy(change, isImage).includes('move') && { x, y }
+        store({ type: 'size', id, w, ...(!isImage && { h }), ...places }, seq)
+      } else if (change.type === 'text')
+        store({ type: 'text', id, text, baseRev: item.textRev }, seq)
       else
         store({ ...change, to: change.to === 'front' ? 'back' : 'front' }, seq, { layer, within })
       return null

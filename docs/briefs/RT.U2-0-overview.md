@@ -41,8 +41,8 @@ A path appears once. `docs/CODEMAP.md`, the two ledgers and the counts in the st
 1. **PLAN has no RT.U2.** Proposed "Done when": _in fake mode, two browsers and an agent change one board at the same moment, one browser loses its connection in between, and at the end all three have the same board with every change in it and its author; and the whole page can be used without a mouse._
 2. **The prototype has no way to make, rename or delete a board.** 4 adds "New board…", "Rename…" and "Delete…" as the last entries of the board select, nothing else (question 2).
 3. **The prototype's Undo puts back the whole board.** With two people that would delete the other's work. Undo is the opposite of one's own last change (2, 5).
-4. **The prototype has no control for size or colour.** People get none; an agent may give both when it adds an item, from the prototype's colours.
-5. **A frame doesn't carry what lies in it** when moved, as in the prototype.
+4. **The prototype has no control for size or colour.** An agent may give both when it adds an item, from the prototype's colours. People can change the size of every kind of card since RT.U2-10 (owner, 2026-12-23), by its corners, its sides and with keys; colour still has no control.
+5. **A frame doesn't carry what lies in it** when moved, as in the prototype. Nor does a new size change what is inside: a board stores no membership. Only which frame lies on which is kept, and that is settled when a frame is added (RT.U2-10).
 6. **Under 1180px the panel "Ask an agent to draw" is hidden** in the prototype, so a phone has none. Kept.
 7. **Export:** the prototype shows Mermaid and says "PNG and SVG export would sit here too". Both are built, in the browser.
 

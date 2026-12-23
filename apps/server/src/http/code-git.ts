@@ -15,7 +15,7 @@ import {
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { requirePaired } from '../auth/human.ts'
+import { humanGuard, requirePaired } from '../auth/human.ts'
 import { isClosed, type CodeFolders } from '../code/folders.ts'
 import type { CodeGit } from '../code/git/code-git.ts'
 import type { GitFolder } from '../code/git/git-run.ts'
@@ -94,6 +94,8 @@ export function registerCodeGitRoutes(
       requirePaired(app.pairing, request.headers.cookie)
       void reply.header('Cache-Control', 'no-store')
     })
+    // And once the body is there: a browser that was removed meanwhile could have held it back.
+    scope.addHook('preHandler', humanGuard(app.pairing))
 
     scope.get('/api/code/author', async () => CodeAuthorAnswerSchema.parse({ author: authorNow() }))
     scope.put('/api/code/author', async (request) => {

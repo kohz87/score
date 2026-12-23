@@ -18,9 +18,7 @@ function ofOthers(board: Pick<Board, 'items' | 'links'>, all: StoredBoardChange[
   return {
     texts: board.items.filter(({ text }) => markOf(text) !== me).map(({ id, text }) => [id, text]),
     places: board.items.filter(({ x }) => x % 10 !== me).map(({ id, x, y }) => [id, x, y]),
-    sizes: board.items
-      .filter(({ image, w }) => image && w % 10 !== me)
-      .map(({ id, w, h }) => [id, w, h]),
+    sizes: board.items.filter(({ w }) => w % 10 !== me).map(({ id, w, h }) => [id, w, h]),
     // A layer is the number of the change that chose it.
     layers: board.items
       .filter(({ layer }) => other(all[Math.abs(layer) - 1]!.by.id))

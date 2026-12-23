@@ -54,7 +54,7 @@ export type TransferAsk =
   | { act: 'pack'; head: string; branch: string; name: string; known: readonly string[] }
   | { act: 'aim'; head: string | null; branch: string }
   | ({ act: 'pull'; branch: string; name: string; packed: boolean; source: string } & Tracked)
-  | ({ act: 'pushed' } & Tracked)
+  | ({ act: 'pushed'; branch: string; remote: string } & Tracked)
 interface Tracked {
   id: string
   tracking: string

@@ -70,6 +70,14 @@ test('the two forms, and no other', () => {
     expect(ok(address), address).toBe(false)
 })
 
+test('a very long address is refused at once', () => {
+  const start = performance.now()
+  for (const long of [`a://${':'.repeat(1_000_000)}`, `https://${'a:'.repeat(500_000)}`])
+    expect(ok(long)).toBe(false)
+  // Each more character made it slower for all the others: this took minutes.
+  expect(performance.now() - start).toBeLessThan(500)
+})
+
 test('whatever the text is: what passes has a host and one of the two forms, and a refusal doesn’t repeat it', () => {
   const piece = fc.constantFrom(
     ...[

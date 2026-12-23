@@ -7,6 +7,7 @@ import { syntaxHighlighting } from '@codemirror/language'
 import { EditorState, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
+import { codeLines, followText, showLine, type CodeLines } from './code-editor-lines.ts'
 import { scoreHighlight, scoreTheme } from './code-editor-theme.ts'
 
 /**
@@ -33,20 +34,24 @@ type Props = {
   onChange: (text: string) => void
   /** Ctrl/Cmd+S. */
   onSave?: () => void
+  /** For Code: numbers and marks beside the lines, no wrapping. Whether it is given never changes. */
+  lines?: CodeLines
 }
 
 /** CodeMirror 6 in the Score look, shared by Knowledge and Workspace. `value` is controlled from outside (reload, discard). */
-export function CodeEditor({ value, path, label, onChange, onSave }: Props) {
+export function CodeEditor({ value, path, label, onChange, onSave, lines }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
-  const latest = useRef({ onChange, onSave })
+  const latest = useRef({ onChange, onSave, lines })
+  const beside = useRef<ReturnType<typeof codeLines> | null>(null)
   useEffect(() => {
-    latest.current = { onChange, onSave }
+    latest.current = { onChange, onSave, lines }
   })
   useEffect(() => {
     const parent = host.current
     if (!parent) return
     const language = languageFor(path)
+    beside.current = lines ? codeLines(() => latest.current.lines, lines) : null
     const editor = new EditorView({
       parent,
       state: EditorState.create({
@@ -68,7 +73,7 @@ export function CodeEditor({ value, path, label, onChange, onSave }: Props) {
           ]),
           ...(language ? [language] : []),
           syntaxHighlighting(scoreHighlight),
-          EditorView.lineWrapping,
+          beside.current ? beside.current.extensions : EditorView.lineWrapping,
           EditorView.contentAttributes.of({
             'aria-label': label,
             'aria-multiline': 'true',
@@ -92,8 +97,21 @@ export function CodeEditor({ value, path, label, onChange, onSave }: Props) {
   // Text set from outside (Reload from disk, Discard, a follow of the file on disk).
   useEffect(() => {
     const editor = view.current
-    if (editor && editor.state.doc.toString() !== value)
-      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } })
+    // The editor has one end of a line: a text with Windows' own is the same text, not a change (NEW U4-7a).
+    const text = value.replace(/\r\n?/g, '\n')
+    if (!editor || editor.state.doc.toString() === text) return
+    if (beside.current) followText(editor, text)
+    else editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } })
   }, [value])
+  const { marks, readOnly, goTo } = lines ?? {}
+  useEffect(() => {
+    if (view.current && marks) beside.current?.mark(view.current, marks)
+  }, [marks])
+  useEffect(() => {
+    if (view.current && readOnly !== undefined) beside.current?.lock(view.current, readOnly)
+  }, [readOnly])
+  useEffect(() => {
+    if (view.current && goTo) showLine(view.current, goTo.line)
+  }, [goTo])
   return <div ref={host} className="code-editor-host" />
 }

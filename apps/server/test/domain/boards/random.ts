@@ -35,7 +35,7 @@ export interface Ids {
 
 /**
  * The wish as a change, drawn on the copy that this writer sees. `mark` stands in each text and is the rest of each `x`
- * divided by 10, so that every value says who set it.
+ * and each width divided by 10, so that every value says who set it.
  */
 export function changeOf(
   { kind, a, b, n }: Wish,
@@ -62,10 +62,10 @@ export function changeOf(
     }
     const kind = a % 4 === 1 ? 'frame' : 'sticky'
     // Of three sizes, so that some are opened inside another.
-    const size = kind === 'frame' ? [180, 1_500, 4_000][n % 3]! : 180
+    const size = (kind === 'frame' ? [180, 1_500, 3_990][n % 3]! : 180) + mark
     const item = card({
       ...{ id: again ?? randomUUID(), kind, x, y: b, text: `${mark}: ${n}` },
-      ...(kind === 'frame' && { w: size, h: size }),
+      ...{ w: size, h: kind === 'frame' ? size : 80 },
     })
     if (!again) ids.cards.push(item.id)
     return { type: 'add', item }
@@ -78,15 +78,18 @@ export function changeOf(
     )
     return id === undefined ? undefined : { type: 'disconnect', id }
   }
-  // Mostly an image: for any other card a new size is refused.
-  const images = seen.items.filter((item) => item.image).map((item) => item.id)
-  const id = pick(kind === 'size' && a % 4 ? images : items, ids.cards, a)
+  const id = pick(items, ids.cards, a)
   if (id === undefined) return undefined
   switch (kind) {
     case 'move':
       return { type: 'move', id, x, y: b }
     case 'size':
-      return { type: 'size', id, w: widthOf(n, mark) }
+      // From the right side, from the lower corner or from the upper left one.
+      return {
+        ...{ type: 'size', id, w: widthOf(n, mark) },
+        ...(b % 3 > 0 && { h: 20 + b }),
+        ...(b % 3 > 1 && { x, y: b }),
+      }
     case 'text': {
       const baseRev = seen.items.find((item) => item.id === id)?.textRev ?? 1
       return { type: 'text', id, text: `${mark}: ${n}`, baseRev }

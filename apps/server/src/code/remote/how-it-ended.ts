@@ -17,7 +17,10 @@ export function gitWords(...printed: Buffer[]): string {
     .map((part) => plainOutput(part.toString('utf8')).trim())
     .filter(Boolean)
     .join('\n')
-  const clean = redactKeys(text).replace(/[ \t]+$/gm, '')
+  const clean = redactKeys(text)
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
   if (clean.length <= WORDS_MAX) return clean
   const end = clean.slice(-WORDS_MAX)
   return `…\n${end.slice(end.indexOf('\n') + 1)}`
@@ -66,11 +69,15 @@ const BEFORE: readonly (readonly [RegExp, (again: string) => string])[] = [
   ],
   [/unable to access|Could not read from remote repository/, () => 'Git couldn’t open the remote.'],
 ]
+/** The connection broke after it was open: whatever else is said, the commits may have arrived. */
+const BROKE = /^error: RPC failed|^Read from remote host|^client_loop:|remote end hung up/m
+const LINE_MAX = 1000
 /** Git's own lines: those that begin with `remote:` are the other side's. */
 const ownLines = (err: Buffer): string =>
   plainOutput(err.toString('utf8'))
     .split('\n')
     .filter((line) => !line.startsWith('remote:'))
+    .map((line) => line.slice(0, LINE_MAX))
     .join('\n')
 const before = (end: GitEnd, again: string): string | null =>
   BEFORE.find(([pattern]) => pattern.test(ownLines(end.err)))?.[1](again) ?? null
@@ -100,7 +107,7 @@ export function pushResult(end: GitEnd, branch: string): Result {
     return said('unknown', `This took longer than 2 minutes and was stopped. ${LOOK_FIRST}`)
   if (end.why === 'stopped')
     return said('unknown', `Score was stopped while it pushed. ${LOOK_FIRST}`)
-  const why = flag === undefined ? before(end, 'Push') : null
+  const why = flag === undefined && !BROKE.test(ownLines(end.err)) ? before(end, 'Push') : null
   return why === null
     ? said('unknown', `Score can’t tell whether this arrived. ${LOOK_FIRST}`)
     : said('failed', why)

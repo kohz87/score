@@ -11,8 +11,11 @@ import type { Clock } from '../../runtimes/score/types.ts'
 export interface GitEnd {
   /** Null: it didn't end by itself. */
   code: number | null
-  /** `late`: its time was up. `stopped`: Score is being stopped. Both: it may have done its work, or a part. */
-  why: 'ended' | 'late' | 'stopped' | 'not_started'
+  /**
+   * `late`: its time was up. `stopped`: Score is being stopped. Both: it may have done its work, or a part. `full`: it printed
+   * more than was asked for, and was ended there.
+   */
+  why: 'ended' | 'late' | 'stopped' | 'full' | 'not_started'
   /** The first of it. */
   out: Buffer
   /** The last of it. */
@@ -21,11 +24,14 @@ export interface GitEnd {
   cut: boolean
 }
 export interface RemoteGit {
-  /** Without the person's settings and without the network. Only files may be read as a "remote". */
+  /**
+   * Without the person's settings and without the network. Only files may be read as a "remote". `max`: more is `full`.
+   * `lists`: only names and ids are read, for which little memory is enough.
+   */
   local(
     copy: string,
     args: readonly string[],
-    options?: { input?: string; max?: number },
+    options?: { input?: string; max?: number; lists?: boolean },
   ): Promise<GitEnd>
   /** With the person's own Git settings, sign-in and network. */
   network(copy: string, args: readonly string[], signal: AbortSignal): Promise<GitEnd>
@@ -66,6 +72,12 @@ const ALWAYS = settings({
   // Nothing goes on after Git has ended.
   'gc.autoDetach': 'false',
   'maintenance.autoDetach': 'false',
+  // What comes stays packed as it came: a few KB can unfold to many GB of single files.
+  'fetch.unpackLimit': '1',
+  // With `GIT_ALLOC_LIMIT`: how much memory a small file with a large text in it can take.
+  'core.bigFileThreshold': '50m',
+  'pack.threads': '2',
+  'pack.windowMemory': '256m',
 })
 
 const QUIET = {
@@ -75,7 +87,11 @@ const QUIET = {
   GIT_ASKPASS: '/bin/false',
   GIT_NO_REPLACE_OBJECTS: '1',
   GIT_NO_LAZY_FETCH: '1',
+  // For one text. Git ends when it would need more: a change of 16 KB can ask for all the memory of this computer.
+  GIT_ALLOC_LIMIT: '600m',
 }
+/** Git collects a whole list before it prints it, and folders in folders can make billions of names of a few hundred bytes. */
+const LIST_LIMIT = { GIT_ALLOC_LIMIT: '8m' }
 
 /**
  * Asks nothing: a password, or whether an unknown host is the right one, is then a "no". As a program and not as
@@ -106,6 +122,7 @@ function keep(max: number, which: 'first' | 'last') {
         cut = true
       }
     },
+    isCut: () => cut,
     end: () => ({ bytes: Buffer.concat(parts), cut }),
   }
 }
@@ -122,8 +139,9 @@ export function createRemoteGit(deps: RemoteGitDeps): RemoteGit {
     copy: string,
     args: readonly string[],
     env: Record<string, string>,
-    { input, max, ms, signal }: { input?: string; max: number; ms: number; signal?: AbortSignal },
+    options: { input?: string; max: number; ms: number; signal?: AbortSignal; endsFull?: true },
   ): Promise<GitEnd> {
+    const { input, max, ms, signal, endsFull } = options
     const nothing = { out: Buffer.alloc(0), err: Buffer.alloc(0), cut: false }
     if (signal?.aborted) return { code: null, why: 'not_started', ...nothing }
     const child = spawn('git', [`--git-dir=${copy}`, ...ALWAYS, ...args], {
@@ -134,7 +152,12 @@ export function createRemoteGit(deps: RemoteGitDeps): RemoteGit {
     })
     const out = keep(max, 'first')
     const err = keep(KEPT_BYTES, 'last')
-    child.stdout.on('data', out.take)
+    const full = new Promise<'full'>((resolve) =>
+      child.stdout.on('data', (part: Buffer) => {
+        out.take(part)
+        if (endsFull && out.isCut()) resolve('full')
+      }),
+    )
     child.stderr.on('data', err.take)
     child.stdin.on('error', () => undefined)
     child.stdin.end(input ?? '')
@@ -153,6 +176,7 @@ export function createRemoteGit(deps: RemoteGitDeps): RemoteGit {
     }
     const first = await Promise.race([
       exited.then((code) => ({ code })),
+      full,
       passes(ms, over.signal).then(() => 'late' as const),
       new Promise<'stopped'>((resolve) =>
         signal?.addEventListener('abort', () => resolve('stopped'), {
@@ -195,12 +219,12 @@ export function createRemoteGit(deps: RemoteGitDeps): RemoteGit {
   }
 
   return {
-    local: (copy, args, { input, max = KEPT_BYTES } = {}) =>
+    local: (copy, args, { input, max = KEPT_BYTES, lists } = {}) =>
       run(
         copy,
         args,
         {
-          ...QUIET,
+          ...{ ...QUIET, ...(lists && LIST_LIMIT) },
           PATH: person.PATH,
           HOME: '/nonexistent',
           GIT_CONFIG_NOSYSTEM: '1',
@@ -208,7 +232,7 @@ export function createRemoteGit(deps: RemoteGitDeps): RemoteGit {
           GIT_ATTR_NOSYSTEM: '1',
           GIT_ALLOW_PROTOCOL: 'file',
         },
-        { ...(input !== undefined && { input }), max, ms: LOCAL_MS },
+        { ...(input !== undefined && { input }), max, ms: LOCAL_MS, endsFull: true },
       ),
     async network(copy, args, signal) {
       ssh ??= sshProgram()
