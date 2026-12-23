@@ -23,10 +23,15 @@ const SENTENCES: Readonly<Record<Exclude<GitNo, 'late' | 'failed' | 'none'>, str
   in_the_way:
     'Switching would overwrite changes that aren’t committed, so nothing was done. Commit or discard them first.',
   elsewhere: 'This branch is open in another folder, so Git doesn’t switch to it here.',
+  shallow:
+    'This folder has only the newest part of the history. Get the rest in your own terminal with “git fetch --unshallow”, then try again.',
+  both_changed: 'Both sides changed. Ask an agent to bring them together, then push.',
+  pull_in_the_way:
+    'The new commits would overwrite files that aren’t committed here, so nothing was changed. Commit or discard them first, then pull again.',
   too_large: 'This is too large for Git in Code, so nothing was done. Use your own terminal.',
   no_box: 'The Docker sandbox didn’t start, so nothing was done. Try again.',
 }
-const READS: readonly GitAsk['act'][] = ['state', 'diff', 'copy']
+const READS: readonly GitAsk['act'][] = ['state', 'diff', 'copy', 'pack', 'aim']
 
 /** `git_unclear`: a part may have been done. `said`: Git's own words, or an agent's. */
 export function refusalOf(outcome: GitNo, said: string, act: GitAsk['act']): HttpError {

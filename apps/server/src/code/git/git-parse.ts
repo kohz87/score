@@ -88,15 +88,33 @@ function logOf(text: string): GitLogEntry[] {
 const addressOf = (latin1: string): string =>
   redactKeys(wordsOf(latin1, 2000).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1'))
 
-function remoteOf(settings: ReadonlyMap<string, string>, branch: string | null): GitRemote | null {
+/** The remote of a branch, as the folder has it: its name and address are whatever an agent wrote there. */
+export function remoteIn(
+  settings: ReadonlyMap<string, string>,
+  branch: string | null,
+): GitRemote | null {
   const names = [...settings.keys()].flatMap((key) => /^remote\.(.*)\.url$/s.exec(key)?.[1] ?? [])
   const wanted = [settings.get(`branch.${branch}.remote`), 'origin', ...names]
   const found = wanted.find((name) => name !== undefined && names.includes(name))
-  if (found === undefined) return null
-  const address = addressOf(settings.get(`remote.${found}.url`) ?? '')
-  const name = wordsOf(found, 200)
+  return found === undefined
+    ? null
+    : { name: found, address: settings.get(`remote.${found}.url`) ?? '' }
+}
+function remoteOf(settings: ReadonlyMap<string, string>, branch: string | null): GitRemote | null {
+  const found = remoteIn(settings, branch)
+  if (found === null) return null
+  const address = addressOf(found.address)
+  const name = wordsOf(found.name, 200)
   return name === '' || address === '' ? null : { name, address }
 }
+
+export const settingsOf = (raw: string): ReadonlyMap<string, string> =>
+  new Map(
+    raw.split('\0').flatMap((one) => {
+      const end = one.indexOf('\n')
+      return end < 0 ? [] : [[one.slice(0, end), one.slice(end + 1)] as const]
+    }),
+  )
 
 const HEADS = 'refs/heads/'
 /** `hooks`: whether `.git/hooks` has some, which the box can't see. */
@@ -107,12 +125,7 @@ export function stateOf(raw: RawState, hooks: boolean): GitState {
   const [, ahead = 0, behind = 0] = /^\+(\d{1,15}) -(\d{1,15})$/.exec(head('ab') ?? '') ?? []
   const changes = raw.rows.map(changeOf)
   const shown = changes.filter((change) => change !== null)
-  const settings = new Map(
-    raw.settings.split('\0').flatMap((one) => {
-      const end = one.indexOf('\n')
-      return end < 0 ? [] : [[one.slice(0, end), one.slice(end + 1)] as const]
-    }),
-  )
+  const settings = settingsOf(raw.settings)
   const branch = raw.ref?.startsWith(HEADS) ? raw.ref.slice(HEADS.length) : null
   const name = branch === null ? null : (nameOf(branch) ?? wordsOf(branch))
   const branches = raw.branches

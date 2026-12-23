@@ -20,10 +20,12 @@ const texts = fs
 const ARGUMENTS =
   /['"`](?:--porcelain\b|--literal-pathspecs|--git-dir|core\.(?:hooksPath|fsmonitor|quotePath)|update-index|commit-tree|update-ref|cat-file|for-each-ref|symbolic-ref|checkout-index|rev-parse|intent-to-add|hash-object|write-tree)/
 
-test('U4-4a: nothing of Code but `git-args.ts` writes Git’s arguments, and nothing of it starts a process on this computer', () => {
+test('U4-4a: for a folder only `git-args.ts` writes Git’s arguments, and nothing starts Git on it on this computer', () => {
   const writing = texts.filter(({ text }) => ARGUMENTS.test(text)).map(({ name }) => name)
   expect(writing.sort()).toEqual([
     'code/git/git-args.ts',
+    // Only on Score's clean copies, never on a folder (U4-5d, `remote/static.test.ts`).
+    ...['code/remote/clean-copy.ts', 'code/remote/new-commits.ts', 'code/remote/remote-git.ts'],
     // Not on a folder of Code: the vault, Score's own checkout, and today's `gitStatus`.
     ...['domain/about.ts', 'knowledge/git.ts', 'workspace/git.ts'],
   ])
@@ -33,7 +35,10 @@ test('U4-4a: nothing of Code but `git-args.ts` writes Git’s arguments, and not
   const starting = code.filter(({ text }) =>
     /child_process|node-pty|start-process|workspace\/git\.ts/.test(text),
   )
-  expect(starting.map(({ name }) => name)).toEqual(['code/git/box-program.ts'])
+  expect(starting.map(({ name }) => name)).toEqual([
+    'code/git/box-program.ts',
+    'code/remote/remote-git.ts',
+  ])
   const given = texts.filter(({ text }) => /\bBOX_(?:PROGRAM|SCRIPT)\b/.test(text))
   expect(given.map(({ name }) => name).sort()).toEqual([
     'code/git/box-program.ts',

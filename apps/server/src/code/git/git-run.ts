@@ -8,9 +8,12 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
+import { withKeyedLock } from '../../keyed-lock.ts'
 import { BOX_PROGRAM } from './box-program.ts'
-import { gitCommands } from './git-args.ts'
+import { gitCommands, TIPS_MAX } from './git-args.ts'
 import type { GitRows } from './git-rows.ts'
+import { refusalOf } from './refusals.ts'
+import { isId } from './refs.ts'
 
 // One question to Git is one start of the box (RT.U4-4). What comes back was made beside programs an agent may have left in the
 // folder: it is read as data with limits, and believed no further than that.
@@ -18,6 +21,12 @@ import type { GitRows } from './git-rows.ts'
 export const GIT_TIMEOUT_MS = 30_000
 /** Before the box is ended: Git then takes its lock away. */
 const GIT_OWN_MS = 25_000
+/** A bundle of 500 MB takes longer than a look. */
+export const TRANSFER_TIMEOUT_MS = 120_000
+const TRANSFER_OWN_MS = 110_000
+/** Another Git holds the lock: usually for less than this. */
+export const BUSY_MS = 1000
+export const TRANSFER_MAX_BYTES = 500 * 1024 * 1024
 const ANSWER_MAX_BYTES = 64 * 1024 * 1024
 
 export interface GitFolder {
@@ -39,11 +48,23 @@ export type GitAsk =
   | ({ act: 'commit'; body: Buffer; author: CodeAuthor } & Seen)
   | { act: 'switch'; head: string | null; branch: string; create: boolean }
   | { act: 'undo'; body: Buffer }
+  | TransferAsk
+/** `transfer.ts`. `name`: of the file; `known`: commits that needn't be in it; `tracking`: the ref that says what the remote has. */
+export type TransferAsk =
+  | { act: 'pack'; head: string; branch: string; name: string; known: readonly string[] }
+  | { act: 'aim'; head: string | null; branch: string }
+  | ({ act: 'pull'; branch: string; name: string; packed: boolean; source: string } & Tracked)
+  | ({ act: 'pushed' } & Tracked)
+interface Tracked {
+  id: string
+  tracking: string
+}
 
 /** Why nothing was done, or, for `late` and `failed`, why perhaps only a part. */
 const NoSchema = z.enum([
   ...(['changed', 'busy', 'conflict', 'submodule', 'announced', 'unfinished', 'unseen'] as const),
   ...(['author', 'no_branch', 'branch_exists', 'in_the_way', 'elsewhere', 'none'] as const),
+  ...(['shallow', 'both_changed', 'pull_in_the_way'] as const),
   ...(['too_large', 'late', 'failed'] as const),
 ])
 export type GitNo = z.infer<typeof NoSchema> | 'no_box'
@@ -78,6 +99,10 @@ const DoneSchema = z.object({
   copy: z.string().optional(),
   names: z.array(bytes).optional(),
   id: z.string().optional(),
+  packed: z.boolean().optional(),
+  settings: bytes.optional(),
+  tips: z.array(z.string().refine(isId)).max(TIPS_MAX).optional(),
+  moved: z.boolean().optional(),
 })
 const AnswerSchema = z.discriminatedUnion('outcome', [
   DoneSchema,
@@ -85,6 +110,9 @@ const AnswerSchema = z.discriminatedUnion('outcome', [
 ])
 export type GitDone = z.infer<typeof DoneSchema>
 export type GitAnswer = GitDone | { outcome: GitNo; said: string }
+
+/** What the act may be large in: bytes, or else rows. */
+const MOST = { diff: CODE_DIFF_MAX_BYTES, pack: TRANSFER_MAX_BYTES }
 
 export type RunGit = (folder: GitFolder, ask: GitAsk) => Promise<GitAnswer>
 
@@ -111,10 +139,12 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
       author,
       ...ask
     } = { body: undefined, author: undefined, ...asked }
+    const long = ask.act === 'pack' || ask.act === 'pull'
     const mark = randomBytes(16).toString('hex')
     const head = {
-      ...{ ...ask, mark, git: gitCommands(author), length: body.length, ms: GIT_OWN_MS },
-      most: ask.act === 'diff' ? CODE_DIFF_MAX_BYTES : CODE_PATHS_MAX,
+      ...{ ...ask, mark, git: gitCommands(author), length: body.length },
+      ms: long ? TRANSFER_OWN_MS : GIT_OWN_MS,
+      most: MOST[ask.act as keyof typeof MOST] ?? CODE_PATHS_MAX,
     }
     const id = rows.begin({ folder: key, ref, command: `git ${ask.act}` })
     let code: number | null = null
@@ -128,7 +158,7 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
           args: BOX_PROGRAM,
           stdin: Buffer.concat([Buffer.from(`${JSON.stringify(head)}\n`), body]),
         },
-        timeoutMs: GIT_TIMEOUT_MS,
+        timeoutMs: long ? TRANSFER_TIMEOUT_MS : GIT_TIMEOUT_MS,
         // Whoever asked may be gone; what was begun is ended all the same.
         signal: new AbortController().signal,
       })
@@ -140,5 +170,25 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
     } finally {
       rows.end(id, code)
     }
+  }
+}
+
+/** One after another in a folder, whoever asks: the acts of `code-git.ts` and those of `transfer.ts`. */
+export const inTurn = <T>(folder: GitFolder, work: () => Promise<T>): Promise<T> =>
+  withKeyedLock(`code-git:${folder.key}`, work)
+
+/** Once more when Git was busy, and a refusal as a person reads it. */
+export function createGitAsk(
+  deps: Parameters<typeof createGitRun>[0] & { sleep(ms: number): Promise<unknown> },
+): (folder: GitFolder, asked: GitAsk) => Promise<GitDone> {
+  const run = createGitRun(deps)
+  return async (folder, asked) => {
+    let answer = await run(folder, asked)
+    if (answer.outcome === 'busy') {
+      await deps.sleep(BUSY_MS)
+      answer = await run(folder, asked)
+    }
+    if (answer.outcome !== 'done') throw refusalOf(answer.outcome, answer.said, asked.act)
+    return answer
   }
 }
