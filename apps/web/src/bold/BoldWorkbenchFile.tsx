@@ -24,14 +24,14 @@ import './bold-workbench-file.css'
 type Draft = Workbench['drafts'][number]
 const MAX_SHOWN = 512 * 1024
 
-/** The file's address; `extra` is `download` (saved, not shown) or `page` (HTML in its sandbox). */
+/** The file's address; `extra` is `download` (saved, not shown) or `page` (HTML in its sandbox, with its scripts). */
 function address(draft: Draft, extra?: 'download' | 'page'): string {
   if (draft.target.kind === 'workspace') {
     const url = fileUrl(draft.agentId, draft.target.path, extra === 'download')
-    return extra === 'page' ? `${url}&view=page` : url
+    return extra === 'page' ? `${url}&view=page&scripts=1` : url
   }
   if (extra === 'download') return mediaUrl(draft.target.mediaId, draft.title)
-  return `${mediaUrl(draft.target.mediaId)}${extra === 'page' ? '?view=page' : ''}`
+  return `${mediaUrl(draft.target.mediaId)}${extra === 'page' ? '?view=page&scripts=1' : ''}`
 }
 
 /** The file's text, or null when it isn't text. */
@@ -48,12 +48,12 @@ async function loadText(draft: Draft, signal: AbortSignal): Promise<string | nul
 function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: string }) {
   if (kind === 'page')
     return (
-      // An origin of its own, without scripts: it reaches neither Score nor the network (http/page-view.ts).
+      // An origin of its own: its scripts run, and reach neither Score nor the network (http/page-view.ts).
       <iframe
         className="bold-file-page"
         title={draft.title}
         src={address(draft, 'page')}
-        sandbox=""
+        sandbox="allow-scripts"
         referrerPolicy="no-referrer"
       />
     )
@@ -93,6 +93,7 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
   const kind = fileKind(draft.title)
   const [source, setSource] = useState(false)
   const [broken, setBroken] = useState(false)
+  const [stopped, setStopped] = useState(false)
   const reads = kind !== 'picture' && kind !== 'pdf'
   const file = useQuery({
     queryKey: ['bold', 'file-text', draft.id],
@@ -106,6 +107,7 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
   const text = file.data
   const shown = text && text.length > MAX_SHOWN ? text.slice(0, MAX_SHOWN) : text
   const preview = hasPreview(kind) && !source
+  const runs = kind === 'page' && preview && !!text && hasScripts(text)
   let body
   if (file.isError)
     body = <LoadProblem className="bold-file-note" error={file.error} what="this file" />
@@ -139,6 +141,15 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
       </p>
     )
   else if (shown === '') body = <p className="bold-file-note">This file is empty.</p>
+  else if (runs && stopped)
+    body = (
+      <p className="bold-file-note" role="status">
+        The page is stopped.{' '}
+        <button type="button" className="btn sm" onClick={() => setStopped(false)}>
+          Start it again
+        </button>
+      </p>
+    )
   else if (preview) body = <Preview draft={draft} kind={kind} text={shown} />
   else
     body = (
@@ -164,6 +175,12 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
               </button>
             </div>
           )}
+          {/* A page can compute for ever: taking its frame away ends it. */}
+          {runs && !stopped && (
+            <button type="button" className="btn sm" onClick={() => setStopped(true)}>
+              Stop the page
+            </button>
+          )}
           {text && <CopyButton text={text} />}
           <a className="btn sm" href={address(draft, 'download')} download={draft.title}>
             Download
@@ -182,9 +199,6 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
       }
     >
       <div className="bold-file" data-kind={kind} data-draft={draft.id}>
-        {kind === 'page' && preview && text && hasScripts(text) && (
-          <p className="bold-file-note">Scripts are off in previews.</p>
-        )}
         {body}
         {text && text.length > MAX_SHOWN && (
           <p className="bold-file-note">Only the first 512 KB are shown.</p>

@@ -1,24 +1,41 @@
-import type { FastifyReply } from 'fastify'
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { PAGE_GUARD, quiet } from './page-guard.ts'
 
 /**
- * RT.U1-11: an HTML file as a page, asked for with `view=page` and shown in the panel's frame. An agent wrote it, so it may
- * reach nothing, wherever it is opened. The answer is a page of Score's own that holds the file in a frame:
- * - `sandbox` without a word more: no scripts, no forms, no new tabs, no redirect by `<meta>`, and an origin of its own (no
- *   cookies, no way to Score's window). The frame inside inherits it.
- * - A page can still send its frame elsewhere by a link that is clicked. That asks the policy of the page around it, and
- *   this one allows no address. Served bare, a file in a tab of its own would have nobody around it to ask.
- * Only its own inline styles, and pictures and fonts that are part of it, work.
+ * An HTML file as a page, asked for with `view=page` (RT.U1-11). An agent wrote it, so it may reach nothing, wherever it is
+ * opened. The answer is a page of Score's own that holds the file in a frame:
+ * - `sandbox`: an origin of its own (no cookies, no way to Score's window), no forms, no new tabs, no dialogs, no downloads.
+ *   Its scripts run only in a frame of Score (RT.U1-17, `scripts=1`); in a tab of its own they don't. The frame inside
+ *   inherits all of it.
+ * - A page can still send its frame elsewhere: by a script, a refresh, or a link that is clicked. That asks the policy of
+ *   the page around it, and this one allows no address. Served bare, nobody would be there to ask. Score's own page allows
+ *   its frames only Score (web-assets.ts).
+ * - A browser may open a connection for an address before it asks the policy, and its host name alone can say something.
+ *   `Connection-Allowlist` with an empty list stops that, and WebRTC, where the browser knows it.
+ * - What no policy covers: page-guard.ts.
+ * Only its own inline styles and scripts, and pictures and fonts that are part of it, work.
  */
-export const PAGE_POLICY = [
-  'sandbox',
-  "default-src 'none'",
-  "style-src 'unsafe-inline'",
-  'img-src data:',
-  'font-src data:',
-  "form-action 'none'",
-  'base-uri about:',
-  "frame-ancestors 'self'",
-].join('; ')
+const policy = (scripts: boolean): string =>
+  [
+    scripts ? 'sandbox allow-scripts' : 'sandbox',
+    "default-src 'none'",
+    ...(scripts
+      ? [
+          "script-src 'unsafe-inline'",
+          'trusted-types default',
+          "require-trusted-types-for 'script'",
+        ]
+      : []),
+    "style-src 'unsafe-inline'",
+    'img-src data:',
+    'font-src data:',
+    "connect-src 'none'",
+    "worker-src 'none'",
+    "frame-src 'none'",
+    "form-action 'none'",
+    'base-uri about:',
+    "frame-ancestors 'self'",
+  ].join('; ')
 
 /**
  * Links do nothing, but for those to a place in the page; without this a click would leave an empty frame. The base makes
@@ -29,27 +46,40 @@ const FIRST =
   '<meta http-equiv="x-dns-prefetch-control" content="off">' +
   '<style>a[href]:not([href^="#"]),area{pointer-events:none}</style>'
 
-/**
- * No policy covers a connection that `<link>` opens ahead of time, and its host name alone can say something. A frame could
- * hold such a link in its `srcdoc`. Neither does anything else in a page that may load nothing.
- */
-const quiet = (page: string): string =>
-  page.replace(/<link(?=[\s/>])/gi, '<meta').replace(/<(\/?)iframe(?=[\s/>])/gi, '<$1object')
-
 const attribute = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 
-export const pageAround = (page: string): string =>
-  '<!doctype html><html><head><meta charset="utf-8"><title>Preview</title><style>' +
-  'html,body{height:100%;margin:0;background:#fff}iframe{display:block;width:100%;height:100%;border:0}' +
-  `</style></head><body><iframe sandbox title="Preview" srcdoc="${attribute(FIRST + quiet(page))}"></iframe></body></html>`
+export const pageAround = (page: string, scripts = false): string => {
+  const held = `${FIRST}${scripts ? `<script>${PAGE_GUARD}</script>` : ''}${quiet(page)}`
+  return (
+    '<!doctype html><html><head><meta charset="utf-8"><title>Preview</title><style>' +
+    'html,body{height:100%;margin:0;background:#fff}iframe{display:block;width:100%;height:100%;border:0}' +
+    `</style></head><body><iframe sandbox${scripts ? '="allow-scripts"' : ''} title="Preview" srcdoc="${attribute(held)}"></iframe></body></html>`
+  )
+}
 
-export function sendPage(reply: FastifyReply, page: string | Buffer): FastifyReply {
-  return reply
-    .header('X-Content-Type-Options', 'nosniff')
-    .header('X-DNS-Prefetch-Control', 'off')
-    .header('Referrer-Policy', 'no-referrer')
-    .header('Content-Security-Policy', PAGE_POLICY)
-    .header('Content-Type', 'text/html; charset=utf-8')
-    .header('Content-Disposition', 'inline')
-    .send(pageAround(page.toString('utf8')))
+/**
+ * Whether the page may run its scripts: asked for, and not for a tab. A browser on another computer without HTTPS doesn't
+ * say what it asks for; there the page would run in a tab too, held by the same walls.
+ */
+export const runsScripts = (request: FastifyRequest, asked: '1' | undefined): boolean =>
+  asked === '1' && (request.headers['sec-fetch-dest'] ?? 'iframe') === 'iframe'
+
+export function sendPage(
+  reply: FastifyReply,
+  page: string | Buffer,
+  scripts = false,
+): FastifyReply {
+  return (
+    reply
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('X-DNS-Prefetch-Control', 'off')
+      .header('Referrer-Policy', 'no-referrer')
+      .header('Content-Security-Policy', policy(scripts))
+      .header('Connection-Allowlist', '()')
+      // The same address answers a frame and a tab differently.
+      .header('Cache-Control', 'no-store')
+      .header('Content-Type', 'text/html; charset=utf-8')
+      .header('Content-Disposition', 'inline')
+      .send(pageAround(page.toString('utf8'), scripts))
+  )
 }

@@ -1,6 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { taskReply } from './fake-task-tools.ts'
-import { toolReply, toolWord } from './fake-tools.ts'
+import { LAST_HANDOFF, toolReply, toolWord } from './fake-tools.ts'
 import {
   LIMITS,
   ModelError,
@@ -140,7 +140,11 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   const reply =
     taskReply(input, request) ?? (word === null ? null : toolReply(word, input, request))
   if (reply === null) return scriptFor(input, n)
-  if ('say' in reply) return [say(reply.say), finish(USAGE)]
+  if ('say' in reply)
+    return [
+      ...(reply.say === LAST_HANDOFF ? [{ wait: HANDOFF_MS }] : []),
+      ...[say(reply.say), finish(USAGE)],
+    ]
   // Another id for each step, as vendors give them.
   const calls = reply.call.map((call, i) => ({
     ...call,

@@ -90,6 +90,8 @@ test('served pages carry a strict content security policy and framing protection
     const response = await app.inject({ url })
     expect(response.headers['content-security-policy']).toContain("script-src 'self'")
     expect(response.headers['content-security-policy']).toContain("frame-ancestors 'none'")
+    // RT.U1-17: a page an agent wrote can't send its frame away from Score.
+    expect(response.headers['content-security-policy']).toContain("frame-src 'self'")
     expect(response.headers['x-frame-options']).toBe('DENY')
     expect(response.headers['x-content-type-options']).toBe('nosniff')
   }

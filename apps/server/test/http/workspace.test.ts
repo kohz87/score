@@ -433,6 +433,8 @@ test('an HTML file is text, and a page in its sandbox only when that is asked fo
   expect(page.headers['content-security-policy']).toMatch(
     /^sandbox; default-src 'none'; .*frame-ancestors 'self'$/,
   )
+  const running = await call('GET', `${W}/file?path=page.html&view=page&scripts=1`)
+  expect(running.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src/)
   const other = await call('GET', `${W}/file?path=README.md&view=page`)
   expect(other.headers['content-type']).toBe('text/plain; charset=utf-8')
   const stranger = await call('GET', `${W}/file?path=page.html&view=page`, undefined, {})

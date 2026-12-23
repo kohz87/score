@@ -309,6 +309,26 @@ test('documents: stored by their bytes and served by kind', async () => {
   expect(policy).toContain("form-action 'none'")
   expect(policy).toContain("frame-ancestors 'self'")
   expect(page.headers['x-content-type-options']).toBe('nosniff')
+  // RT.U1-17: its scripts run only when a frame of Score asks; a tab that asks the same gets none.
+  for (const [dest, runs] of [
+    ['iframe', true],
+    [undefined, true],
+    ['document', false],
+    ['embed', false],
+  ] as const) {
+    const framed = await app.inject({
+      method: 'GET',
+      url: `${pageUrl}&scripts=1`,
+      headers: { ...headers, ...(dest && { 'sec-fetch-dest': dest }) },
+    })
+    const words = String(framed.headers['content-security-policy']).split('; ')
+    expect(words[0], dest).toBe(runs ? 'sandbox allow-scripts' : 'sandbox')
+    expect(words.includes("script-src 'unsafe-inline'"), dest).toBe(runs)
+    for (const wall of ["default-src 'none'", "connect-src 'none'", "frame-src 'none'"])
+      expect(words).toContain(wall)
+    expect(framed.headers['connection-allowlist']).toBe('()')
+    expect(framed.headers['cache-control']).toBe('no-store')
+  }
   const kept = await app.inject({ method: 'GET', url: `${pageUrl}&download=1`, headers })
   expect(kept.headers['content-type']).toBe('application/octet-stream')
   const plain = await fetchOf(Buffer.from('<b>x</b>'), 'notes.txt', 'text/plain')

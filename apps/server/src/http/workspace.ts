@@ -12,7 +12,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
-import { sendPage } from './page-view.ts'
+import { runsScripts, sendPage } from './page-view.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { checkRoot, type RootPolicy, WorkspaceError } from '../workspace/policy.ts'
 import { createAgentWorkspaces, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
@@ -27,6 +27,7 @@ const PathQuery = RootQuery.extend({ path: z.string().max(4096).default('') })
 const FileQuery = PathQuery.extend({
   download: z.enum(['1']).optional(),
   view: z.enum(['page']).optional(),
+  scripts: z.enum(['1']).optional(),
 })
 const DeleteQuery = PathQuery.extend({ recursive: z.enum(['1']).optional() })
 
@@ -153,7 +154,7 @@ export function registerWorkspaceRoutes(
       `${base}/file`,
       wrap(async (request, reply) => {
         const { agentId } = AgentParams.parse(request.params)
-        const { path, download, view } = FileQuery.parse(request.query)
+        const { path, download, view, scripts } = FileQuery.parse(request.query)
         const workspace = await open(request, agentId)
         const result = await workspace.read(path, download ? { download: true } : {})
         void reply
@@ -162,7 +163,8 @@ export function registerWorkspaceRoutes(
           .header('Cache-Control', 'no-store')
         switch (result.kind) {
           case 'text':
-            if (view === 'page' && /\.html?$/i.test(path)) return sendPage(reply, result.content)
+            if (view === 'page' && /\.html?$/i.test(path))
+              return sendPage(reply, result.content, runsScripts(request, scripts))
             return reply
               .header('Content-Type', 'text/plain; charset=utf-8')
               .header('ETag', `"${result.etag}"`)

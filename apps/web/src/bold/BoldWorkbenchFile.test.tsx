@@ -37,13 +37,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('an HTML page lies in a frame that may do nothing; its source can be copied', async () => {
+test('an HTML page lies in a frame that may only run its scripts; its source can be copied', async () => {
   const write = vi.fn(() => Promise.resolve())
   vi.stubGlobal('navigator', { clipboard: { writeText: write } })
   const container = show(draft('page.html'), '<h1>Jobs</h1>')
   const frame = (await screen.findByTitle('page.html')) as HTMLIFrameElement
-  expect(frame.getAttribute('sandbox')).toBe('')
-  expect(frame.getAttribute('src')).toBe('/api/media/media-1?view=page')
+  expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
+  expect(frame.getAttribute('src')).toBe('/api/media/media-1?view=page&scripts=1')
   expect(container.querySelector('h1')).toBeNull()
   expect(screen.getByText('Sandboxed · no network')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Source' }))
@@ -53,8 +53,8 @@ test('an HTML page lies in a frame that may do nothing; its source can be copied
   await waitFor(() => expect(write).toHaveBeenCalledWith('<h1>Jobs</h1>'))
 })
 
-test('a page with a script says that it doesn’t run here; one without says nothing', async () => {
-  const note = 'Scripts are off in previews.'
+test('a page with a script can be stopped and started again; one without has nothing to stop', async () => {
+  const stop = () => screen.queryByRole('button', { name: 'Stop the page' })
   for (const [page, has] of [
     ['<p>Jobs</p><script>go()</script>', true],
     ['<img src="x" onerror="go()">', true],
@@ -62,11 +62,20 @@ test('a page with a script says that it doesn’t run here; one without says not
     ['<h1>Our scripts, once = more</h1><p title="on">x</p>', false],
     ['<table><tr><td>JavaScript: 3</td></tr></table>', false],
   ] as const) {
-    show(draft('page.html'), page)
+    const container = show(draft('page.html'), page)
     await screen.findByTitle('page.html')
-    expect(screen.queryByText(note) !== null, page).toBe(has)
+    expect(stop() !== null, page).toBe(has)
+    if (has) {
+      fireEvent.click(stop()!)
+      // Its frame is gone, not hidden: that is what ends it.
+      expect(container.querySelector('iframe')).toBeNull()
+      expect(screen.getByRole('status').textContent).toContain('The page is stopped.')
+      expect(stop()).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Start it again' }))
+      expect(container.querySelector('iframe')).not.toBeNull()
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Source' }))
-    expect(screen.queryByText(note)).toBeNull()
+    expect(stop()).toBeNull()
     cleanup()
   }
 })

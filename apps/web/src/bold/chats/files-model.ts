@@ -1,12 +1,13 @@
 import type { JobResults } from '@score/contract'
 import type { FileTarget } from '../../routes/chat/message-files.ts'
 import { samePath, type WorkbenchTab } from '../bold-links.ts'
+import { fileKind } from '../file-kind.ts'
 import { isViewerWork } from './panel-model.ts'
 
 /** One line of Files and results (3.25.0): a file, a draft, a screen or a link a topic produced. */
 export type FileRow = {
   key: string
-  kind: 'file' | 'draft' | 'screen' | 'link'
+  kind: 'file' | 'draft' | 'page' | 'screen' | 'link'
   name: string
   title: string
   /** The agents that made it (ids), in order. */
@@ -32,7 +33,10 @@ function linkName(url: string): string {
   }
 }
 
-/** The rows of one topic's results, newest first. A file changed by several cards is one row. */
+/**
+ * The rows of one topic's results: the pages handed over, which are the result itself, then the rest, each newest first. A
+ * file changed by several cards is one row.
+ */
 export function fileRows(
   results: JobResults | undefined,
   screenName: (agentId: string) => string,
@@ -62,7 +66,7 @@ export function fileRows(
     } else if (card.kind === 'draft') {
       rows.set(`draft:${card.id}`, {
         key: `draft:${card.id}`,
-        kind: 'draft',
+        kind: fileKind(card.title) === 'page' ? 'page' : 'draft',
         name: card.title,
         title: card.title,
         by: [card.agentId],
@@ -97,7 +101,10 @@ export function fileRows(
       file: screen.agentId,
     })
   }
-  return [...rows.values()].sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key))
+  const isPage = (row: FileRow) => Number(row.kind === 'page')
+  return [...rows.values()].sort(
+    (a, b) => isPage(b) - isPage(a) || b.at.localeCompare(a.at) || a.key.localeCompare(b.key),
+  )
 }
 
 /** The address that opens a row in the panel: the current address plus the topic, the tab and the file. */
@@ -146,7 +153,7 @@ export function chatFileLink(
     if (changed) return viewerLink(search, job.id, 'code', changed.file)
     const called = made.filter(
       (row) =>
-        (row.kind === 'file' || row.kind === 'draft') &&
+        (row.kind === 'file' || row.kind === 'draft' || row.kind === 'page') &&
         row.by.includes(agentId) &&
         baseName(row.title) === path,
     )

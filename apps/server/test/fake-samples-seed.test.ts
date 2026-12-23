@@ -75,6 +75,37 @@ test('a start that is cut off leaves nothing, and the next one makes all of it',
   expect(rooms()).toBe(1)
 })
 
+const pageJobs = () => count("SELECT count(*) AS n FROM jobs WHERE title = 'A page'")
+
+test('the page is the newest of the room, and a data folder that has the older samples gets it once', async () => {
+  await seedSamples({ db, media, port }, NOW)
+  expect(pageJobs()).toBe(1)
+  const last = db.sqlite
+    .prepare(
+      `SELECT j.title, m.parts FROM messages m JOIN jobs j ON j.id = m.job_id JOIN rooms r ON r.id = m.room_id
+       WHERE r.name = ? ORDER BY m.created_at DESC LIMIT 1`,
+    )
+    .get(SAMPLES_ROOM) as { title: string; parts: string }
+  expect([last.title, last.parts.includes('costs-last-week.html')]).toEqual(['A page', true])
+
+  // As it was before: everything but the page and its mark.
+  const older = () => {
+    db.sqlite.exec("DELETE FROM meta WHERE key = 'demo_samples_page'")
+    db.sqlite.exec("UPDATE jobs SET title = 'Older' WHERE title = 'A page'")
+  }
+  older()
+  const before = messages()
+  expect(await seedSamples({ db, media, port }, NOW + 60_000)).toBe(false)
+  expect([pageJobs(), rooms(), messages()]).toEqual([1, 1, before + 6])
+  await seedSamples({ db, media, port }, NOW + 120_000)
+  expect([pageJobs(), messages()]).toEqual([1, before + 6])
+  // The person renamed the room: nothing comes back.
+  older()
+  db.sqlite.prepare("UPDATE rooms SET name = 'Renamed' WHERE name = ?").run(SAMPLES_ROOM)
+  await seedSamples({ db, media, port }, NOW + 180_000)
+  expect(pageJobs()).toBe(0)
+})
+
 test('every kind is there as the real store keeps it, and every file can be read', async () => {
   await seedSamples({ db, media, port }, NOW)
   const all = parts()

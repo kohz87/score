@@ -1,6 +1,7 @@
 import type { MessagePart } from '@score/contract'
 import { useState } from 'react'
 import { Link, useInRouterContext, useLocation } from 'react-router'
+import { fileKind } from '../../bold/file-kind.ts'
 import { formatBytes } from '../knowledge/knowledge-files.ts'
 import { DocumentDialog, mediaUrl } from './DocumentPreview.tsx'
 import type { PanelLink } from './message-item-types.ts'
@@ -37,6 +38,41 @@ function PanelChip({ link, name, detail }: { link: PanelLink; name: string; deta
   )
 }
 
+/** The address opens the file that is open already. */
+function isOpen(to: string, search: string): boolean {
+  const [next, now] = [new URLSearchParams(to.split('?')[1]), new URLSearchParams(search)]
+  return ['job', 'work', 'file'].every((name) => next.get(name) === now.get(name))
+}
+
+/** A page an agent handed over (the prototype's file card): the result itself, so it is more than a chip. */
+function PageCard({ link, path, size }: { link: PanelLink; path: string; size?: number }) {
+  const { search } = useLocation()
+  const to = link.to(search)
+  return (
+    <Link
+      className="chat-page-card"
+      to={to}
+      aria-label={`Open ${path}`}
+      data-files-row={link.row}
+      onClick={link.opened}
+    >
+      <span className="chat-page-mark" aria-hidden="true">
+        HTML
+      </span>
+      <span className="chat-page-words">
+        <b>{path.split('/').pop()}</b>
+        <span className="chat-page-detail">
+          <span className="chat-page-where">Opens on the right</span>
+          {size !== undefined && <span>{formatBytes(size).replace('KB', 'kB')}</span>}
+        </span>
+      </span>
+      <span className="chat-page-open" aria-hidden="true">
+        {isOpen(to, search) ? 'Showing' : 'Open'}
+      </span>
+    </Link>
+  )
+}
+
 /**
  * An attached document in a message: a PDF is a download link, anything else in a preview dialog. With `panelLink` it
  * opens in the panel instead.
@@ -56,6 +92,8 @@ export function DocumentChip({
       <span className="chat-file-chip-size">{formatBytes(part.size)}</span>
     </>
   )
+  if (panelLink && fileKind(part.name) === 'page')
+    return <PageCard link={panelLink} path={part.name} size={part.size} />
   if (panelLink)
     return <PanelChip link={panelLink} name={part.name} detail={formatBytes(part.size)} />
   if (part.contentType === 'application/pdf')
@@ -92,6 +130,8 @@ export function WorkspaceChip({
   panelLink?: PanelLink | null | undefined
 }) {
   const inRouter = useInRouterContext()
+  if (panelLink && fileKind(part.path) === 'page')
+    return <PageCard link={panelLink} path={part.path} />
   if (panelLink) return <PanelChip link={panelLink} name={part.path} detail="workspace" />
   const to = workspaceFileLink(part.agentId, part.path)
   const body = (

@@ -103,6 +103,21 @@ test('a link, a name in code letters, a chip and a step open the file they name'
   expect(await click([step('search_files', 'cursor in api/', 'api/a.py:6\nnone')], 'api/a.py:6')).toEqual(['file', 'builder/api/a.py']) // prettier-ignore
 })
 
+test('a page handed over is a card that says where it opens; other files stay chips', () => {
+  const document = (name: string): MessagePart => ({
+    ...{ kind: 'document', mediaId: 'm', name, size: 6100, contentType: 'text/plain' },
+  })
+  const card = (container: HTMLElement) => container.querySelector('.chat-page-card')
+  const costs = show('/b?room=r1', [document('costs.html')])
+  expect(card(costs)!.textContent).toMatch(/^HTMLcosts\.htmlOpens on the right6(\.0)? kBOpen$/)
+  fireEvent.click(screen.getByRole('link', { name: 'Open costs.html' }))
+  expect(card(costs)!.textContent).toMatch(/Showing$/)
+  cleanup()
+  const table = show('/b?room=r1', [document('costs.csv')])
+  expect(card(table)).toBeNull()
+  expect(table.querySelector('.chat-file-chip')).not.toBeNull()
+})
+
 test('a name in another link, in a person’s own words, or outside the folder is no link of its own', () => {
   const links = (container: HTMLElement) => container.querySelectorAll('[data-files-row]').length
   const nested = show('/b', [

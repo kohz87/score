@@ -49,6 +49,9 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
+  // A frame can't be sent away from Score by the page in it (page-view.ts).
+  "frame-src 'self'",
+  "child-src 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",

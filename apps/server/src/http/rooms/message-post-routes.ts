@@ -6,6 +6,7 @@ import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/briefs.ts'
 import { assertJobOpen } from '../../domain/exchanges/job-life.ts'
 import { freezeRef } from '../../domain/exchanges/sharing.ts'
+import { giveUnreadStepIn } from '../../domain/exchanges/step-ins.ts'
 import { updateJob } from '../../domain/exchanges/store.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
 import { reserveMessageRun } from '../../domain/message-runs.ts'
@@ -102,6 +103,7 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
       command = { kind: 'routine', routineId: created.id }
     }
     let message: Message | undefined
+    let routedTo = route.routedTo
     // Plan first goes to the lead when it is among the recipients, otherwise to the first recipient.
     const planner =
       body.planFirst && route.routedTo.length
@@ -143,7 +145,8 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
       }
     await ingest.submit({
       source: 'rooms',
-      identity: randomUUID(),
+      // The message's own: step-ins.ts reads from it when the message came.
+      identity: id,
       apply({ sqlite, now }) {
         assertNotRewinding(roomId)
         message = {
@@ -212,11 +215,18 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
               now,
             ),
           )
+        // The exchange it was to step into ended while this was prepared.
+        if (!routedTo.length && room.routing === 'exchanges' && message.jobId) {
+          const job = { id: message.jobId, roomId, agents: known }
+          const given = giveUnreadStepIn(sqlite, job, null, now)
+          if (given) routedTo = [given.agentId]
+          drafts.push(...(given?.drafts ?? []))
+        }
         return drafts
       },
     })
     routing.kick()
-    return { message, routedTo: route.routedTo, command, ...(notices.length ? { notices } : {}) }
+    return { message, routedTo, command, ...(notices.length ? { notices } : {}) }
   })
 }
 

@@ -11,6 +11,7 @@ import { answerExchange, route } from './exchange-answers.ts'
 import { makeGive } from './give.ts'
 import { jobState } from './job-state.ts'
 import { leadDecision } from './lead-decision.ts'
+import { giveUnreadStepIn } from './step-ins.ts'
 import { exchangeRow, updateJob } from './store.ts'
 import { hold } from './budget.ts'
 import { closeIfAnswered } from '../triggers/close-when-answered.ts'
@@ -106,6 +107,10 @@ export function settleExchangeTurn(
       .run(state, mapping.turn_id)
     redactSettledActions(sqlite, mapping.turn_id)
   }
+  const { room_id: roomId, turn_id: turnId, agents } = mapping
+  const unread = () =>
+    giveUnreadStepIn(sqlite, { id: jobId, roomId, agents }, { turnId, agentId: me }, now)?.drafts ??
+    []
   const give = makeGive(sqlite, { ...mapping, agentId: me, messageId, jobId }, drafts, now)
 
   // The room lead's turn deciding a budget pause ("Let lead decide").
@@ -119,6 +124,7 @@ export function settleExchangeTurn(
         : undefined
     settle(status === 'completed' ? 'applied' : 'dropped')
     drafts.push(...leadDecision(sqlite, decided.id, me, decision, now))
+    if (status === 'completed') drafts.push(...unread())
     drafts.push(
       ...updateJob(sqlite, jobId, { state: jobState(sqlite, jobId, mapping.turn_id) }, now),
     )
@@ -227,6 +233,8 @@ export function settleExchangeTurn(
         text: `Mention, not a hand-off: ${mentioned.map((id) => `@${id}`).join(', ')} wasn't asked to do anything.`,
       })
   }
+  // 4. What the person wrote during the last turn of the work: no other turn would read it.
+  drafts.push(...unread())
   drafts.push(...updateJob(sqlite, jobId, { state: jobState(sqlite, jobId, mapping.turn_id) }, now))
   // 3.39.0 (decision 187): a trigger that closes its job when the lead has answered.
   drafts.push(...closeIfAnswered(sqlite, jobId, mapping.turn_id, now))

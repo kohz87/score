@@ -78,6 +78,68 @@
   color: var(--muted);
   font-size: 12px;
 }
+/* A page an agent handed over: the prototype's file card. */
+.chat-page-card {
+  --page-blue: #2f6fe0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--page-blue);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--page-blue) 16%, var(--panel, var(--card)));
+  color: var(--ink);
+  text-decoration: none;
+}
+.chat-page-card:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.chat-page-mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--page-blue);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.chat-page-words {
+  flex: 1;
+  min-width: 0;
+}
+.chat-page-words b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.chat-page-detail {
+  color: var(--ink2, var(--muted));
+  font-size: 12px;
+}
+.chat-page-where + span::before {
+  content: ' · ';
+}
+.chat-page-open {
+  flex: none;
+  padding: 3px 12px;
+  border: 1px solid color-mix(in srgb, currentcolor 45%, transparent);
+  border-radius: 999px;
+  font-size: 13px;
+}
+/* There it opens over the chat. */
+@media (max-width: 900px) {
+  .chat-page-where,
+  .chat-page-where + span::before {
+    display: none;
+  }
+}
+
 .chat-doc-dialog {
   width: min(760px, calc(100vw - 40px));
   max-height: calc(100vh - 60px);
