@@ -37,7 +37,7 @@ test('one of each kind of change is in the fixtures, and each goes there and bac
 
 test('no request names its author or its run, in any kind of change', () => {
   const by = { kind: 'agent', id: 'builder', name: 'Builder' }
-  for (const extra of [{ by }, { runId: 'run-1' }, { owner: by }, { undoes: 1 }]) {
+  for (const extra of [{ by }, { runId: 'run-1' }, { owner: by }, { undoes: 1 }, { layer: 9 }]) {
     for (const change of boardChanges) {
       expect(request({ ...change, ...extra }), change.type).toBe(false)
       expect(request(change, extra), change.type).toBe(false)

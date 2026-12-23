@@ -1,0 +1,100 @@
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type {
+  Board,
+  BoardChangeRequest,
+  BoardChanges,
+  BoardChangesResponse,
+  BoardSummary,
+  BoardUndoResponse,
+} from '@score/contract'
+import type { ScoreDb } from '../../db/index.ts'
+import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
+import type { Who } from './apply.ts'
+import {
+  changeBoard,
+  changesSince,
+  deleteBoard,
+  listBoards,
+  makeBoard,
+  readBoard,
+  renameBoard,
+} from './store.ts'
+import { undoChange, undoRun } from './undo.ts'
+
+/** The way in to boards, for the routes and for the tools of agents. The caller says who it is; a request never does. */
+export interface Boards {
+  list(): BoardSummary[]
+  read(boardId: string): Board
+  since(boardId: string, seq: number): BoardChanges
+  make(name: string): Promise<BoardSummary>
+  rename(boardId: string, name: string): Promise<BoardSummary>
+  remove(boardId: string): Promise<void>
+  change(
+    boardId: string,
+    changes: readonly BoardChangeRequest[],
+    by: Who,
+    runId: string | null,
+  ): Promise<BoardChangesResponse>
+  undo(boardId: string, changeId: string, seq: number, by: Who): Promise<BoardUndoResponse>
+  /** Everything an agent did in one run: for the person only. */
+  undoRun(boardId: string, changeId: string, runId: string): Promise<BoardUndoResponse>
+}
+
+export function createBoards({ db, ingest }: { db: ScoreDb; ingest: Ingest }): Boards {
+  /** Through the one queue of writers: the events leave in the order of the numbers. */
+  async function write<T>(
+    apply: (sqlite: DatabaseSync, now: string) => { value: T; drafts: DomainEventDraft[] },
+  ): Promise<T> {
+    const made: T[] = []
+    await ingest.submit({
+      source: 'boards',
+      // What was sent twice is found by its `changeId`, so that it gets its first answer again.
+      identity: randomUUID(),
+      apply({ sqlite, now }) {
+        const { value, drafts } = apply(sqlite, now)
+        made.push(value)
+        return drafts
+      },
+    })
+    return made[0]!
+  }
+  const upserted = (id: string, name: string, deleted = false): DomainEventDraft[] => [
+    { type: 'board.upserted', data: { id, name, deleted } },
+  ]
+  return {
+    list: () => db.read(listBoards),
+    read: (boardId) => db.read((sqlite) => readBoard(sqlite, boardId)),
+    since: (boardId, seq) => db.read((sqlite) => changesSince(sqlite, boardId, seq)),
+    make: (name) =>
+      write((sqlite, now) => {
+        const value = makeBoard(sqlite, name, now)
+        return { value, drafts: upserted(value.id, value.name) }
+      }),
+    rename: (boardId, name) =>
+      write((sqlite) => {
+        const value = renameBoard(sqlite, boardId, name)
+        return { value, drafts: upserted(boardId, value.name) }
+      }),
+    remove: (boardId) =>
+      write((sqlite, now) => ({
+        value: undefined,
+        drafts: upserted(boardId, deleteBoard(sqlite, boardId, now), true),
+      })),
+    change: (boardId, changes, by, runId) =>
+      write((sqlite, now) => {
+        const { drafts, ...value } = changeBoard(sqlite, boardId, changes, by, runId, now)
+        return { value, drafts }
+      }),
+    undo: (boardId, changeId, seq, by) =>
+      write((sqlite, now) => {
+        const { drafts, ...value } = undoChange(sqlite, boardId, seq, by, changeId, now)
+        return { value, drafts }
+      }),
+    undoRun: (boardId, changeId, runId) =>
+      write((sqlite, now) => {
+        const { drafts, ...value } = undoRun(sqlite, boardId, runId, changeId, now)
+        return { value, drafts }
+      }),
+  }
+}

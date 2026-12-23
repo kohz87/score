@@ -62,10 +62,17 @@ export const BoardNewItemSchema = z.strictObject({
 })
 export type BoardNewItem = z.infer<typeof BoardNewItemSchema>
 
+/**
+ * Which card lies on top: the one with the higher number, and no two cards of a board share one. A new card, and one that is
+ * brought to the front, gets the number of that change; one that is sent to the back gets it with a minus.
+ */
+export const BoardLayerSchema = z.int()
+
 export const BoardItemSchema = z.object({
   ...BoardNewItemSchema.shape,
   /** The number of the change that last set the text. */
   textRev: BoardSeqSchema,
+  layer: BoardLayerSchema,
   by: BoardAuthorSchema,
 })
 export type BoardItem = z.infer<typeof BoardItemSchema>
@@ -92,6 +99,12 @@ export const BoardChangeSchema = z.discriminatedUnion('type', [
     text: BoardTextSchema,
     /** The `textRev` of the text that was on the screen when the person or agent began to change it. */
     baseRev: BoardSeqSchema,
+  }),
+  /** Brings the card in front of all others, or behind them. */
+  z.strictObject({
+    type: z.literal('layer'),
+    id: BoardPartIdSchema,
+    to: z.enum(['front', 'back']),
   }),
   /** Takes the card's connections with it, in the same change. */
   z.strictObject({ type: z.literal('delete'), id: BoardPartIdSchema }),
@@ -139,6 +152,8 @@ export const StoredBoardChangeSchema = z.object({
   by: BoardAuthorSchema,
   /** Of an undo that put a card or a connection back: whose it was and is again. Null: it is `by`'s. */
   owner: BoardAuthorSchema.nullable(),
+  /** Of an `add` or a `layer`: the card's layer from now on (an undo gives back the old one). Null for the others. */
+  layer: BoardLayerSchema.nullable(),
   /** The run in which an agent made the change; undo takes it. */
   runId: z.string().min(1).nullable(),
   at: z.iso.datetime(),
