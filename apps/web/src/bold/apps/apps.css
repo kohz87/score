@@ -19,7 +19,7 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), 1fr));
   gap: var(--gap-card);
 }
 
@@ -153,7 +153,7 @@ body:not(:has(.look-banner)):has(.app-run) [data-ui='bold'].bold-shell {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s3);
-  padding: var(--page-top) var(--head-x);
+  padding: var(--bar-y) var(--head-x);
   border-bottom: 1px solid var(--line2);
 }
 

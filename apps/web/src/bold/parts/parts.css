@@ -127,7 +127,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--s2);
-  max-width: 720px;
+  max-width: var(--measure);
 }
 
 [data-ui='bold'] .bold-row-stack > :is(.field, [role='radiogroup'], .bold-note) {

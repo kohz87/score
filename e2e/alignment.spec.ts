@@ -1,21 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import {
-  checkCards,
-  checkEdges,
-  checkFrame,
-  checkGaps,
-  checkLists,
-  checkRows,
-} from './alignment-checks.ts'
+import { checkCards, checkEdges, checkGaps, checkLists, checkRows } from './alignment-checks.ts'
 import { exceptions } from './alignment-exceptions.ts'
+import { checkEmpty, checkFrame, checkReach } from './alignment-frame.ts'
 import { installGeometry } from './alignment-geometry.ts'
 import { ownPlaces, samplePlaces, type Place } from './alignment-pages.ts'
 import { ownPopups, samplePopups } from './alignment-popups.ts'
 import { pair } from './pair.ts'
 
-// RT.U1-23: everything in Score stands on the same lines. Every page of the shell is measured at three widths: what a card
+// RT.U1-23: everything in Score stands on the same lines. Every page of the shell is measured at five widths: what a card
 // holds begins on its columns, rows share a centre or a baseline, like things are equally far apart, and nothing is cut or
 // scrolls sideways. SCORE_ALIGNMENT_OUT=<folder> also writes what was found and a picture of every page.
 
@@ -42,6 +36,9 @@ const servers = [
   },
 ]
 
+/** Widths that share a run with the one they are nearest to. */
+const BETWEEN: Record<number, number[]> = { 1440: [1280], 1000: [768] }
+
 async function measure(page: Page): Promise<string[]> {
   await page.evaluate(installGeometry, exceptions)
   const found: string[] = []
@@ -67,11 +64,29 @@ async function look(page: Page, place: Place, width: number) {
       path: join(out, `${place.name}-${width}-${scheme}-${label}.png`),
       fullPage: true,
     })
-  return place.frame ? [...found, ...(await checkFrame(page, width, place.frame))] : found
+  found = [...found, ...(await page.evaluate(checkReach)), ...(await page.evaluate(checkEmpty))]
+  if (place.frame) found.push(...(await checkFrame(page, width, place.frame)))
+  // The widths between: only that nothing goes sideways and the page stands where it should.
+  for (const between of BETWEEN[width] ?? []) {
+    await page.setViewportSize({ width: between, height: 900 })
+    const there = async () => [
+      ...(await page.evaluate(checkReach)),
+      ...(place.frame ? await checkFrame(page, between, place.frame) : []),
+    ]
+    let last = ['not measured']
+    // A page draws itself again when the window changes: what stays is what counts.
+    await expect(async () => expect((last = await there())).toEqual([]))
+      .toPass({ timeout: 2_000, intervals: [150] })
+      .catch(() => {})
+    found.push(...last.map((what) => `at ${between}px ${what}`))
+  }
+  return found
 }
 
 for (const { name, server, places, use } of servers)
   for (const [width, height] of [
+    [2560, 1300],
+    [1920, 1080],
     [1440, 900],
     [1000, 800],
     [390, 844],
