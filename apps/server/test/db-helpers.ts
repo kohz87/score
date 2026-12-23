@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect } from 'vitest'
 import { openDatabase, type ScoreDb } from '../src/db/index.ts'
 
-export const migrationDir = fileURLToPath(new URL('../migrations/', import.meta.url))
+const realMigrations = fileURLToPath(new URL('../migrations/', import.meta.url))
+export const migrationDir = withoutGap(realMigrations)
 export let dir: string
 export const connections: (ScoreDb | DatabaseSync)[] = []
 
@@ -29,6 +30,19 @@ export function copyMigrations(): string {
   const copy = join(dir, 'migrations')
   mkdirSync(copy)
   cpSync(join(migrationDir, '0001_infra.sql'), join(copy, '0001_infra.sql'))
+  return copy
+}
+
+/**
+ * The real migrations, with an empty stand-in for number 0135 while the branch of Code (RT.U4) that owns it isn't merged: numbers
+ * without a gap are asked for. With the real 0135 there this gives the folder itself, and can go.
+ */
+function withoutGap(real: string): string {
+  if (readdirSync(real).some((file) => file.startsWith('0135_'))) return real
+  const copy = mkdtempSync(join(tmpdir(), 'score-migrations-'))
+  cpSync(real, copy, { recursive: true })
+  writeFileSync(join(copy, '0135_stand_in.sql'), '-- Belongs to Code (RT.U4).\nSELECT 1;\n')
+  process.once('exit', () => rmSync(copy, { recursive: true, force: true }))
   return copy
 }
 

@@ -17,6 +17,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { applyChange, type Applied, type Back, type BoardState, type Who } from './apply.ts'
 import { nameOf } from './names.ts'
+import { pictureProblem } from './pictures.ts'
 import { keepAnswer, keptAnswer } from './receipts.ts'
 import {
   BeforeSchema,
@@ -74,10 +75,11 @@ export function readBoard(sqlite: DatabaseSync, boardId: string): Board {
       .prepare(`SELECT ${CARD_COLUMNS} FROM board_items ${standing}`)
       .all(boardId)
       .map((stored) => {
-        const { id, kind, x, y, w, h, colour, text, textSeq, layer, within, by } = cardOf(stored)
+        const { id, kind, x, y, w, h, colour, text, image, textSeq, layer, within, by } =
+          cardOf(stored)
         return {
           ...{ id, kind, x, y, w, h, colour, text, textRev: textSeq, layer },
-          ...{ ...(within && { within }), by: named(by) },
+          ...{ ...(image && { image }), ...(within && { within }), by: named(by) },
         }
       }),
     links: sqlite
@@ -309,6 +311,7 @@ export function withPart(
       return { ...part, cards: cards(around, id, x, y, x + w, y + h) }
     }
     case 'move':
+    case 'size':
     case 'text':
     case 'layer':
       return { ...part, cards: cards('id = ?', change.id) }
@@ -376,9 +379,10 @@ export function writeChange(
       ...[by.kind, by.id, runId, now],
     )
   const card = sqlite.prepare(
-    `INSERT INTO board_items (board_id, id, kind, x, y, w, h, colour, text, pos_seq, text_seq, layer, layer_seq, by_kind, by_id, deleted_seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (board_id, id) DO UPDATE SET x = excluded.x, y = excluded.y, text = excluded.text, pos_seq = excluded.pos_seq,
+    `INSERT INTO board_items (board_id, id, kind, x, y, w, h, colour, text, pos_seq, text_seq, layer, layer_seq, by_kind, by_id, deleted_seq,
+       media_id, image_w, image_h, size_seq)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (board_id, id) DO UPDATE SET x = excluded.x, y = excluded.y, w = excluded.w, h = excluded.h, size_seq = excluded.size_seq, text = excluded.text, pos_seq = excluded.pos_seq,
        text_seq = excluded.text_seq, layer = excluded.layer, layer_seq = excluded.layer_seq, deleted_seq = excluded.deleted_seq`,
   )
   for (const [id, now] of next.cards)
@@ -386,7 +390,8 @@ export function writeChange(
       card.run(
         ...[boardId, id, now.kind, now.x, now.y, now.w, now.h, now.colour, now.text],
         ...[now.posSeq, now.textSeq, now.layer, now.layerSeq, now.by.kind, now.by.id],
-        now.deletedSeq,
+        ...[now.deletedSeq, now.image?.mediaId ?? null, now.image?.w ?? null],
+        ...[now.image?.h ?? null, now.sizeSeq ?? null],
       )
   const line = sqlite.prepare(
     `INSERT INTO board_links (board_id, id, from_id, to_id, by_kind, by_id, deleted_seq) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -418,6 +423,12 @@ export function changeBoard(
     if (row !== undefined) return { status: 'applied', seq: CountRow.parse(row).n }
     const kept = keptAnswer.change(sqlite, boardId, changeId)
     if (kept) return kept
+    const problem = pictureProblem(sqlite, change, by)
+    if (problem) {
+      const refused = { status: 'refused', reason: problem } as const
+      keepAnswer(sqlite, 'changes', boardId, changeId, refused, now)
+      return refused
+    }
     const part = withPart(sqlite, boardId, board, change)
     const { board: next, result } = writeChange(sqlite, boardId, part, change, {
       ...{ changeId, by, runId, now },

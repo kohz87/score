@@ -1,16 +1,18 @@
-import type { BoardItemKind } from '@score/contract'
 import type { ReactNode } from 'react'
-import { ZOOM, zoomed } from './board-geometry.ts'
+import { ZOOM, zoomed, type DrawnKind } from './board-geometry.ts'
 
-const ADD: [BoardItemKind, string][] = [
-  ['sticky', '+ Sticky'],
-  ['box', '+ Box'],
-  ['frame', '+ Frame'],
+const ADD: [DrawnKind, string][] = [
+  ['sticky', 'Sticky'],
+  ['box', 'Box'],
+  ['frame', 'Frame'],
 ]
 
 /** Where the focus goes back to when a dialog closes. */
 export const EXPORT_BUTTON = 'board-export'
 export const KEYS_BUTTON = 'board-keys'
+
+/** On a phone there is no room for it; the name of the button keeps it. */
+const Plus = () => <span className="board-plus">+ </span>
 
 /** The tool row. */
 export function BoardTools({
@@ -19,6 +21,7 @@ export function BoardTools({
   canUndo,
   zoom,
   onAdd,
+  onImage,
   onConnect,
   onDelete,
   onUndo,
@@ -32,7 +35,8 @@ export function BoardTools({
   canDelete: boolean
   canUndo: boolean
   zoom: number
-  onAdd: (kind: BoardItemKind) => void
+  onAdd: (kind: DrawnKind) => void
+  onImage: () => void
   onConnect: () => void
   onDelete: () => void
   onUndo: () => void
@@ -45,10 +49,21 @@ export function BoardTools({
   return (
     <div className="board-tools" role="group" aria-label="Tools">
       {ADD.map(([kind, label]) => (
-        <button key={kind} type="button" className="board-tool" onClick={() => onAdd(kind)}>
+        <button
+          key={kind}
+          type="button"
+          className="board-tool"
+          aria-label={`+ ${label}`}
+          onClick={() => onAdd(kind)}
+        >
+          <Plus />
           {label}
         </button>
       ))}
+      <button type="button" className="board-tool" aria-label="+ Image" onClick={onImage}>
+        <Plus />
+        Image
+      </button>
       <button
         type="button"
         className="board-tool board-tool-connect"

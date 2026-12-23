@@ -48,9 +48,13 @@ const boards = fc
     joined: fc.array(fc.tuple(fc.nat(7), fc.nat(7)), { maxLength: 8 }),
   })
   .map(({ cards, joined }) => {
-    const items = cards.map((card, at): BoardItem => ({
-      ...{ ...card, id: testId(), textRev: 1, layer: at + 1, by: YOU },
-    }))
+    const items = cards.map((card, at): BoardItem => {
+      const image = { mediaId: testId(), w: card.w, h: card.h }
+      return {
+        ...{ ...card, id: testId(), textRev: 1, layer: at + 1, by: YOU },
+        ...(card.kind === 'image' && { image }),
+      }
+    })
     const links = joined.flatMap(([a, b]): BoardLink[] => {
       const [from, to] = [items[a]?.id, items[b]?.id]
       return from && to && from !== to ? [{ id: testId(), from, to, by: YOU }] : []
@@ -62,24 +66,61 @@ const boards = fc
 // eslint-disable-next-line no-control-regex -- these are the ones XML 1.0 forbids
 const inXml = (typed: string) => typed.replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '')
 
-test('an SVG is XML, holds five kinds of element and no code, and its text is the board’s', () => {
+const PNG = 'data:image/png;base64,iVBORw0KGgo='
+/** What a file of pictures could give, by mistake or by design. */
+const DATA = [
+  ...[
+    PNG,
+    'data:image/jpeg;base64,/9j/4A==',
+    'data:image/gif;base64,R0lG',
+    'data:image/webp;base64,UklG',
+  ],
+  ...[
+    'data:image/svg+xml;base64,PHN2Zz4=',
+    'data:text/html;base64,PGI+',
+    'https://x.example/a.png',
+  ],
+  ...[
+    'javascript:alert(1)',
+    `${PNG}" onload="alert(1)`,
+    `${PNG}\n`,
+    '/api/media/a',
+    '',
+    'data:image/png;base64,',
+  ],
+]
+
+test('an SVG is XML, holds six kinds of element and no code or address, and its text is the board’s', () => {
   fc.assert(
-    fc.property(boards, (board) => {
-      const { svg } = svgOf(board)
-      const read = new DOMParser().parseFromString(svg, 'image/svg+xml')
-      expect(read.querySelector('parsererror')).toBeNull()
-      const all = [...read.documentElement.querySelectorAll('*')]
-      const allowed = ['rect', 'line', 'text', 'tspan', 'marker']
-      expect(all.filter(({ localName }) => !allowed.includes(localName))).toEqual([])
-      for (const one of [read.documentElement, ...all])
-        for (const { name, value } of one.attributes) {
-          expect(name).not.toMatch(/^on|href|style|class/i)
-          if (value.includes('url(')) expect(value).toBe('url(#arrow)')
-        }
-      const texts = [...read.querySelectorAll('text')].map((one) => one.textContent)
-      expect(texts).toEqual(board.items.map((item) => inXml(item.text)))
-      expect(read.querySelectorAll('svg > line')).toHaveLength(board.links.length)
-    }),
+    fc.property(
+      boards,
+      fc.array(fc.constantFrom(...DATA), { minLength: 8, maxLength: 8 }),
+      (board, data) => {
+        const pictures = new Map(
+          board.items.flatMap(({ image }, at) => (image ? [[image.mediaId, data[at]!]] : [])),
+        )
+        const { svg } = svgOf(board, undefined, pictures)
+        const read = new DOMParser().parseFromString(svg, 'image/svg+xml')
+        expect(read.querySelector('parsererror')).toBeNull()
+        const all = [...read.documentElement.querySelectorAll('*')]
+        const allowed = ['rect', 'line', 'text', 'tspan', 'marker', 'image']
+        expect(all.filter(({ localName }) => !allowed.includes(localName))).toEqual([])
+        for (const one of [read.documentElement, ...all])
+          for (const { name, value } of one.attributes) {
+            if (one.localName === 'image' && name === 'href') {
+              expect(DATA.slice(0, 4)).toContain(value)
+              continue
+            }
+            expect(name).not.toMatch(/^on|href|style|class/i)
+            if (value.includes('url(')) expect(value).toBe('url(#arrow)')
+          }
+        const good = [...pictures.values()].filter((one) => DATA.indexOf(one) < 4)
+        expect(read.querySelectorAll('image')).toHaveLength(good.length)
+        const texts = [...read.querySelectorAll('text')].map((one) => one.textContent)
+        expect(texts).toEqual(board.items.map((item) => inXml(item.text)))
+        expect(read.querySelectorAll('svg > line')).toHaveLength(board.links.length)
+      },
+    ),
     { numRuns: 300 },
   )
 })

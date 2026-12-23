@@ -1,4 +1,5 @@
 import {
+  boardImageSize,
   boardLayerOf,
   boardWithinOf,
   type BoardChange,
@@ -28,6 +29,8 @@ export interface Card extends BoardNewItem {
   posSeq: number
   textSeq: number
   layerSeq: number
+  /** Of an image: the change that last set its size. */
+  sizeSeq?: number | undefined
   textBy: Who
   deletedSeq: number | null
 }
@@ -123,6 +126,7 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
         ...{ by: back?.by ?? by, layer: back?.layer ?? boardLayerOf(change, seq)!, textBy: by },
         within,
         ...{ posSeq: seq, textSeq: seq, layerSeq: seq, deletedSeq: null },
+        ...(change.item.image && { sizeSeq: seq }),
       }
       const count = { ...board.count, cards: board.count.cards + 1 }
       return applied({ cards: withCard(card), count }, within ? { within } : null)
@@ -134,6 +138,16 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
       return applied(
         { cards: withCard({ ...card, x: change.x, y: change.y, posSeq: seq }) },
         { card: { x, y, posSeq } },
+      )
+    }
+    case 'size': {
+      const card = standing(change.id)
+      if (!card) return gone()
+      const { image, w, h, sizeSeq } = card
+      if (!image) return refused('Only an image can be made larger or smaller.')
+      return applied(
+        { cards: withCard({ ...card, ...boardImageSize(image, change.w), sizeSeq: seq }) },
+        { card: { w, h, sizeSeq } },
       )
     }
     case 'text': {

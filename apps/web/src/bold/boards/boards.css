@@ -1,4 +1,5 @@
 @import './board-canvas.css';
+@import './board-images.css';
 
 /* Boards (RT.U2-4), from the prototype's `.btools`, `.bcanvas`, `.bitem`, `.bby` and `.bask`; the room between things is
    that of the shell (space.css). The page is one screen at every width: only the canvas and the panel scroll. */
@@ -261,7 +262,7 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
 }
 
 /* What makes something new begins the second column. */
-[data-ui='bold'] .board-keys > div:nth-child(9) {
+[data-ui='bold'] .board-keys > div:nth-child(13) {
   break-before: column;
 }
 
@@ -326,12 +327,22 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
 }
 
 @media (max-width: 1180px) {
+  [data-ui='bold'] .board-tools .board-tool {
+    padding: 0 var(--s3);
+  }
+
   /* What Connect says next takes a second line instead of more room, so that the row doesn't break and move the cards. */
   [data-ui='bold'] .board-tool-connect {
     flex: 0 0 106px;
     padding: 0 var(--s2);
     line-height: 1.2;
     white-space: normal;
+  }
+}
+
+@media (max-width: 1000px) {
+  [data-ui='bold'] .board-tools .board-tool {
+    padding: 0 10px;
   }
 }
 
@@ -350,9 +361,16 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   }
 
   /* Two rows that share both edges. */
+  [data-ui='bold'] .board-tools {
+    column-gap: 6px;
+  }
+
   [data-ui='bold'] .board-tool {
-    padding: 0 var(--s3);
     font-size: 13px;
+  }
+
+  [data-ui='bold'] .board-plus {
+    display: none;
   }
 
   [data-ui='bold'] .board-zooms {
