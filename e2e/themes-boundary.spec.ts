@@ -180,14 +180,21 @@ test('third gate 2: the same rule in the theme’s own CSS is dropped by the san
 // dot. Measured on what is painted (a screenshot), not on computed colours: the widest contrast between two colours that
 // each cover at least 5% of the middle of the box (`middle`: its share of the box, `pad`: pixels added around it).
 async function painted(page: Page, box: Locator, { middle = 1, pad = 0 } = {}) {
-  const at = (await box.boundingBox())!
-  const clip = {
-    x: at.x - pad,
-    y: at.y - pad,
-    width: at.width + 2 * pad,
-    height: at.height + 2 * pad,
-  }
-  const png = (await page.screenshot({ clip })).toString('base64')
+  // Other specs write into the same chats, and the list orders by activity: the row may move below the fold at any
+  // moment, or while the picture is taken. So it is brought back into view and taken again until the box stood still.
+  let png = ''
+  await expect(async () => {
+    await box.scrollIntoViewIfNeeded()
+    const at = (await box.boundingBox())!
+    const clip = {
+      x: at.x - pad,
+      y: at.y - pad,
+      width: at.width + 2 * pad,
+      height: at.height + 2 * pad,
+    }
+    png = (await page.screenshot({ clip })).toString('base64')
+    expect(await box.boundingBox()).toEqual(at)
+  }).toPass()
   return page.evaluate(
     async ([data, share]) => {
       const image = new Image()

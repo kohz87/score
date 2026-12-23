@@ -8,6 +8,8 @@ let calls: Call[]
 let status: BotScreenStatus
 let unlockedUntil: string | null
 let inputStatus: number
+/** What the server's answer to a batch waits for. */
+let inputAnswer: Promise<void>
 let takeOverStatus: number
 
 const running: BotScreenStatus = { state: 'running', width: 1000, height: 500, frameSeq: 1 }
@@ -31,6 +33,7 @@ beforeEach(() => {
   status = running
   unlockedUntil = null
   inputStatus = 204
+  inputAnswer = Promise.resolve()
   takeOverStatus = 200
   window.localStorage.clear()
   vi.stubGlobal(
@@ -68,10 +71,12 @@ beforeEach(() => {
           expiresAt: status.control!.expiresAt,
         })
       }
-      if (url.endsWith('/input'))
+      if (url.endsWith('/input')) {
+        await inputAnswer
         return inputStatus === 204
           ? json(null, 204)
           : json({ error: { code: 'conflict', message: 'gone' } }, inputStatus)
+      }
       if (url.endsWith('/hand-back')) {
         status = running
         return json(null, 204)
@@ -285,6 +290,29 @@ test('blur and Hand back release every held key', async () => {
     .reduce((a, b) => Math.max(a, b))
   expect(lastInput).toBeLessThan(calls.findIndex((c) => c.url.endsWith('/hand-back')))
 })
+
+test.each([204, 409, 500])(
+  'giving back waits for the keys on their way, answered with %i, and sends the rest after them',
+  async (answer) => {
+    const box = await takeOver()
+    inputStatus = answer
+    let respond = () => {}
+    inputAnswer = new Promise((resolve) => (respond = resolve))
+    fireEvent.keyDown(box, { key: 'a', code: 'KeyA' })
+    await waitFor(() => expect(posts('/input')).toHaveLength(1))
+    fireEvent.keyUp(box, { key: 'a', code: 'KeyA' })
+    fireEvent.click(screen.getByRole('button', { name: 'Give back control' }))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(posts('/input')).toHaveLength(1)
+    expect(posts('/hand-back')).toHaveLength(0)
+    respond()
+    await waitFor(() => expect(posts('/hand-back')).toHaveLength(1))
+    expect(syms()).toEqual(['61v', '61^'])
+    expect(calls.filter((c) => /\/(input|hand-back)$/.test(c.url)).at(-1)!.url).toMatch(
+      /hand-back$/,
+    )
+  },
+)
 
 test('composition is sent once, at its end', async () => {
   await takeOver()

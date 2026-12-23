@@ -150,7 +150,9 @@ test.describe('layout options never weaken a protected surface', () => {
       await page.goto('/b?open=1')
       await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
       await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
-      // RT.U1-1: the wordmark and the rail's own items (no terminal here), whatever the theme's menu says.
+      // RT.U1-1: the wordmark and the rail's own items (no terminal here), whatever the theme's menu says. Search stands
+      // at the head of the chat list since RT.U1-16.
+      await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
       await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveText([
         'score',
         /^Chats/,

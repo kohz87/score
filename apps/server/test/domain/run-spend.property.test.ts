@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { RunStatusSchema, terminalStatuses } from '../../src/domain/engine/run-records.ts'
 import { computeReports } from '../../src/domain/reports.ts'
+import { computeTrend, trendWindow } from '../../src/domain/reports-trend.ts'
 import { mergeSpend, runSpendInWindow } from '../../src/domain/run-spend.ts'
 import { openMigrated, tempDir } from '../orchestration/harness-db.ts'
 
@@ -117,7 +118,7 @@ function model(runs: Run[], agentId: string) {
 
 // 1/1024 dollars: sums are exact, so nothing hides behind a tolerance.
 const usd = fc.integer({ min: 0, max: 5000 }).map((n) => n / 1024)
-const runArb: fc.Arbitrary<Run> = fc.record({
+const runModel = {
   agentId: fc.constantFrom(...AGENTS),
   runtime: fc.constantFrom(...RuntimeSchema.options, FORGOTTEN),
   status: fc.constantFrom(...RunStatusSchema.options),
@@ -127,7 +128,8 @@ const runArb: fc.Arbitrary<Run> = fc.record({
     fc.constantFrom(from - 1, from, to, to + 1),
     fc.integer({ min: from - 3_600_000, max: to + 3_600_000 }),
   ),
-})
+}
+const runArb: fc.Arbitrary<Run> = fc.record(runModel)
 
 test('known sum, number of unknown runs and basis are those of a run-by-run count', () => {
   fc.assert(
@@ -286,4 +288,35 @@ test('$0 is shown only where a source said so', () => {
   expect(own([codex({ status: 'running' })], null)).toMatchObject({ basis: 'unknown' })
   const free = codex({ costUsd: 0, costKind: 'reported' })
   expect(own([free, codex()], 0)).toMatchObject({ unknownRuns: 1, basis: 'reported' })
+})
+
+test('the days of the trend add up to the spend of their runs, missing ones included (GATE-1a)', () => {
+  const now = Date.parse('2026-03-12T10:00:00.000Z')
+  const days = { min: now - 5 * 86_400_000, max: now }
+  const spread: fc.Arbitrary<Run> = fc.record({ ...runModel, startedAt: fc.integer(days) })
+  const sum = (values: (number | null | undefined)[]) =>
+    values.reduce<number>((total, value) => total + (value ?? 0), 0)
+  fc.assert(
+    fc.property(
+      fc.array(spread, { maxLength: 25 }),
+      fc.constantFrom('UTC', 'America/New_York', 'Asia/Singapore'),
+      (runs, tz) => {
+        store(runs)
+        const window = trendWindow(now, tz)
+        const whole = runSpendInWindow(db.sqlite, window.from, window.to)
+        const trend = computeTrend({
+          ...{ now, tz, runs: [], costs: {}, agentIds: [], sqlite: db.sqlite },
+          ownSpend: (start, end) => runSpendInWindow(db.sqlite, start, end),
+        })
+        const dollars = sum(trend.map((day) => day.spendUsd))
+        expect(dollars).toBeCloseTo(sum(whole.map((row) => row.knownUsd)), 4)
+        const unknown = sum(trend.map((day) => day.spendUnknownRuns))
+        expect(unknown).toBe(sum(whole.map((row) => row.unknownRuns)))
+        const open = sum(trend.map((day) => day.spendOpenRuns))
+        expect(open).toBe(sum(whole.map((row) => row.openRuns)))
+        const estimated = trend.some((day) => day.spendEstimated)
+        expect(estimated).toBe(whole.some((row) => row.basis === 'estimated'))
+      },
+    ),
+  )
 })

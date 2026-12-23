@@ -86,12 +86,15 @@ for (const { name, viewport, agent } of sizes) {
       await mine.getByRole('button', { name: 'Pin message from You' }).click()
       await expect(mine.getByRole('button', { name: 'Unpin message from You' })).toBeVisible()
 
-      // Edit: the message loads into this chat's composer; on Send the rewind happens and the correction replaces it.
-      await mine.getByRole('button', { name: 'Edit message from You' }).click()
+      // Edit (RT.U1-19): the message turns into a text box in its place and the composer keeps its draft; on Send the
+      // rewind happens and the correction replaces it.
       const composer = page.getByPlaceholder(`Message ${agent} privately`)
-      await expect(composer).toHaveValue(`First ${tag}`)
-      await composer.fill(`Corrected ${tag}`)
-      await page.getByRole('button', { name: 'Send correction', exact: true }).click()
+      await composer.fill('A draft of mine')
+      await mine.getByRole('button', { name: 'Edit message from You' }).click()
+      const box = side(page).getByRole('textbox', { name: 'Your message' })
+      await expect(box).toHaveValue(`First ${tag}`)
+      await box.fill(`Corrected ${tag}`)
+      await page.getByRole('button', { name: 'Save and send' }).click()
       // 2.0.12: Send rewinds and posts by itself when every agent can be rewound.
       await expect(
         side(page).locator('.bold-message', { hasText: `Corrected ${tag}` }),
@@ -99,6 +102,7 @@ for (const { name, viewport, agent } of sizes) {
         timeout: 20_000,
       })
       await expect(side(page).getByText(`First ${tag}`)).toHaveCount(0)
+      await expect(composer).toHaveValue('A draft of mine')
     })
 
     test('try another reply, then delete a message', async ({ page }) => {

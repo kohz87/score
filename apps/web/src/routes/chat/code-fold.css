@@ -1,0 +1,87 @@
+/* Long code in a chat folds (RT.U1-25): a window of ten lines on the whole code. */
+.chat-code {
+  --code-shown: 10lh;
+}
+
+.chat-code-head {
+  scroll-margin-top: 8px;
+}
+
+[data-ui='bold'] .bold-message .chat-code pre[data-folded] {
+  box-sizing: content-box;
+  height: var(--code-shown);
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* The code itself fades, not a layer over it: right on every ground, and the bar to scroll sideways stays clear. */
+.chat-code pre[data-folded] > code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  mask-image: linear-gradient(
+    var(--fade-from, to bottom),
+    #000 calc(var(--code-shown) - 1.6lh),
+    rgb(0 0 0 / 0.25) var(--code-shown),
+    transparent var(--code-shown)
+  );
+}
+
+.chat-code pre[data-folded='end'] > code {
+  --fade-from: to top;
+}
+
+.chat-code > .chat-code-fold {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 14px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+}
+
+.chat-code > .chat-code-fold:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.chat-code > .chat-code-fold:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .chat-code > .chat-code-fold {
+    min-height: 44px;
+  }
+}
+
+/* On paper there is nothing to press: all of the code, its long lines wrapped. */
+@media print {
+  [data-ui='bold'] .bold-message .chat-code pre,
+  [data-ui='bold'] .bold-message .chat-code pre[data-folded] {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .chat-code pre[data-folded] > code {
+    width: auto;
+    mask-image: none;
+  }
+
+  .chat-code > .chat-code-fold {
+    display: none;
+  }
+}

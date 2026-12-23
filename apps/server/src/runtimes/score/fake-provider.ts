@@ -1,7 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
-import { FAKE_PAGE } from './fake-page.ts'
+import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
 import { taskReply } from './fake-task-tools.ts'
 import { LAST_HANDOFF, toolReply, toolWord } from './fake-tools.ts'
 import {
@@ -168,7 +168,9 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
  * number of this try: a rate limit lets the second one through, a busy model none of its three.
  */
 export function scriptFor(input: string, n = 1): FakeStep[] {
-  const word = [...input.matchAll(/\[fake:(slow|cut|rate-limit|busy|no-usage|page)\]/g)].at(-1)?.[1]
+  const word = [...input.matchAll(/\[fake:(slow|cut|rate-limit|busy|no-usage|page|code)\]/g)].at(
+    -1,
+  )?.[1]
   if (word === 'slow')
     return [
       ...Array.from({ length: 20 }, (_, i) => [say(`Part ${i + 1}. `), { wait: 500 }]).flat(),
@@ -184,6 +186,15 @@ export function scriptFor(input: string, n = 1): FakeStep[] {
       finish(USAGE),
     ]
   }
+  // Six lines at a time, so that long code is seen while it grows.
+  if (word === 'code')
+    return [
+      ...(FAKE_CODE.match(/(?:.*\n){1,6}|.+$/g) ?? []).flatMap((part) => [
+        say(part),
+        { wait: 250 },
+      ]),
+      finish(USAGE),
+    ]
   if (word === 'cut') return [say('This reply breaks off in the'), { cut: true }]
   if ((word === 'rate-limit' && n === 1) || (word === 'busy' && n <= TRIES))
     return [{ fail: 'rate_limit', retryAfterMs: 1000 }]

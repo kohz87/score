@@ -352,6 +352,9 @@ likely to be the entry point for a change.
 - `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
 - `e2e/v2-page-scripts.spec.ts` — what the scripts of a page can and can't do in Score's frame, way by way; `e2e/v2-page-panel.spec.ts` — a page that never ends, and Stop the page.
 - `e2e/page-reach-helpers.ts` — the made-up outside and the ways out that the page specs share.
+- `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score and in a tab.
+- `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
+- `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
 - `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
@@ -867,6 +870,9 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view.
+- `apps/web/src/routes/chat/code-fold.ts` — folded code: when a block folds, what the person opened, the line a search result is in (with `code-fold.test.tsx`, `code-fold.property.test.tsx`).
+- `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
+- `apps/web/src/routes/chat/markdown-code.ts` — numbers the code blocks of a text and marks the one still being written.
 - `apps/web/src/routes/chat/ChatCodeBlock.tsx` — a code block of a message: Preview, Open larger, Save to Files (with `typed-code.css`, `ChatCodeBlock.test.tsx`).
 - `apps/web/src/routes/chat/typed-code.ts` — which blocks of the message can be shown or saved, their addresses and file names (with `typed-code.property.test.tsx`; that lists and tables leave code alone: `typed-lines.property.test.tsx`).
 - `apps/web/src/routes/chat/MessageActions.tsx` — finished-message action row, retry and rewind controls.
@@ -1087,6 +1093,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
+- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing. No route serves one yet.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1155,7 +1162,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/` — agent runtime implementations.
 - `apps/server/src/runtimes/check/` — spawn-based check command runner.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
-- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode; `fake-page.ts` is its page), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (whether a run may make another call under its job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
+- `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode; `fake-page.ts` is its page and its long code), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (whether a run may make another call under its job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
 - `apps/server/src/runtimes/score/providers/sdk-replay.ts` — vendor data that goes back within a turn.
 - `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
@@ -1178,8 +1185,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/browser-desks.ts` — which session uses which browser, what it read and opened there; `DeskPart`, what the desks hand in.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `provider-windows.ts` (context lengths from the provider's own list).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1317,6 +1323,9 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.
+- `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the policy with the hash of each script, the guard before each, and what was left out.
+- `apps/server/src/apps/scan.ts` — finds scripts and attributes in HTML by the standard's rules, in one pass.
+- `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own, else the still page of `page-view.ts`.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1849,6 +1858,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
+- `apps/server/test/apps/` — the page of an app, its properties and who gets its scripts; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
 - `apps/server/test/domain/` — domain tests split by feature, with shared approval, exchange, and budget harnesses.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, including feature-split SQLite and SSE suites.
@@ -2228,6 +2238,7 @@ likely to be the entry point for a change.
 - `e2e/workflow-fixtures.ts` — workflow definitions and runs for e2e.
 - `e2e/workflow-fixtures.ts` — fixture barrel and fake API route map for workflows and runs.
 - `e2e/score-made-files.spec.ts` — a file saved by a command in Files, Results and as a link; many files; a chat that made nothing.
+- `e2e/score-code.spec.ts` — long code in a chat: its window while it is written, opened, folded, found, kept and printed.
 - `e2e/score-pages.spec.ts` — a page typed into the chat: Preview, larger, saved, in Results; an agent without a folder.
 - `e2e/score-tools.spec.ts` — a Score agent's commands: run, ask, Stop, reload, 390px; on the server of `score-agent.spec.ts`.
 - `e2e/score-team.spec.ts` — Score agents as a team: a job with a Score and a Codex worker, a worker's card, a talk until Stop.

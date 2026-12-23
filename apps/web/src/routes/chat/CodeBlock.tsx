@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { copyText } from '../../data/clipboard.ts'
 import { normalizeLanguage, tokenize } from './highlight.ts'
+import { useCodeFold, type BlockPlace } from './use-code-fold.ts'
+import './code-fold.css'
 
-/** Code with its language and Copy above it. */
+/** Code with its language and Copy above it. Long code in a chat folds; all buttons act on the whole code. */
 export function CodeBlock({
   code,
   language,
@@ -11,6 +13,7 @@ export function CodeBlock({
   view,
   showCode = true,
   held = false,
+  place = {},
 }: {
   code: string
   language: string | null
@@ -23,7 +26,12 @@ export function CodeBlock({
   showCode?: boolean
   /** The person has opened something in it: the chat doesn't scroll for what changes here (follow-end.ts). */
   held?: boolean
+  place?: BlockPlace
 }) {
+  const figure = useRef<HTMLElement>(null)
+  const pre = useRef<HTMLPreElement>(null)
+  const fold = useCodeFold(code, place, showCode, figure, pre)
+  const codeId = useId()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -39,10 +47,12 @@ export function CodeBlock({
   const highlighted = !mermaid && normalizeLanguage(language) !== null
   return (
     <figure
+      ref={figure}
       className="chat-code"
       dir="ltr"
       data-plain={language === null || undefined}
-      data-held={held || undefined}
+      data-held={held || fold.touched || undefined}
+      data-hit={fold.hit || undefined}
     >
       {!bare && (
         <figcaption className="chat-code-head">
@@ -60,7 +70,13 @@ export function CodeBlock({
       )}
       {view}
       {showCode && (
-        <pre tabIndex={0}>
+        <pre
+          ref={pre}
+          id={codeId}
+          tabIndex={0}
+          data-folded={fold.folded ? (fold.writing ? 'end' : 'start') : undefined}
+          onScroll={fold.onScroll}
+        >
           <code>
             {highlighted
               ? tokenize(code, language).map((token, index) =>
@@ -75,6 +91,25 @@ export function CodeBlock({
               : code}
           </code>
         </pre>
+      )}
+      {fold.toggle && (
+        <button
+          type="button"
+          className="chat-code-fold"
+          aria-expanded={!fold.folded}
+          aria-controls={codeId}
+          onClick={fold.toggle}
+        >
+          {!fold.folded ? (
+            'Show less'
+          ) : fold.writing ? (
+            <>
+              Writing · {fold.lines} lines<span className="chat-sr-only">, show all</span>
+            </>
+          ) : (
+            `Show all ${fold.lines} lines`
+          )}
+        </button>
       )}
     </figure>
   )

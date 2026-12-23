@@ -333,7 +333,17 @@ test('attached images upload as multipart and are sent as attachments', async ()
   await waitFor(() => expect(screen.queryByText('dot.png')).toBeNull())
 })
 
-test('text typed while a send is in flight survives the response and its draft stays stored', async () => {
+// GATE-1g: the first case used to be "firstsecond", so the next message said the sent one again.
+test.each([
+  ['typed on behind the sent text', ['first second'], 'second'],
+  ['typed on without a space', ['firsts', 'firstsecond'], 'second'],
+  ['the sent text replaced', ['second'], 'second'],
+  [
+    'the sent text taken out, and the same words typed anew',
+    ['', 'first', 'first second'],
+    'first second',
+  ],
+])('text typed while a send is in flight survives the response: %s', async (_, edits, left) => {
   let release: () => void = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
   fetchMock.mockImplementation(async (input, init) => {
@@ -348,12 +358,12 @@ test('text typed while a send is in flight survives the response and its draft s
   type('first')
   press('Enter')
   await waitFor(() => expect(posts()).toHaveLength(1))
-  type('second')
+  for (const text of edits) type(text)
   release()
   await waitFor(() => expect(box().disabled).toBe(false))
   await new Promise((resolve) => setTimeout(resolve, 20))
-  expect(box().value).toBe('second')
-  expect(localStorage.getItem('score.chat.draft.general')).toBe('second')
+  expect(box().value).toBe(left)
+  expect(localStorage.getItem('score.chat.draft.general')).toBe(left)
 })
 
 test('on a touch device Enter adds a newline and the Send button sends', async () => {

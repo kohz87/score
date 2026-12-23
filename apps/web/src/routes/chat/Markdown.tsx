@@ -10,7 +10,9 @@ import { FILE_NAME_TAG, rehypeFileNames } from './markdown-files.ts'
 import { InLinkContext, useRoomFiles } from './message-files.ts'
 import { namedFile } from './named-file.ts'
 import { normalizeTables } from './tables.ts'
+import { rehypeCode } from './markdown-code.ts'
 import { rehypeDirection } from './markdown-direction.ts'
+import type { BlockPlace } from './use-code-fold.ts'
 import { isWorkspaceHref, parseWorkspaceLink, type WorkspaceTarget } from './workspace-link.ts'
 
 /** Shows `text` at most once per animation frame while it streams, so a fast reply does not re-parse on every chunk. */
@@ -32,6 +34,12 @@ function codeOf(children: ReactNode): { text: string; language: string | null } 
   const language = /language-([\w+#.-]+)/.exec(child.props.className ?? '')?.[1] ?? null
   return { text, language }
 }
+
+/** What `rehypeCode` wrote on the block. */
+const placeOf = (props: Record<string, unknown>): BlockPlace => ({
+  n: props['data-block'] as string | undefined,
+  writing: props['data-writing'] !== undefined,
+})
 
 /** Where `workspace://` links point: the agent whose files they are (usually the author) and the agents Score knows. */
 export type WorkspaceLinkContext = {
@@ -62,10 +70,14 @@ const baseComponents: Components = {
   // The element of `rehypeFileNames`, which HTML doesn't know.
   ...({ [FILE_NAME_TAG]: FileName } as Components),
   code: ({ children }) => <InlineCode>{children}</InlineCode>,
-  pre: ({ children }) => {
+  pre: ({ children, ...rest }) => {
     const block = codeOf(children)
     return block ? (
-      <ChatCodeBlock code={block.text} language={block.language} />
+      <ChatCodeBlock
+        code={block.text}
+        language={block.language}
+        place={placeOf(rest as Record<string, unknown>)}
+      />
     ) : (
       <pre>{children}</pre>
     )
@@ -213,7 +225,7 @@ export function Markdown({
     <div className="chat-text chat-md">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeDirection, rehypeFileNames]}
+        rehypePlugins={[rehypeDirection, rehypeFileNames, [rehypeCode, { streaming }]]}
         components={components}
         // `workspace:` is ours (it only ever becomes an in-app link); every other scheme keeps the default filter.
         urlTransform={(url) => (isWorkspaceHref(url) ? url : defaultUrlTransform(url))}

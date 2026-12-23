@@ -258,3 +258,41 @@ test('a team with a question still waiting for your answer can’t be deleted (3
     204,
   )
 })
+
+test('GATE-1d: a title alone makes a job in every kind of chat, and a refusal names what is wrong', async () => {
+  const team = await createTeam({ name: 'Docs', members: ['builder'], leadAgentId: 'builder' })
+  const room = await call('POST', '/api/rooms', { name: 'plain', leadAgentId: 'lead' })
+  const chat = await call('POST', '/api/agents/builder/chats', {})
+  const everyone = db.read((sqlite) => teamRoomId(sqlite))
+  for (const roomId of [team.json().id, room.json().id, chat.json().roomId, everyone]) {
+    const url = `/api/rooms/${roomId}/jobs`
+    const job = await call('POST', url, { title: 'Only a title' })
+    expect([job.statusCode, job.json().title, job.json().state]).toEqual([
+      ...[201, 'Only a title', 'open'],
+    ])
+    const listed = (await call('GET', url)).json().items as { id: string }[]
+    expect(listed.map(({ id }) => id)).toContain(job.json().id)
+  }
+  const url = `/api/rooms/${room.json().id}/jobs`
+  const NEEDS_TITLE = 'A job needs a title of 1 to 200 characters.'
+  for (const [body, message] of [
+    [undefined, NEEDS_TITLE],
+    [{}, NEEDS_TITLE],
+    [{ title: ' ' }, NEEDS_TITLE],
+    [{ title: 'x', text: 'y' }, 'A job has no “text”. It needs only a title.'],
+    [{ title: 'x', spendCapUsd: -1 }, 'Score can’t use the value of “spendCapUsd” for a job.'],
+  ] as const)
+    expect((await call('POST', url, body)).json().error).toEqual({ code: 'bad_request', message })
+  const bare = await app.inject({
+    method: 'POST',
+    url,
+    headers: { cookie: headers.cookie },
+    payload: { title: 'x' },
+  })
+  expect([bare.statusCode, bare.json().error.message]).toEqual([
+    ...[
+      403,
+      'Score makes changes only for its own page. The header “x-score-client: web” is missing.',
+    ],
+  ])
+})
