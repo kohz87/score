@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AppCreateRequest, Message, StreamEvent } from '@score/contract'
-import Fastify from 'fastify'
+import Fastify, { type FastifyInstance } from 'fastify'
 import { createApps } from '../../src/apps/apps.ts'
 import { SESSION_COOKIE } from '../../src/auth/cookies.ts'
 import { PairingService } from '../../src/auth/pairing.ts'
@@ -19,9 +19,13 @@ import { etagOf } from '../../src/workspace/workspace-content.ts'
 
 /**
  * For e2e/v2-apps.spec.ts: the real routes and the real store of the apps over a database of their own, without vitest
- * (helpers.ts has them for the tests here). Asking a model and renewing are stand-ins until RT.U3-5 and U3-6.
+ * (helpers.ts has them for the tests here). They know no model and renew nothing: v2-apps-use.spec.ts does that on the real server.
  */
-export function appsStage(tell: (event: StreamEvent) => void, roomId = 'team-room') {
+export function appsStage(
+  tell: (event: StreamEvent) => void,
+  roomId = 'team-room',
+  app: FastifyInstance = Fastify(),
+) {
   const dir = mkdtempSync(join(tmpdir(), 'score-apps-stage-'))
   const db = openDatabase(join(dir, 'home', 'score.db'))
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
@@ -56,7 +60,6 @@ export function appsStage(tell: (event: StreamEvent) => void, roomId = 'team-roo
   const ingest = createIngest(db)
   ingest.onCommitted((told) => (told as StreamEvent[]).forEach(tell))
   const apps = createApps({ db, ingest, media, workspaces })
-  const app = Fastify()
   registerErrorHandlers(app)
   const pairing = new PairingService()
   app.decorate('pairing', pairing)
@@ -64,7 +67,7 @@ export function appsStage(tell: (event: StreamEvent) => void, roomId = 'team-roo
   const cookie = `${SESSION_COOKIE}=${pairing.createSession()}`
 
   return {
-    apps,
+    ...{ apps, cookie },
     /** A message of designer's in the room. */
     say(id: string, parts: Message['parts'] = [{ kind: 'text', text: 'Here it is.' }]) {
       const message = { id, roomId, author: { kind: 'agent', agentId: 'designer' }, to: [], parts, refs: [], createdAt: at, streaming: false } // prettier-ignore

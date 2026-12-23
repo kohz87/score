@@ -1,18 +1,49 @@
 import { PROFILE_IMPORT_MAX_BYTES, type AgentStyle, type RunsOn } from '@score/contract'
 import type { WorksOnChoice } from './bold-add-agent.ts'
-import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 
-export type From = 'new' | 'import' | 'coding' | 'score'
+/** What a new agent can run on. Hermes only while there is one. */
+export type NewEngine = 'score' | 'codex' | 'hermes'
+
+export const ENGINES: readonly {
+  value: NewEngine
+  label: string
+  /** A program that signs in itself: its state is looked up while it is chosen. */
+  signsIn?: true
+  ofHermes?: true
+}[] = [
+  { value: 'score', label: 'Score runtime' },
+  { value: 'codex', label: 'Codex', signsIn: true },
+  { value: 'hermes', label: 'Hermes', ofHermes: true },
+]
 
 export type AddedAgent = {
   id: string
   name: string
   style: AgentStyle
-  detail: string
-  another: boolean
-  runs?: RunsOutcome
-  /** A Score agent's folder, or why it has none although one was to be made. */
-  folder?: { path: string } | { problem: string }
+  /** Said once more on its page, in the quiet notice. */
+  note?: string
+  /** The agent is there, but something about it has to be read: the dialog stays and says it. */
+  trouble?: { text: string; where?: true }
+}
+
+/** Why the form wasn't taken, and the field it is about. */
+export type AddProblem = {
+  field: 'id' | 'model' | 'folder' | 'password' | 'form'
+  text: string
+  setPassword?: true
+}
+
+/** The part of the form that differs by engine, as the form itself needs it. */
+export interface EngineDraft {
+  busy: boolean
+  /** Nothing is missing any more, so it can be sent. */
+  ready: boolean
+  /** Something under More options needs the person. */
+  needsOptions: boolean
+  problem: AddProblem | null
+  /** The answer to the same request was lost: sending it again finds the agent, so its name isn't "taken". */
+  askedBefore?: boolean
+  send: () => void
 }
 
 export type RunsOutcome =
@@ -25,20 +56,16 @@ export type Runs = {
   sshPort: string
   sshKey: string
 }
+export const LOCAL_RUNS: Runs = {
+  backend: 'local',
+  sshHost: '',
+  sshUser: '',
+  sshPort: '',
+  sshKey: '',
+}
 
 /** Score's own engine, as an agent of it would name it. */
 export const SCORE_ENGINE = { runtime: 'score', engine: 'score' } as const
-
-export const fromLabels: { value: From; label: string; note?: string; ofHermes?: true }[] = [
-  { value: 'new', label: 'New agent', ofHermes: true },
-  { value: 'import', label: 'Bring in a Hermes profile', ofHermes: true },
-  { value: 'coding', label: 'A coding tool' },
-  {
-    value: 'score',
-    label: 'Score runtime',
-    ...(isDirectOnly(SCORE_ENGINE) && { note: DIRECT_ONLY }),
-  },
-]
 
 export const worksOnLabels: { value: WorksOnChoice['backend']; label: string }[] = [
   { value: 'local', label: 'This machine as you' },
@@ -46,10 +73,27 @@ export const worksOnLabels: { value: WorksOnChoice['backend']; label: string }[]
   { value: 'ssh', label: 'Another machine over SSH' },
 ]
 
-export const separatedLabels: Record<RunsOn['separated'], string> = {
+const separatedLabels: Record<RunsOn['separated'], string> = {
   no: 'Not separated',
   partly: 'Partly separated',
   unknown: 'Separation not known',
+}
+const backendLabels: Record<string, string> = {
+  docker: 'Docker',
+  ssh: 'Another machine over SSH',
+  local: 'This machine as you',
+}
+
+/** What came of the place a Hermes agent was to run in: a note for its page, or a trouble that has to be read. */
+export function runsResult(runs: RunsOutcome): Pick<AddedAgent, 'note' | 'trouble'> {
+  if (runs.kind === 'local') return {}
+  if (runs.kind === 'failed')
+    return { trouble: { text: `Runs on this machine as you: ${runs.reason}`, where: true } }
+  const { backend, raw, separated, notes } = runs.runsOn
+  const place = backendLabels[backend] ?? `Another backend (${raw ?? 'unknown'})`
+  return {
+    note: `${place} · ${separatedLabels[separated]}${notes[0] ? `: ${notes[0]}` : ''}`,
+  }
 }
 
 export const importMax = `${Math.round(PROFILE_IMPORT_MAX_BYTES / (1024 * 1024))} MB`

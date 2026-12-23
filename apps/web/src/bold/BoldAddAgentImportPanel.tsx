@@ -1,27 +1,30 @@
-import type { AgentSummary } from '@score/contract'
-import { useEffect, useRef, useState } from 'react'
+import type { AgentStyle, AgentSummary } from '@score/contract'
+import { useEffect, useState } from 'react'
 import { UploadProgress } from '../components/UploadProgress.tsx'
 import { AGENT_ID_PATTERN, agentIdInput } from '../routes/team/agent-id.ts'
-import { ProfileOperation } from '../routes/team/ProfileOperation.tsx'
 import { useAgentImport } from '../routes/team/use-agent-import.ts'
-import { availableStyle } from './bold-add-agent.ts'
+import { NAME_TAKEN } from './agent-page/profile-queries.ts'
+import { freeStyle } from './bold-add-agent.ts'
 import { Appearance } from './BoldAddAgentAppearance.tsx'
-import { RunsProgress, WorksOnFields, useRunsOnSetup } from './BoldAddAgentRuns.tsx'
-import { importMax, type AddedAgent, type Runs, type RunsOutcome } from './bold-add-agent-types.ts'
+import { SettingUp } from './BoldAddAgentHermes.tsx'
+import { WorksOnFields } from './BoldAddAgentRuns.tsx'
+import { importMax, LOCAL_RUNS, runsResult, type AddedAgent } from './bold-add-agent-types.ts'
 
+/** A Hermes profile from an archive: Score looks into it first, then imports it under a name of the person's. */
 export function ImportProfilePanel({
   agents,
-  close,
+  back,
   onAdded,
   onBusy,
 }: {
   agents: AgentSummary[]
-  close: () => void
+  back: () => void
   onAdded: (agent: AddedAgent) => void
   onBusy: (busy: boolean) => void
 }) {
-  const [initial] = useState(() => availableStyle(agents))
-  const draft = useAgentImport(agents, close, initial)
+  const [picked, setStyle] = useState<AgentStyle | null>(null)
+  const style = freeStyle(agents, picked)
+  const draft = useAgentImport(agents, style)
   const {
     inspection,
     id,
@@ -30,8 +33,6 @@ export function ImportProfilePanel({
     setName,
     role,
     setRole,
-    style,
-    setStyle,
     credentialsOk,
     setCredentialsOk,
     operation,
@@ -43,67 +44,35 @@ export function ImportProfilePanel({
     idValid,
     blocked,
   } = draft
-  const [runs, setRuns] = useState<Runs>({
-    backend: 'local',
-    sshHost: '',
-    sshUser: '',
-    sshPort: '',
-    sshKey: '',
-  })
-  const finished = useRef(false)
-  const finish = (runsOutcome: RunsOutcome) => {
-    if (finished.current) return
-    finished.current = true
-    onAdded({
-      id: operation?.targetName ?? id,
-      name: name || operation?.targetName || id,
-      style,
-      detail: 'Hermes agent, imported from an archive',
-      another: false,
-      runs: runsOutcome,
-    })
-  }
-  const setup = useRunsOnSetup(operation?.state === 'completed', id, runs, (result) =>
-    finish(result ? { kind: 'saved', runsOn: result } : { kind: 'local' }),
-  )
+  const [runs, setRuns] = useState(LOCAL_RUNS)
   useEffect(() => {
     onBusy(upload.isPending || Boolean(operation) || start.isPending)
   }, [upload.isPending, operation, start.isPending, onBusy])
 
   if (operation)
     return (
-      <div className="bold-add-operation">
-        <ProfileOperation operation={operation} />
-        {status.isError && (
-          <p role="alert">
-            Couldn’t refresh progress.{' '}
-            <button type="button" className="link" onClick={() => void status.refetch()}>
-              Try again
-            </button>
-          </p>
-        )}
-        <RunsProgress setup={setup} />
-        {setup.state === 'error' && (
-          <button
-            type="button"
-            className="btn ghost"
-            data-protected="inline-flex"
-            onClick={() =>
-              finish({
-                kind: 'failed',
-                reason: setup.error ?? 'Score couldn’t change where it runs.',
-              })
-            }
-          >
-            Continue on this machine
-          </button>
-        )}
-      </div>
+      <SettingUp
+        operation={operation}
+        status={status}
+        runs={runs}
+        onDone={(made, outcome) =>
+          onAdded({ id: made, name: name || made, style, ...runsResult(outcome) })
+        }
+      />
     )
 
+  const head = (
+    <div className="bold-add-import-head">
+      <h3>Bring in a Hermes profile</h3>
+      <button type="button" className="link" disabled={start.isPending} onClick={back}>
+        Back
+      </button>
+    </div>
+  )
   if (!inspection)
     return (
       <div className="bold-add-form">
+        {head}
         <label className="bold-add-upload">
           <span className="lab">Profile export (.tar.gz, up to {importMax})</span>
           <input
@@ -128,14 +97,6 @@ export function ImportProfilePanel({
           />
         )}
         {upload.error && <p role="alert">{upload.error.message}</p>}
-        <div className="bold-add-main">
-          <Appearance agents={agents} name={name} value={style} onChange={setStyle} />
-          <div className="bold-add-fields">
-            <p className="small muted">
-              After Score checks the archive, you can choose the new agent’s id and what it does.
-            </p>
-          </div>
-        </div>
       </div>
     )
 
@@ -147,98 +108,93 @@ export function ImportProfilePanel({
         if (!blocked) start.mutate()
       }}
     >
-      <div className="bold-add-main">
-        <Appearance agents={agents} name={name} value={style} onChange={setStyle} />
-        <div className="bold-add-fields">
-          <section className="bold-add-archive" aria-labelledby="bold-add-archive-title">
-            <h3 id="bold-add-archive-title">In this archive</h3>
-            <dl>
-              <div>
-                <dt>Exported as</dt>
-                <dd>{inspection.archiveRoot}</dd>
-              </div>
-              <div>
-                <dt>Model</dt>
-                <dd>{inspection.model ?? 'Not set in the archive'}</dd>
-              </div>
-              <div>
-                <dt>Skills</dt>
-                <dd>{inspection.skills.join(', ') || 'None'}</dd>
-              </div>
-              <div>
-                <dt>Plugins</dt>
-                <dd>{inspection.plugins.join(', ') || 'None'}</dd>
-              </div>
-              <div>
-                <dt>Credential files (names only)</dt>
-                <dd>{inspection.credentialFiles.join(', ') || 'None'}</dd>
-              </div>
-            </dl>
-            {inspection.warnings.map((warning) => (
-              <p role="alert" key={warning}>
-                {warning}
-              </p>
-            ))}
-          </section>
-          <label>
-            <span className="lab">Name</span>
-            <input
-              className="field bold-add-name"
-              autoFocus
-              required
-              pattern={AGENT_ID_PATTERN}
-              title="Lowercase letters, digits, - and _"
-              maxLength={64}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={id}
-              aria-invalid={taken || (id !== '' && !idValid)}
-              onChange={(event) => {
-                const next = agentIdInput(event.target.value)
-                setId(next)
-                setName(next)
-              }}
-            />
-          </label>
-          {taken && (
-            <p role="alert">
-              An agent with this id already exists. Import never overwrites it: pick another id, or
-              delete that agent first (Score keeps a private export when you do).
+      {head}
+      <div className="bold-add-fields">
+        <section className="bold-add-archive" aria-labelledby="bold-add-archive-title">
+          <h3 id="bold-add-archive-title">In this archive</h3>
+          <dl>
+            <div>
+              <dt>Exported as</dt>
+              <dd>{inspection.archiveRoot}</dd>
+            </div>
+            <div>
+              <dt>Model</dt>
+              <dd>{inspection.model ?? 'Not set in the archive'}</dd>
+            </div>
+            <div>
+              <dt>Skills</dt>
+              <dd>{inspection.skills.join(', ') || 'None'}</dd>
+            </div>
+            <div>
+              <dt>Plugins</dt>
+              <dd>{inspection.plugins.join(', ') || 'None'}</dd>
+            </div>
+            <div>
+              <dt>Credential files (names only)</dt>
+              <dd>{inspection.credentialFiles.join(', ') || 'None'}</dd>
+            </div>
+          </dl>
+          {inspection.warnings.map((warning) => (
+            <p role="alert" key={warning}>
+              {warning}
             </p>
-          )}
-          <label>
-            <span className="lab">What does it do?</span>
-            <textarea
-              className="field"
-              required
-              maxLength={2000}
-              rows={3}
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
+          ))}
+        </section>
+        <label>
+          <span className="lab">Name</span>
+          <input
+            className="field"
+            autoFocus
+            required
+            pattern={AGENT_ID_PATTERN}
+            title="Lowercase letters, digits, - and _"
+            maxLength={64}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={id}
+            aria-invalid={taken || (id !== '' && !idValid)}
+            onChange={(event) => {
+              const next = agentIdInput(event.target.value)
+              setId(next)
+              setName(next)
+            }}
+          />
+        </label>
+        {taken && (
+          <p role="alert">
+            {NAME_TAKEN} Or delete that agent first: importing never overwrites one.
+          </p>
+        )}
+        <label>
+          <span className="lab">What it does</span>
+          <textarea
+            className="field"
+            required
+            maxLength={2000}
+            rows={2}
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+          />
+        </label>
+        <WorksOnFields runs={runs} setRuns={setRuns} />
+        <Appearance agents={agents} value={style} onChange={setStyle} />
+        {inspection.credentialFiles.length > 0 && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={credentialsOk}
+              onChange={(event) => setCredentialsOk(event.target.checked)}
             />
+            I know the archive contains credential files and want them copied into the new agent.
           </label>
-          <WorksOnFields runs={runs} setRuns={setRuns} />
-          {inspection.credentialFiles.length > 0 && (
-            <label className="check team-profile-confirm">
-              <input
-                type="checkbox"
-                checked={credentialsOk}
-                onChange={(event) => setCredentialsOk(event.target.checked)}
-              />
-              I know the archive contains credential files and want them copied into the new agent.
-            </label>
-          )}
-          {start.error && <p role="alert">{start.error.message}</p>}
-        </div>
+        )}
+        {start.error && <p role="alert">{start.error.message}</p>}
       </div>
+      <p className="small muted">
+        Hermes also adds a launcher script for the new profile in <code>~/.local/bin</code>.
+      </p>
       <footer className="bold-add-footer">
-        <span className="small muted">
-          Hermes also adds a launcher script for the new profile in <code>~/.local/bin</code>.
-        </span>
-        <button type="button" className="btn ghost" onClick={close}>
-          Cancel
-        </button>
         <button
           className="btn primary coding-add-commit"
           data-protected="inline-flex"

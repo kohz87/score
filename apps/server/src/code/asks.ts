@@ -48,11 +48,13 @@ export interface CodeAsks {
   answer(id: string, choice: CodeAskAnswer['choice'], digest: string): Promise<CodeAsk>
   /** Uses an allowed ask up, in the transaction that stores what it starts. Throws when it isn't there to be used. */
   take(sqlite: DatabaseSync, id: string, digest: string): void
+  /** How the push or pull that used this ask ended. Said once: a second time changes nothing. */
+  finish(id: string, result: NonNullable<CodeAsk['result']>): Promise<void>
   /** Gets every ask of this kind before "Allow" is stored. What it throws goes to the person, and the ask stays open. */
   onAllow(kind: AskKind, prepare: (ask: StoredAsk) => Promise<AskStart>): void
   /** The open ones, and those closed in the last hour. The oldest first. */
   list(): CodeAsk[]
-  /** Those of an earlier server are closed. When it fails, no ask is opened or answered. */
+  /** Those of an earlier server are closed, and what it was pushing or pulling has an unknown end. When it fails, no ask is opened or answered. */
   ready: Promise<void>
   close(): void
 }
@@ -61,6 +63,10 @@ const HOUR_MS = 60 * 60_000
 const SAID_NO = 'You said no, so it didn’t run.'
 const TOO_LATE = 'Nobody answered within 10 minutes, so it didn’t run.'
 const RESTARTED = 'Score was restarted before you answered, so it didn’t run.'
+const CUT_OFF = {
+  push: 'Score was restarted while it pushed. Look at the remote before you push again.',
+  pull: 'Score was restarted while it pulled. Look at the folder; pulling again does no harm.',
+}
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 
 /** Over all that the person decides on. */
@@ -110,14 +116,27 @@ export function createAsks(deps: {
     ]
   }
 
+  /** False: it has a result, or was never used. */
+  const setResult = (sqlite: DatabaseSync, id: string, result: StoredAsk['result']): boolean =>
+    sqlite
+      .prepare("UPDATE code_asks SET result = ? WHERE id = ? AND state = 'used' AND result IS NULL")
+      .run(JSON.stringify(result), id).changes === 1
+
   const closedAtStart: Parameters<typeof tellOtherRefs>[2] = []
   const ready = storeCode(ingest, (sqlite) =>
     sqlite
-      .prepare("SELECT * FROM code_asks WHERE state IN ('open', 'allowed')")
+      .prepare(
+        `SELECT * FROM code_asks WHERE state IN ('open', 'allowed')
+           OR (state = 'used' AND kind IN ('push', 'pull') AND result IS NULL)`,
+      )
       .all()
       .flatMap((row) => {
         const ask = stored(row)
-        const events = expire(sqlite, ask, RESTARTED)
+        let events: ReturnType<typeof codeEvents>
+        if (ask.state === 'used' && ask.kind !== 'command') {
+          setResult(sqlite, ask.id, { state: 'unknown', text: CUT_OFF[ask.kind] })
+          events = codeEvents('code.ask.updated', ask.id, [ask.folder])
+        } else events = expire(sqlite, ask, RESTARTED)
         closedAtStart.push(...events.map((event) => ({ event, key: ask.key })))
         return events
       }),
@@ -165,6 +184,14 @@ export function createAsks(deps: {
   return {
     ready,
     take,
+    async finish(id, result) {
+      const ask = db.read((sqlite) => read(sqlite, id))
+      if (!ask) return
+      const refs = await refsOf(folders, { ref: ask.folder, key: ask.key })
+      await storeCode(ingest, (sqlite) =>
+        setResult(sqlite, id, result) ? codeEvents('code.ask.updated', id, refs) : [],
+      )
+    },
     onAllow: (kind, prepare) => void starts.set(kind, prepare),
     async openAsk(kind, folder, given, also) {
       await ready

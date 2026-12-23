@@ -3,6 +3,7 @@ import { LINKS } from './app-words.ts'
 import { AsksCard } from './AsksCard.tsx'
 import { DeleteCard } from './DeleteCard.tsx'
 import { FreshCard } from './FreshCard.tsx'
+import { NameCard } from './NameCard.tsx'
 import { VersionsCard } from './VersionsCard.tsx'
 
 /** The settings of an app: a view of their own, without the running app (RT.U3-7, U3-4f). */
@@ -10,6 +11,7 @@ export function AppSettings({ app }: { app: AppDetail }) {
   return (
     <div className="app-under app-settings">
       <div>
+        <NameCard app={app} />
         <FreshCard app={app} />
         <AsksCard app={app} />
       </div>

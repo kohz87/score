@@ -24,7 +24,11 @@ export function BoardsPage() {
   const [making, setMaking] = useState(false)
   const boards = list.data ?? []
   const last = remembered('board')
-  const open = boardId ?? (boards.find(({ id }) => id === last) ?? boards[0])?.id
+  /** The board that is open at `/b/boards`: it stays when somebody deletes it, for what was typed there may stand nowhere else. */
+  const [stays, setStays] = useState<string | null>(null)
+  const open = boardId ?? stays ?? (boards.find(({ id }) => id === last) ?? boards[0])?.id
+  const now = boardId === undefined ? (open ?? null) : null
+  if (stays !== now) setStays(now)
   const board = boards.find(({ id }) => id === open)
   useEffect(() => {
     if (board) remember('board', board.id)
@@ -39,7 +43,10 @@ export function BoardsPage() {
           boards={list.data}
           board={board}
           onOpen={show}
-          onDeleted={() => void navigate(boldBoardLink(), { replace: true })}
+          onDeleted={() => {
+            setStays(null)
+            void navigate(boldBoardLink(), { replace: true })
+          }}
         />
         <span className="board-gap" />
         <span className="board-hint">

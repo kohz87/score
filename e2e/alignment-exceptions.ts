@@ -40,7 +40,7 @@ export const exceptions: Exception[] = [
     reason: 'a tree: each folder stands one step in',
   },
   {
-    selector: '.seg, .bold-add-from',
+    selector: '.seg',
     checks: ['columns', 'lists'],
     reason: 'one choice of a few is a control, not a card',
   },

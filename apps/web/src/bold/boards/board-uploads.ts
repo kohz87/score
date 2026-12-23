@@ -31,8 +31,8 @@ export interface Upload extends Ready {
   problem: string | null
 }
 export interface UploadDeps {
-  /** Gives the id of the stored file. */
-  send(ready: Ready, onPart: (part: number) => void): Promise<string>
+  /** Gives the id of the stored file. The signal stops it. */
+  send(ready: Ready, onPart: (part: number) => void, signal: AbortSignal): Promise<string>
   add(card: BoardNewItem): void
   changed(list: readonly Upload[]): void
   /** One failed, for this reason. */
@@ -88,6 +88,7 @@ export const firstSize = ({ w, h }: Pick<BoardImage, 'w' | 'h'>, sight = Infinit
 export function createUploads({ send, add, changed, failed, release }: UploadDeps) {
   let list: readonly Upload[] = []
   const waiting: string[] = []
+  const running = new Map<string, AbortController>()
   let open = 0
   let left = false
   const put = (next: readonly Upload[]) => changed((list = next))
@@ -103,12 +104,17 @@ export function createUploads({ send, add, changed, failed, release }: UploadDep
   async function run(key: string) {
     const one = list.find((upload) => upload.key === key)
     if (!one) return
+    const stop = new AbortController()
+    running.set(key, stop)
+    const onPart = (part: number) => {
+      // A bar that is drawn anew for each packet would cost more than it says.
+      const now = list.find((upload) => upload.key === key)
+      if (now && (part === 1 || part - now.part >= 0.02)) set(key, { part })
+    }
     try {
-      const mediaId = await send(one, (part) => {
-        // A bar that is drawn anew for each packet would cost more than it says.
-        const now = list.find((upload) => upload.key === key)
-        if (now && (part === 1 || part - now.part >= 0.02)) set(key, { part })
-      })
+      const mediaId = await send(one, onPart, stop.signal)
+      // Cancelled in the moment in which it arrived.
+      if (stop.signal.aborted) return
       const image = { mediaId, ...one.size }
       add({
         ...{ id: newId(), kind: 'image', ...one.box, ...boardImageSize(image, one.box.w) },
@@ -116,10 +122,13 @@ export function createUploads({ send, add, changed, failed, release }: UploadDep
       })
       drop(key)
     } catch (error) {
+      if (stop.signal.aborted) return
       if (left) return drop(key)
       const problem = failedWords(error)
       set(key, { problem })
       failed(problem)
+    } finally {
+      running.delete(key)
     }
   }
   function next() {
@@ -149,8 +158,10 @@ export function createUploads({ send, add, changed, failed, release }: UploadDep
       set(key, { problem: null, part: 0 })
       start([key])
     },
+    /** One that failed is let go; one that is on its way, or waits for its turn, is cancelled. */
     drop(key: string) {
-      if (list.some((one) => one.key === key && one.problem !== null)) drop(key)
+      running.get(key)?.abort()
+      drop(key)
     },
     /** The page goes: what is on its way still arrives, and what failed is let go. */
     leave() {

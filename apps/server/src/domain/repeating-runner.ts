@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { appsRenewedBy } from '../apps/store.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import type { ScoreDb } from '../db/index.ts'
@@ -68,9 +69,11 @@ export function repeatingRunner(deps: {
   async function settle(stopped = never): Promise<void> {
     for (const fire of db.read(endedFires)) {
       if (stopped()) return
-      await write(`Storing how repeating job ${fire.id} ended`, (sqlite) =>
-        settleFire(sqlite, fire, now()),
-      )
+      // An open app that this job renews says at once how it went.
+      await write(`Storing how repeating job ${fire.id} ended`, (sqlite) => [
+        ...settleFire(sqlite, fire, now()),
+        ...appsRenewedBy(sqlite, fire.id),
+      ])
     }
   }
 

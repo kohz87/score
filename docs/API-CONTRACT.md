@@ -399,7 +399,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `look.changed`          | `{ activeTheme, mode, resetGeneration }` (§16)                                                                                                                                                                                                                                                                                      | Every open device: switch to the shared look                                                              |
 | `board.changed` | `{ boardId, changes: StoredBoardChange[] }` (§28; 1 to 50, in the order of their numbers) | An open board: apply them by their numbers |
 | `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
-| `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left |
+| `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left. Also when a refresh failed or worked again: read the app for its `refreshProblem` |
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
 | `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
 | `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
@@ -1427,6 +1427,18 @@ section describes every runtime the schemas name.
 - `GET /api/coding-agents/runtimes` → `{ items: CodingRuntimeInfo[] }`: `{ runtime: 'claude-code'|'codex'|'antigravity'; label; state:
 'ready'|'not_installed'|'not_supported'|'untested_version'; version: string|null; testedVersions: string[]; quota: string; message:
 string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; warning: string|null }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on (Claude Code, Codex; Antigravity has no help check and simply runs).
+- **Signing Codex in (RT.CX-1; schemas in `packages/contract/src/coding-sign-in.ts`).** Three routes, each for a paired person (`401 not_paired`), each answering `CodingSignIn` with
+  `Cache-Control: no-store`; `:runtime` is an offered one (`codex`, else `400`):
+  - `GET /api/coding-agents/runtimes/:runtime/sign-in[?fresh=1]` → `{ status: 'signed_in'|'signed_out'|'unknown'; run: CodingSignInRun | null }`. `status` is read with `codex login status`: exit code and
+    phrase must both be known and agree, anything else is `unknown`; the text itself never leaves the server. It is reused for a minute (`fresh=1` asks again) and not asked while a sign-in runs.
+  - **H** `POST …/sign-in` `{ password }` → `202`. Needs the security password (`409 password_not_set`, `403 wrong_password`, `429`), like a key and like moving an agent to Codex: it decides whose ChatGPT account
+    gets what Codex agents read. Starts `codex login --device-auth`, or finds the one that runs: there is one at a time, so `Idempotency-Key` is not used and no receipt is stored. `409 conflict` when Codex is signed in already
+    (Codex signs out before it signs in) or when an earlier program couldn't be stopped; `422 cli_not_installed`; `503 shutting_down`.
+  - **H** `DELETE …/sign-in/:id` → ends that sign-in; another or an ended id changes nothing.
+  - `CodingSignInRun` is `{ id, state: 'starting' }`, `{ id, state: 'waiting', address, code, secondsLeft: number|null }`, `{ id, state: 'ending' }` or `{ id, state: 'ended', outcome }` (kept for 10 minutes) with `outcome`
+    `signed_in` (its own status says so), `unconfirmed` (ended well, status doesn't say so), `cancelled`, `expired`, `refused` (device code login isn't allowed), `unrecognised`, `failed`. `address` is always
+    `https://auth.openai.com/<path>` without user, port, query or fragment. No code within 60 seconds is `unrecognised`; the whole takes 16 minutes at most.
+  - The address and the code are in these answers only: never in `/api/stream` (an unpaired browser on this computer can read it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
 - `GET /api/coding-agents` → `{ items: CodingAgent[] }`: `{ id; name; role; instructions: string; instructionsEtag: string; runtime; workspace; permission: 'read-only'|'workspace-write'|'full';
 model: string|null; style; quota; quotaFloorPercent: number; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `quotaFloorPercent` (0–50, default **10**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
 - `GET /api/coding-agents/backend` → `CodingBackend` `{ kind: 'unit'|'process-group'; note: string; checks: { name; ok; detail }[]; checkedAt }` (7.7a): how coding runs launch now. `unit` = each run is a supervised systemd user service whose end Score proves from the service's cgroup; `process-group` = the fallback (the CLI dies with Score, tools it started may keep running until Score restarts and stops them). `checks` is the capability check behind the choice (manager reachable, cgroup v2, linger, socket path, unit properties accepted, Python, notify socket). **H** `POST /api/coding-agents/backend/check` `{}` → the same shape after rerunning the check ("Check again"); new runs follow it, a run already started keeps its backend. In `heldGroups`, a held supervised run has `pgid: 0` and `unit` set; `canRelease` is true once Score cannot read the service at all (releasing records a waiver, signals nothing).
@@ -1604,6 +1616,15 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
+    byApp?: {
+      appId: string
+      name: string /* "App: cost dashboard" */
+      questions: number
+      tokens: number /* of the questions whose use is known */
+      spendUsd: number | null
+      spendUnknownQuestions?: number
+      spendOpenQuestions?: number
+    }[] /* RT.U3: apps that asked a model in the range; absent when none did */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1662,6 +1683,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+
+  **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
+  Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
+  `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
+  each after the agents, the questions under `Runs`.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes

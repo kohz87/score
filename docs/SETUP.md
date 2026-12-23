@@ -258,7 +258,9 @@ on the same port, with SPA fallback. It runs the TypeScript sources through `tsx
 `SCORE_MODE=live` for a real Hermes (default is `fake`).
 
 To see how every kind of content looks in a chat, start fake mode with `SCORE_DEMO_SAMPLES=1`: it adds a room “Rendering
-samples” and a direct chat with designer, once per data folder. Live mode ignores it.
+samples” and a direct chat with designer, work for the other pages, and two apps: a stand-up timer, and a cost dashboard
+with a new version that waits. Each comes once per data folder. Live mode ignores it. In fake mode, `[fake:timer]` or
+`[fake:dashboard]` in a message to one of Score's own agents has it write such a page, to save as an app.
 
 Launcher (background process, PID file `$SCORE_HOME/score.pid`, log `$SCORE_HOME/score.log`):
 ```bash
@@ -514,7 +516,11 @@ e2e specs read it from a log). Without it a terminal gets the link and anything 
 line without it; the launcher shows the link once from a 0600 `pair-link` file and deletes it.
 
 ## Coding agents (PLAN 7.2, optional)
-Team › Add agent › Coding agent runs the CLI you already have, signed in with its own login (Score never reads or
-passes credentials): `codex` (Codex CLI, tested with exactly 0.160.1). It must be on the `PATH` Score starts with. Claude
+Agents › Add an agent with the engine Codex runs the CLI you already have, signed in with its own login (Score never reads or
+passes credentials): `codex` (Codex CLI, tested with exactly 0.160.1). It must be on the `PATH` Score starts with. Sign it in
+from the browser (Settings › Connections › Engines, or Add an agent with the engine Codex; needs a security password and device code
+login allowed in ChatGPT's security settings), or with `codex login` in a terminal as the user Score runs as. Claude
 Code and Antigravity are turned off in this version and are never started. Turns use your ChatGPT plan quota. Tests and the fake mode never start a
 real CLI: `SCORE_CODING_FAKE_CLI` (honoured only in fake mode and under test) points at a script that prints hand-made fixtures.
+With it, fake mode also shows a made-up Codex sign-in: the code `TEST-00000`, and signed in 12 seconds later without anything
+being typed (`SCORE_CODING_FAKE_LOGIN_MS` changes the time, `SCORE_CODING_FAKE_LOGIN=refused` shows a refusal).

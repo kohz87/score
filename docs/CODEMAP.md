@@ -294,7 +294,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the line over a run of no chat.
 - `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
-- `apps/web/src/bold/apps/` — the apps: the grid, one app, its settings and saving one (RT.U3-7), and the running app with the only messages in and out (RT.U3-4). The routes come with RT.U3-8.
+- `apps/web/src/bold/apps/` — the apps: the grid, one app, its settings and saving one (RT.U3-7), and the running app with the only messages in and out (RT.U3-4). At `/b/apps` and `/b/apps/:appId`.
 - `apps/web/src/bold/apps/AppFrame.tsx`, `apps/web/src/bold/apps/app-frame.css` — the frame under a row of Score's own: loading, running, stopped, Restart.
 - `apps/web/src/bold/apps/app-messages.ts` — `checkMessage` (pure): what an app may say, how much and how often.
 - `apps/web/src/bold/apps/app-channel.ts` — `openChannel`: the port, data and state, saving, the line of questions, `ping`.
@@ -305,7 +305,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/apps/AppPicture.tsx`, `apps/web/src/bold/apps/picture-queue.ts` — the page of an app, small and without scripts, loaded in view; how many load at once (pure).
 - `apps/web/src/bold/apps/AppPage.tsx`, `apps/web/src/bold/apps/RunningApp.tsx`, `apps/web/src/bold/apps/WaitingBar.tsx` — one app: its head and two views; the one place where an app runs, with what Score says above it; a version that waits.
 - `apps/web/src/bold/apps/ChangeByAsking.tsx`, `apps/web/src/bold/apps/change-draft.ts` — the first words of a request in the maker's chat, never over a draft.
-- `apps/web/src/bold/apps/AppSettings.tsx` — the settings without the running app; one file per card: `FreshCard.tsx`, `AsksCard.tsx`, `VersionsCard.tsx`, `DeleteCard.tsx`.
+- `apps/web/src/bold/apps/AppSettings.tsx` — the settings without the running app; one file per card: `NameCard.tsx`, `FreshCard.tsx`, `AsksCard.tsx`, `VersionsCard.tsx`, `DeleteCard.tsx`.
 - `apps/web/src/bold/apps/app-limits.ts`, `apps/web/src/bold/apps/refresh-choice.ts` — pure: limits as typed and shown, today's use in words; what "Refresh its data" offers and asks for.
 - `apps/web/src/bold/apps/SaveAsApp.tsx`, `apps/web/src/bold/apps/save-source.ts` — "Save as app" and "Save as new version" in the panel; which message and file a request names.
 - `apps/web/src/bold/apps/apps-queries.ts`, `apps/web/src/bold/apps/app-links.ts` — the list, one app, and every change with its key, refusal and lost answer; the addresses.
@@ -325,7 +325,7 @@ likely to be the entry point for a change.
 - `apps/web/src/components/code-editor-lines.ts` — what Code adds to the shared editor: numbers, marks, going to a line, and a text that changes without moving the page.
 - `apps/web/src/data/folder-files.ts` — reading a file of a folder, its conflicts and failures in words, for Workspace, Files and Code.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
-- `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx` — the page with its title; the select of boards, with New, Rename and Delete.
+- `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx`, `apps/web/src/bold/boards/BoardGone.tsx` — the page with its title; the select of boards, with New, Rename and Delete; what stands there when somebody deleted the open board.
 - `apps/web/src/bold/boards/OpenBoard.tsx` — one open board: joins tools, canvas, menu, status and panel.
 - `apps/web/src/bold/boards/BoardTools.tsx`, `apps/web/src/bold/boards/BoardStatus.tsx`, `apps/web/src/bold/boards/CardMenu.tsx` — the tool row with Undo, Keys and Export, and without the panel what an agent just drew under Undo; "Not connected" under the canvas; the ⋯ menu of a card with its layers.
 - `apps/web/src/bold/boards/BoardCanvas.tsx`, `apps/web/src/bold/boards/BoardItemView.tsx`, `apps/web/src/bold/boards/BoardLines.tsx`, `apps/web/src/bold/boards/BoardQuestion.tsx` — the canvas; one card with its author; the arrows; the question when two wrote, or when the card is gone.
@@ -333,22 +333,24 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/boards/board-model.ts`, `apps/web/src/bold/boards/board-copy.ts`, `apps/web/src/bold/boards/board-questions.ts`, `apps/web/src/bold/boards/board-view.ts` — what one browser knows of a board and what is drawn of it (pure): the server’s copy, one’s own waiting changes, the text being typed, the drag.
 - `apps/web/src/bold/boards/board-session.ts`, `apps/web/src/bold/boards/use-board.ts` — loading, listening, sending and catching up for one board; the same as a hook.
 - `apps/web/src/bold/boards/board-store.ts`, `apps/web/src/bold/boards/remembered.ts` — what isn’t on the server yet, kept in the tab; the board opened last and the agent asked last.
-- `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging and two fingers.
+- `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging one card or all chosen ones, the frame that Shift draws, and two fingers.
 - `apps/web/src/bold/boards/board-keys.ts`, `apps/web/src/bold/boards/use-board-keys.ts`, `apps/web/src/bold/boards/board-words.ts` — the table of the keys, which the keyboard and the list go by, and what each does in each state (pure); the same on the canvas; what a screen reader hears (RT.U2-5).
 - `apps/web/src/bold/boards/KeysDialog.tsx` — the list of the keys, made from the table in `board-keys.ts` (RT.U2-7).
 - `apps/web/src/bold/boards/undo-list.ts` — one’s own last 30 acts (one may be many changes, such as a paste), what an agent just drew, and what the server is asked to take back (pure).
 - `apps/web/src/bold/boards/ExportDialog.tsx`, `apps/web/src/bold/boards/export-mermaid.ts`, `apps/web/src/bold/boards/export-svg.ts`, `apps/web/src/bold/boards/export-file.ts` — the export: its dialog, a board as Mermaid text and as an SVG (pure), names, pictures and downloads. `apps/web/src/bold/boards/export-pictures.ts` — the images of a board as data for that file, made smaller until they fit (RT.U2-8).
 - `apps/web/src/bold/boards/boards-queries.ts` — the list of boards, its writes, and which agents may draw.
-- `apps/web/src/bold/boards/use-board-images.ts`, `apps/web/src/bold/boards/board-uploads.ts`, `apps/web/src/bold/boards/BoardUploads.tsx`, `apps/web/src/bold/boards/read-picture.ts` — images on their way to a board (RT.U2-8): files that were pasted, dropped or chosen; what is refused, three at a time, failed and tried again (no React); their places on the canvas and the file chooser; the size of a picture.
+- `apps/web/src/bold/boards/use-board-images.ts`, `apps/web/src/bold/boards/board-uploads.ts`, `apps/web/src/bold/boards/BoardUploads.tsx`, `apps/web/src/bold/boards/read-picture.ts` — images on their way to a board (RT.U2-8): files that were pasted, dropped or chosen; what is refused, three at a time, cancelled, failed and tried again (no React); their places on the canvas and the file chooser; the size of a picture.
 - `apps/web/src/bold/boards/BoardPicture.tsx` — the picture of an image, loaded once it is near, and what stands there when it can’t be shown.
 - `apps/web/src/bold/boards/use-board-clipboard.ts`, `apps/web/src/bold/boards/board-clip.ts` — copy, cut and paste by the browser’s own events and from the card’s menu; what is written to the clipboard and what is taken from it, checked (pure).
 - `apps/web/src/bold/boards/board-group.ts`, `apps/web/src/bold/boards/board-choice.ts`, `apps/web/src/bold/boards/use-board-choice.ts` — several cards at once: where they go and one step for all; which are chosen (pure); the same on the page.
+- `apps/web/src/bold/boards/board-layers.ts` — in which order frames are sent so that a paste keeps which lies on which (pure). `apps/web/src/bold/boards/BoardChoosing.tsx` — the row under the canvas while “Choose several” is on (RT.U2-9).
 - `apps/web/src/bold/boards/use-board-drop.ts`, `apps/web/src/bold/boards/board-sight.ts` — files dropped on the canvas; from the window to the board and back.
 - `apps/web/src/bold/boards/boards.css`, `apps/web/src/bold/boards/board-canvas.css`, `apps/web/src/bold/boards/board-images.css` — the page and its panel; canvas, cards and questions; images and those on their way.
-- `apps/web/src/bold/boards/board-test-server.ts`, `apps/web/src/bold/boards/board-test-undo.ts`, `apps/web/src/bold/boards/boards-test-helpers.tsx` — a scripted server of boards for unit and browser tests; its undo; the page on it.
+- `apps/web/src/bold/boards/board-test-server.ts`, `apps/web/src/bold/boards/board-test-undo.ts`, `apps/web/src/bold/boards/boards-test-helpers.tsx` — a scripted server of boards for unit and browser tests; its undo; the page on it. `apps/web/src/bold/boards/board-test-browser.ts` — a browser with a slow or cut connection for the tests of the session.
 - `e2e/v2-boards-page.spec.ts`, `e2e/boards-app.ts` — the page measured at six widths, dragging, fingers and a cut connection, on scripted boards.
 - `e2e/v2-boards-keys.spec.ts` — keys, the click beside an arrow, frames in frames, an agent’s run taken back with and without the panel, the list of keys and the downloaded files, on the same scripted boards (RT.U2-5).
 - `e2e/v2-boards-pictures.spec.ts` — images at 1440/1000/390px, dark and light: chosen, on their way, failed; the menu; 200 images measured. On scripted boards (RT.U2-8).
+- `e2e/v2-boards-several.spec.ts` — several cards by mouse, Shift and touch at 1440/1000/390px, dark and light, a cancelled upload, the order of pasted frames, and 2,000 cards measured. On scripted boards (RT.U2-9).
 - `e2e/v2-boards-images.spec.ts` — a real paste, a real drop and an agent in two windows, cards copied to another board, and the picture inside the exported files, on the real server (RT.U2-8). `e2e/boards-windows.ts` — windows, boards and pictures for it and for `v2-boards.spec.ts`.
 - `e2e/v2-boards.spec.ts`, `e2e/cut-line.ts` — from an empty board to an exported SVG by keys alone, undo in one window while the other works, and two windows and an agent on one board of the real server, one window cut off in between; the proxy that cuts it. On the server of Score’s own agents.
 - `apps/web/src/bold/connectors/` — the Connectors page.
@@ -399,6 +401,8 @@ likely to be the entry point for a change.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
 - `e2e/v2-code.spec.ts`, `e2e/code-app.ts` — Code at five widths in every state, the keyboard, a text after a reload and a file that changes under the reader, on scripted folders. `e2e/tell-page.ts` puts events into a page's own stream.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-build.ts` builds Score with the two routes (or those of Code), `e2e/apps-app.ts` puts the real routes of the apps behind it.
+- `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-app.ts` puts the real routes over a store of their own behind the page.
+- `e2e/v2-apps-use.spec.ts` — apps as a person uses them, on the real server with the scripted model: from a page in the chat to a new version, a refresh that fails, the limit of questions, a false password box, deleting and undoing.
 - `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
@@ -559,24 +563,23 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-bold-recipe-editor-state.ts` — editor draft, queries, validation, history and derived state.
 - `apps/web/src/bold/use-bold-recipe-editor-focus.ts` — step focus, card focus and narrow-sheet behaviour.
 - `apps/web/src/bold/use-bold-recipe-editor-actions.ts` — recipe edits, save, version, archive and delete commands.
-- `apps/web/src/bold/BoldAddAgent.tsx` — Add agent trigger, dialog flow and coding tool panel.
-- `apps/web/src/bold/BoldAddAgentAdded.tsx` — joined-team result and where-an-agent-runs summary.
-- `apps/web/src/bold/BoldAddAgentAppearance.tsx` — agent shape and colour picker with live glyph preview.
+- `apps/web/src/bold/BoldAddAgent.tsx` — the Add an agent button and its dialog: opening, closing, and to the new agent's page.
+- `apps/web/src/bold/use-add-agent.ts` — the one form's state: what every engine is told, and a draft per engine (Score, Codex, Hermes) that knows when it is ready and how it is sent.
+- `apps/web/src/bold/BoldAddAgentForm.tsx` — the form (a `data-decision`): name, what it does, engine, Codex's tick, the button, the Hermes link.
+- `apps/web/src/bold/BoldAddAgentEngine.tsx` — under the engine, only what it can't do without: endpoint and model, or Codex's state.
+- `apps/web/src/bold/BoldAddAgentOptions.tsx` — More options: model, what it may change, folder, copy from, look; opens by itself when needed.
+- `apps/web/src/bold/BoldAddAgentHermes.tsx` — only for Hermes: Review changes, why Add is off, the steps of setting up.
+- `apps/web/src/bold/BoldAddAgentAdded.tsx` — the end of the dialog when something about the new agent has to be read.
+- `apps/web/src/bold/BoldAddAgentAppearance.tsx` — agent shape and colour picker.
 - `apps/web/src/bold/BoldAddAgentImportPanel.tsx` — Hermes profile archive upload, inspection and import form.
-- `apps/web/src/bold/BoldAddAgentNewPanel.tsx` — new Hermes agent form and review-changes block.
 - `apps/web/src/bold/BoldAddAgentRuns.tsx` — where-an-agent-runs fields, save hook and progress state.
-- `apps/web/src/bold/BoldAddAgentScorePanel.tsx` — new agent on Score's own engine: endpoint and model, or the link to add an endpoint; tested beside it.
 - `apps/web/src/bold/FolderChoice.tsx` — the folder of an agent that is being made: its own, a shared one, another, none; and what it may do there.
-- `apps/web/src/bold/bold-add-agent-types.ts` — Add agent dialog, runs and result types with option labels.
-- `apps/web/src/bold/bold-add-agent.css` — Add agent style entry; imports the form stylesheets in cascade order.
-- `apps/web/src/bold/bold-add-agent-dialog.css` — Add agent dialog surface, header, source switch and form/main shell.
-- `apps/web/src/bold/bold-add-agent-appearance.css` — Add agent glyph preview, shape and colour pickers and appearance hint.
-- `apps/web/src/bold/bold-add-agent-fields.css` — Add agent fields, labels and workspace and SSH grid layout.
-- `apps/web/src/bold/bold-add-agent-sections.css` — Add agent review, archive, footer, tool picker, team import and coding-permission sections.
-- `apps/web/src/bold/bold-add-agent-responsive.css` — Add agent narrow-screen touch targets for source, tool and shape controls.
-- `apps/web/src/bold/bold-add-agent-outcomes.css` — Add agent coding reach, operation status, errors, confirmation, upload and added result.
-- `apps/web/src/bold/bold-add-agent-narrow.css` — Add agent phone dialog and footer layout.
-- `apps/web/src/bold/bold-add-agent-blockers.css` — Add agent blockers panel and list.
+- `apps/web/src/bold/agent-page/JoinedNotice.tsx` — "… joined the team." on the new agent's page, said once.
+- `apps/web/src/bold/bold-add-agent.ts` — free colours and looks, the model used last, saving where it runs, why Add is off (pure but for that save).
+- `apps/web/src/bold/bold-add-agent-types.ts` — the engines on offer, drafts, runs and result types with option labels.
+- `apps/web/src/bold/bold-add-agent.css` — the dialog and its form; imports `bold-add-agent-appearance.css` (look) and `bold-add-agent-hermes.css` (review, archive, steps).
+- `apps/web/src/bold/BoldAddAgentForm.test.tsx`, `apps/web/src/bold/BoldAddAgent.test.tsx`, `apps/web/src/bold/bold-team-add-agent.test.tsx` — the dialog with Score's own engine, with Codex, with Hermes; over `add-agent-test-helpers.tsx`.
+- `e2e/add-agent-helpers.ts` — fills the form for a Hermes agent, and waits for the new agent's page.
 - `apps/web/src/bold/BoldStartJob.tsx` — start-job public entry, protected surfaces and dialog composition.
 - `apps/web/src/bold/BoldStartJobFields.tsx` — chat, work description and recipe fields.
 - `apps/web/src/bold/BoldStartJobPlanFields.tsx` — lead, agents allowed, when, approvals and advisor fields.
@@ -633,6 +636,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldUsageTaskFigure.tsx` — jobs done per day chart and its accessible table.
 - `apps/web/src/bold/BoldUsageSpendFigure.tsx` — spend by agent bars, note and accessible table.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
+- `apps/web/src/bold/BoldUsageAppTable.tsx` — what apps asked models, shown only when one did.
 - `apps/web/src/bold/BoldUsageHeadline.tsx` — Usage headline stat card.
 - `apps/web/src/bold/bold-workbench-model.ts` — which item an address opens (`openItem`), comment labels, authorship and cursor helpers.
 - `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — an agent’s name in its readable colour, with its glyph.
@@ -654,6 +658,7 @@ likely to be the entry point for a change.
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
   - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
+  - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
@@ -1081,7 +1086,6 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/step-end.test.ts` — how a Score agent's step ended: refused, may have finished, never a guessed "ok".
-- `apps/web/src/routes/team/useCodingAgentDraft.ts` — coding-agent create fields, validation, consent and mutation.
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
 - `apps/web/src/bold/direct-only.ts` — what an agent's engine keeps it from, in a picker's words: only direct chats, no tasks, no planning; and whether Compact and Rewind are drawn.
@@ -1138,7 +1142,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
-- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`, `http/app-ask.ts`), `createAsker`, `createRenewal`, the `apps.*` tools and `tidy.ts` aren't started by the server yet (RT.U3-8).
+- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes are `http/apps.ts` and `http/app-ask.ts`; `start-server-apps.ts` starts it.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/code/` — Code (RT.U4): the folders a person opens there, the event when one changed, the terminal and what a person is asked; comments on lines, who is in a file, and reviews. Its routes (`http/code-files.ts`, `http/code-commands.ts`, `http/code-comments.ts`), `changed.ts`, `asks.ts`, `command.ts`, `comments.ts`, `reviews.ts`, `presence.ts` and `tidy.ts` aren't started by the server yet (RT.U4-9).
 - `apps/server/src/code/comments.ts` — comments on lines: list, add, send once, resolve, and the agent's answer under the line; `comment-store.ts` is its table, `comment-place.ts` where a comment stands in today's file (pure).
@@ -1147,7 +1151,7 @@ likely to be the entry point for a change.
 - `apps/server/src/code/replies.ts` — what became of such a message, from the runs it started, and `followReplies`, which looks again when one goes on and after a start.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/code/` — Code (RT.U4): the folders a person opens there and the event when one changed. Its routes (`http/code-files.ts`, `http/code-git.ts`) and `changed.ts` aren't started by the server yet (RT.U4-9).
-- `apps/server/src/code/` — Code (RT.U4): the folders a person opens there, the event when one changed, the terminal and what a person is asked. Its routes (`http/code-files.ts`, `http/code-commands.ts`), `changed.ts`, `asks.ts`, `command.ts` and `tidy.ts` aren't started by the server yet (RT.U4-9).
+- `apps/server/src/code/` — Code (RT.U4): the folders a person opens there, the event when one changed, the terminal and what a person is asked. Its routes (`http/code-files.ts`, `http/code-commands.ts`, `http/code-remote.ts`), `changed.ts`, `asks.ts`, `command.ts`, `remote/push-pull.ts` and `tidy.ts` aren't started by the server yet (RT.U4-9).
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
 - `apps/server/src/domain/` — room, task, approval, report, profile and other domain rules.
@@ -1232,6 +1236,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
 - `apps/server/src/runtimes/score/fake-board-words.ts` — `[fake:draw]`: three connected cards on the board the message names.
+- `apps/server/src/runtimes/score/fake-app-words.ts`, `apps/server/src/runtimes/score/fake-app-pages.ts` — fake mode renews an app's data and makes a version when Score's own words ask for it; `[fake:timer]` and `[fake:dashboard]` type the two sample apps, whose pages and figures stand in the second file.
 - `apps/server/src/runtimes/score/fake-browser-words.ts` — what `[fake:browser …]` makes the made-up model do.
 - `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
 - `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
@@ -1245,6 +1250,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/shared-browser.ts` — its settings and "Forget this browser" (contract section 27).
 - `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
 - `apps/server/src/http/model-providers.ts` — provider, key, key-reader and model-list routes.
+- `apps/server/src/http/coding-sign-in.ts` — whether Codex is signed in, and starting and ending its sign-in (guarded, `no-store`).
 - `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
 - `apps/server/test/prices/` — price tests; every list is made up.
@@ -1358,6 +1364,8 @@ likely to be the entry point for a change.
 - `apps/server/src/visible-text.ts` — text without what nobody sees: finds hidden characters, and makes one clean line for a prompt.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
+- `apps/server/src/start-server-apps.ts` — `buildServerApps`: the one store of apps, the one asker, the tools' share of them, and who tells open pages how a refresh went.
+- `apps/server/src/start-server-knowledge.ts` — `startKnowledge`: the vault at start, and whether it is new.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
 - `apps/server/src/start-server-options.ts` — startup options (some for tests only: made-up coding units, model, computer and time) and the removed insecure-flag message.
@@ -1396,12 +1404,15 @@ likely to be the entry point for a change.
 - `apps/server/test/apps/refresh*.test.ts`, `refresh-helpers.ts` — refreshes choice by choice, and two apps under random openings, ticks and choices; the tools are in `apps/server/test/mcp/apps-tools.test.ts`.
 - `apps/server/src/apps/ask.ts` — `createAsker`: an app's one question to a model, with its checks, time limit, places and what the app hears; making it ends what an earlier run of the server left open.
 - `apps/server/src/apps/ask-limit.ts` — the limit of a day, kept before each call, and the only SQL that writes `app_calls`.
-- `apps/server/src/apps/ask-report.ts` — what the questions of each app cost in a window, for Usage (joined by RT.U3-8).
+- `apps/server/src/apps/ask-report.ts` — what the questions of each app cost in a window, for Usage (`byApp`, the totals and the days).
 - `apps/server/src/http/app-ask.ts` — `POST /api/apps/:id/ask`; closing the app ends the question.
 - `apps/server/test/apps/ask*.test.ts`, `ask-helpers.ts` — those questions: the money under random work and crashes, what is sent, sentences and report. `versions-room.test.ts` — which version goes when there are 50.
 - `apps/server/test/hub/own-changes-retention.test.ts` — the keys of changes of boards and apps go after a day.
+- `apps/server/test/start-server-lifecycle-apps.test.ts` — the database waits, at the end, for what apps asked.
+- `apps/server/test/hub/retention-sources.test.ts` — reads the code: each kind of change is on the list of `retire.ts`, or says there why its keys stay.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
+- `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
@@ -1695,7 +1706,9 @@ likely to be the entry point for a change.
 - `apps/server/src/code/folders.ts` — `agent:<id>` or `project:<id>`: the only place that opens a folder of Code; its key, name, Git and box, and which refs are one folder.
 - `apps/server/src/code/changed.ts` — `code.folder.changed`: after Score's writes, commands and agents' steps, at most once a second.
 - `apps/server/src/http/code-git.ts` — the Git routes of Code, whose name stands on commits (`meta`, `code.author`), and the answer to a repeated `POST`.
-- `apps/server/src/code/git/` — Git in the box (RT.U4-4): `code-git.ts` (all a person can ask, one after another in a folder), `git-args.ts` (every argument and variable Git gets), `box-program.ts` (the fixed program inside the box: compares what was seen, acts, reads the state), `git-run.ts` (one start and its checked answer), `git-rows.ts` (its rows in `code_commands`), `git-parse.ts` (Git's output as the contract has it, pure), `refs.ts` (names of branches), `refusals.ts` (why not, in sentences), `undo-store.ts` (discarded changes, 7 days, in Score's folder).
+- `apps/server/src/code/git/` — Git in the box (RT.U4-4): `code-git.ts` (all a person can ask, one after another in a folder), `git-args.ts` (every argument and variable Git gets), `box-program.ts` (the fixed program inside the box: compares what was seen, acts, reads the state), `git-run.ts` (one start and its checked answer), `git-rows.ts` (its rows in `code_commands`), `git-parse.ts` (Git's output as the contract has it, pure), `refs.ts` (names of branches), `refusals.ts` (why not, in sentences), `undo-store.ts` (discarded changes, 7 days, in Score's folder), and for push and pull `box-transfer.ts` (the box's part: commits out and in as one file), `transfer.ts` (its host side) and `transfer-file.ts` (that file, opened without following a link).
+- `apps/server/src/code/remote/` — push and pull (RT.U4-5): `push-pull.ts` (the press makes a question, "Allow" does it from the stored card, restart and stop), `clean-copy.ts` (Score's own bare repository for each folder, `$SCORE_HOME/code/<key>.git`), `remote-git.ts` (the only file of Code that starts Git on this computer: one kind of call for files, one with the network and the person's sign-in), `new-commits.ts` (what the card says of the commits), `find-keys.ts` (keys in them, by line), `address.ts` (which addresses pass), `how-it-ended.ts` (Git's end in a sentence); the last three are pure.
+- `apps/server/src/http/code-remote.ts` — `POST …/git/push` and `…/pull`: each makes the ask.
 - `apps/server/src/code/command.ts` — the terminal of Code: a person's line in the Docker sandbox, its output piece by piece, Stop, and what a restart does to it.
 - `apps/server/src/code/command-store.ts` — the rows of `code_commands`; one command at a time in a folder.
 - `apps/server/src/code/line-check.ts` — whether a line runs, asks or is refused, with the sentences (pure).
@@ -1792,6 +1805,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/samples/sample-pages.ts` — the two pages of the job “A page”: costs with a chart drawn by a script, release notes without one.
 - `apps/server/src/hermes/fake/samples/sample-folders.ts` — the job “A small site”: folders and files of `builder`, one handed over, one gone.
 - `apps/server/src/hermes/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
+- `apps/server/src/hermes/fake/samples/seed-apps.ts` — once per data folder: the stand-up timer of `designer`, and the cost dashboard of `tester` with data, a schedule and a version that waits. Test: `apps/server/test/fake-app-samples.test.ts`.
 - `apps/server/src/hermes/fake/samples/sample-notes.ts` — eight notes in three folders and one file.
 - `apps/server/src/hermes/fake/samples/sample-workflows.ts` — the three workflows.
 - `apps/server/src/hermes/fake/samples/sample-turns.ts` — topics, questions, answers and handed-over files through the real store.
@@ -1830,6 +1844,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-types.ts` — coding runtime dependencies, run/attempt types, row schemas and shared helpers.
 - `apps/server/src/runtimes/coding/service-base.ts` — shared runtime state, backend status, accessors and shutdown assertion.
 - `apps/server/src/runtimes/coding/service-cli.ts` — CLI refusal, version/help checks and policy deny lists.
+- `apps/server/src/runtimes/coding/sign-in.ts` — Codex's sign-in with ChatGPT: one at a time, its time limits and its end.
+- `apps/server/src/runtimes/coding/codex-login-output.ts` — the strict patterns for what `codex login` prints.
 - `apps/server/src/runtimes/coding/service-processes.ts` — process/member records, reaping, held groups and release.
 - `apps/server/src/runtimes/coding/service-views.ts` — agent views/details, quota readings and model listings.
 - `apps/server/src/runtimes/coding/service-workers.ts` — coding-worker facts, reports and policy checks.
@@ -1947,11 +1963,14 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
+- `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`, `refresh.test.ts`, `tell-refreshes.test.ts` (open pages hear how a refresh went), `ask.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes. For the browser specs: `apps-stage.ts`, the real routes over a store of their own; `reach-server.ts`, the same beside Score's built page, for the ways out; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
+- `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; `helpers.ts`, an agent, two projects and a clock turned by hand.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`. `apps-stage.ts`, the real routes over a store of their own for `e2e/v2-apps.spec.ts`.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker; comments, presence and reviews with `comment-helpers.ts`, a scripted agent and a made-up Git.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; `helpers.ts`, an agent, two projects and a clock turned by hand.
 - `apps/server/test/code/git/` — Git in Code with real Git on folders of the test: every act, the traps an agent can leave, any names, no text lost; `helpers.ts` starts the box's program here.
+- `apps/server/test/code/remote/` — push and pull with real Git and a folder as the remote: the whole way, traps, a folder that changes meanwhile, a server that dies at any step, addresses, keys, every end of Git; `helpers.ts`, a person's empty home; `made-up-keys.ts`, texts shaped like keys.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
@@ -2105,6 +2124,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
+- `packages/contract/src/coding-sign-in.ts` — whether a coding program is signed in, and its sign-in (section 8).
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
 - `packages/contract/src/repeating.ts` — Tasks › Repeating and Recipes: jobs across agents, recipe schedules, assignments (section 22).
 - `packages/contract/src/workflow-limits.ts` — the limits a recipe definition and run keep to (section 15).
@@ -2302,7 +2322,7 @@ likely to be the entry point for a change.
 
 - `e2e/` — Playwright specs and shared fixtures run against the fake adapter.
 - `e2e/agent-page-fixtures.ts` — the agent page's section answers (memory, skills, plugins, channels, runs) for its screenshots.
-- `e2e/readme/` — README screenshot configuration and spec.
+- `e2e/readme/` — README screenshot configuration and specs; `readme-apps.spec.ts` takes the running app, from the samples.
 
 ### Key files
 

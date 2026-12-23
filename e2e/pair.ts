@@ -4,8 +4,9 @@ import { join } from 'node:path'
 
 // The dev server prints one single-use pairing link, but specs run in parallel workers. The first
 // caller pairs and saves the session cookie; the others wait for it and reuse it. `score-agent` is the server of Score's
-// own agents (playwright.config.ts), with a link and a session of its own.
-export async function pair(page: Page, server: 'dev' | 'score-agent' = 'dev') {
+// own agents (playwright.config.ts), with a link and a session of its own; `samples` is the one of the README's pictures that
+// has the samples of fake mode.
+export async function pair(page: Page, server: 'dev' | 'score-agent' | 'samples' = 'dev') {
   const home = process.env.SCORE_E2E_HOME!
   const paired = join(home, server === 'dev' ? 'paired' : `${server}-paired`)
   const [state, lock, output] = [

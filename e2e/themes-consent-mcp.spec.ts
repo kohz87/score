@@ -32,7 +32,9 @@ test.describe('X1: MCP read and write access is one decision', () => {
     const { section } = await mcpSection(page)
     await drawn(section.getByText('Write too', { exact: false }).first())
     await drawn(section.getByText('Lets lead use Score’s rooms', { exact: false }))
-    await drawn(section.getByRole('checkbox', { name: /Read rooms, tasks, notes and boards/ }))
+    await drawn(
+      section.getByRole('checkbox', { name: /Read rooms, tasks, notes, boards and apps/ }),
+    )
     await drawn(section.getByRole('checkbox', { name: /Write too/ }))
     await custom(page)
   })

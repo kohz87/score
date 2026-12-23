@@ -314,7 +314,8 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
   )
   expect(opening).toEqual([expect.stringMatching(/^code\/folders\.ts: Workspace\.open\(place\.root, policy,/)]) // prettier-ignore
   // `folders.ts` looks at `.git`, at the names of its hooks and at whether the folder can be written; it reads and writes nothing.
-  // `undo-store.ts` keeps copies in Score's own folder and is never told where the person's is.
+  // `undo-store.ts` keeps copies in Score's own folder and is never told where the person's is, and so does all of `remote/`.
+  // `transfer-file.ts` opens one folder below `.git`, follows no link, and its own test says so.
   const reach = texts.flatMap(
     ({ name, text }) =>
     [...text.matchAll(/import (.*) from 'node:fs(?:\/promises)?'/g)].map(([, what]) => `${name}: ${what}`), // prettier-ignore
@@ -322,6 +323,11 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
   expect(reach.sort()).toEqual([
     'code/folders.ts: { access, lstat, readdir }',
     'code/folders.ts: { constants }',
+    'code/git/transfer-file.ts: { constants as C }',
+    'code/git/transfer-file.ts: { mkdir, open, unlink, type FileHandle }',
     'code/git/undo-store.ts: { mkdir, open, readdir, readFile, rm }',
+    'code/remote/clean-copy.ts: { chmod, lstat, mkdir, readdir, readFile, rename, rm, writeFile }',
+    'code/remote/push-pull.ts: { mkdir, rm, stat }',
+    'code/remote/remote-git.ts: { chmod, mkdir, rename, writeFile }',
   ])
 })

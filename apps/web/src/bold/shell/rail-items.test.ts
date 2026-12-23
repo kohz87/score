@@ -10,6 +10,7 @@ const itemArb: fc.Arbitrary<RailItem> = fc.record({
     'agents',
     'knowledge',
     'boards',
+    'apps',
     'tasks',
     'workflows',
     'screens',
@@ -60,11 +61,11 @@ test('the page of each destination, and what lies under it, marks that destinati
   }
 })
 
-test('the shipped rail has the eleven destinations in four groups, and only the phone items are flagged', () => {
+test('the shipped rail has the twelve destinations in four groups, and only the phone items are flagged', () => {
   const groups = railGroups(RAIL_ITEMS)
   expect(groups.map((group) => group.map((item) => item.label))).toEqual([
     ['Chats', 'Tasks', 'Workflows', 'Needs you'],
-    ['Knowledge', 'Boards'],
+    ['Knowledge', 'Boards', 'Apps'],
     ['Screens', 'Agents', 'Reports'],
     ['Connectors', 'Settings'],
   ])

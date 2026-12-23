@@ -77,7 +77,11 @@ test('the pages have something in them: also in a folder that was used before, a
       timeout: 20_000,
     })
     .toEqual(new Set(['planned', 'working', 'in_review', 'needs_you', 'done']))
-  expect((await jobs(get)).sort()).toEqual(['Morning summary', 'Weekly review of open tasks'])
+  expect((await jobs(get)).sort()).toEqual([
+    'Morning summary',
+    'Refresh “cost dashboard”',
+    'Weekly review of open tasks',
+  ])
   const tree = await notes(get)
   for (const name of ['Release 2.4', 'Reviews', 'One quiet line', 'jobs-per-week.csv'])
     expect(tree).toContain(name)
@@ -91,7 +95,7 @@ test('the pages have something in them: also in a folder that was used before, a
   const again = await start()
   expect(await workflows(again.get)).toHaveLength(3)
   expect(await ownTasks(again.get)).toHaveLength(5)
-  expect(await jobs(again.get)).toHaveLength(2)
+  expect(await jobs(again.get)).toHaveLength(3)
   // Without SCORE_VAULT the notes last as long as the server, so they are there again.
   expect(await notes(again.get)).toContain('Release 2.4')
 }, 90_000)

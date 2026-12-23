@@ -5,6 +5,9 @@ import { CODE_LOG_MAX, type CodeAuthor } from '@score/contract'
 // argument, with an id Git gave, a path after `--`, or a name `refs.ts` has checked. Every command must work with Git 2.39, the
 // one of the box.
 
+/** Of the folder's branches, the newest first: more would hardly spare anything. */
+export const TIPS_MAX = 1000
+
 const settings = (values: Readonly<Record<string, string>>): string[] =>
   Object.entries(values).flatMap(([name, value]) => ['-c', `${name}=${value}`])
 
@@ -91,6 +94,29 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['switch', '--no-guess', '--no-progress', '--no-overwrite-ignore', '{branch}'],
   ),
   create: write(...signed(author), 'switch', '--no-track', '--no-progress', '--create', '{branch}'),
+
+  // Handing commits over and taking them in (RT.U4-5).
+  tip: read('rev-parse', '--quiet', '--verify', '{ref}'),
+  tips: read(
+    ...['for-each-ref', `--count=${TIPS_MAX}`, '--format=%(objectname)', '--sort=-committerdate'],
+    ...['refs/heads', 'refs/remotes'],
+  ),
+  check: read('cat-file', '--batch-check'),
+  newest: read('rev-list', '--max-count=1', '{ref}', '{known}', '--'),
+  pack: write('bundle', 'create', '--quiet', '{file}', '{ref}', '{known}'),
+  /** The one command that may read from a "remote", which is a file here: the program gives it `GIT_ALLOW_PROTOCOL=file`. */
+  unpack: write(
+    ...['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules'],
+    ...['--no-auto-maintenance', '--', '{file}', '{source}'],
+  ),
+  track: write(...signed(author), 'update-ref', '-m', 'in Score', '{ref}', '{id}'),
+  within: read('merge-base', '--is-ancestor', '{old}', '{id}'),
+  // `branch.*.mergeOptions` of the folder comes first, so all that it could ask for is taken back.
+  forward: write(
+    ...signed(author),
+    ...['merge', '--ff-only', '--no-squash', '--commit', '--no-autostash', '--no-overwrite-ignore'],
+    ...['--no-verify-signatures', '--no-stat', '--no-progress', '{id}'],
+  ),
 })
 export type GitCommands = ReturnType<typeof gitCommands>
 

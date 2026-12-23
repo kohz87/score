@@ -53,6 +53,14 @@ are sent when it is back.
 
 ![A board: a frame with two cards, two more beside it, and arrows between them, each with the agent that drew it](docs/screenshots/boards.png)
 
+### Apps
+
+A page that an agent made in a chat becomes a small **app** with **Save as app**. It runs inside Score and reaches nothing
+outside. An agent can renew its data on a schedule or when you open it, and you change it by asking: a new version waits until
+you look at it and use it, and you can always go back. If you allow it, an app may ask a model, up to a limit for each day.
+
+![An app that runs: a cost dashboard with the figures of a week, and above it a new version that waits to be looked at or used](docs/screenshots/apps.png)
+
 ### Needs you and questions
 
 When an agent wants to run a risky command, an exchange between agents uses up its turns, or an agent asks you something,
@@ -196,7 +204,7 @@ certificate on each device, are in [docs/SETUP.md](docs/SETUP.md) §6b.
 
 ### Optional extras
 
-- **Coding agents** (Team › Add an agent › A coding tool): install and sign in to
+- **Coding agents** (Agents › Add an agent, engine Codex): install and sign in to
   [Codex CLI](https://github.com/openai/codex) yourself; Score uses your own login and quota.
 - **Web terminal**: start Score with `SCORE_TERMINAL=1` in remote mode and set a password with `scripts/score password`. It
   needs a C++ toolchain once (**sudo** `apt install build-essential python3`, then `pnpm rebuild node-pty`). There is no

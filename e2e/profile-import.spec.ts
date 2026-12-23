@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { holdLockPerTest } from './locks.ts'
+import { expectJoined } from './add-agent-helpers.ts'
 import { pair } from './pair.ts'
 import { sampleProfile, tarGz } from '../apps/server/test/helpers/tar.ts'
 
@@ -14,7 +15,7 @@ test('import an exported agent: inspect, refuse an existing id, then run the dur
   await pair(page)
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByRole('radio', { name: /Bring in a Hermes profile/ }).click()
+  await dialog.getByRole('button', { name: 'Bring in a Hermes profile' }).click()
 
   try {
     // An unsafe archive is refused with a reason and nothing is kept.
@@ -41,24 +42,21 @@ test('import an exported agent: inspect, refuse an existing id, then run the dur
     })
 
     const submit = dialog.getByRole('button', { name: 'Import agent' })
-    await dialog.getByLabel('What does it do?').fill('Looks things up and reports back')
+    await dialog.getByLabel('What it does').fill('Looks things up and reports back')
     await expect(submit).toBeDisabled()
     await dialog.getByRole('checkbox', { name: /credential files/ }).check()
     await expect(submit).toBeEnabled()
 
     // An id already in the team is refused in the form.
     await dialog.getByLabel('Name').fill('lead')
-    await expect(dialog.getByText(/already exists/)).toBeVisible()
+    await expect(dialog.getByText('This name is taken. Choose another.')).toBeVisible()
     await expect(submit).toBeDisabled()
 
     await dialog.getByLabel('Name').fill(id)
     await expect(submit).toBeEnabled()
     await submit.click()
     await expect(dialog.getByRole('heading', { name: 'Importing agent' })).toBeVisible()
-    await expect(dialog.getByRole('heading', { name: / joined the team$/ })).toBeVisible({
-      timeout: 20_000,
-    })
-    await dialog.getByRole('link', { name: /^Open / }).click()
+    await expectJoined(page, id)
     await expect(page.getByRole('heading', { name: id, level: 1, exact: true })).toBeVisible()
   } finally {
     // The demo team is shared by every spec in the run: delete the imported agent again.

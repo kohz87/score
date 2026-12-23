@@ -304,7 +304,9 @@ test('the menu copies, pastes and duplicates what Shift and a click have chosen'
   const rows = [...document.querySelectorAll('.board-menu [role="menuitem"]')].map(
     (row) => row.textContent,
   )
-  expect(rows).toEqual(['Copy 2 cards', 'Paste', 'Duplicate 2 cards', 'Delete 2 cards'])
+  expect(rows).toEqual([
+    ...['Choose more', 'Copy 2 cards', 'Paste', 'Duplicate 2 cards', 'Delete 2 cards'],
+  ])
   fireEvent.click(screen.getByText('Copy 2 cards'))
   expect(said()).toBe('Copied on this page.')
   // This browser hands over no clipboard, but what was copied here is still known.
@@ -312,4 +314,60 @@ test('the menu copies, pastes and duplicates what Shift and a click have chosen'
   expect(screen.getByText('Edit name')).toBeDefined()
   fireEvent.click(screen.getByText('Paste'))
   await waitFor(() => expect([board.copy.items.size, board.copy.links.size]).toEqual([5, 2]))
+})
+
+test('why a file wasn’t taken stays to be read when the others arrive (U2-9f)', async () => {
+  await openBoards([board])
+  const chooser = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const files = [png(), new File(['x'], 'logo.svg', { type: 'image/svg+xml' })]
+  fireEvent.change(chooser, { target: { files } })
+  await waitFor(() => expect(board.copy.items.size).toBe(4))
+  expect(status()).toContain('logo.svg isn’t a picture for a board.')
+})
+
+test('images whose page is left before they are read lie where the person was (U2-9g)', async () => {
+  const stage = await openBoards([board])
+  const area = canvas()
+  Object.defineProperties(area, {
+    clientWidth: { value: 800 },
+    clientHeight: { value: 600 },
+  })
+  area.scrollLeft = 4_000
+  area.scrollTop = 3_000
+  act(() => area.focus())
+  send('paste', clip({}, [png()]))
+  stage.unmount()
+  await waitFor(() => expect(board.copy.items.size).toBe(4))
+  expect(items().at(-1)).toMatchObject({ x: 4_160, y: 3_165, w: 480, h: 270 })
+})
+
+test('a picture with the wrong ending is sent without a type, so that the server looks itself (U2-9h)', async () => {
+  await openBoards([board])
+  act(() => canvas().focus())
+  send('paste', clip({}, [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })]))
+  await waitFor(() => expect(board.copy.items.size).toBe(4))
+  const file = (upload.mock.calls[0]![1] as FormData).get('file') as File
+  expect([file.name, file.type]).toEqual(['photo.jpg', ''])
+})
+
+test('a running upload is cancelled: the request ends, its place goes, and no card comes (U2-9k)', async () => {
+  let signal: AbortSignal | undefined
+  upload.mockImplementationOnce((...given: unknown[]) => {
+    signal = given[5] as AbortSignal
+    return new Promise((_, reject) =>
+      signal!.addEventListener('abort', () => reject(signal!.reason as Error)),
+    )
+  })
+  await openBoards([board])
+  act(() => canvas().focus())
+  send('paste', clip({}, [png()]))
+  const cancel = await screen.findByRole('button', { name: 'Cancel the upload of floor plan' })
+  act(() => cancel.focus())
+  fireEvent.click(cancel)
+  expect(signal!.aborted).toBe(true)
+  expect(document.querySelector('.board-upload')).toBeNull()
+  expect(document.activeElement).toBe(canvas())
+  await waitFor(() => expect(said()).toBe('Upload cancelled.'))
+  expect(board.copy.items.size).toBe(3)
+  expect(status()).toBe('')
 })

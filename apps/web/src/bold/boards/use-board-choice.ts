@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { allOf, kept, only, reachedBy, standing, toggled, type Choice } from './board-choice.ts'
 import type { BoardView } from './board-view.ts'
 
-const words = (count: number) => (count === 1 ? '1 card chosen.' : `${count} cards chosen.`)
+export const words = (count: number) => {
+  if (count === 0) return 'No card is chosen.'
+  return count === 1 ? '1 card chosen.' : `${count} cards chosen.`
+}
 
 /** What is chosen on the open board. */
 export function useBoardChoice(view: BoardView | null, say: (words: string) => void) {
@@ -17,6 +20,12 @@ export function useBoardChoice(view: BoardView | null, say: (words: string) => v
     ...chosen,
     keeps: choice.keeps,
     several: chosen.ids.size > 1,
+    taps: choice.taps === true,
+    /** "Choose several" begins and ends; what is chosen stays. */
+    setTaps(taps: boolean) {
+      put({ ...allOf([...chosen.ids]), taps })
+      say(taps ? 'Tap cards to add them or to leave them out.' : words(chosen.ids.size))
+    },
     choose: (id: string | null) => put(only(id)),
     reach: (id: string) => put(reachedBy(choice, id)),
     chooseThese(ids: readonly string[]) {

@@ -70,6 +70,9 @@ test('the declared type is a consistency check, never the source of the served t
   )
   expect(code(() => store.store(png(), 'image/svg+xml'))).toBe('415 unsupported_media_type')
   expect(code(() => store.store(png(), 'text/html'))).toBe('415 unsupported_media_type')
+  // A picture whose ending is wrong: a browser names its type after the ending, so a board sends no type (U2-9h).
+  expect(code(() => store.store(webp(), 'image/jpeg'))).toBe('415 unsupported_media_type')
+  expect(store.store(webp(), 'application/octet-stream').contentType).toBe('image/webp')
   const stored = store.store(jpeg(), 'application/octet-stream')
   expect(stored.contentType).toBe('image/jpeg')
   expect(store.store(jpeg(), 'image/jpg').mediaId).toBe(stored.mediaId)

@@ -2,18 +2,19 @@ import {
   boardImageSize,
   compareBoardLayers,
   type BoardChangeRequest,
+  type BoardItem,
   type StoredBoardChange,
 } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { BoardCopy } from './board-copy.ts'
+import { deletedTogether, dropped } from './board-group.ts'
+import { shifted } from './board-geometry.ts'
 import {
   acted,
   answered,
   begun,
   connectedBy,
-  deleted,
-  dropped,
   ended,
   givenUp,
   loaded,
@@ -89,6 +90,8 @@ test('any order of answers and events ends at the server’s board, and no typed
       /** The last text saved for each card, and whether its card was deleted by the person. */
       const typed = new Map<string, string>()
       let count = 0
+      /** Where the dragged cards were. */
+      let held: ReadonlyMap<string, BoardItem> = new Map()
 
       const hear = (changes: StoredBoardChange[]) => {
         const heard = received(model, changes)
@@ -132,18 +135,24 @@ test('any order of answers and events ends at the server’s board, and no typed
         } else if (does === 'type' && card) model = typing(begun(model, card), `mine ${++count}`)
         else if (does === 'keep typing' && model.draft) model = typing(model, `mine ${++count}`)
         else if (does === 'save') save()
-        else if (does === 'drag' && card) model = { ...model, drag: { id: card.id, x: a, y: b } }
-        else if (does === 'drop' && model.drag) {
-          const { id, x, y } = model.drag
-          model = { ...model, drag: null }
-          if (seen.byId.has(id)) model = acted(model, { type: 'move', id, x, y })
+        else if (does === 'drag' && card) {
+          // One card, or several at once; those that lie at an edge hold the others back.
+          held = new Map(
+            [card, pick(b)!, pick(a + b)!].slice(0, 1 + (b % 3)).map((one) => [one.id, one]),
+          )
+          model = { ...model, drag: { places: shifted(held, { x: a - 300, y: b - 300 }) } }
+        } else if (does === 'drop' && model.drag) {
+          model = dropped(model, held)
         } else if (does === 'layer' && card)
           model = acted(model, { type: 'layer', id: card.id, to: b % 2 ? 'front' : 'back' })
         else if (does === 'pull' && card)
-          model = dropped({ ...model, drag: { ...card, w: 40 + b } }, card)
+          model = dropped(
+            { ...model, drag: { id: card.id, w: 40 + b } },
+            new Map([[card.id, card]]),
+          )
         else if (does === 'connect' && card) model = connectedBy(model, card.id, pick(b)!.id)
         else if (does === 'delete' && card && b % 3 === 0) {
-          model = deleted(model, card.id)
+          model = deletedTogether(model, new Set([card.id]))
           typed.delete(card.id)
         } else if (does === 'send') send()
         else if (does === 'answer') answer()
@@ -168,9 +177,10 @@ test('any order of answers and events ends at the server’s board, and no typed
           server.act({ type: 'size', id: theirs.id, w: 40 + a }, by)
 
         // U2-4b
-        if (model.drag) {
-          const shown = viewOf(model).byId.get(model.drag.id)
-          if (shown) expect(shown).toMatchObject({ x: model.drag.x, y: model.drag.y })
+        if (model.drag && 'places' in model.drag) {
+          const { byId } = viewOf(model)
+          for (const [id, at] of model.drag.places)
+            if (byId.has(id)) expect(byId.get(id)).toMatchObject(at)
         }
         // U2-4a: on the server, or before the person.
         const stored = server.history.flatMap(({ change }) =>

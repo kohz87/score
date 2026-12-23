@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { holdLockPerTest } from './locks.ts'
+import { expectJoined, fillHermes } from './add-agent-helpers.ts'
 import { pair } from './pair.ts'
 
 // The team is shared by every spec in the run and others count its agents: hold the roster lock while this one is on it.
@@ -13,22 +14,17 @@ test('add an agent, observe setup and readiness, then export and delete with its
   await pair(page)
   await page.goto('/b/agents?add=agent')
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-  await dialog.getByLabel('Name').fill(id)
-  await dialog.getByLabel('What does it do?').fill('Helps the team test profile management')
-  await dialog.getByLabel('Model', { exact: true }).fill('fake-model')
+  await fillHermes(dialog, id, 'Helps the team test profile management')
   await dialog
     .getByRole('radiogroup', { name: 'Shape' })
     .getByRole('radio', { name: 'pebble' })
     .click()
   await dialog.getByRole('button', { name: 'Preview changes' }).click()
   await expect(dialog.getByRole('heading', { name: 'Review changes' })).toBeVisible()
-  await dialog.getByRole('button', { name: `Add ${id}` }).click()
+  await dialog.getByRole('button', { name: 'Add agent' }).click()
   await expect(dialog.getByRole('heading', { name: 'Setting up' })).toBeVisible()
-  await expect(dialog.getByRole('heading', { name: / joined the team$/ })).toBeVisible({
-    timeout: 20_000,
-  })
   try {
-    await dialog.getByRole('link', { name: /^Open / }).click()
+    await expectJoined(page, id)
     await expect(page.getByRole('heading', { name: id, level: 1, exact: true })).toBeVisible()
 
     // Remove opens the panel in place: what is going on, where the private copy goes, then the typed name.

@@ -18,8 +18,8 @@ const RefParams = z.object({ ref: FolderRefSchema })
 const IdParams = z.object({ id: z.string().min(1).max(100) })
 const CommandParams = RefParams.extend(IdParams.shape)
 const RestQuery = z.object({ after: z.coerce.number().int().nonnegative().default(0) })
-/** A line of 8 KB with every character written out, and the reasons. */
-const ANSWER_MAX_BYTES = 512 * 1024
+/** A line of 8 KB with every character written out, and the reasons; or a push of 1,000 commits. */
+export const ASK_MAX_BYTES = 512 * 1024
 
 /** The terminal of Code and what it asks (contract §30). Reading needs a paired browser too: the output is behind no other door. */
 export function registerCodeCommandRoutes(
@@ -33,7 +33,7 @@ export function registerCodeCommandRoutes(
       requirePaired(app.pairing, request.headers.cookie)
       void reply.header('Cache-Control', 'no-store')
     })
-    const once = requestIdempotency(db, clock, ANSWER_MAX_BYTES)
+    const once = requestIdempotency(db, clock, ASK_MAX_BYTES)
 
     const base = '/api/code/folders/:ref/commands'
     scope.post(base, once, async (request, reply) => {

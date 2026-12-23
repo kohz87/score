@@ -167,6 +167,28 @@ test.each([
   expect(stores.size).toBe(0)
 })
 
+test('U3-8a: nothing of an app is ever kept: no page, no data, no answer of a model', async () => {
+  // Every address the server has for apps, read from where it makes them, so that a new one is here by itself.
+  const http = join(import.meta.dirname, '..', '..', '..', 'server', 'src', 'http')
+  const paths = ['apps.ts', 'app-ask.ts'].flatMap((file) =>
+    [
+      ...readFileSync(join(http, file), 'utf8').matchAll(
+        /app\.\w+(?:<[^(]*>)?\(\s*['`]([^'`]+)['`]/g,
+      ),
+    ].map((found) =>
+      found[1]!.replace(':id', 'an-app').replace(':n', '3').replace('${what}', 'accept'),
+    ),
+  )
+  for (const known of ['', '/an-app', '/an-app/versions/3/page', '/an-app/data', '/an-app/ask'])
+    expect(paths).toContain(`/api/apps${known}`)
+  for (const path of paths)
+    for (const mode of ['navigate', 'cors', 'no-cors'])
+      for (const accept of ['text/html', '*/*'])
+        expect(fetchEvent(path, { mode, headers: { accept } }).response, path).toBeUndefined()
+  expect(stores.size).toBe(0)
+  expect(network).not.toHaveBeenCalled()
+})
+
 test('mutations, other origins, range requests and event streams are left alone', () => {
   expect(fetchEvent('/assets/a.js', { method: 'POST' }).response).toBeUndefined()
   expect(

@@ -32,7 +32,8 @@ for (const viewport of sizes) {
     await expect(add).toBeEnabled()
     await add.click()
     const addDialog = page.getByRole('dialog', { name: 'Add an agent' })
-    await expect(addDialog.getByText('New agent', { exact: true })).toBeVisible()
+    await expect(addDialog.getByLabel('Name', { exact: true })).toBeFocused()
+    await addDialog.getByRole('button', { name: 'More options' }).click()
     await expect(
       addDialog.getByRole('radiogroup', { name: 'Shape' }).getByRole('radio'),
     ).toHaveCount(9)

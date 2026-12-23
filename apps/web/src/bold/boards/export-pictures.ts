@@ -56,7 +56,10 @@ export async function picturesOf(
     smaller = true
     const drawn = new Map<string, Blob>()
     for (const [id, blob] of originals) {
-      const less = await redraw(blob, Math.max(1, Math.round(wide.get(id)! * sharp)))
+      // One that this browser can't draw stays as it is.
+      const less = await redraw(blob, Math.max(1, Math.round(wide.get(id)! * sharp))).catch(
+        () => blob,
+      )
       // A drawing with few colours can be larger as pixels than its file.
       drawn.set(id, less.size < blob.size ? less : blob)
     }
