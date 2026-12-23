@@ -1,7 +1,7 @@
 import {
-  PersonPriceRequestSchema,
   PersonPricesResponseSchema,
   PriceStatusSchema,
+  PutPersonPriceRequestSchema,
   PutPriceSettingsSchema,
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -57,12 +57,15 @@ export function registerPriceRoutes(
     return status()
   })
 
-  app.get('/api/model-providers/:id/prices', { onRequest }, async (request) =>
-    PersonPricesResponseSchema.parse({ items: store.personPrices(providerId(request)) }),
-  )
+  app.get('/api/model-providers/:id/prices', { onRequest }, async (request) => {
+    const id = providerId(request)
+    const items = store.personPrices(id)
+    const pictures = items.map(({ model }) => model).filter((m) => store.takesPictures(id, m))
+    return PersonPricesResponseSchema.parse({ items, ...(pictures.length ? { pictures } : {}) })
+  })
   app.put('/api/model-providers/:id/prices', { ...mutation, onRequest }, async (request, reply) => {
     const id = providerId(request)
-    const body = PersonPriceRequestSchema.parse(request.body)
+    const body = PutPersonPriceRequestSchema.parse(request.body)
     store.savePersonPrice(id, body, new Date(clock()).toISOString())
     return reply.code(204).send()
   })

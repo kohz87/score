@@ -11,6 +11,7 @@ import {
   createBrowserDesks,
   type BrowserDesks,
   type DeskPart,
+  type DeskQuestions,
 } from '../../src/runtimes/score/browser-desks.ts'
 import { createBrowserTool } from '../../src/runtimes/score/tools/browser.ts'
 import { nameTable } from '../../src/runtimes/score/tools/names.ts'
@@ -43,6 +44,8 @@ export function madeUpDesks(web?: FakeWeb) {
   const driving = new Set<string>()
   /** How often a person took the desk. */
   const taken = new Map<string, number>()
+  /** What `taken` said at a session's last action. */
+  const seen = new Map<string, number | undefined>()
   const waiting = new Set<() => void>()
   const stopped: string[] = []
   let desks!: Pick<BrowserDesks, 'mayLeave'>
@@ -64,10 +67,14 @@ export function madeUpDesks(web?: FakeWeb) {
       return browser
     },
     running: (id) => open.get(id)?.browser ?? null,
-    act(id) {
+    async act(id, user, signal, work) {
       if (driving.has(id)) return null
       const before = taken.get(id)
-      return () => taken.get(id) === before
+      const key = `${id} ${user.agentId} ${user.sessionId}`
+      const personWas = seen.has(key) && seen.get(key) !== before
+      seen.set(key, before)
+      const answer = await work({ browser: open.get(id)!.browser, signal, personWas })
+      return taken.get(id) === before ? { whole: true, answer } : { whole: false }
     },
     async waitForAgent(id, signal) {
       while (driving.has(id)) {
@@ -79,6 +86,7 @@ export function madeUpDesks(web?: FakeWeb) {
       }
     },
     personDrives: (id) => driving.has(id),
+    done: (id) => (driving.has(id) ? Promise.resolve() : part.stop(id)),
     stop: (id) => {
       stopped.push(id)
       open.delete(id)
@@ -108,14 +116,27 @@ export const setScreen = (made: ReturnType<typeof copyOf>, agentId: string, on =
 export function browserWorld({
   web,
   folder = DOCKER.folder,
-}: { web?: FakeWeb; folder?: string } = {}) {
-  const made = copyOf()
+  made = copyOf(),
+  partOf,
+}: {
+  web?: FakeWeb
+  folder?: string
+  made?: ReturnType<typeof copyOf>
+  /** Desks of the test's own instead of those of `madeUpDesks`. */
+  partOf?: (questions: DeskQuestions) => DeskPart
+} = {}) {
   for (const id of ['builder', 'reviewer']) setScreen(made, id)
   const home: Place = { ...DOCKER, folder }
   const placeOf = (sqlite: DatabaseSync, id: string) => (getScoreAgent(sqlite, id) ? home : null)
   const desks = madeUpDesks(web)
-  const memory = createBrowserDesks({
-    ...{ db: made.db, part: desks.part, placeOf },
+  const part = partOf
+    ? partOf({
+        mayLeave: (...asked) => memory.mayLeave(...asked),
+        allowPort: (...asked) => memory.allowPort(...asked),
+      })
+    : desks.part
+  const memory: BrowserDesks = createBrowserDesks({
+    ...{ db: made.db, part, placeOf },
     ownRight: () => null,
   })
   desks.join(memory)
@@ -124,7 +145,7 @@ export function browserWorld({
   const store = { full: false }
   const paused: string[] = []
   const runner = createBrowserTool({
-    ...{ part: desks.part, desks: memory },
+    ...{ part, desks: memory },
     sessionOf: (runId) =>
       String(rows(made.db, 'SELECT session_id FROM runs WHERE id = ?', runId)[0]!['session_id']),
     keepPicture: (png) => (store.full ? null : `media-${pictures.push(png)}`),

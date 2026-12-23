@@ -110,6 +110,8 @@ export interface RootPolicy {
    * because that list is part of what a person approved for a worker: a longer one would hold every job under way.
    */
   alsoForbidden?: string[]
+  /** Those of `alsoForbidden` that hold the agents' screens, for a sentence that says so. */
+  desks?: string[]
 }
 
 export function defaultRootPolicy(
@@ -207,10 +209,17 @@ export async function checkFutureRoot(
   }
 }
 
+const IN_DESKS =
+  'That folder belongs to the agents’ screens and can’t be a workspace. Choose another.'
+const AROUND_DESKS =
+  'That folder holds the agents’ screens, with what they are signed in to, so no agent can work in all of it. Choose or make a folder inside it.'
+
 /** Why none of these forms of one folder may be a root, or null. */
 async function refusalOf(forms: ReadonlySet<string>, policy: RootPolicy): Promise<string | null> {
   const home = await realOrSelf(path.resolve(policy.home))
   const blockedFolders = await forbiddenForms(policy)
+  const ofDesks = policy.desks ?? []
+  const desks = await forbiddenForms({ home: policy.home, forbidden: ofDesks })
   for (const form of forms) {
     // Inside .git (or another protected name) the root-relative checks would no longer see that component.
     if (form.split(path.sep).some((part) => isGitName(part) || isBlockedName(part)))
@@ -219,6 +228,10 @@ async function refusalOf(forms: ReadonlySet<string>, policy: RootPolicy): Promis
     for (const homeForm of new Set([path.resolve(policy.home), home]))
       if (isInside(form, homeForm))
         return 'The home folder (or a folder that contains it) can’t be a workspace.'
+    for (const blocked of desks) {
+      if (isInside(blocked, form)) return IN_DESKS
+      if (isInside(form, blocked)) return AROUND_DESKS
+    }
     for (const blocked of blockedFolders)
       if (isInside(blocked, form) || isInside(form, blocked))
         return 'That folder holds Hermes, Score, SSH or a coding program’s own data and can’t be a workspace.'

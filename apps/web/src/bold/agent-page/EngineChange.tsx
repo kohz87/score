@@ -15,6 +15,7 @@ import {
   FIELD_TEXT,
   OFFERED,
   RESET_TEXT,
+  SCREEN_OFF_TEXT,
   sizeText,
 } from './engine-change-model.ts'
 import {
@@ -153,6 +154,7 @@ function EngineDialog({
             {changed.reset.map((what) => (
               <li key={what}>{RESET_TEXT[what]}</li>
             ))}
+            {changed.screenOff && <li>{SCREEN_OFF_TEXT}</li>}
             {changed.taken.map(({ field: name, from }) => (
               <li key={name}>
                 {FIELD_TEXT[name]}: what it had on {ENGINE_NAME[from]} counts now. The other one
@@ -160,7 +162,9 @@ function EngineDialog({
               </li>
             ))}
           </ul>
-          {changed.reset.length + changed.taken.length === 0 && <p>Nothing else had to change.</p>}
+          {changed.reset.length + changed.taken.length === 0 && !changed.screenOff && (
+            <p>Nothing else had to change.</p>
+          )}
           <div className="row wrap">
             <button type="button" className="btn primary" autoFocus onClick={close}>
               Done

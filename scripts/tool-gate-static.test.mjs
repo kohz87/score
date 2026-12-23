@@ -208,6 +208,68 @@ test('only the gate imports allow, and every runner takes its permission first',
   expect(wrong).toEqual([])
 })
 
+/** What leads to an agent's browser, or out of its desk, and the only files that may name it (R6-8b). */
+const TO_A_DESK = {
+  buildDesks: ['start-server-desks.ts', 'start-server.ts'],
+  joinDesks: ['desks/desk-join.ts', 'start-server-desks.ts'],
+  createDesks: ['desks/desks.ts', 'start-server-desks.ts'],
+  createFakeDesks: ['desks/fake-desks.ts', 'start-server-desks.ts'],
+  createDeskProxy: ['desks/proxy/desk-proxy.ts', 'start-server-desks.ts'],
+  createBrowserLines: ['desks/browser-lines.ts', 'desks/desk-join.ts'],
+  createScoreLease: ['desks/desk-join.ts', 'desks/score-lease.ts'],
+  createWire: ['desks/browser-lines.ts', 'desks/browser/wire.ts'],
+  createBrowser: ['desks/browser-lines.ts', 'desks/browser/page.ts'],
+  createBrowserTool: ['runtimes/score/tools/browser.ts', 'start-server-score-tools.ts'],
+  checkedConnect: ['desks/proxy/desk-proxy.ts', 'net/checked-connect.ts'],
+}
+
+/** Which of these names a file uses as code, imported under another name too. */
+export function namesIn(text) {
+  const file = ts.createSourceFile('x.ts', text, ts.ScriptTarget.ESNext, true)
+  const found = new Set()
+  const visit = (node) => {
+    if (
+      (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) &&
+      Object.hasOwn(TO_A_DESK, node.text)
+    )
+      found.add(node.text)
+    // A whole module would hand all of its names on.
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      /\/(?:desks|desk-join|fake-desks|desk-proxy|browser-lines|score-lease|wire|checked-connect)\.ts$/.test(
+        node.moduleSpecifier?.text ?? '',
+      ) &&
+      (ts.isExportDeclaration(node)
+        ? !node.isTypeOnly
+        : node.importClause?.namedBindings && ts.isNamespaceImport(node.importClause.namedBindings))
+    )
+      found.add('a whole module')
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return found
+}
+
+test('R6-8b: only the listed files lead to an agent’s browser or out of its desk', () => {
+  const root = 'apps/server/src'
+  const users = Object.fromEntries(Object.keys(TO_A_DESK).map((name) => [name, []]))
+  users['a whole module'] = []
+  for (const path of files(root)) {
+    const rel = path
+      .slice(root.length + 1)
+      .split(sep)
+      .join('/')
+    for (const name of namesIn(readFileSync(path, 'utf8'))) users[name].push(rel)
+  }
+  for (const list of Object.values(users)) list.sort()
+  expect(users).toEqual({ ...TO_A_DESK, 'a whole module': [] })
+  // Under another name, and by a whole module, it is seen too.
+  expect([...namesIn("import { createWire as line } from './wire.ts'")]).toEqual(['createWire'])
+  expect([...namesIn("import * as all from '../desks/desks.ts'")]).toEqual(['a whole module'])
+  expect([...namesIn("export * from './desks/browser-lines.ts'")]).toEqual(['a whole module'])
+  expect([...namesIn('// createWire\nconst x = 1')]).toEqual([])
+})
+
 const TOOL = 'runtimes/score/tools/example.ts'
 const TAKE = "import { take, type Allowed } from './allowed.ts'\n"
 

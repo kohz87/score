@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { browserReply } from './fake-browser-words.ts'
 import { taskReply } from './fake-task-tools.ts'
 import { LAST_HANDOFF, toolReply, toolWord } from './fake-tools.ts'
 import {
@@ -138,7 +139,9 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   if (/\[fake:full\][^[]*$/.test(input) && n === 1) return [{ fail: 'context_full' }]
   const word = toolWord(input, request)
   const reply =
-    taskReply(input, request) ?? (word === null ? null : toolReply(word, input, request))
+    taskReply(input, request) ??
+    browserReply(input, request) ??
+    (word === null ? null : toolReply(word, input, request))
   if (reply === null) return scriptFor(input, n)
   if ('say' in reply)
     return [
@@ -179,7 +182,10 @@ export function scriptFor(input: string, n = 1): FakeStep[] {
 }
 
 function lastInput(request: ModelRequest): string {
-  const last = request.messages.findLast((message) => message.role === 'user')
+  // A picture of a tool comes as a message of the user, too.
+  const last = request.messages.findLast(
+    ({ role, parts }) => role === 'user' && parts.some((part) => part.kind === 'text'),
+  )
   return (last?.parts ?? []).map((part) => (part.kind === 'text' ? part.text : '')).join('\n')
 }
 

@@ -4,6 +4,13 @@ import { provider, rule, rules, toolServer } from './schemas-helpers.ts'
 
 export const securitySettingsCases = [
   [
+    'SharedBrowserSettingsSchema',
+    { on: true, note: 'Sign in only to what agents need.', readers: [] },
+    { on: true, note: '', readers: [] },
+  ],
+  ['PutSharedBrowserRequestSchema', { on: false }, { on: true }],
+  ['ForgetSharedBrowserRequestSchema', { password: 'made up' }, {}],
+  [
     'PairingLinkSchema',
     { url: 'http://10.1.1.199:8741/pair#abc', expiresAt: '2026-10-08T13:00:00.000Z' },
     { url: 'javascript:alert(1)', expiresAt: '2026-10-08T13:00:00.000Z' },

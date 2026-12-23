@@ -41,7 +41,10 @@ test('a Score agent’s page shows what it is, one line for each section it lack
     within(screen.getByRole('region', { name: 'Runs on' })).getByText('Demo one'),
   ).toBeDefined()
   expect(screen.queryByText(/no longer available/)).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Its screen' })).toBeNull()
+  // RT.R6-8: it can have a screen now.
+  expect(screen.getByRole('link', { name: 'Its screen' }).getAttribute('href')).toBe(
+    '/b/screen/builder',
+  )
   const memory = document.getElementById('agent-memory-skills')!
   // RT.R4-9: it has both now, and the line that said it doesn't is gone.
   expect(within(memory).getByRole('button', { name: 'Open memory' })).toBeDefined()

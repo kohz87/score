@@ -11,6 +11,7 @@ import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
+import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 import { KnowledgeAgentApi } from './knowledge/agent-api.ts'
@@ -32,6 +33,7 @@ import { registerScoreAgentRoutes } from './http/score-agents.ts'
 import { registerAgentEngineRoutes } from './http/agent-engine.ts'
 import { registerHermesCopyRoutes } from './http/hermes-copy.ts'
 import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
+import { registerSharedBrowserRoutes } from './http/shared-browser.ts'
 import { registerSettingsRoutes } from './http/settings.ts'
 import { registerTaskRoutes } from './http/tasks.ts'
 import { registerThemeRoutes } from './http/themes.ts'
@@ -51,6 +53,7 @@ export interface DataRouteDeps {
   workspaces: AgentWorkspaces
   ownsHome: boolean
   score: ScoreParts | undefined
+  desks: ServerDesks | undefined
   coding: CodingRuntime | undefined
   hermesCopy: HermesSource | undefined
   getSecurityPassword: () => SecurityPassword | undefined
@@ -68,6 +71,7 @@ export function registerDataRoutes({
   workspaces,
   ownsHome,
   score,
+  desks,
   coding,
   hermesCopy,
   getSecurityPassword,
@@ -86,7 +90,7 @@ export function registerDataRoutes({
   if (score && db && ingest) {
     const { sandboxes, endScreen } = score.tools
     registerScoreAgentRoutes(app, {
-      ...{ db, ingest, port, clock, endScreen },
+      ...{ db, ingest, port, clock, endScreen, onRemoved: desks?.removed },
       security: getSecurityPassword,
       policy: rootPolicyFor(config, db),
       workspaceBase: () => workspaceBase(config, db).base,
@@ -112,6 +116,13 @@ export function registerDataRoutes({
         },
       })
     registerSandboxStatusRoute(app, sandboxes.status)
+    if (desks)
+      registerSharedBrowserRoutes(app, {
+        ...{ db, ingest, port, desks, clock, security: getSecurityPassword },
+        facts: () => ({
+          ...{ codexConfined: false, confinedScoreLocal: sandboxes.localOffer(false).ready },
+        }),
+      })
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
   }
   registerAgentTabRoutes(app, port, ingest, db, clock)

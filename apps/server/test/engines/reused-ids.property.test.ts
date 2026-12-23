@@ -13,6 +13,7 @@ import {
   removeRepeating,
   turnOffJobsOf,
 } from '../../src/domain/repeating/store.ts'
+import { removedAgents } from '../../src/domain/shared-browser.ts'
 import { removeProfile } from '../../src/domain/engine-change/profile-rows.ts'
 import {
   addNote,
@@ -138,6 +139,8 @@ test('any order of create, remove and create again: one engine serves the id, th
       let agents = 0
       /** The last of them that was given a skill. */
       let ticked = -1
+      /** The last of them that had a screen: what its browser was signed in to lies in a folder of its id (R6-8). */
+      let desk = -1
       for (const op of ops) {
         if (op === 'rename') {
           // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
@@ -150,6 +153,7 @@ test('any order of create, remove and create again: one engine serves the id, th
           } else if (live === 'hermes') {
             await moves.move(ID)
             live = owner = 'score'
+            desk = agents
             moved = 'open'
           } else if (live !== null && moved === 'open') {
             moves.back(ID)
@@ -176,7 +180,7 @@ test('any order of create, remove and create again: one engine serves the id, th
               NOW,
             )
             setSkillFor(sqlite, ID, SKILL.name, true, NOW)
-            ticked = agents
+            ticked = desk = agents
             const job = { title: `Of agent ${agents}`, prompt: 'x', schedule: 'every 1h' }
             createRepeating(sqlite, ID, { ...job, timezone: 'UTC' }, NOW)
           }
@@ -239,6 +243,9 @@ test('any order of create, remove and create again: one engine serves the id, th
         )
       // Nor a skill; one that was given stays while another engine runs the agent.
       expect(skillNamesOf(sqlite, ID)).toEqual(ticked === agents ? [SKILL.name] : [])
+      // Nor a sign-in: the folder of one that is gone is deleted, at the latest at the next start, and never a living one's.
+      const deleted = removedAgents(sqlite).includes(ID)
+      if (desk >= 0) expect(deleted).toBe(desk !== agents)
       // The update. Hermes has a profile of that name whatever happened: the worst case.
       const hermes = recordingPort({ listAgents: [detail(ID)], listAgentDetails: [detail(ID)] })
       const coding = recordingCoding(

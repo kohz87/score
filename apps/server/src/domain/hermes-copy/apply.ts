@@ -214,7 +214,7 @@ export function applyMove(sqlite: DatabaseSync, ready: ReadyMove, now: string): 
   const { name } = agent
   const model = isCodingRuntime(to) ? null : modelFor(sqlite, request.model, plan)
 
-  const reset = dropRights(sqlite, agentId, now)
+  const { reset, ...off } = dropRights(sqlite, agentId, now)
   const profile = { id: agentId, engine: to, name, role: texts.role, workspace: folder.real }
   writeMovedProfile(sqlite, { ...profile, model, copyId: id }, now)
   // One that was kept is still the person's: at a third move it has to be offered again.
@@ -258,7 +258,7 @@ export function applyMove(sqlite: DatabaseSync, ready: ReadyMove, now: string): 
   const keptBoth = keep.includes('persona') || keep.includes('instructions')
   const changed: EngineChanged = {
     engine: to,
-    reset,
+    ...{ reset, ...off },
     taken:
       before === null
         ? []

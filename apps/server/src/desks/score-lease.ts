@@ -35,6 +35,8 @@ export interface ScoreLeaseDeps {
    * for them, holds none of their ways to another site, and hears nothing of what they do.
    */
   letGo(id: DeskId): Promise<void>
+  /** A person gave back a desk that still runs. */
+  given?(id: DeskId): void
   clock: Clock
 }
 
@@ -146,6 +148,7 @@ export function createScoreLease(deps: ScoreLeaseDeps): ScoreLease {
         // The time without use counts from now.
         deps.used(id)
         release(hold)
+        if (deps.running(id)) deps.given?.(id)
       }
       return Promise.resolve(true)
     },

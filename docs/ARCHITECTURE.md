@@ -398,6 +398,21 @@ Reports read `runs`, `tool_calls`, `approvals` and `tasks_proj` history, kept â‰
 - "Take control" is **out of scope for v1**. v1 offers "Pause <agent>" and "Open in terminal" (copies the
   `hermes -p â€¦ --resume` command).
 
+### D6a. Desks: the screens of Score's own agents (RT.R6)
+- A **desk** is one bwrap box per agent **without any network**, in a systemd scope with a memory limit. In it run Xvnc (the screen), Google
+  Chrome and a small helper (`desks/box/desk.mjs`): no terminal, no file manager, no menu.
+- Three sockets, as files, lead out: the **screen** for the viewer that also shows Hermes desktops, the browser's **control line** for Score's
+  own client, and the way to **Score's proxy**, the only way to the web. The proxy goes to public addresses only, never to this
+  computer, its network or Score, and only where a page of that desk (or a person who drives) asked for something.
+- `start-server-desks.ts` makes them, `desks/desk-join.ts` joins them. Making them starts nothing: a desk starts when its agent opens a
+  page. At most three run; each goes off after 15 minutes without use. A row in `score_desks` stands before its box runs, so the next start ends
+  what a crash left.
+- **Every action goes gate, then lease, then browser.** The gate asks for each site, once to open it and once to use it; the lease lets one
+  drive, the agent or one person. While a person drives, Score has no line to the page.
+- The **shared browser** is the desk `shared` with the person's own sign-ins: off until turned on with the password, one agent's turn at a time,
+  its own cards. Chrome's inner sandbox doesn't work in the box, so there the box is the only wall (owner, 2026-12-23): sign in only to accounts agents need.
+- Fake mode has a made-up browser and screen under the same gate, lease, take-over and viewer.
+
 ### D7. Security posture (single user, local first)
 - **Network.** The server binds `127.0.0.1`.
 - **Browser.** Mutations require `X-Score-Client` + same-origin (CSRF).

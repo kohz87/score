@@ -34,12 +34,11 @@ export function dropRights(
   sqlite: DatabaseSync,
   agentId: string,
   now: string,
-): EngineChanged['reset'] {
+): Pick<EngineChanged, 'reset' | 'screenOff'> {
   const reset: EngineChanged['reset'] = []
   const profile = profileSide(sqlite, agentId)
   if (profile?.network) reset.push('network')
   if (profile && profile.sandbox !== 'docker') reset.push('sandbox')
-  if (profile?.screen) reset.push('screen')
   const removed = (sql: string) => Number(sqlite.prepare(sql).run(agentId).changes) > 0
   const granted =
     sqlite
@@ -61,7 +60,7 @@ export function dropRights(
   removed('DELETE FROM mcp_access WHERE agent_id = ?')
   if (removed('DELETE FROM mcp_server_agents WHERE agent_id = ?') || switched)
     reset.push('mcp_servers')
-  return reset
+  return { reset, ...(profile?.screen ? { screenOff: true } : {}) }
 }
 
 /** Chats that went on with a session of Hermes stop doing so: neither engine has such sessions. */

@@ -1,0 +1,125 @@
+import { afterEach, expect, test } from 'vitest'
+import type { DeskProxyDeps } from '../../src/desks/proxy/desk-proxy.ts'
+import { joinDesks, type JoinedDesks } from '../../src/desks/desk-join.ts'
+import { createFakeDesks } from '../../src/desks/fake-desks.ts'
+import type { DeskUser } from '../../src/runtimes/score/browser-desks.ts'
+import { openRun } from '../score/gate-helpers.ts'
+import { copyOf, engineSuite, realClock } from '../score/engine-helpers.ts'
+import { SHORT } from './browser/helpers.ts'
+
+// How the parts of a desk are joined (R6-8b): each case is a promise that no part can keep alone.
+
+engineSuite()
+const made: JoinedDesks[] = []
+afterEach(async () => {
+  for (const joined of made.splice(0)) await joined.close()
+})
+const never = new AbortController().signal
+const FORM = 'https://form.example/'
+const SITE = 'https://form.example:443'
+
+function world() {
+  const { db } = copyOf()
+  const fake = createFakeDesks({ sharedOn: () => true })
+  let way!: Pick<DeskProxyDeps, 'asked' | 'allowPort'>
+  const closed: string[] = []
+  const joined = joinDesks({
+    ...{ db, clock: realClock, waits: SHORT, nameOf: (id) => `Agent ${id}` },
+    ...{ keeper: fake.keeper, connect: fake.connect, viewer: { connect: fake.screen } },
+    proxy(parts) {
+      way = parts
+      return {
+        listen: () => Promise.resolve(),
+        close: (id) => (closed.push(id), Promise.resolve()),
+      }
+    },
+    onError(error) {
+      throw error
+    },
+  })
+  made.push(joined)
+  const part = joined.part({ mayLeave: () => Promise.resolve(true), allowPort: () => false }, () => null) // prettier-ignore
+  const user = (agentId: string, run: string): DeskUser => openRun(db, run, agentId, `s-${agentId}`)
+  const open = (who: DeskUser) =>
+    part.act(who.agentId, who, never, ({ browser }) => browser.open(FORM, never))
+  return { db, fake, joined, part, user, open, closed, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
+}
+const taken = async ({ joined }: ReturnType<typeof world>, id: string) => {
+  const result = await joined.screens.botScreenTake(id, 'me')
+  if (!result.ok) throw new Error('It wasn’t taken')
+  return () => joined.screens.botScreenHandBack(id, 'me', result.takeoverId)
+}
+
+test('a desk reaches what its own pages asked for, or what a person looks at, and nothing when it is off', async () => {
+  const made = world()
+  const { part, user, open, asked, closed } = made
+  const [me, other] = [user('builder', 'r1'), user('reviewer', 'r2')]
+  await part.open('builder', me, never)
+  await part.open('reviewer', other, never)
+  expect(await asked('builder')).toBe(false)
+  await open(me)
+  expect([await asked('builder'), await asked('reviewer')]).toEqual([true, false])
+  const back = await taken(made, 'builder')
+  expect([await asked('builder', 'https://any.example:443'), await asked('reviewer')]).toEqual([
+    true,
+    false,
+  ])
+  await back()
+  expect(await asked('builder', 'https://any.example:443')).toBe(false)
+  await part.stop('builder')
+  expect([await asked('builder'), closed]).toEqual([false, ['builder']])
+})
+
+test('after a take-over the line is made anew at once, and each session is told once that a person was there', async () => {
+  const made = world()
+  const { part, user, open } = made
+  const me = user('builder', 'r1')
+  await part.open('builder', me, never)
+  await open(me)
+  const personWas = async () => {
+    const step = await part.act('builder', me, never, (one) => Promise.resolve(one.personWas))
+    return step?.whole ? step.answer : null
+  }
+  expect(await personWas()).toBe(false)
+  const line = part.running('builder')
+  const back = await taken(made, 'builder')
+  expect([part.running('builder'), part.personDrives('builder'), await personWas()]).toEqual([null, true, null]) // prettier-ignore
+  await part.done('builder', never)
+  // The agent is done with it, but not while a person drives.
+  expect(made.joined.keeper.pathsOf('builder')).not.toBeNull()
+  await back()
+  await expect.poll(() => part.running('builder')).not.toBeNull()
+  expect(part.running('builder')).not.toBe(line)
+  expect([await personWas(), await personWas()]).toEqual([true, false])
+  await part.done('builder', never)
+  expect(made.joined.keeper.pathsOf('builder')).toBeNull()
+})
+
+test('the shared browser goes to the next agent when a turn is over or its agent is removed', async () => {
+  const { joined, part, user } = world()
+  const [first, second, third] = [user('builder', 'r1'), user('reviewer', 'r2'), user('builder', 'r3')] // prettier-ignore
+  const got: string[] = []
+  const wants = (who: DeskUser) => part.open('shared', who, never).then(() => got.push(who.runId))
+  await wants(first)
+  const waiting = [wants(second), wants(third)]
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(got).toEqual(['r1'])
+  part.runEnded!('r1')
+  await waiting[0]
+  expect(got).toEqual(['r1', 'r2'])
+  joined.agentGone('reviewer')
+  await waiting[1]
+  expect(got).toEqual(['r1', 'r2', 'r3'])
+})
+
+test('closing ends a take-over first, and nothing starts any more', async () => {
+  const made = world()
+  const { db, joined, part, user, closed } = made
+  const me = user('builder', 'r1')
+  await part.open('builder', me, never)
+  await taken(made, 'builder')
+  await joined.close()
+  expect(closed).toEqual(['builder'])
+  expect(db.sqlite.prepare("SELECT 1 FROM bot_takeovers WHERE state != 'ended'").all()).toEqual([])
+  await expect(part.open('builder', me, never)).rejects.toThrow('Score is closing.')
+})

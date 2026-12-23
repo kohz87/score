@@ -19,36 +19,12 @@ import { realProcesses } from '../../src/runtimes/score/sandbox/local-ending.ts'
 import { startHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import { migrated } from '../engines/engines-helpers.ts'
 import { INSTALLATION } from '../score/docker-made-up.ts'
+import { ask, DESK_ASKED } from './real-desk.ts'
 
 // The real bwrap, Xvnc and Chrome, on a made-up profile and without the internet. Only the lead runs it (RT.R6-8), with the
 // owner's OK: SCORE_TEST_DESK=1 pnpm --filter @score/server test test/desks/desk-real.test.ts
 
-const asked = process.env.SCORE_TEST_DESK === '1'
-
-/** One answer from the browser's control line. */
-function ask(path: string) {
-  const socket = connect(path)
-  const waiting = new Map<number, (answer: { result?: Record<string, unknown> }) => void>()
-  let text = ''
-  let id = 0
-  socket.on('data', (piece: Buffer) => {
-    const parts = (text + piece.toString('utf8')).split('\0')
-    text = parts.pop()!
-    for (const part of parts) {
-      const answer = JSON.parse(part) as { id?: number; result?: Record<string, unknown> }
-      if (answer.id !== undefined) waiting.get(answer.id)?.(answer)
-    }
-  })
-  const say = (method: string, params: object = {}, sessionId?: string) =>
-    new Promise<Record<string, unknown>>((resolve) => {
-      id += 1
-      waiting.set(id, ({ result }) => resolve(result ?? {}))
-      socket.write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`) // prettier-ignore
-    })
-  return { say, close: () => socket.destroy() }
-}
-
-test.skipIf(!asked)(
+test.skipIf(!DESK_ASKED)(
   'a real desk: on, answers, keeps its rules, off, and nothing is left',
   async () => {
     // A socket needs a short path.

@@ -101,6 +101,7 @@ test('to Codex: its text and size, a password, then what was reset and which sid
             engine: 'codex',
             reset: ['network', 'mcp_servers'],
             taken: [{ field: 'role', from: 'score' }],
+            screenOff: true,
           }),
   })
   expect(await screen.findByText('Kind and short.')).toBeDefined()
@@ -118,6 +119,7 @@ test('to Codex: its text and size, a password, then what was reset and which sid
   expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
     'The network is off again.',
     'No connector is ticked any more.',
+    'Its screen and browser are off again.',
     'Role: what it had on Score runtime counts now. The other one wasn’t kept.',
   ])
   expect(by('PUT')[1]!.body).toEqual({

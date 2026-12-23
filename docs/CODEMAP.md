@@ -1098,6 +1098,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/turn-tools.ts` — a turn's tools; `EngineTools`, what RT.R3-15 supplies.
 - `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
+- `apps/server/src/runtimes/score/fake-browser-words.ts` — what `[fake:browser …]` makes the made-up model do.
 - `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
 - `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
 - `apps/server/src/runtimes/score/browser-desks.ts` — which session uses which browser, what it read and opened there; `DeskPart`, what the desks hand in.
@@ -1107,6 +1108,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
+- `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
+- `apps/server/src/http/shared-browser.ts` — its settings and "Forget this browser" (contract section 27).
 - `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
 - `apps/server/src/http/model-providers.ts` — provider, key, key-reader and model-list routes.
 - `apps/server/test/model-providers/` — their tests; every key is made up.
@@ -1726,6 +1729,9 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/browser-lines.ts` — `createBrowserLines`: the agent's line to each desk's browser; let go while a person drives.
 - `apps/server/src/desks/screen-port.ts` — `createDeskScreens`: the six screen calls for desks, made of the viewer, the take-over and the lease.
 - `apps/server/src/desks/bell.ts` — `createBell`: waiting until something changes.
+- `apps/server/src/desks/desk-join.ts` — `joinDesks`: puts box, proxy, browser line, lease, shared turns and screens together; what the tools get (`DeskPart`) and the order of the end.
+- `apps/server/src/desks/fake-desks.ts` — the desks of fake mode: a made-up browser in this process; `fake-screen.ts` is its screen for the viewer.
+- `apps/server/src/start-server-desks.ts` — `buildDesks`: the only maker of desks; live, fake or none; the probe, Score's own names, the folders of removed agents, "Forget this browser".
 - `apps/server/src/desks/` — the screens of Score's own agents; `types.ts` says what a desk is and which sockets lead out.
 - `apps/server/src/desks/proxy/` — the only way out of a desk: to public addresses, never to this computer, its network or Score.
 - `apps/server/src/desks/proxy/desk-proxy.ts` — `createDeskProxy` and its limits: what is refused, tunnels, plain requests, closing a desk.
@@ -1744,7 +1750,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/browser/read-page.ts` — the accessibility tree as text and elements; which fields hold a secret.
 - `apps/server/src/desks/browser/page-text.ts` — a page's texts for one line; `targetOf`, an element as a card names it.
 - `apps/server/src/desks/browser/act.ts` — click, type and keys; reads the element again right before.
-- `apps/server/src/desks/browser/fake-browser.ts`, `fake-tree.ts`, `fake-pages.ts` — a made-up browser, its accessibility tree and its pages, for tests and fake mode.
+- `apps/server/src/desks/browser/fake-browser.ts`, `fake-tree.ts`, `fake-pages.ts`, `fake-picture.ts` — a made-up browser, its accessibility tree, its pages and a drawn picture of one, for tests and fake mode.
 - `apps/server/src/start-server-work.ts` — joins Score's tasks and jobs: recovery, wake, 30 s tick, close.
 - `apps/server/src/start-server-work-seed.ts` — fake mode's tasks and jobs (`SCORE_E2E_SEED_WORK=1`).
 - `apps/server/src/history-reset-work.ts` — ends Score's own work on a history reset.
@@ -1873,6 +1879,10 @@ likely to be the entry point for a change.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.
+- `apps/server/test/desks/desk-join.test.ts`, `desk-join.property.test.ts` — the joined desks: examples, and random stories with Stop, crashes, restarts and take-overs; `start-server-desks.test.ts` — deleting folders, and starting nothing.
+- `apps/server/test/desks/desk-reach-real.test.ts`, `desk-line-real.test.ts` — live checks 1 to 3 of RT.R6-8, off without `SCORE_TEST_DESK=1`; `real-desk.ts` starts the real programs for them.
+- `apps/server/test/score/r6-join.test.ts`, `r6-join-keys.property.test.ts` — an agent with a screen on the whole server in fake mode; `r6-helpers.ts`.
+- `apps/server/test/prices/pictures.test.ts` — whether a model takes pictures.
 - `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.
@@ -1904,6 +1914,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
+- `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
 - `packages/contract/src/index.ts` — public contract exports and version.
 - `packages/contract/src/http.ts` — HTTP envelopes and shared request/response pieces.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
@@ -2130,6 +2141,7 @@ likely to be the entry point for a change.
 - `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
+- `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the shared browser.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
 - `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.

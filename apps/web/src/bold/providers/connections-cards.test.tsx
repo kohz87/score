@@ -200,3 +200,29 @@ test('a typed price: an empty cache price stays unknown, never 0, and a wrong on
     cacheWriteUsd: null,
   })
 })
+
+test('whether a model takes pictures: shown, and sent only when the person says so', async () => {
+  const price = { model: 'large-1', inputUsd: 3, outputUsd: 15, cacheReadUsd: null, cacheWriteUsd: null } // prettier-ignore
+  const { by } = serve({
+    'GET settings/prices': () => Response.json(status),
+    'GET model-providers': () => Response.json({ items: [provider()] }),
+    'GET model-providers/demo/prices': () =>
+      Response.json({ items: [price, { ...price, model: 'small-1' }], pictures: ['large-1'] }),
+    'PUT model-providers/demo/prices': (body) => Response.json(body),
+  })
+  renderInRoom(<PricesCard />)
+  expect(await screen.findAllByText(/takes pictures/)).toHaveLength(1)
+  const takes = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'This model takes pictures' }) // prettier-ignore
+  fireEvent.click(button('Change the price of large-1'))
+  expect(takes().checked).toBe(true)
+  fireEvent.click(button('Save price'))
+  expect(await screen.findByText('Saved the price of large-1.')).toBeDefined()
+  expect(by('PUT')[0]!.body).toEqual(price)
+
+  fireEvent.click(button('Change the price of small-1'))
+  expect(takes().checked).toBe(false)
+  fireEvent.click(takes())
+  fireEvent.click(button('Save price'))
+  expect(await screen.findByText('Saved the price of small-1.')).toBeDefined()
+  expect(by('PUT')[1]!.body).toEqual({ ...price, model: 'small-1', pictures: true })
+})

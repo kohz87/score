@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Browser, PageReading } from '../../desks/browser/types.ts'
 import { targetOf } from '../../desks/browser/page-text.ts'
-import { SHARED_DESK, type DeskId } from '../../desks/types.ts'
+import { SHARED_DESK, type DeskId, type DeskState } from '../../desks/types.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { BrowserSource } from './gate-facts.ts'
 import { judge, type Sources } from './gate-ledger.ts'
@@ -18,24 +18,47 @@ export interface DeskUser {
   runId: string
 }
 
-/** The desks of this computer as the tools need them. RT.R6-8 makes it, from the desks, the browser client and the lease. */
+/** One action of an agent on a desk. */
+export interface DeskStep {
+  browser: Browser
+  /** Ends with the caller's signal, and when a person has waited long enough. Do nothing on the desk after it. */
+  signal: AbortSignal
+  /** A person had this desk since the session's last action there. */
+  personWas: boolean
+}
+
+/** The desks of this computer as the tools need them. `desks/desk-part.ts` makes it, from the desks, the browser client and the lease. */
 export interface DeskPart {
-  /** Why no browser can be used here now, as a sentence; null: one can. */
-  unready(): string | null
-  /** The desk's browser. Starts the desk when it is off, and may wait for its turn. Throws `DeskError`. */
-  open(desk: DeskId, user: DeskUser, signal: AbortSignal): Promise<Browser>
+  /** Why no browser can be used here now, or not the shared one, as a sentence; null: one can. */
+  unready(desk?: BrowserNow['desk']): string | null
+  /** Starts the desk when it is off, and may wait for its turn. Throws `DeskError`. */
+  open(desk: DeskId, user: DeskUser, signal: AbortSignal): Promise<unknown>
   /** The browser of a desk that runs, or null. Starts nothing. */
   running(desk: DeskId): Browser | null
   /**
-   * Takes the desk for one action; null while a person drives. The answer ends the action, and says whether the agent had
-   * the desk all the time: a person doesn't wait for a slow page for ever.
+   * The only way to an agent's browser; null while a person drives. Not `whole`: a person took the desk before the action was
+   * done, since they don't wait for a slow page for ever. What it saw then is nobody's.
    */
-  act(desk: DeskId): (() => boolean) | null
+  act<T>(
+    desk: DeskId,
+    user: DeskUser,
+    signal: AbortSignal,
+    work: (step: DeskStep) => Promise<T>,
+  ): Promise<{ whole: true; answer: T } | { whole: false } | null>
   /** Resolves when no person drives the desk any more. */
   waitForAgent(desk: DeskId, signal: AbortSignal): Promise<void>
   /** Whether a person drives it now. */
   personDrives(desk: DeskId): boolean
+  /** The agent is done with its own desk: it goes off, but never while a person drives. */
+  done(desk: DeskId, signal: AbortSignal): Promise<unknown>
+  /** Now, whoever uses it. */
   stop(desk: DeskId): Promise<unknown>
+  /** What it is, for a person. */
+  state?(desk: DeskId): { state: DeskState; reason: string | null }
+  /** A person looks at whether it works here: an answer that is old and a "no" is asked for again. */
+  look?(): Promise<void>
+  /** Ends what an earlier server left, before anything starts. */
+  cleanUp?(): Promise<void>
   /** The turn is over: the shared browser is free for another agent. */
   runEnded?(runId: string): void
 }
@@ -100,7 +123,7 @@ export function createBrowserDesks(deps: BrowserDeskDeps): BrowserDesks {
   }
 
   const source: BrowserSource = {
-    unready: () => part.unready(),
+    unready: (desk) => part.unready(desk),
     now(who, wanted) {
       const desk = wanted ?? uses.get(keyOf(who)) ?? 'own'
       const id = deskIdOf(who, desk)

@@ -3,7 +3,7 @@ import type { Duplex } from 'node:stream'
 import { inTime } from '../runtimes/score/sandbox/docker-client.ts'
 import type { Clock } from '../runtimes/score/types.ts'
 import { createBrowser } from './browser/page.ts'
-import type { Browser } from './browser/types.ts'
+import type { Browser, BrowserWaits } from './browser/types.ts'
 import { createWire, type Wire } from './browser/wire.ts'
 import type { DeskId } from './types.ts'
 
@@ -19,12 +19,20 @@ export interface BrowserLines {
   of(id: DeskId, controlSocket: string): Browser
   /** Before a person drives. The browser's own windows, dialogs and ways to other sites are theirs then. */
   letGo(id: DeskId): Promise<void>
+  /** The one that is connected now, or null. It connects nothing. */
+  known(id: DeskId): Browser | null
+  /** The desk went off: nobody is left to be told. */
+  drop(id: DeskId): void
   close(): void
 }
 
 export function createBrowserLines(deps: {
   onLeave(id: DeskId, from: string, to: string): Promise<boolean>
+  /** `BrowserDeps.onRequest`. */
+  onRequest?(id: DeskId, site: string): void
   connect?: (path: string) => Duplex
+  /** Tests: shorter ones. */
+  waits?: BrowserWaits | undefined
   clock: Clock
 }): BrowserLines {
   const lines = new Map<DeskId, { wire: Wire; browser: Browser }>()
@@ -35,6 +43,8 @@ export function createBrowserLines(deps: {
       const wire = createWire((deps.connect ?? ((path) => connect(path)))(controlSocket))
       const browser = createBrowser(wire, {
         onLeave: (from, to) => deps.onLeave(id, from, to),
+        ...(deps.waits ? { waits: deps.waits } : {}),
+        onRequest: (site) => deps.onRequest?.(id, site),
         onClosed() {
           if (lines.get(id)?.wire === wire) lines.delete(id)
         },
@@ -55,6 +65,12 @@ export function createBrowserLines(deps: {
       } finally {
         line.wire.close()
       }
+    },
+    known: (id) => lines.get(id)?.browser ?? null,
+    drop(id) {
+      const line = lines.get(id)
+      lines.delete(id)
+      line?.wire.close()
     },
     close() {
       for (const { wire } of [...lines.values()]) wire.close()

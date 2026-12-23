@@ -33,8 +33,9 @@ export const BROWSER_SWITCHES: readonly (readonly [name: string, reason: string]
   ['--disable-gpu', 'the box has no graphics device'],
   [
     '--disable-features=OptimizationHints,OptimizationGuideModelDownloading,MediaRouter,Translate,' +
-      'AutofillServerCommunication,CertificateTransparencyComponentUpdater,NetworkTimeServiceQuerying',
-    'more calls home, and looking for devices in the network',
+      'AutofillServerCommunication,CertificateTransparencyComponentUpdater,NetworkTimeServiceQuerying,' +
+      'BackForwardCache,Prerender2',
+    'more calls home, looking for devices in the network, and pages that come back or are made ready without a word on the control line',
   ],
 ]
 

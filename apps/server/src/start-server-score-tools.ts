@@ -232,7 +232,10 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       },
       stopSandboxes: async (runId) =>
         (await inTime(clock, sandboxes.stop(runId), STOP_MS)) ?? 'unconfirmed',
-      cleanUp: () => sandboxes.cleanUp(),
+      // Together, and neither keeps the other from working.
+      async cleanUp() {
+        await Promise.all([sandboxes.cleanUp(), screen?.part.cleanUp?.().catch(onError)])
+      },
       answerQuestion: (req) => Promise.resolve(askPerson.answered(req)),
       runEnded(runId) {
         seen.forget(runId)
@@ -247,7 +250,17 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   return {
     engineTools,
     connect: (parts) => void Object.assign(handlers, parts),
-    sandboxes: { status: () => sandboxes.status(), localOffer: (on) => sandboxes.localOffer(on) },
+    sandboxes: {
+      async status() {
+        await screens?.part.look?.()
+        const reason = screens?.part.unready()
+        const status = await sandboxes.status()
+        return reason === undefined
+          ? status
+          : { ...status, desk: { ready: reason === null, reason } }
+      },
+      localOffer: (on) => sandboxes.localOffer(on),
+    },
     mcp: { secrets, net },
     endScreen(agentId) {
       if (!screens) return

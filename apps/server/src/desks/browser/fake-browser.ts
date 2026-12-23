@@ -1,6 +1,7 @@
 import { duplexPair } from 'node:stream'
 import type { Duplex } from 'node:stream'
 import { encodePng } from '../view/png.ts'
+import { drawPage } from './fake-picture.ts'
 import { FAKE_WEB } from './fake-pages.ts'
 import type { FakeEffect, MadeUpNode, FakePage, FakeWeb } from './fake-pages.ts'
 import { createFakeTree, FIELD, TARGET } from './fake-tree.ts'
@@ -24,6 +25,12 @@ type Sent = { id: number; method: Method; params: Record<string, never>; session
 export interface FakeBrowser {
   /** Score's end of the control line. */
   socket: Duplex
+  /** Another one, after the first was closed: the browser takes one at a time. */
+  connect(): Duplex
+  /** What a person at the screen does. Nobody is asked about it. */
+  person(what: { click: [x: number, y: number] } | { type: string } | { key: string }): void
+  /** Where everything lies, for a picture of it. */
+  drawn(): { size: [number, number]; scrollY: number; placed: Placed[]; focus: MadeUpNode | null }
   readonly page: FakePage
   readonly url: string
   /** What really happened, in order. */
@@ -56,7 +63,7 @@ export interface FakeBrowser {
 const EMPTY: FakePage = { title: '', children: [] }
 
 export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
-  const [socket, line] = duplexPair()
+  let [socket, line] = duplexPair()
   let lastId = 100
   let visits: Visit[] = [{ id: 1, url: 'about:blank', page: EMPTY }]
   let current = 0
@@ -181,8 +188,9 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   ) => object | null | Promise<object>
   const gone = null
   const handlers: Record<Method, Handler> = {
-    'Target.setAutoAttach': () => {
-      attach(false)
+    'Target.setAutoAttach': ({ autoAttach }, session) => {
+      if (autoAttach === false && session === undefined) letGo()
+      else attach(false)
       return {}
     },
     'Target.getTargets': () => {
@@ -311,9 +319,19 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     const params = { sessionId: SESSION, targetInfo, waitingForDebugger: waiting }
     say({ method: 'Target.attachedToTarget', params })
   }
+  /** What was held goes on, and nobody is asked any more. */
+  function letGo() {
+    attached = false
+    gated = false
+    for (const requestId of [...held.keys()]) decide(requestId, true)
+  }
+  const drawn = () => ({
+    size: [WIDTH, HEIGHT] as [number, number],
+    ...{ scrollY, placed: placed(), focus },
+  })
   const picture = () => {
-    const pixels = new Uint8Array(160 * 120 * 4).fill(255)
-    return encodePng(160, 120, pixels).toString('base64')
+    const pixels = drawPage(drawn())
+    return encodePng(WIDTH, HEIGHT, pixels).toString('base64')
   }
 
   async function handle({ id, method, params, sessionId }: Sent) {
@@ -324,20 +342,40 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     else say({ id, error: { code: -32000, message: 'Not found' }, sessionId })
   }
 
-  let rest = Buffer.alloc(0)
-  line.on('data', (chunk: Buffer) => {
-    rest = Buffer.concat([rest, chunk])
-    for (let end = rest.indexOf(0); end >= 0; end = rest.indexOf(0)) {
-      const message = JSON.parse(rest.subarray(0, end).toString('utf8')) as Sent
-      rest = rest.subarray(end + 1)
-      void handle(message)
-    }
-  })
-  line.on('error', () => {})
-  line.on('end', () => line.destroy())
+  function listen(mine: Duplex) {
+    let rest = Buffer.alloc(0)
+    mine.on('data', (chunk: Buffer) => {
+      rest = Buffer.concat([rest, chunk])
+      for (let end = rest.indexOf(0); end >= 0; end = rest.indexOf(0)) {
+        const message = JSON.parse(rest.subarray(0, end).toString('utf8')) as Sent
+        rest = rest.subarray(end + 1)
+        void handle(message)
+      }
+    })
+    mine.on('error', () => {})
+    mine.on('end', () => mine.destroy())
+  }
+  listen(line)
+  const input = (method: Method, params: Record<string, unknown>) =>
+    void handlers[method](params, undefined)
 
   const fake: FakeBrowser = {
     socket,
+    connect() {
+      line.destroy()
+      ;[socket, line] = duplexPair()
+      letGo()
+      listen(line)
+      return socket
+    },
+    person(what) {
+      if ('type' in what) return input('Input.insertText', { text: what.type })
+      if ('key' in what) return input('Input.dispatchKeyEvent', { type: 'keyDown', key: what.key })
+      const [x, y] = what.click
+      for (const type of ['mousePressed', 'mouseReleased'])
+        input('Input.dispatchMouseEvent', { type, x, y })
+    },
+    drawn,
     get page() {
       return visit().page
     },

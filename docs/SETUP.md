@@ -477,7 +477,21 @@ sudo apt-get install -y --no-install-recommends tigervnc-standalone-server xfce4
 Then start a profile's screen with `hermes -p <profile> computer-use screen start` (`status` / `stop` likewise). First
 installed and started for `gem38` on 2026-11-05.
 
+### Screens of Score's own agents (v2, RT.R6; optional)
+An agent of Score's can have a browser on a screen of its own. It needs on this computer:
+- **Google Chrome** at `/opt/google/chrome/chrome` (the package `google-chrome-stable` from google.com/chrome). Chromium doesn't do: Score's rules are
+  put where Google Chrome looks for them.
+- **TigerVNC's Xvnc** at `/usr/bin/Xvnc`: `sudo apt-get install -y tigervnc-standalone-server`. The desktop packages above aren't needed for it.
+- The system's **bubblewrap**, python3 and a systemd user manager, as for commands on this computer (section 6, 1b2).
+
+Score only starts these programs; it ships nothing of them. Without one of them everything else works: the agent has no browser tools, its
+screen says which program is missing, and Score looks again when the page is opened. A screen takes up to 3 GB; at most three run at once.
+Folders: `<workspaces>/desks/<agent>/`, with what the browser keeps; no agent may have one as its workspace.
+
+Tests with the real programs, for the lead: `SCORE_TEST_DESK=1`, see `docs/briefs/RT.R6-8-live-checks.md`.
+
 ## Changelog of this file
+- 2026-12-23: Google Chrome and Xvnc for the screens of Score's own agents (RT.R6-8).
 - 2026-12-23: Docker's image and bubblewrap for the commands of Score's own agents (RT.R3-15).
 - 2026-12-23: `SCORE_KEY_<ID>` with `_ORIGIN`, what the service leaves out, and what a copy of the folder opens (RT.R2-12).
 - 2026-12-22: Score 4 refuses a folder of Score 3; `SCORE_V2_ACCEPT_HOME` (RT.R2-1).

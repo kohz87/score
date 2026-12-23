@@ -30,7 +30,7 @@ export interface DeskScreens extends ScreenPort {
 
 export function createDeskScreens(
   deps: {
-    desks: Pick<DeskKeeper, 'state' | 'open' | 'pathsOf'>
+    desks: Pick<DeskKeeper, 'state' | 'open' | 'pathsOf'> & Partial<Pick<DeskKeeper, 'tryAgain'>>
     lease: ScoreLease
     db: ScoreDb
   } & Pick<BotScreenOptions, 'connect' | 'clock' | 'uid'>,
@@ -62,6 +62,8 @@ export function createDeskScreens(
   /** "Open": the shared browser is also there without any agent. The sentence why it isn't on, or null. */
   async function openShared(): Promise<string | null> {
     const abort = new AbortController()
+    // A person who presses the button has seen that it crashed.
+    desks.tryAgain?.(SHARED_DESK)
     const opening = desks.open(SHARED_DESK, abort.signal)
     const { state, reason } = desks.state(SHARED_DESK)
     // A person who pressed a button doesn't stand in the line behind the agents.

@@ -60,11 +60,23 @@ test('the switches of the trial are all there, each with a reason', () => {
   const trial = readFileSync(new URL('../../../../docs/design/SPIKE-desk.md', import.meta.url), 'utf8') // prettier-ignore
   const wanted = /^Switches: `(.*)`$/m.exec(trial)![1]!.split(' ')
   expect(wanted).toHaveLength(19)
-  for (const one of wanted.filter((name) => !name.startsWith('--proxy-server')))
+  // Chrome reads only the last list of features, so there is one, and it may name more than the trial's.
+  const FEATURES = '--disable-features='
+  const listed = names.filter((name) => name.startsWith(FEATURES))
+  expect(listed).toHaveLength(1)
+  const off = listed[0]!.slice(FEATURES.length).split(',')
+  const trials = wanted
+    .find((name) => name.startsWith(FEATURES))!
+    .slice(FEATURES.length)
+    .split(',')
+  // Pages kept for "back" or made ready beforehand come without a request that could be held (R6-8).
+  expect(off).toEqual([...trials, 'BackForwardCache', 'Prerender2'])
+  for (const one of wanted.filter((name) => !/^--(proxy-server|disable-features)/.test(name)))
     expect(names).toContain(one)
   expect(new Set(names).size).toBe(names.length)
   for (const [, reason] of BROWSER_SWITCHES) expect(reason.length).toBeGreaterThan(10)
-  expect(names.filter((name) => !wanted.includes(name))).toMatchInlineSnapshot(`
+  expect(names.filter((name) => !wanted.includes(name) && name !== listed[0]))
+    .toMatchInlineSnapshot(`
     [
       "--no-sandbox",
       "--remote-debugging-pipe",

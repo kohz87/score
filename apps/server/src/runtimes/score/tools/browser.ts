@@ -1,6 +1,12 @@
-import { BrowserError, type Browser, type PageState } from '../../../desks/browser/types.ts'
+import { BrowserError, type PageState } from '../../../desks/browser/types.ts'
 import { DeskError } from '../../../desks/types.ts'
-import { deskIdOf, type BrowserDesks, type DeskPart, type DeskUser } from '../browser-desks.ts'
+import {
+  deskIdOf,
+  type BrowserDesks,
+  type DeskPart,
+  type DeskStep,
+  type DeskUser,
+} from '../browser-desks.ts'
 import type { WaitHooks } from '../turn-tools.ts'
 import type { Clock } from '../types.ts'
 import { take } from './allowed.ts'
@@ -17,6 +23,8 @@ const STILL_USED = 'A person is still using this screen. Go on without it, or tr
 const TAKEN = 'A person took over this screen meanwhile. Read the page again to see how it is now.'
 const NO_ROOM = 'There is no room for this picture. Use browser_read instead.'
 const STOPPED = 'Stopped.'
+/** These look at the page anew. */
+const FRESH = new Set<BrowserCall['action']['do']>(['open', 'read', 'look'])
 const error = (text: string): ToolResult => ({ state: 'error', text })
 
 export interface BrowserToolParts extends WaitHooks {
@@ -68,11 +76,15 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
 
   /** The answer is made when it is known that the agent had the desk all the time. */
   async function act(
-    browser: Browser,
+    { browser, signal, personWas }: DeskStep,
     { action, desk, site }: BrowserCall,
     user: DeskUser,
-    signal: AbortSignal,
   ): Promise<() => ToolResult> {
+    if (personWas) {
+      desks.personUsed(deskIdOf(user, desk))
+      // What it wants to do was meant for the page it knew.
+      if (!FRESH.has(action.do)) return () => error(PERSON_USED)
+    }
     const before = browser.state()
     // The gate asked this too. The page can have gone on since.
     if (action.do !== 'open' && !desks.maySee(user, desk, before.site))
@@ -138,32 +150,29 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
       if (call.action.do === 'close') {
         desks.closes(user, call.desk)
         // The shared one belongs to everybody.
-        if (call.desk === 'own' && !part.personDrives(id)) await part.stop(id)
+        if (call.desk === 'own') await part.done(id, signal)
         return { state: 'ok', text: 'The browser is closed.' }
       }
-      let end: (() => boolean) | null = null
       try {
-        const browser = part.personDrives(id) ? null : await part.open(id, user, signal)
+        if (part.personDrives(id)) return await waitForPerson(id, runId, signal)
+        await part.open(id, user, signal)
         signal.throwIfAborted()
-        end = browser && part.act(id)
-        if (!browser || !end) return await waitForPerson(id, runId, signal)
-        desks.begins(user, call.desk)
-        const answer = await act(browser, call, user, signal)
-        const whole = end()
-        end = null
+        const done = await part.act(id, user, signal, (step) => {
+          desks.begins(user, call.desk)
+          return act(step, call, user)
+        })
+        if (done === null) return await waitForPerson(id, runId, signal)
         // Nothing of what a person does there is kept: no text, no title, no picture.
-        if (!whole) {
+        if (!done.whole) {
           desks.personUsed(id)
           return { state: 'unknown', text: TAKEN }
         }
-        return cleaned(answer())
+        return cleaned(done.answer())
       } catch (failed) {
         if (signal.aborted) return error(STOPPED)
         if (failed instanceof BrowserError || failed instanceof DeskError)
           return cleaned(error(failed.message))
         throw failed
-      } finally {
-        end?.()
       }
     },
   }

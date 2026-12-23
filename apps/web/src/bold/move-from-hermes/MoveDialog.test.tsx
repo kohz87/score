@@ -81,7 +81,7 @@ test('builder signs in with ChatGPT: Codex is suggested, and its password is ask
       [`POST ${path}`]: () =>
         ++tries === 1
           ? refusal('wrong_password', 403)
-          : moved({ engine: 'codex', reset: ['access'] }),
+          : moved({ engine: 'codex', reset: ['access'], screenOff: true }),
     },
     'builder',
   )
@@ -100,6 +100,7 @@ test('builder signs in with ChatGPT: Codex is suggested, and its password is ask
     expect(document.body.innerHTML).not.toContain(password)
   }
   expect(await screen.findByText('builder now runs on Codex')).toBeDefined()
+  expect(screen.getByText('Its screen and browser are off.')).toBeDefined()
   const [first, second] = by('POST')
   expect(second!.body).toMatchObject({ to: 'codex', model: null, password: 'right-secret' })
   // An answered attempt is over: the next one is another.

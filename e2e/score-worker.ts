@@ -39,3 +39,13 @@ export async function send(page: Page, text: string) {
   await page.getByRole('button', { name: /^Send/ }).first().click()
   await expect(messageWith(page, text)).toBeVisible()
 }
+
+/** The one security password of this server. Whichever spec comes first sets it, and nothing is changed after that. */
+export const SCORE_PASSWORD = 'made-up-password-0003'
+export async function setScorePassword(page: Page) {
+  const set = await page.request.put('/api/session/security/password', {
+    headers: web,
+    data: { password: SCORE_PASSWORD, current: SCORE_PASSWORD },
+  })
+  expect(set.ok(), await set.text()).toBe(true)
+}

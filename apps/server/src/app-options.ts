@@ -6,6 +6,7 @@ import type { SecurityPassword } from './auth/security-password.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { ScoreParts } from './start-server-score.ts'
+import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
@@ -69,6 +70,8 @@ export interface BuildAppOptions {
   coding?: CodingRuntime
   /** Score's own agents (RT.R2); without it their routes, the providers' and the prices' are not served. */
   score?: ScoreParts
+  /** The screens of Score's agents (RT.R6-8); without them the shared browser can't be turned on. */
+  desks?: ServerDesks
   /** Score's tasks and repeating jobs; the server that made it keeps the time. Without it the app has a tick of its own. */
   work?: Pick<ScoreWork, 'wake'>
   /** What the copy may know of Hermes (RT.R7); without it nobody can be moved from there or left there. */

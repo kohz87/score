@@ -11,6 +11,7 @@ import type { Ingest } from '../../hub/ingest.ts'
 import {
   admissible,
   admitTurn,
+  type ModelFacts,
   NOTHING_SENT,
   planTurn,
   runOfTurn,
@@ -45,14 +46,13 @@ import {
   type TurnTools,
 } from './types.ts'
 
-export interface ScoreEngineDeps {
+export interface ScoreEngineDeps extends ModelFacts {
   db: ScoreDb
   ingest: Ingest
   clock: Clock
   runTurn: RunTurn
   provider: ProviderFor
   priceCall: PriceCall
-  windowOf(this: void, target: { providerId: string; model: string }): number | null
   agents(): Promise<AgentDetail[]>
   /** Why Score holds all agent work, or null. */
   frozen(): string | null
@@ -280,7 +280,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
     }
     try {
       const turn = db.read((sqlite) =>
-        planTurn(sqlite, req, where, deps.windowOf, { runId, signal: run.abort.signal }),
+        planTurn(sqlite, req, where, deps, { runId, signal: run.abort.signal }),
       )
       await ingest.submit({
         source: `score:${req.agentId}`,

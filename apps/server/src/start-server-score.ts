@@ -97,6 +97,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     provider,
     priceCall,
     windowOf: ({ providerId, model }) => prices.windowOf(providerId, model),
+    takesPictures: ({ providerId, model }) => prices.takesPictures(providerId, model),
     agents: async () => db.read((sqlite) => scoreAgentDetails(sqlite, labelOf)),
     frozen,
     tools: engineTools,

@@ -1,12 +1,11 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { makeWorker } from './score-worker.ts'
+import { makeWorker, SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
 // Where a Score agent's commands run, its connectors and its engine (RT.R3-16), in fake mode. Connectors, their agents, the
 // network and the password are the real server's. What a connector's server would list and the blockers of an
 // engine change are made up here, per contract section 24: fake mode asks no outside server. One engine change is real.
 test.describe.configure({ mode: 'serial' })
-const PASSWORD = 'made-up-password-0003'
-const web = { 'x-score-client': 'web' }
+const PASSWORD = SCORE_PASSWORD
 const digest = (letter: string) => letter.repeat(64)
 let page: Page
 let agent: string
@@ -18,11 +17,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   })
   page = await context.newPage()
   agent = await makeWorker(page)
-  const set = await page.request.put('/api/session/security/password', {
-    headers: web,
-    data: { password: PASSWORD },
-  })
-  expect(set.ok(), await set.text()).toBe(true)
+  await setScorePassword(page)
 })
 test.afterAll(() => page.context().close())
 

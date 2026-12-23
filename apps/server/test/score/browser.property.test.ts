@@ -20,13 +20,11 @@ const node: fc.Arbitrary<MadeUpNode> = fc.oneof(
   fc
     .constantFrom(...SITES)
     .map((to): MadeUpNode => ({ role: 'link', name: `to ${to}`, does: { go: url(to) } })),
-  fc
-    .constantFrom(...SITES)
-    .map((to): MadeUpNode => ({
-      role: 'link',
-      name: `round to ${to}`,
-      does: { go: `${url(to)}r` },
-    })),
+  fc.constantFrom(...SITES).map((to): MadeUpNode => ({
+    role: 'link',
+    name: `round to ${to}`,
+    does: { go: `${url(to)}r` },
+  })),
   fc.constant<MadeUpNode>({ role: 'button', name: 'Approve' }),
   fc.constant<MadeUpNode>({ role: 'textbox', name: 'To', attributes: { type: 'text' } }),
   fc.constant<MadeUpNode>({ role: 'textbox', name: 'Secret', attributes: { type: 'password' } }),

@@ -10,6 +10,7 @@ import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { PriceJob } from './domain/prices/job.ts'
 import type { ScoreEngine } from './engines/registry.ts'
+import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
 
 interface DualServer {
@@ -25,6 +26,7 @@ export class ServerLifecycle {
   db: ScoreDb | undefined
   deliverySweep: NodeJS.Timeout | undefined
   denialSweep: Promise<void> | undefined
+  desks: ServerDesks | undefined
   dualServer: DualServer | undefined
   fakeVaultDir: string | undefined
   guideApp: FastifyInstance | undefined
@@ -83,6 +85,8 @@ export class ServerLifecycle {
       try {
         await this.orchestrator?.close()
         await this.score?.close()
+        // After the agents: nobody opens one any more.
+        await this.desks?.close()
         await this.coding?.close()
         await this.outbox?.stop()
       } finally {

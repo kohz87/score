@@ -29,6 +29,8 @@ export const liveGrants = (sqlite: DatabaseSync, agentId: string, sessionId: str
 export type GrantScope =
   /** The rules of the whole team changed. */
   | 'team'
+  /** The shared browser was turned off: what any agent was allowed there. */
+  | 'shared-browser'
   /** The job closed, was deleted, or came back from either. */
   | { jobId: string }
   /** Its sandbox, network, workspace, engine or rules changed, it was removed, or it lost an MCP server. */
@@ -44,6 +46,13 @@ export type GrantScope =
 export function endGrants(sqlite: DatabaseSync, where: GrantScope, at: string): void {
   const end = 'UPDATE score_grants SET ended_at = ? WHERE ended_at IS NULL AND'
   if (where === 'team') sqlite.prepare(`${end} TRUE`).run(at)
+  else if (where === 'shared-browser')
+    sqlite
+      .prepare(
+        `${end} approval_id IN (
+           SELECT id FROM approvals WHERE json_extract(place, '$.kind') = 'shared-desk')`,
+      )
+      .run(at)
   else if ('jobId' in where)
     sqlite
       .prepare(

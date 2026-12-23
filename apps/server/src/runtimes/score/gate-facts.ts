@@ -18,8 +18,8 @@ export type OwnRight = (sqlite: DatabaseSync, agentId: string, tool: string) => 
 
 /** What Score knows of the desks (`browser-desks.ts`). It only answers: asking starts nothing. */
 export interface BrowserSource {
-  /** Why no browser can be used on this computer now; null: one can. */
-  unready(): string | null
+  /** Why no browser can be used on this computer now, or not the shared one; null: one can. */
+  unready(desk?: BrowserNow['desk']): string | null
   /** The browser this session uses, or the one that is named. */
   now(who: { agentId: string; sessionId: string }, desk?: BrowserNow['desk']): BrowserNow
 }
@@ -59,7 +59,7 @@ function browserFacts(
   const seen = 'ref' in action ? element(action.ref) : null
   const same = seen?.site === call.site && 'ref' in action && seen.target === action.target
   return {
-    ...{ home: home.sandbox, site, opened, unavailable: source.unready() },
+    ...{ home: home.sandbox, site, opened, unavailable: source.unready(call.desk) },
     element: !same ? null : seen.password ? 'password' : 'other',
   }
 }

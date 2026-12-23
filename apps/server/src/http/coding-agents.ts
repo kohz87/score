@@ -60,6 +60,8 @@ export function registerCodingAgentRoutes(
     security: SecurityPassword | undefined
     /** Where default workspaces are made, read for each new agent (workspace/base.ts). */
     workspaceBase: () => string
+    /** Told after an agent is gone: it may have had a screen on Score's engine. */
+    onRemoved?: (agentId: string) => void
     clock?: () => number
   },
 ): void {
@@ -289,6 +291,7 @@ export function registerCodingAgentRoutes(
       removeAllNotes(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
     })
+    deps.onRemoved?.(agentId)
     // Gone from Team and Reports (their lists read the projection); browsers hear it as a removed agent.
     await ingest.submit({
       source: `coding:${agentId}`,

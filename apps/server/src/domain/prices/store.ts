@@ -1,4 +1,4 @@
-import type { PersonPriceRequest, PriceStatus } from '@score/contract'
+import type { PersonPriceRequest, PriceStatus, PutPersonPriceRequest } from '@score/contract'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
@@ -38,6 +38,7 @@ const RowSchema = z
     tier_above_tokens: z.int().nullable(),
     context_tokens: z.int().nullable(),
     held: z.int(),
+    pictures: z.int().nullable(),
   })
   .transform((row) => ({
     version: row.version_id,
@@ -51,6 +52,7 @@ const RowSchema = z
       cacheWriteUsd: row.cache_write_usd,
       tierAboveTokens: row.tier_above_tokens,
       contextTokens: row.context_tokens,
+      ...(row.pictures === null ? {} : { pictures: row.pictures === 1 }),
     } satisfies PriceRow,
   }))
 
@@ -103,7 +105,8 @@ export function createPriceStore(db: ScoreDb) {
   const addRows = (version: number, rows: AcceptedRow[]): void => {
     const insert = sqlite.prepare(
       `INSERT INTO model_prices (version_id, provider, model, input_usd, output_usd, cache_read_usd,
-         cache_write_usd, tier_above_tokens, context_tokens, held) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         cache_write_usd, tier_above_tokens, context_tokens, held, pictures)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     for (const row of rows)
       insert.run(
@@ -117,6 +120,7 @@ export function createPriceStore(db: ScoreDb) {
         row.tierAboveTokens,
         row.contextTokens,
         row.held ? 1 : 0,
+        row.pictures === undefined ? null : Number(row.pictures),
       )
   }
 
@@ -130,6 +134,11 @@ export function createPriceStore(db: ScoreDb) {
       .get(providerId, model)
     return row === undefined ? null : RowSchema.parse(row)
   }
+  /** Lists from before migration 0130 say of no model whether it takes pictures. */
+  const knowsPictures = (version: number): boolean =>
+    sqlite
+      .prepare('SELECT 1 FROM model_prices WHERE version_id = ? AND pictures IS NOT NULL LIMIT 1')
+      .get(version) !== undefined
   const listRow = (listName: string, model: string) => {
     const list = newestList()
     if (!list) return null
@@ -149,7 +158,12 @@ export function createPriceStore(db: ScoreDb) {
           return writeMeta(LAST_PROBLEM, judged.reason)
         }
         // A bundled list ends held prices, so it counts also when its text is that of the download they came with.
-        if (source === 'bundled' || newestList()?.sha256 !== sha256)
+        const list = newestList()
+        const tellsMore =
+          list?.sha256 === sha256 &&
+          judged.rows.some(({ pictures }) => pictures !== undefined) &&
+          !knowsPictures(list.id)
+        if (source === 'bundled' || list?.sha256 !== sha256 || tellsMore)
           addRows(addVersion(source, sha256, at, null), judged.rows)
         writeMeta(CHECKED_AT, at)
         writeMeta(LAST_PROBLEM, null)
@@ -194,16 +208,20 @@ export function createPriceStore(db: ScoreDb) {
         .map((row) => RowSchema.parse(row).row)
     },
 
-    savePersonPrice(providerId: string, body: PersonPriceRequest, at: string): void {
+    savePersonPrice(providerId: string, body: PutPersonPriceRequest, at: string): void {
       const { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } = body
       const prices = { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }
       const sha256 = hash(JSON.stringify({ provider: providerId, ...prices }))
       const unlisted = { tierAboveTokens: null, contextTokens: null, held: false }
-      db.tx(() =>
+      db.tx(() => {
+        const pictures = body.pictures ?? personRow(providerId, model)?.row.pictures
         addRows(addVersion('person', sha256, at, null), [
-          { provider: providerId, ...prices, ...unlisted },
-        ]),
-      )
+          {
+            ...{ provider: providerId, ...prices, ...unlisted },
+            ...(pictures === undefined ? {} : { pictures }),
+          },
+        ])
+      })
     },
 
     /** The newest price a person entered for each model of this provider, by model name. */
@@ -240,6 +258,15 @@ export function createPriceStore(db: ScoreDb) {
       const provider = providerRef(sqlite, providerId)
       const listName = provider && priceListOf(provider)
       return listName ? (listRow(listName, model)?.row.contextTokens ?? null) : null
+    },
+
+    /** Whether the model takes pictures: the person's word first, then the list's. Not known is no. */
+    takesPictures(providerId: string, model: string): boolean {
+      const said = personRow(providerId, model)?.row.pictures
+      if (said !== undefined) return said
+      const provider = providerRef(sqlite, providerId)
+      const listName = provider && priceListOf(provider)
+      return listName !== null && listRow(listName, model)?.row.pictures === true
     },
 
     priceStatus(now: number): PriceStatus {

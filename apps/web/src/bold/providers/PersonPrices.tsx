@@ -1,4 +1,9 @@
-import { ModelNameSchema, type ModelProvider, type PersonPriceRequest } from '@score/contract'
+import {
+  ModelNameSchema,
+  type ModelProvider,
+  type PersonPriceRequest,
+  type PutPersonPriceRequest,
+} from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { providerProblem } from './provider-errors.ts'
@@ -27,6 +32,7 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
   const prices = useQuery(personPricesQuery(provider.id))
   const [editing, setEditing] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const takesPictures = (model: string) => prices.data?.pictures?.includes(model) === true
   const close = (said: string) => {
     setEditing(null)
     setNotice(said)
@@ -36,14 +42,20 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
       <b>{provider.label}</b>
       <span className="small muted">USD per million tokens, as you typed them</span>
       {prices.isError && <p role="alert">Couldn’t load these prices.</p>}
-      {prices.data?.length === 0 && editing === null && (
+      {prices.data?.items.length === 0 && editing === null && (
         <p className="small muted">
           No prices yet, so what these models cost is “not known” in Reports.
         </p>
       )}
-      {(prices.data ?? []).map((price) =>
+      {(prices.data?.items ?? []).map((price) =>
         editing === price.model ? (
-          <PriceForm key={price.model} provider={provider} price={price} onClose={close} />
+          <PriceForm
+            key={price.model}
+            provider={provider}
+            price={price}
+            takesPictures={takesPictures(price.model)}
+            onClose={close}
+          />
         ) : (
           <div key={price.model} className="bold-price-row">
             <span className="mono">{price.model}</span>
@@ -51,6 +63,7 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
               {FIELDS.filter(([field]) => price[field] !== null)
                 .map(([field, label]) => `${label} $${price[field]}`)
                 .join(' · ')}
+              {takesPictures(price.model) && ' · takes pictures'}
             </span>
             <button
               type="button"
@@ -90,13 +103,17 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
 function PriceForm({
   provider,
   price,
+  takesPictures = false,
   onClose,
 }: {
   provider: ModelProvider
   price?: PersonPriceRequest
+  takesPictures?: boolean
   onClose: (said: string) => void
 }) {
   const [draft, setDraft] = useState(price ? draftOf(price) : EMPTY)
+  /** Null: the person said nothing about it here, so nothing about it is sent. */
+  const [pictures, setPictures] = useState<boolean | null>(null)
   const save = useSavePersonPrice(provider.id)
   const typed = Object.fromEntries(FIELDS.map(([field]) => [field, typedUsd(draft[field])]))
   const { inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } = typed as Record<
@@ -105,13 +122,16 @@ function PriceForm({
   >
   const model = draft.model.trim()
   const wrong = Object.values(typed).includes(undefined)
-  const body: PersonPriceRequest | null =
+  const body: PutPersonPriceRequest | null =
     ModelNameSchema.safeParse(model).success &&
     typeof inputUsd === 'number' &&
     typeof outputUsd === 'number' &&
     cacheReadUsd !== undefined &&
     cacheWriteUsd !== undefined
-      ? { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }
+      ? {
+          ...{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd },
+          ...(pictures === null ? {} : { pictures }),
+        }
       : null
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -143,6 +163,14 @@ function PriceForm({
         </label>
       ))}
       <div className="bold-price-end">
+        <label className="check small">
+          <input
+            type="checkbox"
+            checked={pictures ?? takesPictures}
+            onChange={(event) => setPictures(event.target.checked)}
+          />
+          This model takes pictures
+        </label>
         {wrong && <p className="small muted">A price is a number from 0 to 100000.</p>}
         {save.error && <p role="alert">{providerProblem(save.error, 'price').text}</p>}
         <div className="row wrap">

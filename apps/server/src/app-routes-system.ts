@@ -45,6 +45,7 @@ export interface SystemRouteDeps {
   freshPort: EnginePort
   coding: CodingRuntime | undefined
   score: ScoreParts | undefined
+  desks: BuildAppOptions['desks']
   clock: (() => number) | undefined
   securityPassword: SecurityPassword | undefined
   getSystemStatus: () => SystemStatus
@@ -66,6 +67,7 @@ export function registerSystemAndSessionRoutes({
   freshPort,
   coding,
   score,
+  desks,
   clock,
   securityPassword,
   getSystemStatus,
@@ -85,6 +87,7 @@ export function registerSystemAndSessionRoutes({
       ingest,
       security: securityPassword,
       workspaceBase: () => workspaceBase(config, db).base,
+      ...(desks ? { onRemoved: desks.removed } : {}),
       ...(clock ? { clock } : {}),
     })
   if (score && db) {

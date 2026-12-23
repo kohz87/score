@@ -69,11 +69,18 @@ export function admissible(
   }
 }
 
+/** What is known of a model, by the price list and the person. */
+export interface ModelFacts {
+  windowOf(this: void, target: { providerId: string; model: string }): number | null
+  /** Left out: none does. */
+  takesPictures?(this: void, target: { providerId: string; model: string }): boolean
+}
+
 /** The agent's model, or the one asked for, then its fallbacks. */
 function targetsOf(
   agent: ScoreAgentRow,
   req: StartRequest,
-  windowOf: (target: { providerId: string; model: string }) => number | null,
+  { windowOf, takesPictures }: ModelFacts,
 ): ModelTarget[] {
   const first = req.model
     ? { providerId: req.provider ?? agent.model.providerId, model: req.model }
@@ -85,6 +92,7 @@ function targetsOf(
     providerId,
     model,
     windowTokens: windowOf({ providerId, model }),
+    ...(takesPictures?.({ providerId, model }) ? { pictures: true } : {}),
   }))
 }
 
@@ -110,7 +118,7 @@ export function planTurn(
   sqlite: DatabaseSync,
   req: StartRequest,
   { agent, roomId, jobId }: Admissible,
-  windowOf: (target: { providerId: string; model: string }) => number | null,
+  models: ModelFacts,
   run: { runId: string; signal: AbortSignal },
 ): { ref: RunRef; spec: TurnSpec } {
   const sessionId = req.sessionId ?? sessionFor(sqlite, { roomId, jobId, agentId: agent.id })
@@ -121,7 +129,7 @@ export function planTurn(
       turnId: req.turnId,
       input: redactKeys(req.input),
       ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId)),
-      targets: targetsOf(agent, req, windowOf),
+      targets: targetsOf(agent, req, models),
       effort: req.effort ?? agent.effort,
       signal: run.signal,
     },
