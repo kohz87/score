@@ -1109,6 +1109,7 @@ likely to be the entry point for a change.
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
 - `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`, `http/app-ask.ts`), `createAsker` and `tidy.ts` aren't started by the server yet (RT.U3-8).
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
+- `apps/server/src/code/` — Code (RT.U4): the folders a person opens there and the event when one changed. Its routes (`http/code-files.ts`) and `changed.ts` aren't started by the server yet (RT.U4-9).
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
 - `apps/server/src/domain/` — room, task, approval, report, profile and other domain rules.
@@ -1647,6 +1648,10 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
+- `apps/server/src/http/folder-files.ts` — tree, file, entries and move of a folder: the one set of file routes, for an agent's Workspace page and for Code; the check of the root.
+- `apps/server/src/http/code-files.ts` — `/api/code/folders`: the list, and the file routes of `folder-files.ts` on an agent's folder or a project.
+- `apps/server/src/code/folders.ts` — `agent:<id>` or `project:<id>`: the only place that opens a folder of Code; its key, name, Git and box, and which refs are one folder.
+- `apps/server/src/code/changed.ts` — `code.folder.changed`: after Score's writes, commands and agents' steps, at most once a second.
 - `apps/server/src/http/apps.ts` — the routes of apps, but for asking a model and renewing the data.
 - `apps/server/src/domain/hermes-copy/` — the copy from Hermes; `types.ts`: what its parts hand each other.
 - `apps/server/src/domain/hermes-copy/plan.ts` — what a move would do, pure; `plan-{texts,notes,skills,items}.ts` are its parts.
@@ -1891,6 +1896,7 @@ likely to be the entry point for a change.
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
+- `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; `helpers.ts`, an agent, two projects and a clock turned by hand.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
 - `apps/server/test/domain/` — domain tests split by feature, with shared approval, exchange, and budget harnesses.
