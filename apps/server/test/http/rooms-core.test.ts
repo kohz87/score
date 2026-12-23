@@ -169,6 +169,13 @@ test('paging uses descending timestamp/id, has no overlap, and older pages do no
   expect(first.items.map((message) => message.id)).toEqual(['c', 'b'])
   expect(second.items.map((message) => message.id)).toEqual(['a'])
   expect(second.nextCursor).toBeNull()
+  // The same place named by its message (NT-7), also when that message is deleted by now.
+  const byId = async () =>
+    PageSchema.parse((await get(`/api/rooms/${room.id}/messages?before=id:b&limit=2`)).json())
+  expect((await byId()).items.map((message) => message.id)).toEqual(['a'])
+  db.tx((sqlite) => sqlite.exec("UPDATE messages SET deleted_at = 'x' WHERE id = 'b'"))
+  expect((await byId()).items.map((message) => message.id)).toEqual(['a'])
+  db.tx((sqlite) => sqlite.exec("UPDATE messages SET deleted_at = NULL WHERE id = 'b'"))
   expect(DetailSchema.parse((await get(`/api/rooms/${room.id}`)).json()).room.unread).toBe(0)
   const count = events().length
   await get(`/api/rooms/${room.id}/messages`)
@@ -356,6 +363,8 @@ test('unknown rooms, conflicting names, invalid patch and cursors return 400/404
     'before=garbage',
     'before=',
     'before=%25',
+    'before=id:',
+    'before=id:nobody',
     'limit=wat',
   ])
     expect((await get(`/api/rooms/${room.id}/messages?${query}`)).statusCode).toBe(400)

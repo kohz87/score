@@ -14,6 +14,7 @@ import type { FoundBwrap } from '../../confine/find-bwrap.ts'
 import { closeBound, openBound } from '../../confine/open-bound.ts'
 import type { ConfinementState } from '../../confine/state.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
+import type { DiskGuard } from './disk-guard.ts'
 import { answerWord, encodeRequest } from '../tools/file-request.ts'
 import { FILE_PROGRAM_ARGS } from '../tools/file-script.ts'
 import { SHELL_TIMEOUT_MAX_MS } from '../tools/limits.ts'
@@ -51,6 +52,7 @@ export interface LocalDeps {
   units: Pick<LocalUnits, 'ready' | 'wrap'>
   clock: Clock
   watch?: FolderWatch
+  guard?: DiskGuard
 }
 
 const NOTHING = Buffer.alloc(0)
@@ -200,5 +202,5 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
     }
   }
 
-  return createLiveRuns(deps.clock, ender, execute, deps.watch)
+  return createLiveRuns(deps.clock, ender, execute, deps.watch, deps.guard)
 }

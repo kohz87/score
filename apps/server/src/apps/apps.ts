@@ -15,6 +15,7 @@ import {
   type AppVersionRequest,
 } from '@score/contract'
 import { PERSON } from '../domain/boards/apply.ts'
+import { teamPausedAt } from '../domain/team-pause.ts'
 import { todayKey } from '../domain/reports-time.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
@@ -44,6 +45,7 @@ import {
   sha256Of,
   summaryOf,
   undeleteApp,
+  worksAlone,
 } from './store.ts'
 import { lostSince } from './tidy.ts'
 import { usedOn } from './today.ts'
@@ -162,6 +164,7 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
         today: usedOn(sqlite, id, todayKey(clock())),
         problems: problemsIn(found, app.madeBy?.name ?? null),
         refreshProblem: renewal?.problem(sqlite, id) ?? null,
+        paused: teamPausedAt(sqlite) !== null && worksAlone(app),
       }
     })
 

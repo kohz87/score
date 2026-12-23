@@ -409,6 +409,8 @@ likely to be the entry point for a change.
 - `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
+- `e2e/v2-app-back.spec.ts` — the browser's Back leaves an app after one press, and the app's own Back works.
+- `e2e/v2-long-chat.spec.ts` — a chat gives its oldest messages back and reads them again; `e2e/long-chat-helpers.ts` fills and counts it.
 - `e2e/v2-code-routes.spec.ts` — Code behind the running server, from the rail: files are saved, and what needs a box says why there is none.
 - `e2e/v2-code.spec.ts`, `e2e/code-app.ts` — Code at five widths in every state, the keyboard, a text after a reload and a file that changes under the reader, on scripted folders. `e2e/tell-page.ts` puts events into a page's own stream.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-app.ts` puts the real routes over a store of their own behind the page.
@@ -650,6 +652,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldUsageSpendFigure.tsx` — spend by agent bars, note and accessible table.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
 - `apps/web/src/bold/BoldUsageAppTable.tsx` — what apps asked models, shown only when one did.
+- `apps/web/src/bold/BoldUsageModelSpend.tsx` — spend by model, beside spend by agent.
 - `apps/web/src/bold/BoldUsageHeadline.tsx` — Usage headline stat card.
 - `apps/web/src/bold/bold-workbench-model.ts` — which item an address opens (`openItem`), comment labels, authorship and cursor helpers.
 - `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — an agent’s name in its readable colour, with its glyph.
@@ -793,6 +796,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.
 - `apps/web/src/bold/room/room-message-pages.tsx` — message page state keys and latest, earlier and seek collectors.
 - `apps/web/src/bold/room/use-message-pages.ts` — `useMessagePages`: a chat's loaded pages as one list, for the stream and the side panel; `use-message-pages.test.ts` its property.
+- `apps/web/src/bold/room/use-bounded-stream.ts` — gives old messages back at the end of a chat, reads them again when scrolled up, “Show newer messages” (with `use-bounded-stream.test.tsx`).
 - `apps/web/src/bold/room/use-room-job-lifecycle.ts` — remote deletion, close, reopen, stop, rename/delete cache and undo handling.
 - `apps/web/src/bold/room/use-room-live-cards.ts` — the three newest live run-card ids.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — room message stream rendering and follow behaviour.
@@ -891,6 +895,7 @@ likely to be the entry point for a change.
 - `apps/web/src/data/query-client.ts` — query client and stream context.
 - `apps/web/src/data/stream-helpers.ts` — shared fake EventSource, stream fixtures and query-registry setup for the stream tests.
 - `apps/web/src/routes/chat/Composer.tsx` — classic chat composer and send flow.
+- `apps/web/src/routes/chat/page-bound.ts` — how many messages the newest page holds, and which leave it (with `page-bound.property.test.ts`).
 - `apps/web/src/routes/chat/composer-types.ts` — composer props, notice/snapshot types and shared draft types.
 - `apps/web/src/routes/chat/composer-local-command.ts` — `/compress`, `/usage` and `/model` handling.
 - `apps/web/src/routes/chat/composer-send.ts` — message posting, optimistic updates and send retries.
@@ -1308,6 +1313,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
 - `apps/server/src/runtimes/score/sandbox/clean-pieces.ts` — output shown while a person’s command runs: whole lines without keys and control codes.
 - `apps/server/src/runtimes/score/sandbox/local-run.ts` — one local command in bwrap.
+- `apps/server/src/runtimes/score/sandbox/disk-guard.ts` — ends a command whose folder or disk gets too full (with `apps/server/test/score/disk-guard.test.ts`).
 - `apps/server/src/runtimes/score/sandbox/local-ending.ts` — ends a process by number and start time, until gone.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
 - `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start, and whether systemd has listed them.
@@ -1410,6 +1416,7 @@ likely to be the entry point for a change.
 - `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
 - `apps/server/src/apps/browsers.ts` — the Chromium versions in which the walls were tested, and which one asks (`scriptsIn`); add a newer one here when the reach test says so.
 - `apps/server/src/apps/own-script.ts` — Score's own script in an app's page: takes the port only from `top`, answers `ping`, gives the app `scoreApp`.
+- `apps/server/src/apps/own-history.ts` — the part of it that keeps an app's history to itself, so that the browser's Back leaves the app.
 - `apps/server/src/apps/apps.ts` — `createApps`: the way in to stored apps for routes and tools; all of it is the person's, but for `propose`, an agent's version that waits, and `renew`, its new data.
 - `apps/server/src/apps/versions.ts` — who makes a version and what then runs, pure.
 - `apps/server/src/apps/store.ts` — the only SQL on `apps` and `app_versions`; `tidy.ts` takes away what was deleted 30 days ago, `today.ts` sums a day of `app_calls`.
@@ -1531,6 +1538,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
 - `apps/server/src/domain/job-spend.ts` — what a job has cost, summaries by hand included: the one sum behind every spending limit.
 - `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
+- `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.
 - `apps/server/src/domain/rooms-rows.ts` — room and message row schemas, name tags, import metadata and row lookup.
@@ -1705,6 +1713,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/chat-efforts.ts` — an agent's effort in one chat: levels, set, list, and the effort a turn runs at.
 - `apps/server/src/domain/chat-models.ts` — an agent's model in one chat: set, list, and the model a turn runs on.
 - `apps/server/src/domain/recipe-schedules.ts` — a recipe's schedule: set, list, due fires, missed and failed runs.
+- `apps/server/src/domain/recipe-schedule-clock.ts` — puts right the times of a schedule that a wrong clock set (with `apps/server/test/workflows/schedule-clock.property.test.ts`).
 - `apps/server/src/domain/repeating-runner.ts` — each tick: start due recipe runs, post repeating jobs' new results; a close, hold or pause stops it at the next job.
 - `apps/server/src/domain/routine-targets.ts` — where a repeating job's results go, and posting each result once.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.

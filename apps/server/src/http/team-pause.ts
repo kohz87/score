@@ -2,6 +2,7 @@ import { TaskDetailSchema } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { appsHeld } from '../apps/store.ts'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { Orchestrator } from '../domain/orchestration/executor.ts'
@@ -76,7 +77,7 @@ export function registerTeamPauseRoutes(
             .map((task) => task.id),
           now,
         )
-        return []
+        return appsHeld(sqlite)
       },
     })
     const failed: string[] = []
@@ -122,7 +123,7 @@ export function registerTeamPauseRoutes(
             ? []
             : emitBriefChange(sqlite, id, true)
         })
-        return drafts
+        return [...drafts, ...appsHeld(sqlite)]
       },
     })
     // v8.1 item 2: a lifted hold can make waiting work admissible.

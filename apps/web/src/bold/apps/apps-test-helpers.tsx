@@ -30,7 +30,7 @@ export const testApp = (over: Partial<AppDetail> = {}): AppDetail => ({
   ...{ versions: [version(2), version(1)], model: null, problems: [], dataAt: null },
   limits: { tokensPerDay: 100_000, moneyPerDay: null },
   today: { tokens: 0, cost: 0, calls: 0, unknown: 0 },
-  ...{ refreshProblem: null, scripts: { run: true }, ...over },
+  ...{ refreshProblem: null, paused: false, scripts: { run: true }, ...over },
 })
 const summaryOf = (app: AppDetail): AppSummary => ({
   ...{ id: app.id, name: app.name, from: app.from, madeBy: app.madeBy, version: app.version },

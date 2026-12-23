@@ -92,6 +92,8 @@ const ConfigSchema = z.object({
     .trim()
     .refine((value) => value.startsWith('/') || value.startsWith('~/'), 'Expected a full path')
     .optional(),
+  // How large a folder may grow while a Score agent's command runs in it, in GB (SCORE_WORKSPACE_MAX_GB; default 5).
+  workspaceMaxGb: z.coerce.number().positive().max(1_000_000).optional(),
   // Media store quota in MiB (default 512, applied by the store).
   mediaQuotaMb: z.coerce.number().int().min(1).optional(),
   // The GitHub repository whose tags the About page's update check reads (SCORE_UPDATE_REPO), `owner/name`.
@@ -144,6 +146,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     logFile: env.SCORE_LOG_FILE || undefined,
     vault: env.SCORE_VAULT,
     workspaces: env.SCORE_WORKSPACES || undefined,
+    workspaceMaxGb: env.SCORE_WORKSPACE_MAX_GB || undefined,
     mediaQuotaMb: env.SCORE_MEDIA_QUOTA_MB,
     updateRepo: env.SCORE_UPDATE_REPO || undefined,
     fakeSpeed: env.SCORE_FAKE_SPEED,

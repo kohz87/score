@@ -162,7 +162,8 @@ export function BoldTeam() {
                   <span className="bold-team-pause">
                     Pause everyone
                     <span className="small muted">
-                      Agents finish their current step, then wait until you resume.
+                      Agents finish their current step, then wait until you resume. Apps ask no
+                      model and get no new data.
                     </span>
                   </span>
                 </button>
@@ -175,7 +176,10 @@ export function BoldTeam() {
       </header>
       {paused && (
         <p className="bold-team-paused">
-          <span role="status">Everyone is paused. Agents wait until you resume.</span>
+          <span role="status">
+            Everyone is paused. Agents wait until you resume, and apps ask no model and get no new
+            data.
+          </span>
           <button
             type="button"
             className="btn sm"
