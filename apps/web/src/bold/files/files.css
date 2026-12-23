@@ -161,3 +161,8 @@
     padding-inline: var(--s2);
   }
 }
+
+/* The offer of a folder where an agent has none. */
+[data-ui='bold'] .bold-files-make {
+  padding: var(--s3) var(--s2);
+}

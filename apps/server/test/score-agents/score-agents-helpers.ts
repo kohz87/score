@@ -173,8 +173,14 @@ export function scoreAgentsSuite(): void {
   })
 }
 
+/** Without a folder, which most of these tests begin with; `workspace: undefined` gives it one of its own (RT.U1-21). */
 export const create = (id: string, over: object = {}, key?: string) =>
-  world.request('POST', '/api/score-agents', { id, name: 'Writer', style, model, ...over }, key)
+  world.request(
+    'POST',
+    '/api/score-agents',
+    { id, name: 'Writer', style, model, workspace: null, ...over },
+    key,
+  )
 
 export const createCoder = (id: string, name = id) =>
   world.request('POST', '/api/coding-agents', {

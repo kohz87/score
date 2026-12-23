@@ -17,6 +17,8 @@ export type RoomFiles = {
     search: string,
     loose?: boolean,
   ) => string | null
+  /** A page or a drawing that stands in a message, by the number of its block. */
+  typedLink: (messageId: string, block: number, search: string) => string
   /** A handed-over file; null keeps the chip's own preview. */
   partLink: (message: Message, part: FilePart, previous: boolean) => PanelLink | null
   /** Reads what the job made again when that is out of date, before a link is followed. */

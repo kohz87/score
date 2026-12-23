@@ -97,6 +97,16 @@ export const ChatFileSchema = z.object({
 })
 export type ChatFile = z.infer<typeof ChatFileSchema>
 
+/** A page an agent typed into the chat as an HTML code block (RT.U1-21): the message and the block's number in it. */
+export const ChatPageSchema = z.object({
+  messageId: z.string().min(1),
+  block: z.int().positive(),
+  agentId: AgentIdSchema,
+  title: z.string().min(1),
+  at,
+})
+export type ChatPage = z.infer<typeof ChatPageSchema>
+
 export const ChatResultsJobSchema = z.object({
   jobId: z.string().min(1),
   title: z.string(),
@@ -105,6 +115,8 @@ export const ChatResultsJobSchema = z.object({
   at,
   /** Newest first. */
   files: z.array(ChatFileSchema),
+  /** Newest first, a bounded number. Beside `files`, so that a tab opened before an update still reads the answer. */
+  pages: z.array(ChatPageSchema).default([]),
   /** Older files of a very long job were left out. */
   more: z.boolean(),
   /** Files that steps wrote outside the agent's own folder: counted, never named. */

@@ -5,6 +5,7 @@ import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
 import { NamedFile } from './FileLink.tsx'
 import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
 import { useRoomFiles } from './message-files.ts'
+import { TypedPlaceContext, useTypedPlace } from './typed-code.ts'
 import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
@@ -59,6 +60,7 @@ export function Part({
 }) {
   const files = useRoomFiles()
   const jobId = message.jobId ?? null
+  const typed = useTypedPlace(message, part, authorName)
   // The same functions from one drawing to the next: a link that is new each time would lose the focus.
   const open = useMemo<Pick<WorkspaceLinkContext, 'linkFor' | 'prepare'>>(
     () =>
@@ -97,15 +99,17 @@ export function Part({
       return (
         <>
           {part.via === 'mcp' && <span className="chat-via-mcp">via MCP</span>}
-          <Markdown
-            text={part.text}
-            streaming={message.streaming}
-            workspace={{
-              agentId: message.author.kind === 'agent' ? message.author.agentId : null,
-              agentIds: agents.map((agent) => agent.id),
-              ...open,
-            }}
-          />
+          <TypedPlaceContext value={typed}>
+            <Markdown
+              text={part.text}
+              streaming={message.streaming}
+              workspace={{
+                agentId: message.author.kind === 'agent' ? message.author.agentId : null,
+                agentIds: agents.map((agent) => agent.id),
+                ...open,
+              }}
+            />
+          </TypedPlaceContext>
         </>
       )
     case 'tool':

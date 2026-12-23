@@ -4,7 +4,7 @@ import { useLocation } from 'react-router'
 import { fileKind } from '../file-kind.ts'
 import { activityLabel } from './chat-model.ts'
 import type { ChatResultsRead } from './chat-results-queries.ts'
-import { FILE_ROWS_SHOWN, madeFileLink } from './files-model.ts'
+import { FILE_ROWS_SHOWN, madeFileLink, typedLink, typedRow } from './files-model.ts'
 import { ResultRow } from './ResultRow.tsx'
 
 export const isPage = (file: ChatFile) => fileKind(file.name) === 'page'
@@ -62,6 +62,8 @@ function EarlierJob({
   const { search } = useLocation()
   const [all, setAll] = useState(false)
   const files = pagesFirst(job.files)
+  const count = files.length + job.pages.length
+  const left = Math.max(0, FILE_ROWS_SHOWN - job.pages.length)
   return (
     <section className="bold-earlier-job" aria-label={job.title}>
       <h3>
@@ -69,7 +71,15 @@ function EarlierJob({
         <span className="bold-earlier-at">{activityLabel(job.at)}</span>
       </h3>
       <ul className="bold-files-list">
-        {(all ? files : files.slice(0, FILE_ROWS_SHOWN)).map((file) => (
+        {job.pages.slice(0, all ? undefined : FILE_ROWS_SHOWN).map((page) => (
+          <ResultRow
+            key={`${page.messageId}/${page.block}`}
+            row={typedRow(page)}
+            to={typedLink(search, page.messageId, page.block)}
+            nameOf={nameOf}
+          />
+        ))}
+        {files.slice(0, all ? undefined : left).map((file) => (
           <ResultRow
             key={file.key}
             row={{
@@ -84,14 +94,14 @@ function EarlierJob({
           />
         ))}
       </ul>
-      {files.length > FILE_ROWS_SHOWN && (
+      {count > FILE_ROWS_SHOWN && (
         <button
           type="button"
           className="btn sm"
           aria-expanded={all}
           onClick={() => setAll((open) => !open)}
         >
-          {all ? 'Show fewer' : `Show all (${files.length})`}
+          {all ? 'Show fewer' : `Show all (${count})`}
         </button>
       )}
     </section>

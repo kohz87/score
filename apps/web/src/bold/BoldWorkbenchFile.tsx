@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { LoadProblem } from '../components/LoadProblem.tsx'
 import { refusedAnswer } from '../data/load-failure.ts'
-import { CodeBlock, Markdown } from '../routes/chat/Markdown.tsx'
+import { CodeBlock } from '../routes/chat/CodeBlock.tsx'
+import { Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
+import { typedDownloadUrl, typedPageUrl } from '../routes/chat/typed-code.ts'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
 import { boldAgentWorkspaceLink } from './bold-links.ts'
 import { AgentName } from './BoldWorkbenchAgentName.tsx'
@@ -21,13 +23,25 @@ import {
 } from './file-kind.ts'
 import './bold-workbench-file.css'
 
-type Draft = Workbench['drafts'][number]
+type Handed = Workbench['drafts'][number]
+type Draft = Pick<Handed, 'id' | 'title' | 'at'> & {
+  /** Null: the person's own message. */
+  agentId: string | null
+  target:
+    | Handed['target']
+    /** A code block of a message (RT.U1-21). */
+    | { kind: 'typed'; messageId: string; block: number; code: string }
+}
 const MAX_SHOWN = 512 * 1024
 
 /** The file's address; `extra` is `download` (saved, not shown) or `page` (HTML in its sandbox, with its scripts). */
 function address(draft: Draft, extra?: 'download' | 'page'): string {
+  if (draft.target.kind === 'typed') {
+    const { messageId, block } = draft.target
+    return extra === 'page' ? typedPageUrl(messageId, block) : typedDownloadUrl(messageId, block)
+  }
   if (draft.target.kind === 'workspace') {
-    const url = fileUrl(draft.agentId, draft.target.path, extra === 'download')
+    const url = fileUrl(draft.agentId ?? '', draft.target.path, extra === 'download')
     return extra === 'page' ? `${url}&view=page&scripts=1` : url
   }
   if (extra === 'download') return mediaUrl(draft.target.mediaId, draft.title)
@@ -36,8 +50,9 @@ function address(draft: Draft, extra?: 'download' | 'page'): string {
 
 /** The file's text, or null when it isn't text. */
 async function loadText(draft: Draft, signal: AbortSignal): Promise<string | null> {
+  if (draft.target.kind === 'typed') return draft.target.code
   if (draft.target.kind === 'workspace') {
-    const file = await fetchFile(draft.agentId, draft.target.path, signal)
+    const file = await fetchFile(draft.agentId ?? '', draft.target.path, signal)
     return file.kind === 'text' ? file.content : null
   }
   const response = await fetch(address(draft), { credentials: 'same-origin', signal })
@@ -62,7 +77,7 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
     return (
       <img
         className="bold-file-picture"
-        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`}
+        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text.toWellFormed())}`}
         alt={draft.title}
       />
     )
@@ -72,7 +87,7 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
       text={text}
       workspace={{
         agentId: draft.agentId,
-        agentIds: [draft.agentId],
+        agentIds: draft.agentId === null ? [] : [draft.agentId],
         linkFor: (target, search) => agentFileLink(search, target),
       }}
     />
@@ -189,8 +204,9 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
       }
       foot={
         <>
-          <AgentName agent={agent} id={draft.agentId} />
-          {draft.target.kind === 'workspace' && (
+          {draft.agentId !== null && <AgentName agent={agent} id={draft.agentId} />}
+          {draft.target.kind === 'typed' && <span>From a message in the chat</span>}
+          {draft.target.kind === 'workspace' && draft.agentId !== null && (
             <Link to={boldAgentWorkspaceLink(draft.agentId, draft.target.path)}>
               Open in the workspace
             </Link>

@@ -1,22 +1,13 @@
-import {
-  Children,
-  isValidElement,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { Children, isValidElement, useEffect, useMemo, useState, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import { useInRouterContext } from 'react-router'
 import remarkGfm from 'remark-gfm'
-import { copyText } from '../../data/clipboard.ts'
 import { fileUrl, isImagePath } from '../team/workspace-queries.ts'
 import { normalizeBullets } from './bullets.ts'
+import { ChatCodeBlock } from './ChatCodeBlock.tsx'
 import { FileLink, NamedFile } from './FileLink.tsx'
 import { InLinkContext } from './message-files.ts'
 import { normalizeTables } from './tables.ts'
-import { normalizeLanguage, tokenize } from './highlight.ts'
 import { rehypeDirection } from './markdown-direction.ts'
 import { isWorkspaceHref, parseWorkspaceLink, type WorkspaceTarget } from './workspace-link.ts'
 
@@ -40,63 +31,6 @@ function codeOf(children: ReactNode): { text: string; language: string | null } 
   return { text, language }
 }
 
-export function CodeBlock({
-  code,
-  language,
-  bare = false,
-}: {
-  code: string
-  language: string | null
-  /** Without its own head: the place around it names the file and has Copy. */
-  bare?: boolean
-}) {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  async function copy() {
-    if (!(await copyText(code))) return
-    setCopied(true)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setCopied(false), 2000)
-  }
-  // A Mermaid diagram needs the mermaid package (pending the lead's decision): until then the source stays readable.
-  const mermaid = language?.toLowerCase() === 'mermaid'
-  const label = mermaid ? 'Mermaid diagram' : (language ?? 'text')
-  const highlighted = !mermaid && normalizeLanguage(language) !== null
-  return (
-    <figure className="chat-code" dir="ltr" data-plain={language === null || undefined}>
-      {!bare && (
-        <figcaption className="chat-code-head">
-          <span>{label}</span>
-          <button type="button" onClick={() => void copy()} aria-label={`Copy ${label} code`}>
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-          {copied && (
-            <span className="chat-sr-only" role="status">
-              Copied
-            </span>
-          )}
-        </figcaption>
-      )}
-      <pre tabIndex={0}>
-        <code>
-          {highlighted
-            ? tokenize(code, language).map((token, index) =>
-                token.type === 'plain' ? (
-                  token.text
-                ) : (
-                  <span key={index} className={`tok-${token.type}`}>
-                    {token.text}
-                  </span>
-                ),
-              )
-            : code}
-        </code>
-      </pre>
-    </figure>
-  )
-}
-
 /** Where `workspace://` links point: the agent whose files they are (usually the author) and the agents Score knows. */
 export type WorkspaceLinkContext = {
   agentId: string | null
@@ -111,7 +45,11 @@ const baseComponents: Components = {
   code: ({ children }) => <InlineCode>{children}</InlineCode>,
   pre: ({ children }) => {
     const block = codeOf(children)
-    return block ? <CodeBlock code={block.text} language={block.language} /> : <pre>{children}</pre>
+    return block ? (
+      <ChatCodeBlock code={block.text} language={block.language} />
+    ) : (
+      <pre>{children}</pre>
+    )
   },
   table: ({ children }) => (
     <div className="chat-md-table" tabIndex={0} role="region" aria-label="Table">

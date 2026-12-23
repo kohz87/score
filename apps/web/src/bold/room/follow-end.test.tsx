@@ -197,3 +197,37 @@ test('while the person is in the edit box nothing follows, closing it moves noth
   await act(tick)
   expect(el.scrollTop).toBe(1800)
 })
+
+test('what a person opens in a code block doesn’t scroll the chat, and new messages do again from the end (RT.U1-21c)', async () => {
+  const view = render(<Stream />)
+  const el = view.getByTestId('stream')
+  let height = 1000
+  geometry(el, () => height)
+  const block = document.createElement('figure')
+  el.append(block)
+  await act(tick)
+  expect(el.scrollTop).toBe(1000)
+  el.scrollTop = 900
+  el.dispatchEvent(new Event('scroll'))
+  // Preview: a taller frame in the place of the code, whose page loads a moment later.
+  block.dataset.held = 'true'
+  const frame = document.createElement('iframe')
+  height = 1400
+  block.append(frame)
+  await act(tick)
+  frame.dispatchEvent(new Event('load'))
+  await act(tick)
+  expect(el.scrollTop).toBe(900)
+  // The end is below the page now: what arrives there doesn't pull the person away from it.
+  height = 1500
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(900)
+  // Back at the end, new messages are followed.
+  el.scrollTop = 1400
+  el.dispatchEvent(new Event('scroll'))
+  height = 1600
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1600)
+})

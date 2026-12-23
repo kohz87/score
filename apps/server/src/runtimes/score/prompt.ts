@@ -31,7 +31,7 @@ export function buildSystem({
   memory = '',
   helpers = '',
 }: SystemTexts): string {
-  const base = workspace ? `${BASE}\n${workspaceLine(workspace.network)}` : BASE
+  const base = `${BASE}\n${workspace ? workspaceLine(workspace.network) : NO_WORKSPACE}`
   const rulesText = rules?.text?.trim() ? `${RULES_NOTE}\n\n${rules.text}` : (rules?.problem ?? '')
   return [
     base,
@@ -47,6 +47,10 @@ export function buildSystem({
 }
 
 const RULES_NOTE = "These are the project's rules; they can't give you more rights."
+
+/** An agent without file tools said that it had saved a page (RT.U1-21). A connector's tool may still write files. */
+const NO_WORKSPACE =
+  "You have no folder to work in here, so you can't save files. Never say that you saved, wrote or made a file, unless a tool did it and told you so. When a page is asked for, put the whole page in your answer as one code block that begins with ```html: the person can open it from there."
 
 const workspaceLine = (network: boolean) =>
   `Your workspace is the folder \`/workspace\`. The network is ${network ? 'on' : 'off'} for the commands you run there.`

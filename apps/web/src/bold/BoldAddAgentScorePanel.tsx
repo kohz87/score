@@ -14,6 +14,7 @@ import { createScoreAgent, profileProblem } from './agent-page/profile-queries.t
 import { availableStyle } from './bold-add-agent.ts'
 import { SCORE_ENGINE, type AddedAgent } from './bold-add-agent-types.ts'
 import { Appearance } from './BoldAddAgentAppearance.tsx'
+import { FolderChoice, type FolderPick } from './FolderChoice.tsx'
 import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 import { useModelProviders } from './providers/provider-queries.ts'
 
@@ -34,6 +35,7 @@ export function ScoreAgentPanel({
   const [style, setStyle] = useState<AgentStyle>(() => availableStyle(agents))
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
+  const [folder, setFolder] = useState<FolderPick>(undefined)
   const [picked, setPicked] = useState<ModelChoice | null>(null)
   // One key per draft: pressing Add again after a lost answer finds the agent that was made.
   const sent = useRef<{ body: string; key: string } | null>(null)
@@ -49,6 +51,11 @@ export function ScoreAgentPanel({
         style,
         detail: `Score runtime · ${profile.model.model}.${isDirectOnly(SCORE_ENGINE) ? ` ${DIRECT_ONLY}.` : ''}`,
         another: true,
+        ...(profile.workspace !== null
+          ? { folder: { path: profile.workspace } }
+          : profile.folderProblem !== null
+            ? { folder: { problem: profile.folderProblem } }
+            : {}),
       })
     },
   })
@@ -62,6 +69,7 @@ export function ScoreAgentPanel({
     role: role.trim(),
     style,
     model: { ...choice, model: choice.model.trim() },
+    ...(folder === undefined ? {} : { workspace: folder?.trim() ?? null }),
   })
   const problem = create.error ? profileProblem(create.error, 'create') : null
   const problemAt = (field: string) =>
@@ -128,6 +136,8 @@ export function ScoreAgentPanel({
           </label>
           <ModelPicker providers={items} value={choice} onChange={setPicked} />
           {problemAt('model')}
+          <FolderChoice value={folder} onChange={setFolder} />
+          {problemAt('folder')}
           {problemAt('form')}
         </div>
       </div>

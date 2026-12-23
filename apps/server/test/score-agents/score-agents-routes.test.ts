@@ -1,4 +1,4 @@
-import { AgentProfileSchema, type Message } from '@score/contract'
+import { NewScoreAgentSchema, type Message } from '@score/contract'
 import { expect, test, vi } from 'vitest'
 import { readAgent } from '../../src/domain/agents.ts'
 import { removeAgent } from '../../src/domain/score-agents/lifecycle.ts'
@@ -26,7 +26,7 @@ const directs = async () =>
   (await world.request('GET', '/api/rooms')).json().directs as { id: string; leadAgentId: string }[]
 
 test('a new agent is in the team once, with its engine, and has a Direct chat', async () => {
-  const created = AgentProfileSchema.parse(
+  const { folderProblem, ...created } = NewScoreAgentSchema.parse(
     await made('writer', { name: '  Writer ', role: ' Writes ', effort: 'high' }),
   )
   expect(created).toEqual({
@@ -43,6 +43,7 @@ test('a new agent is in the team once, with its engine, and has a Direct chat', 
     workspace: null,
     screen: false,
   })
+  expect(folderProblem).toBeNull()
   expect(await profile()).toEqual(created)
   const listed = (await team()).filter((agent) => agent.id === 'writer')
   expect(listed).toMatchObject([
@@ -225,7 +226,8 @@ test('sandbox, network and workspace are refused where they don’t belong, and 
   await made()
   const before = await profile()
   for (const field of [{ sandbox: 'local' }, { network: true }, { workspace: '/tmp' }]) {
-    expect((await create('second', field)).statusCode).toBe(400)
+    // A folder may be chosen while the agent is made (RT.U1-21), under the same rules.
+    expect((await create('second', field)).statusCode).toBe('workspace' in field ? 422 : 400)
     const change = { name: 'New', ...field }
     // 403 for the password; the folder is one that no agent may have.
     expect((await patch({ ...change, password: 'wrong' })).statusCode).toBeGreaterThanOrEqual(400)

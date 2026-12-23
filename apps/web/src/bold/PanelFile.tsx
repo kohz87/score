@@ -11,6 +11,7 @@ import { DraftFile } from './BoldWorkbenchFile.tsx'
 import { LooseComments } from './BoldWorkbenchLooseComments.tsx'
 import { ScreenView } from './BoldWorkbenchScreenView.tsx'
 import { agentFile } from './chats/files-model.ts'
+import { TypedBlockFile } from './chats/TypedBlockFile.tsx'
 import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
 import './bold-workbench.css'
 
@@ -60,6 +61,8 @@ export function PanelFile({
       </div>
       {asked.work === 'file' ? (
         <AgentFile name={asked.file} agents={asked.agents} />
+      ) : asked.work === 'typed' ? (
+        <TypedBlockFile name={asked.file} agents={asked.agents} />
       ) : (
         <OpenFile {...asked} />
       )}

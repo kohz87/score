@@ -1,11 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { ChatResultsJob } from '@score/contract'
+import type { ChatPage, ChatResultsJob } from '@score/contract'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { roomRow } from '../rooms-rows.ts'
 import type { Made } from './chat-files.ts'
 import { resultMessages, resultTurns } from './result-reads.ts'
 import { jobScope } from './results.ts'
+import { typedPages } from './typed-pages.ts'
 
 // The files of a chat, job by job (RT.U1-18), derived on read from what Results reads of each job. The jobs come newest
 // first; one answer holds a few jobs that have files and looks at a bounded number of those that have none.
@@ -88,7 +89,10 @@ export function madeIn(sqlite: DatabaseSync, jobId: string): Made[] {
   return made
 }
 
-export type RawJob = Pick<ChatResultsJob, 'jobId' | 'title' | 'isDefault' | 'at'> & { made: Made[] }
+export type RawJob = Pick<ChatResultsJob, 'jobId' | 'title' | 'isDefault' | 'at'> & {
+  made: Made[]
+  pages: ChatPage[]
+}
 
 /** Some jobs of the chat with what was made in them, newest first, and where the next answer goes on. */
 export function chatMade(
@@ -121,11 +125,12 @@ export function chatMade(
     if (jobs.length === limit) break
     looked++
     const made = madeIn(sqlite, row.id)
-    if (made.length === 0) continue
+    const pages = typedPages(sqlite, jobScope(sqlite, row.id))
+    if (made.length === 0 && pages.length === 0) continue
     const isDefault = row.is_default === 1
     jobs.push({
       ...{ jobId: row.id, title: isDefault ? room.name : row.title, isDefault },
-      ...{ at: row.at, made },
+      ...{ at: row.at, made, pages },
     })
   }
   const last = rows[looked - 1]

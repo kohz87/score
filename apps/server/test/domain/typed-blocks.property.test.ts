@@ -1,0 +1,129 @@
+import { fencedBlocks, typedBlocks, typedBlockTitle, type MessagePart } from '@score/contract'
+import fc from 'fast-check'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import { expect, test } from 'vitest'
+
+// U21-a: the one function that counts the code blocks of a message, against a real CommonMark reader.
+
+type Node = {
+  type: string
+  lang?: string | null
+  value?: string
+  children?: Node[]
+  position?: unknown
+}
+/** Every fenced block of the text as the reader sees it; one without a fence has no language and is told by its source. */
+function oracle(text: string) {
+  const found: { language: string | null; code: string }[] = []
+  const walk = (node: Node) => {
+    if (node.type === 'code') {
+      const { start } = node.position as { start: { offset: number } }
+      const [first] = text.slice(start.offset).trimStart().split(/\r?\n/)
+      if (!/^(?:`{3}|~{3})/.test(first!)) return
+      // Of a tab that is partly the list's the reader gives the place before the tab, as it does for code by indent. That
+      // one has the fence in its own text.
+      const byIndent = /^\s/.test(text.slice(start.offset))
+      if (byIndent && (node.value ?? '').trimStart().split(/\r?\n/)[0] === first) return
+      const language = /^[\w+#.-]+/.exec(node.lang ?? '')?.[0] ?? null
+      found.push({ language, code: (node.value ?? '').replace(/\r\n?/g, '\n') })
+    }
+    node.children?.forEach(walk)
+  }
+  walk(fromMarkdown(text) as Node)
+  return found
+}
+
+const FENCES = ['```', '````', '~~~', '~~~~~']
+// No line begins with a tag: raw HTML swallows fences up to an empty line, and `fencedBlocks` still counts those. The web shows
+// no block there, so it offers nothing (typed-code.property.test.tsx).
+const line = fc.oneof(
+  fc.constantFrom(
+    'a <b>page</b>',
+    'words',
+    '',
+    '',
+    '  two in',
+    '    four in',
+    '# Head',
+    '---',
+    '| a | b |',
+    '•  dot',
+  ),
+  fc
+    .tuple(
+      fc.constantFrom(...FENCES),
+      fc.constantFrom('', '', 'html', ' html', 'svg', 'html x=`1`', 'js', 'html '),
+    )
+    .map(([fence, info]) => fence + info),
+  fc.constantFrom('1. ', '2. ', '- ', '10) ', '* ').map((marker) => `${marker}item`),
+)
+const prefix = fc.constantFrom(
+  '',
+  '',
+  '',
+  ' ',
+  '   ',
+  '    ',
+  '> ',
+  '>',
+  '> > ',
+  '- ',
+  '1. ',
+  '  ',
+  '- > ',
+  '> - ',
+)
+const text = fc
+  .tuple(
+    fc.array(
+      fc.tuple(prefix, line).map(([before, words]) => before + words),
+      { maxLength: 14 },
+    ),
+    fc.constantFrom('\n', '\r\n'),
+    fc.boolean(),
+  )
+  .map(([lines, end, last]) => lines.join(end) + (last ? end : ''))
+
+test('U21-a: fences, nested, of tildes, indented, left open, in lists and quotes, are read as CommonMark reads them', () => {
+  fc.assert(
+    fc.property(text, (words) => {
+      // Not compared: a line four columns in right after a quote. This reader then takes other lists than CommonMark does.
+      fc.pre(!/^ *>.*\r?\n {4}/m.test(words))
+      // What is empty at the end is left out on both sides, as `typedBlockLike` does.
+      const ends = (blocks: ReturnType<typeof oracle>) =>
+        blocks.map(({ language, code }) => ({ language, code: code.trimEnd() }))
+      expect(ends(fencedBlocks(words))).toEqual(ends(oracle(words)))
+    }),
+    { numRuns: 5000 },
+  )
+})
+
+test('blocks are numbered over the texts of a message, and one left open ends with its own text', () => {
+  const parts: MessagePart[] = [
+    { kind: 'text', text: '```html\n<b>open' },
+    { kind: 'thinking', text: '```html\nno\n```' },
+    { kind: 'text', text: 'Then\n```svg\n<svg/>\n```\n```\nplain\n```' },
+  ]
+  expect(typedBlocks(parts)).toEqual([
+    { n: 1, language: 'html', code: '<b>open' },
+    { n: 2, language: 'svg', code: '<svg/>' },
+    { n: 3, language: null, code: 'plain' },
+  ])
+})
+
+test('a page is called by its title, in one line of a sensible length, whatever stands in it', () => {
+  expect(typedBlockTitle('page', '<TITLE lang="en"> Harbour\n &amp; walk </TITLE>')).toBe(
+    'Harbour & walk',
+  )
+  expect(typedBlockTitle('page', '<title> </title>')).toBe('Page')
+  expect(typedBlockTitle('drawing', '<svg/>')).toBe('Drawing')
+  fc.assert(
+    fc.property(fc.string({ unit: 'binary', maxLength: 300 }), (words) => {
+      const title = typedBlockTitle('page', `<title>${words}</title>`)
+      expect(title.trim()).toBe(title)
+      expect([...title].length).toBeGreaterThan(0)
+      expect([...title].length).toBeLessThanOrEqual(80)
+      expect(title).not.toMatch(/[\p{Cc}\p{Zl}\p{Zp}]/u)
+    }),
+  )
+})

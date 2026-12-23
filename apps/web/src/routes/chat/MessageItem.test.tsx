@@ -185,6 +185,7 @@ test('workspace links follow the bold room’s files (its panel) and stay classi
           partLink: () => null,
           prepare: () => Promise.resolve(),
           placeNow: () => null,
+          typedLink: () => '',
         }}
       >
         <MessageItem message={message} agents={agents} />

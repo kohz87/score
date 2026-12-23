@@ -9,8 +9,8 @@ async function post(page: Page, url: string, data: object) {
   const response = await page.request.post(url, { headers: web, data })
   expect(response.ok(), `${url}: ${await response.text()}`).toBe(true)
 }
-/** A new agent with a folder. Resolves with its ID. */
-export async function makeWorker(page: Page): Promise<string> {
+/** A new agent, with a folder of its own unless `folder` is false. Resolves with its ID. */
+export async function makeWorker(page: Page, folder = true): Promise<string> {
   await pair(page, 'score-agent')
   const id = `worker-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
   await post(page, '/api/model-providers', {
@@ -21,8 +21,8 @@ export async function makeWorker(page: Page): Promise<string> {
     ...{ id, name: `Worker ${id.slice(-4)}`, role: 'Runs commands' },
     style: { color: '#19C39A', shape: 'hexagon' },
     model: { providerId: `${id}-models`, model: 'fake-large' },
+    ...(folder ? {} : { workspace: null }),
   })
-  await post(page, `/api/agents/${id}/profile/workspace`, {})
   return id
 }
 /** The same, and its open chat. */

@@ -1,0 +1,141 @@
+/* A code block of a message that can be looked at as a page, or saved (RT.U1-21). Its head stays one line. */
+.chat-code:has(.chat-typed-view) {
+  background: transparent;
+}
+
+.chat-code-head {
+  gap: 2px;
+}
+
+.chat-code-head .chat-code-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-code-head :is(button, .chat-code-larger) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.chat-code-head button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  background: none;
+  color: inherit;
+}
+
+.chat-code-head .chat-code-larger {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chat-code-head .chat-code-larger:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.chat-code-head :is(button, .chat-code-larger):focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+/* One height from the first moment, so that nothing below moves twice; the lower edge can be pulled. */
+.chat-typed-view {
+  box-sizing: border-box;
+  height: clamp(240px, 56vh, 460px);
+  min-height: 160px;
+  max-height: 85vh;
+  overflow: hidden;
+  resize: vertical;
+}
+
+/* A page and a drawing are made for a white ground, whatever the theme. */
+.chat-typed-view iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+  color-scheme: light;
+}
+
+.chat-typed-view[data-kind='drawing'] {
+  background: #fff;
+}
+
+.chat-typed-view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.chat-typed-view > p {
+  margin: 0;
+  padding: var(--s4) var(--s5);
+}
+
+[data-ui='bold'] .bold-save-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--font-b);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-save-file > p {
+  flex: 1 1 200px;
+  margin: 0;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-save-file > p[role='alert'] {
+  flex-basis: 100%;
+}
+
+[data-ui='bold'] .bold-save-file > label {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .chat-code-head :is(button, .chat-code-larger) {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  [data-ui='bold'] .bold-save-file :is(.btn, .field) {
+    min-height: 44px;
+  }
+}
+
+/* The whole words don't fit beside the others on a phone; a screen reader hears them all the same. */
+@media (max-width: 600px) {
+  .chat-code-more {
+    display: none;
+  }
+
+  /* Low enough to see it whole between the head of the chat and the message box. */
+  .chat-typed-view {
+    height: clamp(200px, 32vh, 300px);
+  }
+}

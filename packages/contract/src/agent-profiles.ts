@@ -47,6 +47,12 @@ export const ScoreAgentCreateSchema = z.strictObject({
   style: AgentStyleSchema,
   model: ModelChoiceSchema,
   effort: EffortWordSchema.optional(),
+  /** Left out: a new folder of its own. A path: that folder. Null: none, so no shell and no file tools. */
+  workspace: z.string().min(1).max(4096).nullable().optional(),
+})
+/** The new agent, and why its own folder couldn't be made when it couldn't. */
+export const NewScoreAgentSchema = AgentProfileSchema.extend({
+  folderProblem: z.string().nullable().default(null),
 })
 export type ScoreAgentCreate = z.infer<typeof ScoreAgentCreateSchema>
 

@@ -21,7 +21,7 @@ const BIG_STEP = 64
 /** Query parameters whose change moves the person to another conversation. */
 const CHAT_KEYS = ['room', 'with', 'chat', 'job', 'message', 'ref'] as const
 /** The `?work=` values that open a file in the panel (`graph` and `results` open tabs of their own). */
-export const VIEWER_WORK = ['workbench', 'code', 'screen', 'draft', 'file'] as const
+export const VIEWER_WORK = ['workbench', 'code', 'screen', 'draft', 'file', 'typed'] as const
 export function isViewerWork(work: string | null): boolean {
   return work !== null && (VIEWER_WORK as readonly string[]).includes(work)
 }

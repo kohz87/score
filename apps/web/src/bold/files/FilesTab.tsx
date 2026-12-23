@@ -10,6 +10,8 @@ import {
 } from '../../components/file-tree/tree-model.ts'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { formatBytes } from '../../routes/knowledge/knowledge-files.ts'
+import { agentEngine } from '../agent-page/engine-sections.ts'
+import { NoFolder } from '../agent-page/NoFolder.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 import { activityLabel } from '../chats/chat-model.ts'
 import type { ChatResultsRead } from '../chats/chat-results-queries.ts'
@@ -54,6 +56,11 @@ export function FilesTab({
   /** A file is open beside the tree. */
   open: boolean
 }) {
+  // A job whose agents only typed pages into the chat has no file: those are in Results.
+  const jobs = useMemo(
+    () => results.jobs.filter((job) => job.files.length > 0 || job.outside > 0),
+    [results.jobs],
+  )
   const { search } = useLocation()
   const navigate = useNavigate()
   const agent =
@@ -61,14 +68,14 @@ export function FilesTab({
       ? undefined
       : members.find(({ id }) => state.scope !== 'chat' && id === state.scope.agentId)
   const inChat = agent === undefined
-  const known = useFileFacts(results.jobs, visible && inChat)
+  const known = useFileFacts(jobs, visible && inChat)
   const folder = useAgentFolder(agent?.id ?? null, state.opened, visible)
-  const authors = results.jobs.flatMap((job) => job.files.map((file) => file.agentId))
+  const authors = jobs.flatMap((job) => job.files.map((file) => file.agentId))
   useFreshFolders(agent ? [agent.id] : authors, visible)
 
   const names = new Map(agents.map((one) => [one.id, agentDisplayName(one)]))
   const items = inChat
-    ? chatTree(results.jobs, {
+    ? chatTree(jobs, {
         inView: jobId,
         nameOf: (id) => names.get(id) ?? id,
         facts: known,
@@ -80,11 +87,11 @@ export function FilesTab({
   const made = useMemo(
     () =>
       new Map(
-        results.jobs.flatMap((job) =>
+        jobs.flatMap((job) =>
           job.files.map((file) => [chatRowId(job.jobId, file), { jobId: job.jobId, file }]),
         ),
       ),
-    [results.jobs],
+    [jobs],
   )
   function openFile({ id }: TreeItem) {
     const one = made.get(id)
@@ -97,6 +104,9 @@ export function FilesTab({
     void navigate(to)
   }
 
+  // Whose missing folder is the reason that nothing is here: the one looked at, or the only one of the chat.
+  const owner = agent ?? (members.length === 1 ? members[0] : undefined)
+  const offered = owner && agentEngine(owner) === 'score' ? owner : undefined
   const scroller = useRef<HTMLDivElement>(null)
   const from = useRef(state.scroll)
   useLayoutEffect(() => {
@@ -107,26 +117,36 @@ export function FilesTab({
   const error = inChat ? (results.failed ? results.error : null) : folder.error
   let empty = null
   if (rows.length === 0) {
-    if (error)
+    const problem = error != null && (
+      <LoadProblem
+        className="bold-files-say"
+        error={error}
+        what={inChat ? 'the files of this chat' : 'this folder'}
+        onRetry={() => (inChat ? results.retry() : folder.retry(''))}
+      />
+    )
+    const nothing = (
+      <p className="bold-files-say" role="status">
+        {pending
+          ? 'Loading…'
+          : state.filter.trim()
+            ? 'No file or folder here has that in its name.'
+            : inChat
+              ? 'Nothing made in this chat yet'
+              : 'This folder is empty.'}
+      </p>
+    )
+    empty = problem || nothing
+    if (offered && !pending && (inChat ? !problem : problem))
       empty = (
-        <LoadProblem
-          className="bold-files-say"
-          error={error}
-          what={inChat ? 'the files of this chat' : 'this folder'}
-          onRetry={() => (inChat ? results.retry() : folder.retry(''))}
-        />
-      )
-    else
-      empty = (
-        <p className="bold-files-say" role="status">
-          {pending
-            ? 'Loading…'
-            : state.filter.trim()
-              ? 'No file or folder here has that in its name.'
-              : inChat
-                ? 'Nothing made in this chat yet'
-                : 'This folder is empty.'}
-        </p>
+        <>
+          {inChat && nothing}
+          <div className="bold-files-make">
+            <NoFolder agentId={offered.id} name={agentDisplayName(offered)}>
+              {!inChat && problem}
+            </NoFolder>
+          </div>
+        </>
       )
   }
 
@@ -209,7 +229,7 @@ export function FilesTab({
             This may be out of date: it couldn’t be refreshed.
           </p>
         )}
-        {inChat && results.more && results.jobs.length > 0 && (
+        {inChat && results.more && jobs.length > 0 && (
           <button
             type="button"
             className="btn sm bold-files-more"

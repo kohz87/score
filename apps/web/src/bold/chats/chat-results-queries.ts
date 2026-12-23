@@ -1,4 +1,11 @@
-import { ChatResultsSchema, type ChatResultsJob, type StreamEvent } from '@score/contract'
+import {
+  ChatResultsSchema,
+  typedBlockKind,
+  typedBlocks,
+  type ChatResultsJob,
+  type MessagePart,
+  type StreamEvent,
+} from '@score/contract'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 import { apiFetch } from '../../data/api.ts'
@@ -22,6 +29,9 @@ export type ChatResultsRead = {
 /** A burst of events is one read, as for a job's results; the pages on screen are all read again. */
 const REFRESH_MS = 2000
 
+const typed = (parts: MessagePart[] | undefined) =>
+  typedBlocks(parts ?? []).some(({ language }) => typedBlockKind(language) === 'page')
+
 /** Whether an event can change what this chat's agents made. A streamed word can't. */
 export function changesResults(
   event: StreamEvent,
@@ -33,6 +43,10 @@ export function changesResults(
     case 'job.deleted':
     case 'message.deleted':
       return event.data.roomId === roomId
+    // A page typed into the chat is there once its message is whole.
+    case 'message.completed':
+    case 'message.updated':
+      return event.data.roomId === roomId && typed(event.data.parts)
     case 'watch.frame':
       return agentIds.has(event.data.agentId)
     default:

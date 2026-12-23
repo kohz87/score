@@ -855,6 +855,16 @@ ChatFile[]; more; outside }[]; nextCursor }` (RT.U1-18; `packages/contract/src/r
     `agentId`'s own folder; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
     are left out. At most 500 files of a job (`more`). The content is read through the workspace and media routes, which need
     a paired browser. `404` for an unknown room, `400` for a cursor of another room.
+    Each job also has `pages: ChatPage[]` (RT.U1-21; at most 100, newest first; missing in answers of older servers, read as
+    none): `{ messageId; block; agentId; title; at }`, an HTML code block that an agent typed into a finished message. A job
+    with only pages is listed too.
+  - **S** `GET /api/messages/:messageId/blocks/:block` → `TypedBlockAnswer { messageId; block; agentId | null; kind:
+'page'|'drawing'; title; code }` (RT.U1-21; `packages/contract/src/typed-blocks.ts`): one HTML or SVG code block of a
+    message, by its number over all its text parts, from 1; `typedBlocks` counts, on both sides. Readable by whoever may read
+    the message. `?view=page` answers the HTML as a page with the walls of `GET /api/media/:mediaId?view=page`, with
+    `&scripts=1` its scripts run in a frame of Score; `?download=1` as an attachment. `404` for a message or job that is gone
+    and a number that isn't there, `409` while the message is written, `413` over the size limit of a text file, `415` for
+    another language, and for an SVG as a page.
   - **S** `GET /api/jobs/:jobId/workbench` → `Workbench` (PLAN 11.6a; schemas in `packages/contract/src/workbench.ts`),
     derived on read and **read-only** (no route under it accepts input; nothing types, clicks or takes over): `files:
 { path; language; exact; lines: { n; text; by: agentId | null }[]; cursors: { agentId; line | null; at }[];
@@ -3378,7 +3388,7 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
+| `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort?, workspace? }`; `workspace`: left out, a new folder of its own is made (as by "Make a folder", §24); a path, that folder; null, none | `201` `NewScoreAgent`: the `AgentProfile` and `folderProblem`, a sentence when its own folder couldn't be made (the agent is there without one), else null; `409 conflict` for an id any agent has or had; `422 workspace_unavailable` for a chosen folder that can't be used, and no agent |
 | `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id; its messages carry its name (`Message.author.name`) |
 | `GET /api/agents/:id/profile` | paired browser | | `AgentProfile` |
 | `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace, screen`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
@@ -3434,7 +3444,8 @@ absent while the approval waits, once it was answered, and for every other origi
 - A request with `sandbox: 'local'` or `network: true` and no `password` is `400 bad_request`, also when nothing would change.
   So is another folder (not null) without one when the agent is `local`, or becomes it. In Docker a folder needs none.
 - `workspace` is stored as its real path; a folder Score doesn't work in is refused. Choosing `local`, or the network for it, is
-  refused while this computer can't confine that; what takes rights away never is. A new agent has `docker`, no network and no folder until its person asks for one.
+  refused while this computer can't confine that; what takes rights away never is. A new agent has `docker`, no network and a folder of its own that Score made at that
+  moment (RT.U1-21), unless its person chose another or none, or it couldn't be made.
 - A change of one of the three ends the agent's grants and counts from its next call. A card that waits is closed (`closedReason`
   `settings_changed`); a command that runs keeps its place.
 

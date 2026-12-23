@@ -11,7 +11,10 @@ export function ResultRow({
   nameOf,
   gone = false,
 }: {
-  row: Pick<FileRow, 'key' | 'kind' | 'name' | 'title' | 'by' | 'at'>
+  row: Pick<FileRow, 'key' | 'kind' | 'name' | 'title' | 'by' | 'at'> & {
+    /** Where it is, when that isn't a folder. */
+    where?: string
+  }
   to: string
   nameOf: (agentId: string) => string
   /** Its agent's folder doesn't have it any more: said, and no card. */
@@ -31,12 +34,17 @@ export function ResultRow({
         }}
       >
         <FileIcon
-          name={row.kind === 'screen' || row.kind === 'link' ? '.html' : row.name}
+          name={row.kind === 'screen' || row.kind === 'link' || row.where ? '.html' : row.name}
           kind="file"
         />
         <span className="bold-files-name">{row.name}</span>
         <span className="bold-files-meta">
-          {[row.kind, who && `by ${who}`, gone ? 'no longer there' : activityLabel(row.at)]
+          {[
+            row.kind,
+            row.where,
+            who && `by ${who}`,
+            gone ? 'no longer there' : activityLabel(row.at),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </span>
