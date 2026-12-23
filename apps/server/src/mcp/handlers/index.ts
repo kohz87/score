@@ -1,3 +1,4 @@
+import { APP_TOOLS } from './apps.ts'
 import { BOARD_TOOLS } from './boards.ts'
 import { KNOWLEDGE_TOOLS } from './knowledge.ts'
 import { ORCHESTRATION_TOOLS, type OrchestrationTool } from './orchestration.ts'
@@ -15,6 +16,7 @@ export const ownTools = (deps: HandlerDeps): readonly OwnTool[] => [
   ...(deps.orchestrator ? ORCHESTRATION_TOOLS : []),
   ...(deps.knowledge ? KNOWLEDGE_TOOLS : []),
   ...(deps.boards ? BOARD_TOOLS : []),
+  ...(deps.apps ? APP_TOOLS : []),
 ]
 
 export const isOrchestrationTool = (tool: OwnTool): tool is OrchestrationTool =>

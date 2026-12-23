@@ -30,7 +30,8 @@ export interface AskDesk extends Desk {
   /** Its waits end when a test says so (`step`); what time it is, `clock` says. */
   timer: FakeClock
   errors: unknown[]
-  ask(id: string, prompt?: string, signal?: AbortSignal): Promise<AppAskResponse>
+  /** From the page of that version; the first one, when it isn't said. */
+  ask(id: string, prompt?: string, signal?: AbortSignal, version?: number): Promise<AppAskResponse>
   /** An app that may ask, with these limits. */
   asking(limits?: Partial<AppLimits>): Promise<string>
   rows(): Record<string, unknown>[]
@@ -62,8 +63,8 @@ export function askDesk(scripts: FakeScripts, more: Partial<AskerDeps> = {}): As
   askers.push(asker)
   return {
     ...{ ...base, asker, provider, timer, errors },
-    ask: (id, prompt = 'How many?', signal = new AbortController().signal) =>
-      asker.ask(id, prompt, signal),
+    ask: (id, prompt = 'How many?', signal = new AbortController().signal, version = 1) =>
+      asker.ask(id, { version, prompt }, signal),
     async asking(limits = {}) {
       const { id } = await apps.create(base.put('costs.html', '<p>Costs</p>'))
       const all = { tokensPerDay: 100_000, moneyPerDay: null, ...limits }

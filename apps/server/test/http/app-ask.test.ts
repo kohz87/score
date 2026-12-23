@@ -25,25 +25,27 @@ function serve(asker: Asker) {
 }
 const statuses = (server: AskDesk) => server.rows().map(({ status }) => status)
 
-test('an app’s question is answered; only a paired browser may send one, and it names nothing but the prompt', async () => {
+test('an app’s question is answered; only a paired browser may send one, and it names nothing but its version and the prompt', async () => {
   const server = askDesk(() => says('Seven.'))
   const id = await server.asking()
   const { ask } = serve(server.asker)
-  expect((await ask(id, { prompt: 'How many?' }, {})).statusCode).toBe(401)
+  expect((await ask(id, { version: 1, prompt: 'How many?' }, {})).statusCode).toBe(401)
   for (const body of [
     {},
-    { prompt: ' ' },
-    { prompt: 'a', model: 'x' },
-    { prompt: 'a'.repeat(16_001) },
+    { prompt: 'a' },
+    { version: 0, prompt: 'a' },
+    { version: 1, prompt: ' ' },
+    { version: 1, prompt: 'a', model: 'x' },
+    { version: 1, prompt: 'a'.repeat(16_001) },
   ])
     // prettier-ignore
     expect((await ask(id, body)).statusCode).toBe(400)
-  expect((await ask('nobody', { prompt: 'How many?' })).statusCode).toBe(404)
+  expect((await ask('nobody', { version: 1, prompt: 'How many?' })).statusCode).toBe(404)
   expect(server.rows()).toEqual([])
-  const answer = await ask(id, { prompt: 'How many?' })
+  const answer = await ask(id, { version: 1, prompt: 'How many?' })
   expect([answer.statusCode, answer.json()]).toEqual([200, { status: 'answered', text: 'Seven.' }])
   await server.apps.change(id, { asksModel: false })
-  const refused = await ask(id, { prompt: 'How many?' })
+  const refused = await ask(id, { version: 1, prompt: 'How many?' })
   expect(refused.statusCode).toBe(200)
   expect(refused.json()).toMatchObject({ status: 'refused' })
   expect(statuses(server)).toEqual(['done'])
@@ -58,9 +60,33 @@ test('closing the app ends its question, and the question counts whole', async (
   const headers = { cookie, 'content-type': 'application/json' }
   const sent = request({ port, host: '127.0.0.1', method: 'POST', path: `/api/apps/${id}/ask`, headers }) // prettier-ignore
   sent.on('error', () => {})
-  sent.end(JSON.stringify({ prompt: 'How many?' }))
+  sent.end(JSON.stringify({ version: 1, prompt: 'How many?' }))
   await vi.waitFor(() => expect(statuses(server)).toEqual(['reserved']))
   sent.destroy()
   await vi.waitFor(() => expect(statuses(server)).toEqual(['unknown']))
   expect(server.provider.requests[0]!.signal.aborted).toBe(true)
+})
+
+test('only the version that runs may ask: one that waits, an older one and one that never was are told so', async () => {
+  const server = askDesk(() => says('Seven.'))
+  const id = await server.asking()
+  const { ask } = serve(server.asker)
+  const asks = async (version: number) =>
+    ((await ask(id, { version, prompt: 'How many?' })).json() as { status: string }).status
+  const each = async () => [await asks(1), await asks(2), await asks(3)]
+  const waiting = { html: '<p>Two</p>', agentId: 'designer', runId: null, note: '' }
+  await server.apps.propose(id, waiting)
+  expect(await each()).toEqual(['answered', 'refused', 'refused'])
+  await server.apps.decide(id, 2, 'accept')
+  expect(await each()).toEqual(['refused', 'answered', 'refused'])
+  // Going back makes version 3: the page of version 1 is still an old one.
+  await server.apps.decide(id, 1, 'restore')
+  expect(await each()).toEqual(['refused', 'refused', 'answered'])
+  // Nothing was sent or counted for the others.
+  expect(statuses(server)).toEqual(['done', 'done', 'done'])
+  expect(server.provider.requests).toHaveLength(3)
+  expect((await ask(id, { version: 1, prompt: 'x' })).json()).toEqual({
+    status: 'refused',
+    reason: 'This version of the app isn’t the one in use, so it can’t ask a model.',
+  })
 })

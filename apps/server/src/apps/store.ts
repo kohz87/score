@@ -21,6 +21,7 @@ import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
 import { isLeftInHermes, isRemovedAgent } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
+import type { DomainEventDraft } from '../hub/ingest.ts'
 import { freeName } from './names.ts'
 import type { RenewedApp } from './renewal.ts'
 import { stepsFor, type Act, type Versions } from './versions.ts'
@@ -34,15 +35,19 @@ const AppRow = z.object({
   ...{ id: z.string(), name: z.string(), roomId: z.string().nullable() },
   ...{ title: z.string().nullable(), file: parsed(AppFileSchema).nullable() },
   ...{ madeBy: z.string().nullable(), version: z.number(), waiting: z.number().nullable() },
-  ...{ refresh: parsed(AppRefreshSchema), asksModel: z.number(), updatedAt: z.string() },
+  ...{ chosen: parsed(AppRefreshSchema), lost: z.number().nullable() },
+  ...{ asksModel: z.number(), updatedAt: z.string() },
   ...{ providerId: z.string().nullable(), model: z.string().nullable() },
   ...{ tokensPerDay: z.number(), moneyPerDay: z.number().nullable(), dataAt: z.string().nullable() },
 }) // prettier-ignore
 type AppRow = z.infer<typeof AppRow>
 const APP = `SELECT a.id, a.name, r.id AS roomId, r.name AS title, a.from_file AS file, a.made_by AS madeBy,
-    a.current_version AS version, a.refresh, a.asks_model AS asksModel, a.updated_at AS updatedAt,
+    a.current_version AS version, a.refresh AS chosen, a.asks_model AS asksModel, a.updated_at AS updatedAt,
     a.model_provider AS providerId, a.model, a.tokens_per_day AS tokensPerDay, a.money_per_day AS moneyPerDay, a.data_at AS dataAt,
-    (SELECT max(n) FROM app_versions v WHERE v.app_id = a.id AND v.state = 'waiting') AS waiting
+    (SELECT max(n) FROM app_versions v WHERE v.app_id = a.id AND v.state = 'waiting') AS waiting,
+    json_extract(a.refresh, '$.job') IN (SELECT id FROM score_repeating WHERE removed_at IS NOT NULL)
+      OR (json_extract(a.refresh, '$.recipeSchedule') IS NOT NULL -- NULL would not be in an empty table either
+        AND json_extract(a.refresh, '$.recipeSchedule') NOT IN (SELECT workflow_id FROM recipe_schedules)) AS lost
   FROM apps a LEFT JOIN rooms r ON r.id = a.room_id`
 
 /** One that was deleted isn't there any more. */
@@ -68,7 +73,9 @@ export function makerOf(
 
 function summaryFrom(sqlite: DatabaseSync, named: ReturnType<typeof nameOf>) {
   return (row: AppRow): AppSummary => {
-    const { id, name, roomId, title, file, madeBy, version, waiting, refresh, updatedAt } = row
+    const { id, name, roomId, title, file, madeBy, version, waiting, chosen, lost, updatedAt } = row
+    // Its job or schedule was deleted: nothing renews it, and `refreshProblem` says why.
+    const refresh = lost ? 'never' : chosen
     return {
       ...{ id, name, version, waiting, refresh, updatedAt, asksModel: row.asksModel === 1 },
       from: roomId === null ? null : { roomId, title: title ?? '', file },
@@ -88,17 +95,48 @@ export const summaryOf = (sqlite: DatabaseSync, id: string): AppSummary =>
   summaryFrom(sqlite, nameOf(sqlite))(appRow(sqlite, id))
 
 export function renewedApp(sqlite: DatabaseSync, id: string): RenewedApp {
-  const { name, roomId, madeBy, refresh } = appRow(sqlite, id)
-  return { id, name, roomId, madeBy, refresh }
+  const { name, roomId, madeBy, chosen } = appRow(sqlite, id)
+  return { id, name, roomId, madeBy, refresh: chosen }
 }
+
+/** For each app that this job renews: that it changed. */
+export const appsRenewedBy = (sqlite: DatabaseSync, jobId: string): DomainEventDraft[] =>
+  sqlite
+    .prepare(`SELECT id FROM apps WHERE json_extract(refresh, '$.job') = ? AND deleted_at IS NULL`)
+    .all(jobId)
+    .map(({ id }) => ({
+      type: 'app.upserted',
+      data: { ...summaryOf(sqlite, String(id)), deleted: false },
+    }))
+
+export const isDeletedApp = (sqlite: DatabaseSync, id: string): boolean =>
+  sqlite.prepare('SELECT 1 FROM apps WHERE id = ? AND deleted_at IS NOT NULL').get(id) !== undefined
+
+/** The last refresh that a person's opening started, or that went on when its job was taken away: when, and its message. */
+export function lastRefresh(sqlite: DatabaseSync, id: string) {
+  const row = sqlite
+    .prepare('SELECT refresh_started_at AS at, refresh_run_id AS messageId FROM apps WHERE id = ?')
+    .get(id)
+  return z.object({ at: z.string().nullable(), messageId: z.string().nullable() }).parse(row)
+}
+/** `refresh_run_id` holds the message that opened the turn: the run has no id before it starts. */
+export const noteRefresh = (
+  sqlite: DatabaseSync,
+  id: string,
+  { at, messageId }: { at: string; messageId: string },
+): void =>
+  void sqlite
+    .prepare('UPDATE apps SET refresh_started_at = ?, refresh_run_id = ? WHERE id = ?')
+    .run(at, messageId, id)
 
 /** What counts when the app asks a model. */
 export function askingOf(
   sqlite: DatabaseSync,
   id: string,
-): Pick<AppDetail, 'asksModel' | 'model' | 'limits'> {
-  const { asksModel, providerId, model, tokensPerDay, moneyPerDay } = appRow(sqlite, id)
+): Pick<AppDetail, 'version' | 'asksModel' | 'model' | 'limits'> {
+  const { version, asksModel, providerId, model, tokensPerDay, moneyPerDay } = appRow(sqlite, id)
   return {
+    version,
     asksModel: asksModel === 1,
     model: providerId === null || model === null ? null : { providerId, model },
     limits: { tokensPerDay, moneyPerDay },
@@ -165,6 +203,19 @@ export function readData(sqlite: DatabaseSync, id: string): AppData {
 export const saveState = (sqlite: DatabaseSync, id: string, state: AppJson): void => {
   appRow(sqlite, id)
   sqlite.prepare('UPDATE apps SET state = ? WHERE id = ?').run(JSON.stringify(state), id)
+}
+
+/** Beside the versions, whose text it never touches (invariant U3-5a). `by` is an agent. */
+export const setData = (
+  sqlite: DatabaseSync,
+  id: string,
+  { data, by }: { data: AppJson; by: string },
+  now: string,
+): void => {
+  appRow(sqlite, id)
+  sqlite
+    .prepare('UPDATE apps SET data = ?, data_at = ?, data_by = ? WHERE id = ?')
+    .run(JSON.stringify(data), now, by, id)
 }
 
 export const freeAppName = (sqlite: DatabaseSync, name: string): string =>

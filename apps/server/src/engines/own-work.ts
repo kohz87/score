@@ -8,6 +8,7 @@ import {
   type RepeatingJob,
 } from '@score/contract'
 import { z } from 'zod'
+import { appsRenewedBy } from '../apps/store.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { assertAgentAdmits } from '../domain/agent-lifecycle.ts'
 import { copyJobByHand } from '../domain/hermes-copy/copy-by-hand.ts'
@@ -350,7 +351,11 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
     },
     async deleteRoutine(id) {
       if (!isScoreJob(id)) return guarded.deleteRoutine(id)
-      await write((sqlite, now) => ({ value: removeRepeating(sqlite, id, now) }))
+      await write((sqlite, now) => ({
+        value: removeRepeating(sqlite, id, now),
+        // Nothing renews such an app any more, and its page says so.
+        drafts: appsRenewedBy(sqlite, id),
+      }))
     },
     async runRoutine(id) {
       if (!isScoreJob(id)) return guarded.runRoutine(id)
