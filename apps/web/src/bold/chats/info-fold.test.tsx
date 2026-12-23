@@ -61,7 +61,7 @@ test('defaults: This job open, Files and results without a fold; Members, Worksp
   renderInRoom(
     <>
       <ChatInfo room={room} agents={agents} jobs={jobs} everyone />
-      <FilesAndResults jobId="job-1" agents={agents} chat={nothing} />
+      <FilesAndResults onFiles={() => undefined} jobId="job-1" agents={agents} chat={nothing} />
     </>,
     ['/b?job=job-1'],
   )
@@ -114,7 +114,7 @@ test('?work=results and the openTopics counter show their sections even when the
   renderInRoom(
     <>
       <ChatInfo room={room} agents={agents} jobs={jobs} everyone openTopics={1} />
-      <FilesAndResults jobId="job-1" agents={agents} chat={nothing} />
+      <FilesAndResults onFiles={() => undefined} jobId="job-1" agents={agents} chat={nothing} />
     </>,
     ['/b?work=results'],
   )

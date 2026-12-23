@@ -13,6 +13,7 @@ import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { enterCoding } from '../../runtimes/coding/engine-change.ts'
 import { updateCodingAgent } from '../../runtimes/coding/store.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
+import { noteMadeFolder } from '../../workspace/made-folders.ts'
 import { defaultAgentStyle, readAgent, readAgentStyle, writeAgentStyle } from '../agents.ts'
 import { profileSide } from '../engine-change/profile-rows.ts'
 import { dropRights, refuseBlocked, settleChange } from '../engine-change/shared.ts'
@@ -128,7 +129,8 @@ export async function prepareMove(
   const now = new Date((deps.clock ?? Date.now)()).toISOString()
   // Asked again in the transaction. Here it keeps a move that can't be made from leaving a folder behind.
   picked(agreed(sqlite, { agentId, request, read, around }, now), request)
-  const folder = await folderFor(deps, agentId, {
+  const noteMade = (made: string) => noteMadeFolder(deps.db, agentId, made, now)
+  const folder = await folderFor({ ...deps, noteMade }, agentId, {
     wanted: await deps.folderOf(agentId),
     earlier: profileSide(sqlite, agentId)?.workspace ?? null,
     needed: coding,

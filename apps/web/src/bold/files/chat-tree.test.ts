@@ -10,15 +10,22 @@ import { chatRowId, chatTree, factKey, type FileFact } from './chat-tree.ts'
 const at = '2026-12-23T08:00:00.000Z'
 const written = (path: string, agentId = 'builder'): ChatFile => ({
   ...{ key: `file:${agentId}/${path}`, source: 'written', agentId, draftId: null, size: null, at },
+  ...{ fromCommand: false, removed: false },
   name: path.slice(path.lastIndexOf('/') + 1),
   target: { kind: 'workspace', path },
 })
 const upload = (name: string, mediaId: string): ChatFile => ({
   ...{ key: `document:builder:${mediaId}:${name}`, source: 'handed', agentId: 'builder', at },
+  ...{ fromCommand: false, removed: false },
   ...{ name, draftId: `draft:m:${mediaId}`, size: 10, target: { kind: 'document', mediaId } },
 })
-const job = (jobId: string, files: ChatFile[], rest: Partial<ChatResultsJob> = {}) => ({
+const job = (
+  jobId: string,
+  files: ChatFile[],
+  rest: Partial<ChatResultsJob> = {},
+): ChatResultsJob => ({
   ...{ jobId, title: jobId, isDefault: false, at, files, pages: [], more: false, outside: 0 },
+  cut: false,
   ...rest,
 })
 const leaves = (items: readonly TreeItem[]): TreeItem[] =>

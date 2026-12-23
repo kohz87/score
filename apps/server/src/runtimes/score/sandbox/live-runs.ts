@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { StopOutcome } from '../../../domain/engine/stop-outcome.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
+import type { FolderWatch } from '../made-files/watch.ts'
 import type { Sandbox, SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import { waited } from './docker-client.ts'
@@ -34,6 +35,8 @@ export function createLiveRuns<T>(
   ending: UntilGone<T>,
   /** What it throws is thrown before the start, so nothing ran. */
   execute: (request: SandboxRequest, signal: AbortSignal) => Promise<SandboxEnd>,
+  /** Sees what a command does to its folder. Inside the lock, so that a command of the same run isn't counted with it. */
+  watch?: FolderWatch,
 ): DockerSandbox {
   const id = randomUUID()
   const live = new Set<{ runId: string; stop: AbortController; over: Promise<void> }>()
@@ -50,7 +53,10 @@ export function createLiveRuns<T>(
           // The last command may have outlived its time limit: until it is known to be gone, it may still change the
           // workspace. One that is just being removed belongs to a helper beside this one, which waits for that itself.
           if (ending.leftOf(runId).length > 0) return UNAVAILABLE
-          return execute(request, signal)
+          const start = () => execute(request, signal)
+          return program.kind === 'shell' && watch
+            ? watch.around(request, start, () => ending.openOf(runId).length > 0)
+            : start()
         }
         if (program.kind !== 'shell') return await begin()
         let begun = false

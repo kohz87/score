@@ -1,4 +1,13 @@
-import { mkdirSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import {
@@ -91,4 +100,42 @@ test('an agent that runs on this computer gets no folder without the password (R
     ...{ workspace: null, folderProblem: expect.stringContaining('security password') },
   })
   expect(() => statSync(base())).toThrow()
+})
+
+const makeFolder = (id: string) => world.request('POST', `/api/agents/${id}/profile/workspace`, {})
+const setFolder = (id: string, workspace: string | null) =>
+  world.request('PATCH', `/api/agents/${id}/profile`, { workspace })
+
+test('"Make a folder" gives back the folder that Score made for this agent, with what is in it (NEW U1-22c)', async () => {
+  const folder = String((await made('writer', own)).workspace)
+  writeFileSync(join(folder, 'work.md'), 'work')
+  expect((await setFolder('writer', null)).json()).toMatchObject({ workspace: null })
+  expect((await makeFolder('writer')).json()).toMatchObject({ workspace: folder })
+  expect(readdirSync(folder)).toEqual(['work.md'])
+  // Also a second time: the record stays.
+  await setFolder('writer', null)
+  expect((await makeFolder('writer')).statusCode).toBe(200)
+})
+
+test('it gives back no folder that only has the same name, or that another agent works in (U22-i)', async () => {
+  const folder = String((await made('writer', own)).workspace)
+  await made('second', { workspace: folder })
+  await setFolder('writer', null)
+  const no = [422, 'workspace_unavailable']
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual(no)
+  await setFolder('second', null)
+  // Somebody put another folder in its place.
+  renameSync(folder, `${folder}-old`)
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'mine.md'), 'mine')
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual(no)
+  // A link to the real one is no folder of Score's either.
+  rmSync(folder, { recursive: true })
+  symlinkSync(`${folder}-old`, folder)
+  expect(refusal(await makeFolder('writer')).slice(0, 2)).toEqual(no)
+  expect(await profile()).toMatchObject({ workspace: null })
+  // The very folder, back in its place, is.
+  rmSync(folder)
+  renameSync(`${folder}-old`, folder)
+  expect((await makeFolder('writer')).json()).toMatchObject({ workspace: folder })
 })

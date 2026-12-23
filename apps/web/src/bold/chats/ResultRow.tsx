@@ -4,6 +4,15 @@ import { activityLabel } from './chat-model.ts'
 import type { FileRow } from './files-model.ts'
 import { rememberOpenedRow } from './opened-row.ts'
 
+/** The files that a command made beside those that are listed: they are in Files. */
+export function MoreFiles({ label, onFiles }: { label: string; onFiles: () => void }) {
+  return (
+    <button type="button" className="btn sm" onClick={onFiles}>
+      {label}
+    </button>
+  )
+}
+
 /** One thing that was made: a page as a light card, for it is the result itself; anything else as a quiet row. */
 export function ResultRow({
   row,

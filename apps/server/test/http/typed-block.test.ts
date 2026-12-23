@@ -156,7 +156,7 @@ test('Results list the pages that agents typed into the chat, newest first (RT.U
   expect(jobs[0]!.pages.map((page) => [page.messageId, page.block, page.title])).toEqual([
     ['new', 1, 'Pricing'],
     ['old', 2, 'Page'],
-    ['old', 1, 'Page'],
+    ['old', 1, 'One'],
   ])
   env.db.sqlite.exec("UPDATE messages SET deleted_at = created_at WHERE id = 'new'")
   const after = ChatResultsSchema.parse((await get('/api/rooms/one/results')).json())

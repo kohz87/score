@@ -93,6 +93,10 @@ export const ChatFileSchema = z.object({
   draftId: z.string().nullable(),
   /** Known for an upload only; a file in a folder may have changed since (the workspace tree says). */
   size: z.int().nonnegative().nullable(),
+  /** Only commands of a Score agent made or changed it (RT.U1-22): Results lists the ones a person would open. */
+  fromCommand: z.boolean().default(false),
+  /** The last thing that happened to it here: a command removed it. */
+  removed: z.boolean().default(false),
   at,
 })
 export type ChatFile = z.infer<typeof ChatFileSchema>
@@ -121,6 +125,8 @@ export const ChatResultsJobSchema = z.object({
   more: z.boolean(),
   /** Files that steps wrote outside the agent's own folder: counted, never named. */
   outside: z.int().nonnegative(),
+  /** There may be files that aren't listed: a command changed very many, or worked in a very large folder (RT.U1-22). */
+  cut: z.boolean().default(false),
 })
 export type ChatResultsJob = z.infer<typeof ChatResultsJobSchema>
 

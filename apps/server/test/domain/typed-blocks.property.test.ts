@@ -127,3 +127,32 @@ test('a page is called by its title, in one line of a sensible length, whatever 
     }),
   )
 })
+
+test('U22-j: a page without a title is called by its first heading that has words, else "Page"', () => {
+  const called = (code: string) => typedBlockTitle('page', code)
+  expect(
+    called('<title></title><H2 class="x">Coffee &amp; <em>cake</em>\n</H2><h1>Later</h1>'),
+  ).toBe('Coffee & cake')
+  expect(called('<!-- <h1>Old</h1> --><script>"<h1>No</h1>"</script><h1> </h1><h3>Yes</h3>')).toBe('Yes') // prettier-ignore
+  // A letter that gets longer when made small moves nothing.
+  expect(called(`${'\u0130'.repeat(20)}<H1>Harbour</H1>`)).toBe('Harbour')
+  expect(called('<h1>never closed')).toBe('Page')
+  expect(called('<header>Top</header><p>Words</p>')).toBe('Page')
+  // A drawing has no headings.
+  expect(typedBlockTitle('drawing', '<svg><h1>x</h1></svg>')).toBe('Drawing')
+  const bits = fc.constantFrom('<h1>', '</h1>', '<H2 a="b">', '</h2>', '<!--', '-->', '<script>', '</script>', '<title>', '\u0130', 'word', ' ', '&lt;', '<') // prettier-ignore
+  fc.assert(
+    fc.property(fc.array(bits, { maxLength: 40 }), (some) => {
+      const name = called(some.join(''))
+      expect(name.trim()).toBe(name)
+      expect([...name].length).toBeGreaterThan(0)
+      expect([...name].length).toBeLessThanOrEqual(80)
+      expect(name).not.toMatch(/<h\d|<\/h\d/i)
+    }),
+    { numRuns: 2000 },
+  )
+  // Made to be slow: it still takes no time a person would notice.
+  const begin = performance.now()
+  for (const bit of ['<h1>', '<!--', '<h1><', '<title', '<h1></h1>']) called(bit.repeat(20_000))
+  expect(performance.now() - begin).toBeLessThan(1000)
+})

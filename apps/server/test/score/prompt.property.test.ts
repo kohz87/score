@@ -46,7 +46,7 @@ test('without the new parts the system text is, byte for byte, the one before th
     .replace('### I\n\n## Skills', '## I\n\n# Skills')
     .replace('## Rules\nUse', '# Rules\nUse')
   const before = createHash('sha256').update(asWritten).digest('hex')
-  expect(before).toBe('182c2804b4d2bdac5003180072200b12978d2c995712cb569ab3012e242de5ad')
+  expect(before).toBe('9d17103c0aa9d0655697fd40f9c1ea1589835ef55cd0b6c8735d1b969c842436')
   expect(buildSystem({ ...texts, skills: '', memory: ' \n', helpers: '' })).toBe(buildSystem(texts))
 })
 

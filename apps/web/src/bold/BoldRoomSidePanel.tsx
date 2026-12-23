@@ -195,6 +195,10 @@ function PanelFrame({
         members={chat.members}
         visible={visible}
         onNavigate={onNavigate}
+        onFiles={() => {
+          place.change({ scope: 'chat', filter: '', current: null, scroll: 0 })
+          onPick('files')
+        }}
       />
     )
   else if (shownMode === 'activity')

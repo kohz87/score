@@ -20,6 +20,7 @@ type What =
   | 'no agent'
 
 const REFERENCES: Record<string, Record<string, What>> = {
+  agent_folders: { agent_id: 'moves along' }, // the folder Score made for it, whatever runs it
   agent_lifecycle: { agent_id: 'moves along' },
   agent_paused_tasks: { agent_id: 'hermes only' },
   agent_pauses: { agent_id: 'moves along' },
@@ -200,6 +201,7 @@ test('every column with rows of Hermes agents only is sorted for a move from the
 const NONE =
   `approval_deliveries approval_delivery_leases brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions coding_journal_checkpoint coding_process_members coding_processes coding_run_results
+  command_files command_looks
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   mcp_server_tools mcp_servers media meta model_calls model_prices model_providers model_visibility orc_checks

@@ -174,16 +174,67 @@ export function fencedBlocks(text: string): Omit<TypedBlock, 'n'>[] {
 }
 
 const TITLE_MAX = 80
-/** What a page or a drawing calls itself, in one line; "Page" or "Drawing" when it doesn't say. */
-export function typedBlockTitle(kind: TypedBlockKind, code: string): string {
-  // The title of a page stands near its beginning.
-  const [, words = ''] = /<title(?:\s[^<>]*)?>([^<]{1,400})/i.exec(code.slice(0, 20_000)) ?? []
-  const line = words
+const HEADING_WORDS = /<h([1-6])(?:\s[^<>]*)?>/gi
+
+/** One line without tags, or ''. */
+function plainLine(html: string): string {
+  const line = html
+    .replace(/<[^<>]*>/g, ' ')
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/[\p{C}\p{Z}\s]+/gu, ' ')
     .trim()
-  const short = [...line].slice(0, TITLE_MAX).join('').trim()
-  return short || (kind === 'page' ? 'Page' : 'Drawing')
+  return [...line].slice(0, TITLE_MAX).join('').trim()
+}
+
+/** Only A to Z: `toLowerCase` makes some letters longer ("İ"), and every place after one would be off. */
+const sameLengthLower = (text: string) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+
+/** Text without what isn't shown: each of these begins and ends with its own words. */
+function withoutHidden(html: string): string {
+  let shown = html
+  for (const [begin, end] of [
+    ['<!--', '-->'],
+    ['<script', '</script'],
+    ['<style', '</style'],
+  ] as const) {
+    const [lower, parts] = [sameLengthLower(shown), [] as string[]]
+    let at = 0
+    for (;;) {
+      const from = lower.indexOf(begin, at)
+      parts.push(shown.slice(at, from < 0 ? undefined : from))
+      const to = from < 0 ? -1 : lower.indexOf(end, from)
+      if (to < 0) break
+      at = to + end.length
+    }
+    shown = parts.join(' ')
+  }
+  return shown
+}
+
+/** The words of the first heading that has any. */
+function firstHeading(page: string): string {
+  const shown = withoutHidden(page)
+  const lower = sameLengthLower(shown)
+  for (const found of shown.matchAll(HEADING_WORDS)) {
+    const from = found.index + found[0].length
+    const to = lower.indexOf(`</h${found[1]}`, from)
+    if (to < 0) return ''
+    const words = plainLine(shown.slice(from, Math.min(to, from + 2000)))
+    if (words !== '') return words
+  }
+  return ''
+}
+
+/**
+ * What a page or a drawing calls itself, in one line: its title, a page's first heading (RT.U1-22), else "Page" or "Drawing".
+ */
+export function typedBlockTitle(kind: TypedBlockKind, code: string): string {
+  // Both stand near the beginning of a page.
+  const start = code.slice(0, 20_000)
+  const [, words = ''] = /<title(?:\s[^<>]*)?>([^<]{1,400})/i.exec(start) ?? []
+  const title = plainLine(words)
+  if (title !== '' || kind === 'drawing') return title || 'Drawing'
+  return firstHeading(start) || 'Page'
 }
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
 

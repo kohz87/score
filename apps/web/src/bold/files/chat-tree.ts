@@ -13,9 +13,12 @@ export const chatRowId = (jobId: string, file: ChatFile) => `${jobPrefix(jobId)}
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-function notesOf({ more, outside }: ChatResultsJob): string[] {
+function notesOf({ more, outside, cut }: ChatResultsJob): string[] {
   return [
     ...(more ? ['Older files of this job aren’t listed.'] : []),
+    ...(cut
+      ? ['There may be more files: a command changed very many, or its folder is very large.']
+      : []),
     ...(outside > 0
       ? [
           `${plural(outside, 'file', 'files')} outside the agent’s own folder ${outside === 1 ? 'isn’t' : 'aren’t'} listed.`,
@@ -63,12 +66,12 @@ function item(
   nameOf: (agentId: string) => string,
   facts: ReadonlyMap<string, FileFact>,
 ): TreeItem {
-  const { target, name, agentId, at } = file
+  const { target, name, agentId, at, removed } = file
   const fact = target.kind === 'workspace' ? facts.get(factKey(agentId, target.path)) : undefined
   return {
     ...{ id: chatRowId(jobId, file), name, kind: 'file', at, by: nameOf(agentId) },
     size: fact === undefined || fact === 'gone' ? file.size : fact.size,
-    ...(fact === 'gone' ? { gone: true } : {}),
+    ...(fact === 'gone' || (removed && fact === undefined) ? { gone: true } : {}),
     ...(name.startsWith('.') ? { hidden: true } : {}),
   }
 }

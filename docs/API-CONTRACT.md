@@ -847,16 +847,20 @@ imageUrl; live }` from the newest browser watch frame of the job's runs; `draft 
 'document'; mediaId } | { kind: 'workspace'; path } }` from the agents' attachments. `screens`: each agent's newest
     watch frame in the job (`live` while its run is running).
   - **S** `GET /api/rooms/:roomId/results?before&limit` → `ChatResults { asOfSeq; jobs: { jobId; title; isDefault; at; files:
-ChatFile[]; more; outside }[]; nextCursor }` (RT.U1-18; `packages/contract/src/results.ts`), derived on read: the files of
+ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/src/results.ts`), derived on read: the files of
     a chat by job, the job an agent wrote in last first, `limit` jobs (1–20, default 8) at a time; jobs without a file are
     left out, so an answer may hold fewer, even none, and still have a `nextCursor`. `ChatFile { key; source:
-'handed'|'written'; agentId; name; target; draftId; size; at }`: `handed` = an agent attached it, `written` = only a
+'handed'|'written'; agentId; name; target; draftId; size; at; fromCommand; removed }`: `handed` = an agent attached it, `written` = only a
     recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is always one of
     `agentId`'s own folder; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
     are left out. At most 500 files of a job (`more`). The content is read through the workspace and media routes, which need
     a paired browser. `404` for an unknown room, `400` for a cursor of another room.
+    What commands of Score agents did in their folder is listed too (RT.U1-22), as `written`, found by looking at the folder
+    before and after each command: `fromCommand` when nothing but commands is known of the file, `removed` when a command took
+    it away last. `cut`: there may be more of them, a limit was reached. `/workspace/…`, the folder's name in the sandbox, is
+    the agent's own folder. All three fields are read as false in answers of older servers.
     Each job also has `pages: ChatPage[]` (RT.U1-21; at most 100, newest first; missing in answers of older servers, read as
-    none): `{ messageId; block; agentId; title; at }`, an HTML code block that an agent typed into a finished message. A job
+    none): `{ messageId; block; agentId; title; at }`, an HTML code block that an agent typed into a finished message; `title` is the page's title, else its first heading, else "Page". A job
     with only pages is listed too.
   - **S** `GET /api/messages/:messageId/blocks/:block` → `TypedBlockAnswer { messageId; block; agentId | null; kind:
 'page'|'drawing'; title; code }` (RT.U1-21; `packages/contract/src/typed-blocks.ts`): one HTML or SVG code block of a
@@ -1506,6 +1510,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `~/…` is expanded. The stored value is the resolved real path. Logged.
 - **H** `GET …/workspace/tree?path=` → `WorkspaceTree` `{ entries: { name; kind: 'file'|'dir'|'symlink'; size; mtime; hidden }[] }`
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
+- **H** `POST …/workspace/names` `{ names: string[] }` (1–200) → `{ files: { name; path }[] }` (RT.U1-22): which names in an
+  agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`
+  is always relative. What is missing, a folder, blocked, or outside is left out, without a reason. It changes nothing.
 - **H** `GET …/workspace/file?path=[&download=1][&view=page[&scripts=1]]`
   - text (UTF-8, no NUL, ≤ 1 MiB): `200 text/plain; charset=utf-8`, header `ETag` (quoted), `X-Content-Type-Options: nosniff`;
   - png/jpeg/gif/webp (extension + magic bytes, ≤ 25 MiB): the raw bytes, `Content-Disposition: inline`, nosniff, CSP `default-src 'none'; sandbox`;
@@ -3437,7 +3444,7 @@ absent while the approval waits, once it was answered, and for every other origi
 | --- | --- | --- | --- |
 | `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason, note }, desk: { ready, reason } }`; `desk`: screens with a browser (section 27); `reason` is a sentence, and null while `ready`; `note` says what is weaker here although it is ready, or null |
 | `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'`, for `network: true`, and for another folder while the agent is `local` | `sandbox`, `network`, `workspace` | `AgentProfile`; `422 workspace_unavailable` or `422 sandbox_unavailable` with a sentence |
-| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key; the security password while the agent is `local` | `MakeAgentFolderRequest` `{ password? }` | `AgentProfile` with the new folder, which only its owner can open; `422 workspace_unavailable` when something is there already that isn't this agent's folder |
+| `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key; the security password while the agent is `local` | `MakeAgentFolderRequest` `{ password? }` | `AgentProfile` with the new folder, which only its owner can open; `422 workspace_unavailable` when something is there already that isn't this agent's folder. The folder that Score made for this same agent is given back with what is in it, only while Score's record proves that it is that very folder and no other Score agent works in it (RT.U1-22) |
 
 - `sandbox` is `docker` (a new container for each command) or `local` (a sandbox on this computer). `network` is off at first.
   `workspace: null`: no shell and no file tools; every other tool works.

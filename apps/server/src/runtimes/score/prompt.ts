@@ -53,7 +53,7 @@ const NO_WORKSPACE =
   "You have no folder to work in here, so you can't save files. Never say that you saved, wrote or made a file, unless a tool did it and told you so. When a page is asked for, put the whole page in your answer as one code block that begins with ```html: the person can open it from there."
 
 const workspaceLine = (network: boolean) =>
-  `Your workspace is the folder \`/workspace\`. The network is ${network ? 'on' : 'off'} for the commands you run there.`
+  `Your workspace is the folder \`/workspace\`. The network is ${network ? 'on' : 'off'} for the commands you run there. To write a single file, use write_file rather than a command.`
 
 /** Headings one level down, so that no line of a text can pass for the start of another section. */
 const nested = (text: string) =>

@@ -612,6 +612,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/files/FilesTab.tsx` — the choice of files, order, filter, crumbs and tree (with `FilesCrumbs.tsx`, `files.css`).
 - `apps/web/src/bold/files/FilesPanel.tsx` — the tab in the panel, and in full screen the tree beside the open file.
 - `apps/web/src/bold/files/chat-tree.ts` — "This chat" as a tree: a folder per job, then the folders of the paths (with `chat-tree.test.ts`).
+- `apps/web/src/bold/files/OtherFolders.tsx` — for a chat that made nothing: which of its agents' folders hold something, and the way there (with `FilesTab.test.tsx`).
 - `apps/web/src/bold/files/use-folders.ts` — an agent's open folders, sizes, what is gone, and reading again while agents write.
 - `apps/web/src/bold/files/files-state.ts` — where a person is in Files, kept so the way back leads there.
 - `apps/web/src/bold/files/SaveToFiles.tsx` — saves a code block of the chat in the agent's folder under a name the person can change.
@@ -661,6 +662,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/use-open-file.ts` — opening the file an address names, the way back to its row or the chat, and focus.
 - `apps/web/src/bold/chats/opened-row.ts` — which row or link opened the file, for the focus on the way back.
 - `apps/web/src/bold/chats/RoomFilesProvider.tsx` — where a file named in a message opens: the address of the panel’s File tab, from the job’s results.
+- `apps/web/src/bold/chats/named-files.ts` — which names in the agents' texts are files of their folders: asked together, looked at again while agents work (with `named-files.test.ts`).
 - `apps/web/src/bold/chats/RoomFilesProvider.test.tsx` — whatever is clicked to see a file, the address stays the chat’s (property).
 - `apps/web/src/bold/chats/RoomFilesProvider-redrawn.test.tsx` — a pressed file opens although its message is drawn anew meanwhile.
 - `apps/web/src/bold/chats/WaitingCue.tsx` — "N need you · Back to the chat" in an open file's bar while it lies over the chat.
@@ -824,6 +826,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/use-step-result.ts` — reads a step’s whole result when the step is opened.
 - `apps/web/src/routes/chat/FileLink.tsx` — a link to a file in the chat, and words that become one when they name a file.
 - `apps/web/src/routes/chat/message-files.ts` — contexts of a message: whose it is, how its files open, and whether a link is around.
+- `apps/web/src/routes/chat/markdown-files.ts` — file names in the plain words of a message (with `markdown-files.property.test.ts`).
 - `apps/web/src/routes/chat/named-file.ts` — which words name a file.
 - `apps/web/src/routes/chat/named-file.test.ts` — names, line numbers, and words that are no file.
 - `apps/web/src/routes/chat/diff-lines.ts` — a unified diff as rows with line numbers (pure).
@@ -1201,7 +1204,9 @@ likely to be the entry point for a change.
 - `apps/server/src/mcp/handlers/rights.ts` — switches and refusal texts, shared by both ways in.
 - `apps/server/src/runtimes/score/tools/own-tools.ts` — Score's own tools in-process: rights, specs, caller, runner.
 - `apps/server/src/runtimes/score/tools/shell-tool.ts` — the runner for commands, whichever sandbox.
-- `apps/server/src/runtimes/score/sandbox/image.ts` — the one image, by digest. `fake-sandbox.ts`: fake mode's sandbox, in memory.
+- `apps/server/src/runtimes/score/sandbox/image.ts` — the one image, by digest. `fake-sandbox.ts`: fake mode's sandbox, in memory; only its command `save` writes real files, in the temporary folder.
+- `apps/server/src/runtimes/score/made-files/` — which files a command made, changed or removed: `watch.ts` (a look before and after, however it ends), `record.ts` (written down for its step).
+- `apps/server/test/score/made-files.property.test.ts`, `apps/server/test/score/made-files-join.test.ts` — commands that fail, stop, run on or overlap; the whole fake server.
 - `apps/server/src/http/sandbox-status.ts` — `GET /api/settings/sandbox`.
 - `apps/server/test/score/tools-join*.ts`, `tools-live*.ts`, `tools-start.property.test.ts`, `tools-keys.property.test.ts` — the tools as joined: a fake server, a made-up Docker, a start after a crash, the key search.
 - `apps/server/test/score/without-hermes.test.ts` — a whole live server without a Hermes: a card asked, allowed and run, the first agent's team room, the stored "default" gone.
@@ -1234,6 +1239,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
 - `apps/server/migrations/0131_typed_pages.sql` — an index of the messages that may hold a page (RT.U1-21).
+- `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
 - `apps/server/scripts/` — server maintenance scripts.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
@@ -1274,7 +1280,9 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-mutations.ts` — write, upload, create, move and remove operations.
 - `apps/server/src/workspace/workspace-reader.ts` — workspace listing and file reads.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
-- `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there.
+- `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there, but for the agent's own.
+- `apps/server/src/workspace/made-folders.ts` — which folder Score made for which agent, and whether it is still that one.
+- `apps/server/src/workspace/folder-look.ts` — what is in a folder now, within limits, and the difference between two looks (test `apps/server/test/workspace/folder-look.property.test.ts`).
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.
@@ -1494,6 +1502,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/settle-turn.ts` — settles a completed exchange turn and its staged actions.
 - `apps/server/src/domain/exchanges/chat-results.ts` — what each job of a chat made, some jobs at a time: records of files handed over or written, and the cursor.
 - `apps/server/src/domain/exchanges/typed-pages.ts` — the pages agents typed into a chat, and one block of a message by its number.
+- `apps/server/src/domain/exchanges/command-files.ts` — the files of a job's commands, as records for `chat-files.ts`.
 - `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
 - `apps/server/src/domain/exchanges/step-ins.ts` — the person's message that came too late for the last turn of the work: found, and given to the lead as a turn.
 - `apps/server/src/domain/exchanges/job-state.ts` — derives a job's working or waiting-on-you state.
@@ -1969,6 +1978,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/bridge.ts` — Python bridge payloads.
 - `packages/contract/src/types.ts` — shared domain types.
 - `packages/contract/src/steps.ts` — the whole result of a step.
+- `packages/contract/src/file-names.ts` — which files a person opens to look at, by their names.
 - `packages/contract/src/typed-blocks.ts` — the one count of a message's code blocks, their kinds and titles, and the answer of one block.
 - `packages/contract/src/offered-shapes.ts` — the nine agent shapes Score offers and draws (decision 184).
 - `packages/contract/src/orchestration.ts` — orchestration schemas and types.
@@ -2176,6 +2186,7 @@ likely to be the entry point for a change.
 - `e2e/visual-fixtures-knowledge.ts` — knowledge info, tree, documents, notes, history and archive-preview fixtures.
 - `e2e/workflow-fixtures.ts` — workflow definitions and runs for e2e.
 - `e2e/workflow-fixtures.ts` — fixture barrel and fake API route map for workflows and runs.
+- `e2e/score-made-files.spec.ts` — a file saved by a command in Files, Results and as a link; many files; a chat that made nothing.
 - `e2e/score-pages.spec.ts` — a page typed into the chat: Preview, larger, saved, in Results; an agent without a folder.
 - `e2e/score-tools.spec.ts` — a Score agent's commands: run, ask, Stop, reload, 390px; on the server of `score-agent.spec.ts`.
 - `e2e/score-team.spec.ts` — Score agents as a team: a job with a Score and a Codex worker, a worker's card, a talk until Stop.

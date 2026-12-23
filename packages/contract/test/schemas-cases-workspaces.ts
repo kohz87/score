@@ -144,6 +144,8 @@ export const workspaceCases = [
   ['WorkspaceWriteRequestSchema', { content: '', etag: null }, { content: 1, etag: null }],
   ['WorkspaceWriteResponseSchema', { etag: 'e' }, {}],
   ['WorkspaceCreateRequestSchema', { path: 'a', kind: 'dir' }, { path: '', kind: 'dir' }],
+  ['WorkspaceNamesRequestSchema', { names: ['a.md'] }, { names: [] }],
+  ['WorkspaceNamesSchema', { files: [{ name: './a.md', path: 'a.md' }] }, { files: ['a.md'] }],
   ['WorkspaceMoveRequestSchema', { from: 'a', to: 'b' }, { from: 'a' }],
   ['WorkspaceRootRequestSchema', { path: '/x' }, { path: '' }],
   ['WorkspaceUploadResponseSchema', { path: 'a', size: 1 }, { path: 'a' }],

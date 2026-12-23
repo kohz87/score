@@ -27,6 +27,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     )
     .all()
   expect(tables.map((row) => row.name)).toEqual([
+    'agent_folders',
     'agent_lifecycle',
     'agent_paused_tasks',
     'agent_pauses',
@@ -61,7 +62,9 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'coding_releases',
     'coding_run_results',
     'coding_sessions',
+    'command_files',
     'command_intents',
+    'command_looks',
     'credentials',
     'engine_changes',
     'events',
