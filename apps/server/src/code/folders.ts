@@ -9,6 +9,7 @@ import {
 } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
 import { listSharedWorkspaces, projectFolder } from '../domain/workspaces.ts'
+import { isOwnEngine } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import { folderKey, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
@@ -119,6 +120,13 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
     }
   }
 
+  /** Whether Score keeps the folder of this ref itself. To ask another program for it at every step would be too much. */
+  function isInDatabase(ref: FolderRef): boolean {
+    if (ref.startsWith('project:')) return true
+    const engine = port.engines.engineOf(idOf(ref))
+    return engine === null || isOwnEngine(engine)
+  }
+
   async function boxNow(): Promise<CodeFolder['box']> {
     const { ready, reason } = await deps.docker()
     return ready ? { state: 'ready', reason: null } : { state: 'off', reason: reason || NO_BOX }
@@ -175,9 +183,7 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
         .catch(() => (filled = undefined))
       await filled
       const isRef = keyOrRef.includes(':')
-      // To ask Hermes for an agent's folder starts a program, too much for every step. The others' are in the database.
-      if (isRef && (!known.has(keyOrRef) || port.engines.engineOf(idOf(keyOrRef)) !== 'hermes'))
-        await openFiles(keyOrRef)
+      if (isRef && (!known.has(keyOrRef) || isInDatabase(keyOrRef))) await openFiles(keyOrRef)
       const key = isRef ? (known.get(keyOrRef) ?? null) : keyOrRef
       return [...known].flatMap(([ref, its]) => (key !== null && its === key ? [ref] : []))
     },
