@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   BOARD_CHANGES_PER_PAGE,
   BOARD_CHANGES_PER_REQUEST,
+  boardLayerOf,
   type Board,
   type BoardChange,
   type BoardChangeRequest,
@@ -214,12 +215,8 @@ function storedSince(sqlite: DatabaseSync, boardId: string, since: number): Stor
           : change.type === 'connect'
             ? old?.lines?.find(({ id }) => id === change.id)?.by
             : undefined
-      const layer =
-        change.type === 'add'
-          ? (old?.card?.layer ?? seq)
-          : change.type === 'layer'
-            ? (old?.card?.layer ?? (change.to === 'front' ? seq : -seq))
-            : null
+      const given = boardLayerOf(change, seq)
+      const layer = given === null ? null : (old?.card?.layer ?? given)
       return {
         ...{ boardId, seq, changeId, change, by: named({ kind: byKind, id: byId }) },
         ...{ owner: owner ? named(owner) : null, layer, runId, at, undoes },

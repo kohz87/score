@@ -51,8 +51,8 @@ import {
 // The only place that makes the gate, the sandboxes, the runners and the MCP client of Score's own agents (RT.R3-15, invariant
 // R3-15a). The engine gets them, and nobody else can reach a runner.
 
-/** What the server makes after the engine: the tools of rooms, tasks and notes use them. */
-export type LaterParts = Pick<HandlerDeps, 'port' | 'knowledge' | 'orchestrator'>
+/** What the server makes after the engine: the tools of rooms, tasks, notes and boards use them. */
+export type LaterParts = Pick<HandlerDeps, 'port' | 'knowledge' | 'orchestrator' | 'boards'>
 
 /** Makes the agents' screens. What a page may do there is asked of the gate's own table. */
 export type MakeDeskPart = (questions: DeskQuestions) => DeskPart

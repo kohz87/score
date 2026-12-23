@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { tidyBoards } from './domain/boards/tidy.ts'
 import { sweepExpiredApprovals } from './domain/approval-expiry.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { snapshotSessionCosts } from './domain/spend.ts'
@@ -87,6 +88,11 @@ export function startBackgroundServices({
         pruneAuxiliary(db)
       } catch (error) {
         app?.log.error({ err: error }, 'Auxiliary retention prune failed')
+      }
+      try {
+        tidyBoards(db)
+      } catch (error) {
+        app?.log.error({ err: error }, 'Cleaning up deleted boards failed')
       }
       try {
         if (kanbanAttemptsEnabled()) pruneKanbanAttempts(db)

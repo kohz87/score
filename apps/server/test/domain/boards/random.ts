@@ -46,7 +46,8 @@ export function changeOf(
   if (kind === 'add') {
     // Now and then an id that was used before.
     const again = a % 11 === 0 ? ids.cards[b % (ids.cards.length || 1)] : undefined
-    const item = card({ id: again ?? randomUUID(), x, y: b, text: `${mark}: ${n}` })
+    const kind = a % 4 === 1 ? 'frame' : 'sticky'
+    const item = card({ id: again ?? randomUUID(), kind, x, y: b, text: `${mark}: ${n}` })
     if (!again) ids.cards.push(item.id)
     return { type: 'add', item }
   }

@@ -1,4 +1,9 @@
-import type { BoardChange, BoardChangeResult, BoardNewItem } from '@score/contract'
+import {
+  boardLayerOf,
+  type BoardChange,
+  type BoardChangeResult,
+  type BoardNewItem,
+} from '@score/contract'
 
 // What one change does to a board (contract section 28). Pure: the same board and change always give the same answer. The
 // store hands in only the cards and connections that the change can touch; a whole board gives the same.
@@ -104,7 +109,7 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
       if (board.count.cards >= BOARD_ITEMS_MAX) return refused(FULL_OF_CARDS)
       const card: Card = {
         ...change.item,
-        ...{ by: back?.by ?? by, layer: back?.layer ?? seq, textBy: by },
+        ...{ by: back?.by ?? by, layer: back?.layer ?? boardLayerOf(change, seq)!, textBy: by },
         ...{ posSeq: seq, textSeq: seq, layerSeq: seq, deletedSeq: null },
       }
       const count = { ...board.count, cards: board.count.cards + 1 }
@@ -134,7 +139,7 @@ export function applyChange(board: BoardState, change: BoardChange, by: Who, bac
       const card = standing(change.id)
       if (!card) return gone()
       const { layer, layerSeq } = card
-      const next = back?.layer ?? (change.to === 'front' ? seq : -seq)
+      const next = back?.layer ?? boardLayerOf(change, seq)!
       return applied(
         { cards: withCard({ ...card, layer: next, layerSeq: seq }) },
         { card: { layer, layerSeq } },

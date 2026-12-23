@@ -1,10 +1,11 @@
-import type {
-  Board,
-  BoardAuthor,
-  BoardChange,
-  BoardItem,
-  BoardLink,
-  StoredBoardChange,
+import {
+  boardLayerOf,
+  type Board,
+  type BoardAuthor,
+  type BoardChange,
+  type BoardItem,
+  type BoardLink,
+  type StoredBoardChange,
 } from '@score/contract'
 
 // This browser's copy of a board as the server has it (contract section 28, "Applying them"). Pure.
@@ -48,7 +49,7 @@ export function draw(
     case 'add':
       items.set(change.item.id, {
         ...change.item,
-        ...{ textRev: seq, layer: layer ?? seq, by: owner ?? by },
+        ...{ textRev: seq, layer: layer ?? boardLayerOf(change, seq)!, by: owner ?? by },
       })
       return
     case 'move':
@@ -56,7 +57,7 @@ export function draw(
     case 'text':
       return set(change.id, { text: change.text, textRev: seq })
     case 'layer':
-      return set(change.id, { layer: layer ?? (change.to === 'front' ? seq : -seq) })
+      return set(change.id, { layer: layer ?? boardLayerOf(change, seq)! })
     case 'delete':
       items.delete(change.id)
       for (const { id, from, to } of [...links.values()])

@@ -1,12 +1,13 @@
-import type {
-  Board,
-  BoardAuthor,
-  BoardChange,
-  BoardChangeRequest,
-  BoardChangeResult,
-  BoardChanges,
-  BoardNewItem,
-  StoredBoardChange,
+import {
+  boardLayerOf,
+  type Board,
+  type BoardAuthor,
+  type BoardChange,
+  type BoardChangeRequest,
+  type BoardChangeResult,
+  type BoardChanges,
+  type BoardNewItem,
+  type StoredBoardChange,
 } from '@score/contract'
 import { connected, copyOf, draw, YOU, type BoardCopy } from './board-copy.ts'
 
@@ -90,16 +91,16 @@ export class TestBoard {
         }
     }
     const seq = this.copy.seq + 1
-    const layer =
-      change.type === 'add'
-        ? seq
-        : change.type === 'layer'
-          ? change.to === 'front'
-            ? seq
-            : -seq
-          : null
     const stored: StoredBoardChange = {
-      ...{ boardId: this.id, seq, changeId, change, by, owner: null, layer },
+      ...{
+        boardId: this.id,
+        seq,
+        changeId,
+        change,
+        by,
+        owner: null,
+        layer: boardLayerOf(change, seq),
+      },
       ...{ runId: null, at: '2026-12-23T08:00:00.000Z', undoes: null },
     }
     const next = copyOf(this.read())

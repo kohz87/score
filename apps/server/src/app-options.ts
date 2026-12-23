@@ -15,6 +15,7 @@ import type { TerminalManager } from './terminal/manager.ts'
 import type { WebAssets } from './http/web-assets.ts'
 import type { SessionStore } from './auth/session-store.ts'
 import type { UpdateFetcher } from './domain/about.ts'
+import type { Boards } from './domain/boards/boards.ts'
 import type { StreamRouteOptions } from './http/stream.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
@@ -61,6 +62,8 @@ export interface BuildAppOptions {
   media?: MediaStore
   /** The knowledge vault (started by the caller); without it the Knowledge routes are not served. */
   knowledge?: KnowledgeVault
+  /** The same object that the tools of agents have (RT.U2); without it the routes of boards are not served. */
+  boards?: Boards
   /** TLS options for the browser listener; `SNICallback` serves named certificates (tls-names.ts). */
   https?: SecureContextOptions & Pick<TlsOptions, 'SNICallback'>
   webAssets?: WebAssets

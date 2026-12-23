@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { ScoreDb } from '../../db/index.ts'
 import { jobRow } from '../../domain/exchanges/store.ts'
 import { teamRoomId } from '../../domain/team-room.ts'
+import { seedFakeBoards } from './boards-seed.ts'
 import { seedActivityFeed } from './team-seed-activity-feed.ts'
 import { seedDirectChats } from './team-seed-chats.ts'
 import { minutes } from './team-seed-helpers.ts'
@@ -11,6 +13,12 @@ import { seedPinnedDecision, seedQueueResearch, seedReleaseNotes } from './team-
 // shares and pins. The rows are made with the same domain functions real turns use so their reads stay in step.
 //
 // Times are minutes before `nowMs`, so the relative labels in the prototype hold ("just now", "2 min").
+
+/** What every fake start has: the boards, and the team room. */
+export function seedFake(db: ScoreDb): void {
+  seedFakeBoards(db)
+  seedFakeTeam(db.sqlite)
+}
 
 /** Seeds the demo team room once; a second start finds the jobs and changes nothing. */
 export function seedFakeTeam(sqlite: DatabaseSync, nowMs = Date.now()): void {

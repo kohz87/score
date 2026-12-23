@@ -35,6 +35,18 @@ test('one of each kind of change is in the fixtures, and each goes there and bac
   }
 })
 
+test('a new card lies on top, a new frame behind, and only front and back change that later', () => {
+  const add = (kind: contract.BoardNewItem['kind']) =>
+    contract.boardLayerOf({ type: 'add', item: { ...newItem, kind } }, 7)
+  for (const kind of contract.BoardItemKindSchema.options)
+    expect(add(kind), kind).toBe(kind === 'frame' ? -7 : 7)
+  expect(contract.boardLayerOf({ type: 'layer', id: newItem.id, to: 'front' }, 7)).toBe(7)
+  expect(contract.boardLayerOf({ type: 'layer', id: newItem.id, to: 'back' }, 7)).toBe(-7)
+  for (const change of boardChanges)
+    if (change.type !== 'add' && change.type !== 'layer')
+      expect(contract.boardLayerOf(change, 7), change.type).toBeNull()
+})
+
 test('no request names its author or its run, in any kind of change', () => {
   const by = { kind: 'agent', id: 'builder', name: 'Builder' }
   for (const extra of [{ by }, { runId: 'run-1' }, { owner: by }, { undoes: 1 }, { layer: 9 }]) {

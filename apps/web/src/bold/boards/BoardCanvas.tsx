@@ -59,6 +59,7 @@ export function BoardCanvas({
     <div
       ref={scroller}
       className="board-canvas"
+      data-canvas=""
       onPointerDown={onPointerDown}
       onDoubleClick={(event) => {
         const id = cardOf(event)

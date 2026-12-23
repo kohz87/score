@@ -124,6 +124,13 @@ test.describe('the seeded fake team', () => {
     await shot(page, 'recipes')
   })
 
+  test('boards', async ({ page }) => {
+    await page.setViewportSize(desktop)
+    await openBold(page, '/b/boards')
+    await expect(page.getByText('Draft notes')).toBeVisible()
+    await shot(page, 'boards')
+  })
+
   test('agent page', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await openBold(page, '/b/agents/builder')

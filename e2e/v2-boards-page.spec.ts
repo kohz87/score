@@ -1,18 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { agentOf, testCard } from '../apps/web/src/bold/boards/board-test-server.ts'
-import { buildBoardsApp, releasePlan, serveBoards } from './boards-app.ts'
+import { releasePlan, serveBoards } from './boards-app.ts'
 import { pair } from './pair.ts'
 
 // RT.U2-4: the page of boards beside the prototype, measured at its widths, and what only a real browser shows: dragging,
 // two fingers, a click that lands on a card that is drawn anew.
 
 test.use({ serviceWorkers: 'block' })
-
-let app: string
-test.beforeAll(async () => {
-  test.setTimeout(120_000)
-  app = await buildBoardsApp()
-})
 
 const item = (page: Page, text: string) =>
   page.locator('[data-board-item]').filter({ hasText: text })
@@ -22,7 +16,7 @@ const field = (page: Page) => page.getByRole('textbox', { name: 'Text of the car
 async function open(page: Page) {
   const board = releasePlan()
   await pair(page)
-  const server = await serveBoards(page, app, [board])
+  const server = await serveBoards(page, [board])
   await page.goto('/b/boards')
   await expect(item(page, 'Draft notes')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -67,6 +61,7 @@ for (const scheme of ['dark', 'light'] as const)
     { width: 1440, height: 900 },
     { width: 1181, height: 800 },
     { width: 1180, height: 800 },
+    { width: 1100, height: 800 },
     { width: 1000, height: 800 },
     { width: 390, height: 844 },
   ])
@@ -80,13 +75,13 @@ for (const scheme of ['dark', 'light'] as const)
         const [title, first, last, canvas, tools] = await Promise.all([
           edges(page.getByRole('heading', { name: 'Boards' })),
           edges(button(page, '+ Sticky')),
-          edges(button(page, 'Export')),
+          edges(button(page, 'Zoom in')),
           edges(page.locator('.board-canvas')),
           edges(page.locator('.board-tools')),
         ])
         const hint = await edges(page.locator('.board-hint'))
         const nav = phone ? 0 : 76
-        // The title and the tools begin on one line; the hint and Export end on one, as far from the edge.
+        // The title and the tools begin on one line; the hint and the zoom end on one, as far from the edge.
         expect(first.left).toBeCloseTo(title.left, 0)
         expect(size.width - last.right).toBeCloseTo(title.left - nav, 0)
         expect(phone ? hint.left : hint.right).toBeCloseTo(phone ? title.left : last.right, 0)
