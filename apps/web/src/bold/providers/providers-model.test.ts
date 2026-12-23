@@ -128,7 +128,7 @@ test('a request made from any draft is one the contract takes, with a price sour
 
 test('the readers are all named with their engine, and any change of them is another list', () => {
   for (const engine of EngineSchema.options)
-    expect(readersLine([reader('builder', { engine })])).toMatch(/builder \(\w+\)/)
+    expect(readersLine([reader('builder', { engine })])).toMatch(/builder \([\w ]+\)/)
   expect(readersLine([])).toBe('No agent can read it.')
   const list = [reader('builder'), reader('reviewer', { engine: 'hermes' })]
   expect(readersLine(list)).toBe(

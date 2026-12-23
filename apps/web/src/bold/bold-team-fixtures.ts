@@ -73,6 +73,7 @@ export const coder: CodingAgent = {
   advisorModel: null,
   style: { color: '#6B4EFF', shape: 'hexagon' },
   quota: 'Uses your ChatGPT plan quota.',
+  maySchedule: false,
   quotaFloorPercent: 10,
   cli: { state: 'ready', version: '0.160.1', testedVersions: ['0.160.1'], problem: null },
   heldGroups: [],

@@ -1,5 +1,6 @@
-import { CODING_EFFORTS } from '@score/contract'
+import { CODING_EFFORTS, type CodingSignedIn } from '@score/contract'
 import { join } from 'node:path'
+import { z } from 'zod'
 import { checkedEffort } from './types.ts'
 import { inRoots } from './worker-sources.ts'
 import { createClaudeParser } from './claude-parser.ts'
@@ -39,6 +40,22 @@ const WORKSPACE_ALLOWED = [
   'Bash(ls:*)',
 ]
 
+/**
+ * `claude auth status` prints JSON that also names the account. Only `loggedIn` is read, and it has to agree with the exit
+ * code; anything else is "couldn't check".
+ */
+export function claudeSignedIn(exitCode: number | null, stdout: string): CodingSignedIn {
+  let answer: unknown
+  try {
+    answer = JSON.parse(stdout)
+  } catch {
+    return 'unknown'
+  }
+  const { data } = z.object({ loggedIn: z.boolean() }).safeParse(answer)
+  if (exitCode === 0 && data?.loggedIn === true) return 'signed_in'
+  return exitCode === 1 && data?.loggedIn === false ? 'signed_out' : 'unknown'
+}
+
 export const claudeDriver: CodingDriver = {
   // A background sub-agent makes Claude Code report a second result, and one run has one result (claude-parser). With this
   // set the same request runs in the foreground: tested on 2.1.319 (docs/briefs/SA-subagents.md).
@@ -58,7 +75,9 @@ export const claudeDriver: CodingDriver = {
   instructions: 'file',
   verifiedPermissions: ['read-only', 'workspace-write', 'full'],
   warning: null,
-  requiresReadAck: () => false,
+  // Only its own rules keep it from some folders (`claudeDenyRules`): nothing around it does.
+  requiresReadAck: () => true,
+  signInStatus: { args: ['auth', 'status'], since: '2.1.295', read: claudeSignedIn },
   parseVersion(output) {
     return /^(\d+\.\d+\.\d+)\b.*Claude Code/m.exec(output.trim())?.[1] ?? null
   },

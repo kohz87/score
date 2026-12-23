@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { readTaskRow, type TaskRow } from '../../src/domain/score-tasks/rows.ts'
-import { createTask } from '../../src/domain/score-tasks/store.ts'
+import { createTask, moveTask } from '../../src/domain/score-tasks/store.ts'
 import { HttpError } from '../../src/errors.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
@@ -102,6 +102,37 @@ test('a task of a lead for its teammate starts by itself, in the chat of the job
     ...{ origin: 'agent', created_by: 'lead', assignee: 'builder', room_id: 'team' },
     ...{ status: 'ready' },
   })
+})
+
+test('RT.CC-1: a task made in work that no person began says so, until a person starts it', async () => {
+  const source = { app: 'Test', ref: 'one', title: null, link: null, triggerId: 'one', missing: [] }
+  for (const [kind, began] of [
+    [null, null],
+    ['schedule', 'schedule'],
+    ['trigger', 'outside'],
+  ] as const) {
+    const run = turn('lead', 'team', 'working')
+    // The turn answers the opening of its job.
+    sql(
+      'UPDATE messages SET job_id = (SELECT job_id FROM message_runs WHERE run_id = ?1) WHERE id = (SELECT chain_id FROM message_runs WHERE run_id = ?1)',
+      run,
+    )
+    if (kind)
+      sql(
+        'UPDATE jobs SET source = ? WHERE id = (SELECT job_id FROM message_runs WHERE run_id = ?)',
+        ...[JSON.stringify({ ...source, kind }), run],
+      )
+    const { id } = await make(engine('lead', run), { assignee: 'builder' })
+    const stored = () => h.db.sqlite.prepare('SELECT began FROM score_tasks WHERE id = ?').get(id)
+    expect(stored(), String(kind)).toEqual({ began })
+    const at = new Date(now).toISOString()
+    h.db.tx((sqlite) => moveTask(sqlite, id, 'block', at))
+    expect(stored(), String(kind)).toEqual({ began })
+    h.db.tx((sqlite) => moveTask(sqlite, id, 'unblock', at, { author: 'you' }))
+    expect(stored(), String(kind)).toEqual({ began: null })
+    sql("UPDATE jobs SET state = 'done' WHERE is_default = 0")
+    sql("UPDATE message_runs SET state = 'completed' WHERE run_id = ?", run)
+  }
 })
 
 test('R5-6d: anything else waits for the person, and nobody else’s chat gets it', async () => {

@@ -9,7 +9,7 @@ import { turnedOffReason } from './turned-off.ts'
 
 afterEach(cleanup)
 
-const SENTENCE = 'Claude Code is turned off in this version of Score.'
+const SENTENCE = 'Claude Code is turned off. You can turn it on in Settings › Connections.'
 const agent = (cli: Partial<CodingAgent['cli']>): CodingAgent =>
   CodingAgentSchema.parse({
     id: 'old',

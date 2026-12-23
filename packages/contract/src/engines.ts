@@ -26,6 +26,25 @@ export interface EngineCapabilities {
   rewind: 'yes' | 'fresh' | 'no'
 }
 
+/** A coding program: a separate worker that can't lead. */
+const CODING_WORKER: Readonly<EngineCapabilities> = {
+  rooms: true,
+  lead: false,
+  worker: true,
+  approvals: false,
+  compact: false,
+  memory: false,
+  skills: false,
+  subagents: false,
+  tasks: false,
+  schedules: false,
+  screen: false,
+  quota: true,
+  apiCost: false,
+  ownProviders: false,
+  rewind: 'fresh',
+}
+
 export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabilities>>> = {
   hermes: {
     rooms: true,
@@ -61,21 +80,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     ownProviders: true,
     rewind: 'yes',
   },
-  codex: {
-    rooms: true,
-    lead: false,
-    worker: true,
-    approvals: false,
-    compact: false,
-    memory: false,
-    skills: false,
-    subagents: false,
-    tasks: false,
-    schedules: false,
-    screen: false,
-    quota: true,
-    apiCost: false,
-    ownProviders: false,
-    rewind: 'fresh',
-  },
+  codex: CODING_WORKER,
+  // Where the person switched it on (RT.CC-1); its agents have no engine while it is off.
+  'claude-code': CODING_WORKER,
 }
