@@ -1661,11 +1661,23 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
 - `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
+- `apps/server/src/desks/` — desks: a confined screen with one browser; `types.ts` has `Desks`, their sockets and states.
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.
 - `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
 - `apps/server/src/desks/view/png.ts` — RGBX to PNG.
 - `apps/server/src/desks/view/screens.ts` — screen registry, safety checks, frames, takeover input.
+- `apps/server/src/desks/browser/` — drives a desk's browser over its control line (Chrome DevTools protocol); every answer is taken as hostile.
+- `apps/server/src/desks/browser/protocol.ts` — the only list of methods and events, with the schema of each answer.
+- `apps/server/src/desks/browser/wire.ts` — `createWire`: messages, limits, one end per request.
+- `apps/server/src/desks/browser/types.ts` — `Browser`, `PageState`, `Element`, `BrowserError`, waiting times.
+- `apps/server/src/desks/browser/page.ts` — `createBrowser`: open, read, look, act, back, scroll, one at a time.
+- `apps/server/src/desks/browser/tab.ts` — the one tab: attaching, loading, dialogs, new windows, held requests.
+- `apps/server/src/desks/browser/leave.ts` — asks `onLeave` once per new site and action; silence is a no.
+- `apps/server/src/desks/browser/read-page.ts` — the accessibility tree as text and elements; which fields hold a secret.
+- `apps/server/src/desks/browser/page-text.ts` — a page's texts for one line; `targetOf`, an element as a card names it.
+- `apps/server/src/desks/browser/act.ts` — click, type and keys; reads the element again right before.
+- `apps/server/src/desks/browser/fake-browser.ts`, `fake-pages.ts` — a made-up browser and its pages, for tests and fake mode.
 - `apps/server/src/start-server-work.ts` — joins Score's tasks and jobs: recovery, wake, 30 s tick, close.
 - `apps/server/src/start-server-work-seed.ts` — fake mode's tasks and jobs (`SCORE_E2E_SEED_WORK=1`).
 - `apps/server/src/history-reset-work.ts` — ends Score's own work on a history reset.
@@ -1786,6 +1798,7 @@ likely to be the entry point for a change.
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
+- `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
