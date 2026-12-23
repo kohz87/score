@@ -1126,6 +1126,7 @@ likely to be the entry point for a change.
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
 - `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes (`http/apps.ts`, `http/app-ask.ts`), `createAsker`, `createRenewal`, the `apps.*` tools and `tidy.ts` aren't started by the server yet (RT.U3-8).
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
+- `apps/server/src/code/` — Code (RT.U4): the folders a person opens there and the event when one changed. Its routes (`http/code-files.ts`, `http/code-git.ts`) and `changed.ts` aren't started by the server yet (RT.U4-9).
 - `apps/server/src/code/` — Code (RT.U4): the folders a person opens there, the event when one changed, the terminal and what a person is asked. Its routes (`http/code-files.ts`, `http/code-commands.ts`), `changed.ts`, `asks.ts`, `command.ts` and `tidy.ts` aren't started by the server yet (RT.U4-9).
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1673,6 +1674,8 @@ likely to be the entry point for a change.
 - `apps/server/src/http/code-files.ts` — `/api/code/folders`: the list, and the file routes of `folder-files.ts` on an agent's folder or a project.
 - `apps/server/src/code/folders.ts` — `agent:<id>` or `project:<id>`: the only place that opens a folder of Code; its key, name, Git and box, and which refs are one folder.
 - `apps/server/src/code/changed.ts` — `code.folder.changed`: after Score's writes, commands and agents' steps, at most once a second.
+- `apps/server/src/http/code-git.ts` — the Git routes of Code, whose name stands on commits (`meta`, `code.author`), and the answer to a repeated `POST`.
+- `apps/server/src/code/git/` — Git in the box (RT.U4-4): `code-git.ts` (all a person can ask, one after another in a folder), `git-args.ts` (every argument and variable Git gets), `box-program.ts` (the fixed program inside the box: compares what was seen, acts, reads the state), `git-run.ts` (one start and its checked answer), `git-rows.ts` (its rows in `code_commands`), `git-parse.ts` (Git's output as the contract has it, pure), `refs.ts` (names of branches), `refusals.ts` (why not, in sentences), `undo-store.ts` (discarded changes, 7 days, in Score's folder).
 - `apps/server/src/code/command.ts` — the terminal of Code: a person's line in the Docker sandbox, its output piece by piece, Stop, and what a restart does to it.
 - `apps/server/src/code/command-store.ts` — the rows of `code_commands`; one command at a time in a folder.
 - `apps/server/src/code/line-check.ts` — whether a line runs, asks or is refused, with the sentences (pure).
@@ -1925,6 +1928,8 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`. `apps-stage.ts`, the real routes over a store of their own for `e2e/v2-apps.spec.ts`.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
+- `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; `helpers.ts`, an agent, two projects and a clock turned by hand.
+- `apps/server/test/code/git/` — Git in Code with real Git on folders of the test: every act, the traps an agent can leave, any names, no text lost; `helpers.ts` starts the box's program here.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
