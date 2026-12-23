@@ -181,6 +181,12 @@ describe('theme engine', () => {
     expect(failsProtectedContrast({ colors: { dark: { 'ink-muted': '#222222' } } }, 'dark')).toBe(
       true,
     )
+    // Read on a card (7.2:1), not on the ground (3.2:1), which the bars' buttons wear (RT.U1-34).
+    const ground = { ground: '#a8a8a8', card: '#ffffff', 'ink-muted': '#565656', muted: '#565656' }
+    expect(failsProtectedContrast({ colors: { light: ground } }, 'light')).toBe(true)
+    expect(
+      failsProtectedContrast({ colors: { light: { ...ground, ground: '#ffffff' } } }, 'light'),
+    ).toBe(false)
     expect(failsProtectedContrast({}, 'light')).toBe(false)
     expect(failsProtectedContrast({}, 'dark')).toBe(false)
   })

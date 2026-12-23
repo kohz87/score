@@ -1,5 +1,5 @@
 /* protected.css is at its size limit: the Agents page's subagent setup card (SA.1, the colours of a needs-you card) and the
-   chat picker (RT.U1-4), the chat's amber cards and job-line link (RT.U1-8), the move from Hermes (RT.R7-6) and the asks of Code (RT.U4-8). */
+   chat picker (RT.U1-4), the chat's amber cards and job-line link (RT.U1-8), the move from Hermes (RT.R7-6), the asks of Code (RT.U4-8), and the bars' buttons and the selects (RT.U1-34). */
 @layer score-protected {
   html[data-look='custom'] [data-ui='bold'] .bold-subagent-setup[data-protected] {
     background-color: #ececf1 !important;
@@ -244,5 +244,21 @@
     display: flex !important;
     overflow: hidden !important;
     background-color: var(--card) !important;
+  }
+  /* RT.U1-34: the bell, More and Settings in the bars wear the bar's own ground, as opaque as the card the rule for
+     `raised` gives them: on a card of another colour they looked chosen, more so than the page that is open. The engine
+     checks this pair at AA too (themes/engine.ts). */
+  html[data-look='custom']
+    [data-ui='bold']
+    :is(.bold-rail, .bold-tabbar)
+    [data-protected='raised']:not([aria-current='page']) {
+    background-color: var(--bg) !important;
+  }
+  /* RT.U1-34: pictures behind protected things are taken away, and with them went Score's own arrow of a select, which
+     then looked like a text field. The browser draws its own. */
+  html[data-look='custom'] [data-ui='bold'] select[data-protected]:not([multiple], [size]),
+  html[data-look='custom'] [data-ui='bold'] [data-protected] select:not([multiple], [size]) {
+    appearance: auto !important;
+    padding-right: var(--s2) !important;
   }
 }

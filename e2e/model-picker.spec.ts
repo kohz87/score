@@ -1,51 +1,15 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { acquireLock } from './locks.ts'
 import { expectJoined, fillHermes } from './add-agent-helpers.ts'
+import { removeLeftAgent } from './left-agents.ts'
 import { pair } from './pair.ts'
 
-const web = { 'x-score-client': 'web' }
 // A deleted agent's name is retired for good, and a failed run leaves its agent behind: each repeat and retry gets its
 // own name (the first keeps the plain one).
 const helperName = (info: { repeatEachIndex: number; retry: number }) =>
   info.repeatEachIndex || info.retry
     ? `picker-helper-${info.repeatEachIndex}-${info.retry}`
     : 'picker-helper'
-
-// Other specs count the team's agents (team.spec.ts, bold-team.spec.ts): whatever happened above, the helper must go.
-async function removeHelper(page: Page, id: string) {
-  const live = async () => {
-    const response = await page.request.get('/api/agents')
-    if (!response.ok()) return undefined
-    const body = (await response.json()) as {
-      items: { id: string; lifecycle?: { state?: string } }[]
-    }
-    return body.items.find((agent) => agent.id === id && agent.lifecycle?.state !== 'removed')
-  }
-  if (!(await live())) return
-  // A creation that was still running when the test stopped has to finish before the agent can be deleted.
-  await expect.poll(async () => (await live())?.lifecycle?.state, { timeout: 30_000 }).toBe('ready')
-  const preview = await page.request.post('/api/agents/preview', {
-    headers: web,
-    data: { kind: 'delete', agentId: id },
-  })
-  const { hash } = (await preview.json()) as { hash: string }
-  const removal = await page.request.delete(`/api/agents/${id}`, {
-    headers: { ...web, 'Idempotency-Key': crypto.randomUUID() },
-    data: { typedName: id, previewHash: hash },
-  })
-  const { id: opId } = (await removal.json()) as { id: string }
-  await expect
-    .poll(
-      async () =>
-        (
-          (await (await page.request.get(`/api/agents/operations/${opId}`)).json()) as {
-            state: string
-          }
-        ).state,
-      { timeout: 30_000 },
-    )
-    .toBe('completed')
-}
 
 // The helper is on the team for a moment (reports.spec.ts and team.spec.ts count agents) and the chosen-models list is
 // server-wide (model-settings.spec.ts narrows it for a moment): hold both locks, see locks.ts.
@@ -55,7 +19,7 @@ test.beforeEach(async () => {
 })
 test.afterEach(async ({ page }, testInfo) => {
   try {
-    await removeHelper(page, helperName(testInfo))
+    await removeLeftAgent(page, helperName(testInfo))
   } finally {
     for (const free of release.reverse()) free()
     release = []

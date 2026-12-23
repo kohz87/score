@@ -63,8 +63,15 @@ export const exceptions: Exception[] = [
     reason: 'a note as typed and the same note as read, beside each other: two texts, not a row',
   },
   {
-    selector: '.cm-editor, .code-diff-lines, .chat-code, pre, .chat-markdown, .xterm',
+    selector:
+      '.cm-editor, .code-diff-lines, .change-lines, .chat-code, pre, .chat-markdown, .xterm',
     reason: 'written text and code: lists, quotes and lines have indents of their own',
+  },
+  {
+    selector: '.change-card',
+    checks: ['lists'],
+    reason:
+      'the prototype’s .diff, part of a message: 12 px inside, and its lines reach both edges',
   },
   {
     selector: '.bold-rail',

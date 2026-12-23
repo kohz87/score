@@ -40,7 +40,27 @@ export function from(room: Locator, id: string): Locator {
   return room.getByRole('article', { name: new RegExp(`^Message from ${id}`) })
 }
 
-/** Removes a coding agent through "Remove {name}" in the section menu on its page (a coding agent only asks to confirm). */
+/**
+ * What opens the Remove panel on an agent's page: "Remove {name}" at the end of the row of sections, and on a phone,
+ * where that stood past the right edge, the ⋯ menu of the head (U1-32h). Focus comes back to it when the panel closes.
+ */
+export function removeOpener(page: Page, id: string): Locator {
+  return page.viewportSize()!.width > 860
+    ? page
+        .getByRole('navigation', { name: 'Sections' })
+        .getByRole('button', { name: `Remove ${id}` })
+    : page.getByRole('button', { name: 'More actions', exact: true })
+}
+
+/** Opens the Remove panel of the agent whose page is open, as a person does at this width, and returns the panel. */
+export async function openRemovePanel(page: Page, id: string): Promise<Locator> {
+  await removeOpener(page, id).click()
+  if (page.viewportSize()!.width <= 860)
+    await page.getByRole('menuitem', { name: `Remove ${id}` }).click()
+  return page.getByRole('group', { name: `Remove ${id}` })
+}
+
+/** Removes a coding agent through "Remove {name}" on its page (a coding agent only asks to confirm). */
 export async function removeCodingAgent(page: Page, id: string): Promise<void> {
   // A test that failed before it made the agent has nothing to remove (and must show its own failure, not this one).
   const list = (await (await page.request.get('/api/agents')).json()) as {
@@ -48,13 +68,7 @@ export async function removeCodingAgent(page: Page, id: string): Promise<void> {
   }
   if (!list.items.some((agent) => agent.id === id && agent.lifecycle?.state !== 'removed')) return
   await page.goto(`/b/agents/${encodeURIComponent(id)}`)
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('button', { name: `Remove ${id}` })
-    .click()
-  await page
-    .getByRole('group', { name: `Remove ${id}` })
-    .getByRole('button', { name: 'Remove', exact: true })
-    .click()
+  const panel = await openRemovePanel(page, id)
+  await panel.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page).toHaveURL(/\/b\/agents$/)
 }

@@ -61,6 +61,8 @@ for (const [width, height] of [
     const frame = page.frameLocator('.app-run-box iframe').frameLocator('iframe')
     await expect(frame.getByText('Stand-up timer')).toBeVisible()
     await expect(page.locator('.app-run-row [role=status]')).toHaveText('')
+    // The maker's face comes with the agents, after the app.
+    await expect(page.locator('.app-run-about svg')).toBeVisible()
     const before = await drawn(page)
 
     await propose(stage, timer, TRIES)

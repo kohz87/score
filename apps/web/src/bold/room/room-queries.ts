@@ -18,6 +18,7 @@ import { reduceMessages, type MessagePageData } from '../../routes/chat/queries.
 import { fetchCompleteJobs, fetchCompleteTeamRoom } from '../bold-job-reads.ts'
 import { dropCachedJobFromSearch } from '../bold-search-queries.ts'
 import { withChangedSubagents } from '../subagents/job-subagent-cache.ts'
+import { changeCachedTopic } from './chat-page-queries.ts'
 import { isEveryoneRoom, withExchange } from './room-model.ts'
 
 /** The job read model as it now ships: `job.upserted` carries every field the tabs need. */
@@ -89,9 +90,8 @@ export function changeCachedJob(queryClient: QueryClient, job: Job, change: JobL
       queryKey: ['bold', 'room-messages-seek', job.roomId, job.id],
       exact: false,
     })
-    // The chat's merged conversation drops the topic on delete; an undo needs it read again.
-    queryClient.removeQueries({ queryKey: ['bold', 'room-messages-all', job.roomId], exact: false })
   }
+  changeCachedTopic(queryClient, job, change === 'delete')
 }
 
 /**

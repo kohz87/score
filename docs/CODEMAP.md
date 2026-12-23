@@ -1139,7 +1139,7 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
 - `apps/web/src/themes/sanitise.score-approval.test.ts` — R3-16b: no look names or reaches a part of the card.
-- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards and the questions of Code.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards, the questions of Code, and the ground of the bars' own buttons.
 - `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
 - `apps/web/src/styles/protected-asks.test.ts` — the questions of Code are on the protected list, out of a theme's reach and in Score's own colours.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
@@ -2345,6 +2345,7 @@ likely to be the entry point for a change.
 - `e2e/bold-room-menu-spec-helpers.ts` — shared menu viewport setup and room/job menu helpers.
 - `e2e/bold-thread-helpers.ts` — thread fixtures, topic navigation, recipe and budget-pause data for bold-thread specs.
 - `e2e/themes-fixtures.ts` — theme packages and screenshots used by theme specs.
+- `e2e/themes-idle-controls.spec.ts` — under every built-in theme only the open page looks chosen in the bars, and the chat picker has its arrow.
 - `e2e/themes-protection-helpers.ts` — protected-surface theme helpers and readability measurement for protection specs.
 - `e2e/visual-fixtures.ts` — merged visual-test fixture table and stream hello.
 - `e2e/themes-safety-helpers.ts` — shared hostile theme for the theme safety specs.
@@ -2372,6 +2373,7 @@ likely to be the entry point for a change.
 - `e2e/workflow-fixtures-coding.ts` — coding workflow team, definition, run and preflight fixtures.
 - `e2e/workflow-fixtures-graphs.ts` — routed failure, rejection and join workflow graph fixtures.
 - `e2e/locks.ts` — cross-worker test locks.
+- `e2e/left-agents.ts` — takes away an agent a test left behind, for its `afterEach`.
 - `e2e/global-setup.ts` — pairs the browser every spec of the shared server starts with.
 - `e2e/global-teardown.ts` — shared fake-server teardown.
 - `e2e/now-fixture.ts` — deterministic clock fixture.
