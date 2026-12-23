@@ -31,12 +31,24 @@ test('the hourly pass drops old reasoning text and stale knowledge write rows on
   const think = db.sqlite.prepare('INSERT INTO run_thinking (run_id, seq, text) VALUES (?, 1, ?)')
   think.run('old', 'ancient thoughts')
   think.run('new', 'fresh thoughts')
+  for (const id of ['old', 'new']) {
+    db.sqlite
+      .prepare(
+        `INSERT INTO tool_calls (run_id, seq, tool, status, started_at) VALUES (?, 1, 'terminal', 'ok', '2026-10-08T00:00:00.000Z')`,
+      )
+      .run(id)
+    db.sqlite.prepare('INSERT INTO tool_results (run_id, seq, text) VALUES (?, 1, ?)').run(id, id)
+  }
   const write = db.sqlite.prepare('INSERT INTO knowledge_agent_writes (agent_id, at) VALUES (?, ?)')
   write.run('lead', now - 25 * 3_600_000)
   write.run('lead', now - 3_600_000)
-  expect(pruneAuxiliary(db, { now })).toEqual({ thinking: 1, knowledgeWrites: 1, mcpPosts: 0 })
+  expect(pruneAuxiliary(db, { now })).toEqual({
+    ...{ thinking: 1, stepResults: 1, knowledgeWrites: 1, mcpPosts: 0 },
+  })
   expect(db.sqlite.prepare('SELECT run_id FROM run_thinking').all()).toEqual([{ run_id: 'new' }])
   expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM knowledge_agent_writes').get()?.n).toBe(1)
+  expect(db.sqlite.prepare('SELECT run_id FROM tool_results').all()).toEqual([{ run_id: 'new' }])
+  expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM tool_calls').get()?.n).toBe(2)
   // The run itself stays.
   expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM runs').get()?.n).toBe(2)
 })

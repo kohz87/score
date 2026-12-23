@@ -16,6 +16,7 @@ import { chargeObservation } from '../../domain/orchestration/ops.ts'
 import { closeRunQuestions, requestRunQuestion, settleRunQuestion } from '../../domain/questions.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
+import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { redactBounded } from '../../redact.ts'
 import { redactRunPayload } from './gateway.ts'
 import { ProfileNameSchema } from './paths.ts'
@@ -215,19 +216,20 @@ export function translateRunEvent(
       // The wire carries no call id. Hermes runs parallel calls concurrently but emits their completions in the
       // original call order (agent/tool_executor.py), so a completion belongs to the OLDEST running call of that name.
       if (completed) {
-        sqlite
+        const ended = sqlite
           .prepare(
-            `UPDATE tool_calls SET status = ?, ended_at = ?, duration_ms = ?, result_preview = ? WHERE run_id = ? AND seq = (SELECT seq FROM tool_calls WHERE run_id = ? AND tool = ? AND status = 'running' ORDER BY seq ASC LIMIT 1)`,
+            `UPDATE tool_calls SET status = ?, ended_at = ?, duration_ms = ?, result_preview = ? WHERE run_id = ? AND seq = (SELECT seq FROM tool_calls WHERE run_id = ? AND tool = ? AND status = 'running' ORDER BY seq ASC LIMIT 1) RETURNING seq`,
           )
-          .run(
+          .get(
             completed.error ? 'error' : 'ok',
             at,
             Math.round(completed.duration * 1000),
-            redactBounded(completed.preview, 2000).slice(0, 500),
+            resultPreview(completed.preview),
             row.id,
             row.id,
             completed.tool,
-          )
+          ) as { seq: number } | undefined
+        if (ended) keepResult(sqlite, row.id, ended.seq, completed.preview)
       }
       // The reply under way shows the tool as a running card, then as done (PLAN 5.39).
       if (started || completed) drafts.push(...liveActivityDraft(sqlite, row.id))

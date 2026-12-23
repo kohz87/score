@@ -11,6 +11,7 @@ import { CodeView } from './BoldWorkbenchCodeView.tsx'
 import { DraftFile } from './BoldWorkbenchFile.tsx'
 import { LooseComments } from './BoldWorkbenchLooseComments.tsx'
 import { ScreenView } from './BoldWorkbenchScreenView.tsx'
+import { agentFile } from './chats/files-model.ts'
 import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
 import './bold-workbench.css'
 
@@ -33,8 +34,9 @@ function Note({ children, alert = false }: { children: ReactNode; alert?: boolea
 }
 
 /**
- * The File tab: one result of the job (a changed file, a file an agent handed over, or an agent's screen) as what it is,
- * beside the chat. What it shows comes from the job's Workbench read, which the server derives from recorded work.
+ * The File tab: one result of the job (a changed file, a file an agent handed over, or an agent's screen), or a file of an
+ * agent's folder, as what it is, beside the chat. Results come from the job's Workbench read, which the server derives
+ * from recorded work.
  */
 export function PanelFile({
   onBack,
@@ -54,8 +56,32 @@ export function PanelFile({
         </button>
         {cue}
       </div>
-      <OpenFile {...asked} />
+      {asked.work === 'file' ? (
+        <AgentFile name={asked.file} agents={asked.agents} />
+      ) : (
+        <OpenFile {...asked} />
+      )}
     </div>
+  )
+}
+
+/** A file of an agent's folder that a message names (RT.U1-13): read from the folder, whatever the job made. */
+function AgentFile({ name, agents }: { name: string | null; agents: AgentSummary[] }) {
+  const file = agentFile(name)
+  if (!file)
+    return (
+      <div className="bold-file-scroll">
+        <Note alert>This link names no file.</Note>
+      </div>
+    )
+  const id = `file:${name}`
+  const draft = {
+    kind: 'draft' as const,
+    ...{ id, agentId: file.agentId, title: file.path, at: '' },
+    target: { kind: 'workspace' as const, path: file.path },
+  }
+  return (
+    <DraftFile key={id} draft={draft} agent={agents.find((agent) => agent.id === file.agentId)} />
   )
 }
 

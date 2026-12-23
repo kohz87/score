@@ -2,11 +2,13 @@ import type { AgentSummary, Workbench } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { ApiError } from '../data/api.ts'
 import { CodeBlock, Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
 import { boldAgentWorkspaceLink } from './bold-links.ts'
 import { AgentName } from './BoldWorkbenchAgentName.tsx'
+import { agentFileLink } from './chats/files-model.ts'
 import { CopyButton, PanelFileFrame } from './PanelFileFrame.tsx'
 import { fileKind, fileLanguage, hasPreview, readableText, type FileKind } from './file-kind.ts'
 import './bold-workbench-file.css'
@@ -57,7 +59,25 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
       />
     )
   if (kind === 'table') return <CsvTable text={text} />
-  return <Markdown text={text} workspace={{ agentId: draft.agentId, agentIds: [draft.agentId] }} />
+  return (
+    <Markdown
+      text={text}
+      workspace={{
+        agentId: draft.agentId,
+        agentIds: [draft.agentId],
+        linkFor: (target, search) => agentFileLink(search, target),
+      }}
+    />
+  )
+}
+
+/** Whether a file that is not read as text is in the agent's folder: a picture or a PDF. */
+async function look(draft: Draft, signal: AbortSignal): Promise<null> {
+  const response = await fetch(address(draft), {
+    ...{ method: 'HEAD', credentials: 'same-origin', signal },
+  })
+  if (response.status === 404) throw new ApiError(404, 'not_found', 'Not found.')
+  return null
 }
 
 /** A file an agent handed over, shown as what it is (RT.U1-11): page, picture, table, text or code. */
@@ -68,18 +88,25 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
   const reads = kind !== 'picture' && kind !== 'pdf'
   const file = useQuery({
     queryKey: ['bold', 'file-text', draft.id],
-    enabled: reads,
+    enabled: reads || draft.target.kind === 'workspace',
     retry: false,
     // The agent can write the file again: look when it is opened again.
     staleTime: 0,
     gcTime: 0,
-    queryFn: ({ signal }) => loadText(draft, signal),
+    queryFn: ({ signal }) => (reads ? loadText(draft, signal) : look(draft, signal)),
   })
   const text = file.data
   const shown = text && text.length > MAX_SHOWN ? text.slice(0, MAX_SHOWN) : text
   const preview = hasPreview(kind) && !source
+  const gone = file.error instanceof ApiError && file.error.status === 404
   let body
-  if (kind === 'pdf')
+  if (gone)
+    body = (
+      <p className="bold-file-note" role="alert">
+        This file isn’t there. It may have been moved or deleted.
+      </p>
+    )
+  else if (kind === 'pdf')
     body = <p className="bold-file-note">Score doesn’t show PDF files. Download it to read it.</p>
   else if (broken || file.isError)
     body = (

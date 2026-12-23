@@ -4,14 +4,14 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { nestSubagentCalls } from '../../components/subagent.ts'
 import { agentTextColor } from './agent-text-color.ts'
 import { MessageActions } from './MessageActions.tsx'
+import { MessagePlaceContext, useMessagePlace } from './message-files.ts'
 import { Part, partKey } from './MessageParts.tsx'
 import { StopReply } from './MessageStopReply.tsx'
-import type { Expansion, FilePart, PanelLink, ToolPart } from './message-item-types.ts'
+import type { Expansion, ToolPart } from './message-item-types.ts'
 import { ReplyStatus } from './ReplyStatus.tsx'
 import { speedLine } from './speed-format.ts'
 import { StepHead } from './StepHead.tsx'
 import { cutRunHead, stepPlaces } from './step-model.ts'
-import type { WorkspaceTarget } from './workspace-link.ts'
 
 export function MessageItem({
   message,
@@ -21,19 +21,10 @@ export function MessageItem({
   bold = false,
   importedLabel,
   versionControl,
-  workspaceLinkFor,
-  workspacePrepare,
-  fileLinkFor,
   approvalPointerIds,
 }: {
   message: Message
   agents: AgentSummary[]
-  /** Where `workspace://` links open (the bold room: the job's Workbench); classic keeps the Team › Workspace link. */
-  workspaceLinkFor?: (target: WorkspaceTarget) => string
-  /** Refresh a stale Results read before the bold room opens a workspace link. */
-  workspacePrepare?: (target: WorkspaceTarget) => Promise<void>
-  /** Where an agent's file opens in the bold room (its panel); null keeps the chip's own way. */
-  fileLinkFor?: (part: FilePart) => PanelLink | null
   /** A message of a previous version (PLAN 5.33): greyed, no actions. */
   readOnly?: boolean
   /** In a chat that can only be read (its agent left): looks as usual, offers no change. */
@@ -47,6 +38,7 @@ export function MessageItem({
   /** Pending approvals that live in the bold strip: their message part is a pointer, not a second decision card. */
   approvalPointerIds?: ReadonlySet<string>
 }) {
+  const here = useMessagePlace(message)
   const imported = message.id.startsWith('import:')
   const author = message.author
   const agent =
@@ -136,44 +128,44 @@ export function MessageItem({
               {expansion.version > 0 && expansion.open ? 'Collapse all' : 'Expand all'}
             </button>
           )}
-          {message.parts.map((part, index) => {
-            if (part.kind === 'tool' && nesting.hidden.has(part)) return null
-            const place = places.get(index)
-            // The head and the part keep fixed slots under the part's own key: nothing wraps a run, so a step
-            // that stops or starts being first is not remounted and stays open.
-            return (
-              <Fragment key={partKey(message.parts, index)}>
-                {place?.first && (
-                  <StepHead
-                    name={shownName}
-                    color={stepColor ? agentTextColor(stepColor) : 'inherit'}
+          <MessagePlaceContext value={here}>
+            {message.parts.map((part, index) => {
+              if (part.kind === 'tool' && nesting.hidden.has(part)) return null
+              const place = places.get(index)
+              // The head and the part keep fixed slots under the part's own key: nothing wraps a run, so a step
+              // that stops or starts being first is not remounted and stays open.
+              return (
+                <Fragment key={partKey(message.parts, index)}>
+                  {place?.first && (
+                    <StepHead
+                      name={shownName}
+                      color={stepColor ? agentTextColor(stepColor) : 'inherit'}
+                      place={place}
+                      cut={index === cutHead}
+                      live={message.streaming}
+                    />
+                  )}
+                  <Part
+                    approvalPointerIds={approvalPointerIds}
+                    nested={
+                      part.kind === 'tool' && part.callId
+                        ? (nesting.children.get(part.callId) ?? [])
+                        : []
+                    }
                     place={place}
-                    cut={index === cutHead}
-                    live={message.streaming}
+                    part={part}
+                    agents={agents}
+                    message={message}
+                    expansion={expansion}
+                    authorName={name}
+                    readOnly={readOnly || locked}
+                    previous={readOnly}
+                    bold={bold}
                   />
-                )}
-                <Part
-                  workspaceLinkFor={workspaceLinkFor}
-                  workspacePrepare={workspacePrepare}
-                  fileLinkFor={fileLinkFor}
-                  approvalPointerIds={approvalPointerIds}
-                  nested={
-                    part.kind === 'tool' && part.callId
-                      ? (nesting.children.get(part.callId) ?? [])
-                      : []
-                  }
-                  place={place}
-                  part={part}
-                  agents={agents}
-                  message={message}
-                  expansion={expansion}
-                  authorName={name}
-                  readOnly={readOnly || locked}
-                  bold={bold}
-                />
-              </Fragment>
-            )
-          })}
+                </Fragment>
+              )
+            })}
+          </MessagePlaceContext>
         </div>
         {writing && <ReplyStatus message={message} />}
         {!readOnly && message.streaming && !you && !message.id.startsWith('pending-') && (

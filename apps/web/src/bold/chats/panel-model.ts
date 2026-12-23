@@ -8,8 +8,10 @@ export const PANEL_MIN = 300
  * The chat column is never narrower than this beside the panel; without the room for it the panel is a sheet. Every
  * `main` below is the main area less the side room at both edges of the column (use-panel.ts).
  */
-export const ROOM_MIN = 640
+export const ROOM_MIN = 560
 export const RESIZER = 6
+/** Beside the chat the panel has room for at least this: its four tabs are whole then. With less it is a sheet. */
+export const PANEL_BESIDE = 380
 
 const WIDTH_KEY = 'score.panel.width'
 /** The step a key moves the separator by; Shift makes it the bigger one. */
@@ -19,14 +21,14 @@ const BIG_STEP = 64
 /** Query parameters whose change moves the person to another conversation. */
 const CHAT_KEYS = ['room', 'with', 'chat', 'job', 'message', 'ref'] as const
 /** The `?work=` values that open a file in the panel (`graph` and `results` open tabs of their own). */
-export const VIEWER_WORK = ['workbench', 'code', 'screen', 'draft'] as const
+export const VIEWER_WORK = ['workbench', 'code', 'screen', 'draft', 'file'] as const
 export function isViewerWork(work: string | null): boolean {
   return work !== null && (VIEWER_WORK as readonly string[]).includes(work)
 }
 
-/** Whether the narrowest panel fits beside the narrowest chat column; when it doesn't, it opens over the chat. */
+/** Whether a panel with whole tabs fits beside the narrowest chat column; when it doesn't, it opens over the chat. */
 export function panelFits(main: number, list: number): boolean {
-  return main - list - RESIZER - ROOM_MIN >= PANEL_MIN
+  return main - list - RESIZER - ROOM_MIN >= PANEL_BESIDE
 }
 
 /** The widest panel for a main area `main` px wide, with a chat list `list` px wide (0 when hidden). */

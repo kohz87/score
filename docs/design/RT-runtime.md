@@ -150,6 +150,7 @@ Files in `runtimes/score/`: `engine.ts` (start, stop, recovery), `loop.ts` (a st
 | Tool calls in one step | 16 | The rest get an error result |
 | Shell command | 2 min, up to 10 on request | Its container or sandbox is killed; the result says so |
 | Tool result for the model | 64 KB, start and end kept | Cut after the keys are removed, with the number of bytes left out |
+| Tool result kept for people | 16 KB, start and end kept | Cut after the keys are removed, with the number of bytes left out |
 | Reply text per turn | 1 MB | `failed`, `output_limit` |
 | Score turns at once | 8 places | Others stay pending. A turn that waits for a person gives its place back and takes one again before it goes on; so does a turn whose helpers all wait for the person, before a helper of it goes on |
 
@@ -189,7 +190,7 @@ There is no new stream event.
 | Turn admitted | `runs` row | `run.updated` |
 | Text | `appendRunMessage`, as coding turns (`runtimes/coding/translate-events.ts:70-72`) | message events |
 | Thinking | `run_thinking`, redacted, 4096 characters | with the reply |
-| Tool start and end | `tool_calls` | `log.line`, live activity, Watch frames |
+| Tool start and end | `tool_calls` with the result's first 500 bytes; a longer result up to 16 KB in `tool_results`, kept 30 days | `log.line`, live activity, Watch frames, with those 500 bytes. The rest is read when a person opens the step, never sent as an event |
 | Gate asks | `approvals` row, run `waiting_for_approval` | `approval.requested`, `run.updated` |
 | Step committed | transcript, `model_calls`, run totals | `run.updated` |
 | Turn ended | terminal state, tokens, cost, `completeRunMessage` | `run.updated`, message events |

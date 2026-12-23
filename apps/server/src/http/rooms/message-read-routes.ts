@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { StepResult } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../../auth/human.ts'
@@ -11,9 +12,11 @@ import {
   markRoomRead,
   messagePage,
 } from '../../domain/rooms.ts'
+import { readResult } from '../../domain/step-results.ts'
+import { HttpError } from '../../errors.ts'
 import { snapshot } from '../../hub/snapshot.ts'
 import type { RoomRouteDeps } from './context.ts'
-import { ParamsSchema, QuerySchema } from './route-schemas.ts'
+import { ParamsSchema, QuerySchema, StepParamsSchema } from './route-schemas.ts'
 
 export function registerMessageReadRoutes(app: FastifyInstance, deps: RoomRouteDeps): void {
   const { db, ingest } = deps
@@ -59,6 +62,14 @@ export function registerMessageReadRoutes(app: FastifyInstance, deps: RoomRouteD
         },
       })
     return { asOfSeq: page.asOfSeq, ...page.data }
+  })
+
+  // A step's whole result, read when a person opens it: the list and the events carry its beginning only (RT.U1-13).
+  app.get('/api/rooms/:roomId/messages/:messageId/steps/:step', async (request) => {
+    const { roomId, messageId, step } = StepParamsSchema.parse(request.params)
+    const text = db.read((sqlite) => readResult(sqlite, roomId, messageId, step))
+    if (text === null) throw new HttpError(404, 'not_found', 'No more of this step is kept.')
+    return { text } satisfies StepResult
   })
 
   // Naturally idempotent, and a 204 has no JSON body for a receipt, so no Idempotency-Key handling here.

@@ -5,6 +5,7 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redactBounded } from '../redact.ts'
 import { MessageRunSchema } from './message-runs-turns.ts'
 import { messageFromRow, storeMessage } from './rooms.ts'
+import { RESULT_PREVIEW_BYTES } from './step-results.ts'
 
 // Surfaces an approval of a Score-run, or of a Score agent's tool, in the room that started the run. Messages are append-only, so the
 // card is its own agent message; the fixed id makes this idempotent per approval.
@@ -70,6 +71,7 @@ const ActivityRowSchema = z.object({
   call_id: z.string().nullable(),
   parent_call_id: z.string().nullable(),
   subagent: z.string().nullable(),
+  more: z.int(),
 })
 
 /** The stored sub-agent summary; anything unreadable is absent (PLAN 8.7). */
@@ -94,8 +96,10 @@ export function activityParts(
   const rows = z.array(ActivityRowSchema).parse(
     sqlite
       .prepare(
-        `SELECT seq, tool, NULL AS text, preview, status, result_preview, call_id, parent_call_id, subagent FROM tool_calls WHERE run_id = ?1
-         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
+        `SELECT seq, tool, NULL AS text, preview, status, result_preview, call_id, parent_call_id, subagent,
+           EXISTS (SELECT 1 FROM tool_results r WHERE r.run_id = c.run_id AND r.seq = c.seq) AS more
+         FROM tool_calls c WHERE run_id = ?1
+         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0 FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
       )
       .all(runId),
   )
@@ -114,11 +118,15 @@ export function activityParts(
         kind: 'tool',
         tool: row.tool.slice(0, 200),
         args: redactBounded(row.preview ?? '', 400),
-        result: row.result_preview === null ? null : redactBounded(row.result_preview, 500),
+        result:
+          row.result_preview === null
+            ? null
+            : redactBounded(row.result_preview, RESULT_PREVIEW_BYTES),
         status: row.status,
         ...(row.call_id ? { callId: row.call_id.slice(0, 200) } : {}),
         ...(row.parent_call_id ? { parentCallId: row.parent_call_id.slice(0, 200) } : {}),
         ...(readSubagent(row.subagent) ? { subagent: readSubagent(row.subagent)! } : {}),
+        ...(row.more ? { more: row.seq } : {}),
       })
     } else if (row.text && thoughts < MAX_THINKING_PARTS) {
       thoughts++

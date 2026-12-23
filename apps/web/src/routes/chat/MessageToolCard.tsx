@@ -84,7 +84,7 @@ export function ToolCard({
           ))}
         </div>
       )}
-      {(!taskLine || part.result) && <StepDetail part={part} />}
+      {(!taskLine || part.result) && <StepDetail part={part} open={open} />}
     </details>
   )
 }

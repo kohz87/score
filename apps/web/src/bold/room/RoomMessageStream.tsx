@@ -28,6 +28,7 @@ import {
 } from './room-message-pages.tsx'
 import { useMessagePages } from './use-message-pages.ts'
 import { useReportOlder } from '../chats/loaded-pages.ts'
+import { RoomFilesProvider } from '../chats/RoomFilesProvider.tsx'
 import { RoomTyping } from './RoomTyping.tsx'
 import { useRoomLiveCards } from './use-room-live-cards.ts'
 import { useSubagentCards } from '../subagents/use-subagent-cards.ts'
@@ -415,7 +416,7 @@ export function RoomMessageStream({
             {readOnly ? 'No messages in this chat.' : 'Nothing here yet. Write below to start.'}
           </p>
         )}
-      {nodes}
+      <RoomFilesProvider>{nodes}</RoomFilesProvider>
       <NeedsSlot id={slotIds.end} />
       <RoomTyping agents={agents} typing={typing} />
     </div>

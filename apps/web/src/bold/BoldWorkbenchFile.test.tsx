@@ -106,3 +106,15 @@ test('laying out JSON never changes what it says', () => {
     { numRuns: 150 },
   )
 })
+
+test('a file that isn’t in the agent’s folder says so, whatever its kind; one that is there doesn’t', async () => {
+  const answer = JSON.stringify({ error: { code: 'not_found', message: 'Not found.' } })
+  for (const name of ['gone.html', 'gone.md', 'gone.png', 'gone.pdf', 'gone.ts']) {
+    show(draft(name, true), answer, 'application/json', 404)
+    expect((await screen.findByRole('alert')).textContent, name).toMatch(/This file isn’t there/)
+    cleanup()
+  }
+  show(draft('one.pdf', true))
+  expect(await screen.findByText(/doesn’t show PDF files/)).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})

@@ -707,6 +707,10 @@ surface: 'terminal' | 'editor' | 'browser' | null /* last frame, for a miniature
 - **S** `GET /api/rooms/:roomId` → `{ asOfSeq; room: Room; filesInPlay: string[]
 learned: { text: string; savedTo: AgentId[]; at: string }[] }`
 - **S** `GET /api/rooms/:roomId/messages?before=<cursor>&limit=50` → `{ asOfSeq; items: Message[]; nextCursor }`
+- `GET /api/rooms/:roomId/messages/:messageId/steps/:step` → `{ text: string }` (`StepResultSchema`, RT.U1-13): the result of
+  one step, up to 16 KB, keys removed before the cut and `[… N bytes left out …]` where it was cut. `:step` is the `more` of a
+  `tool` part; a part has it only when its `result` (the first 500 bytes) isn't all that is kept. Events never hold the longer
+  text: a client reads it when the person opens the step. Kept 30 days; `404 not_found` after that or when there is no more.
 - **Jobs and exchanges** (PLAN 11.1b; schemas in `packages/contract/src/exchanges.ts`; design docs/briefs/11.0-bold.md
   §3–§5). Every room has a default job (`isDefault`, titled by the room's name and following a rename); `Message.jobId`
   says which job a message is in. `Room.role`: `team` (the always-on team room of the new shell, members = every agent,

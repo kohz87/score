@@ -43,7 +43,7 @@ for (const scheme of ['dark', 'light'] as const) {
         await openRoom(page)
         const chats = page.getByRole('complementary', { name: 'Chats', exact: true })
         await expect(chats).toHaveCount(list ? 1 : 0)
-        // The default, or the widest that leaves the chat column its 640px.
+        // The default, or the widest that leaves the chat column its 560px.
         const most = Number(await separator(page).getAttribute('aria-valuemax'))
         const usual = Math.min(460, most)
         expect(await width(page)).toBe(usual)
@@ -72,9 +72,9 @@ for (const scheme of ['dark', 'light'] as const) {
         await page.keyboard.press('End')
         await expect.poll(() => width(page)).toBe(most)
         // The room never gets narrower than its own minimum, by key or by drag.
-        expect(await column(page)).toBeGreaterThanOrEqual(639.5)
+        expect(await column(page)).toBeGreaterThanOrEqual(559.5)
         await dragTo(page, wide)
-        expect(await column(page)).toBeGreaterThanOrEqual(639.5)
+        expect(await column(page)).toBeGreaterThanOrEqual(559.5)
         await page.keyboard.press('Enter')
 
         const composer = page.getByRole('combobox', { name: /^Message/ })
@@ -129,7 +129,7 @@ for (const scheme of ['dark', 'light'] as const) {
       })
     }
 
-    test('the chat column is never under 640px: without room for both, the panel opens over it', async ({
+    test('the chat column is never under 560px: without room for both, the panel opens over it', async ({
       page,
     }) => {
       await openRoom(page)
@@ -140,7 +140,7 @@ for (const scheme of ['dark', 'light'] as const) {
         await expect(separator(page).or(opener)).toHaveCount(1)
         const beside = (wide >= 1070 && wide <= 1180) || wide >= 1382
         await expect(beside ? separator(page) : opener).toBeVisible()
-        expect(await column(page), `${wide}px`).toBeGreaterThanOrEqual(639.5)
+        expect(await column(page), `${wide}px`).toBeGreaterThanOrEqual(559.5)
         if (!(await opener.isVisible())) continue
         await opener.click()
         await expect(panel(page)).toHaveAttribute('aria-modal', 'true')
@@ -202,6 +202,7 @@ test('1440px: every tab shows its whole name, and Info’s headings start where 
   await openRoom(page)
   const tabs = panel(page).getByRole('tablist')
   await expect(panel(page).getByRole('tab', { name: 'Activity 12' })).toBeVisible()
+  expect(await width(page)).toBeGreaterThanOrEqual(420)
   expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   await panel(page).getByRole('tab', { name: 'Info' }).click()
   const left = (selector: string) =>
@@ -225,7 +226,7 @@ for (const [from, to] of [
   [1731, 2145],
   [2146, 2560],
 ] as const)
-  test(`${from} to ${to}px: at every width the chat column is at least 640px, however wide the panel was`, async ({
+  test(`${from} to ${to}px: at every width the chat column is at least 560px, however wide the panel was`, async ({
     page,
   }) => {
     test.setTimeout(120_000)
@@ -248,7 +249,7 @@ for (const [from, to] of [
             ),
           ),
       )
-      if (found < 639.5) narrow.push(`${wide}px: ${found}`)
+      if (found < 559.5) narrow.push(`${wide}px: ${found}`)
     }
     expect(narrow).toEqual([])
   })

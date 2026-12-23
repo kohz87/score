@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
+import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { framesForTool, recordFrame } from '../../domain/watch-frames.ts'
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-output.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
@@ -175,12 +176,13 @@ export function showEnd(
     .run(
       result.state === 'ok' ? 'ok' : 'error',
       now,
-      redactBounded(result.text, 2000).slice(0, PREVIEW_BYTES),
+      resultPreview(result.text),
       now,
       runId,
       seqOf(view),
     )
   if (!changes) return []
+  keepResult(sqlite, runId, seqOf(view), result.text)
   return [...liveActivityDraft(sqlite, runId), ...frames(sqlite, view, call, now, result)]
 }
 

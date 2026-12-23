@@ -227,7 +227,7 @@ const barLines = (page: Page) =>
     }
   })
 
-// Only at 1440 is the panel beside the chat; at the others the column would fall under 640px, so it is a sheet.
+// Only at 1440 is the panel beside the chat; at the others the column and a panel wide enough for its tabs don't both fit.
 for (const width of [1000, 1040, 1200, 1440]) {
   test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
     page,
@@ -266,7 +266,7 @@ for (const width of [1000, 1040, 1200, 1440]) {
     const who = page.locator('.chat-composer-head')
     await expect(who.getByRole('button', { name: 'Subagents: up to 4' })).toBeVisible()
     await expect(who.locator('.bold-effort-choice')).toBeVisible()
-    // Beside the chat only where its 640px column and the panel's 300px both fit (RT.U1-5).
+    // Beside the chat only where its 560px column and 380px of panel both fit (RT.U1-13).
     const beside = width === 1440
     await expect(page.locator('.bold-sidecol')).toBeVisible({ visible: beside })
     await expect.poll(async () => (await barLines(page)).spread).toBeLessThanOrEqual(3)

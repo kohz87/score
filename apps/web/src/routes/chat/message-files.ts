@@ -1,0 +1,48 @@
+import type { Message } from '@score/contract'
+import { createContext, useContext, useMemo } from 'react'
+import type { FilePart, PanelLink } from './message-item-types.ts'
+
+/** A file by the agent whose folder it is in and its path there. */
+export type FileTarget = { agentId: string; path: string }
+
+/** How the bold room opens the files its messages name: in its panel, beside the chat. The classic pages have none. */
+export type RoomFiles = {
+  /**
+   * The address, from the one the person is at; null when Score can't open it. `loose`: a name as it stands in a text, not
+   * a link, so a bare name may be one of the job's results in some folder.
+   */
+  linkFor: (
+    jobId: string | null,
+    target: FileTarget,
+    search: string,
+    loose?: boolean,
+  ) => string | null
+  /** A handed-over file; null keeps the chip's own preview. */
+  partLink: (message: Message, part: FilePart, previous: boolean) => PanelLink | null
+  /** Reads what the job made again when that is out of date, before a link is followed. */
+  prepare: (jobId: string | null) => Promise<void>
+}
+export const RoomFilesContext = createContext<RoomFiles | null>(null)
+
+/** What the parts of one message need to know of it. */
+export type MessagePlace = {
+  roomId: string
+  messageId: string
+  jobId: string | null
+  /** The agent that wrote it: a path in it is in that agent's folder. */
+  agentId: string | null
+}
+export const MessagePlaceContext = createContext<MessagePlace | null>(null)
+
+export function useMessagePlace({ id, roomId, jobId, author }: Message): MessagePlace {
+  const agentId = author.kind === 'agent' ? author.agentId : null
+  return useMemo(
+    () => ({ roomId, messageId: id, jobId: jobId ?? null, agentId }),
+    [agentId, id, jobId, roomId],
+  )
+}
+
+/** Set inside a link: a file named in its words is no second link in it. */
+export const InLinkContext = createContext(false)
+
+export const useRoomFiles = () => useContext(RoomFilesContext)

@@ -162,7 +162,7 @@ test('another chat starts on its own Results, unless its link asks for a tab', a
   await waitFor(() => expect(picked()).toBe('Info'))
 })
 
-test('without room for a 640px chat column the panel opens over the chat, at any window width', async () => {
+test('without room for a 560px chat column the panel opens over the chat, at any window width', async () => {
   vi.stubGlobal('innerWidth', 1240)
   openWithDraft('/b?job=job-plain')
   expect(screen.queryByRole('separator', { name: 'Panel width' })).toBeNull()
@@ -194,7 +194,7 @@ test('hiding the panel with a file open puts focus on Show panel, which brings t
 })
 
 test('the width is moved by key, kept on this device, and a double-click gives the default back', () => {
-  // Wide enough that the default width and one step more leave the chat column its 640px.
+  // Wide enough that the default width and one step more leave the chat column its 560px.
   vi.stubGlobal('innerWidth', 1680)
   open('/b')
   const separator = () => screen.getByRole('separator', { name: 'Panel width' })

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
-import { boldWorkspaceLink } from '../../bold/bold-links.ts'
+import { chatFileLink } from '../../bold/chats/files-model.ts'
 import { tokenize } from './highlight.ts'
 import { Markdown } from './Markdown.tsx'
 
@@ -152,8 +152,13 @@ test('a workspace link waits for the caller to refresh a stale Results read', as
   )
 })
 
-test('linkFor sends a job’s changed file to the Workbench and any other path to the author’s Workspace', () => {
-  const job = { id: 'job-feed', files: ['api/events.py'] }
+test('linkFor opens a job’s changed file as its result and any other path from its agent’s folder, both in the panel', () => {
+  const change = {
+    ...{ kind: 'change' as const, id: 'c', title: 'Feed', authors: ['builder'] },
+    ...{ state: 'working' as const, whatChanged: [], at: '2026-12-23T08:00:00.000Z' },
+    files: [{ path: 'api/events.py', added: 1, removed: 0, by: ['builder'] }],
+  }
+  const job = { id: 'job-feed', results: { asOfSeq: 1, items: [change], screens: [] } }
   render(
     <MemoryRouter>
       <Markdown
@@ -161,7 +166,7 @@ test('linkFor sends a job’s changed file to the Workbench and any other path t
         workspace={{
           agentId: 'builder',
           agentIds: ['builder', 'reviewer'],
-          linkFor: (target) => boldWorkspaceLink(target.agentId, target.path, job),
+          linkFor: (target, search) => chatFileLink(search, target, job)!,
         }}
       />
     </MemoryRouter>,
@@ -170,7 +175,7 @@ test('linkFor sends a job’s changed file to the Workbench and any other path t
     '/b?job=job-feed&work=code&file=api%2Fevents.py',
   )
   expect(screen.getByRole('link', { name: 'other' }).getAttribute('href')).toBe(
-    '/b/agents/reviewer?path=notes%2Fother.md#agent-workspace',
+    '/b?work=file&file=reviewer%2Fnotes%2Fother.md',
   )
 })
 

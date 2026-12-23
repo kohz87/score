@@ -1,8 +1,8 @@
 import { useCallback, useEffect, type RefObject } from 'react'
 import { useSearchParams } from 'react-router'
 import { goToNearestCard } from '../room/needs-jump-dom.ts'
-import { focusOpenedRowSoon, rememberListRow } from './FilesResults.tsx'
 import { viewerClosedSearch } from './files-model.ts'
+import { focusOpenedRowSoon, rememberListRow } from './opened-row.ts'
 import { isViewerWork, type PanelMode } from './panel-model.ts'
 
 /** Without a row to return to: the panel's current tab. */

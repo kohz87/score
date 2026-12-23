@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { dist } from './11.6b-config.mjs'
-import { agents, approval, job, room, watch, workbench } from './11.6b-fixtures.mjs'
+import { agents, approval, job, room, watch } from './11.6b-fixtures.mjs'
 
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
@@ -21,7 +21,6 @@ export async function serve(route) {
     let body
     if (url.pathname === '/api/agents') body = { asOfSeq: 12, items: agents }
     else if (url.pathname === '/api/team-room') body = { asOfSeq: 12, room, jobs: [job] }
-    else if (url.pathname === '/api/jobs/job-feed/workbench') body = workbench
     else if (url.pathname === '/api/agents/builder/watch') body = watch
     else if (url.pathname === '/api/approvals')
       body = { asOfSeq: 12, items: [approval], nextCursor: null }

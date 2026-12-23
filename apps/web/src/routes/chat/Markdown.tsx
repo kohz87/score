@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
-import { Link, useInRouterContext, useNavigate } from 'react-router'
+import { useInRouterContext } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import { copyText } from '../../data/clipboard.ts'
 import { fileUrl, isImagePath } from '../team/workspace-queries.ts'
 import { normalizeBullets } from './bullets.ts'
+import { FileLink, NamedFile } from './FileLink.tsx'
+import { InLinkContext } from './message-files.ts'
 import { normalizeTables } from './tables.ts'
 import { normalizeLanguage, tokenize } from './highlight.ts'
 import { rehypeDirection } from './markdown-direction.ts'
@@ -99,13 +101,14 @@ export function CodeBlock({
 export type WorkspaceLinkContext = {
   agentId: string | null
   agentIds: readonly string[]
-  /** The bold room can send a job's files to its Workbench; the classic screens keep the Workspace tab. */
-  linkFor?: (target: WorkspaceTarget) => string
-  /** The bold room refreshes a stale Results read before the link opens its Workbench. */
+  /** The bold room opens files in its panel, from the address the person is at; the classic screens keep the Workspace tab. */
+  linkFor?: (target: WorkspaceTarget, search: string) => string
+  /** The bold room refreshes a stale Results read before the link opens the file. */
   prepare?: (target: WorkspaceTarget) => Promise<void>
 }
 
 const baseComponents: Components = {
+  code: ({ children }) => <InlineCode>{children}</InlineCode>,
   pre: ({ children }) => {
     const block = codeOf(children)
     return block ? <CodeBlock code={block.text} language={block.language} /> : <pre>{children}</pre>
@@ -165,33 +168,10 @@ function NoteLink({
   )
 }
 
-function WorkspaceLink({
-  to,
-  resolve,
-  target,
-  prepare,
-  children,
-}: {
-  to: string
-  resolve: () => string
-  target: WorkspaceTarget
-  prepare?: (target: WorkspaceTarget) => Promise<void>
-  children: ReactNode
-}) {
-  const navigate = useNavigate()
-  return (
-    <Link
-      className="chat-workspace-link"
-      to={to}
-      onClick={(event) => {
-        if (!prepare) return
-        event.preventDefault()
-        void prepare(target).finally(() => navigate(resolve()))
-      }}
-    >
-      {children}
-    </Link>
-  )
+/** Code in a line of text: a file's name opens the file. */
+function InlineCode({ children }: { children?: ReactNode }) {
+  const text = typeof children === 'string' ? children : null
+  return <code>{text === null ? children : <NamedFile text={text}>{children}</NamedFile>}</code>
 }
 
 /**
@@ -250,19 +230,18 @@ export function Markdown({
               </span>
             )
           return (
-            <WorkspaceLink
-              to={linkFor?.(target) ?? target.to}
-              resolve={() => linkFor?.(target) ?? target.to}
-              target={target}
-              prepare={prepare}
+            <FileLink
+              row={`chip:link:${target.agentId}/${target.path}`}
+              addressFrom={(search) => linkFor?.(target, search) ?? target.to}
+              prepare={prepare && (() => prepare(target))}
             >
-              {children}
-            </WorkspaceLink>
+              <InLinkContext value={true}>{children}</InLinkContext>
+            </FileLink>
           )
         }
         return (
           <a href={href} target="_blank" rel="noopener noreferrer">
-            {children}
+            <InLinkContext value={true}>{children}</InLinkContext>
           </a>
         )
       },

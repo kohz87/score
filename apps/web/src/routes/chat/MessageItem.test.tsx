@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Message, MessagePart } from '@score/contract'
 import { MemoryRouter } from 'react-router'
+import { RoomFilesContext } from './message-files.ts'
 import { MessageItem } from './MessageItem.tsx'
 
 const tool = (name: string, status: 'running' | 'ok' | 'error' = 'ok'): MessagePart => ({
@@ -167,7 +168,7 @@ test('a reply being written says what the agent is doing right now, and nothing 
   expect(screen.queryByText('Writing the reply…')).toBeNull()
 })
 
-test('workspace links follow the caller’s linkFor (the bold room’s Workbench) and stay classic without it', () => {
+test('workspace links follow the bold room’s files (its panel) and stay classic without them', () => {
   const agents = [
     {
       id: 'builder',
@@ -178,11 +179,15 @@ test('workspace links follow the caller’s linkFor (the bold room’s Workbench
   const message = make([{ kind: 'text', text: 'See [the feed](workspace://api/events.py).' }])
   const { unmount } = render(
     <MemoryRouter>
-      <MessageItem
-        message={message}
-        agents={agents}
-        workspaceLinkFor={(target) => `/b?job=j1&work=code&file=${target.path}`}
-      />
+      <RoomFilesContext
+        value={{
+          linkFor: (_, target) => `/b?job=j1&work=code&file=${target.path}`,
+          partLink: () => null,
+          prepare: () => Promise.resolve(),
+        }}
+      >
+        <MessageItem message={message} agents={agents} />
+      </RoomFilesContext>
     </MemoryRouter>,
   )
   expect(screen.getByRole('link', { name: 'the feed' }).getAttribute('href')).toBe(

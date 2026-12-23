@@ -1,14 +1,16 @@
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
+import { useMemo } from 'react'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
-import { Markdown } from './Markdown.tsx'
+import { NamedFile } from './FileLink.tsx'
+import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
+import { useRoomFiles } from './message-files.ts'
 import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
-import type { Expansion, FilePart, PanelLink, ToolPart } from './message-item-types.ts'
+import type { Expansion, ToolPart } from './message-item-types.ts'
 import type { StepPlace } from './step-model.ts'
 import { isNotProcessedNotice, MODEL_DIDNT_ANSWER, runEnding } from './stall.ts'
-import type { WorkspaceTarget } from './workspace-link.ts'
 
 // A part keeps its component state (an open card, a code block's "Copied") when the final parts arrive with another kind
 // inserted before it, which a plain index key would remount: key by kind and its position among parts of that kind.
@@ -38,19 +40,15 @@ export function Part({
   readOnly,
   nested,
   bold,
-  workspaceLinkFor,
-  workspacePrepare,
-  fileLinkFor,
+  previous,
   approvalPointerIds,
   place,
 }: {
   part: MessagePart
   nested: ToolPart[]
   place?: StepPlace | undefined
-  workspaceLinkFor?: ((target: WorkspaceTarget) => string) | undefined
-  workspacePrepare?: ((target: WorkspaceTarget) => Promise<void>) | undefined
-  /** The bold room opens an agent's file in its panel; null keeps the chip's own way. */
-  fileLinkFor?: ((part: FilePart) => PanelLink | null) | undefined
+  /** The message is of an earlier version of the chat. */
+  previous: boolean
   approvalPointerIds?: ReadonlySet<string> | undefined
   agents: AgentSummary[]
   message: Message
@@ -59,6 +57,19 @@ export function Part({
   readOnly: boolean
   bold: boolean
 }) {
+  const files = useRoomFiles()
+  const jobId = message.jobId ?? null
+  // The same functions from one drawing to the next: a link that is new each time would lose the focus.
+  const open = useMemo<Pick<WorkspaceLinkContext, 'linkFor' | 'prepare'>>(
+    () =>
+      files
+        ? {
+            linkFor: (target, search) => files.linkFor(jobId, target, search) ?? target.to,
+            prepare: () => files.prepare(jobId),
+          }
+        : {},
+    [files, jobId],
+  )
   switch (part.kind) {
     case 'summary':
       return (
@@ -92,8 +103,7 @@ export function Part({
             workspace={{
               agentId: message.author.kind === 'agent' ? message.author.agentId : null,
               agentIds: agents.map((agent) => agent.id),
-              ...(workspaceLinkFor ? { linkFor: workspaceLinkFor } : {}),
-              ...(workspacePrepare ? { prepare: workspacePrepare } : {}),
+              ...open,
             }}
           />
         </>
@@ -122,7 +132,11 @@ export function Part({
     case 'file':
       return (
         <div className="chat-compact chat-file">
-          <code>{part.path}</code>
+          <code>
+            <NamedFile text={part.path} sure>
+              {part.path}
+            </NamedFile>
+          </code>
           <span className="chat-added">+{part.added}</span>
           <span className="chat-removed">−{part.removed}</span>
         </div>
@@ -137,9 +151,9 @@ export function Part({
         />
       )
     case 'document':
-      return <DocumentChip part={part} panelLink={fileLinkFor?.(part)} />
+      return <DocumentChip part={part} panelLink={files?.partLink(message, part, previous)} />
     case 'workspace':
-      return <WorkspaceChip part={part} panelLink={fileLinkFor?.(part)} />
+      return <WorkspaceChip part={part} panelLink={files?.partLink(message, part, previous)} />
     case 'review':
       return (
         <div className={`chat-compact chat-review chat-review--${part.verdict}`}>
@@ -168,7 +182,15 @@ export function Part({
           <span className="chat-notice">
             Shared from a one-to-one{part.from.agentId ? ` with ${part.from.agentId}` : ''}
           </span>
-          <Markdown text={part.text} streaming={false} />
+          <Markdown
+            text={part.text}
+            streaming={false}
+            workspace={{
+              agentId: part.from.agentId ?? null,
+              agentIds: agents.map((agent) => agent.id),
+              ...open,
+            }}
+          />
         </blockquote>
       )
     case 'plan':

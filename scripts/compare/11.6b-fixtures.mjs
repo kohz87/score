@@ -73,68 +73,6 @@ const screenFrame = {
   caption: 'Ran pnpm test api/events',
 }
 
-export const workbench = {
-  asOfSeq: 12,
-  files: [
-    {
-      path: 'api/events.py',
-      language: 'python',
-      exact: false,
-      lines: [
-        { n: 1, text: 'PAGE_SIZE = 50', by: 'builder' },
-        { n: 2, text: '', by: 'builder' },
-        { n: 3, text: 'def page(after):', by: 'builder' },
-        { n: 4, text: '    # (created_at, id): both events come through.', by: 'builder' },
-        { n: 5, text: '    rows = db.events.where(cursor__gt=after)', by: 'builder' },
-        { n: 6, text: '    return rows[:PAGE_SIZE]', by: 'builder' },
-        { n: 7, text: '', by: 'builder' },
-        { n: 8, text: 'def newest():', by: 'builder' },
-        { n: 9, text: '    return page(after=None)', by: 'builder' },
-      ],
-      cursors: [{ agentId: 'builder', line: 9, at: '2026-10-24T10:04:00.000Z' }],
-      comments: [
-        {
-          id: 'note-send-back',
-          by: 'reviewer',
-          line: null,
-          originalLine: 5,
-          text: 'Two events in one millisecond: the second is skipped.',
-          outdated: true,
-          exchangeId: 'exchange-1',
-          kind: 'send_back',
-          at: '2026-10-24T09:15:00.000Z',
-        },
-        {
-          id: 'note-approve',
-          by: 'reviewer',
-          line: 9,
-          originalLine: 9,
-          text: 'Nice: the page size is one constant.',
-          outdated: false,
-          exchangeId: 'exchange-2',
-          kind: 'approve',
-          at: '2026-10-24T09:20:00.000Z',
-        },
-      ],
-      editedBy: ['builder'],
-      lastEditAt: '2026-10-24T09:10:00.000Z',
-    },
-    {
-      path: 'api/test_events.py',
-      language: 'python',
-      exact: true,
-      lines: [{ n: 1, text: 'def test_same_millisecond():', by: 'builder' }],
-      cursors: [],
-      comments: [],
-      editedBy: ['builder'],
-      lastEditAt: '2026-10-24T09:10:00.000Z',
-    },
-  ],
-  looseComments: [],
-  drafts: [],
-  screens: [{ live: true, frame: screenFrame }],
-}
-
 export const approval = {
   id: 'approval-ws',
   origin: 'score-run',

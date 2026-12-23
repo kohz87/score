@@ -343,7 +343,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     briefId: z.string().min(1),
   }),
   z.object({ kind: z.literal('tools'), summary: z.string(), runId: z.string().min(1) }),
-  // One tool call of a run (PLAN 5.25). `args` and `result` are redacted previews, bounded by the server.
+  // One tool call of a run (PLAN 5.25): redacted, bounded previews. `more`: Score keeps more of the result (steps.ts).
   // PLAN 8.7: a coding agent's sub-agent calls carry `parentCallId` (the Agent call's `callId`); the Agent call carries `subagent`.
   z.object({
     kind: z.literal('tool'),
@@ -354,9 +354,9 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     callId: z.string().min(1).max(200).optional(),
     parentCallId: z.string().min(1).max(200).optional(),
     subagent: SubagentSummarySchema.optional(),
+    more: z.int().nonnegative().optional(),
   }),
-  // The model's reasoning text, redacted and bounded; shown collapsed.
-  z.object({ kind: z.literal('thinking'), text: z.string().max(8192) }),
+  z.object({ kind: z.literal('thinking'), text: z.string().max(8192) }), // reasoning: redacted, bounded, shown collapsed
   z.object({
     kind: z.literal('file'),
     path: z.string(),

@@ -56,6 +56,10 @@ export const MessageBodySchema = z
   })
   .strict()
 export const ParamsSchema = z.object({ roomId: z.string().min(1).max(256) })
+export const StepParamsSchema = ParamsSchema.extend({
+  messageId: z.string().min(1).max(200),
+  step: z.coerce.number().int().nonnegative(),
+})
 export const QuerySchema = z
   .object({
     before: z.string().min(1).max(2048).optional(),
