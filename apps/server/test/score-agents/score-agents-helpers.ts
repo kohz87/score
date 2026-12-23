@@ -41,6 +41,8 @@ export interface World {
   /** Names of the methods called on the raw Hermes port. */
   hermesCalls: string[]
   removed: string[]
+  /** Whose screens were ended, in order. */
+  ended: string[]
   request: (
     method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     url: string,
@@ -108,6 +110,8 @@ export function scoreAgentsSuite(): void {
       coding,
     })
     const removed: string[] = []
+    const ended: string[] = []
+    const endScreen = (id: string) => void ended.push(id)
     const security = new SecurityPassword(env.home)
     await security.set(PASSWORD, undefined)
     registerScoreAgentRoutes(app, {
@@ -119,9 +123,10 @@ export function scoreAgentsSuite(): void {
       policy: defaultRootPolicy([env.home]),
       workspaceBase: () => join(workspace, 'agents'),
       localOffer: (network) => offers[network ? 'on' : 'off'],
+      endScreen,
     })
     registerAgentEngineRoutes(app, {
-      ...{ db: env.db, ingest: env.ingest, port },
+      ...{ db: env.db, ingest: env.ingest, port, endScreen },
       security: () => security,
       policy: defaultRootPolicy([env.home]),
       workspaceBase: () => join(workspace, 'agents'),
@@ -142,6 +147,7 @@ export function scoreAgentsSuite(): void {
       workspace,
       hermesCalls,
       removed,
+      ended,
       request: (method, url, payload, key) =>
         app.inject({
           method,

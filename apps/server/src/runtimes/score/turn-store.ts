@@ -275,7 +275,9 @@ export function createTurnStore(
       const checked = shownCalls.get(call.requestId)
       const stored = await observe((sqlite, now) => {
         const { state, text } = result
-        addResult(sqlite, { ...run, step, call: at, callId, ok: state === 'ok', text }, now)
+        const picture = result.picture?.mediaId
+        const said = { callId, ok: state === 'ok', text, picture }
+        addResult(sqlite, { ...run, step, call: at, ...said }, now)
         return checked
           ? showEnd(sqlite, { runId, agentId, step, call: at }, checked, result, now)
           : []

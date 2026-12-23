@@ -16,6 +16,11 @@ const MAKERS = {
   createShellTool: ['runtimes/score/tools/shell-tool.ts', { [JOIN]: 'makes the runner' }],
   createFileTools: ['runtimes/score/tools/file-tools.ts', { [JOIN]: 'makes the runner' }],
   createWebFetch: ['runtimes/score/tools/web-fetch.ts', { [JOIN]: 'makes the runner' }],
+  createBrowserTool: ['runtimes/score/tools/browser.ts', { [JOIN]: 'makes the runner' }],
+  createBrowserDesks: [
+    'runtimes/score/browser-desks.ts',
+    { [JOIN]: 'for the gate and the runner' },
+  ],
   createMcpTool: ['runtimes/score/tools/mcp-tool.ts', { [JOIN]: 'makes the runner' }],
   createOwnTools: ['runtimes/score/tools/own-tools.ts', { [JOIN]: 'makes the runner' }],
   createAskPerson: [

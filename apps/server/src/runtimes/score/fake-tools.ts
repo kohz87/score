@@ -27,7 +27,10 @@ const SHOWN = 300
 
 /** The results that came after the person's message, oldest first. */
 export function resultsOf({ messages }: ModelRequest): { ok: boolean; text: string }[] {
-  const asked = messages.findLastIndex((message) => message.role === 'user')
+  const asked = messages.findLastIndex(
+    // A picture of a tool comes as a message of the user, too.
+    ({ role, parts }) => role === 'user' && parts.some((part) => part.kind === 'text'),
+  )
   return messages
     .slice(asked + 1)
     .flatMap((message) => message.parts.filter((part) => part.kind === 'tool_result'))

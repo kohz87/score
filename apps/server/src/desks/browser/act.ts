@@ -11,6 +11,7 @@ import {
   isSecretField,
   kindOf,
   roleOf,
+  valueOf,
 } from './read-page.ts'
 import type { AxNode } from './read-page.ts'
 import type { Found, Tab } from './tab.ts'
@@ -80,19 +81,31 @@ export class Hands {
   private async type(found: Found, expected: Expected, text: string, enter: boolean) {
     const clicked = await this.click(found, expected)
     await clicked.taken
-    // The click puts the caret in the middle of what is there.
-    await this.press('End')
-    await this.focused(found, expected, 'The field was clicked, but nothing was typed')
+    // What is there is marked, so that the text takes its place.
+    const all = { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 } as const
+    await this.together([
+      this.ask('Input.dispatchKeyEvent', { ...all, type: 'rawKeyDown', commands: ['selectAll'] }),
+      this.ask('Input.dispatchKeyEvent', { ...all, type: 'keyUp' }),
+    ])
+    const before = 'The field was clicked, but nothing was typed'
+    const node = await this.focused(found, expected, before)
+    // The card said that nothing would be replaced.
+    if (!found.element.value && valueOf(node) !== '')
+      throw new BrowserError(`${before}: it isn’t empty any more. Read the page again.`)
     const typed = this.ask('Input.insertText', { text })
     typed.catch(() => {})
     if (!enter) return { taken: typed }
     await typed
     // Enter presses what has the focus: after the typing that may be another element.
-    await this.focused(found, expected, 'The text was typed, but Enter wasn’t pressed')
+    const after = 'The text was typed, but Enter wasn’t pressed'
+    const now = await this.focused(found, expected, after)
+    // A page can keep what was there, or change the text. A person allowed only this one to be sent.
+    if (bare(valueOf(now)) !== bare(text))
+      throw new BrowserError(`${after}: the field holds something else now. Read the page again.`)
     return { taken: this.press('Enter') }
   }
 
-  private async focused(found: Found, expected: Expected, sofar: string): Promise<void> {
+  private async focused(found: Found, expected: Expected, sofar: string): Promise<AxNode> {
     const node = await this.same(found, expected).catch((error: unknown) => {
       throw error instanceof BrowserError && error.message === CHANGED
         ? new BrowserError(`${sofar}: the page changed. Read it again.`)
@@ -100,6 +113,7 @@ export class Hands {
     })
     if (!isFocused(node))
       throw new BrowserError(`${sofar}: the field doesn’t have the focus. Read the page again.`)
+    return node
   }
 
   private async click(found: Found, expected: Expected) {
@@ -113,11 +127,14 @@ export class Hands {
       await this.ask('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y })
       // Everything is looked at in one go, and the press follows: what a page can change in between is that one moment.
       const { x, y } = point
+      const { pages } = this.tab
       const [again, clear] = await Promise.all([
         this.pointOf(nodeId),
         this.uncovered(nodeId, x + point.scrollX, y + point.scrollY),
         this.same(found, expected),
       ])
+      if (pages !== this.tab.pages || this.tab.site !== expected.site)
+        throw new BrowserError(CHANGED)
       if (Math.abs(x - again.x) > 1 || Math.abs(y - again.y) > 1) continue
       if (!clear)
         throw new BrowserError('Something else lies over this element, so nothing was done.')
@@ -218,6 +235,9 @@ export class Hands {
       }
       if (!known)
         throw new BrowserError('Nobody can say what this key would reach. Click an element first.')
+      // Reading the frames takes a while: once more, right before the press.
+      const now = framesOf((await this.ask('Page.getFrameTree', {})).frameTree)[0]
+      if (now?.site !== site || now.loaderId !== frames[0].loaderId) throw new BrowserError(CHANGED)
     }
     return { taken: this.press(key) }
   }
@@ -251,6 +271,8 @@ export class Hands {
     }
   }
 }
+
+const bare = (text: string): string => text.replace(/\s/g, '')
 
 const mayBeFocused = (raw: unknown): boolean => {
   const properties = (raw as { properties?: unknown } | null)?.properties

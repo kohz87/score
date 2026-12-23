@@ -66,7 +66,8 @@ export function insertApproval(
     ...row,
     pattern_keys: JSON.stringify(row.pattern_keys),
     choices: JSON.stringify(row.choices),
-    place: row.place && JSON.stringify(row.place),
+    // The table wants a text for the folder: `''` is an agent without one, and is read as null.
+    place: row.place && JSON.stringify({ ...row.place, folder: row.place.folder ?? '' }),
   }
   trackApproval(sqlite, row.id, undefined)
   const columns = Object.keys(stored)

@@ -20,7 +20,7 @@ export function registerWorkspaceBaseRoutes(
     async (request) => {
       const { base } = WorkspaceBaseRequestSchema.parse(request.body)
       return WorkspaceBaseSchema.parse(
-        await setWorkspaceBase(config, db, rootPolicyFor(config), base),
+        await setWorkspaceBase(config, db, rootPolicyFor(config, db), base),
       )
     },
   )

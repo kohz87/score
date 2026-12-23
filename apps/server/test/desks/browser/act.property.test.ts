@@ -208,7 +208,7 @@ test('an element that keeps moving isn’t clicked; one that comes to rest is', 
   }
 })
 
-test('typing: as given, after what is there; Enter only while the field has the focus', async () => {
+test('typing: as given, in place of what is there; Enter only while the field has the focus', async () => {
   const { browser, fake, reading } = await onPage([
     {
       role: 'textbox',
@@ -220,13 +220,13 @@ test('typing: as given, after what is there; Enter only while the field has the 
   ])
   const to = named(reading, 'To')
   const state = await browser.act(type(to, ' “b”\n{c}', true), expects(to), go())
-  expect(fake.page.children[0]!.value).toBe('a “b”\n{c}')
+  expect(fake.page.children[0]!.value).toBe(' “b”\n{c}')
   expect(state.notes).toEqual(['The page showed a message: “sent”. It was answered with “no”.'])
   expect(fake.answered).toEqual([{ message: 'sent', accept: false }])
 })
 
 test('a page that takes the focus away gets no text and no Enter', async () => {
-  for (const when of ['End', 'Input.insertText']) {
+  for (const when of ['a', 'Input.insertText']) {
     const { browser, fake, reading } = await onPage(form())
     const to = named(reading, 'To')
     fake.onMessage = (method, params) => {
@@ -235,7 +235,7 @@ test('a page that takes the focus away gets no text and no Enter', async () => {
         queueMicrotask(() => fake.focus(byName(fake.page, 'Password')!))
     }
     await expect(browser.act(type(to, 'hello', true), expects(to), go())).rejects.toThrow(
-      when === 'End'
+      when === 'a'
         ? 'The field was clicked, but nothing was typed'
         : 'The text was typed, but Enter wasn’t pressed',
     )

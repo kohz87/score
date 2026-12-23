@@ -1,4 +1,4 @@
-import { hostKeyOf } from '../../runtimes/score/tools/host-key.ts'
+import { coversSite, hostKeyOf } from '../../runtimes/score/tools/host-key.ts'
 import { createLeaveGate } from './leave.ts'
 import { plainAddress, pageLine, quotePage, siteName } from './page-text.ts'
 import type { EventParams, Method, Params, Reply } from './protocol.ts'
@@ -12,6 +12,8 @@ import type { Wire } from './wire.ts'
 const NOTES = 10
 const BLANK = 'about:blank'
 const CLOSED = 'The browser has closed.'
+const ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
+const NOTHING_KEPT = { maxTotalBufferSize: 0, maxResourceBufferSize: 0 } as const
 
 /** An element of the last reading: enough to see that it is still the same one. */
 export interface Found {
@@ -55,13 +57,7 @@ export class Tab {
     this.waits = deps.waits ?? BROWSER_WAITS
     this.gate = createLeaveGate(deps.onLeave, this.waits.leaveMs)
     this.listen()
-    this.start = wire
-      .send('Target.setAutoAttach', {
-        autoAttach: true,
-        waitForDebuggerOnStart: true,
-        flatten: true,
-      })
-      .then(() => {})
+    this.start = wire.send('Target.setAutoAttach', ATTACH).then(() => {})
     this.start.catch(() => {})
     void wire.closed.then(() => {
       this.closed = true
@@ -98,6 +94,11 @@ export class Tab {
     const notes = [...this.notes]
     this.notes.clear()
     return this.state(notes)
+  }
+
+  drop(): void {
+    this.notes.clear()
+    this.found.clear()
   }
 
   note(sentence: string): void {
@@ -166,7 +167,10 @@ export class Tab {
 
   /** Asks whether the page may go there; a no is told to the agent. */
   async mayLeave(to: string, from: string | null = this.site): Promise<boolean> {
-    if (to === from) return true
+    if (from !== null && coversSite(from, to)) {
+      if (to !== from) this.allowed.add(to)
+      return true
+    }
     this.asking++
     try {
       if (await this.gate.ask(from, to)) {
@@ -242,7 +246,11 @@ export class Tab {
   private listen(): void {
     const { wire } = this
     wire.on('Target.attachedToTarget', ({ sessionId, targetInfo, waitingForDebugger }, on) => {
-      if (on !== undefined) return
+      // A part inside a part of the page.
+      if (on !== undefined) {
+        if (targetInfo.type !== 'page') this.watchPart(sessionId)
+        return
+      }
       if (targetInfo.type === 'page' && this.session === undefined) {
         this.session = sessionId
         this.mainFrame = targetInfo.targetId
@@ -253,8 +261,7 @@ export class Tab {
         // It was held at its start, so it has sent nothing yet. `Page.windowOpen` says where it wanted to go.
         this.quietly('Target.closeTarget', { targetId: targetInfo.targetId })
       } else {
-        this.quietly('Runtime.runIfWaitingForDebugger', {}, sessionId)
-        this.quietly('Target.detachFromTarget', { sessionId })
+        this.watchPart(sessionId)
       }
     })
     wire.on('Target.detachedFromTarget', ({ sessionId }) => {
@@ -295,9 +302,23 @@ export class Tab {
       else this.note(`The page showed a message: ${quotePage(message)}. It was answered with “no”.`)
       this.changed()
     })
+    wire.on('Network.requestWillBeSent', ({ request }) => this.requested(request.url))
+    wire.on('Network.webSocketCreated', ({ url }) => this.requested(url.replace(/^ws/i, 'http')))
     wire.on('Fetch.requestPaused', (request, on) => {
       if (this.mine(on)) void this.held(request, on!)
     })
+  }
+
+  /** A frame or a worker with a process of its own: nothing of it is read, but what it asks for has to be let out. */
+  private watchPart(session: string): void {
+    this.quietly('Network.enable', NOTHING_KEPT, session)
+    this.quietly('Target.setAutoAttach', ATTACH, session)
+    this.quietly('Runtime.runIfWaitingForDebugger', {}, session)
+  }
+
+  private requested(url: string): void {
+    const site = hostKeyOf(url)
+    if (site !== null) this.deps.onRequest?.(site)
   }
 
   private mine = (session: string | undefined) => session !== undefined && session === this.session
@@ -317,6 +338,8 @@ export class Tab {
     const { wire, pages } = this
     await Promise.all([
       wire.send('Page.enable', {}, session),
+      wire.send('Network.enable', NOTHING_KEPT, session),
+      wire.send('Target.setAutoAttach', ATTACH, session),
       wire.send(
         'Fetch.enable',
         { patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }] },
@@ -351,7 +374,8 @@ export class Tab {
   private arrived(url: string): void {
     const from = this.site
     const site = hostKeyOf(url)
-    const allowed = site === null || this.allowed.delete(site) || site === from
+    const allowed =
+      site === null || this.allowed.delete(site) || (from !== null && coversSite(from, site))
     this.forget(allowed ? url : '')
     if (!allowed) {
       // It came without a request that could be held, as a page kept for "back" does. It isn't shown.
@@ -365,7 +389,10 @@ export class Tab {
   private async held(request: EventParams<'Fetch.requestPaused'>, session: string): Promise<void> {
     const { requestId } = request
     const go = () => this.quietly('Fetch.continueRequest', { requestId }, session)
-    if (request.frameId !== this.mainFrame) return go()
+    if (request.frameId !== this.mainFrame) {
+      this.requested(request.request.url)
+      return go()
+    }
     this.changed()
     const url = URL.parse(request.request.url)
     const to = hostKeyOf(request.request.url)
@@ -380,10 +407,15 @@ export class Tab {
         this.allowed.add(to)
       }
       // A further step of a chain of redirects may stay on the site the step before was allowed to go to.
-      const further = request.redirectedRequestId !== undefined && this.allowed.has(to)
+      const further =
+        request.redirectedRequestId !== undefined &&
+        [...this.allowed].some((site) => coversSite(site, to))
+      if (further) this.allowed.add(to)
       allowed = opened || further || (await this.mayLeave(to))
     }
-    if (allowed) go()
-    else this.quietly('Fetch.failRequest', { requestId, errorReason: 'Aborted' }, session)
+    if (allowed) {
+      this.requested(request.request.url)
+      go()
+    } else this.quietly('Fetch.failRequest', { requestId, errorReason: 'Aborted' }, session)
   }
 }

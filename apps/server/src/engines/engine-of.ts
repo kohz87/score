@@ -7,6 +7,7 @@ import {
   type EngineCapabilities,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
+import { SHARED_DESK } from '../desks/types.ts'
 
 // Who runs an agent (RT-runtime.md 2.2). `engineOf` is the only place that decides it, and the helpers below are the only
 // places that read a runtime name as "Hermes" or "a coding program" (scripts/engine-comparisons.test.mjs lists the rest).
@@ -100,11 +101,15 @@ export const actsInProcess = (sqlite: DatabaseSync, agentId: string): boolean =>
 export const isCodingId = (sqlite: DatabaseSync, agentId: string): boolean =>
   isCodingRuntime(runtimeOfAgent(sqlite, agentId))
 
+/** The shared browser's desk goes by this id, with the person's sign-ins in its folder, so it can't be an agent's. */
+export const isReservedId = (agentId: string): boolean => agentId === SHARED_DESK
+
 /**
- * Whether a coding agent or a profile holds the id or ever did, or a Hermes agent that was left there: nothing new may be
- * made on it, whoever runs it now.
+ * Whether a coding agent or a profile holds the id or ever did, or a Hermes agent that was left there, or Score itself:
+ * nothing new may be made on it, whoever runs it now.
  */
 export const isIdTaken = (sqlite: DatabaseSync, agentId: string): boolean =>
+  isReservedId(agentId) ||
   sqlite
     .prepare(
       `SELECT 1 FROM coding_agents WHERE id = ?1 UNION ALL SELECT 1 FROM agent_profiles WHERE id = ?1

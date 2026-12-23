@@ -13,13 +13,14 @@ import { createProviderFor } from './domain/provider-factory.ts'
 import { scoreAgentDetails } from './domain/score-agents/detail.ts'
 import type { ScoreEngine } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
+import type { MediaStore } from './media/store.ts'
 import { createScoreEngine } from './runtimes/score/engine.ts'
 import { fakeModeProviders } from './runtimes/score/fake-provider.ts'
 import { createProvider } from './runtimes/score/providers/create.ts'
 import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
 import type { SandboxPrograms } from './start-server-score-sandboxes.ts'
-import { buildScoreTools, type ScoreTools } from './start-server-score-tools.ts'
+import { buildScoreTools, type MakeDeskPart, type ScoreTools } from './start-server-score-tools.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
 
 /** Score's own runtime as the server holds it: what starts and stops, and what its routes need. */
@@ -55,8 +56,12 @@ export function buildScoreParts(deps: {
   /** Tests only: a made-up Docker, computer and time. */
   programs?: SandboxPrograms
   clock?: Clock
+  /** Where pictures of pages are kept, and read for a model that takes them. */
+  media?: Pick<MediaStore, 'read' | 'store'>
+  /** The agents' screens (RT.R6-8). Left out: no agent is offered a browser. */
+  desks?: MakeDeskPart
 }): ScoreParts {
-  const { config, db, ingest, environment, frozen, onError, clock = realClock } = deps
+  const { config, db, ingest, environment, frozen, onError, clock = realClock, media } = deps
   const fake = config.mode === 'fake'
   const sealer = homeSealer(config.home)
   const keys = providerKeys({ sealer: () => sealer, environment })
@@ -67,15 +72,16 @@ export function buildScoreParts(deps: {
   const provider = createProviderFor({
     db,
     keys,
+    readPicture: (id) => media?.read(id) ?? null,
     create: fake ? fakeModeProviders() : createProvider,
   })
   const priceCall = createPriceCall(db)
   const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
   const { engineTools, ...tools } = buildScoreTools({
     helpers,
-    ...{ fake, db, ingest, clock, onError, home: config.home, policy: rootPolicyFor(config) },
+    ...{ fake, db, ingest, clock, onError, home: config.home, policy: rootPolicyFor(config, db) },
     ...{ secrets: mcpSecrets(() => sealer), programs: deps.programs },
-    installationId: deps.installationId ?? null,
+    ...{ installationId: deps.installationId ?? null, media, desks: deps.desks },
     onNote: deps.onNote ?? (() => undefined),
   })
   const prices = createPriceStore(db)

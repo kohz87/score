@@ -9,9 +9,18 @@ import type { Ingest } from './hub/ingest.ts'
 import { McpAccessStore } from './mcp/access.ts'
 import { ownTools } from './mcp/handlers/index.ts'
 import type { HandlerDeps } from './mcp/handlers/types.ts'
+import { HttpError } from './errors.ts'
+import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
 import { PinnedError } from './net/pinned-error.ts'
 import { redactKeys } from './redact-keys.ts'
+import {
+  createBrowserDesks,
+  type BrowserDeskDeps,
+  type BrowserDesks,
+  type DeskPart,
+  type DeskQuestions,
+} from './runtimes/score/browser-desks.ts'
 import { createGate } from './runtimes/score/gate.ts'
 import { inTime } from './runtimes/score/sandbox/docker-client.ts'
 import type { MakeGate } from './runtimes/score/sub-agents/child-gate.ts'
@@ -19,6 +28,7 @@ import type { Helpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { McpTool } from './runtimes/score/tool-specs.ts'
 import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.ts'
 import { take } from './runtimes/score/tools/allowed.ts'
+import { createBrowserTool } from './runtimes/score/tools/browser.ts'
 import { createFileTools } from './runtimes/score/tools/file-tools.ts'
 import { createMcpTool } from './runtimes/score/tools/mcp-tool.ts'
 import { createOwnTools } from './runtimes/score/tools/own-tools.ts'
@@ -43,6 +53,9 @@ import {
 /** What the server makes after the engine: the tools of rooms, tasks and notes use them. */
 export type LaterParts = Pick<HandlerDeps, 'port' | 'knowledge' | 'orchestrator'>
 
+/** Makes the agents' screens. What a page may do there is asked of the gate's own table. */
+export type MakeDeskPart = (questions: DeskQuestions) => DeskPart
+
 export interface ScoreTools {
   /** For the engine alone. */
   engineTools(this: void, hooks: WaitHooks): EngineTools
@@ -52,6 +65,8 @@ export interface ScoreTools {
   sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'>
   /** For the routes of MCP servers. `net` is undefined in live mode: the real network. */
   mcp: { secrets: McpSecrets; net: PinnedDeps | undefined }
+  /** The agent has no screen any more: what is known of its pages goes, and its desk stops. */
+  endScreen(this: void, agentId: string): void
 }
 
 export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
@@ -64,6 +79,8 @@ export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   onNote(this: void, text: string): void
   /** Tests only: a made-up network. Fake mode has none, whatever is given here. */
   net?: PinnedDeps | undefined
+  media?: Pick<MediaStore, 'store'> | undefined
+  desks?: MakeDeskPart | undefined
 }
 
 const refuse = () => Promise.reject(new PinnedError('network'))
@@ -83,7 +100,7 @@ const fakeAnswer = (text: string): ToolRunner => ({
   },
 })
 
-/** Until RT.R6-6. The gate refuses these calls before it, so this is only for the case that it doesn't. */
+/** Without screens. The gate refuses these calls before it, so this is only for the case that it doesn't. */
 const NO_BROWSER: ToolRunner = {
   run(allowed) {
     take(allowed)
@@ -123,6 +140,27 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   /** What each turn was shown of outside servers, as it was at its start. */
   const listed = new Map<string, McpTool[]>()
 
+  /** Both know the other: a page that wants to go elsewhere is judged by the gate's table. Set before the first turn. */
+  let screens: { part: DeskPart; desks: BrowserDesks } | null = null
+  const makeScreens = (ownRight: BrowserDeskDeps['ownRight']) => {
+    if (!deps.desks) return null
+    const part = deps.desks({
+      mayLeave: async (...asked) => (await screens?.desks.mayLeave(...asked)) ?? false,
+      allowPort: (...asked) => screens?.desks.allowPort(...asked) ?? false,
+    })
+    screens = { part, desks: createBrowserDesks({ db, part, placeOf, ownRight }) }
+    return screens
+  }
+  const keepPicture = (png: Buffer): string | null => {
+    try {
+      return deps.media?.store(png, 'image/png').mediaId ?? null
+    } catch (error) {
+      // Too large, or the store is full.
+      if (error instanceof HttpError) return null
+      throw error
+    }
+  }
+
   const engineTools = (hooks: WaitHooks): EngineTools => {
     const { sandbox } = sandboxes
     const common = { db, ingest, clock, onError, ...hooks }
@@ -131,8 +169,10 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       // Leading is offered only by a turn of the orchestrator, so it is there by then.
       orchestrator: () => handlers.orchestrator!,
     })
+    const { ownRight } = team
+    const screen = makeScreens(ownRight)
     const makeGate: MakeGate = (own) =>
-      createGate({ ...common, placeOf, ownRight: team.ownRight, ...own })
+      createGate({ ...common, placeOf, ownRight, browser: screen?.desks, ...own })
     const gate = makeGate(common)
     const askPerson = createAskPerson(common)
     const files = createFileTools({ sandbox, redactKeys, seen })
@@ -148,7 +188,12 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         mcp: fake
           ? fakeAnswer('A made-up answer.')
           : createMcpTool({ db, secrets, toolText: text, net }),
-        browser: NO_BROWSER,
+        browser: screen
+          ? createBrowserTool({
+              ...{ ...screen, ...hooks, clock, keepPicture, toolText: text },
+              sessionOf: (runId) => sessionOf(db.sqlite, runId),
+            })
+          : NO_BROWSER,
         own: createOwnTools({ handlers, askPerson, toolText: text, onError }),
       },
       ownRunners: team.ownRunners,
@@ -165,6 +210,8 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
           hasWorkspace,
           sandboxReady: hasWorkspace && sandboxes.ready(place),
           webFetch: true,
+          browser:
+            screen?.part.unready() === null && getScoreAgent(db.sqlite, agentId)?.screen === true,
           own: team.ownSpecs(db.sqlite, { agentId, runId }).filter(({ name }) => served.has(name)),
           mcp: listed.get(runId) ?? [],
         }
@@ -191,6 +238,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         seen.forget(runId)
         listed.delete(runId)
         team.runEnded(runId)
+        screen?.part.runEnded?.(runId)
       },
       close: () => sandboxes.close(),
     }
@@ -201,7 +249,17 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     connect: (parts) => void Object.assign(handlers, parts),
     sandboxes: { status: () => sandboxes.status(), localOffer: (on) => sandboxes.localOffer(on) },
     mcp: { secrets, net },
+    endScreen(agentId) {
+      if (!screens) return
+      screens.desks.forget(agentId)
+      screens.part.stop(agentId).catch(onError)
+    },
   }
+}
+
+function sessionOf(sqlite: DatabaseSync, runId: string): string | null {
+  const row = sqlite.prepare('SELECT session_id FROM runs WHERE id = ?').get(runId)
+  return row ? String(row['session_id']) : null
 }
 
 const labelled = (sqlite: DatabaseSync, tools: readonly McpToolForModel[]): McpTool[] =>

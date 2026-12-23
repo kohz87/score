@@ -4,6 +4,7 @@ import { siteName } from './page-text.ts'
 import { TargetInfoSchema } from './protocol.ts'
 import type { Method, Params, Reply } from './protocol.ts'
 import {
+  axNode,
   describe,
   framesOf,
   identityOf,
@@ -11,6 +12,7 @@ import {
   kindOf,
   READ_LIMITS,
   readTree,
+  valueOf,
 } from './read-page.ts'
 import type { AxNode, PageFrame } from './read-page.ts'
 import { Tab } from './tab.ts'
@@ -23,6 +25,9 @@ import type { Wire } from './wire.ts'
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const TOLD_FRAMES = 5
 const SCROLL_MAX = 10_000
+const PICTURE_FIELDS = 100
+const HAS_PASSWORD = 'There is a password on this page, so no picture of it is taken.'
+const TOO_FULL = 'This page has too many filled fields to be sure that none is a password.'
 const MOVING = 'The page keeps changing. Try again in a moment.'
 
 /** A desk's browser with its one tab. One action at a time; the others wait for their turn. */
@@ -135,6 +140,37 @@ export function createBrowser(wire: Wire, deps: BrowserDeps): Browser {
     return { state, text: texts.join('\n'), elements: found.map((one) => one.element), more }
   }
 
+  /** A page can show the text of a password, so no picture is taken of one that holds something. */
+  async function noPassword(signal: AbortSignal): Promise<void> {
+    const { frameTree } = await tab.ask('Page.getFrameTree', {}, signal)
+    const filled: number[] = []
+    for (const { id } of framesOf(frameTree)) {
+      const tree = await orGone(tab.ask('Accessibility.getFullAXTree', { frameId: id }, signal))
+      for (const raw of tree?.nodes ?? []) {
+        const node = axNode(raw)
+        if (node?.backendDOMNodeId === undefined || kindOf(node) !== 'field') continue
+        if (valueOf(node) !== '') filled.push(node.backendDOMNodeId)
+      }
+    }
+    if (filled.length > PICTURE_FIELDS) throw new BrowserError(TOO_FULL)
+    const secret = await Promise.all(
+      filled.map(async (nodeId) => {
+        if (tab.secrets.has(nodeId)) return true
+        const field = { backendNodeId: nodeId, depth: 0 }
+        const said = await orGone(tab.ask('DOM.describeNode', field, signal))
+        return isSecretField(said?.node.attributes)
+      }),
+    )
+    if (secret.includes(true)) throw new BrowserError(HAS_PASSWORD)
+  }
+
+  /** Null when the browser says no: a frame or an element can go while the page is read. */
+  const orGone = <T>(asked: Promise<T>): Promise<T | null> =>
+    asked.catch((error: unknown) => {
+      if (error instanceof WireError && error.problem === 'refused') return null
+      throw error
+    })
+
   /** Whose frames are left out: those in this page's process, and those that have one of their own. */
   async function foreignSites(frames: PageFrame[], site: string, signal: AbortSignal) {
     const names = new Set<string>()
@@ -171,16 +207,20 @@ export function createBrowser(wire: Wire, deps: BrowserDeps): Browser {
       ),
 
     read: (signal) => run(signal, () => steady(() => read(signal))),
+    forget: () => tab.drop(),
 
     look: (signal) =>
       run(signal, () =>
         steady(async () => {
           const { pages } = tab
           if (tab.site === null) throw new BrowserError('There is no page to look at.')
+          await noPassword(signal)
           const { data } = await tab.ask('Page.captureScreenshot', { format: 'png' }, signal)
           const png = Buffer.from(data, 'base64')
           if (!png.subarray(0, PNG.length).equals(PNG))
             throw new BrowserError('The browser gave no picture.')
+          // One that was filled in just before the picture is in it.
+          await noPassword(signal)
           const state = await tab.report(signal)
           return pages === tab.pages ? { state, png } : null
         }),

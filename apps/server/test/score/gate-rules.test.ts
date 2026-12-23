@@ -3,7 +3,12 @@ import { expect, test } from 'vitest'
 import type { CommandCheck } from '../../src/domain/engine/command-check/types.ts'
 import { isKnownPatternKey } from '../../src/hermes/index.ts'
 import { NOT_SHOWN_TEXT, type Shown } from '../../src/runtimes/score/tools/card.ts'
-import { decide, grantKey, type GateFacts } from '../../src/runtimes/score/tools/gate-rules.ts'
+import {
+  decide,
+  grantKey,
+  type BrowserFacts,
+  type GateFacts,
+} from '../../src/runtimes/score/tools/gate-rules.ts'
 import { ALWAYS_ASK, UNREADABLE } from '../../src/runtimes/score/tools/grant-scope.ts'
 import type { CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
 
@@ -101,7 +106,7 @@ function expected(tool: CheckedCall['tool'], place: Place, facts: GateFacts, she
   }
   if (tool === 'mcp') return MCP[String(facts.mcp)]!
   if (tool === 'own') return OWN[String(facts.own)]!
-  // Until RT.R6-6 nobody can use it, at any place.
+  // At a desk only: `browser-gate.test.ts` has its table.
   if (tool === 'browser') return 'error'
   if (tool === 'web_fetch') return off ? 'off' : 'ask'
   return 'table'
@@ -148,8 +153,10 @@ for (const tool of names(CALLS))
         const command: CommandCheck | null = COMMANDS[name]
         const keys = command?.kind === 'match' ? command.keys : []
         const named = tool !== 'shell' || place.sandbox === 'local' || keys.length > 0
-        const key = named ? grantKey(call, place, keys) : 'none'
-        const elsewhere = named ? grantKey(call, { ...place, folder: '/other' }, keys) : 'none'
+        const key = named ? grantKey(call, place, keys, place.sandbox) : 'none'
+        const elsewhere = named
+          ? grantKey(call, { ...place, folder: '/other' }, keys, place.sandbox)
+          : 'none'
         for (const mode of MODES)
           for (const ahead of names(GO_AHEAD))
             for (const never of [[], ['other *'], ['RUN *']])
@@ -192,13 +199,16 @@ const facts = (more: Partial<GateFacts>): GateFacts => ({
 const docker = PLACES[0]!
 const shell = (command: string): CheckedCall => ({ tool: 'shell', command, timeoutMs: 1000 })
 
-test('at a desk nothing runs that isn’t a browser call, and a browser call runs nowhere yet (R6-1b)', () => {
-  const open = { mode: 'off', mcp: 'run', own: 'allowed' } as const
+test('at a desk nothing runs that isn’t a browser call, and a browser call runs at its own desk only (R6-1b)', () => {
+  const browser: BrowserFacts = {
+    ...{ unavailable: null, home: 'docker', site: null, opened: false, element: null },
+  }
+  const open = { mode: 'off', mcp: 'run', own: 'allowed', browser } as const
   for (const sandbox of ['docker', 'local', 'desk', 'shared-desk'] as const)
     for (const tool of names(CALLS)) {
-      const desk = sandbox === 'desk' || sandbox === 'shared-desk'
+      const runs = tool === 'browser' ? sandbox === 'desk' : !sandbox.endsWith('desk')
       const { do: what } = decide(CALLS[tool], { ...docker, sandbox }, facts(open))
-      expect(what, `${tool} ${sandbox}`).toBe(desk || tool === 'browser' ? 'error' : 'run')
+      expect(what, `${tool} ${sandbox}`).toBe(runs ? 'run' : 'error')
     }
 })
 
@@ -289,14 +299,16 @@ test('the force-push names that always ask are the ones the rules hold', () => {
 })
 
 test('the rules import only each other, zod and the hash, and name no clock, process or network', () => {
-  for (const file of ['check-call', 'digest', 'card', 'gate-rules', 'grant-scope']) {
+  for (const file of [
+    ...['check-call', 'browser-call', 'digest', 'card', 'gate-rules', 'grant-scope', 'host-key'],
+  ]) {
     const source = readFileSync(
       new URL(`../../src/runtimes/score/tools/${file}.ts`, import.meta.url),
       'utf8',
     )
     const code = source.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '')
     const from = [...code.matchAll(/^import (type )?[^']*?from '([^']+)'/gm)]
-    expect(from.length).toBe(code.match(/\bimport\b/g)?.length)
+    expect(from.length).toBe(code.match(/\bimport\b/g)?.length ?? 0)
     for (const [, typeOnly, name] of from)
       expect(typeOnly || /^(?:zod|node:crypto|\.\/[a-z-]+\.ts)$/.test(name!), name).toBeTruthy()
     expect(code).not.toMatch(

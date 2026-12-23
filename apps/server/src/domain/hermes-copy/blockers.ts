@@ -1,6 +1,11 @@
 import type { CopyBlocker, HermesCommand, HermesCopyTarget } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
-import { isHermesRuntime, isLeftInHermes, runtimeOfAgent } from '../../engines/engine-of.ts'
+import {
+  isHermesRuntime,
+  isLeftInHermes,
+  isReservedId,
+  runtimeOfAgent,
+} from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import { readAgentNames } from '../agents.ts'
 import { blockersOf, shownBlockers } from '../engine-change/blockers.ts'
@@ -21,6 +26,17 @@ export function assertOnHermes(sqlite: DatabaseSync, agentId: string): void {
   if (!readAgentNames(sqlite).some(({ id }) => id === agentId)) throw noSuchAgent()
   if (!isHermesRuntime(runtimeOfAgent(sqlite, agentId)))
     throw new HttpError(422, 'unsupported_agent', 'This agent doesn’t run on Hermes.')
+}
+
+/** The same for a move. A Hermes profile can have a name that Score keeps for itself, and stays in Hermes then. */
+export function assertMovable(sqlite: DatabaseSync, agentId: string): void {
+  assertOnHermes(sqlite, agentId)
+  if (isReservedId(agentId))
+    throw new HttpError(
+      422,
+      'unsupported_agent',
+      `Score uses the name “${agentId}” for the shared browser, so an agent of Score can’t have it. Rename the profile in Hermes first.`,
+    )
 }
 
 /** The other agents of the team that are still on Hermes and weren't left there. */

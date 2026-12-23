@@ -71,4 +71,8 @@ export const expects = (element: Element, site = SITE) => ({ site, target: targe
 export const click = (element: Element) =>
   ({ do: 'click', ref: element.ref, target: targetOf(element) }) as const
 export const type = (element: Element, text: string, enter = false) =>
-  ({ do: 'type', ref: element.ref, target: targetOf(element), text, enter }) as const
+  ({
+    do: 'type',
+    ...{ ref: element.ref, target: targetOf(element), text, enter },
+    replaces: element.value !== undefined,
+  }) as const

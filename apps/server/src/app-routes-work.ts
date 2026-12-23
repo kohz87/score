@@ -72,7 +72,7 @@ export function registerWorkRoutes({
       port,
       ...(clock ? { clock } : {}),
       // 3.13: a job with a check runs a command on this computer: the folder is checked and a fresh second factor asked.
-      checkPolicy: rootPolicyFor(config),
+      checkPolicy: rootPolicyFor(config, db),
       hostEnrolled: () => getSecurityPassword()?.hostIssued() ?? false,
     })
     registerWorkflowRoutes(app, {

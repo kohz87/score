@@ -140,8 +140,8 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
   ): Promise<{ spec: TurnSpec; offered: TurnTools }> => {
     const texts = await workspaceTexts(parts, turn, spec.signal, onError)
     const offered = turnTools(parts, { db, onError }, turn, store, (told) => (run.waiting = told))
-    const offer = () => {
-      const now = offered.offer()
+    const offer: TurnTools['offer'] = (model) => {
+      const now = offered.offer(model)
       sessions.sent(turn.agentId, { ...texts, tools: now.specs })
       return now
     }

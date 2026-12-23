@@ -1,9 +1,10 @@
 import { z } from 'zod'
+import { BROWSER_ARGUMENTS, browserCall, isBrowserTool } from './browser-call.ts'
 import { canonicalJson } from './digest.ts'
 import { hostKeyOf } from './host-key.ts'
 import { ARGUMENTS_MAX_BYTES, SHELL_TIMEOUT_MAX_MS, SHELL_TIMEOUT_MS } from './limits.ts'
 import type { NameTable } from './names.ts'
-import type { CheckedCall } from './types.ts'
+import type { BrowserNow, CheckedCall } from './types.ts'
 
 // The model's words become a checked call here or nowhere. An error names the field and the rule, never the value: the value
 // can hold a key, and the text goes to the transcript.
@@ -71,11 +72,15 @@ function firstRule(error: z.ZodError): string {
   return `\`${issue.path.join('.')}\` ${issue.message}.`
 }
 
-/** `table`: the names of the request this call answers. An MCP tool's address and digest are what the model was shown. */
+/**
+ * `table`: the names of the request this call answers. An MCP tool's address and digest are what the model was shown.
+ * `browser`: what Score itself knows of the browser this session uses.
+ */
 export function checkCall(
   name: string,
   args: unknown,
   table: NameTable,
+  browser: BrowserNow | null = null,
 ): { ok: true; call: CheckedCall } | { ok: false; text: string } {
   const tool = table.fromModel(name)
   if (tool === null) return { ok: false, text: 'There is no tool with this name.' }
@@ -94,6 +99,12 @@ export function checkCall(
     if (!checked.success) return { ok: false, text: firstRule(checked.error) }
     // `satisfies` above ties each schema to its kind of call.
     return { ok: true, call: { tool, ...checked.data } as BuiltIn }
+  }
+  if (typeof tool === 'string' && isBrowserTool(tool)) {
+    const checked = BROWSER_ARGUMENTS[tool].safeParse(args)
+    return checked.success
+      ? browserCall(tool, checked.data, browser)
+      : { ok: false, text: firstRule(checked.error) }
   }
   if (size > ARGUMENTS_MAX_BYTES)
     return { ok: false, text: `The arguments must be at most ${ARGUMENTS_MAX_BYTES} bytes long.` }

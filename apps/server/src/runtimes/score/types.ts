@@ -141,6 +141,8 @@ export interface ModelTarget {
   providerId: string
   model: string
   windowTokens: number | null
+  /** It takes pictures. Left out: nobody knows, so it gets none. */
+  pictures?: boolean
 }
 
 export interface StoredCall {
@@ -155,6 +157,8 @@ export interface StoredResult {
   ok: boolean
   /** After `toolText`. */
   text: string
+  /** The id of a picture in the media store. */
+  picture?: string
 }
 /** `calls` counts for the assistant only, `results` for a tool only. */
 export interface Entry {
@@ -267,7 +271,8 @@ export interface OfferedTools {
   run(step: ToolStep): Promise<StepEnd>
 }
 export interface TurnTools {
-  offer(): OfferedTools
+  /** For the model that is asked next. */
+  offer(model?: Pick<ModelTarget, 'pictures'>): OfferedTools
 }
 
 export interface TurnPlace {

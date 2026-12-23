@@ -21,6 +21,7 @@ import type { ScoreDb } from '../db/index.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { humanGuard } from '../auth/human.ts'
+import { isReservedId } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import { ProfileOperations } from '../domain/profiles.ts'
 import { ProfileImportStore } from '../domain/profile-imports.ts'
@@ -82,7 +83,10 @@ export function registerProfileRoutes(
         uploadId,
         sizeBytes: statSync(imports.pathFor(uploadId)).size,
         archiveRoot: redact(facts.root).slice(0, 100),
-        suggestedId: suggested.success && suggested.data !== 'default' ? suggested.data : null,
+        suggestedId:
+          suggested.success && suggested.data !== 'default' && !isReservedId(suggested.data)
+            ? suggested.data
+            : null,
         description: facts.description,
         model: facts.model,
         configVersion: facts.configVersion,

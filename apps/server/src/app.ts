@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { SecurityPassword } from './auth/security-password.ts'
 import { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { createAgentWorkspaces } from './workspace/agent-workspace.ts'
+import { rootPolicyFor } from './workspace/root-policy.ts'
 import { MediaStore } from './media/store.ts'
 import { registerApprovalRoutes } from './http/approvals.ts'
 import { registerMediaRoutes } from './http/media.ts'
@@ -165,7 +166,7 @@ export function buildApp({
     app.decorate('media', mediaStore)
     registerMediaRoutes(app, mediaStore)
   }
-  const workspaces = createAgentWorkspaces(port, config)
+  const workspaces = createAgentWorkspaces(port, config, rootPolicyFor(config, db))
   // Start-up cleanups delete what the database doesn't name, so they only run against the home that database lives in:
   // a server built with a test database and the default home must never clear the owner's real ~/.score (2026-10-19).
   const ownsHome = db ? databaseInHome(db, config.home) : false

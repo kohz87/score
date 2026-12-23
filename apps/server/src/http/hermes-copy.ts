@@ -25,7 +25,7 @@ import { requestIdempotency } from './idempotency.ts'
 import { sessionKey } from './session.ts'
 
 export interface HermesCopyDeps
-  extends AgentEngineDeps, Pick<CopyAround, 'hasKey' | 'codexModels'> {
+  extends Omit<AgentEngineDeps, 'endScreen'>, Pick<CopyAround, 'hasKey' | 'codexModels'> {
   /** All the copy may know of Hermes. It has no member that writes. */
   source: HermesSource
 }

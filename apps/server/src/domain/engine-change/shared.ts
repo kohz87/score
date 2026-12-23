@@ -39,6 +39,7 @@ export function dropRights(
   const profile = profileSide(sqlite, agentId)
   if (profile?.network) reset.push('network')
   if (profile && profile.sandbox !== 'docker') reset.push('sandbox')
+  if (profile?.screen) reset.push('screen')
   const removed = (sql: string) => Number(sqlite.prepare(sql).run(agentId).changes) > 0
   const granted =
     sqlite

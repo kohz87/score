@@ -26,6 +26,8 @@ export interface FakePage {
   tree?: unknown[]
   /** Never ends loading. */
   endless?: true
+  /** Addresses of its parts, asked for as soon as it is shown. */
+  loads?: string[]
   /** As soon as it is shown. */
   onShow?: FakeEffect
 }

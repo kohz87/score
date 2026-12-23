@@ -176,7 +176,7 @@ export function mediaIdOf(imageUrl: string | null | undefined): string | null {
 }
 
 // A frame that shows an image holds one reference, so the media quota sweep keeps it; retention releases it.
-function retainFrameImage(
+export function retainFrameImage(
   sqlite: DatabaseSync,
   draft: FrameDraft,
   context: { agentId: string; at: string; sessionId: string | null; toolCallId: string | null },

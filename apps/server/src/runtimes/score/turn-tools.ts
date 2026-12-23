@@ -78,8 +78,9 @@ export function turnTools(
   const refusals = countRefusals(answerTo(deps.db.sqlite, run))
   let toldLeftOut = false
   return {
-    offer(): OfferedTools {
-      const { specs, table, leftOut } = toolSpecs(parts.facts(run))
+    offer(model): OfferedTools {
+      const pictures = model?.pictures === true
+      const { specs, table, leftOut } = toolSpecs({ ...parts.facts(run), pictures })
       if (leftOut.length > 0 && !toldLeftOut) {
         toldLeftOut = true
         parts.leftOut?.(run, leftOut)
@@ -119,6 +120,7 @@ export function turnTools(
                       callId: kept[call.call - 1]!.callId,
                       ok: result.state === 'ok',
                       text: redactKeys(result.text),
+                      ...(result.picture && { picture: result.picture.mediaId }),
                     }
                     results.push({ seq: 0, turnId, role: 'tool', text: '', results: [stored] })
                   },

@@ -54,8 +54,45 @@ export function callText(call: CheckedCall): string {
     case 'write_file':
     case 'edit_file':
     case 'own':
-    case 'browser':
       return JSON.stringify(call, null, 2)
+    case 'browser':
+      return browserText(call)
+  }
+}
+
+type BrowserCall = Extract<CheckedCall, { tool: 'browser' }>
+
+/** The site as a person reads it: `mail.example`, with the scheme or port where it isn't the usual one. */
+export function siteWords(site: string): string {
+  const url = URL.parse(site)
+  if (!url) return 'an empty page'
+  return url.protocol === 'https:' ? url.host : url.origin
+}
+
+/** `target` is the page's own word: it was put on one line and in quotes when the page was read (`targetOf`). */
+function browserText({ action, site }: BrowserCall): string {
+  const on = `on ${siteWords(site)}`
+  switch (action.do) {
+    case 'open':
+      return action.url
+    case 'click':
+      return `Click ${action.target} ${on}`
+    case 'type': {
+      const what = action.replaces ? 'Replace what is in' : 'Type into'
+      return `${what} ${action.target} ${on}${action.enter ? ', then press Enter' : ''}:\n${action.text}`
+    }
+    case 'key':
+      return `Press the key ${action.key} ${on}`
+    case 'read':
+      return `Read the page ${on}`
+    case 'look':
+      return `Take a picture of the page ${on}`
+    case 'back':
+      return `Go back a page from ${siteWords(site)}`
+    case 'scroll':
+      return `Scroll the page ${on} by ${action.by}`
+    case 'close':
+      return 'Close the browser'
   }
 }
 
@@ -87,8 +124,27 @@ function titleOf(call: CheckedCall, place: Place): string {
       return 'Change a file'
     case 'own':
       return "Use one of Score's tools"
-    case 'browser':
-      return call.desk === 'own' ? 'Use its browser' : 'Use the shared browser'
+    case 'browser': {
+      const where =
+        call.desk === 'own' ? 'in its browser' : 'in the shared browser, with your sign-ins'
+      const site = siteWords(call.site)
+      switch (call.action.do) {
+        case 'open':
+          return `Open ${site} ${where}`
+        case 'click':
+          return `Click on ${site} ${where}`
+        case 'type':
+          return `Type on ${site} ${where}`
+        case 'key':
+          return `Press a key on ${site} ${where}`
+        case 'read':
+        case 'look':
+        case 'back':
+        case 'scroll':
+        case 'close':
+          return `Use ${site} ${where}`
+      }
+    }
   }
 }
 
@@ -107,8 +163,26 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
     case 'write_file':
     case 'edit_file':
     case 'own':
-    case 'browser':
       return 'Exactly this call'
+    case 'browser': {
+      const site = siteWords(call.site)
+      switch (call.action.do) {
+        case 'open':
+          return call.desk === 'own'
+            ? `Every page of ${site}, in this job, in its browser and as text`
+            : `Every page of ${site} in the shared browser, with your sign-ins, in this job`
+        case 'click':
+        case 'type':
+        case 'key':
+          return `Every click and all typing on ${site}${call.desk === 'own' ? '' : ' with your sign-ins'}, in this job. Score can’t tell a harmless click from one that buys or sends.`
+        case 'read':
+        case 'look':
+        case 'back':
+        case 'scroll':
+        case 'close':
+          return 'Exactly this call'
+      }
+    }
   }
 }
 
@@ -122,7 +196,11 @@ export function cardText(
   reason: string,
   keys: readonly string[],
 ): CardText {
-  const where = `${WHERE[place.sandbox]}, network ${place.network ? 'on' : 'off'}, ${place.folder === '' ? 'no folder' : `folder ${place.folder}`}`
+  // What a desk may reach is not the agent's network, and it sees no folder.
+  const where =
+    call.tool === 'browser'
+      ? WHERE[place.sandbox]
+      : `${WHERE[place.sandbox]}, network ${place.network ? 'on' : 'off'}, ${place.folder === '' ? 'no folder' : `folder ${place.folder}`}`
   const limit =
     call.tool === 'shell' ? ` It is stopped after ${call.timeoutMs / 1000} seconds.` : ''
   return {

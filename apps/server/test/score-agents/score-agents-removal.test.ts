@@ -30,6 +30,8 @@ test('removing a Score agent takes its MCP access and tells open browsers, and i
   const access = new McpAccessStore(world.env.db)
   expect(access.agentForToken(token.json().token)).toEqual({ agentId: 'writer' })
   expect((await world.request('DELETE', '/api/score-agents/writer')).statusCode).toBe(204)
+  // Its desk stops too (RT.R6-6).
+  expect(world.ended).toEqual(['writer'])
   expect(accessRows()).toEqual([])
   expect(access.agentForToken(token.json().token)).toBeUndefined()
   expect(teamMembers()).toContain('lead')

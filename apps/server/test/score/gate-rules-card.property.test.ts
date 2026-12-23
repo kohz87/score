@@ -261,22 +261,22 @@ test('the card says what runs, where, and what a session covers', () => {
   )
   const browser = (desk: 'own' | 'shared'): CheckedCall => ({
     ...{ tool: 'browser', desk, site: 'https://a.example:443' },
-    action: { do: 'click', ref: 'e1', target: 'Buy' },
+    action: { do: 'click', ref: 'e1', target: 'button “Buy”' },
   })
   for (const [desk, sandbox, title, where] of [
-    ['own', 'desk', 'Use its browser', 'in the browser on its own screen'],
+    ['own', 'desk', 'Click on a.example in its browser', 'in the browser on its own screen'],
     [
       'shared',
       'shared-desk',
-      'Use the shared browser',
+      'Click on a.example in the shared browser, with your sign-ins',
       'in the shared browser, with your sign-ins',
     ],
   ] as const) {
     const card = cardText(browser(desk), { ...docker, sandbox, folder: '' }, 'x', [])
-    expect(card).toMatchObject({
-      title,
-      grant: `Exactly this call (${where}, network on, no folder)`,
-    })
-    expect(card.command).toContain('"target": "Buy"')
+    expect(card.title).toBe(title)
+    expect(card.grant).toMatch(/^Every click and all typing on a\.example/)
+    // Where it runs, and nothing of a network or a folder it hasn't.
+    expect(card.grant.endsWith(`(${where})`)).toBe(true)
+    expect(card.command).toBe('Click button “Buy” on a.example')
   }
 })

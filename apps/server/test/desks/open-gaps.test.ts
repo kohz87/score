@@ -1,27 +1,64 @@
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { ProfileNameSchema } from '@score/contract'
 import { expect, test } from 'vitest'
 import { deskPlace, prepareDesk } from '../../src/desks/desk-folder.ts'
 import { SHARED_DESK } from '../../src/desks/types.ts'
+import { assertMovable } from '../../src/domain/hermes-copy/blockers.ts'
+import { insertScoreAgent } from '../../src/domain/score-agents/store.ts'
+import { isIdTaken, isReservedId } from '../../src/engines/engine-of.ts'
+import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { checkRoot } from '../../src/workspace/policy.ts'
+import { rootPolicyFor } from '../../src/workspace/root-policy.ts'
+import { AT, copyOf, engineSuite } from '../score/engine-helpers.ts'
 import { shortFolder } from './made-up.ts'
 
-// What still has to be closed where the desks are joined (RT.R6-7, RT.R6-8). When one of these fails, a gap was closed:
-// change its row in docs/invariants/v2-runtime.md, and turn the test round.
+// Two gaps the desks left open, closed where they are joined (RT.R6-6).
 
-test('R6-3f: an agent may be called as the shared browser is, and would then get its desk', () => {
+engineSuite()
+
+test('R6-3f: no agent can be called as the shared browser is, however it is made', () => {
+  // As a name it is fine: what makes agents has to refuse it.
   expect(ProfileNameSchema.safeParse(SHARED_DESK).success).toBe(true)
+  const { sqlite } = copyOf().db
+  expect(isReservedId(SHARED_DESK)).toBe(true)
+  // What every page and tool that makes an agent asks.
+  expect(isIdTaken(sqlite, SHARED_DESK)).toBe(true)
+  expect(isIdTaken(sqlite, 'shared-2')).toBe(false)
+  const model = { providerId: 'p', model: 'm' }
+  const agent = { id: SHARED_DESK, name: 'Shared', role: '', model, effort: null, fallbacks: [] }
+  expect(() => insertScoreAgent(sqlite, agent, AT)).toThrow('Score’s own')
+  const coding = {
+    ...{ id: SHARED_DESK, name: 'Shared', role: null, runtime: 'codex', model: null },
+    ...{
+      workspace: '/w',
+      permission: 'ask',
+      style: { color: '#112233', shape: 'circle' },
+      createdAt: AT,
+    },
+  }
+  expect(() =>
+    insertCodingAgent(sqlite, coding as unknown as Parameters<typeof insertCodingAgent>[1]),
+  ).toThrow('Score’s own')
+  // A profile of Hermes with this name can't be moved to Score's engine.
+  sqlite
+    .prepare('INSERT INTO agents_proj (id, detail) VALUES (?, ?)')
+    .run(SHARED_DESK, JSON.stringify({ id: SHARED_DESK, name: 'Shared', engine: 'hermes' }))
+  expect(() => assertMovable(sqlite, SHARED_DESK)).toThrow('Rename the profile in Hermes first')
 })
 
-test('R6-3g: the folder of a desk, sign-ins included, may be an agent’s workspace unless the rules name it', async () => {
+test('R6-3g: the folder of a desk, sign-ins included, is no agent’s workspace, nor is one around it', async () => {
   const base = shortFolder()
   const place = deskPlace(base, SHARED_DESK, [])
   prepareDesk(base, place)
-  const policy = { home: '/made/up', forbidden: [] }
-  for (const folder of [base, place.profile])
-    expect(await checkRoot(folder, policy)).toMatchObject({ ok: true })
-  // This closes it. The desks' own list of forbidden folders must stay without it.
-  const closed = { ...policy, alsoForbidden: [join(base, 'desks')] }
-  for (const folder of [base, place.profile])
-    expect(await checkRoot(folder, closed)).toMatchObject({ ok: false })
+  mkdirSync(join(base, 'builder'))
+  const config = { home: '/made/up', hermesHome: '/made/hermes', workspaces: base }
+  const { db } = copyOf()
+  for (const folder of [base, join(base, 'desks'), place.profile])
+    expect(await checkRoot(folder, rootPolicyFor(config, db))).toMatchObject({ ok: false })
+  // An agent's own folder beside the desks is fine, and the desks' own rules stay without theirs.
+  expect(await checkRoot(join(base, 'builder'), rootPolicyFor(config, db))).toMatchObject({
+    ok: true,
+  })
+  expect(await checkRoot(place.profile, rootPolicyFor(config))).toMatchObject({ ok: true })
 })
