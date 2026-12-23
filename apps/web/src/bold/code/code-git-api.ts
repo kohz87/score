@@ -6,6 +6,7 @@ import {
   CodeReviewSchema,
   GitCommittedSchema,
   GitDiffSchema,
+  GitDiscardedListSchema,
   GitDiscardedSchema,
   GitStateSchema,
   type CodeAuthor,
@@ -47,6 +48,8 @@ export const stageFiles = async (key: FolderKey, on: boolean, body: GitFilesRequ
   GitStateSchema.parse(await post(git(key, on ? 'stage' : 'unstage'), body, id))
 export const discardFiles = async (key: FolderKey, body: GitFilesRequest, id: string) =>
   GitDiscardedSchema.parse(await post(git(key, 'discard'), body, id))
+export const readDiscarded = async (key: FolderKey, signal: AbortSignal) =>
+  GitDiscardedListSchema.parse(await apiFetch(git(key, 'discarded'), { signal })).discarded
 export const undoDiscard = async (key: FolderKey, undo: string, id: string) =>
   GitStateSchema.parse(await post(git(key, 'undo'), { id: undo }, id))
 export const commitFiles = async (key: FolderKey, body: GitCommitRequest, id: string) =>

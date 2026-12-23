@@ -2,7 +2,8 @@ import { useEffect, type RefObject } from 'react'
 
 /**
  * RT.U1-30: what the pointer or the focus is on stays where it is when something above it grows (a new ask in an earlier
- * chat). The list scrolls by as much as that thing moved, before the change is painted.
+ * chat). The list scrolls by as much as that thing moved, before the change is painted. Whoever scrolled to something without
+ * either of them (a wheel, a finger, a key) is at what stands in the middle of the panel (RT.U4-11).
  */
 export function useStillPlace(
   scroller: RefObject<HTMLElement | null>,
@@ -14,7 +15,10 @@ export function useStillPlace(
     const list = content.current
     if (!open || !box || !list || typeof ResizeObserver === 'undefined') return
     let held: { element: Element; top: number } | null = null
-    const hold = (target: EventTarget | null) => {
+    /** By the pointer or the focus, and not only because it was scrolled to. */
+    let chosen = false
+    const hold = (target: EventTarget | null, byScroll = false) => {
+      chosen = !byScroll
       held =
         target instanceof Element && target !== list && list.contains(target)
           ? { element: target, top: target.getBoundingClientRect().top }
@@ -27,7 +31,15 @@ export function useStillPlace(
       if (event.pointerType === 'mouse') hold(document.activeElement)
     }
     const onScroll = () => {
-      if (held?.element.isConnected) held.top = held.element.getBoundingClientRect().top
+      const { top, bottom, left, width } = box.getBoundingClientRect()
+      // At the very top nobody has chosen a place: what is new shows itself there.
+      if (!chosen && box.scrollTop <= 0) return void (held = null)
+      if (held?.element.isConnected) {
+        const now = held.element.getBoundingClientRect()
+        held.top = now.top
+        if (now.bottom > top && now.top < bottom) return
+      }
+      hold(document.elementFromPoint(left + width / 2, (top + bottom) / 2), true)
     }
     const observer = new ResizeObserver(() => {
       if (!held?.element.isConnected) return

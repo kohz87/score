@@ -20,7 +20,7 @@ const answer = (over: Partial<Message> = {}) =>
     ...over,
   })
 const changes: CodeRunChanges = {
-  ...{ folder: 'agent:builder', count: 2, state: 'stands' },
+  ...{ folder: 'agent:builder', count: 2, state: 'stands', reason: null, commands: false },
   files: [
     { path: 'docs/up.md', inside: true, lines: [' ## Up', '-Run it.', '+Back up first.'], more: false }, // prettier-ignore
     { path: 'CHANGELOG.md', inside: true, lines: ['+## 2.4'], more: true },
@@ -152,4 +152,31 @@ test('a job’s file opens in Code where the server says it lies', async () => {
   const link = await screen.findByRole('link', { name: 'Open in Code' })
   expect(link.getAttribute('href')).toBe('/b/code/project%3Ap1?path=src%2Fa.ts')
   expect(asked).toEqual(['/api/code/runs/run%2F1/place?path=%2Fwork%2Fp%2Fsrc%2Fa.ts'])
+})
+
+test('U4-11h: what commands changed isn’t in the list, and the card says so, also when it is undone', async () => {
+  const sentence = 'Files changed by commands aren’t in this list.'
+  for (const state of ['stands', 'undone'] as const) {
+    serve({ ...changes, state, commands: true })
+    renderInRoom(<ChangeCard message={answer()} readOnly={false} />)
+    expect(await screen.findByText(sentence)).toBeTruthy()
+    cleanup()
+  }
+  serve(changes)
+  renderInRoom(<ChangeCard message={answer()} readOnly={false} />)
+  await screen.findByText('Changed 2 files')
+  expect(screen.queryByText(sentence)).toBeNull()
+})
+
+test('U4-11j: when nothing can be undone the card says why, to those who could', async () => {
+  const reason = 'Can’t be undone here: the agent hasn’t finished.'
+  serve({ ...changes, state: 'unknown', reason })
+  renderInRoom(<ChangeCard message={answer()} readOnly={false} />)
+  expect(await screen.findByText(reason)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
+  cleanup()
+  serve({ ...changes, state: 'unknown', reason })
+  renderInRoom(<ChangeCard message={answer()} readOnly />)
+  await screen.findByText('Changed 2 files')
+  expect(screen.queryByText(reason)).toBeNull()
 })

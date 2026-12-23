@@ -12,11 +12,14 @@ import {
   switchBranch,
   undoDiscard,
 } from './code-git-api.ts'
+import { readGit, tabsApi } from './code-api.ts'
 import { FOLDERS, inFolder } from './code-queries.ts'
 import { sentenceOf } from './code-words.ts'
-import { discardedIn, keepDiscarded, type Discarded } from './discarded.ts'
+import type { Discarded } from './discarded.ts'
 import { seenOf, whatChanged, type Difference } from './git-model.ts'
+import { saveAndStage } from './save-and-commit.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
+import type { TabsSession } from './tabs-session.ts'
 
 /** What went wrong, or what was done, with what is different since the person looked. */
 export interface GitNews {
@@ -38,7 +41,6 @@ export function useGitActs(folder: FolderKey) {
   const [news, setNews] = useState<GitNews | null>(null)
   /** Ticks on their way, by path: what the box shows meanwhile. */
   const [ticks, setTicks] = useState<ReadonlyMap<string, boolean>>(new Map())
-  const [discarded, setDiscarded] = useState(() => discardedIn(root))
   const line = useRef<Promise<unknown>>(Promise.resolve())
   const sent = useRef(new Map<string, string>())
 
@@ -48,6 +50,8 @@ export function useGitActs(folder: FolderKey) {
     await client.cancelQueries({ queryKey: key, exact: true })
     client.setQueryData(key, state)
   }
+  const discardedAnew = () =>
+    client.invalidateQueries({ queryKey: inFolder(ref, 'git', root, 'discarded') })
   /** The same request, when its answer got lost, keeps its id until there is one. */
   async function once<T>(what: unknown, send: (id: string) => Promise<T>): Promise<T> {
     const words = JSON.stringify(what)
@@ -100,25 +104,26 @@ export function useGitActs(folder: FolderKey) {
     busy,
     news,
     ticks,
-    discarded,
     waits: busy !== null || ticks.size > 0,
     say: (text: string) => setNews({ text, bad: true, changed: null }),
+    tell: said,
     forget: () => setNews(null),
 
-    /** One after the other. Each names the file and the version that stood beside the box when it was pressed. */
-    tick(change: GitChange, on: boolean, head: string | null) {
-      if (ticks.has(change.path)) return
-      setTicks((all) => new Map(all).set(change.path, on))
+    /** One press after the other. Each names the files and the versions that stood beside the box when it was pressed. */
+    tick(changes: readonly GitChange[], on: boolean, head: string | null) {
+      const paths = new Set(changes.map(({ path }) => path))
+      if (paths.size === 0 || changes.some(({ path }) => ticks.has(path))) return
+      setTicks((all) => new Map([...all, ...[...paths].map((path) => [path, on] as const)]))
       if (ticks.size === 0) setNews(null)
       line.current = line.current.then(async () => {
         const before = now()
-        const body = { head, files: [seenOf(change)] }
+        const body = { head, files: changes.map(seenOf) }
         try {
           await put(await once(['tick', on, body], (id) => stageFiles(folder, on, body, id)))
         } catch (error) {
           await wrong(error, before, 'That didn’t arrive. Try again.')
         }
-        setTicks((all) => new Map([...all].filter(([path]) => path !== change.path)))
+        setTicks((all) => new Map([...all].filter(([path]) => !paths.has(path))))
       })
     },
     async switchTo(branch: string, create: boolean, head: string | null): Promise<boolean> {
@@ -141,9 +146,8 @@ export function useGitActs(folder: FolderKey) {
         'Score didn’t hear back. Look at the file, then try again.',
       )
       if (!done) return
-      const one: Discarded = { ...done.undo, path: change.path }
-      setDiscarded((list) => keepDiscarded(root, [one, ...list]))
       await put(done.git)
+      await discardedAnew()
     },
     async undo(one: Discarded): Promise<void> {
       const state = await act(
@@ -153,11 +157,43 @@ export function useGitActs(folder: FolderKey) {
         'The changes weren’t brought back. Try again.',
       )
       if (!state) return
-      setDiscarded((list) => keepDiscarded(root, list.filter(({ id }) => id !== one.id))) // prettier-ignore
       await put(state)
+      await discardedAnew()
     },
-    dropUndo: (one: Discarded) =>
-      setDiscarded((list) => keepDiscarded(root, list.filter(({ id }) => id !== one.id))), // prettier-ignore
+    /** Before a commit, the text of these tabs. Answers with what to commit; null: nothing, and the news says why. */
+    async saveFirst(
+      session: TabsSession,
+      seen: { files: GitChange[]; head: string | null },
+      paths: readonly string[],
+    ) {
+      if (busy !== null) return null
+      setBusy('commit')
+      setNews(null)
+      const before = now()
+      try {
+        const ready = await saveAndStage(
+          {
+            session,
+            read: (path) => tabsApi.read(folder, path),
+            state: () => readGit(folder),
+            async stage(head, files) {
+              const state = await stageFiles(folder, true, { head, files }, newId())
+              await put(state)
+              return state
+            },
+          },
+          ...([folder, seen, paths] as const),
+        )
+        if (!('problem' in ready)) return ready
+        setNews({ text: ready.problem, bad: true, changed: null })
+        await client.invalidateQueries({ queryKey: key, exact: true })
+      } catch (error) {
+        await wrong(error, before, 'That didn’t arrive, so nothing was committed. Try again.')
+      } finally {
+        setBusy(null)
+      }
+      return null
+    },
     async commit(files: readonly GitChange[], message: string, head: string | null) {
       const body = { head, files: files.map(seenOf), message }
       const done = await act(

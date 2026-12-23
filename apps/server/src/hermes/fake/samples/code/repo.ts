@@ -145,7 +145,7 @@ export class MadeRepo {
       ...{ branch, branches: [...this.branches.keys()].sort(), head: head.id, behind: 0 },
       ...{ ahead: this.toPush().length, remote: REMOTE, changes: this.changes(), notShown: 0 },
       atRemote: this.there.has(branch),
-      hooks: false,
+      ...{ hooks: false, programs: false },
       log: historyOf(head).map(({ id, author, at, message }) => ({
         ...{ id, author, at, subject: message.split('\n')[0]! },
       })),

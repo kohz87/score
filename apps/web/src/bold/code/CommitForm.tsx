@@ -2,10 +2,11 @@ import type { AgentSummary, GitChange, GitState } from '@score/contract'
 import { useId, useState } from 'react'
 import { agentDisplayName } from '../bold-agents.ts'
 import { AuthorDialog } from './AuthorDialog.tsx'
-import { useAuthor } from './code-queries.ts'
+import { useAuthor, useTabs } from './code-queries.ts'
 import { NO_KEYS } from './code-words.ts'
 import { stagedOf } from './git-model.ts'
-import { partsOfKey, type FolderKey } from './tabs-model.ts'
+import { fileOf, isUnsaved, partsOfKey, type FolderKey } from './tabs-model.ts'
+import { UnsavedDialog } from './UnsavedDialog.tsx'
 import type { GitActs } from './use-git-acts.ts'
 import { useKeptText } from './use-kept-text.ts'
 
@@ -32,6 +33,9 @@ export function CommitForm({
   const [naming, setNaming] = useState<{ files: GitChange[]; head: string | null } | 'only' | null>(
     null,
   )
+  /** The text of these staged files is only in their tabs. */
+  const [unsaved, setUnsaved] = useState<{ files: GitChange[]; head: string | null; paths: string[] } | null>(null) // prettier-ignore
+  const { session, model } = useTabs()
   const hint = useId()
   const staged = stagedOf(git)
   async function commit(files: GitChange[], head: string | null) {
@@ -43,10 +47,18 @@ export function CommitForm({
     if (staged.length === 0) return acts.say('Tick the files to commit first.')
     if (message.trim() === '') return acts.say('Write a commit message.')
     const { head } = git
+    const paths = staged.flatMap(({ path }) => {
+      const file = fileOf(model, folder, path)
+      return file && isUnsaved(file) ? [path] : []
+    })
+    if (paths.length > 0) return setUnsaved({ files: staged, head, paths })
+    await named(staged, head)
+  }
+  async function named(files: GitChange[], head: string | null) {
     const known = author.data ?? (await author.refetch()).data
-    if (known === null) return setNaming({ files: staged, head })
+    if (known === null) return setNaming({ files, head })
     // Not known because it couldn't be read: the server says what is missing.
-    await commit(staged, head)
+    await commit(files, head)
   }
   return (
     <>
@@ -103,6 +115,22 @@ export function CommitForm({
           </p>
         )}
       </form>
+      {unsaved && (
+        <UnsavedDialog
+          paths={unsaved.paths}
+          onClose={() => setUnsaved(null)}
+          onWithout={() => {
+            setUnsaved(null)
+            void named(unsaved.files, unsaved.head)
+          }}
+          onSave={() => {
+            setUnsaved(null)
+            void acts.saveFirst(session, unsaved, unsaved.paths).then((ready) => {
+              if (ready) void named(ready.files, ready.head)
+            })
+          }}
+        />
+      )}
       {naming !== null && (
         <AuthorDialog
           now={author.data ?? null}

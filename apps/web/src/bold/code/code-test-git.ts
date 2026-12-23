@@ -62,12 +62,18 @@ export function gitAnswer(
     const diff = folder.diffs.get(path) ?? { kind: 'text', diff: SAMPLE_DIFF(path) }
     return { status: 200, json: { path, staged, ...(diff as object) } }
   }
+  if (act === 'discarded') {
+    const until = new Date(Date.parse(ago(0)) + 7 * 86_400_000).toISOString()
+    const discarded = [...folder.discarded].map(([id, { change: one }]) => ({ id, until, path: one.path, count: 1 })) // prettier-ignore
+    return { status: 200, json: { discarded: discarded.reverse() } }
+  }
   const files = body as unknown as GitFilesRequest
   if (act === 'undo') {
     const kept = folder.discarded.get((body as { id: string }).id)
     if (!kept) return refusal(404, 'not_found', 'Score doesn’t have these changes any more.')
     git.changes.push(kept.change)
     if (kept.text !== undefined) folder.files.set(kept.change.path, kept.text)
+    folder.discarded.delete((body as { id: string }).id)
     return { status: 200, json: git }
   }
   if (act === 'switch') {

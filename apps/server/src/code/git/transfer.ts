@@ -11,6 +11,7 @@ import {
   type GitDone,
   type GitFolder,
 } from './git-run.ts'
+import { createOwnPrograms, type OwnPrograms } from './own-programs.ts'
 import { refusalOf } from './refusals.ts'
 import { isBranch } from './refs.ts'
 import { dropFile, putIn, takeOut } from './transfer-file.ts'
@@ -21,12 +22,12 @@ import { dropFile, putIn, takeOut } from './transfer-file.ts'
 export interface GitTransfer {
   /**
    * The commits of a branch that `known` doesn't cover, as the new file `target` of Score's. `packed` false: there are none, and
-   * no file. The branch still has to be at `head`.
+   * no file. The branch still has to be at `head`. `there`: the folder knows it at the remote.
    */
   pack(
     folder: GitFolder,
     push: { head: string; branch: string; known: readonly string[]; target: string },
-  ): Promise<{ packed: boolean; remote: GitRemote }>
+  ): Promise<{ packed: boolean; remote: GitRemote; there: boolean }>
   /** Whether a pull into this branch could work. `tips`: commits the folder says it has. */
   aim(
     folder: GitFolder,
@@ -36,6 +37,7 @@ export interface GitTransfer {
   pull(folder: GitFolder, pull: Pulled): Promise<{ moved: boolean }>
   /** Writes down what the remote has now, and for a branch that follows none, that it follows this one. */
   pushed(folder: GitFolder, push: Omit<Pulled, 'file' | 'source'>): Promise<void>
+  programs: OwnPrograms
 }
 interface Pulled {
   id: string
@@ -53,7 +55,8 @@ const NO_REMOTE =
 
 /** With the password some write into an address: whoever takes it over refuses it. */
 function remoteOfFolder({ settings }: GitDone, branch: string): GitRemote {
-  const found = remoteIn(settingsOf(settings ?? ''), branch)
+  // The settings are bytes, and so is the branch in them.
+  const found = remoteIn(settingsOf(settings ?? ''), Buffer.from(branch, 'utf8').toString('latin1'))
   if (found === null) throw conflict(NO_REMOTE)
   const name = nameOf(found.name)
   if (name === null || !isBranch(name) || !isBranch(trackingOf(name, branch).slice(13)))
@@ -69,13 +72,14 @@ export function createGitTransfer(deps: {
 }): GitTransfer {
   const ask = createGitAsk(deps)
   return {
+    programs: createOwnPrograms(ask),
     pack: (folder, { head, branch, known, target }) =>
       inTurn(folder, async () => {
         const name = randomUUID()
         const done = await ask(folder, { act: 'pack', head, branch, name, known })
         const packed = done.packed === true
         if (packed) await takeOut(folder.root, name, target, TRANSFER_MAX_BYTES)
-        return { packed, remote: remoteOfFolder(done, branch) }
+        return { packed, remote: remoteOfFolder(done, branch), there: done.there === true }
       }),
     aim: (folder, { head, branch }) =>
       inTurn(folder, async () => {

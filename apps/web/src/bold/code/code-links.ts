@@ -27,7 +27,7 @@ export async function draftFor(agentId: string, words: string): Promise<void> {
 }
 
 type Remembered = 'folder' | `${'sendTo' | 'reviewer' | 'discarded'}.${string}`
-/** Small things kept on this device: the folder opened last, whom comments and reviews went to, what was discarded. */
+/** Small things kept on this device: the folder opened last, whom comments and reviews went to, which ways back are hidden. */
 export function remembered(what: Remembered): string | null {
   try {
     return window.localStorage.getItem(`score.code.${what}`)

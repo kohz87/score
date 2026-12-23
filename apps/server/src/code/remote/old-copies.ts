@@ -8,6 +8,7 @@ import { isLeftInHermes, isRemovedAgent } from '../../engines/engine-of.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
 import type { CodeFolders } from '../folders.ts'
 import { copyOf } from './clean-copy.ts'
+import { forgetAddresses } from './known-addresses.ts'
 
 // Score's copies for push and pull go with the project or agent they were made for (RT.U4-9): they hold all its commits.
 
@@ -64,7 +65,7 @@ export async function tidyCopies({
       await rm(copyOf(home, key), { recursive: true, force: true })
       db.tx((sqlite) => {
         // The person's yes to the address was for that folder too.
-        sqlite.prepare('DELETE FROM code_remotes WHERE folder = ?').run(key)
+        forgetAddresses(sqlite, key)
         sqlite.prepare('DELETE FROM code_copies WHERE folder = ?').run(key)
       })
       went += 1

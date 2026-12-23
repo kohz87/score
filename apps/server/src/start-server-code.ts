@@ -4,7 +4,7 @@ import { createAsks, type CodeAsks } from './code/asks.ts'
 import { createCodeChanged, type CodeChanged } from './code/changed.ts'
 import { createCodeCommands } from './code/command.ts'
 import { createCodeComments } from './code/comments.ts'
-import { createCodeFolders } from './code/folders.ts'
+import { createCodeFolders, gitOf } from './code/folders.ts'
 import { createCodeGit, type CodeGit } from './code/git/code-git.ts'
 import { createGitRows, stoppableRows } from './code/git/git-rows.ts'
 import { createReviewGit } from './code/git/review-git.ts'
@@ -131,7 +131,11 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     ...{ db, ingest, folders, engines, agents, media, git: review, kick, onError },
   })
   const presence = createCodePresence({ db, folders, agents })
-  const changes = createRunChanges({ db, ingest, folders, agents, changed, onError })
+  const changes = createRunChanges({
+    ...{ db, ingest, folders, agents, changed, onError },
+    executable: async (folder, paths) =>
+      (await gitOf(folder.root)).state === 'ok' ? git.executable(folder, paths) : new Set(),
+  })
 
   registerCodeFileRoutes(app, { db, folders, changed, clock: now })
   registerCodeCommandRoutes(app, { db, commands, asks, clock: now })

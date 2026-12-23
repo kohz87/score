@@ -60,6 +60,8 @@ const normalize = (text: string) => text.replace(/\r\n/g, '\n')
 const byteLength = (text: string) => Buffer.byteLength(text, 'utf8')
 const lineCount = (text: string) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 const headers = (before: string, after: string) => `--- ${before}\n+++ ${after}\n`
+/** Only for a file that is known not to have been there: undoing it takes it away (code/undo-run.ts). */
+const NEW_FILE = 'new file mode 100644\n'
 
 function computed(path: string, before: string, after: string, fragment = false): FileDiff {
   const diff = unifiedDiff(normalize(before), normalize(after))
@@ -261,7 +263,8 @@ function operationDiffs(operations: Operation[], previous?: string | null): File
   const files: FileDiff[] = []
   // Use a baseline only when it unambiguously describes one operation.
   const known = operations.length === 1 && previous != null ? normalize(previous) : null
-  for (const operation of operations) {
+  const absent = operations.length === 1 && previous === null
+  for (const [n, operation] of operations.entries()) {
     const { path, kind, hunks } = operation
     if (kind === 'Move') {
       files.push({
@@ -278,10 +281,15 @@ function operationDiffs(operations: Operation[], previous?: string | null): File
       // V4A joins add lines without appending a final newline.
       const file = computed(
         path,
-        '',
+        known ?? '',
         hunks.flatMap((h) => h.lines.map((line) => line.slice(1))).join('\n'),
       )
-      file.header = headers('/dev/null', path)
+      // Tools add over a file that is there too, so an "Add" alone doesn't say that there was none.
+      const last = operations.slice(0, n).findLast((one) => one.path === path)
+      if (known === null)
+        file.header =
+          (absent ? NEW_FILE : '') +
+          headers(absent || last?.kind === 'Delete' ? '/dev/null' : path, path)
       files.push(file)
     } else if (known !== null) {
       let after = known

@@ -5,12 +5,15 @@ import { expect, test } from 'vitest'
 import { isBlockedName } from '../../../../server/src/workspace/policy.ts'
 import { change } from './code-test-git.ts'
 import { mayHoldKey, quoted } from './code-words.ts'
-import { discardedIn, keepDiscarded } from './discarded.ts'
+import { hiddenIn, hide } from './discarded.ts'
 import {
   aheadWords,
+  allTicked,
   baseOf,
   findingsOf,
   findingsUnder,
+  forAll,
+  isHandsOff,
   reviewedAgo,
   SHOWN,
   shownCount,
@@ -37,7 +40,7 @@ const state = (over: Partial<GitState>): GitState => ({
     atRemote: true,
     remote: null,
   },
-  ...{ changes: [], notShown: 0, hooks: false, log: [], ...over },
+  ...{ changes: [], notShown: 0, hooks: false, programs: false, log: [], ...over },
 })
 
 test('U4-8d: every staged file is on the screen, however many changes there are', () => {
@@ -121,14 +124,39 @@ test('the words of ahead and behind, and the branch a review is compared with', 
   expect(baseOf({ branch: 'main', branches: ['a', 'main'] })).toBe('a')
   expect(baseOf({ branch: 'main', branches: ['main'] })).toBeNull()
 })
-test('the way back of what was discarded is kept until its time is over', () => {
-  const one = (n: number, until: string) => ({ id: `u${n}`, path: `f${n}`, until })
-  const late = '2026-12-30T08:00:00.000Z'
-  keepDiscarded('/w', [one(1, late), one(2, '2026-12-22T08:00:00.000Z')])
-  expect(discardedIn('/w', Date.parse('2026-12-23T08:00:00.000Z'))).toEqual([one(1, late)])
-  expect(discardedIn('/other')).toEqual([])
-  window.localStorage.setItem('score.code.discarded./w', 'no list')
-  expect(discardedIn('/w')).toEqual([])
+test('U4-11f: only what the person hid here is hidden, whatever was kept on the device before', () => {
+  const list = ['u1', 'u2', 'u3'].map((id) => ({ id, path: id, count: 1, until: '2026-12-30T08:00:00.000Z' })) // prettier-ignore
+  expect(hiddenIn('/w')).toEqual([])
+  expect(hide('/w', 'u2', list)).toEqual(['u2'])
+  expect(hide('/w', 'u1', list)).toEqual(['u1', 'u2'])
+  expect([hiddenIn('/w'), hiddenIn('/other')]).toEqual([['u1', 'u2'], []])
+  // Those the server doesn't have any more aren't kept.
+  expect(hide('/w', 'u3', list.slice(1))).toEqual(['u3', 'u2'])
+  // What stood there before the server had a list, and nonsense.
+  for (const old of [JSON.stringify([{ id: 'u1', path: 'a', until: 'x' }]), 'no list', '{}']) {
+    window.localStorage.setItem('score.code.discarded./w', old)
+    expect(hiddenIn('/w')).toEqual([])
+  }
+})
+
+test('U4-11j: “All” never takes a file that may hold a key, a conflict or another repository, and shows what is so', () => {
+  const file = fc.record({
+    path: fc.constantFrom('a.ts', '.env', 'k/server.pem', 'src/b.ts'),
+    kind: fc.constantFrom('changed' as const, 'conflict' as const),
+    ...{ submodule: fc.boolean(), staged: fc.boolean(), unstaged: fc.boolean() },
+  })
+  fc.assert(
+    fc.property(fc.array(file, { maxLength: 6 }), (made) => {
+      const all = made.map((one, n) => change(`${n}/${one.path}`, { ...one, path: `${n}/${one.path}` })) // prettier-ignore
+      const those = forAll(all)
+      expect(those.some((one) => mayHoldKey(one.path) || isHandsOff(one))).toBe(false)
+      const ticked = allTicked(all)
+      expect(ticked === null).toBe(those.length === 0)
+      if (ticked === true) expect(those.every((one) => one.staged && !one.unstaged)).toBe(true)
+      const after = all.map((one) => (those.includes(one) ? { ...one, staged: true, unstaged: false } : one)) // prettier-ignore
+      if (those.length > 0) expect(allTicked(after)).toBe(true)
+    }),
+  )
 })
 
 test('U4-9h: every open finding stands somewhere, and only once; under a review only its own', () => {

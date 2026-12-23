@@ -67,7 +67,7 @@ export class TestFolder {
     this.files = new Map(Object.entries(files))
     this.git = {
       ...{ branch: 'release/2.4', branches: ['release/2.4', 'main', 'fix/feed-order'] },
-      ...{ head: id40('4f2a91c'), ahead: 1, behind: 0, notShown: 0, hooks: false },
+      ...{ head: id40('4f2a91c'), ahead: 1, behind: 0, notShown: 0, hooks: false, programs: false },
       atRemote: true,
       remote: { name: 'origin', address: 'https://git.example/team/score.git' },
       changes: [

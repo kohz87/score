@@ -1,25 +1,22 @@
-import { GitChangeSchema, GitDiscardedSchema } from '@score/contract'
+import type { GitDiscardedList } from '@score/contract'
 import { remember, remembered } from './code-links.ts'
 
-// The way back of what was discarded, kept on this device: the server has the copies for 7 days, but no list of them.
+// What was discarded and can still be had back. The server lists it, for 7 days and for every browser; "×" hides one of them on
+// this device alone (RT.U4-11).
 
-const MOST = 10
-const DiscardedSchema = GitDiscardedSchema.shape.undo
-  .extend({ path: GitChangeSchema.shape.path })
-  .array()
-export type Discarded = ReturnType<typeof DiscardedSchema.parse>[number]
+export type Discarded = GitDiscardedList['discarded'][number]
 
-/** The newest first. */
-export function discardedIn(root: string, now = Date.now()): Discarded[] {
+export function hiddenIn(root: string): readonly string[] {
   try {
-    const kept = DiscardedSchema.parse(JSON.parse(remembered(`discarded.${root}`) ?? '[]'))
-    return kept.filter(({ until }) => Date.parse(until) > now)
+    const kept: unknown = JSON.parse(remembered(`discarded.${root}`) ?? '[]')
+    return Array.isArray(kept) ? kept.filter((one) => typeof one === 'string') : []
   } catch {
     return []
   }
 }
-export function keepDiscarded(root: string, list: readonly Discarded[]): Discarded[] {
-  const kept = list.slice(0, MOST)
-  remember(`discarded.${root}`, JSON.stringify(kept))
-  return kept
+/** Only those that the list still has are worth keeping. */
+export function hide(root: string, id: string, list: readonly Discarded[]): readonly string[] {
+  const hidden = [id, ...hiddenIn(root).filter((one) => list.some((other) => other.id === one))]
+  remember(`discarded.${root}`, JSON.stringify(hidden))
+  return hidden
 }

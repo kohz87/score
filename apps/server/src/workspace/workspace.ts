@@ -70,7 +70,7 @@ export class Workspace {
     input: string,
     content: string,
     etag: string | null,
-    options: { folders?: boolean } = {},
+    options: { folders?: boolean; executable?: boolean } = {},
   ): Promise<{ etag: string; size: number }> {
     return this.mutations.write(input, content, etag, options)
   }

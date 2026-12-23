@@ -328,7 +328,7 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
     'code/folders.ts: { constants }',
     'code/git/transfer-file.ts: { constants as C }',
     'code/git/transfer-file.ts: { mkdir, open, unlink, type FileHandle }',
-    'code/git/undo-store.ts: { mkdir, open, readdir, readFile, rm }',
+    'code/git/undo-store.ts: { mkdir, open, readdir, readFile, rm, writeFile }',
     'code/remote/bundle-file.ts: { open }',
     'code/remote/clean-copy.ts: { chmod, lstat, mkdir, readdir, readFile, rename, rm, writeFile }',
     'code/remote/old-copies.ts: { rm }',

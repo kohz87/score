@@ -148,7 +148,7 @@ test('more commits than a card can name: pull first, and after that only the new
   gitIn(at.at.own, ['fast-import', '--quiet', '--force'], lines.join('\n'))
   expect(at.run('rev-parse', 'HEAD^{tree}').trim()).toBe(tree)
   await expect(press(server, 'push', at)).rejects.toThrow(
-    'There are more than 1,000 commits that Score hasn’t seen at this address yet. Push the first time from your own terminal, then press Pull here once: after that Code can push too.',
+    'There are more than 1,000 commits that Score hasn’t seen at this address yet. Press Pull here once, then Push. If the remote doesn’t have this branch yet',
   )
   at.run('push', '-q', at.bare, 'main')
   expect((await allow(server, await press(server, 'pull', at))).text).toBe(

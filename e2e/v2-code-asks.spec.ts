@@ -106,7 +106,7 @@ test('open, edit, a conflict with builder, comment and answer, commit, review, p
 
   await button(page, 'Push').click()
   await expect(card(page)).toContainText('Say why the feed has this order')
-  await expect(card(page)).toContainText('This address is new for this folder.')
+  await expect(card(page)).toContainText('A push to this address is new for this folder.')
   await settled(page)
   await picture(page, 'path-6-push')
   await card(page).getByRole('button', { name: 'Push 2 commits' }).click()

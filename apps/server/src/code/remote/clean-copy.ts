@@ -28,8 +28,10 @@ export interface CleanCopy {
   resolve(address: string, way: Way): Promise<string>
   /** From here on Git goes to exactly this address. False: the person's settings send it on all the same. */
   goesTo(address: string, way: Way): Promise<boolean>
-  /** What a push of `id` would bring to this address. */
-  newCommits(id: string, address: string): Promise<CommitFacts>
+  /** Whether a commit is known to be there: one that was pulled from this address, or pushed to it. */
+  knows(address: string): Promise<boolean>
+  /** What a push of `id` would bring to this address. `tooMany`: what to do when that is more than a card can show. */
+  newCommits(id: string, address: string, tooMany: string): Promise<CommitFacts>
   /** The commit stands on this address now, with a person's yes. */
   noteThere(address: string, id: string): Promise<void>
   push(address: string, id: string, branch: string, signal: AbortSignal): Promise<GitEnd>
@@ -295,7 +297,11 @@ export async function openCleanCopy({
       return (await atRemote(way)) === address
     },
 
-    async newCommits(id, address) {
+    async knows(address) {
+      const args = ['for-each-ref', '--count=1', '--format=%(refname)', thereOf(address)]
+      return (await local(args, BROKEN)) !== ''
+    },
+    async newCommits(id, address, tooMany) {
       let end: GitEnd | undefined
       const read: ReadGit = async (args, options) => {
         end = await git.local(copy, args, options)
@@ -304,7 +310,7 @@ export async function openCleanCopy({
       const facts = await readNewCommits(read, id, ['--not', `--glob=${thereOf(address)}/*`])
       if (facts === 'too_many')
         throw conflict(
-          'There are more than 1,000 commits that Score hasn’t seen at this address yet. Push the first time from your own terminal, then press Pull here once: after that Code can push too.',
+          `There are more than 1,000 commits that Score hasn’t seen at this address yet. ${tooMany}`,
         )
       if (facts === null)
         throw end?.code === 0 || end?.why === 'full' || /over limit \d+$/m.test(String(end?.err))

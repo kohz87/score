@@ -93,9 +93,11 @@ const NAMED = {
 }
 const EXECUTABLE = /\.executable\b/g
 const EXECUTABLES = {
+  'code/run-changes.ts': [1, 'Git’s “may be run” mode of a file'],
   'runtimes/coding/cli.ts': [4, 'the locator: the launch, and its “not installed” messages'],
   'runtimes/coding/pdeathsig-exec.py': [1, 'Python’s own sys.executable'],
   'runtimes/coding/service-views.ts': [1, 'the live session, after `offers()` (below)'],
+  'start-server-code.ts': [1, 'the same file mode, handed to the undo'],
 }
 
 const counts = (pattern) =>

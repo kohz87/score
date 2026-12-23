@@ -112,8 +112,28 @@
     flex: 1 0 100%;
   }
 
+  /* So has the one about keys, under the line that is typed. */
+  [data-ui='bold'] .code-term {
+    height: 214px;
+  }
+
+  [data-ui='bold'] .code-term-field {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+    padding-bottom: var(--s2);
+  }
+
+  [data-ui='bold'] .code-term-field input {
+    min-height: 40px;
+  }
+
+  [data-ui='bold'] .code-term-field .code-quiet {
+    flex: 1 0 100%;
+  }
+
   /* A command that asks needs a row of its own, and the field stays whole under it. */
   [data-ui='bold'] .code-term:has(.code-ask-row) {
-    height: 250px;
+    height: 274px;
   }
 }

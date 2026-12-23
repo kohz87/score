@@ -108,6 +108,7 @@ test('each route wants a paired browser, a repository, the box and the folder th
   const all: [Method, string, object?][] = [
     ['GET', ''],
     ['GET', '/diff?path=a.txt'],
+    ['GET', '/discarded'],
     ['POST', '/stage', files],
     ['POST', '/unstage', files],
     ['POST', '/discard', files],
