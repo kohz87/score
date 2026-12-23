@@ -1,4 +1,5 @@
 import type { Reports } from '@score/contract'
+import { asRunSpend } from '../apps/ask-report.ts'
 import {
   agentWaits,
   blockedWaits,
@@ -174,6 +175,13 @@ export function computeReports(input: ReportInput): Reports {
       cacheHitRate: cacheHitRate(input.facts.cache?.[agentId]),
     }
   })
+  const questions = (input.apps ?? []).map((app) => ({ app, spend: asRunSpend(app) }))
+  const byApp = questions.map(({ app: { appId, name, calls, knownTokens }, spend }) => ({
+    ...{ appId, name, questions: calls, tokens: knownTokens },
+    spendUsd: spend.basis === 'unknown' ? null : money(spend.knownUsd),
+    ...(spend.unknownRuns > 0 ? { spendUnknownQuestions: spend.unknownRuns } : {}),
+    ...(spend.openRuns > 0 ? { spendOpenQuestions: spend.openRuns } : {}),
+  }))
   const knownCache = agentIds.flatMap((agentId) => input.facts.cache?.[agentId] ?? [])
 
   const asked = input.approvals.filter((approval) => {
@@ -194,8 +202,12 @@ export function computeReports(input: ReportInput): Reports {
         ? `You denied ${denied} of ${asked.length} requests; consider tightening what those agents may try.`
         : null
 
-  const spendUnknownRuns = byAgent.reduce((total, row) => total + (row.spendUnknownRuns ?? 0), 0)
-  const spendOpenRuns = byAgent.reduce((total, row) => total + (row.spendOpenRuns ?? 0), 0)
+  const spendUnknownRuns =
+    byAgent.reduce((total, row) => total + (row.spendUnknownRuns ?? 0), 0) +
+    byApp.reduce((total, row) => total + (row.spendUnknownQuestions ?? 0), 0)
+  const spendOpenRuns =
+    byAgent.reduce((total, row) => total + (row.spendOpenRuns ?? 0), 0) +
+    byApp.reduce((total, row) => total + (row.spendOpenQuestions ?? 0), 0)
   const spendExcluded = byAgent.filter((row) => row.spendBasis === 'unknown')
   const doneReviewed = finished.filter(reviewed)
   const totals = {
@@ -204,7 +216,7 @@ export function computeReports(input: ReportInput): Reports {
     firstPassRate: rate(doneReviewed.filter(passedFirst).length, doneReviewed.length),
     medianTaskSec: median(finished.map(seconds)),
     // The sum of the rows; the two numbers beside it say how much is missing, so it never passes as complete.
-    spendUsd: money(sum(byAgent.map((row) => row.spendUsd))),
+    spendUsd: money(sum([...byAgent, ...byApp].map((row) => row.spendUsd))),
     ...(spendUnknownRuns > 0 ? { spendUnknownRuns } : {}),
     ...(spendOpenRuns > 0 ? { spendOpenRuns } : {}),
     ...(byAgent.some((row) => row.spendBasis === 'estimated') ? { spendEstimated: true } : {}),
@@ -249,6 +261,7 @@ export function computeReports(input: ReportInput): Reports {
     byDay,
     timeSplit,
     byAgent,
+    ...(byApp.length > 0 ? { byApp } : {}),
     // Filled in by the route (it needs 30 days of runs and cost readings whatever the range is).
     trend: [],
     approvals: {

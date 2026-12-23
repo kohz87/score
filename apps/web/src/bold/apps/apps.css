@@ -251,6 +251,16 @@ body:not(:has(.look-banner)):has(.app-run) [data-ui='bold'].bold-shell {
   font-size: var(--text-quiet);
 }
 
+[data-ui='bold'] .app-name {
+  display: flex;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .app-name > .field {
+  flex: 1;
+  min-width: 0;
+}
+
 [data-ui='bold'] .app-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -322,6 +332,11 @@ body:not(:has(.look-banner)):has(.app-run) [data-ui='bold'].bold-shell {
 }
 
 @media (max-width: 600px) {
+  /* The bar of the shell is fixed over the page's end; it goes while the keyboard is up. */
+  html:not([data-keyboard]) [data-ui='bold'] .main:has(> .app-page) {
+    padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px));
+  }
+
   /* The app takes the whole width under Score's row. */
   [data-ui='bold'] .app-page > .app-run > .app-run-box {
     margin: 0;

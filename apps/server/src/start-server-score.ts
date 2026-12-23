@@ -18,6 +18,7 @@ import { createScoreEngine } from './runtimes/score/engine.ts'
 import { fakeModeProviders } from './runtimes/score/fake-provider.ts'
 import { createProvider } from './runtimes/score/providers/create.ts'
 import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
+import type { AskerDeps } from './apps/ask.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
 import type { SandboxPrograms } from './start-server-score-sandboxes.ts'
 import { buildScoreTools, type MakeDeskPart, type ScoreTools } from './start-server-score-tools.ts'
@@ -29,6 +30,8 @@ export interface ScoreParts {
   keys: ProviderKeys
   provider: ProviderFor
   tools: Omit<ScoreTools, 'engineTools'>
+  /** For the questions of apps (RT.U3-6). */
+  asks: Pick<AskerDeps, 'clock' | 'provider' | 'priceCall' | 'windowOf'>
   /** Undefined in fake mode, which asks nobody for prices. */
   priceJob: PriceJob | undefined
 }
@@ -88,6 +91,8 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     onNote: deps.onNote ?? (() => undefined),
   })
   const prices = createPriceStore(db)
+  const windowOf: AskerDeps['windowOf'] = ({ providerId, model }) =>
+    prices.windowOf(providerId, model)
   const labelOf = (id: string) => providerRef(db.sqlite, id)?.label ?? null
   const engine = createScoreEngine({
     db,
@@ -96,7 +101,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     runTurn: helpers.runTurn,
     provider,
     priceCall,
-    windowOf: ({ providerId, model }) => prices.windowOf(providerId, model),
+    windowOf,
     takesPictures: ({ providerId, model }) => prices.takesPictures(providerId, model),
     agents: async () => db.read((sqlite) => scoreAgentDetails(sqlite, labelOf)),
     frozen,
@@ -104,5 +109,6 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     onError,
   })
   const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })
-  return { engine, keys, provider, tools, priceJob }
+  const asks = { clock, provider, priceCall, windowOf }
+  return { engine, keys, provider, tools, asks, priceJob }
 }

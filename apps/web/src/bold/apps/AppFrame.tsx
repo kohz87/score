@@ -110,7 +110,7 @@ function OneRun({
     channel.current = openChannel(frame.current!, {
       read: () => readData(id),
       save: looking ? async () => undefined : (state, leaving) => saveState(id, state, leaving),
-      ask: looking ? refused : (prompt) => askModel(id, prompt),
+      ask: looking ? refused : (prompt) => askModel(id, version, prompt),
       news: hear,
     })
     setPhase(channel.current ? 'running' : 'not loaded')

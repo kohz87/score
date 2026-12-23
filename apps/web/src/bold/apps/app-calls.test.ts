@@ -1,6 +1,6 @@
 import { APP_EXAMPLE, APP_GUIDE } from '@score/contract'
 import { afterEach, expect, test, vi } from 'vitest'
-import { readData, saveState } from './app-calls.ts'
+import { askModel, readData, saveState } from './app-calls.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 const settle = () => new Promise((done) => setImmediate(done))
@@ -35,6 +35,16 @@ test('a state never overtakes the one before, and the data is read after both', 
   void saveState('b', 4, true)
   void saveState('b', 'x'.repeat(61_000), true)
   expect(on.slice(-2).map(({ keepalive }) => keepalive)).toEqual([true, false])
+})
+
+test('a question says which version of the app asks it', async () => {
+  const sent: unknown[] = []
+  vi.stubGlobal('fetch', async (path: string, { method, body }: RequestInit) => {
+    sent.push([method, path, JSON.parse(body as string)])
+    return Response.json({ status: 'refused', reason: 'No.' })
+  })
+  await askModel('a', 3, 'How many?')
+  expect(sent).toEqual([['POST', '/api/apps/a/ask', { version: 3, prompt: 'How many?' }]])
 })
 
 test('the guide names every message but ping and pong, which are Score’s own', () => {
