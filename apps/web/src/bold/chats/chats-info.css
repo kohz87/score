@@ -97,6 +97,11 @@
   font-weight: 500;
 }
 
+/* Inside a section a link stands where the section's words do. */
+[data-ui='bold'] .bold-chat-info .bold-info-body .bold-chat-knowledge {
+  padding: 0;
+}
+
 /* The panel's last line: its words start where the cards' words do (their border is 1px). */
 [data-ui='bold'] .bold-chat-info .bold-chat-knowledge {
   align-self: flex-start;

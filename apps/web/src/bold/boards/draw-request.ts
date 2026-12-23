@@ -1,3 +1,8 @@
-/** What an agent is told when a person asks for a drawing from the page of a board. The id is what its tools take. */
-export const drawRequest = (board: { id: string; name: string }, text: string): string =>
-  `On the board '${board.name}' (\`${board.id}\`): ${text.trim()}`
+import type { BoardSummary } from '@score/contract'
+
+/**
+ * What "Ask an agent to draw" sends into the agent's Direct chat: an ordinary message. The id is what the agent's tools take; the
+ * name is for the person who reads the chat.
+ */
+export const drawRequest = ({ id, name }: Pick<BoardSummary, 'id' | 'name'>, text: string) =>
+  `On the board '${name}' (\`${id}\`): ${text.trim()}`

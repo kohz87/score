@@ -144,10 +144,7 @@
   color: color-mix(in srgb, var(--code-ink) 82%, transparent);
 }
 
-[data-ui='bold']
-  :is(.bold-message, .bold-file)
-  :is(.chat-code, .chat-step, .bold-need)
-  :is(pre, code) {
+[data-ui='bold'] :is(.bold-message, .bold-file) :is(.chat-code, .chat-step) :is(pre, code) {
   font-variant-ligatures: none;
 }
 

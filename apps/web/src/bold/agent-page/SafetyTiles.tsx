@@ -7,6 +7,7 @@ import { runsOnLine, RunsOnCard } from '../BoldRunsOn.tsx'
 import { useRunsOn } from '../runs-on-queries.ts'
 import { AsksCard } from './AsksCard.tsx'
 import { NameList } from './NameList.tsx'
+import { PartRow } from '../parts/PartRow.tsx'
 import { OpenCard, useOpenState } from './OpenCard.tsx'
 
 /*
@@ -122,5 +123,46 @@ export function NeverTile({ agent, initialOpen }: { agent: AgentDetail; initialO
     >
       <NeverCard agent={agent} />
     </OpenCard>
+  )
+}
+
+/** The same as a row of a Score agent's Safety, under where its commands run. */
+export function NeverRow({ agent, initialOpen }: { agent: AgentDetail; initialOpen: boolean }) {
+  const [open, setOpen] = useOpenState(initialOpen)
+  const never = agent.permissions.filter((row) => row.level === 'never')
+  return (
+    <section
+      className="bold-rows"
+      data-wide
+      data-more
+      data-protected="flex"
+      aria-label="Never rules"
+    >
+      <PartRow
+        id="agent-never"
+        label={`Never rules · ${never.length}`}
+        end={
+          (never.length > 0 || open) && (
+            <button
+              type="button"
+              className="btn sm"
+              aria-expanded={open}
+              aria-label={open ? 'Close Never rules' : 'Manage Never rules'}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? 'Close' : 'Manage rules'}
+            </button>
+          )
+        }
+        form={open && <NeverCard agent={agent} />}
+      >
+        <div className="bold-row-stack">
+          <span className="check">
+            {never.length ? <NameList names={never.map((row) => row.label)} /> : 'Nothing yet.'}
+          </span>
+          {!open && <NeverAddForm agent={agent} />}
+        </div>
+      </PartRow>
+    </section>
   )
 }

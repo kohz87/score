@@ -253,11 +253,6 @@
   background: var(--agent-coral-tint);
   color: var(--agent-coral-text);
 }
-@media (width < 880px) {
-  .chat-thread {
-    flex-basis: 100%;
-  }
-}
 @media (width < 480px) {
   .chat-composer {
     padding: 0 var(--space-3) var(--space-4);

@@ -24,8 +24,7 @@
   align-self: flex-start;
 }
 
-[data-ui='bold'] .bold-profile-text p,
-[data-ui='bold'] .bold-score-rows p {
+[data-ui='bold'] .bold-profile-text p {
   margin: 0;
 }
 

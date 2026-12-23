@@ -1,27 +1,28 @@
 import type { TreeRow } from '../../components/file-tree/tree-model.ts'
 
-/** Where the current row lies: each folder above it leads to that folder in the tree. */
+/**
+ * Where the current row lies: each folder above it leads to that folder in the tree. A row at the top lies in nothing, and
+ * whose files these are stands in the choice above the tree, so there it says nothing.
+ */
 export function FilesCrumbs({
-  top,
   trail,
   onGo,
 }: {
-  top: string
   trail: readonly TreeRow[]
-  /** Null: the top of the tree. */
-  onGo: (id: string | null) => void
+  onGo: (id: string) => void
 }) {
   const parts = trail.flatMap((row) =>
     row.type === 'item' ? [{ id: row.id, name: row.item.name }] : [],
   )
+  if (parts.length < 2) return null
   return (
     <nav className="bold-files-crumbs" aria-label="Location">
       <ol>
-        {[{ id: null, name: top }, ...parts].map(({ id, name }, index, all) => (
-          <li key={id ?? ''}>
+        {parts.map(({ id, name }, index) => (
+          <li key={id}>
             <button
               type="button"
-              aria-current={index === all.length - 1 ? 'location' : undefined}
+              aria-current={index === parts.length - 1 ? 'location' : undefined}
               onClick={() => onGo(id)}
             >
               {name}

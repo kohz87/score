@@ -11,7 +11,7 @@
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  padding: 7px 12px 7px calc(6px + var(--depth) * 20px);
+  padding: 7px 12px 7px calc(12px + var(--depth) * 20px);
   border-radius: 10px;
   color: var(--ink);
   font-size: 15px;

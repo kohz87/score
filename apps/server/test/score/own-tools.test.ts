@@ -17,16 +17,22 @@ beforeEach(async () => {
 })
 afterEach(() => world.close())
 
-const READING = ['rooms.list', 'tasks.list', 'knowledge.search', 'knowledge.read']
+const READING = [
+  ...['rooms.list', 'tasks.list', 'knowledge.search', 'knowledge.read'],
+  ...['boards.list', 'boards.read'],
+]
 const ENDING = ['tasks.finish', 'tasks.block']
-const WRITING = ['rooms.post', 'tasks.comment', 'tasks.create', ...ENDING, 'knowledge.write']
+const WRITING = [
+  ...['rooms.post', 'tasks.comment', 'tasks.create', ...ENDING, 'knowledge.write'],
+  'boards.change',
+]
 const STOPPED = 'This turn was stopped.'
 
 test('the rights are the two switches of the agent, for each tool there is', () => {
   const { db, access } = world
   const orchestrator = { handleTool: () => Promise.reject(new Error('not here')) }
   const every = ownTools({ ...world.handlers, orchestrator }).map((tool) => tool.name)
-  expect(every).toHaveLength(20)
+  expect(every).toHaveLength(23)
   for (const enabled of [true, false])
     for (const writesEnabled of [true, false]) {
       access.patch('builder', { enabled, writesEnabled })
@@ -50,6 +56,7 @@ test('the rights are the two switches of the agent, for each tool there is', () 
           'knowledge.search',
           'knowledge.read',
           'knowledge.write',
+          ...['boards.list', 'boards.read', 'boards.change'],
         ].filter((name) => enabled && (writesEnabled || !WRITING.includes(name))),
         'ask_person',
       ])

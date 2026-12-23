@@ -11,15 +11,18 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useModelProviders } from '../providers/provider-queries.ts'
 import { EngineChange } from './EngineChange.tsx'
+import { PartRow } from '../parts/PartRow.tsx'
 import { KeyMissing, ModelPicker } from './ModelPicker.tsx'
 import { ModelRow } from './ModelRow.tsx'
+import { agentCan } from './engine-sections.ts'
+import { SubagentsRow } from './SubagentsRow.tsx'
 import { profileProblem, useProfilePatch } from './profile-queries.ts'
 
 export const MOST_FALLBACKS = 3
 const nameOf = (choice: ModelChoice, providers: readonly ModelProvider[]) =>
   `${choice.model} · ${providers.find((item) => item.id === choice.providerId)?.label ?? choice.providerId}`
 
-type Row = 'model' | 'effort' | 'fallback'
+type Row = 'model' | 'effort' | 'fallback' | 'subagents'
 
 /** What a Score agent runs on (prototype V.team, "Runs on"): its engine, its model, effort and up to three fallbacks. */
 export function RunsOnScoreCard({
@@ -34,7 +37,8 @@ export function RunsOnScoreCard({
   const providers = useModelProviders()
   const patch = useProfilePatch(profile.id)
   const [open, setOpen] = useState<Row | null>(
-    (['model', 'effort', 'fallback'] as const).find((row) => row === initialOpen) ?? null,
+    (['model', 'effort', 'fallback', 'subagents'] as const).find((row) => row === initialOpen) ??
+      null,
   )
   const [notice, setNotice] = useState('')
   const items = providers.data ?? []
@@ -57,16 +61,13 @@ export function RunsOnScoreCard({
 
   return (
     <>
-      <div className="bold-model-rows bold-score-rows">
-        <div className="bold-model-row">
-          <span className="bold-model-label">Engine</span>
-          <span className="bold-model-value">
-            <EngineChange agent={agent} from="score" />
-            <span className="small muted bold-model-note">
-              Uses an API key from <Link to="/b/settings/connections">Settings, Connections</Link>.
-            </span>
+      <div className="bold-rows">
+        <PartRow label="Engine">
+          <EngineChange agent={agent} from="score" />
+          <span className="small muted bold-row-note">
+            Uses an API key from <Link to="/b/settings/connections">Settings, Connections</Link>.
           </span>
-        </div>
+        </PartRow>
         <ModelRow
           id="agent-model-model"
           label="Model"
@@ -118,58 +119,68 @@ export function RunsOnScoreCard({
           </label>
           {problem}
         </ModelRow>
-        <div className="bold-model-row" data-open={open === 'fallback' || undefined}>
-          <span className="bold-model-label" id="agent-model-fallback-label">
-            Fallback models, tried in order
-          </span>
-          <span className="bold-model-value">
-            {fallbacks.length === 0 ? (
-              'None yet'
+        <PartRow
+          id="agent-model-fallback"
+          label="Fallback models, tried in order"
+          end={
+            full ? (
+              <span className="small muted">{MOST_FALLBACKS} is the most</span>
             ) : (
-              <ol className="bold-fallbacks" aria-labelledby="agent-model-fallback-label">
-                {fallbacks.map((choice, index) => (
-                  <li key={`${choice.providerId} ${choice.model}`}>
-                    <span>{nameOf(choice, items)}</span>
-                    <button
-                      type="button"
-                      className="btn sm ghost"
-                      aria-label={`Remove ${choice.model}`}
-                      disabled={patch.isPending}
-                      onClick={() => save({ fallbacks: fallbacks.filter((_, at) => at !== index) })}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </span>
-          {full ? (
-            <span className="small muted">{MOST_FALLBACKS} is the most</span>
+              <button
+                type="button"
+                className="btn sm"
+                aria-expanded={open === 'fallback'}
+                aria-label={open === 'fallback' ? 'Close fallback models' : 'Add a fallback model'}
+                onClick={() => toggle('fallback')}
+              >
+                {open === 'fallback' ? 'Close' : 'Add'}
+              </button>
+            )
+          }
+          form={
+            open === 'fallback' &&
+            !full && (
+              <>
+                <ChoiceForm
+                  start={{ providerId: profile.model.providerId, model: '' }}
+                  providers={items}
+                  action="Add"
+                  busy={patch.isPending}
+                  onSave={(choice) => save({ fallbacks: [...fallbacks, choice] })}
+                />
+                {problem}
+              </>
+            )
+          }
+        >
+          {fallbacks.length === 0 ? (
+            'None yet'
           ) : (
-            <button
-              type="button"
-              className="btn sm bold-model-btn"
-              aria-expanded={open === 'fallback'}
-              aria-label={open === 'fallback' ? 'Close fallback models' : 'Add a fallback model'}
-              onClick={() => toggle('fallback')}
-            >
-              {open === 'fallback' ? 'Close' : 'Add'}
-            </button>
+            <ol className="bold-fallbacks" aria-labelledby="agent-model-fallback-label">
+              {fallbacks.map((choice, index) => (
+                <li key={`${choice.providerId} ${choice.model}`}>
+                  <span>{nameOf(choice, items)}</span>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    aria-label={`Remove ${choice.model}`}
+                    disabled={patch.isPending}
+                    onClick={() => save({ fallbacks: fallbacks.filter((_, at) => at !== index) })}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ol>
           )}
-          {open === 'fallback' && !full && (
-            <div className="bold-model-form">
-              <ChoiceForm
-                start={{ providerId: profile.model.providerId, model: '' }}
-                providers={items}
-                action="Add"
-                busy={patch.isPending}
-                onSave={(choice) => save({ fallbacks: [...fallbacks, choice] })}
-              />
-              {problem}
-            </div>
-          )}
-        </div>
+        </PartRow>
+        {agentCan(agent, 'subagents') && (
+          <SubagentsRow
+            agent={agent}
+            open={open === 'subagents'}
+            onToggle={() => toggle('subagents')}
+          />
+        )}
       </div>
       {open === null && problem}
       {notice && <p role="status">{notice}</p>}

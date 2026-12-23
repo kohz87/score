@@ -73,7 +73,7 @@
 
 [data-ui='bold'] .bold-agent .team-card {
   background: var(--panel);
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
   padding: var(--card-y) var(--card-x);
   gap: var(--s3);
@@ -81,13 +81,6 @@
 
 [data-ui='bold'] .bold-agent .team-stack {
   gap: var(--s4);
-}
-
-[data-ui='bold'] .bold-agent .team-card > h2 {
-  font-family: var(--font-d);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
 [data-ui='bold'] .bold-agent .team-file-text {
@@ -122,17 +115,6 @@
   background: var(--panel);
   border: 0;
   color: var(--ink);
-}
-
-[data-ui='bold'] .bold-agent .team-segment button {
-  background: var(--field);
-  border: 0;
-  color: var(--ink2);
-}
-
-[data-ui='bold'] .bold-agent .team-segment button[aria-pressed='true'] {
-  background: var(--hi-bg);
-  color: var(--hi-ink);
 }
 
 [data-ui='bold'] .bold-agent .team-diff {
@@ -173,15 +155,4 @@
 
 [data-ui='bold'] .bold-coding .team-overview-grid {
   gap: var(--s4);
-}
-
-[data-ui='bold'] .bold-coding .team-card {
-  background: var(--panel);
-  border: 0;
-  border-radius: var(--r-card);
-  padding: var(--card-y) var(--card-x);
-}
-
-[data-ui='bold'] .bold-coding .team-text-action {
-  color: var(--ink);
 }

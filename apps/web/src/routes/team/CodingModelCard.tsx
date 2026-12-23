@@ -2,10 +2,11 @@ import { CODING_EFFORTS, advisorChoicesFor, type CodingAgent } from '@score/cont
 import { useId, useState } from 'react'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { EffortSelect } from '../../components/model-settings/EffortSelect.tsx'
+import { PartRow } from '../../bold/parts/PartRow.tsx'
 import { ModelPicker, useCodingModels } from './ModelPicker.tsx'
 import { useCodingPatch } from './coding-agent-queries.ts'
 
-/** The model, large like a Hermes agent's Runs on section; "Change model" opens the picker right here. */
+/** The model, a row like those of any agent's Runs on; "Change model" opens the picker right here. */
 export function CodingModelCard({
   coding,
   onChanged,
@@ -21,28 +22,34 @@ export function CodingModelCard({
         // The drafts live in the editor, so Cancel and a saved change unmount them: nothing stale is kept.
         <ModelEditor coding={coding} onChanged={onChanged} onClose={() => setEditing(false)} />
       ) : (
-        <>
-          <p className="team-model-name">{coding.model ?? 'CLI default'}</p>
-          <p className="team-muted-strong">
-            {coding.model
-              ? `Set for this agent. ${runtimeLabel(coding.runtime) ?? coding.runtime} uses it for every turn.`
-              : 'The CLI picks its own model.'}
-          </p>
-          {CODING_EFFORTS[coding.runtime] && (
-            <p className="team-muted-strong">Effort: {coding.effort ?? 'Default'}</p>
-          )}
-          {coding.runtime === 'claude-code' && (
-            <p className="team-muted-strong">
-              Advisor:{' '}
-              {coding.advisorModel
-                ? `${advisorNames[coding.advisorModel]}. It asks when stuck and before it reports work done.`
-                : 'Off'}
+        <div className="bold-rows" data-then>
+          <PartRow
+            label="Model"
+            end={
+              <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+                Change model
+              </button>
+            }
+          >
+            <b>{coding.model ?? 'CLI default'}</b>
+            <p className="small muted bold-row-note">
+              {coding.model
+                ? `Set for this agent. ${runtimeLabel(coding.runtime) ?? coding.runtime} uses it for every turn.`
+                : 'The CLI picks its own model.'}
             </p>
-          )}
-          <button type="button" className="team-text-action" onClick={() => setEditing(true)}>
-            Change model
-          </button>
-        </>
+            {CODING_EFFORTS[coding.runtime] && (
+              <p className="small muted bold-row-note">Effort: {coding.effort ?? 'Default'}</p>
+            )}
+            {coding.runtime === 'claude-code' && (
+              <p className="small muted bold-row-note">
+                Advisor:{' '}
+                {coding.advisorModel
+                  ? `${advisorNames[coding.advisorModel]}. It asks when stuck and before it reports work done.`
+                  : 'Off'}
+              </p>
+            )}
+          </PartRow>
+        </div>
       )}
     </section>
   )

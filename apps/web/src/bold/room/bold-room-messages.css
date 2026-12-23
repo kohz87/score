@@ -191,8 +191,9 @@
   /* The source line has no fill of its own: on a theme's picture (Harbour) its words are measured against anything. An
      opaque panel behind the whole message is the ground a protected text needs. */
   background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: calc(14px * var(--bold-r, 1));
-  padding: var(--s3);
+  padding: var(--card-y) var(--card-x);
 }
 
 [data-ui='bold'] .bold-message .chat-message.bold-shared .chat-message-meta time {
@@ -302,20 +303,6 @@
   outline: 2px solid var(--hi-bg);
   outline-offset: 5px;
   border-radius: calc(18px * var(--bold-r, 1));
-}
-
-[data-ui='bold'] .bold-result {
-  border: 0;
-  text-align: left;
-  background: #fff;
-  color: #12131a;
-  border-radius: calc(18px * var(--bold-r, 1));
-  padding: calc(12px * var(--bold-d, 1));
-  display: flex;
-  align-items: center;
-  gap: calc(10px * var(--bold-d, 1));
-  width: min(280px, 100%);
-  text-decoration: none;
 }
 
 [data-ui='bold'] .bold-typing {

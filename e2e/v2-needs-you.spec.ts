@@ -173,8 +173,13 @@ for (const scheme of ['dark', 'light'] as const) {
         ])
         const main = (await page.locator('main.main').boundingBox())!
         const column = (await page.locator('.bold-needs-page').boundingBox())!
-        expect(column.width).toBeLessThanOrEqual(860)
-        if (size.width === 1440) expect(Math.round(column.width)).toBe(860)
+        // RT.U1-23: the page begins where every page begins; its cards are one column of at most 860px.
+        for (const section of await page.locator('.bold-needs-section').all()) {
+          const box = (await section.boundingBox())!
+          expect(box.x).toBe(column.x)
+          expect(box.width).toBeLessThanOrEqual(860)
+          if (size.width === 1440) expect(Math.round(box.width)).toBe(860)
+        }
         const left = column.x - main.x
         const right = main.x + main.width - column.x - column.width
         expect(Math.abs(left - right)).toBeLessThanOrEqual(1)

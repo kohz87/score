@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react'
+import { PartRow } from '../parts/PartRow.tsx'
 
-/**
- * One row of the Model section (mock-up 26): a label, what it is now, and a button that opens that row's form in
- * place. On a phone the label sits over the value and the button keeps a 44px target.
- */
+/** A row whose button opens that row's form in place: what it is now, and Change, Edit or Add at the end. */
 export function ModelRow({
   id,
   label,
@@ -26,26 +24,24 @@ export function ModelRow({
   children: ReactNode
 }) {
   return (
-    <div className="bold-model-row" data-open={open || undefined}>
-      <span className="bold-model-label" id={`${id}-label`}>
-        {label}
-      </span>
-      <span className="bold-model-value">{summary}</span>
-      <button
-        type="button"
-        className="btn sm bold-model-btn"
-        aria-expanded={open}
-        aria-controls={`${id}-form`}
-        aria-label={open ? `Close ${label.toLowerCase()}` : actionLabel}
-        onClick={onToggle}
-      >
-        {open ? 'Close' : action}
-      </button>
-      {open && (
-        <div className="bold-model-form" id={`${id}-form`}>
-          {children}
-        </div>
-      )}
-    </div>
+    <PartRow
+      id={id}
+      label={label}
+      end={
+        <button
+          type="button"
+          className="btn sm"
+          aria-expanded={open}
+          aria-controls={`${id}-form`}
+          aria-label={open ? `Close ${label.toLowerCase()}` : actionLabel}
+          onClick={onToggle}
+        >
+          {open ? 'Close' : action}
+        </button>
+      }
+      form={open && children}
+    >
+      {summary}
+    </PartRow>
   )
 }

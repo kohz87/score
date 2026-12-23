@@ -104,3 +104,22 @@ test('when older pages of a job aren’t listed, Results says so, for this job a
   show([job('here', false)])
   expect(screen.queryByText(said)).toBeNull()
 })
+
+test('NEW U1-23b: whose files these are is said once, and where a row lies only when it lies in a folder', async () => {
+  folder([])
+  const made = (path: string): ChatFile => ({
+    ...{ key: `file:${member.id}/${path}`, source: 'written', agentId: member.id, name: path },
+    ...{ target: { kind: 'workspace', path }, draftId: null, size: null, at },
+    ...{ fromCommand: false, removed: false },
+  })
+  const job: ChatResultsJob = {
+    ...{ jobId: 'one', title: 'A small site', isDefault: false, at, more: false, outside: 0 },
+    ...{ files: [made('index.html')], pages: [], cut: false, morePages: false },
+  }
+  renderInRoom(<Files jobs={[job]} />)
+  expect(screen.getAllByText('This chat')).toHaveLength(1)
+  expect(screen.queryByRole('navigation', { name: 'Location' })).toBeNull()
+  fireEvent.click(screen.getByRole('treeitem', { name: /index\.html/ }))
+  const place = await screen.findByRole('navigation', { name: 'Location' })
+  expect(place.textContent).toBe('A small siteindex.html')
+})

@@ -11,25 +11,12 @@
   color: var(--chat-secondary);
   cursor: pointer;
 }
-.chat-tags--filter {
-  padding: 0 10px var(--space-2);
-}
-.chat-message--hit {
-  animation: chat-hit 2.4s ease-out;
-  border-radius: var(--radius-14);
-}
 @keyframes chat-hit {
   from {
     background: var(--agent-saffron-tint);
   }
   to {
     background: transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-message--hit {
-    animation: none;
-    outline: 2px solid var(--agent-saffron);
   }
 }
 

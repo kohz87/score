@@ -1,7 +1,7 @@
 import type { AgentDetail, AgentProfile } from '@score/contract'
 import { agentCan } from './engine-sections.ts'
 import { PlaceCard } from './PlaceCard.tsx'
-import { NeverTile } from './SafetyTiles.tsx'
+import { NeverRow } from './SafetyTiles.tsx'
 
 /** Safety of an agent on Score's own engine: where its commands run and what they reach, and its Never rules. */
 export function ScoreSafetySection({
@@ -23,9 +23,7 @@ export function ScoreSafetySection({
         <p className="bold-agent-gap">Where its commands run shows here once its profile loads.</p>
       )}
       {agentCan(agent, 'approvals') && (
-        <div className="bold-agent-tiles bold-place-never">
-          <NeverTile agent={agent} initialOpen={initialOpen === 'never'} />
-        </div>
+        <NeverRow agent={agent} initialOpen={initialOpen === 'never'} />
       )}
     </section>
   )
