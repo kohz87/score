@@ -78,3 +78,15 @@ test('a heading in the workspace’s rules can’t pass for a section of Score (
   expect(topHeadings(system)).toEqual(['Rules of the workspace (AGENTS.md)'])
   expect(system).toContain('## Instructions\n\nDo what this file says.')
 })
+
+test('an agent without a folder is told so, and that a page goes into the chat (RT.U1-21b)', () => {
+  const texts = { persona: '', instructions: '' }
+  for (const workspace of [null, undefined]) {
+    const system = buildSystem({ ...texts, workspace })
+    expect(system).toContain("You have no folder to work in here, so you can't save files.")
+    expect(system).toContain('```html')
+    expect(system).not.toContain('/workspace')
+  }
+  const placed = buildSystem({ ...texts, workspace: { network: false } })
+  expect(placed).not.toContain('no folder')
+})

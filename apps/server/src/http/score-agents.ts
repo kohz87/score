@@ -7,6 +7,7 @@ import {
   ProfileSectionSchema,
   ProfileTextSchema,
   PutProfileTextRequestSchema,
+  NewScoreAgentSchema,
   ScoreAgentCreateSchema,
   type AgentProfile,
   type ModelChoice,
@@ -167,6 +168,8 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
       fallbacks: [],
     }
     assertEffort(agent.effort)
+    // Checked before the agent is there: a wrong choice of the person's makes nothing.
+    const chosen = typeof body.workspace === 'string' ? await folderAt(body.workspace) : null
     const taken = (sqlite: DatabaseSync) =>
       isIdTaken(sqlite, body.id) || lifecycleOf(sqlite, body.id) !== null
     if (
@@ -184,7 +187,16 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
       return profileOf(sqlite, getScoreAgent(sqlite, body.id)!)
     })
     await publish(body.id)
-    return reply.code(201).send(profile)
+    if (body.workspace === null) return reply.code(201).send(created(profile))
+    // The agent is made whatever becomes of its folder.
+    try {
+      const workspace = chosen ?? (await ownFolder(body.id, false))
+      return reply.code(201).send(created(await change(body.id, { workspace }, false)))
+    } catch (error) {
+      if (!(error instanceof HttpError)) request.log.error({ err: error }, 'agent folder')
+      const why = error instanceof HttpError ? error.message : 'Score can’t make a folder for it.'
+      return reply.code(201).send(created(profile, why))
+    }
   })
 
   app.delete('/api/score-agents/:agentId', mutation, async (request, reply) => {
@@ -204,6 +216,25 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
       return db.read((sqlite) => profileOf(sqlite, scoreAgent(sqlite, agentId)))
     },
   )
+
+  const created = (profile: AgentProfile, folderProblem: string | null = null) =>
+    NewScoreAgentSchema.parse({ ...profile, folderProblem })
+
+  async function folderAt(path: string): Promise<string> {
+    const checked = await checkRoot(path, deps.policy)
+    if (!checked.ok) throw noFolder(checked.reason)
+    return checked.real
+  }
+
+  /** A new folder that only its owner can open. Refused before anything is made. */
+  async function ownFolder(agentId: string, withPassword: boolean): Promise<string> {
+    const agent = db.read((sqlite) => scoreAgent(sqlite, agentId))
+    if (agent.sandbox === 'local' && !withPassword) throw folderNeedsPassword()
+    return makeAgentWorkspace(deps.workspaceBase(), agentId, deps.policy, {
+      mode: 0o700,
+      onlyNew: { own: agent.workspace },
+    })
+  }
 
   /** Whether the person gave the security password; a wrong one throws. */
   async function confirmed(request: FastifyRequest, password: string | undefined) {
@@ -277,28 +308,18 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
     }
     db.read((sqlite) => scoreAgent(sqlite, agentId))
     assertEffort(body.effort)
-    if (typeof body.workspace === 'string') {
-      const checked = await checkRoot(body.workspace, deps.policy)
-      if (!checked.ok) throw noFolder(checked.reason)
-      patch.workspace = checked.real
-    }
+    if (typeof body.workspace === 'string') patch.workspace = await folderAt(body.workspace)
     // The contract refuses `local` and the network without it.
     return change(agentId, patch, await confirmed(request, body.password))
   })
 
-  // "Make a folder": only when the person asks, so an agent has no folder before.
+  // "Make a folder", for an agent that has none: only when the person asks.
   app.post('/api/agents/:agentId/profile/workspace', profileMutation, async (request) => {
     const { agentId } = Params.parse(request.params)
     const { password } = MakeAgentFolderRequestSchema.parse(request.body ?? {})
-    const agent = db.read((sqlite) => scoreAgent(sqlite, agentId))
+    db.read((sqlite) => scoreAgent(sqlite, agentId))
     const withPassword = await confirmed(request, password)
-    // Before anything is made.
-    if (agent.sandbox === 'local' && !withPassword) throw folderNeedsPassword()
-    const workspace = await makeAgentWorkspace(deps.workspaceBase(), agentId, deps.policy, {
-      mode: 0o700,
-      onlyNew: { own: agent.workspace },
-    })
-    return change(agentId, { workspace }, withPassword)
+    return change(agentId, { workspace: await ownFolder(agentId, withPassword) }, withPassword)
   })
 
   app.put(

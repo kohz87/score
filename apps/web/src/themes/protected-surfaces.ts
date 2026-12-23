@@ -15,6 +15,8 @@ export const protectedClasses = [
   // RT.R3-16: where an agent works, a tool server's password and tools, and changing an agent's engine
   'bold-place-form',
   'bold-place-warning',
+  // RT.U1-21: a folder for an agent that has none, with the security password where it is needed
+  'bold-make-folder',
   'bold-connector-form',
   'bold-connector-tools',
   'bold-engine-change',

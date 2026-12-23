@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { RoomFilesContext, type RoomFiles } from '../../routes/chat/message-files.ts'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
-import { agentFileLink, chatFileLink, viewerLink } from './files-model.ts'
+import { agentFileLink, chatFileLink, typedLink, viewerLink } from './files-model.ts'
 import { rememberOpenedRow } from './opened-row.ts'
 
 /**
@@ -27,6 +27,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
         const results = jobId ? queryClient.getQueryData<JobResults>(jobResultsKey(jobId)) : null
         return chatFileLink(search, target, jobId && results ? { id: jobId, results } : null, loose)
       },
+      typedLink: (messageId, block, search) => typedLink(search, messageId, block),
       partLink(message, part, previous) {
         const { author, jobId } = message
         if (author.kind !== 'agent') return null

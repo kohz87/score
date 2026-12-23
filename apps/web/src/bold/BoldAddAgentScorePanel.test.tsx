@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { AddedView } from './BoldAddAgentAdded.tsx'
 import { ScoreAgentPanel } from './BoldAddAgentScorePanel.tsx'
 import { DIRECT_CHATS_ONLY, scoreCan } from './engine-can-test-helpers.ts'
 import { button, field, provider, refusal, serve } from './providers/providers-test-utils.tsx'
@@ -24,6 +26,85 @@ test('without an endpoint there is a way to make one, not an empty list', async 
   expect(link.getAttribute('href')).toBe('/b/settings/connections')
   expect(screen.queryByRole('combobox')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Add agent' })).toBeNull()
+})
+
+const agent = {
+  ...{ id: 'helper', name: 'helper', role: '', effort: null, fallbacks: [] },
+  persona: { text: '', revision: 0 },
+  instructions: { text: '', revision: 0 },
+  model: { providerId: 'demo', model: 'small' },
+  ...{ sandbox: 'docker', network: false, workspace: null, screen: false },
+}
+
+test('a new agent has a folder of its own unless another or none is chosen (RT.U1-21a)', async () => {
+  const problem = 'There is already something there.'
+  const answers = [
+    () => refusal('workspace_unavailable', 422, undefined, 'Score can’t use that folder.'),
+    () => Response.json({ ...agent, workspace: '/data/helper', folderProblem: null }),
+    () => Response.json({ ...agent, folderProblem: problem }),
+    () => Response.json({ ...agent, folderProblem: null }),
+  ]
+  const { by } = serve({
+    'GET model-providers': () => Response.json({ items: [provider()] }),
+    'GET model-providers/demo/models': () =>
+      Response.json({ items: [{ model: 'small', label: 'Small', contextTokens: null }] }),
+    'POST score-agents': () => answers.shift()!(),
+  })
+  const onAdded = open()
+  await screen.findByRole('option', { name: 'Small' })
+  fireEvent.change(field('Name'), { target: { value: 'helper' } })
+  fireEvent.change(field('Model'), { target: { value: 'small' } })
+  expect(
+    screen.getByRole('option', { name: 'A new folder of its own', selected: true }),
+  ).toBeDefined()
+  fireEvent.change(field('Folder'), { target: { value: 'other' } })
+  expect(button('Add agent').disabled).toBe(true)
+  fireEvent.change(field('Path of the folder'), { target: { value: ' /home/you/site ' } })
+  fireEvent.click(button('Add agent'))
+  expect((await screen.findByRole('alert')).textContent).toBe('Score can’t use that folder.')
+  for (const [choice, count] of [
+    ['own', 1],
+    ['own', 2],
+    ['none', 3],
+  ] as const) {
+    fireEvent.change(field('Folder'), { target: { value: choice } })
+    // Another draft: the name makes it one.
+    fireEvent.change(field('Name'), { target: { value: `helper-${count}` } })
+    fireEvent.click(button('Add agent'))
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(count))
+  }
+  const bodies = by('POST').map(({ body }) => body as { workspace?: string | null })
+  expect(bodies.map(({ workspace }) => workspace)).toEqual([
+    ...['/home/you/site', undefined, undefined, null],
+  ])
+  expect(onAdded.mock.calls.map(([one]) => (one as { folder?: object }).folder)).toEqual([
+    ...[{ path: '/data/helper' }, { problem }, undefined],
+  ])
+})
+
+test('the agent that was added says where its files are, or why it has no folder', () => {
+  const added = {
+    ...agent,
+    another: true,
+    style: agents[0]!.style,
+    detail: 'Score runtime · small.',
+  }
+  const { rerender } = renderInRoom(
+    <AddedView added={{ ...added, folder: { problem: 'It is taken.' } }} close={vi.fn()} />,
+  )
+  expect(
+    screen.getByText(/It has no folder yet, so it can’t save files. It is taken./),
+  ).toBeDefined()
+  expect(screen.getByRole('link', { name: 'Where it works' }).getAttribute('href')).toBe(
+    '/b/agents/helper#agent-where',
+  )
+  rerender(
+    <MemoryRouter>
+      <AddedView added={{ ...added, folder: { path: '/data/helper' } }} close={vi.fn()} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText(/Its files are in/).textContent).toContain('/data/helper')
+  expect(screen.queryByRole('link', { name: 'Where it works' })).toBeNull()
 })
 
 test('a Score agent is made with an endpoint and a model; a taken ID stands at the name', async () => {

@@ -1,6 +1,7 @@
 import {
   AgentProfileSchema,
   ProfileTextSchema,
+  NewScoreAgentSchema,
   type AgentProfile,
   type PatchAgentProfileRequest,
   type ProfileSection,
@@ -75,7 +76,7 @@ export function useSaveText(agentId: string) {
 }
 
 export const createScoreAgent = async (body: ScoreAgentCreate, key: string) =>
-  AgentProfileSchema.parse(
+  NewScoreAgentSchema.parse(
     await apiFetch('score-agents', {
       method: 'POST',
       headers: { 'Idempotency-Key': key },
@@ -83,7 +84,7 @@ export const createScoreAgent = async (body: ScoreAgentCreate, key: string) =>
     }),
   )
 
-export type ProfileField = 'id' | 'model' | 'text' | 'form'
+export type ProfileField = 'id' | 'model' | 'text' | 'folder' | 'form'
 /** One sentence per error word of the profile routes; a word that isn't here keeps the server's own. */
 export function profileProblem(
   error: unknown,
@@ -103,6 +104,8 @@ export function profileProblem(
         : { field: 'text', text: 'This text was changed somewhere else.' }
     case 'provider_missing':
       return { field: 'model', text: 'This endpoint is gone. Choose another one.' }
+    case 'workspace_unavailable':
+      return { field: 'folder', text: error.message }
     case 'too_large':
       return { field: 'text', text: 'This text is longer than 256 KB. Shorten it to save it.' }
     case 'agent_busy':

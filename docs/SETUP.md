@@ -392,7 +392,7 @@ Each agent has one of two sandboxes. Score installs nothing and pulls nothing it
   Without it this choice can't be made, and an agent that has it gets no shell and no file tools. With user units
   of systemd a command also has a memory limit for all its processes together; without them it has none, and the setting says so.
 
-Neither replaces the other. An agent also needs a folder: "Make a folder", or one of yours.
+Neither replaces the other. An agent also needs a folder: a new one has its own; one without takes "Make a folder", or one of yours.
 
 ### Installation identity and the journal folders (PLAN 7.7a)
 

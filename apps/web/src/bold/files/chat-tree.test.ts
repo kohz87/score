@@ -3,7 +3,8 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { TreeItem } from '../../components/file-tree/tree-model.ts'
 import { changesResults, jobsOnce } from '../chats/chat-results-queries.ts'
-import { madeFileLink } from '../chats/files-model.ts'
+import { isViewerWork } from '../chats/panel-model.ts'
+import { madeFileLink, typedLink, typedTarget } from '../chats/files-model.ts'
 import { chatRowId, chatTree, factKey, type FileFact } from './chat-tree.ts'
 
 const at = '2026-12-23T08:00:00.000Z'
@@ -17,7 +18,7 @@ const upload = (name: string, mediaId: string): ChatFile => ({
   ...{ name, draftId: `draft:m:${mediaId}`, size: 10, target: { kind: 'document', mediaId } },
 })
 const job = (jobId: string, files: ChatFile[], rest: Partial<ChatResultsJob> = {}) => ({
-  ...{ jobId, title: jobId, isDefault: false, at, files, more: false, outside: 0 },
+  ...{ jobId, title: jobId, isDefault: false, at, files, pages: [], more: false, outside: 0 },
   ...rest,
 })
 const leaves = (items: readonly TreeItem[]): TreeItem[] =>
@@ -106,4 +107,32 @@ test('a file of another job opens without moving the chat to that job', () => {
   expect(link('old', upload('a.md', '1'))).toMatchObject({ job: 'now', of: 'old' })
   expect(link('now', upload('a.md', '1'))).not.toHaveProperty('of')
   expect(link('old', written('site/a.md'))).toMatchObject({ job: 'now' })
+})
+
+test('a page typed into the chat reads the results again once its message is whole; other words don’t', () => {
+  const told = (type: string, text: string, roomId = 'room') =>
+    changesResults(
+      { type, data: { roomId, parts: [{ kind: 'text', text }] } } as unknown as StreamEvent,
+      ...(['room', new Set<string>()] as const),
+    )
+  const page = '```html\n<p>\n```'
+  for (const type of ['message.completed', 'message.updated']) {
+    expect(told(type, page)).toBe(true)
+    expect(told(type, page, 'other')).toBe(false)
+    expect(told(type, '```js\none()\n```')).toBe(false)
+    expect(told(type, 'words about html')).toBe(false)
+  }
+})
+
+test('the address of a page in a message leads back to that message and block, whatever its id', () => {
+  fc.assert(
+    fc.property(fc.string({ minLength: 1 }), fc.integer({ min: 1, max: 99_999 }), (id, block) => {
+      const params = new URLSearchParams(typedLink('?room=r&job=j&of=x', id, block).slice(3))
+      expect(typedTarget(params.get('file'))).toEqual({ messageId: id, block })
+      expect([params.get('room'), params.get('job'), params.get('of')]).toEqual(['r', 'j', null])
+      expect(isViewerWork(params.get('work'))).toBe(true)
+    }),
+  )
+  for (const wrong of [null, '', 'm1', 'm1/', 'm1/0', '/1', 'm1/x', 'm1/1x'])
+    expect(typedTarget(wrong)).toBeNull()
 })

@@ -1,6 +1,7 @@
 export * from './types.ts'
 export * from './offered-shapes.ts'
 export * from './stream.ts'
+export * from './typed-blocks.ts'
 export * from './bridge.ts'
 export * from './hermes-check.ts'
 export * from './http.ts'

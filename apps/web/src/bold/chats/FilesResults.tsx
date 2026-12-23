@@ -7,7 +7,7 @@ import type { ChatResultsRead } from './chat-results-queries.ts'
 import { factKey } from '../files/chat-tree.ts'
 import { useFileFacts } from '../files/use-folders.ts'
 import { EarlierResults, isPage } from './EarlierResults.tsx'
-import { FILE_ROWS_SHOWN, fileRows, viewerLink } from './files-model.ts'
+import { FILE_ROWS_SHOWN, fileRows, typedLink, typedRow, viewerLink } from './files-model.ts'
 import { ResultRow } from './ResultRow.tsx'
 
 /**
@@ -36,8 +36,26 @@ export function FilesAndResults({
   const sectionRef = useRef<HTMLElement>(null)
   const names = new Map(agents.map((agent) => [agent.id, agentDisplayName(agent)]))
   const nameOf = (id: string) => names.get(id) ?? id
-  const rows = fileRows(results, (id) => `${nameOf(id)}’s screen`)
-  const earlier = chat.jobs.filter((job) => job.jobId !== jobId && job.files.length > 0)
+  const here = chat.jobs.find((job) => job.jobId === jobId)
+  const made = fileRows(results, (id) => `${nameOf(id)}’s screen`)
+  const files = made.map((row) => ({
+    row,
+    to: viewerLink(location.search, jobId!, row.tab, row.file),
+  }))
+  const pagesHere = (here?.pages ?? []).map((page) => ({
+    row: typedRow(page),
+    to: typedLink(location.search, page.messageId, page.block),
+  }))
+  // The pages first, those of the chat and those that are files together, newest first.
+  const firstFile = files.findIndex(({ row }) => row.kind !== 'page')
+  const filePages = firstFile < 0 ? files : files.slice(0, firstFile)
+  const rows = [
+    ...[...pagesHere, ...filePages].sort((a, b) => b.row.at.localeCompare(a.row.at)),
+    ...files.slice(filePages.length),
+  ]
+  const earlier = chat.jobs.filter(
+    (job) => job.jobId !== jobId && job.files.length + job.pages.length > 0,
+  )
   // A page is a big card: one that is gone must not look like a result. Only the folders with pages are read for it.
   const pages = useMemo(
     () => chat.jobs.map((job) => ({ ...job, files: job.files.filter(isPage) })),
@@ -46,7 +64,7 @@ export function FilesAndResults({
   const facts = useFileFacts(pages, visible)
   const isGone = ({ agentId, target }: ChatFile) =>
     target.kind === 'workspace' && facts.get(factKey(agentId, target.path)) === 'gone'
-  const goneHere = (chat.jobs.find((job) => job.jobId === jobId)?.files ?? []).filter(isGone)
+  const goneHere = (here?.files ?? []).filter(isGone)
   const looking = pending || chat.pending
   const shown = all ? rows : rows.slice(0, FILE_ROWS_SHOWN)
 
@@ -92,13 +110,16 @@ export function FilesAndResults({
       ) : (
         <>
           <ul className="bold-files-list">
-            {shown.map((row) => (
+            {shown.map(({ row, to }) => (
               <ResultRow
                 key={row.key}
                 row={row}
-                to={viewerLink(location.search, jobId, row.tab, row.file)}
+                to={to}
                 nameOf={nameOf}
-                gone={goneHere.some((file) => file.draftId === row.file || file.name === row.title)}
+                gone={
+                  'file' in row &&
+                  goneHere.some((file) => file.draftId === row.file || file.name === row.title)
+                }
               />
             ))}
           </ul>

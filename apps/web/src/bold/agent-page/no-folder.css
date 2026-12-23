@@ -1,0 +1,22 @@
+/* The offer of a folder for an agent that has none (RT.U1-21): in Files, and before a file of the chat is saved. */
+[data-ui='bold'] .bold-make-folder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 60ch;
+  color: var(--ink);
+  font-family: var(--font-b);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-make-folder p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-make-folder .btn {
+  min-height: 44px;
+}

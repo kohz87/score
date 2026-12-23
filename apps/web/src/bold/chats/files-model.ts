@@ -1,4 +1,4 @@
-import type { ChatFile, JobResults } from '@score/contract'
+import type { ChatFile, ChatPage, JobResults } from '@score/contract'
 import type { FileTarget } from '../../routes/chat/message-files.ts'
 import { samePath, type WorkbenchTab } from '../bold-links.ts'
 import { fileKind } from '../file-kind.ts'
@@ -152,6 +152,27 @@ export function agentFileLink(search: string, { agentId, path }: FileTarget): st
   params.set('file', `${agentId}/${path}`)
   return `/b?${params.toString()}`
 }
+
+/** The address that opens a page or a drawing of a message in the panel (RT.U1-21): the job, when there is one, stays. */
+export function typedLink(search: string, messageId: string, block: number): string {
+  const params = new URLSearchParams(search)
+  params.delete('of')
+  params.set('work', 'typed')
+  params.set('file', `${messageId}/${block}`)
+  return `/b?${params.toString()}`
+}
+
+/** The block such an address names; null when it names none. */
+export function typedTarget(name: string | null): { messageId: string; block: number } | null {
+  const [, messageId, number] = /^(.+)\/([1-9]\d{0,5})$/s.exec(name ?? '') ?? []
+  return messageId ? { messageId, block: Number(number) } : null
+}
+
+/** A page that an agent typed into the chat, as a row of Results. */
+export const typedRow = ({ messageId, block, agentId, title, at }: ChatPage) => ({
+  ...{ key: `typed:${messageId}/${block}`, kind: 'page' as const, name: title, title, at },
+  ...{ by: [agentId], where: 'in the chat' },
+})
 
 /** The file such an address names; null when it names none. */
 export function agentFile(name: string | null): FileTarget | null {

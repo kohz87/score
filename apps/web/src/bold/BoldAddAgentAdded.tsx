@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { PathText } from '../components/PathText.tsx'
 import { separatedLabels, type AddedAgent, type RunsOutcome } from './bold-add-agent-types.ts'
 
 export function AddedView({
@@ -20,6 +21,20 @@ export function AddedView({
       />
       <h2>{added.name} joined the team</h2>
       <p className="muted">{added.detail}</p>
+      {added.folder &&
+        ('path' in added.folder ? (
+          <p className="muted">
+            Its files are in{' '}
+            <span className="mono small">
+              <PathText path={added.folder.path} />
+            </span>
+          </p>
+        ) : (
+          <div className="bold-add-joined-runs" data-protected="block">
+            <p>It has no folder yet, so it can’t save files. {added.folder.problem}</p>
+            <WhereItWorksLink id={added.id} close={close} />
+          </div>
+        ))}
       {added.runs && <JoinedRuns id={added.id} runs={added.runs} close={close} />}
       <div className="bold-add-added-actions">
         <Link

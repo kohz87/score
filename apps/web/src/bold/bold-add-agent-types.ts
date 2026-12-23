@@ -11,6 +11,8 @@ export type AddedAgent = {
   detail: string
   another: boolean
   runs?: RunsOutcome
+  /** A Score agent's folder, or why it has none although one was to be made. */
+  folder?: { path: string } | { problem: string }
 }
 
 export type RunsOutcome =

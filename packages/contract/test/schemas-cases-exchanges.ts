@@ -184,9 +184,25 @@ export const exchangeCases = [
     'ChatResultsJobSchema',
     {
       ...{ jobId: 'job_1', title: 'A page', isDefault: false, at: '2026-12-23T00:00:00.000Z' },
-      ...{ files: [], more: false, outside: 0 },
+      ...{ files: [], pages: [], more: false, outside: 0 },
     },
     { jobId: 'job_1', title: 'A page', files: [], outside: -1 },
+  ],
+  [
+    'ChatPageSchema',
+    {
+      ...{ messageId: 'm1', block: 1, agentId: 'builder', title: 'Pricing' },
+      at: '2026-12-23T00:00:00.000Z',
+    },
+    { messageId: 'm1', block: 0, agentId: 'builder', title: 'Pricing' },
+  ],
+  [
+    'TypedBlockAnswerSchema',
+    {
+      ...{ messageId: 'm1', block: 1, agentId: null, kind: 'page', title: 'Pricing' },
+      code: '<h1>Pricing</h1>',
+    },
+    { messageId: 'm1', block: 1, agentId: null, kind: 'script', title: 'x', code: 'x' },
   ],
   ['ChatResultsSchema', { asOfSeq: 1, jobs: [], nextCursor: null }, { asOfSeq: 1, jobs: [{}] }],
   ['ExchangeOptionSchema', 'answer_to_lead', 'shrug'],
