@@ -1,0 +1,77 @@
+import type { BrowserAction } from '../../runtimes/score/tools/types.ts'
+
+/** Its message is a sentence for the agent. Nothing of a page is in it, except a site's name. */
+export class BrowserError extends Error {}
+
+export interface PageState {
+  /** `hostKeyOf` of the page; null for an empty page, an error page and anything that isn't http or https. */
+  site: string | null
+  /** Scheme, host and path; no query, it can hold secrets. */
+  address: string
+  title: string
+  loading: boolean
+  /**
+   * What happened that the agent should know: a stopped way to another site, a dialog that was answered, a part that isn't
+   * shown. Each is told once, in the next result. They can quote the page: they are its content, not Score's word.
+   */
+  notes: string[]
+}
+
+export interface Element {
+  /** `e<number>`; of the last reading only. */
+  ref: string
+  role: string
+  name: string
+  /** Never of a password field. */
+  value?: string
+  kind: 'link' | 'button' | 'field' | 'password' | 'choice'
+  /** Only of a password field: whether something is in it. */
+  filled?: boolean
+}
+
+export type ClickOrTypeOrKey = Extract<BrowserAction, { do: 'click' | 'type' | 'key' }>
+
+/** What the permission was given for. `target` is `targetOf` the element; it isn't looked at for a key. */
+export interface Expected {
+  site: string
+  target: string
+}
+
+export interface PageReading {
+  state: PageState
+  text: string
+  elements: Element[]
+  /** There is more on the page than this. */
+  more: boolean
+}
+
+export interface Browser {
+  state(): PageState
+  /** Goes to an address the gate has allowed. Each further site on the way is asked about with `onLeave`. */
+  open(url: string, signal: AbortSignal): Promise<PageState>
+  read(signal: AbortSignal): Promise<PageReading>
+  look(signal: AbortSignal): Promise<{ state: PageState; png: Buffer }>
+  act(action: ClickOrTypeOrKey, expected: Expected, signal: AbortSignal): Promise<PageState>
+  back(signal: AbortSignal): Promise<PageState>
+  /** In pixels, down when positive. */
+  scroll(by: number, signal: AbortSignal): Promise<PageState>
+}
+
+export const BROWSER_WAITS = {
+  /** For the answer whether a page may go to another site. */
+  leaveMs: 5_000,
+  loadMs: 10_000,
+  quietMs: 500,
+  allMs: 15_000,
+  /** Between two looks at an element that moves. */
+  stillMs: 100,
+}
+export type BrowserWaits = typeof BROWSER_WAITS
+
+export interface BrowserDeps {
+  /** May the page go from one site to another (`hostKeyOf` of both, `from` empty when there was none)? */
+  onLeave(from: string, to: string): Promise<boolean>
+  /** The control line has ended: the desk isn't usable any more. */
+  onClosed(): void
+  waits?: BrowserWaits
+}
