@@ -35,6 +35,7 @@ import {
   type ModelProviderRow,
   type ProviderFields,
 } from '../domain/model-providers.ts'
+import { keepProviderWindows } from '../domain/prices/provider-windows.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import { redactLogError } from '../logging.ts'
@@ -332,7 +333,7 @@ export function registerModelProviderRoutes(
   })
 
   app.get(`${ROOT}/:id/models`, read, async (request, reply) => {
-    const { id } = rowOf(db.sqlite, idOf(request))
+    const { id, origin } = rowOf(db.sqlite, idOf(request))
     // Nobody waits for the list any more once the browser is gone.
     const left = new AbortController()
     reply.raw.once('close', () => left.abort())
@@ -345,7 +346,10 @@ export function registerModelProviderRoutes(
           !holdsSecret(entry.model) &&
           !holdsSecret(entry.label),
       )
-      return ProviderModelsResponseSchema.parse({ items: items.slice(0, MOST_MODELS) })
+      const answer = ProviderModelsResponseSchema.parse({ items: items.slice(0, MOST_MODELS) })
+      // The address may have changed while the provider answered: this list is of the one that was asked.
+      keepProviderWindows(db, { id, origin }, answer.items)
+      return answer
     } catch (error) {
       if (error instanceof ModelError || error instanceof TurnError)
         throw new HttpError(502, 'provider_error', sentenceOf(error.code))

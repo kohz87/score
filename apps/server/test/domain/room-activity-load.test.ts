@@ -77,11 +77,21 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+/** The processor time of the work, all of it on this thread: the clock would count the wait for a busy computer too. */
 const timed = <T>(work: () => T): [T, number] => {
-  const start = performance.now()
+  const start = process.threadCpuUsage()
   const result = work()
-  return [result, performance.now() - start]
+  const { user, system } = process.threadCpuUsage(start)
+  return [result, (user + system) / 1000]
 }
+
+test('the time measured is the time worked', () => {
+  const [, spent] = timed(() => {
+    const until = performance.now() + 60
+    while (performance.now() < until);
+  })
+  expect(spent).toBeGreaterThan(5)
+})
 
 test('reading 300 rooms and one sweep stay fast with 40 pending approvals and 20 streaming replies', () => {
   const [rooms, list] = timed(() => readAllRooms(db.sqlite, iso()))

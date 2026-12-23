@@ -68,6 +68,21 @@ test('Escape leaves full screen and lands on its button; a dialog keeps its own 
   )
 })
 
+// GATE-1i: the press that changed nothing was played again after the file had opened, and the list took its place.
+test('Results pressed while it shows, then a file opened: the file stays', async () => {
+  openWithDraft('/b')
+  const row = await screen.findByRole('link', { name: /Release notes/ })
+  // React uses up the first press while something else is pending; it keeps the next ones.
+  for (let press = 0; press < 3; press++)
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }))
+  fireEvent.click(row)
+  const file = await screen.findByRole('tab', { name: 'File' })
+  expect(file.getAttribute('aria-selected')).toBe('true')
+  // Anything that draws the panel anew.
+  fullScreen()
+  expect(file.getAttribute('aria-selected')).toBe('true')
+})
+
 test('a file opened from Results in full screen stays full, and so does the way back', async () => {
   openWithDraft('/b')
   const row = await screen.findByRole('link', { name: /Release notes/ })

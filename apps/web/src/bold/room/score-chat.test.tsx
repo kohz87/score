@@ -196,10 +196,13 @@ test('NEW-6: missing cache figures are laid at the engine that gave none', () =>
         byAgent: [
           { ...row, agentId: 'helper', runtime: 'score' },
           { ...row, agentId: 'builder', runtime: 'hermes' },
+          // GATE-1b: a Score agent without runs in the range has no engine in its row, and Reports blamed Hermes.
+          { ...row, agentId: 'reviewer' },
         ],
       }}
     />,
   )
+  expect(screen.getByLabelText('No cache figures in this range')).toBeDefined()
   expect(screen.getByLabelText('Score gave no cache figures')).toBeDefined()
   expect(screen.getByLabelText('Hermes gave no cache figures')).toBeDefined()
 })

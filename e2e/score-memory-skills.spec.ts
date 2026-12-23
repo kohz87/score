@@ -36,8 +36,8 @@ test('"Compact" sums a chat up, and a message from before it can still be edited
   await page.keyboard.press('Escape')
 
   await clickAction(messageWith(page, 'Number 2').first(), 'Edit message from You')
-  await composerOf(page).fill('Another second one')
-  await page.getByRole('button', { name: 'Send correction', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Your message' }).fill('Another second one')
+  await page.getByRole('button', { name: 'Save and send' }).click()
   await expect(messageWith(page, 'Another second one')).toBeVisible({ timeout: 20_000 })
   await expect(messageWith(page, 'Number 3')).toHaveCount(0)
   await expect(streamOf(page).getByText(REPLY)).toHaveCount(2, { timeout: 20_000 })

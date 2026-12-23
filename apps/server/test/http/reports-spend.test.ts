@@ -226,3 +226,16 @@ test('a removed Score agent stays in the numbers', async () => {
   expect(await rowOf('gone')).toMatchObject({ runs: 1, spendUsd: 0.5, runtime: 'score' })
   expect((await report()).totals.spendUsd).toBeCloseTo(before.spendUsd! + 0.5, 6)
 })
+
+test('GATE-1a: the spend by day holds what Score’s own agents and coding agents cost that day', async () => {
+  const before = (await report()).trend.at(-1)!
+  addCodexAgent('coder')
+  addRun('coder', 'codex', 0.75)
+  addRun('coder', 'score', 0.5)
+  addRun('coder', 'codex', null)
+  const day = (await report()).trend.at(-1)!
+  // This adapter has no Hermes costs, which count as one more unknown.
+  expect(before.spendUsd).toBeNull()
+  expect(day).toMatchObject({ runs: before.runs + 3, spendUnknownRuns: 2, spendEstimated: true })
+  expect(day.spendUsd).toBe(1.25)
+})

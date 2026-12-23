@@ -89,6 +89,8 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
     await route.fulfill({ json: state.tools.find((tool) => tool.id === id) })
   })
 
+  // RT.U1-14: memory is read by a paired browser only.
+  await pair(page)
   await page.goto('/b/agents/reviewer')
   await expect(page.getByRole('heading', { name: 'reviewer', level: 1 })).toBeVisible()
 

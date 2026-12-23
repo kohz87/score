@@ -123,7 +123,11 @@ test.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
     })
     expect(response.statusCode).toBe(403)
     expect(response.json()).toEqual({
-      error: { code: 'forbidden', message: 'Score doesn’t accept requests from this origin.' },
+      error: {
+        code: 'forbidden',
+        message:
+          'Score makes changes only for its own page. The header “x-score-client: web” is missing.',
+      },
     })
   },
 )

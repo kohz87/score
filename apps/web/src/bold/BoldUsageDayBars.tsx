@@ -5,6 +5,8 @@ export type DayBar = {
   /** null: that day has no known figure, so it gets no bar and never a 0. */
   value: number | null
   text: string
+  /** Said after the figure in the tooltip; over the bar there is no room for it. */
+  note?: string
 }
 
 /** One neutral bar per day, the busiest in ink. `everyValue` writes the figure over each bar, else over the busiest. */
@@ -33,7 +35,7 @@ export function DayBars({
               className="usage-jobs-column"
               data-day={day.date}
               data-total={value}
-              title={`${dayTitle(day.date)}: ${day.text}`}
+              title={`${dayTitle(day.date)}: ${day.text}${day.note ?? ''}`}
             >
               {(busiest || (everyValue && value > 0)) && (
                 <span className="usage-jobs-value">{day.text}</span>

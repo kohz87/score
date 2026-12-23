@@ -17,6 +17,7 @@ import {
   RoomPinsResponseSchema,
   ShareToJobRequestSchema,
   TeamRoomResponseSchema,
+  type JobCreateRequest,
 } from '@score/contract'
 import type { FastifyInstance, preHandlerHookHandler, onSendHookHandler } from 'fastify'
 import { z } from 'zod'
@@ -57,6 +58,23 @@ import { teamRoomId } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
+
+/** What the person asked for, or a refusal that names what is missing or not known. */
+function jobRequest(body: unknown): JobCreateRequest {
+  const read = JobCreateRequestSchema.safeParse(body)
+  if (read.success) return read.data
+  const [issue] = read.error.issues
+  const field = issue?.code === 'unrecognized_keys' ? issue.keys[0] : issue?.path[0]
+  throw new HttpError(
+    400,
+    'bad_request',
+    field === undefined || field === 'title'
+      ? 'A job needs a title of 1 to 200 characters.'
+      : issue?.code === 'unrecognized_keys'
+        ? `A job has no “${String(field).slice(0, 60)}”. It needs only a title.`
+        : `Score can’t use the value of “${String(field)}” for a job.`,
+  )
+}
 
 // Jobs and their exchanges (contract §5 "Jobs", PLAN 11.1b).
 export function registerJobRoutes(
@@ -199,7 +217,7 @@ export function registerJobRoutes(
 
   app.post('/api/rooms/:roomId/jobs', mutation, async (request, reply) => {
     const { roomId } = RoomParams.parse(request.params)
-    const body = JobCreateRequestSchema.parse(request.body)
+    const body = jobRequest(request.body)
     let created: unknown
     await ingest.submit({
       source: 'rooms',

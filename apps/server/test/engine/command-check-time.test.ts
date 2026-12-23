@@ -1,4 +1,3 @@
-import { performance } from 'node:perf_hooks'
 import { expect, test } from 'vitest'
 import { checkCommand } from '../../src/domain/engine/command-check/check.ts'
 
@@ -39,36 +38,61 @@ const hostile = PIECES.map(fill)
 for (const step of [11, 7, 5, 3])
   hostile.push(fill(PIECES.filter((_, at) => at % step === 0).join(' ')))
 
-/** The least of a few runs: other work on the computer only makes a run longer. */
-function least(command: string, runs: number): number {
-  let best = Infinity
-  for (let run = 0; run < runs; run += 1) {
-    const from = performance.now()
-    checkCommand(command)
-    best = Math.min(best, performance.now() - from)
-  }
-  return best
+/**
+ * The work of a run in ms: the processor time of this thread alone. A clock also counts the time other programs had the
+ * processor, so on a busy computer these tests failed without any pattern being slow.
+ */
+function workOf(run: () => unknown): number {
+  const from = process.threadCpuUsage()
+  run()
+  const { user, system } = process.threadCpuUsage(from)
+  return (user + system) / 1000
 }
 
-test('32 KB made to be slow takes under 50 ms, and a common command far less', () => {
+/** The least of a few runs: a cold cache or a shared core only makes a run dearer. */
+const least = (run: () => unknown, runs: number): number =>
+  Math.min(...Array.from({ length: runs }, () => workOf(run)))
+
+/** Whether the whole text takes about twice what its half takes. In turn, so that a busy moment meets both alike. */
+function isLinear(work: (text: string) => unknown, text: string): boolean {
+  const half = text.slice(0, SIZE / 2)
+  const short: number[] = []
+  const long: number[] = []
+  for (let run = 0; run < 7; run += 1) {
+    short.push(workOf(() => work(half)))
+    long.push(workOf(() => work(text)))
+  }
+  // With a square it would be four times as much. Small numbers are noise.
+  return Math.min(...long) < Math.min(...short) * 3 + 5
+}
+
+test('32 KB made to be slow takes under 50 ms of work, and a common command far less', () => {
   expect(hostile.length).toBeGreaterThanOrEqual(200)
-  const times = hostile.map((text) => ({ text: text.slice(0, 24), ms: least(text, 3) }))
+  const times = hostile.map((text) => ({
+    text: text.slice(0, 24),
+    ms: least(() => checkCommand(text), 3),
+  }))
   times.sort((a, b) => b.ms - a.ms)
-  const common = least('git add -A && git commit -m "fix the tests" && git push origin main', 50)
+  const usual = 'git add -A && git commit -m "fix the tests" && git push origin main'
+  const common = least(() => checkCommand(usual), 50)
   if (process.env['SCORE_TIMES']) console.log(times.slice(0, 12), { common, texts: times.length })
   expect(times[0]!.ms, `the slowest is ${JSON.stringify(times[0]!.text)}`).toBeLessThan(50)
   expect(common).toBeLessThan(5)
 }, 30_000)
 
-test('twice the text takes about twice the time', () => {
-  // The eight slowest shapes: with a square, twice the text would take four times as long. Small numbers are noise.
-  const shapes = hostile.map((text) => ({ text, ms: least(text, 1) }))
-  for (const { text } of shapes.sort((a, b) => b.ms - a.ms).slice(0, 8)) {
-    const half = least(text.slice(0, SIZE / 2), 5)
-    const whole = least(text, 5)
-    expect({ text: text.slice(0, 24), linear: whole < half * 3 + 5 }).toEqual({
+test('twice the text takes about twice the work', () => {
+  // The eight slowest shapes.
+  const shapes = hostile.map((text) => ({ text, ms: least(() => checkCommand(text), 1) }))
+  for (const { text } of shapes.sort((a, b) => b.ms - a.ms).slice(0, 8))
+    expect({ text: text.slice(0, 24), linear: isLinear(checkCommand, text) }).toEqual({
       text: text.slice(0, 24),
       linear: true,
     })
-  }
+}, 30_000)
+
+test('the measure notices a pattern that reads the rest of the text again at every place', () => {
+  const slow = /a[^b]*b/g
+  const text = 'a'.repeat(SIZE)
+  expect(least(() => text.match(slow), 1)).toBeGreaterThan(50)
+  expect(isLinear((some) => some.match(slow), text)).toBe(false)
 }, 30_000)

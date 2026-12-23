@@ -12,11 +12,18 @@ const LONG = Array.from({ length: 60 }, (_, i) => `rm -rf build/part-${i} && ech
   .concat('\ncurl https://example.com/last-line')
 
 const cards = (page: Page) => page.locator('.score-approval-answers').locator('xpath=..')
-async function withLongCall(page: Page, call = LONG) {
+async function withLongCall(page: Page, call = LONG, behind = () => false) {
   await page.route(/\/api\/approvals(\?|$)/, async (route) => {
     const response = await route.fetch()
-    const body = (await response.json()) as { items: { origin: string; command: string }[] }
-    for (const item of body.items) if (item.origin === 'score-agent') item.command = call
+    const body = (await response.json()) as {
+      items: { id: string; origin: string; command: string; createdAt: string }[]
+    }
+    const own = body.items.filter((item) => item.origin === 'score-agent')
+    for (const item of own) item.command = call
+    // Another request that waits behind the card, in whatever chat the card is: its row takes room from the card.
+    const createdAt = new Date().toISOString()
+    if (behind())
+      body.items.push(...own.map((item) => ({ ...item, id: `${item.id}-next`, createdAt })))
     await route.fulfill({ response, json: body })
   })
 }
@@ -37,7 +44,8 @@ for (const width of [1440, 390])
     })
     const page = await context.newPage()
     await openWorker(page)
-    await withLongCall(page)
+    let behind = true
+    await withLongCall(page, LONG, () => behind)
     await send(page, 'Tidy up [fake:dangerous]')
     await expect(cards(page).first()).toBeVisible({ timeout: 15_000 })
     // It came while the person was typing: the focus stays there, and Enter there answers nothing.
@@ -48,24 +56,33 @@ for (const width of [1440, 390])
     expect(await card.locator('code').first().textContent()).toBe(LONG)
     await expect(card).toContainText('In Docker · network off · ')
     await expect(card).toContainText(/Waits until \d\d:\d\d/)
-    // The answers sit under the part that scrolls, so one look holds the end of the call, its place and the answers.
-    await card
-      .locator('.score-approval-answers')
-      .evaluate((el) => el.scrollIntoView({ block: 'end' }))
-    for (const name of ['Approve', 'Don’t']) {
-      await expect(inView(page, name)).toBeInViewport({ ratio: 0.98 })
-      if (phone)
+    await expect(page.getByRole('button', { name: 'Next request' })).toBeVisible()
+    // The answers sit under the part that scrolls, so one look holds the end of the call, its place and the answers. A
+    // page that is still loading moves under a scroll that comes too early, so all of it holds after one and the same.
+    await expect(async () => {
+      await card
+        .locator('.score-approval-answers')
+        .evaluate((el) => el.scrollIntoView({ block: 'end' }))
+      const soon = { timeout: 500 }
+      for (const name of ['Approve', 'Don’t'])
+        await expect(inView(page, name)).toBeInViewport({ ratio: 0.98, ...soon })
+      await expect(card.locator('.score-approval-end')).toHaveText('End of the call', soon)
+      await expect(card.locator('.score-approval-call')).toBeInViewport(soon)
+      await expect(card.locator('.score-approval-place')).toBeInViewport({ ratio: 0.98, ...soon })
+    }).toPass({ timeout: 15_000 })
+    if (phone)
+      for (const name of ['Approve', 'Don’t'])
         expect((await inView(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
-    }
-    await expect(card.locator('.score-approval-end')).toHaveText('End of the call')
-    await expect(card.locator('.score-approval-call')).toBeInViewport()
-    await expect(card.locator('.score-approval-place')).toBeInViewport({ ratio: 0.98 })
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ),
     ).toBeLessThanOrEqual(0)
 
+    // The other one was made up: from here on there is the real one only.
+    behind = false
+    await page.reload()
+    await expect(card).toContainText('last-line', { timeout: 30_000 })
     await page.locator('body').press('Enter')
     await expect(inView(page, 'Approve')).toBeVisible()
     await expect(streamOf(page)).not.toContainText('Removed')

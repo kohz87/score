@@ -174,6 +174,8 @@ for (const size of sizes) {
       await alert.getByRole('button', { name: 'Retry' }).click()
       await expect(files.locator('[data-files-row]').first()).toBeVisible()
       await expect(files.getByRole('alert')).toHaveCount(0)
+      // The live stream may have asked once more: a read still under way must not end with the test.
+      await page.unrouteAll({ behavior: 'wait' })
     })
 
     test('a new watch frame refreshes the files and results', async ({ page }) => {
