@@ -6,9 +6,20 @@ import { useJobResults } from '../bold-results-queries.ts'
 import type { ChatResultsRead } from './chat-results-queries.ts'
 import { factKey } from '../files/chat-tree.ts'
 import { useFileFacts } from '../files/use-folders.ts'
-import { EarlierResults, isPage } from './EarlierResults.tsx'
-import { FILE_ROWS_SHOWN, fileRows, typedLink, typedRow, viewerLink } from './files-model.ts'
-import { ResultRow } from './ResultRow.tsx'
+import { samePath } from '../bold-links.ts'
+import { EarlierResults } from './EarlierResults.tsx'
+import {
+  FILE_ROWS_SHOWN,
+  fileRows,
+  isPage,
+  madeFileLink,
+  restLabel,
+  resultFiles,
+  typedLink,
+  typedRow,
+  viewerLink,
+} from './files-model.ts'
+import { MoreFiles, ResultRow } from './ResultRow.tsx'
 
 /**
  * The Results tab's files and results (3.25.0, DECISIONS 161): what the job in view made, then what the chat's other jobs
@@ -20,6 +31,7 @@ export function FilesAndResults({
   agents,
   visible = true,
   agentIds = [],
+  onFiles,
 }: {
   jobId: string | null
   chat: ChatResultsRead
@@ -28,6 +40,8 @@ export function FilesAndResults({
   visible?: boolean
   /** The topic's own agents (its holder and who is busy in it), whose screens' frames refresh the section. */
   agentIds?: readonly string[]
+  /** Goes to Files. */
+  onFiles: () => void
 }) {
   const location = useLocation()
   const [params] = useSearchParams()
@@ -38,10 +52,27 @@ export function FilesAndResults({
   const nameOf = (id: string) => names.get(id) ?? id
   const here = chat.jobs.find((job) => job.jobId === jobId)
   const made = fileRows(results, (id) => `${nameOf(id)}’s screen`)
-  const files = made.map((row) => ({
-    row,
-    to: viewerLink(location.search, jobId!, row.tab, row.file),
-  }))
+  // What commands made (RT.U1-22) is known to the chat's results only; a file that a tool changed too is a row already.
+  const byCommands = resultFiles(
+    (here?.files ?? []).filter(
+      ({ fromCommand, target }) =>
+        fromCommand &&
+        target.kind === 'workspace' &&
+        !made.some((row) => row.kind === 'file' && samePath(row.title, target.path)),
+    ),
+  )
+  const files = [
+    ...made.map((row) => ({ row, to: viewerLink(location.search, jobId!, row.tab, row.file) })),
+    ...byCommands.files.map((file) => ({
+      row: {
+        ...{ key: `made:${jobId!}:${file.key}`, name: file.name, at: file.at, file: file.key },
+        kind: isPage(file) ? ('page' as const) : ('file' as const),
+        title: file.target.kind === 'workspace' ? file.target.path : file.name,
+        by: [file.agentId],
+      },
+      to: madeFileLink(location.search, jobId!, file, jobId),
+    })),
+  ].sort((a, b) => Number(b.row.kind === 'page') - Number(a.row.kind === 'page'))
   const pagesHere = (here?.pages ?? []).map((page) => ({
     row: typedRow(page),
     to: typedLink(location.search, page.messageId, page.block),
@@ -54,7 +85,9 @@ export function FilesAndResults({
     ...files.slice(filePages.length),
   ]
   const earlier = chat.jobs.filter(
-    (job) => job.jobId !== jobId && job.files.length + job.pages.length > 0,
+    (job) =>
+      job.jobId !== jobId &&
+      job.pages.length + job.files.filter((file) => !file.removed).length > 0,
   )
   // A page is a big card: one that is gone must not look like a result. Only the folders with pages are read for it.
   const pages = useMemo(
@@ -85,7 +118,7 @@ export function FilesAndResults({
       <h2 id="chat-info-files" className="bold-sr-only">
         Files and results
       </h2>
-      {jobId === null || rows.length === 0 ? (
+      {jobId === null || rows.length + byCommands.rest === 0 ? (
         failed || (chat.failed && earlier.length === 0) ? (
           <p className="bold-panel-card bold-chat-note" role="alert">
             Couldn’t load the files and results.{' '}
@@ -118,11 +151,17 @@ export function FilesAndResults({
                 nameOf={nameOf}
                 gone={
                   'file' in row &&
-                  goneHere.some((file) => file.draftId === row.file || file.name === row.title)
+                  goneHere.some(
+                    (file) =>
+                      file.draftId === row.file || file.key === row.file || file.name === row.title,
+                  )
                 }
               />
             ))}
           </ul>
+          {byCommands.rest > 0 && (
+            <MoreFiles label={restLabel(byCommands.rest, rows.length > 0)} onFiles={onFiles} />
+          )}
           {rows.length > FILE_ROWS_SHOWN && (
             <button
               type="button"
@@ -141,6 +180,7 @@ export function FilesAndResults({
         inView={jobId}
         nameOf={nameOf}
         isGone={isGone}
+        onFiles={onFiles}
       />
       {((failed && rows.length > 0) || (chat.failed && rows.length + earlier.length > 0)) && (
         <p className="bold-chat-note" role="alert">

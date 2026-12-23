@@ -1,4 +1,12 @@
-import { useContext, useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { rememberOpenedRow } from '../../bold/chats/opened-row.ts'
 import { InLinkContext, MessagePlaceContext, useRoomFiles } from './message-files.ts'
@@ -66,7 +74,10 @@ export function FileLink({
   )
 }
 
-/** Words of a message that name a file: a link in the bold room when Score can open it, else the words. */
+/**
+ * Words of a message that name a file: a link in the bold room when the file is there (RT.U1-22) or the job's results have
+ * it, else the words.
+ */
 export function NamedFile({
   text,
   sure = false,
@@ -82,11 +93,26 @@ export function NamedFile({
   const inLink = useContext(InLinkContext)
   const agentId = place?.agentId
   const path = files && agentId && !inLink ? namedFile(text, sure) : null
+  const names = files?.names
+  const subscribe = useCallback(
+    (listener: () => void) => names?.subscribe(listener) ?? (() => undefined),
+    [names],
+  )
+  const found = useSyncExternalStore(subscribe, () =>
+    names && agentId && path !== null ? names.pathOf(agentId, path) : null,
+  )
+  useEffect(
+    () => (names && agentId && path !== null ? names.show(agentId, path) : undefined),
+    [agentId, names, path],
+  )
   if (!files || !agentId || path === null) return children
+  const target = { agentId, path: found ?? path }
   return (
     <FileLink
       row={`chip:name:${agentId}/${path}`}
-      addressFrom={(search) => files.linkFor(place.jobId, { agentId, path }, search, true)}
+      addressFrom={(search) =>
+        files.linkFor(place.jobId, target, search, true, sure || found !== null)
+      }
       prepare={() => files.prepare(place.jobId)}
     >
       {children}

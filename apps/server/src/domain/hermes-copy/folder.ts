@@ -14,7 +14,16 @@ export interface MovedFolder {
  * `needed`: the engine can't do without one. On Score an agent without a folder has no shell and no file tools.
  */
 export async function folderFor(
-  { policy, workspaceBase }: { policy: RootPolicy; workspaceBase(): string },
+  {
+    policy,
+    workspaceBase,
+    noteMade,
+  }: {
+    policy: RootPolicy
+    workspaceBase(): string
+    /** Told of a folder that is new. */
+    noteMade?(folder: string): Promise<void>
+  },
   agentId: string,
   { wanted, earlier, needed }: { wanted: string | null; earlier: string | null; needed: boolean },
 ): Promise<MovedFolder> {
@@ -36,6 +45,10 @@ export async function folderFor(
     () => false,
   )
   const own = empty ? await realpath(folder) : null
-  const made = await makeAgentWorkspace(base, agentId, policy, { mode: 0o700, onlyNew: { own } })
+  const made = await makeAgentWorkspace(base, agentId, policy, {
+    mode: 0o700,
+    onlyNew: { own: own === null ? [] : [own] },
+  })
+  if (own === null) await noteMade?.(made)
   return { real: made, instead: made }
 }

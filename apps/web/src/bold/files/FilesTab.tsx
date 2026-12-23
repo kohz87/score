@@ -19,8 +19,9 @@ import { agentFileLink, madeFileLink } from '../chats/files-model.ts'
 import { rememberOpenedRow } from '../chats/opened-row.ts'
 import { chatRowId, chatTree } from './chat-tree.ts'
 import { FilesCrumbs } from './FilesCrumbs.tsx'
-import type { FilesPlace } from './files-state.ts'
+import type { FilesPlace, FilesScope } from './files-state.ts'
 import { folderRowPath, useAgentFolder, useFileFacts, useFreshFolders } from './use-folders.ts'
+import { OtherFolders } from './OtherFolders.tsx'
 import './files.css'
 
 /** Under a name: who made it, how big it is and when; what isn't known is left out. */
@@ -58,7 +59,7 @@ export function FilesTab({
 }) {
   // A job whose agents only typed pages into the chat has no file: those are in Results.
   const jobs = useMemo(
-    () => results.jobs.filter((job) => job.files.length > 0 || job.outside > 0),
+    () => results.jobs.filter((job) => job.files.length > 0 || job.outside > 0 || job.cut),
     [results.jobs],
   )
   const { search } = useLocation()
@@ -71,7 +72,9 @@ export function FilesTab({
   const known = useFileFacts(jobs, visible && inChat)
   const folder = useAgentFolder(agent?.id ?? null, state.opened, visible)
   const authors = jobs.flatMap((job) => job.files.map((file) => file.agentId))
-  useFreshFolders(agent ? [agent.id] : authors, visible)
+  // With nothing made here, what the agents' folders hold is shown instead.
+  const watched = jobs.length > 0 ? authors : members.map(({ id }) => id)
+  useFreshFolders(agent ? [agent.id] : watched, visible)
 
   const names = new Map(agents.map((one) => [one.id, agentDisplayName(one)]))
   const items = inChat
@@ -115,6 +118,11 @@ export function FilesTab({
 
   const pending = inChat ? results.pending : !folder.items && !folder.error
   const error = inChat ? (results.failed ? results.error : null) : folder.error
+  const look = (scope: FilesScope) => {
+    from.current = 0
+    if (scroller.current) scroller.current.scrollTop = 0
+    change({ scope, current: null, filter: '', scroll: 0 })
+  }
   let empty = null
   if (rows.length === 0) {
     const problem = error != null && (
@@ -132,15 +140,26 @@ export function FilesTab({
           : state.filter.trim()
             ? 'No file or folder here has that in its name.'
             : inChat
-              ? 'Nothing made in this chat yet'
+              ? 'Nothing made in this chat yet.'
               : 'This folder is empty.'}
       </p>
     )
     empty = problem || nothing
+    if (inChat && !problem && !pending && jobs.length === 0)
+      empty = (
+        <>
+          {nothing}
+          <OtherFolders
+            members={members}
+            visible={visible}
+            onOpen={(agentId) => look({ agentId })}
+          />
+        </>
+      )
     if (offered && !pending && (inChat ? !problem : problem))
       empty = (
         <>
-          {inChat && nothing}
+          {inChat && empty}
           <div className="bold-files-make">
             <NoFolder agentId={offered.id} name={agentDisplayName(offered)}>
               {!inChat && problem}
@@ -157,14 +176,9 @@ export function FilesTab({
           className="bold-files-scope"
           aria-label="Whose files"
           value={agent ? `agent:${agent.id}` : 'chat'}
-          onChange={({ target: { value } }) => {
-            from.current = 0
-            if (scroller.current) scroller.current.scrollTop = 0
-            change({
-              scope: value === 'chat' ? 'chat' : { agentId: value.slice('agent:'.length) },
-              ...{ current: null, filter: '', scroll: 0 },
-            })
-          }}
+          onChange={({ target: { value } }) =>
+            look(value === 'chat' ? 'chat' : { agentId: value.slice('agent:'.length) })
+          }
         >
           <option value="chat">This chat</option>
           {members.map((one) => (

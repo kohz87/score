@@ -133,3 +133,32 @@ test('of a very long job the newest files are listed, and it says that there are
   const { files, more } = filesOf(many, folders)
   expect([files.length, more, files[0]!.name]).toEqual([JOB_FILES, true, `f${JOB_FILES}.md`])
 })
+
+const what = fc.constantFrom('made' as const, 'changed' as const, 'removed' as const)
+test('U22-k: a file of commands is listed as it was left; one that only passed through isn’t listed', () => {
+  const step = fc.record({ name: fc.constantFrom('a.md', 'b.html'), what, tool: fc.boolean() })
+  fc.assert(
+    fc.property(fc.array(step, { maxLength: 8 }), (steps) => {
+      const records = steps.map(({ name, what, tool }, index): Made => ({
+        ...{ source: 'written', agentId: 'builder', path: `/work/builder/${name}` },
+        at: `2026-12-23T08:00:0${index}.000Z`,
+        ...(tool ? {} : { command: what }),
+      }))
+      const { files, outside } = filesOf(records, folders)
+      expect(outside).toBe(0)
+      for (const name of ['a.md', 'b.html']) {
+        const own = steps.filter((one) => one.name === name)
+        const file = files.find((one) => one.name === name)
+        const [first, last] = [own[0], own.at(-1)]
+        const byTool = own.some(({ tool }) => tool)
+        const gone = last !== undefined && !last.tool && last.what === 'removed'
+        if (!first || !last || (gone && !byTool && first.what === 'made')) {
+          expect(file).toBeUndefined()
+          continue
+        }
+        expect(file).toMatchObject({ fromCommand: !byTool, removed: gone })
+      }
+    }),
+    { numRuns: 500 },
+  )
+})

@@ -21,7 +21,13 @@ export function registerRoomResultsRoute(app: FastifyInstance, deps: RoomRouteDe
     const read = async (agentId: string): Promise<[string, string[]]> => {
       const info = await workspaces?.info(agentId).catch(() => null)
       const known = info?.available ? [info.root, info.cwd] : []
-      return [agentId, known.filter((folder): folder is string => !!folder?.startsWith('/'))]
+      const alias = workspaces?.alias(agentId)
+      return [
+        agentId,
+        [...known, ...(known.length > 0 ? [alias] : [])].filter(
+          (folder): folder is string => !!folder?.startsWith('/'),
+        ),
+      ]
     }
     return new Map(await Promise.all([...agentIds].map(read)))
   }
@@ -45,7 +51,9 @@ export function registerRoomResultsRoute(app: FastifyInstance, deps: RoomRouteDe
       jobs: data.jobs
         .map(({ made, ...job }) => ({ ...job, ...filesOf(made, folders) }))
         // Only secret files: nothing a person may see here.
-        .filter((job) => job.files.length > 0 || job.outside > 0 || job.pages.length > 0),
+        .filter(
+          (job) => job.files.length > 0 || job.outside > 0 || job.pages.length > 0 || job.cut,
+        ),
       nextCursor: data.nextCursor,
     })
   })

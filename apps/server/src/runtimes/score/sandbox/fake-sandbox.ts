@@ -1,12 +1,18 @@
 import { createHash } from 'node:crypto'
+import { existsSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { isInside } from '../../../workspace/policy.ts'
+import type { FolderWatch } from '../made-files/watch.ts'
 import type { FileAnswer, FileRequest } from '../tools/file-request-types.ts'
 import { answerWord } from '../tools/file-request.ts'
 import type { SandboxEnd, SandboxRequest } from '../tools/sandbox.ts'
 import type { Clock } from '../types.ts'
 import type { DockerSandbox } from './live-runs.ts'
 
-// The sandbox of fake mode: a few files in memory for each workspace and answers for a few commands. It starts no process,
-// opens no file and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23).
+// The sandbox of fake mode: a few files in memory for each workspace and answers for a few commands. It starts no process
+// and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23). One command, `save`, writes real files
+// into the folder, and only under the temporary folder, where fake mode's agents have theirs.
 
 const START: Readonly<Record<string, string>> = {
   'README.md': '# Example\n\nA made-up workspace.\n',
@@ -91,7 +97,21 @@ function runCommand(files: Files, command: string): { code: number; text: string
   return { code: 127, text: `sh: 1: ${name}: not found (this sandbox is made up)\n` }
 }
 
-export function createFakeSandbox(clock: Clock): DockerSandbox {
+const SAVED = /^[\w-]+(?:\.[\w-]+)+$/
+/** `save coffee.html notes.md`: made-up files that a person can open. */
+function save(folder: string, names: readonly string[]): { code: number; text: string } {
+  const inTemp = existsSync(folder) && isInside(realpathSync(tmpdir()), realpathSync(folder))
+  if (!inTemp || names.length === 0 || !names.every((name) => SAVED.test(name)))
+    return { code: 1, text: 'save: not here (this sandbox is made up)\n' }
+  for (const name of names) {
+    const title = `A made-up ${name}`
+    const page = `<!doctype html>\n<title>${title}</title>\n<h1>${title}</h1>\n<p>Saved by a command.</p>\n`
+    writeFileSync(join(folder, name), name.endsWith('.html') ? page : `# ${title}\n`)
+  }
+  return { code: 0, text: `Saved ${names.length} file(s).\n` }
+}
+
+export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSandbox {
   const workspaces = new Map<string, Files>()
   const live = new Set<{ runId: string; stop: AbortController; over: Promise<unknown> }>()
   const filesOf = (folder: string): Files => {
@@ -119,13 +139,19 @@ export function createFakeSandbox(clock: Clock): DockerSandbox {
       }
       return ms > timeoutMs ? { kind: 'timeout', ...cut } : exited(0, NOTHING)
     }
-    const { code, text } = runCommand(files, program.command)
+    const [name, ...names] = program.command.trim().split(/\s+/)
+    const { code, text } =
+      name === 'save' ? save(place.folder, names) : runCommand(files, program.command)
     return exited(code, Buffer.from(text))
   }
   return {
     async run(request) {
       const stop = new AbortController()
-      const working = work(request, AbortSignal.any([request.signal, stop.signal]))
+      const start = () => work(request, AbortSignal.any([request.signal, stop.signal]))
+      const working =
+        watch && request.program.kind === 'shell'
+          ? watch.around(request, start, () => false)
+          : start()
       const entry = { runId: request.runId, stop, over: working }
       live.add(entry)
       try {

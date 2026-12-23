@@ -57,6 +57,11 @@ export class Workspace {
     return this.reads.list(input)
   }
 
+  /** Whether this is an ordinary file that `read` would open. */
+  async has(input: string): Promise<boolean> {
+    return this.reads.has(input)
+  }
+
   async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
     return this.reads.read(input, options)
   }

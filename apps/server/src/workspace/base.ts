@@ -94,13 +94,13 @@ export async function setWorkspaceBase(
 /**
  * Makes `<base>/<id>`, and the base when it is missing, after both pass the rules; answers the resolved folder. `mode` is for
  * a folder that is made now: one that is there already keeps its own. With `onlyNew` such a folder is refused, a link too,
- * unless it is `onlyNew.own`, the one this agent works in: it can hold another agent's work.
+ * unless it is one of `onlyNew.own`, this agent's own: it can hold another agent's work.
  */
 export async function makeAgentWorkspace(
   base: string,
   id: string,
   policy: RootPolicy,
-  { mode = 0o777, onlyNew }: { mode?: number; onlyNew?: { own: string | null } } = {},
+  { mode = 0o777, onlyNew }: { mode?: number; onlyNew?: { own: readonly string[] } } = {},
 ): Promise<string> {
   const folder = join(base, id)
   const rules = await baseRules(base, policy)
@@ -124,7 +124,7 @@ export async function makeAgentWorkspace(
   } catch (error) {
     if (!onlyNew || (error as NodeJS.ErrnoException).code !== 'EEXIST')
       throw new HttpError(422, 'workspace_unavailable', `Score can’t make a folder in ${base}.`)
-    if (onlyNew.own === null || (await realpath(folder).catch(() => null)) !== onlyNew.own)
+    if (!onlyNew.own.includes(await realpath(folder).catch(() => '')))
       throw new HttpError(
         422,
         'workspace_unavailable',

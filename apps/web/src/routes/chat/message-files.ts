@@ -9,14 +9,23 @@ export type FileTarget = { agentId: string; path: string }
 export type RoomFiles = {
   /**
    * The address, from the one the person is at; null when Score can't open it. `loose`: a name as it stands in a text, not
-   * a link, so a bare name may be one of the job's results in some folder.
+   * a link, so a bare name may be one of the job's results in some folder. `there` false: nobody knows of such a file in
+   * the folder, so only a result of the job opens.
    */
   linkFor: (
     jobId: string | null,
     target: FileTarget,
     search: string,
     loose?: boolean,
+    there?: boolean,
   ) => string | null
+  /** Which names are files of an agent's folder now. */
+  names: {
+    subscribe: (listener: () => void) => () => void
+    pathOf: (agentId: string, name: string) => string | null
+    /** Asks for it while the name is on screen, which ends with the answer. */
+    show: (agentId: string, name: string) => () => void
+  }
   /** A page or a drawing that stands in a message, by the number of its block. */
   typedLink: (messageId: string, block: number, search: string) => string
   /** A handed-over file; null keeps the chip's own preview. */

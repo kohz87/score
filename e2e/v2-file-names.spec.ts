@@ -37,7 +37,10 @@ async function openJob(page: Page) {
         (item) => item.author.agentId === 'builder' && item.jobId === job.id,
       )
       last?.parts.push(
-        { kind: 'text', text: 'See `api/events.py` and `notes/not-there.md`.' },
+        {
+          kind: 'text',
+          text: 'See `api/events.py`, `notes/gone.md` and [the notes](workspace://notes/not-there.md).',
+        },
         {
           ...{ kind: 'tool', tool: 'bash', args: 'pnpm test', status: 'ok' },
           ...{ result: WHOLE.slice(0, 500), more: 7 },
@@ -47,7 +50,7 @@ async function openJob(page: Page) {
     },
   )
   await page.goto(`/b?job=${encodeURIComponent(job.id)}`)
-  await expect(streamOf(page).getByRole('link', { name: 'notes/not-there.md' })).toBeVisible({
+  await expect(streamOf(page).getByRole('link', { name: 'the notes' })).toBeVisible({
     timeout: 30_000,
   })
   return { job: job.id, reads: () => reads }
@@ -69,6 +72,9 @@ for (const size of [
         const url = new URL(page.url())
         expect([url.pathname, url.searchParams.get('job')]).toEqual(['/b', job])
       }
+      // A name in the text is a link only when the file is there (RT.U1-22).
+      await expect(streamOf(page).getByText('notes/gone.md')).toBeVisible()
+      await expect(streamOf(page).getByRole('link', { name: 'notes/gone.md' })).toHaveCount(0)
       const name = streamOf(page).getByRole('link', { name: 'api/events.py' }).last()
       await name.click()
       await expect(file.getByRole('region', { name: 'Code in api/events.py' })).toBeVisible()
@@ -83,7 +89,7 @@ for (const size of [
         await expect(panel(page)).toBeHidden()
       }
 
-      await streamOf(page).getByRole('link', { name: 'notes/not-there.md' }).click()
+      await streamOf(page).getByRole('link', { name: 'the notes' }).click()
       await expect(file.getByText('This file isn’t there.')).toBeVisible()
       stays()
     })

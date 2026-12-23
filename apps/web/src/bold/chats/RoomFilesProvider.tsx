@@ -1,11 +1,16 @@
 import type { JobResults } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { useOptionalStream } from '../../data/query-client.ts'
 import { RoomFilesContext, type RoomFiles } from '../../routes/chat/message-files.ts'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
 import { agentFileLink, chatFileLink, typedLink, viewerLink } from './files-model.ts'
+import { NamedFiles } from './named-files.ts'
 import { rememberOpenedRow } from './opened-row.ts'
+
+/** Agents write while the chat is open: their names are looked at again, at most so often. */
+const REFRESH_MS = 2000
 
 /**
  * Opens the files that messages name in the panel, beside the chat (RT.U1-13). What a job changed comes from the results
@@ -21,11 +26,36 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
       place.current = null
     }
   }, [key])
+  const [names] = useState(() => new NamedFiles())
+  const stream = useOptionalStream()
+  useEffect(() => {
+    if (!stream) return
+    const timers = new Map<string, ReturnType<typeof setTimeout>>()
+    const off = stream.subscribe((event) => {
+      if (event.type !== 'watch.frame' || timers.has(event.data.agentId)) return
+      const { agentId } = event.data
+      const refresh = () => {
+        timers.delete(agentId)
+        names.refresh(agentId)
+      }
+      timers.set(agentId, setTimeout(refresh, REFRESH_MS))
+    })
+    return () => {
+      off()
+      timers.forEach((timer) => clearTimeout(timer))
+    }
+  }, [names, stream])
   const files = useMemo<RoomFiles>(
     () => ({
-      linkFor(jobId, target, search, loose) {
+      names: {
+        subscribe: names.subscribe,
+        pathOf: (agentId, name) => names.pathOf(agentId, name),
+        show: (agentId, name) => names.show(agentId, name),
+      },
+      linkFor(jobId, target, search, loose, there) {
         const results = jobId ? queryClient.getQueryData<JobResults>(jobResultsKey(jobId)) : null
-        return chatFileLink(search, target, jobId && results ? { id: jobId, results } : null, loose)
+        const job = jobId && results ? { id: jobId, results } : null
+        return chatFileLink(search, target, job, loose, there)
       },
       typedLink: (messageId, block, search) => typedLink(search, messageId, block),
       partLink(message, part, previous) {
@@ -64,7 +94,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
       },
       placeNow: () => place.current,
     }),
-    [queryClient],
+    [names, queryClient],
   )
   return <RoomFilesContext value={files}>{children}</RoomFilesContext>
 }
