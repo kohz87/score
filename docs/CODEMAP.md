@@ -311,6 +311,19 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/apps/apps-queries.ts`, `apps/web/src/bold/apps/app-links.ts` — the list, one app, and every change with its key, refusal and lost answer; the addresses.
 - `apps/web/src/bold/apps/apps-test-helpers.tsx` — these pages on a scripted server, for the tests beside them.
 - `apps/web/src/bold/apps/app-frame-trial.tsx` — `AppFrame` alone on a page, only for `e2e/v2-app-frame.spec.ts`.
+- `apps/web/src/bold/code/` — the page of Code (RT.U4-7), for `/b/code` and `/b/code/:ref?path=&line=`; RT.U4-9 puts it into the routes and the rail, RT.U4-8 fills its side.
+- `apps/web/src/bold/code/CodePage.tsx`, `apps/web/src/bold/code/OpenFolder.tsx` — which folder is shown, and texts left in one that isn't open any more; one folder: joins tree, tabs, file, terminal and side.
+- `apps/web/src/bold/code/FolderSelect.tsx`, `apps/web/src/bold/code/CodeTree.tsx`, `apps/web/src/bold/code/use-code-tree.ts`, `apps/web/src/bold/code/EntryMenu.tsx`, `apps/web/src/bold/code/EntryDialog.tsx` — the folder's select; its files with the keys of a tree and Git's letters, each folder read when it is opened; a row's menu and the dialogs to make, rename and delete.
+- `apps/web/src/bold/code/CodeTabs.tsx`, `apps/web/src/bold/code/CodeFile.tsx`, `apps/web/src/bold/code/FileConflict.tsx` — the open files and the question at closing; one file with who is in it; the choice when it changed or went away on the disk.
+- `apps/web/src/bold/code/tabs-model.ts`, `apps/web/src/bold/code/tabs-session.ts`, `apps/web/src/bold/code/tabs-store.ts`, `apps/web/src/bold/code/line-ends.ts` — the open files and their unsaved texts (pure); reading and saving them for as long as the window lives; the same in the tab's storage; Windows line ends.
+- `apps/web/src/bold/code/LineComments.tsx`, `apps/web/src/bold/code/CommentForm.tsx` — the comments under a file, and writing one.
+- `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of RT.U4-8's card; its commands as they run; pieces of output and the arrow keys (pure).
+- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side, to read only until RT.U4-8; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/code-api.ts`, `apps/web/src/bold/code/code-queries.ts`, `apps/web/src/bold/code/code-links.ts`, `apps/web/src/bold/code/code-words.ts` — the requests; what is read and when again; addresses, what is remembered and "Ask … about this file"; the words.
+- `apps/web/src/bold/code/code-page.css`, `apps/web/src/bold/code/code-tree.css`, `apps/web/src/bold/code/code-file.css`, `apps/web/src/bold/code/code-terminal.css` — the page and its side; the tree; tabs, editor and comments; the terminal.
+- `apps/web/src/bold/code/code-test-server.ts`, `apps/web/src/bold/code/code-test-helpers.tsx` — scripted folders behind the routes of Code, also for `e2e/`; the page on them, for the tests beside it.
+- `apps/web/src/components/code-editor-lines.ts` — what Code adds to the shared editor: numbers, marks, going to a line, and a text that changes without moving the page.
+- `apps/web/src/data/folder-files.ts` — reading a file of a folder, its conflicts and failures in words, for Workspace, Files and Code.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
 - `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx` — the page with its title; the select of boards, with New, Rename and Delete.
 - `apps/web/src/bold/boards/OpenBoard.tsx` — one open board: joins tools, canvas, menu, status and panel.
@@ -384,7 +397,8 @@ likely to be the entry point for a change.
 - `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
-- `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-build.ts` builds Score with the two routes, `e2e/apps-app.ts` puts the real routes of the apps behind it.
+- `e2e/v2-code.spec.ts`, `e2e/code-app.ts` — Code at five widths in every state, the keyboard, a text after a reload and a file that changes under the reader, on scripted folders. `e2e/tell-page.ts` puts events into a page's own stream.
+- `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-build.ts` builds Score with the two routes (or those of Code), `e2e/apps-app.ts` puts the real routes of the apps behind it.
 - `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.

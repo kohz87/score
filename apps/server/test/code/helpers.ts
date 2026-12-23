@@ -21,7 +21,7 @@ import { dir, insertRow, migrationDir, open } from '../db-helpers.ts'
 // folder is builder's. Engines, Docker and the clock are made up.
 
 export const NOW = '2026-12-23T08:00:00.000Z'
-export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+export type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE'
 export const AGENT = 'agent:builder'
 export const PROJECT = 'project:site'
 export const TWIN = 'project:twin'

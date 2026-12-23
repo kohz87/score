@@ -1,11 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
-import {
-  useWorkspace,
-  useWorkspaceActions,
-  workspaceFailure,
-  WorkspaceRootContext,
-} from './workspace-queries.ts'
+import { workspaceFailure } from '../../data/folder-files.ts'
+import { useWorkspace, useWorkspaceActions, WorkspaceRootContext } from './workspace-queries.ts'
 import { Browser } from './WorkspaceBrowser.tsx'
 import './workspace.css'
 

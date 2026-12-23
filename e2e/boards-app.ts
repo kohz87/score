@@ -6,6 +6,7 @@ import type {
   BoardUndoRequest,
   StoredBoardChange,
 } from '../packages/contract/src/index.ts'
+import { tellPage } from './tell-page.ts'
 import { agentOf, TestBoard, testCard } from '../apps/web/src/bold/boards/board-test-server.ts'
 
 // Scripted boards for the page of boards: what a test wants to happen on them happens at the moment it says.
@@ -73,38 +74,7 @@ export async function serveBoards(
   drawers: readonly string[] = ['designer'],
 ): Promise<Scripted> {
   const state: Scripted = { sent: [], undos: [], cut: false, asked: [] }
-  await page.addInitScript(() => {
-    const streams = new Set<EventSource>()
-    const Native = window.EventSource
-    window.EventSource = class extends Native {
-      constructor(url: string | URL, init?: EventSourceInit) {
-        super(url, init)
-        streams.add(this)
-      }
-    }
-    Object.assign(window, {
-      tellBoards(type: string, data: unknown) {
-        // Number 1 is under every number the page knows by then, so it stays where it is in the real stream.
-        const frame = JSON.stringify({ seq: 1, ts: '2026-12-23T08:00:00.000Z', type, data })
-        for (const one of streams)
-          one.dispatchEvent(new MessageEvent(type, { data: frame, lastEventId: '1' }))
-      },
-    })
-  })
-  // A test may be over before its last event is told; the page is gone then, and nobody misses it.
-  const tell = (type: string, data: unknown) =>
-    page
-      .evaluate(
-        ([name, value]) =>
-          (window as unknown as { tellBoards(type: string, data: unknown): void }).tellBoards(
-            name as string,
-            value,
-          ),
-        [type, data] as const,
-      )
-      .catch((error: unknown) => {
-        if (!page.isClosed() && !/Test ended/.test(String(error))) throw error
-      })
+  const tell = await tellPage(page)
   for (const board of boards)
     board.onChange = (change: StoredBoardChange) => {
       if (!state.cut) void tell('board.changed', { boardId: board.id, changes: [change] })

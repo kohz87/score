@@ -4,15 +4,17 @@ import { Markdown } from '../chat/Markdown.tsx'
 import '../chat/chat.css'
 import {
   conflictOf,
+  isImagePath,
+  isPdfPath,
+  workspaceFailure,
+  type LoadedFile,
+} from '../../data/folder-files.ts'
+import {
   fetchFile,
   fileUrl,
   WorkspaceRootContext,
-  isImagePath,
-  isPdfPath,
   useFile,
   useWorkspaceActions,
-  workspaceFailure,
-  type LoadedFile,
 } from './workspace-queries.ts'
 
 // CodeMirror is heavy: it loads when the first text file opens (as Knowledge does).

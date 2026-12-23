@@ -5,15 +5,19 @@ import { extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Page } from '@playwright/test'
 
-// Score with the two routes of the apps, which RT.U3-8 will put into App.tsx: until then this build has them. Everything
-// else, also what the page is sent with, is the running server's.
+// Score with the two routes of a page that a later task will put into App.tsx (the apps: RT.U3-8, Code: RT.U4-9): until
+// then this build has them. Everything else, also what the page is sent with, is the running server's.
 
-const ROUTES = `{ path: 'apps', Component: AppsPage }, { path: 'apps/:appId', Component: AppsPage },`
 const BEFORE = `{ path: 'boards', Component: BoardsPage },`
 
-export async function buildWithApps(): Promise<string> {
+const buildWithApps = () => buildWith('AppsPage', './bold/apps/AppsPage.tsx', 'apps', ':appId')
+const buildWithCode = () => buildWith('CodePage', './bold/code/CodePage.tsx', 'code', ':ref')
+export { buildWithApps, buildWithCode }
+
+async function buildWith(name: string, file: string, path: string, one: string): Promise<string> {
+  const routes = `{ path: '${path}', Component: ${name} }, { path: '${path}/${one}', Component: ${name} },`
   const web = resolve('apps/web')
-  const outDir = mkdtempSync(join(tmpdir(), 'score-with-apps-'))
+  const outDir = mkdtempSync(join(tmpdir(), `score-with-${path}-`))
   const vite = (await import(
     pathToFileURL(createRequire(join(web, 'package.json')).resolve('vite')).href
   )) as { build(config: object): Promise<unknown> }
@@ -22,13 +26,13 @@ export async function buildWithApps(): Promise<string> {
     build: { outDir, emptyOutDir: false },
     plugins: [
       {
-        ...{ name: 'routes-of-the-apps', enforce: 'pre' },
+        ...{ name: `routes-of-${path}`, enforce: 'pre' },
         transform(code: string, id: string) {
           if (!id.endsWith('/src/App.tsx')) return undefined
-          if (code.includes('AppsPage')) return undefined
+          if (code.includes(name)) return undefined
           if (!code.includes(BEFORE)) throw new Error('App.tsx has no route of the boards')
-          const added = code.replace(BEFORE, `${ROUTES} ${BEFORE}`)
-          return `import { AppsPage } from './bold/apps/AppsPage.tsx'\n${added}`
+          const added = code.replace(BEFORE, `${routes} ${BEFORE}`)
+          return `import { ${name} } from '${file}'\n${added}`
         },
       },
     ],

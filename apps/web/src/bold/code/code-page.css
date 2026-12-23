@@ -1,0 +1,313 @@
+@import './code-tree.css';
+@import './code-file.css';
+@import './code-terminal.css';
+
+/* Code (RT.U4-7), from the prototype's `.codewrap` and what follows it; the room between things is that of the shell
+   (space.css). The page is one screen at every width: only the tree, the text, the output and the side scroll. */
+[data-ui='bold'] .main:has(.code-page) {
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body:not(:has(.look-banner)):has(.code-page) [data-ui='bold'].bold-shell {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+[data-ui='bold'] .code-page {
+  /* The line under the open tab, as the prototype has it in both looks. */
+  --code-mark: #7c6cf2;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+  /* `=>` and `===` as they are typed. */
+  font-variant-ligatures: none;
+}
+
+[data-ui='bold'] .code-page :is(p, h2, h3, ul, pre) {
+  margin: 0;
+}
+
+[data-ui='bold'] .code-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+[data-ui='bold'] .code-wrap > .code-tree {
+  flex: none;
+  width: 220px;
+  border-right: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .code-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  overflow: auto;
+}
+
+[data-ui='bold'] .code-wrap > .code-side {
+  flex: none;
+  width: 320px;
+  padding: var(--s3);
+  border-left: 1px solid var(--line2);
+  background: var(--deep);
+}
+
+[data-ui='bold'] .code-gap {
+  flex: 1 1 0;
+}
+
+[data-ui='bold'] .code-ell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .code-quiet {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+[data-ui='bold'] .code-note {
+  padding: var(--s4);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* Something the person should know, over the place it is about. */
+[data-ui='bold'] .code-warn {
+  flex: none;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line2);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-warn .link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* The prototype's small pill. */
+[data-ui='bold'] .code-pill {
+  flex: none;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .code-pill:hover:not(:disabled) {
+  background: var(--field);
+}
+
+[data-ui='bold'] .code-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+[data-ui='bold'] .code-pill[data-first] {
+  border-color: var(--hi-bg);
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .code-empty {
+  padding: var(--s6) var(--head-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .code-empty ul {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* The side */
+[data-ui='bold'] .code-card {
+  gap: var(--s2);
+  padding: var(--s4);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .code-card h3 {
+  font-size: 14px;
+}
+
+[data-ui='bold'] .code-card p {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-card ul {
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .code-card li {
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-card code {
+  color: var(--agent-violet-name);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-path {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-m);
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] button.code-path:hover {
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .code-by {
+  display: block;
+}
+
+/* Where there is no room for three columns */
+[data-ui='bold'] .code-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--head-h);
+  padding: 0 var(--head-x);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-sheet {
+  width: min(360px, calc(100vw - 40px));
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0 auto 0 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-sheet[data-side='side'] {
+  margin: 0 0 0 auto;
+}
+
+[data-ui='bold'] .code-sheet::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+[data-ui='bold'] .code-sheet-in {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+}
+
+[data-ui='bold'] .code-sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--head-h);
+  padding: 0 var(--s4);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-sheet-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+[data-ui='bold'] .code-sheet-in > :is(.code-tree, .code-side) {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s3);
+}
+
+[data-ui='bold'] .code-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .code-form > label,
+[data-ui='bold'] label.code-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+@media (max-width: 1280px) {
+  [data-ui='bold'] .code-wrap > .code-side {
+    width: 280px;
+  }
+}
+
+@media (max-width: 1180px) {
+  [data-ui='bold'] .code-wrap > .code-tree {
+    width: 180px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* The bar of the phone lies over the page (shell-rail.css). */
+  [data-ui='bold'] .main:has(.code-page) {
+    padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* A finger needs 44px. */
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-pill {
+    min-height: 44px;
+    padding: 0 var(--s4);
+  }
+
+  [data-ui='bold'] button.code-path {
+    min-height: 44px;
+  }
+}
