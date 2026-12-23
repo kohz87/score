@@ -1,6 +1,7 @@
 import type { View } from '../bold-shell-model.ts'
 
-// RT.U1-1: the items of the icon rail (desktop) and of the phone bar's More sheet. Later tasks add lines here.
+// RT.U1-1: the items of the icon rail (desktop) and of the phone bar's More sheet. Later tasks add lines here. What needs
+// you is no page of its own (RT.U1-30): the bell (NeedsBell.tsx) opens it over any of these.
 export type RailItem = {
   view: View
   label: string
@@ -13,7 +14,6 @@ export const RAIL_ITEMS: readonly RailItem[] = [
   { view: 'room', label: 'Chats', to: '/b', group: 1, phone: true },
   { view: 'tasks', label: 'Tasks', to: '/b/tasks', group: 1, phone: true },
   { view: 'workflows', label: 'Workflows', to: '/b/workflows', group: 1, phone: false },
-  { view: 'needs', label: 'Needs you', to: '/b/needs-you', group: 1, phone: true },
   { view: 'knowledge', label: 'Knowledge', to: '/b/knowledge', group: 2, phone: false },
   { view: 'boards', label: 'Boards', to: '/b/boards', group: 2, phone: false },
   { view: 'apps', label: 'Apps', to: '/b/apps', group: 2, phone: false },

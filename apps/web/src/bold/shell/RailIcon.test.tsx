@@ -10,7 +10,7 @@ const NAMES: Record<IconName, true> = {
   room: true,
   tasks: true,
   workflows: true,
-  needs: true,
+  bell: true,
   code: true,
   knowledge: true,
   boards: true,

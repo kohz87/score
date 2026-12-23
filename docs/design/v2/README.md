@@ -7,8 +7,12 @@ and its buttons change nothing outside the page.
 Where it differs from `docs/design/bold/`, this prototype wins on branch `v2`. The rules about protected surfaces
 (AGENTS.md "Design rules") still apply to every screen.
 
+**Replaced since (owner, 2026-12-23, RT.U1-30):** the prototype has a page "Needs you" on the rail and in the phone's bar. Score
+has a bell with the number of things waiting instead. It opens a panel over the page a person is on: 420px beside the rail, on a
+phone a sheet down to the bottom bar. The cards in it look as in the prototype; `/b/needs-you` opens Chats with the panel open.
+
 ## Alignment rules
-- Pages sit in one centred frame, 1200px wide; single-column pages (Needs you) use 860px, with the title inside the frame.
+- Pages sit in one centred frame, 1200px wide; single-column pages use 860px, with the title inside the frame.
 - Tool screens (Workflows, Boards, Code, an open app or screen) start 16px from the rail, with one title height.
 - A chat has one centred column of 820px. Messages, steps, approvals and the message box share both edges.
 - Settings content is centred, 860px wide.

@@ -341,6 +341,10 @@ type WorkItem = { kind: 'run'; run: RunSummary } | { kind: 'attempt'; attempt: A
 
 ### `GET /api/stream?since=<seq>&epoch=<epoch>`, `text/event-stream`
 
+- **Paired browsers only, in every mode** (RT.U1-30): the events hold what people and agents write. Without a paired session the
+  answer is `401 not_paired` before anything else of the stream, no `stream.hello` either. Signing out, revoking and the end of a
+  session close its open streams (on this computer an ended session within the hour). The page then asks `GET /api/session` and,
+  when that says `paired: false`, goes to `/pair`.
 - Resume with the `Last-Event-ID` header (wins over `since`). `epoch` is the value from the last `stream.hello`
   the client saw. The first connection has no epoch yet, so the client **manages reconnects itself**:
   close the EventSource on error and open a new one with `?since=<lastSeq>&epoch=<epoch>` (backoff 0.5–10 s).
@@ -1438,7 +1442,7 @@ string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; wa
   - `CodingSignInRun` is `{ id, state: 'starting' }`, `{ id, state: 'waiting', address, code, secondsLeft: number|null }`, `{ id, state: 'ending' }` or `{ id, state: 'ended', outcome }` (kept for 10 minutes) with `outcome`
     `signed_in` (its own status says so), `unconfirmed` (ended well, status doesn't say so), `cancelled`, `expired`, `refused` (device code login isn't allowed), `unrecognised`, `failed`. `address` is always
     `https://auth.openai.com/<path>` without user, port, query or fragment. No code within 60 seconds is `unrecognised`; the whole takes 16 minutes at most.
-  - The address and the code are in these answers only: never in `/api/stream` (an unpaired browser on this computer can read it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
+  - The address and the code are in these answers only: never in `/api/stream` (every paired browser reads it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
 - `GET /api/coding-agents` → `{ items: CodingAgent[] }`: `{ id; name; role; instructions: string; instructionsEtag: string; runtime; workspace; permission: 'read-only'|'workspace-write'|'full';
 model: string|null; style; quota; quotaFloorPercent: number; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `quotaFloorPercent` (0–50, default **10**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
 - `GET /api/coding-agents/backend` → `CodingBackend` `{ kind: 'unit'|'process-group'; note: string; checks: { name; ok; detail }[]; checkedAt }` (7.7a): how coding runs launch now. `unit` = each run is a supervised systemd user service whose end Score proves from the service's cgroup; `process-group` = the fallback (the CLI dies with Score, tools it started may keep running until Score restarts and stops them). `checks` is the capability check behind the choice (manager reachable, cgroup v2, linger, socket path, unit properties accepted, Python, notify socket). **H** `POST /api/coding-agents/backend/check` `{}` → the same shape after rerunning the check ("Check again"); new runs follow it, a run already started keeps its backend. In `heldGroups`, a held supervised run has `pgid: 0` and `unit` set; `canRelease` is true once Score cannot read the service at all (releasing records a waiver, signals nothing).

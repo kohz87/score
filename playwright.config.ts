@@ -45,6 +45,7 @@ process.env.TMPDIR = scratch
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: true,
   // Several builders share one machine: each e2e run takes a bounded share (SCORE_E2E_WORKERS overrides).
@@ -79,7 +80,8 @@ export default defineConfig({
     {
       name: 'chromium',
       testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, /e2e\/readme\//],
-      use: { ...devices['Desktop Chrome'] },
+      // Paired, as a person's browser is: an unpaired one gets no live events (RT.U1-30; e2e/global-setup.ts).
+      use: { ...devices['Desktop Chrome'], storageState: join(runDir, 'paired-state.json') },
     },
   ],
   // E2E runs the production build (what the owner runs): one Score process serving the built web app on the web port.

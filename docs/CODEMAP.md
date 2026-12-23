@@ -284,15 +284,19 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/knowledge-used-in.ts` — how a chat may link a note, and the search for those links.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the route outlet.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
-- `apps/web/src/bold/needs/` — the Needs you page: everything waiting from every chat and run, and the badge that counts it.
-- `apps/web/src/bold/needs/BoldNeedsYou.tsx` — the page: the fence card, a section per chat (the room's own card components) and per run of no chat.
+- `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
+- `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
+- `apps/web/src/bold/needs/use-needs-panel.ts` — whether it is open, for this page; `?needs` (from /b/needs-you) opens it.
+- `apps/web/src/bold/needs/needs-order.ts` — newest first, and nothing changes places while a person is at the list.
+- `apps/web/src/bold/needs/use-still-place.ts` — what the pointer or focus is on stays where it is when something above it grows.
+- `apps/web/src/bold/needs/BoldNeedsYou.tsx` — the cards in it (`NeedsCards`): the fence card, a section per chat (the room's own card components) and per run of no chat.
 - `apps/web/src/bold/needs/needs-model.ts` — pure: one home and one card key for every waiting item, the sections and the total.
 - `apps/web/src/bold/needs/needs-runs.ts` — pure: the runs that ask for an answer, with their card keys.
 - `apps/web/src/bold/needs/needs-tasks-query.ts` — only the tasks that wait on the person.
-- `apps/web/src/bold/needs/use-needs-everywhere.ts` — the reads behind the page and the rail badge; says when the total may be short.
-- `apps/web/src/bold/needs/use-needs-announce.ts` — the page's two live regions and the focus hand-off when a card goes.
-- `apps/web/src/bold/needs/needs-page.css` — the 860px column, section heads and the line over a run of no chat.
-- `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `BoldNeedsYou.test.tsx` — one home per item, run lines, and badge = cards.
+- `apps/web/src/bold/needs/use-needs-everywhere.ts` — the reads behind the panel and the bell's number; says when the total may be short.
+- `apps/web/src/bold/needs/use-needs-announce.ts` — the panel's two live regions and the focus hand-off when a card goes.
+- `apps/web/src/bold/needs/needs-page.css` — the column of cards, section heads and the line over a run of no chat.
+- `apps/web/src/bold/needs/needs-model.test.ts`, `needs-runs.test.ts`, `needs-order.test.ts`, `BoldNeedsYou.test.tsx`, `NeedsPanel.test.tsx` — one home per item, run lines, the order, badge = cards, and opening and closing.
 - `apps/web/src/bold/BoldReports.tsx` — the Reports page (`/b/reports`), around `BoldUsage.tsx`.
 - `apps/web/src/bold/apps/` — the apps: the grid, one app, its settings and saving one (RT.U3-7), and the running app with the only messages in and out (RT.U3-4). At `/b/apps` and `/b/apps/:appId`.
 - `apps/web/src/bold/apps/AppFrame.tsx`, `apps/web/src/bold/apps/app-frame.css` — the frame under a row of Score's own: loading, running, stopped, Restart.
@@ -333,7 +337,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/boards/board-model.ts`, `apps/web/src/bold/boards/board-copy.ts`, `apps/web/src/bold/boards/board-questions.ts`, `apps/web/src/bold/boards/board-view.ts` — what one browser knows of a board and what is drawn of it (pure): the server’s copy, one’s own waiting changes, the text being typed, the drag.
 - `apps/web/src/bold/boards/board-session.ts`, `apps/web/src/bold/boards/use-board.ts` — loading, listening, sending and catching up for one board; the same as a hook.
 - `apps/web/src/bold/boards/board-store.ts`, `apps/web/src/bold/boards/remembered.ts` — what isn’t on the server yet, kept in the tab; the board opened last and the agent asked last.
-- `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging one card or all chosen ones, the frame that Shift draws, and two fingers.
+- `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging one card or all chosen ones, and the frame that Shift draws.
+- `apps/web/src/bold/boards/use-board-zoom.ts`, `apps/web/src/bold/boards/board-pinch.ts` — how large the board is drawn; two fingers move and zoom it around their middle (pure part with its property test).
 - `apps/web/src/bold/boards/board-size.ts`, `apps/web/src/bold/boards/BoardGrips.tsx`, `apps/web/src/bold/boards/use-board-size.ts`, `apps/web/src/bold/boards/board-grips.css` — larger and smaller by corners, sides and keys, one arithmetic for every kind, and where to press (pure); the corners as drawn; the same on the page (RT.U2-10).
 - `apps/web/src/bold/boards/board-fit.ts`, `apps/web/src/bold/boards/use-board-fit.ts` — every card as high as its text needs, for the whole page (pure); how high a text is, asked of the browser (RT.U2-10).
 - `apps/web/src/bold/boards/board-keys.ts`, `apps/web/src/bold/boards/use-board-keys.ts`, `apps/web/src/bold/boards/board-words.ts` — the table of the keys, which the keyboard and the list go by, and what each does in each state (pure); the same on the canvas; what a screen reader hears (RT.U2-5).
@@ -382,8 +387,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/shell/ShellRail.test.tsx` — rail, tab bar, More and the chat list’s Search and Terminal.
 - `apps/web/src/bold/shell/MoreSheet.tsx` — the phone's "Go to" sheet: every destination, Search and Terminal in a 4-column grid.
 - `apps/web/src/bold/shell/shell-rail.css` — rail, tab bar and More sheet styles under `[data-ui='bold']`; the tab bar and the phone rules at 600px.
-- `apps/web/src/bold/shell/needs-badge.ts` — the Needs you count and the button name that explains it.
-- `apps/web/src/bold/shell/shell-badge.test.tsx` — the Needs you badge on the phone bar and the rail, and its property test.
+- `apps/web/src/bold/shell/NeedsBell.tsx` — the bell of the rail and the phone's bar, which opens the panel of what needs you.
+- `apps/web/src/bold/shell/needs-badge.ts` — the bell's number and the name that explains it.
+- `apps/web/src/bold/shell/shell-badge.test.tsx` — the bell's number on the phone bar and the rail, and its property test.
 - `e2e/v2-needs-you.spec.ts` — Needs you at 1440/1000/390px, dark and light: all waiting items, the room's card, keyboard answers.
 - `e2e/removed-agent-chat.spec.ts` — the chat of an agent that left: read-only from a link and from Search.
 - `e2e/v2-reports.spec.ts` — the old Reports and Usage addresses, query and #hash kept.
@@ -1782,6 +1788,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/fake-port-fixtures.ts` — deterministic fake scheduler, memory ids and skill hub.
 - `apps/server/src/hermes/fake/fake-port-demo.ts` — demo question and reply phrase hooks.
 - `apps/server/src/hermes/fake/fake-port-observations.ts` — applies scenario steps to projected state.
+- `apps/server/src/hermes/fake/fake-earlier-samples.ts` — closes a sample ask of other rounds when the story asks it again.
 - `apps/server/src/hermes/fake/fake-port-state.ts` — fake adapter state, lifecycle and event plumbing.
 - `apps/server/src/hermes/fake/fake-port-providers.ts` — fake models, providers, connections, config and files.
 - `apps/server/src/hermes/fake/fake-port-settings.ts` — per-agent approvals, models, skills, memory, workspace and routines.
@@ -2381,6 +2388,7 @@ likely to be the entry point for a change.
 - `e2e/workflow-fixtures-coding.ts` — coding workflow team, definition, run and preflight fixtures.
 - `e2e/workflow-fixtures-graphs.ts` — routed failure, rejection and join workflow graph fixtures.
 - `e2e/locks.ts` — cross-worker test locks.
+- `e2e/global-setup.ts` — pairs the browser every spec of the shared server starts with.
 - `e2e/global-teardown.ts` — shared fake-server teardown.
 - `e2e/now-fixture.ts` — deterministic clock fixture.
 - `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.

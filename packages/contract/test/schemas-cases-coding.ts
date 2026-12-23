@@ -25,6 +25,29 @@ export const codingCases = [
     },
     { runtime: 'claude-code', label: 'Claude Code', state: 'ready' },
   ],
+  // RT.CX-1: signing Codex in from the browser
+  ['CodingSignedInSchema', 'unknown', 'maybe'],
+  [
+    'SignInAddressSchema',
+    'https://auth.openai.com/codex/device',
+    'https://auth.openai.com.example.com/codex/device',
+  ],
+  ['SignInCodeSchema', 'ABCD-12345', 'abcd-12345'],
+  ['CodingSignInOutcomeSchema', 'unconfirmed', 'waiting'],
+  [
+    'CodingSignInRunSchema',
+    {
+      id: '5f0c9a52-6d3e-4c1a-9f0b-2a7d1c3e4b5f',
+      state: 'waiting',
+      address: 'https://auth.openai.com/codex/device',
+      code: 'ABCD-12345',
+      secondsLeft: 900,
+    },
+    // How it ended is missing.
+    { id: '5f0c9a52-6d3e-4c1a-9f0b-2a7d1c3e4b5f', state: 'ended' },
+  ],
+  ['CodingSignInSchema', { status: 'signed_out', run: null }, { status: 'signed_out' }],
+  ['StartCodingSignInRequestSchema', { password: 'made up' }, { password: 'x'.repeat(1025) }],
   [
     'CodingUsageGroupSchema',
     {

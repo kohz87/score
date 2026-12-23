@@ -9,8 +9,8 @@ import { useSystemStatus } from '../routes/settings/settings-queries.ts'
  */
 export function ShellFenceNotice({ pathname }: { pathname: string }) {
   const fence = useFence().data
-  // The room and the Needs you page carry the card itself.
-  const hasCard = ['/b', '/b/needs-you', '/b/settings/system'].includes(pathname)
+  // The room carries the card itself.
+  const hasCard = ['/b', '/b/settings/system'].includes(pathname)
   if (!fence?.fenced || hasCard) return null
   return (
     <div className="bold-fence-notice" role="status" data-protected="flex">

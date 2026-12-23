@@ -35,7 +35,12 @@ test('a room turn streams text into the messages API and completes', async ({ pl
         await api.post('/api/rooms', { data: { name: 'streaming', leadAgentId: 'lead' } })
       ).json(),
     )
-    const stream = await fetch(`${origin}/api/stream`, { signal: abort.signal })
+    // As the paired browser it is: nobody else is given the stream (RT.U1-30).
+    const cookie = (await api.storageState()).cookies.map((c) => `${c.name}=${c.value}`).join('; ')
+    const stream = await fetch(`${origin}/api/stream`, {
+      headers: { cookie },
+      signal: abort.signal,
+    })
     expect(stream.ok).toBe(true)
     const body = stream.body!.getReader()
     reader = (async () => {

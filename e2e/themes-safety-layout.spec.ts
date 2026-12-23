@@ -155,10 +155,11 @@ test.describe('layout options never weaken a protected surface', () => {
       await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
       await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveText([
         'score',
+        // The bell: its number, when something waits.
+        /^\d*\+?$/,
         /^Chats/,
         'Tasks',
         'Workflows',
-        /^Needs you/,
         'Knowledge',
         'Boards',
         'Apps',

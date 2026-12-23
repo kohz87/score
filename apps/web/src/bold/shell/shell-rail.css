@@ -14,12 +14,12 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 0 0 14px env(safe-area-inset-left, 0px);
+  padding: 14px 0 14px env(safe-area-inset-left, 0px);
   background: var(--rail);
   border-right: 1px solid var(--line2);
 }
 
-/* Only this part scrolls on a short window: Settings stays below it, on screen. The padding leaves room for focus rings. */
+/* Only this part scrolls on a short window: the bell stays above it and Settings below it, on screen. The padding leaves room for focus rings. */
 [data-ui='bold'] .bold-rail-scroll {
   align-self: stretch;
   flex: 1 1 auto;
@@ -28,19 +28,19 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 14px 0 var(--s1);
+  padding: var(--s1) 0;
   /* The bottom padding is the ring's room, not a wider gap above Settings. */
   margin-bottom: calc(-1 * var(--s1));
   overflow-y: auto;
 }
 
 [data-ui='bold'] .bold-rail-scroll > *,
-[data-ui='bold'] .bold-rail > .bold-rail-item {
+[data-ui='bold'] .bold-rail > :is(.bold-rail-item, .word) {
   flex-shrink: 0;
 }
 
 [data-ui='bold'] .bold-rail .word {
-  margin-bottom: 8px;
+  margin-bottom: 2px;
   padding: 0;
   border: 0;
   background: none;

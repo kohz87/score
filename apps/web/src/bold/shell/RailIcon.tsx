@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import type { View } from '../bold-shell-model.ts'
 
-// RT.U1-16: the prototype's icons (core.js NAV: ◧ ▦ ⟲ ⚑ ⌥ ▤ ◫ ◰ ▣ ◎ $ ⧉ ⚙), redrawn as shapes so that no font changes them.
+// RT.U1-16: the prototype's icons (core.js NAV: ◧ ▦ ⟲ ⌥ ▤ ◫ ◰ ▣ ◎ $ ⧉ ⚙), redrawn as shapes so that no font changes them.
 // This is the only file that draws them: the rail, the phone's bar, More, and every page that repeats one. All stand in
 // the prototype's 20×18 box, measured from its page; a square mark is 12.24px with a 0.9px line.
 
-/** Code has its icon ready; it gets a rail item when its page exists. */
-export type IconName = View | 'code' | 'more'
+/** The bell stands for what needs you; the prototype has a page and a flag there (owner, 2026-12-23). Code has its icon ready; it gets a rail item when its page exists. */
+export type IconName = View | 'bell' | 'code' | 'more'
 
 const THIN = 0.9
 const BOLD = 1.31
@@ -35,11 +35,16 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M4.37 7.58 7.33 10.54l2.95-2.96" strokeWidth={BOLD} strokeLinejoin="bevel" />
     </>
   ),
-  needs: (
-    <g fill="currentColor" stroke="none">
-      <path d="M5.5 3.33h2.13v.4H6.88v11.22h-.76V3.73H5.5z" />
-      <path d="M6.88 4c1.4-.4 2.5-.1 3.6.55 1.25.75 2.5 1.1 3.96.84v5.88c-1.4.3-2.5.15-3.7-.45-1.3-.65-2.45-.85-3.86-.32z" />
-    </g>
+  bell: (
+    <>
+      <path
+        d="M10 2.9c2.5 0 4.1 1.8 4.1 4.3 0 2.9.7 4.3 1.8 5.5H4.1c1.1-1.2 1.8-2.6 1.8-5.5 0-2.5 1.6-4.3 4.1-4.3z"
+        strokeWidth={BOLD}
+        strokeLinejoin="round"
+      />
+      <path d="M8.4 14.9a1.7 1.7 0 0 0 3.2 0" strokeWidth={BOLD} strokeLinecap="round" />
+      <path d="M10 1.6v1.3" strokeWidth={BOLD} strokeLinecap="round" />
+    </>
   ),
   code: <path d="M2 6.48h5.13l5.71 7.88H18M12.5 6.48H18" strokeWidth={BOLD} />,
   knowledge: (

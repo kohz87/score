@@ -41,7 +41,7 @@ function useJobsOf(roomIds: readonly string[]) {
   return useStreamQuery(definition)
 }
 
-/** Everything waiting on the person, from every chat and run: the Needs you page and its badge read this one hook. */
+/** Everything waiting on the person, from every chat and run: the bell and its panel read this one hook. */
 export function useNeedsEverywhere(): NeedsEverywhere {
   const lists = useChatLists()
   const rooms = useStreamQuery(roomsQuery)
