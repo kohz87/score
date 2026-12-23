@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto'
-import { existsSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { isInside } from '../../../workspace/policy.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
 import type { FileAnswer, FileRequest } from '../tools/file-request-types.ts'
@@ -13,8 +21,8 @@ import { ownerOf, UNAVAILABLE, type DockerSandbox } from './live-runs.ts'
 import type { OwnerField } from './until-gone.ts'
 
 // The sandbox of fake mode: a few files in memory for each workspace and answers for a few commands. It starts no process
-// and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23). One command, `save`, writes real files
-// into the folder, and only under the temporary folder, where fake mode's agents have theirs.
+// and reaches no network, so it needs neither Docker nor bwrap (RT-runtime.md 13 #23). What a file tool or the command `save`
+// writes becomes a real file in the folder, and only under the temporary folder, where fake mode's agents have theirs.
 
 const START: Readonly<Record<string, string>> = {
   'README.md': '# Example\n\nA made-up workspace.\n',
@@ -25,8 +33,29 @@ const HITS = 100
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex')
 
 type Files = Map<string, string>
+const DEFAULT_MODE = 0o644
 
-function answerFor(files: Files, request: FileRequest): FileAnswer {
+const isReal = (folder: string) =>
+  existsSync(folder) && isInside(realpathSync(tmpdir()), realpathSync(folder))
+/** The file as it lies in the folder counts, for a person can have changed it; one that never lay there is made up. */
+function look(files: Files, saved: Set<string>, folder: string, path: string): number {
+  const real = join(folder, path)
+  if (isReal(folder) && existsSync(real) && statSync(real).isFile()) {
+    files.set(path, readFileSync(real, 'utf8'))
+    saved.add(path)
+    return statSync(real).mode & 0o777
+  }
+  if (saved.delete(path)) files.delete(path)
+  return DEFAULT_MODE
+}
+function keep(files: Files, saved: Set<string>, folder: string, path: string): void {
+  if (!isReal(folder)) return
+  mkdirSync(dirname(join(folder, path)), { recursive: true })
+  writeFileSync(join(folder, path), files.get(path)!)
+  saved.add(path)
+}
+
+function answerFor(files: Files, request: FileRequest, mode: number): FileAnswer {
   if (request.op === 'search') {
     const inside = (path: string) =>
       request.path === '' || path === request.path || path.startsWith(`${request.path}/`)
@@ -66,6 +95,7 @@ function answerFor(files: Files, request: FileRequest): FileAnswer {
     lastLine: request.offset + kept.length - 1,
     bytes: Buffer.byteLength(text),
     hash: hashOf(text),
+    mode,
     content: Buffer.from(kept.join('')),
   }
 }
@@ -102,8 +132,7 @@ function runCommand(files: Files, command: string): { code: number; text: string
 const SAVED = /^[\w-]+(?:\.[\w-]+)+$/
 /** `save coffee.html notes.md`: made-up files that a person can open. */
 function save(folder: string, names: readonly string[]): { code: number; text: string } {
-  const inTemp = existsSync(folder) && isInside(realpathSync(tmpdir()), realpathSync(folder))
-  if (!inTemp || names.length === 0 || !names.every((name) => SAVED.test(name)))
+  if (!isReal(folder) || names.length === 0 || !names.every((name) => SAVED.test(name)))
     return { code: 1, text: 'save: not here (this sandbox is made up)\n' }
   for (const name of names) {
     const title = `A made-up ${name}`
@@ -115,6 +144,8 @@ function save(folder: string, names: readonly string[]): { code: number; text: s
 
 export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSandbox {
   const workspaces = new Map<string, Files>()
+  /** Of each folder, what lies in it. */
+  const onDisk = new Map<string, Set<string>>()
   const live = new Set<{ owner: string; stop: AbortController; over: Promise<unknown> }>()
   const filesOf = (folder: string): Files => {
     const files = workspaces.get(folder) ?? new Map(Object.entries(START))
@@ -125,7 +156,10 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
     const { place, program, requestId, timeoutMs } = request
     const cut = { out: NOTHING, err: NOTHING, cut: true } as const
     if (signal.aborted) return { kind: 'stopped', ...cut }
-    const files = filesOf(place.folder)
+    const { folder } = place
+    const files = filesOf(folder)
+    const saved = onDisk.get(folder) ?? new Set<string>()
+    onDisk.set(folder, saved)
     const exited = (code: number, out: Buffer): SandboxEnd => {
       const end = { kind: 'exited', code, err: NOTHING, cut: false } as const
       if (!request.onPiece) return { ...end, out }
@@ -134,8 +168,13 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
       pieces.end(false)
       return { ...end, out: NOTHING }
     }
-    if (program.kind === 'files')
-      return exited(0, written(answerFor(files, program.request), answerWord(requestId)))
+    for (const path of [...saved]) look(files, saved, folder, path)
+    if (program.kind === 'files') {
+      const asked = program.request
+      const answer = answerFor(files, asked, look(files, saved, folder, asked.path))
+      if (answer.ok && answer.op === 'write') keep(files, saved, folder, asked.path)
+      return exited(0, written(answer, answerWord(requestId)))
+    }
     if (program.kind === 'program') {
       const [file, ...args] = program.args
       const name = file.slice(file.lastIndexOf('/') + 1)
@@ -155,7 +194,8 @@ export function createFakeSandbox(clock: Clock, watch?: FolderWatch): DockerSand
     }
     const [name, ...names] = program.command.trim().split(/\s+/)
     const { code, text } =
-      name === 'save' ? save(place.folder, names) : runCommand(files, program.command)
+      name === 'save' ? save(folder, names) : runCommand(files, program.command)
+    for (const path of saved) if (!files.has(path)) rmSync(join(folder, path), { force: true })
     return exited(code, Buffer.from(text))
   }
   const stopAll = async (id: string, of: OwnerField) => {

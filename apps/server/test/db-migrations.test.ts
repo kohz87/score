@@ -177,6 +177,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'routine_outputs_posted',
     'routine_targets',
     'run_files',
+    'run_texts',
     'run_thinking',
     'runs',
     'schema_migrations',

@@ -26,7 +26,7 @@ export function noteCopy(db: ScoreDb, key: string, ref: FolderRef): void {
 }
 
 /** Only when Score knows that it was removed: one that can't be reached right now stays. */
-function isGone(sqlite: DatabaseSync, ref: string): boolean {
+export function isGone(sqlite: DatabaseSync, ref: string): boolean {
   const id = ref.slice(ref.indexOf(':') + 1)
   if (ref.startsWith('project:')) return projectFolder(sqlite, id) === null
   return (
