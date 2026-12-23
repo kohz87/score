@@ -1,0 +1,102 @@
+import type { ScoreDb } from '../db/index.ts'
+import type { ServerPort } from '../engines/port.ts'
+import type { DeskKeeper } from './desks.ts'
+import type { ScoreLease } from './score-lease.ts'
+import { BotTakeovers } from './takeover.ts'
+import { DeskError, SHARED_DESK } from './types.ts'
+import { BotScreens } from './view/screens.ts'
+import type { BotScreenOptions } from './view/types.ts'
+
+/** The six calls a page makes about a screen. For an agent of Score's its desk answers them, for a Hermes agent its desktop. */
+export type ScreenPort = Required<
+  Pick<
+    ServerPort,
+    | 'botScreenStatus'
+    | 'botScreenFrame'
+    | 'botScreenTake'
+    | 'botScreenInput'
+    | 'botScreenHeartbeat'
+    | 'botScreenHandBack'
+  >
+>
+
+const FULL = 'Three screens are already on. Turn one off, then open the shared browser again.'
+const OPEN_MS = 30_000
+
+export interface DeskScreens extends ScreenPort {
+  /** Take-overs end, and nothing of a screen stays in memory. Before the desks are stopped. */
+  close(): Promise<void>
+}
+
+export function createDeskScreens(
+  deps: {
+    desks: Pick<DeskKeeper, 'state' | 'open' | 'pathsOf'>
+    lease: ScoreLease
+    db: ScoreDb
+  } & Pick<BotScreenOptions, 'connect' | 'clock' | 'uid'>,
+): DeskScreens {
+  const { desks, lease, db, ...viewer } = deps
+  const screens = new BotScreens({
+    ...viewer,
+    source: {
+      place(id) {
+        const paths = desks.pathsOf(id)
+        if (paths) return Promise.resolve({ folder: paths.folder, socket: paths.rfb })
+        const { state, reason } = desks.state(id)
+        return Promise.resolve({
+          state: state === 'unavailable' ? 'unavailable' : 'off',
+          ...(reason === null ? {} : { reason }),
+        })
+      },
+      lease: (id) => Promise.resolve(lease.lease(id)),
+    },
+    onLost: (id, control) => takeovers.lost(id, control),
+  })
+  const takeovers = new BotTakeovers({
+    ...{ screens, keeper: lease, db },
+    ...(viewer.clock ? { clock: viewer.clock } : {}),
+  })
+  // What an earlier start left: nobody holds those screens any more, so their rows end now.
+  void takeovers.tick()
+
+  /** "Open": the shared browser is also there without any agent. The sentence why it isn't on, or null. */
+  async function openShared(): Promise<string | null> {
+    const abort = new AbortController()
+    const opening = desks.open(SHARED_DESK, abort.signal)
+    const { state, reason } = desks.state(SHARED_DESK)
+    // A person who pressed a button doesn't stand in the line behind the agents.
+    if (state === 'starting' && reason !== null) abort.abort()
+    const timer = setTimeout(() => abort.abort(), OPEN_MS)
+    try {
+      await opening
+      return null
+    } catch (error) {
+      if (state === 'starting' && reason !== null) return FULL
+      return error instanceof DeskError ? error.message : 'The shared browser couldn’t be started.'
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  return {
+    botScreenStatus: (id, owner) => screens.status(id, owner),
+    botScreenFrame: (id, owner) => screens.frame(id, owner),
+    async botScreenTake(id, owner) {
+      if (id === SHARED_DESK) {
+        const message = await openShared()
+        if (message !== null) return { ok: false, code: 'unavailable', message }
+      }
+      const result = await takeovers.take(id, owner)
+      if (!result.ok) return result
+      const { takeoverId, since, lastInput, expiresAt } = result.control
+      return { ok: true, takeoverId, since, lastInput, expiresAt }
+    },
+    botScreenInput: (id, owner, takeoverId, events) => screens.input(id, owner, takeoverId, events),
+    botScreenHeartbeat: (id, owner, takeoverId) => takeovers.heartbeat(id, owner, takeoverId),
+    botScreenHandBack: (id, owner, takeoverId) => takeovers.handBack(id, owner, takeoverId),
+    async close() {
+      await takeovers.close()
+      screens.close()
+    },
+  }
+}

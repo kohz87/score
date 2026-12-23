@@ -1028,6 +1028,7 @@ likely to be the entry point for a change.
 - `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/engines/port.ts` — `ServerPort` and `EnginePort`: what the server needs of its engines.
 - `apps/server/src/engines/own-work.ts` — the way in to Score's tasks and repeating jobs; Hermes only for its own ids.
+- `apps/server/src/engines/own-screens.ts` — `screensByEngine`: a Score agent's screen is its desk, any other goes to the guarded Hermes port; `whyNoScreen`, the sentence for one without.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, lead commands, human decisions, journal, fences and checks.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, helper and vote machinery, state transitions, journal, fences and checks.
 - `apps/server/src/domain/triggers/` — webhook triggers, signatures, queue and report-back.
@@ -1528,6 +1529,7 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/live/gateway-schemas.ts` — gateway request and response schemas, run statuses and constants.
 - `apps/server/src/hermes/live/sqlite.ts` — read-only Hermes SQLite access.
 - `apps/server/src/hermes/live/bot-screen-lease.ts` — Hermes lease and sandbox marker reads.
+- `apps/server/src/hermes/live/hermes-lease.ts` — `hermesLeaseKeeper`: Hermes' lease, taken and returned through Score's plugin.
 - `apps/server/src/hermes/live/settings.ts` — public provider and connection settings facade.
 - `apps/server/src/hermes/live/settings-catalog.ts` — provider and connection constants, schemas and pure helpers.
 - `apps/server/src/hermes/live/settings-gateway.ts` — gateway runtime platform state and messaging rows.
@@ -1697,6 +1699,12 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
 - `apps/server/src/desks/view/png.ts` — RGBX to PNG.
 - `apps/server/src/desks/view/screens.ts` — screen registry, safety checks, frames, takeover input.
+- `apps/server/src/desks/takeover.ts` — `BotTakeovers`: a person takes over a screen; limits, heartbeat, owed hand-backs. `LeaseKeeper` says who holds it: Hermes or Score.
+- `apps/server/src/desks/score-lease.ts` — `createScoreLease`: Score's own keeper, in memory. `act` is the only way for an agent to do something on a desk.
+- `apps/server/src/desks/shared-turns.ts` — `createSharedTurns`: the shared browser, one agent's turn at a time.
+- `apps/server/src/desks/browser-lines.ts` — `createBrowserLines`: the agent's line to each desk's browser; let go while a person drives.
+- `apps/server/src/desks/screen-port.ts` — `createDeskScreens`: the six screen calls for desks, made of the viewer, the take-over and the lease.
+- `apps/server/src/desks/bell.ts` — `createBell`: waiting until something changes.
 - `apps/server/src/desks/` — the screens of Score's own agents; `types.ts` says what a desk is and which sockets lead out.
 - `apps/server/src/desks/proxy/` — the only way out of a desk: to public addresses, never to this computer, its network or Score.
 - `apps/server/src/desks/proxy/desk-proxy.ts` — `createDeskProxy` and its limits: what is refused, tunnels, plain requests, closing a desk.
@@ -1838,6 +1846,7 @@ likely to be the entry point for a change.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and the gaps that are open (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
+- `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.
 - `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.

@@ -1,21 +1,17 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { join } from 'node:path'
-import type { ScoreDb } from '../../db/index.ts'
-import type { CommandRequest, RewindOutcome } from '../bridge/rewind-broker.ts'
-import type { BotScreens } from '../../desks/view/screens.ts'
-import { type BotControl, CONTROL_IDLE_MS } from '../../desks/view/types.ts'
-import { readLease } from './bot-screen-lease.ts'
+import type { ScoreDb } from '../db/index.ts'
+import type { BotScreens } from './view/screens.ts'
+import { type BotControl, CONTROL_IDLE_MS } from './view/types.ts'
 
-// 3.17.0 (docs/briefs/3.17.0-take-over.md): a person takes over an agent's Bot Desktop from Score. Control is taken and
-// returned only through Hermes' own lease functions, run by Score's plugin in the profile's gateway; Score never writes
-// Hermes' files. Every hand-back is recorded before it is asked and retried until the gateway confirms it.
+// 3.17.0 (docs/briefs/3.17.0-take-over.md): a person takes over an agent's screen. Who holds the screen is kept by a
+// `LeaseKeeper`: Hermes for a Bot Desktop, Score itself for a desk (RT.R6-7). The limits, the heartbeat and the end are the
+// same for both. Every hand-back is recorded before it is asked and retried until the keeper confirms it.
 
 export const CONTROL_LIMIT_MS = 30 * 60_000
 /** No heartbeat from the page for this long: the person left, control goes back. */
 export const HEARTBEAT_LOST_MS = 30_000
 const TOUCH_MS = 60_000
 const TICK_MS = 5_000
-const ASK_MS = 10_000
 const CLOSE_WAIT_MS = 5_000
 
 export type TakeoverEndReason =
@@ -24,14 +20,25 @@ export type TakeResult =
   | { ok: true; control: BotControl }
   | { ok: false; code: 'unavailable' | 'busy' | 'not_running' | 'failed'; message: string }
 
+type Refused = { ok: false; why: 'busy' | 'unavailable' | 'failed'; message: string }
+
+/** Who drives a screen, and how that changes. */
+export interface LeaseKeeper {
+  /** How the ids of its viewers begin. Both keepers' take-overs are in one table, and each ends only its own. */
+  readonly viewers: 'score:' | 'desk:'
+  /** Why no screen can be taken over at all, or null. */
+  ready(): string | null
+  take(id: string, viewerId: string): Promise<{ ok: true; epoch: number } | Refused>
+  /** The screen is in use. */
+  touch(id: string, viewerId: string): void
+  /** True once it is certain that this viewer doesn't hold it any more. `epoch` is null when a take had no answer. */
+  handBack(id: string, viewerId: string, epoch: number | null): Promise<boolean>
+}
+
 export interface BotTakeoverDeps {
   screens: BotScreens
-  /** Sends a command to the profile's plugin (the rewind broker's `ask`); undefined when no bridge is wired. */
-  ask:
-    | ((profile: string, req: CommandRequest, timeoutMs: number) => Promise<RewindOutcome>)
-    | undefined
+  keeper: LeaseKeeper
   db: ScoreDb
-  profileHome: (agentId: string) => string | null
   clock?: () => number
 }
 
@@ -47,55 +54,48 @@ export class BotTakeovers {
   private readonly heartbeats = new Map<string, number>()
   private readonly touched = new Map<string, number>()
   private readonly inFlight = new Set<string>()
-  /** Agents with a take in progress: one at a time, so two sessions can't both be granted (Hermes: last writer wins). */
+  /** Agents with a take in progress: one at a time, so two sessions can't both be granted (Hermes' lease: last writer wins). */
   private readonly taking = new Set<string>()
   private timer: NodeJS.Timeout | null = null
   private closed = false
+  private readonly mine: string
 
   constructor(private readonly deps: BotTakeoverDeps) {
+    this.mine = `${deps.keeper.viewers}*`
     // A takeover Score held when it stopped is handed back now: nobody is watching it any more.
     deps.db.tx((sqlite) =>
       sqlite
         .prepare(
-          "UPDATE bot_takeovers SET state = 'releasing', ended_at = ?, end_reason = 'restart' WHERE state IN ('taking', 'active')",
+          "UPDATE bot_takeovers SET state = 'releasing', ended_at = ?, end_reason = 'restart' WHERE state IN ('taking', 'active') AND viewer_id GLOB ?",
         )
-        .run(this.iso()),
+        .run(this.iso(), this.mine),
     )
     this.arm()
   }
 
   async take(agentId: string, owner: string): Promise<TakeResult> {
-    const ask = this.deps.ask
-    if (!ask)
-      return {
-        ok: false,
-        code: 'unavailable',
-        message: 'Score’s plugin isn’t connected to Hermes here.',
-      }
+    const unready = this.deps.keeper.ready()
+    if (unready !== null) return { ok: false, code: 'unavailable', message: unready }
     if (this.taking.has(agentId) || this.deps.screens.control(agentId))
       return { ok: false, code: 'busy', message: 'Someone already has control of this screen.' }
     this.taking.add(agentId)
     try {
-      return await this.takeOnce(agentId, owner, ask)
+      return await this.takeOnce(agentId, owner)
     } finally {
       this.taking.delete(agentId)
     }
   }
 
-  private async takeOnce(
-    agentId: string,
-    owner: string,
-    ask: NonNullable<BotTakeoverDeps['ask']>,
-  ): Promise<TakeResult> {
+  private async takeOnce(agentId: string, owner: string): Promise<TakeResult> {
     const status = await this.deps.screens.status(agentId, owner)
     if (status.state === 'human')
       return { ok: false, code: 'busy', message: 'Someone has already taken over this screen.' }
     if (status.state !== 'running')
       return { ok: false, code: 'not_running', message: 'The screen isn’t running right now.' }
     const id = randomUUID()
-    const viewerId = `score:${randomBytes(18).toString('base64url')}`
+    const viewerId = `${this.deps.keeper.viewers}${randomBytes(18).toString('base64url')}`
     const now = this.now()
-    // Recorded before Hermes is asked: if Score stops before the answer, the start-up hand-back finds it.
+    // Recorded before the keeper is asked: if Score stops before the answer, the start-up hand-back finds it.
     this.deps.db.tx((sqlite) =>
       sqlite
         .prepare(
@@ -104,41 +104,30 @@ export class BotTakeovers {
         .run(id, agentId, viewerId, owner, new Date(now).toISOString()),
     )
     this.inFlight.add(id)
-    let answer: RewindOutcome
+    let answer: Awaited<ReturnType<LeaseKeeper['take']>>
     try {
-      answer = await ask(agentId, { kind: 'desktop_take', viewerId }, ASK_MS)
+      answer = await this.deps.keeper.take(agentId, viewerId)
     } finally {
       this.inFlight.delete(id)
     }
-    const lease = answer.status === 'done' ? answer.lease : undefined
-    if (!lease || lease.holder !== 'human' || lease.viewerId !== viewerId || this.closed) {
-      // It may still have been applied (no answer in time, or Score is stopping): the release reads the lease and hands
-      // back only if it is ours.
+    if (!answer.ok || this.closed) {
+      // It may still have been applied (no answer in time, or Score is stopping): the release hands back only what is ours.
       this.finish(id, 'releasing', 'not_granted')
       if (!this.closed) await this.releaseOwed()
-      // The plugin refuses to take a screen another person holds and answers with their lease.
-      const someoneElse = lease?.holder === 'human' && lease.viewerId !== viewerId
-      return {
-        ok: false,
-        code: someoneElse ? 'busy' : answer.status === 'unavailable' ? 'unavailable' : 'failed',
-        message: someoneElse
-          ? 'Someone has already taken over this screen.'
-          : answer.status === 'unavailable'
-            ? 'Score’s plugin isn’t running in this agent’s Hermes gateway.'
-            : this.closed
-              ? 'Score is stopping.'
-              : 'Hermes didn’t hand over the screen. Try again.',
-      }
+      if (!answer.ok && (answer.why !== 'failed' || !this.closed))
+        return { ok: false, code: answer.why, message: answer.message }
+      return { ok: false, code: 'failed', message: 'Score is stopping.' }
     }
+    const { epoch } = answer
     this.deps.db.tx((sqlite) =>
       sqlite
         .prepare("UPDATE bot_takeovers SET state = 'active', epoch = ? WHERE id = ?")
-        .run(lease.epoch, id),
+        .run(epoch, id),
     )
     const control: BotControl = {
       takeoverId: id,
       viewerId,
-      epoch: lease.epoch,
+      epoch,
       owner,
       since: now,
       lastInput: this.now(),
@@ -179,8 +168,8 @@ export class BotTakeovers {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
     const open = this.deps.db.sqlite
-      .prepare("SELECT id, agent_id FROM bot_takeovers WHERE state = 'active'")
-      .all() as unknown as { id: string; agent_id: string }[]
+      .prepare("SELECT id, agent_id FROM bot_takeovers WHERE state = 'active' AND viewer_id GLOB ?")
+      .all(this.mine) as unknown as { id: string; agent_id: string }[]
     for (const row of open) {
       this.deps.screens.clearControl(row.agent_id)
       this.forget(row.id)
@@ -199,14 +188,14 @@ export class BotTakeovers {
     const now = this.now()
     const open = this.deps.db.sqlite
       .prepare(
-        "SELECT id, agent_id, viewer_id, epoch, state FROM bot_takeovers WHERE state = 'active'",
+        "SELECT id, agent_id, viewer_id, epoch, state FROM bot_takeovers WHERE state = 'active' AND viewer_id GLOB ?",
       )
-      .all() as unknown as Row[]
+      .all(this.mine) as unknown as Row[]
     for (const row of open) {
       const control = this.deps.screens.control(row.agent_id)
       if (!control || control.takeoverId !== row.id) {
         // Active in the record but not held on the screen (a raced take, a lost takeover not yet recorded): hand back
-        // whatever of it Hermes still holds, by this row's own viewer and generation.
+        // whatever of it is still held, by this row's own viewer and generation.
         this.finish(row.id, 'releasing', 'lost')
         continue
       }
@@ -222,13 +211,9 @@ export class BotTakeovers {
         await this.end(row.agent_id, control, reason)
         continue
       }
-      if (now - (this.touched.get(row.id) ?? 0) >= TOUCH_MS && this.deps.ask) {
+      if (now - (this.touched.get(row.id) ?? 0) >= TOUCH_MS) {
         this.touched.set(row.id, now)
-        void this.deps.ask(
-          row.agent_id,
-          { kind: 'desktop_touch', viewerId: control.viewerId },
-          ASK_MS,
-        )
+        this.deps.keeper.touch(row.agent_id, control.viewerId)
       }
     }
     await this.releaseOwed()
@@ -241,41 +226,19 @@ export class BotTakeovers {
     await this.releaseOwed()
   }
 
-  /** Every hand-back still owed, until the profile's gateway confirms it. */
+  /** Every hand-back still owed, until the keeper confirms it. */
   private async releaseOwed(): Promise<void> {
-    const ask = this.deps.ask
-    if (!ask) return
     const rows = this.deps.db.sqlite
       .prepare(
-        "SELECT id, agent_id, viewer_id, epoch, state FROM bot_takeovers WHERE state = 'releasing'",
+        "SELECT id, agent_id, viewer_id, epoch, state FROM bot_takeovers WHERE state = 'releasing' AND viewer_id GLOB ?",
       )
-      .all() as unknown as Row[]
+      .all(this.mine) as unknown as Row[]
     for (const row of rows) {
       if (this.inFlight.has(row.id)) continue
       this.inFlight.add(row.id)
       try {
-        let epoch = row.epoch
-        // No profile any more (the agent was removed): there is no screen and no gateway to hand back to.
-        const home = this.deps.profileHome(row.agent_id)
-        if (!home) {
+        if (await this.deps.keeper.handBack(row.agent_id, row.viewer_id, row.epoch))
           this.finish(row.id, 'ended')
-          continue
-        }
-        if (epoch === null) {
-          // Hermes may have granted a take whose answer never came: hand back only what the lease names as ours.
-          const lease = await readLease(join(home, 'bot-desktop'))
-          if (lease.viewerId !== row.viewer_id) {
-            this.finish(row.id, 'ended')
-            continue
-          }
-          epoch = lease.epoch
-        }
-        const answer = await ask(
-          row.agent_id,
-          { kind: 'desktop_hand_back', viewerId: row.viewer_id, epoch },
-          ASK_MS,
-        )
-        if (answer.status === 'done') this.finish(row.id, 'ended')
       } finally {
         this.inFlight.delete(row.id)
       }
@@ -302,8 +265,10 @@ export class BotTakeovers {
     if (this.timer || this.closed) return
     this.timer = setInterval(() => {
       const open = this.deps.db.sqlite
-        .prepare("SELECT COUNT(*) AS n FROM bot_takeovers WHERE state IN ('active', 'releasing')")
-        .get() as { n: number }
+        .prepare(
+          "SELECT COUNT(*) AS n FROM bot_takeovers WHERE state IN ('active', 'releasing') AND viewer_id GLOB ?",
+        )
+        .get(this.mine) as { n: number }
       if (open.n === 0) {
         if (this.timer) clearInterval(this.timer)
         this.timer = null

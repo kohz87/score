@@ -3,18 +3,21 @@ import {
   AgentSummarySchema,
   type BotScreenStatus,
   BotScreenStatusSchema,
-  ENGINE_CAPABILITIES,
   WatchOverviewSchema,
   type WatchOverviewItem,
   WatchResponseSchema,
 } from '@score/contract'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
+import type { ScreenPort } from '../desks/screen-port.ts'
+import { SHARED_DESK } from '../desks/types.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { isLive, readWatch } from '../domain/watch-frames.ts'
 import { HttpError } from '../errors.ts'
+import { WATCHED, whyNoScreen } from '../engines/own-screens.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -32,9 +35,10 @@ const QuerySchema = z.object({
 function latestSession(sqlite: DatabaseSync, agentId: string): string | null {
   const row = sqlite
     .prepare(
-      "SELECT session_id FROM runs WHERE profile = ? AND runtime = 'hermes' AND session_id IS NOT NULL ORDER BY started_at DESC LIMIT 1",
+      `SELECT session_id FROM runs WHERE profile = ? AND runtime IN (${WATCHED.map(() => '?').join()})
+       AND session_id IS NOT NULL ORDER BY started_at DESC LIMIT 1`,
     )
-    .get(agentId)
+    .get(agentId, ...WATCHED)
   return row ? z.object({ session_id: z.string().min(1) }).parse(row).session_id : null
 }
 
@@ -108,32 +112,54 @@ export function registerWatchRoutes(
   }
   /** What the page reads for an agent whose engine has no desktop: an answer, so its card goes on to its last picture. */
   function withoutScreen(agentId: string): BotScreenStatus | null {
-    const engine = port.engines.engineOf(agentId)
-    if (engine !== null && ENGINE_CAPABILITIES[engine].screen) return null
-    return { state: 'unavailable', reason: 'This agent has no desktop to show.' }
+    const reason = whyNoScreen(db.sqlite, agentId, port.engines.engineOf(agentId))
+    return reason === null ? null : { state: 'unavailable', reason }
   }
-  app.get('/api/agents/:agentId/bot-screen', async (request, reply) => {
-    const agentId = botScreenAgent(request.params)
-    reply.header('cache-control', 'no-store')
-    return BotScreenStatusSchema.parse(
-      withoutScreen(agentId) ??
-        (await port.botScreenStatus(agentId, sessionKey(request.headers.cookie))),
-    )
-  })
-  app.get('/api/agents/:agentId/bot-screen/frame', async (request, reply) => {
-    const agentId = botScreenAgent(request.params)
-    const frame =
-      withoutScreen(agentId) ??
-      (await port.botScreenFrame(agentId, sessionKey(request.headers.cookie)))
-    if (!('png' in frame))
-      throw new HttpError(409, 'conflict', 'The screen isn’t showing right now.', {
-        state: BotScreenStatusSchema.parse(frame).state,
-      })
-    const etag = `"${frame.seq}"`
-    reply.header('cache-control', 'no-store').header('etag', etag)
-    if (request.headers['if-none-match'] === etag) return reply.code(304).send()
-    return reply.type('image/png').send(frame.png)
-  })
+  type Screens = Pick<ScreenPort, 'botScreenStatus' | 'botScreenFrame'>
+  /** Whose screen a request is about, or the answer when there is none to ask. */
+  type Asked = { id: string; screens: Screens } | { none: BotScreenStatus }
+  const ofAgent = (request: FastifyRequest): Asked => {
+    const id = botScreenAgent(request.params)
+    const none = withoutScreen(id)
+    return none ? { none } : { id, screens: port }
+  }
+  const ofShared = (): Asked =>
+    port.desks
+      ? { id: SHARED_DESK, screens: port.desks }
+      : { none: { state: 'unavailable', reason: 'The shared browser isn’t available here.' } }
+
+  const statusOf = (asked: (request: FastifyRequest) => Asked) =>
+    async function status(request: FastifyRequest, reply: FastifyReply) {
+      const it = asked(request)
+      reply.header('cache-control', 'no-store')
+      return BotScreenStatusSchema.parse(
+        'none' in it
+          ? it.none
+          : await it.screens.botScreenStatus(it.id, sessionKey(request.headers.cookie)),
+      )
+    }
+  const frameOf = (asked: (request: FastifyRequest) => Asked) =>
+    async function picture(request: FastifyRequest, reply: FastifyReply) {
+      const it = asked(request)
+      const frame =
+        'none' in it
+          ? it.none
+          : await it.screens.botScreenFrame(it.id, sessionKey(request.headers.cookie))
+      if (!('png' in frame))
+        throw new HttpError(409, 'conflict', 'The screen isn’t showing right now.', {
+          state: BotScreenStatusSchema.parse(frame).state,
+        })
+      const etag = `"${frame.seq}"`
+      reply.header('cache-control', 'no-store').header('etag', etag)
+      if (request.headers['if-none-match'] === etag) return reply.code(304).send()
+      return reply.type('image/png').send(frame.png)
+    }
+  app.get('/api/agents/:agentId/bot-screen', statusOf(ofAgent))
+  app.get('/api/agents/:agentId/bot-screen/frame', frameOf(ofAgent))
+  // RT.R6-7: the shared browser shows the person's own sign-ins, so looking at it needs a paired browser too.
+  const paired = { preHandler: humanGuard(app.pairing) }
+  app.get('/api/shared-browser', paired, statusOf(ofShared))
+  app.get('/api/shared-browser/frame', paired, frameOf(ofShared))
 
   app.get('/api/watch/overview', async () => {
     const ids = await agentIds()

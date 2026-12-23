@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import type { CommandRequest, RewindOutcome } from '../../src/hermes/bridge/rewind-broker.ts'
+import { BotTakeovers } from '../../src/desks/takeover.ts'
 import { BotScreens } from '../../src/desks/view/screens.ts'
 import type { BotControl } from '../../src/desks/view/types.ts'
-import { BotTakeovers } from '../../src/hermes/live/bot-takeover.ts'
+import { hermesLeaseKeeper } from '../../src/hermes/live/hermes-lease.ts'
 
 // 3.17.0: the takeover service against a stand-in for Score's plugin that keeps Hermes' lease file the way Hermes'
 // own lease functions would (docs/briefs/3.17.0-take-over.md). The screen itself is stubbed: these tests are about
@@ -54,9 +55,8 @@ async function ask(_profile: string, req: CommandRequest): Promise<RewindOutcome
 function service() {
   return new BotTakeovers({
     screens,
-    ask,
+    keeper: hermesLeaseKeeper({ ask, profileHome: () => home }),
     db,
-    profileHome: () => home,
     clock: () => now,
   })
 }
@@ -233,17 +233,19 @@ test('a take refused because a person holds the screen is busy, and nothing is r
   const realAsk = ask
   const refusing = new BotTakeovers({
     screens,
-    ask: async (profile, req) =>
-      req.kind === 'desktop_take'
-        ? {
-            status: 'done',
-            turnsUndone: 0,
-            rewoundCount: 0,
-            lease: { holder: 'human', viewerId: 'hermes-app', epoch: 4 },
-          }
-        : realAsk(profile, req),
+    keeper: hermesLeaseKeeper({
+      ask: async (profile, req) =>
+        req.kind === 'desktop_take'
+          ? {
+              status: 'done',
+              turnsUndone: 0,
+              rewoundCount: 0,
+              lease: { holder: 'human', viewerId: 'hermes-app', epoch: 4 },
+            }
+          : realAsk(profile, req),
+      profileHome: () => home,
+    }),
     db,
-    profileHome: () => home,
     clock: () => now,
   })
   expect(await refusing.take('builder', 'me')).toMatchObject({ ok: false, code: 'busy' })
@@ -271,7 +273,12 @@ test('an owed hand-back for an agent that no longer exists ends instead of retry
   gateway = 'down'
   await takeovers.handBack('builder', 'me', result.control.takeoverId)
   expect(rows()[0]).toMatchObject({ state: 'releasing' })
-  const gone = new BotTakeovers({ screens, ask, db, profileHome: () => null, clock: () => now })
+  const gone = new BotTakeovers({
+    screens,
+    keeper: hermesLeaseKeeper({ ask, profileHome: () => null }),
+    db,
+    clock: () => now,
+  })
   await gone.tick()
   expect(rows()[0]).toMatchObject({ state: 'ended' })
   await gone.close()

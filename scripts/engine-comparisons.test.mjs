@@ -61,7 +61,6 @@ const NAMES = {
   'http/agent-directory.ts': [1, 'asks engineOf: the directory holds Hermes agents'],
   'http/coding-agents.ts': [1, 'only Claude Code has an advisor'],
   'http/subagent-setup.ts': [2, 'asks engineOf, and which control Claude Code has'],
-  'http/watch.ts': [1, 'reads the runs Hermes made, by the runtime stored on them'],
   'runtimes/coding/antigravity.ts': [1, "the driver's own name"],
   'runtimes/coding/claude-driver.ts': [2, "the driver's own name and efforts"],
   'runtimes/coding/codex-driver.ts': [2, "the driver's own name and program"],

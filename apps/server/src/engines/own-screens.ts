@@ -1,0 +1,54 @@
+import { ENGINE_CAPABILITIES, type Engine } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import type { ScreenPort } from '../desks/screen-port.ts'
+import { SHARED_DESK } from '../desks/types.ts'
+import { getScoreAgent } from '../domain/score-agents/store.ts'
+import type { HermesPort } from '../hermes/index.ts'
+
+// Whose screen it is (RT.R6-7): an agent of Score's has a desk, one of Hermes' its desktop. The page asks the same way for both.
+
+const NOT_ITS_OWN = 'An agent with this name has no screen: the shared browser is called so.'
+
+/** Whose runs have steps to watch. The coding programs' own have none. */
+export const WATCHED: readonly Engine[] = ['hermes', 'score']
+
+/** Why an agent has no screen to look at, or null. */
+export function whyNoScreen(
+  sqlite: DatabaseSync,
+  agentId: string,
+  engine: Engine | null,
+): string | null {
+  if (engine === null || !ENGINE_CAPABILITIES[engine].screen)
+    return 'This agent has no desktop to show.'
+  return engine !== 'score' || getScoreAgent(sqlite, agentId)?.screen
+    ? null
+    : 'Turn on “Screen and browser” for this agent first.'
+}
+
+/** `others`: the guarded Hermes port, which refuses the agents of every other engine. */
+export function screensByEngine(
+  desks: ScreenPort,
+  others: HermesPort,
+  engineOf: (agentId: string) => Engine | null,
+): ScreenPort {
+  /** Nobody gets the shared browser, with the person's sign-ins, by the way of an agent (R6-3f). */
+  const mixedUp = (id: string) => id === SHARED_DESK && engineOf(id) === 'score'
+  const of = (id: string): Partial<ScreenPort> => {
+    const engine = engineOf(id)
+    return engine === 'score' && ENGINE_CAPABILITIES.score.screen && !mixedUp(id) ? desks : others
+  }
+  const none = { state: 'unavailable', reason: NOT_ITS_OWN } as const
+  const refused = { ok: false, code: 'unavailable', message: 'Taking over isn’t available here.' } as const // prettier-ignore
+  return {
+    botScreenStatus: async (id, viewer) =>
+      mixedUp(id) ? none : of(id).botScreenStatus!(id, viewer),
+    botScreenFrame: async (id, viewer) => (mixedUp(id) ? none : of(id).botScreenFrame!(id, viewer)),
+    botScreenTake: async (id, owner) => (await of(id).botScreenTake?.(id, owner)) ?? refused,
+    botScreenInput: async (id, owner, takeoverId, events) =>
+      (await of(id).botScreenInput?.(id, owner, takeoverId, events)) ?? 'lost',
+    botScreenHeartbeat: (id, owner, takeoverId) =>
+      of(id).botScreenHeartbeat?.(id, owner, takeoverId) ?? false,
+    botScreenHandBack: async (id, owner, takeoverId) =>
+      (await of(id).botScreenHandBack?.(id, owner, takeoverId)) ?? false,
+  }
+}
