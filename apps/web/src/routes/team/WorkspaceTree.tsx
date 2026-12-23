@@ -1,5 +1,6 @@
 import type { WorkspaceEntry } from '@score/contract'
-import { useTree, workspaceFailure } from './workspace-queries.ts'
+import { workspaceFailure } from '../../data/folder-files.ts'
+import { useTree } from './workspace-queries.ts'
 
 export interface Selection {
   path: string

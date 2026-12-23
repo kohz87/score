@@ -1,6 +1,4 @@
 import {
-  WorkspaceBinarySchema,
-  WorkspaceConflictSchema,
   WorkspaceGitSchema,
   WorkspaceInfoSchema,
   WorkspaceTreeSchema,
@@ -9,12 +7,11 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 import { ApiError, apiFetch, apiUpload, type UploadProgress } from '../../data/api.ts'
+import { fetchFileAt, pathIn, type LoadedFile } from '../../data/folder-files.ts'
 
 const base = (agentId: string) => `agents/${encodeURIComponent(agentId)}/workspace`
-const rootParam = (root: string | undefined) =>
-  root === undefined ? '' : `&root=${encodeURIComponent(root)}`
 const withPath = (agentId: string, tail: string, path: string, extra = '', root?: string) =>
-  `${base(agentId)}/${tail}?path=${encodeURIComponent(path)}${extra}${rootParam(root)}`
+  pathIn(base(agentId), tail, path, extra, root)
 
 /** The root the browser is showing: every file request names it, so a root changed elsewhere is refused (409) rather
  * than acting on another folder. */
@@ -26,9 +23,6 @@ export const treeKey = (agentId: string, path: string, root?: string) =>
 export const fileKey = (agentId: string, path: string, root?: string) =>
   [...workspaceKey(agentId), 'file', root ?? '', path] as const
 
-const IMAGE = /\.(png|jpe?g|gif|webp)$/i
-export const isImagePath = (path: string) => IMAGE.test(path)
-export const isPdfPath = (path: string) => /\.pdf$/i.test(path)
 export const fileUrl = (agentId: string, path: string, download = false, root?: string) =>
   `/api/${withPath(agentId, 'file', path, download ? '&download=1' : '', root)}`
 
@@ -84,38 +78,12 @@ export function useTree(agentId: string, path: string, enabled = true) {
   return useQuery({ ...treeQuery(agentId, path, root), enabled })
 }
 
-export type LoadedFile =
-  | { kind: 'text'; content: string; etag: string }
-  | { kind: 'binary'; size: number; reason: 'binary' | 'too_large' }
-
-/** Text comes back as text/plain with an ETag header; everything else previewable is shown by URL. */
-export async function fetchFile(
+export const fetchFile = (
   agentId: string,
   path: string,
   signal?: AbortSignal,
   root?: string,
-): Promise<LoadedFile> {
-  const response = await fetch(fileUrl(agentId, path, false, root), {
-    credentials: 'same-origin',
-    ...(signal ? { signal } : {}),
-  })
-  const type = response.headers.get('content-type') ?? ''
-  if (!response.ok) {
-    const payload: unknown = await response.json().catch(() => null)
-    const error = (payload as { error?: { code?: string; message?: string } } | null)?.error
-    throw new ApiError(
-      response.status,
-      error?.code ?? 'request_failed',
-      error?.message ?? 'Couldn’t complete that. Try again.',
-    )
-  }
-  if (type.startsWith('application/json')) {
-    const binary = WorkspaceBinarySchema.parse(await response.json())
-    return { kind: 'binary', size: binary.size, reason: binary.reason }
-  }
-  const etag = (response.headers.get('etag') ?? '').replace(/^"|"$/g, '')
-  return { kind: 'text', content: await response.text(), etag }
-}
+): Promise<LoadedFile> => fetchFileAt(fileUrl(agentId, path, false, root), signal)
 
 export function useFile(agentId: string, path: string, enabled: boolean) {
   const root = useContext(WorkspaceRootContext)
@@ -128,36 +96,6 @@ export function useFile(agentId: string, path: string, enabled: boolean) {
     gcTime: 0,
     retry: false,
   })
-}
-
-export function conflictOf(error: unknown): { etag: string | null } | null {
-  if (!(error instanceof ApiError) || error.status !== 412) return null
-  const parsed = WorkspaceConflictSchema.safeParse(error.details)
-  return parsed.success ? parsed.data : null
-}
-
-/** One plain sentence for a failed workspace action. */
-export function workspaceFailure(error: unknown, action: string): string {
-  if (error instanceof ApiError) {
-    if (error.code === 'not_paired')
-      return `Pair this browser using the link in the server terminal to ${action}.`
-    if (
-      [
-        'workspace_unavailable',
-        'workspace_changed',
-        'exists',
-        'not_empty',
-        'blocked',
-        'bad_path',
-        'symlink',
-      ].includes(error.code)
-    )
-      return error.message
-    if (error.code === 'payload_too_large') return 'That is too large for the workspace.'
-    if (error.status === 404) return 'That is no longer there.'
-    if (error.status === 403) return error.message
-  }
-  return `Couldn’t ${action}. Try again.`
 }
 
 export function useWorkspaceActions(agentId: string) {

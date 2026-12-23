@@ -120,6 +120,18 @@ test('U4-2: each file route gives the same answers for an agent’s folder, a pr
   expect(at.errors).toEqual([])
 })
 
+test('HEAD on a picture says its version and size without its bytes', async () => {
+  const at = place()
+  fill(at.own, at.outside)
+  const url = `${code(AGENT)}/file?path=photo.png`
+  const [head, whole] = [await at.send('HEAD', url), await at.send('GET', url)]
+  expect(head.statusCode).toBe(200)
+  expect(head.rawPayload).toHaveLength(0)
+  expect(head.headers.etag).toBe(whole.headers.etag)
+  expect(Number(head.headers['content-length'])).toBe(whole.rawPayload.length)
+  expect((await at.send('HEAD', `${code(AGENT)}/file?path=gone.png`)).statusCode).toBe(404)
+})
+
 test('U4-2: every route of Code wants a paired browser, before anything is read or done', async () => {
   const at = place()
   fs.writeFileSync(path.join(at.own, 'a.txt'), 'a')
