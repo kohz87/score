@@ -42,6 +42,7 @@ export function createShellTool({
         return end.code === 0 ? said('ok', '') : said('error', `Exit code ${end.code}.\n`)
       if (end.kind === 'timeout')
         return said('error', `Stopped after ${Math.round(timeoutMs / 1000)} s.\n`)
+      if (end.why !== undefined) return said('error', `${end.why}\n`)
       return signal.aborted
         ? said('error', 'Stopped.\n')
         : said('unknown', 'The sandbox ended early; whether the command finished is unknown.\n')

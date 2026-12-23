@@ -43,3 +43,25 @@ test('the start says which Hermes it is, as the runbook has it', () => {
     /gateway http:\/\/127\.0\.0\.1:8642$/,
   )
 })
+
+test('R7-5g: a task that waits in Hermes comes with the command that holds it, and says it can still start', () => {
+  const waiting = taskOf({
+    id: 't-1',
+    status: 'todo',
+    assignee: 'builder',
+    waitsFor: [{ board: 'main', id: 't-0', title: 'Draft' }],
+  })
+  const alone = taskOf({ id: 't-2', status: 'todo', assignee: 'builder' })
+  const others = [
+    taskOf({ id: 't-3', status: 'todo', assignee: 'lead' }),
+    taskOf({ id: 't-4', status: 'done', assignee: 'builder' }),
+  ]
+  const shown = commandsFor('builder', { jobs: [], tasks: [waiting, alone, ...others] }, [])
+  expect(shown.map(({ command }) => command)).toEqual([
+    'hermes -p default kanban --board main schedule t-1',
+    'hermes -p default kanban --board main schedule t-2',
+  ])
+  expect(shown[0]!.why).toMatch(/can still start it after the move, once what it waits for is done/)
+  expect(shown[1]!.why).toMatch(/can still start it after the move, when it is let go of there/)
+  for (const { why } of shown) expect(why).toMatch(/done twice.*unblock t-/)
+})

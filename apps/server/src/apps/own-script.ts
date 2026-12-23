@@ -1,3 +1,5 @@
+import { OWN_HISTORY } from './own-history.ts'
+
 /**
  * RT.U3-4: Score's own script in the page of an app, before every script of the app. It has the app's end of the channel, which
  * it takes only from `top`: two open apps can reach each other through `top.frames`, and neither may speak as Score. It
@@ -35,5 +37,6 @@ export const OWN_SCRIPT = `(() => {
       else early.push(structuredClone(message))
     },
   }
+  ;${OWN_HISTORY}
   document.currentScript.remove()
 })()`

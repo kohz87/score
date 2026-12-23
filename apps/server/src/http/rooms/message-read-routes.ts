@@ -24,8 +24,11 @@ export function registerMessageReadRoutes(app: FastifyInstance, deps: RoomRouteD
   app.get('/api/rooms/:roomId/messages', async (request) => {
     const { roomId } = ParamsSchema.parse(request.params)
     const query = QuerySchema.parse(request.query)
+    const cursor = query.before
     const before =
-      query.before === undefined ? undefined : decodeMessageCursor(query.before, roomId)
+      cursor === undefined
+        ? undefined
+        : db.read((sqlite) => decodeMessageCursor(sqlite, cursor, roomId))
     const all = query.all === '1'
     const page = snapshot(db, (sqlite) =>
       messagePage(sqlite, roomId, query.limit, before, query.jobId, all),

@@ -296,6 +296,31 @@ function hidesCommand(
   })
 }
 
+/** Programs that run the file they are given. */
+const RUNS_A_FILE =
+  '(?:(?:ba|z|da|k|fi)?sh|source|\\.|python[\\d.]*|node|deno|bun|tsx|ruby|perl|php|make|env|exec|sudo|nohup|time|xargs|command|chmod)'
+
+/**
+ * Whether a hidden value is the name of a file that the command runs: `TOKEN=x.sh; sh $TOKEN` (R3-2k). A path stays readable
+ * in `redact`; a bare name can't be told from a key there, but here the command says what it does with it.
+ */
+function runsHidden(real: string, hidden: readonly [number, number][]): boolean {
+  const names = new Set(
+    hidden.flatMap(
+      ([start]) => /(\w+)=["']?$/.exec(real.slice(Math.max(0, start - 128), start))?.[1] ?? [],
+    ),
+  )
+  // `X=$TOKEN` hands it on under another name.
+  for (const name of names)
+    for (const [, next] of real.matchAll(new RegExp(`(\\w+)=["']?\\$\\{?${name}\\b`, 'g')))
+      names.add(next!)
+  return [...names].some((name) =>
+    new RegExp(
+      `(?:^|[\\s;&|({\`"'/])${RUNS_A_FILE}(?:\\s+(?:[-+]\\S+|\\w+=\\S*))*\\s+(?:<\\s*)?["']?\\$\\{?${name}\\b`,
+    ).test(real),
+  )
+}
+
 /**
  * The text for the card, when a person sees the whole call in it: short enough, and what the redactor hid is only values. When
  * in doubt it is refused. `check` is that of a shell command, null when there is none.
@@ -321,6 +346,8 @@ export function shownCompletely(
     return SYNTAX.test(part) || around.includes('$(') || escapeUnseen(part) !== part
   })
   const command = call.tool === 'shell' && hidesCommand(real, hidden, check)
-  if (syntax || command || hidesWords(real, hidden)) return { ok: false, why: 'hidden_syntax' }
+  const file = call.tool === 'shell' && runsHidden(real, hidden)
+  if (syntax || command || file || hidesWords(real, hidden))
+    return { ok: false, why: 'hidden_syntax' }
   return { ok: true, text }
 }

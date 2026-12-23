@@ -6,6 +6,7 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { agentsQuery } from '../../routes/chat/queries.ts'
 import { agoWords } from '../repeating/schedule-words.ts'
 import { AppFrame } from './AppFrame.tsx'
+import { APP_PAUSED } from './app-words.ts'
 import { appPath, LOST, refusalOf, useReadAgain } from './apps-queries.ts'
 
 /** Why the buttons of an app do nothing in this browser (contract section 29). */
@@ -19,7 +20,7 @@ export function scriptsWords(scripts: AppDetail['scripts'], secure: boolean): st
 /** The one place where an app runs, so there is never more than one (RT.U3-7). No text field stands beside it (U3-4f). */
 export function RunningApp({ app, version }: { app: AppDetail; version: number }) {
   const looking = version !== app.version
-  const { id, name, refresh, dataAt, refreshProblem } = app
+  const { id, name, refresh, dataAt, refreshProblem, paused } = app
   const [asking, setAsking] = useState(false)
   const [why, setWhy] = useState<string | null>(null)
   /** The data there was when the person asked for new data; undefined when they didn't. */
@@ -52,7 +53,7 @@ export function RunningApp({ app, version }: { app: AppDetail; version: number }
     }
   }
   // The server's own sentence: it says itself what failed.
-  const bad = why ?? refreshProblem
+  const bad = why ?? (paused ? null : refreshProblem)
   const still = scriptsWords(app.scripts, window.isSecureContext)
   return (
     <AppFrame
@@ -63,6 +64,11 @@ export function RunningApp({ app, version }: { app: AppDetail; version: number }
           <Maker app={app} version={version} />
           {dataAt && <span>Data from {agoWords(new Date(dataAt), new Date())}</span>}
           {still && <span>{still}</span>}
+          {paused && (
+            <span role="status">
+              <b>Paused</b> {APP_PAUSED}
+            </span>
+          )}
           {bad && (
             <span className="app-run-bad" role={why ? 'alert' : undefined}>
               {bad}

@@ -11,6 +11,7 @@ import {
 import { apiFetch } from '../../data/api.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import { readApprovalsPage } from '../../data/unread-approvals.ts'
+import { withNewest } from './page-bound.ts'
 
 const MessagesSnapshotSchema = MessagePageSchema
 
@@ -67,6 +68,9 @@ export type MessagePageData = {
   typing: Record<string, string>
   /** The job the page lists (the room's default job); absent from older servers. */
   jobId?: string | null
+  /** The page is full and newer messages wait on the server (page-bound.ts); `sentLater`: one of them is your own. */
+  later?: boolean
+  sentLater?: boolean
 }
 function applyLane(
   message: Message,
@@ -143,13 +147,7 @@ export function reduceMessages(
             (item) => item.id.startsWith('pending-') && text(item) === text(event.data),
           )
         : undefined
-    return {
-      ...data,
-      items: [
-        event.data,
-        ...data.items.filter((item) => item.id !== event.data.id && item !== sending),
-      ],
-    }
+    return withNewest(data, event.data, sending)
   }
   if (
     event.type !== 'message.delta' &&

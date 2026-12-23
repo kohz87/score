@@ -62,6 +62,7 @@ export function MoveFirst({
   onLook: () => void
 }) {
   const { blockers, first, agentId } = preview
+  const tasks = preview.parts.some(({ part, items }) => part === 'tasks' && items.length > 0)
   return (
     <>
       <p>
@@ -81,6 +82,14 @@ export function MoveFirst({
           <h4 id="move-commands">Commands for Hermes</h4>
           <HermesCommands commands={first} />
         </section>
+      )}
+      {tasks && (
+        <p>
+          <b>Its tasks also stay in Hermes.</b> A task that waits or is on hold there can still
+          start after the move, as soon as somebody lets go of it or what it waits for is done. Then
+          it is done twice. Hold it there with its command, or archive it there, and don’t let go of
+          it.
+        </p>
       )}
       <div>
         <button type="button" className="btn" disabled={reading} onClick={onLook}>

@@ -237,6 +237,45 @@ test('the bundled list counts only while it is newer than the one in use, and en
   expect(errors).toHaveLength(2)
 })
 
+test('R2-13g: a release with a newer price list ends a held price, though the daily list is newer still', async () => {
+  const { job, store, errors, answer } = world()
+  const two = (large: number, small: number) =>
+    listText([
+      row({ inputUsd: large, model: 'made-up-large' }),
+      row({ inputUsd: small, model: 'made-up-small' }),
+    ])
+  const release = (at: number, large: number) => {
+    const list = JSON.parse(two(large, 9)) as unknown
+    writeFileSync(join(dir, 'bundled.json'), JSON.stringify({ fetchedAt: iso(at), list }))
+    job.loadBundled()
+  }
+  const prices = () =>
+    Object.fromEntries(store.listInUse()!.map((price) => [price.model, price.inputUsd]))
+  const day = async (n: number, large: number, small: number) => {
+    vi.setSystemTime(NOW + n * DAY)
+    answer(() => new Response(two(large, small)))
+    expect(await job.checkNow()).toEqual({ ok: true })
+  }
+  await day(0, 2, 1)
+  await day(2, 50, 1)
+  expect(prices()).toEqual({ 'made-up-large': 2, 'made-up-small': 1 })
+  // Made before the last list that still had the old price: it says nothing about the move.
+  release(NOW - DAY, 50)
+  // Its price hasn't moved: nothing is confirmed.
+  release(NOW + DAY, 2)
+  expect(store.priceStatus(Date.now()).held).toBe(1)
+  const { fetchedAt } = store.priceStatus(Date.now())
+  release(NOW + DAY, 48)
+  // Only the held one is taken; the rest of the daily list and its age stay.
+  expect(prices()).toEqual({ 'made-up-large': 48, 'made-up-small': 1 })
+  expect(store.priceStatus(Date.now())).toMatchObject({ held: 0, fetchedAt })
+  release(NOW + DAY, 48)
+  await day(3, 50, 1)
+  expect(prices()).toEqual({ 'made-up-large': 50, 'made-up-small': 1 })
+  expect(store.priceStatus(Date.now()).held).toBe(0)
+  expect(errors).toEqual([])
+})
+
 test('the daily job deletes old lists, once a day, also while the daily check is off', async () => {
   const { job, store, db, wait, errors } = world()
   store.setUpdateDaily(false)

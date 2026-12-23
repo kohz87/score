@@ -41,6 +41,7 @@ const detail = {
   problems: ['3 buttons use onclick, which doesn’t work in an app.'],
   dataAt: at,
   refreshProblem: null,
+  paused: false,
   scripts: still,
 } satisfies Contract.AppDetail
 export const fromFile = {

@@ -13,8 +13,18 @@ import { roomChanged } from './rooms-write.ts'
 const CursorSchema = z
   .object({ roomId: z.string(), createdAt: z.iso.datetime(), id: z.string().min(1) })
   .strict()
-export function decodeMessageCursor(value: string, roomId: string) {
+/** `before` is a page's cursor, or `id:<message>`: the place just before a message the reader already holds. */
+export function decodeMessageCursor(sqlite: DatabaseSync, value: string, roomId: string) {
   try {
+    if (value.startsWith('id:')) {
+      // A message deleted since still marks its place.
+      const row = sqlite
+        .prepare('SELECT room_id AS roomId, created_at AS createdAt, id FROM messages WHERE id = ?')
+        .get(value.slice(3))
+      const place = CursorSchema.parse({ ...row })
+      if (place.roomId !== roomId) throw new Error('Wrong room')
+      return place
+    }
     if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Invalid encoding')
     const cursor = CursorSchema.parse(
       JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as unknown,

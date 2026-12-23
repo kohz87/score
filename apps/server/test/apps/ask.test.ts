@@ -1,6 +1,7 @@
 import { expect, expectTypeOf, test } from 'vitest'
 import type { AppQuestion } from '../../src/apps/ask.ts'
 import { settle, settleOpen } from '../../src/apps/ask-limit.ts'
+import { setTeamPaused } from '../../src/domain/team-pause.ts'
 import { todayKey } from '../../src/domain/reports-time.ts'
 import { ModelError, TurnError, type ModelProvider } from '../../src/runtimes/score/types.ts'
 import { ADDRESS, askDesk, HANGS, MODEL, says, settled, usage } from './ask-helpers.ts'
@@ -64,6 +65,25 @@ test('while Score is held or closing no question is asked', async () => {
   await server.asker.close()
   expect(await server.ask(id)).toEqual(held)
   expect(server.rows()).toEqual([])
+})
+
+test('while everyone is paused no app asks a model, and after it the app asks again', async () => {
+  const server = askDesk([says('Seven.')])
+  const id = await server.asking()
+  const pause = (at: string | null) => server.db.tx((sqlite) => setTeamPaused(sqlite, at))
+  pause('2026-12-23T08:00:00.000Z')
+  // The app isn't told that a person paused everyone.
+  expect(await server.ask(id)).toEqual(refused('Score starts no new work right now.'))
+  expect(server.rows()).toEqual([])
+  expect(server.provider.requests).toEqual([])
+  expect(server.apps.read(id).paused).toBe(true)
+  await server.apps.change(id, { asksModel: false })
+  // It does nothing by itself, so nothing of it is paused.
+  expect(server.apps.read(id).paused).toBe(false)
+  await server.apps.change(id, { asksModel: true })
+  pause(null)
+  expect(server.apps.read(id).paused).toBe(false)
+  expect(await server.ask(id)).toEqual({ status: 'answered', text: 'Seven.' })
 })
 
 test('the limit is kept before the call: a sentence for each way it can be too much', async () => {

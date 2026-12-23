@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
 import { presetOf } from '../../runtimes/score/presets.ts'
 import { providerRef, type ModelProviderRef } from '../model-provider-ref.ts'
-import type { AcceptedPrices, AcceptedRow } from './accept.ts'
+import { isOdd, type AcceptedPrices, type AcceptedRow } from './accept.ts'
 import type { PriceRow } from './parse.ts'
 import { providerWindow } from './provider-windows.ts'
 
@@ -168,6 +168,45 @@ export function createPriceStore(db: ScoreDb) {
           addRows(addVersion(source, sha256, at, null), judged.rows)
         writeMeta(CHECKED_AT, at)
         writeMeta(LAST_PROBLEM, null)
+      })
+    },
+
+    /**
+     * Ends held prices with a list that came with a Score release and is older than the last daily check (R2-13g). Somebody
+     * looked at that list, so a price that moved as far there is real. Only where it was made after the last list whose price
+     * wasn't held: an older one says nothing about the move. The rest of the list in use, and its age, stay. Answers how many ended.
+     */
+    endHeld(released: readonly PriceRow[], releasedAt: string): number {
+      const byKey = new Map(released.map((row) => [`${row.provider}\n${row.model}`, row]))
+      return db.tx(() => {
+        const list = newestList()
+        if (!list) return 0
+        const believed = sqlite.prepare(
+          `SELECT coalesce(max(CASE WHEN p.held = 0 THEN v.fetched_at END), min(v.fetched_at)) AS at
+           FROM price_versions v JOIN model_prices p ON p.version_id = v.id
+           WHERE v.source != 'person' AND v.state = 'accepted' AND p.provider = ? AND p.model = ?`,
+        )
+        let ended = 0
+        const rows = sqlite
+          .prepare('SELECT * FROM model_prices WHERE version_id = ?')
+          .all(list.id)
+          .map((value): AcceptedRow => {
+            const { row, held } = RowSchema.parse(value)
+            const next = byKey.get(`${row.provider}\n${row.model}`)
+            if (!held || !next || !isOdd(row, next)) return { ...row, held }
+            const { at } = z.object({ at: z.string() }).parse(believed.get(row.provider, row.model))
+            if (Date.parse(releasedAt) <= Date.parse(at)) return { ...row, held }
+            ended += 1
+            return {
+              ...next,
+              ...(row.pictures === undefined ? {} : { pictures: row.pictures }),
+              held: false,
+            }
+          })
+        // A hash of its own, so that the next daily list is stored also when its text hasn't changed.
+        const sha256 = hash(`${list.sha256} ${releasedAt}`)
+        if (ended > 0) addRows(addVersion(list.source, sha256, list.fetched_at, null), rows)
+        return ended
       })
     },
 

@@ -257,6 +257,20 @@ export const ReportsSchema = z.object({
     )
     .min(1)
     .optional(),
+  /**
+   * U1-32: spend by model, the dearest first, when Score knows the model of any of it. `model: null`, last: what of
+   * `totals.spendUsd` belongs to no known model, such as the sessions of Hermes agents.
+   */
+  byModel: z
+    .array(
+      z.object({
+        model: z.string().min(1).nullable(),
+        spendUsd: z.number().nonnegative(),
+        estimated: z.literal(true).optional(),
+      }),
+    )
+    .min(1)
+    .optional(),
   /** 3.10.0: median time to first token and tokens/s per agent over the range; null = no measured run. */
   speedByAgent: z
     .array(

@@ -18,6 +18,7 @@ import { ByAppTable } from './BoldUsageAppTable.tsx'
 import { CustomRangeForm } from './BoldUsageCustomRangeForm.tsx'
 import { DaySpendFigure } from './BoldUsageDaySpend.tsx'
 import { Headline } from './BoldUsageHeadline.tsx'
+import { ModelSpendFigure } from './BoldUsageModelSpend.tsx'
 import { SpendFigure } from './BoldUsageSpendFigure.tsx'
 import { SpeedByAgent } from './BoldUsageSpeedTable.tsx'
 import { TaskFigure } from './BoldUsageTaskFigure.tsx'
@@ -245,9 +246,11 @@ export function BoldUsage() {
             />
           </section>
 
+          {report.byModel && <DaySpendFigure report={report} money={money} />}
           <div className="grid2 usage-charts">
-            <DaySpendFigure report={report} money={money} />
+            {!report.byModel && <DaySpendFigure report={report} money={money} />}
             <SpendFigure report={report} agents={agents} money={money} />
+            {report.byModel && <ModelSpendFigure models={report.byModel} money={money} />}
           </div>
 
           <TaskFigure report={report} agents={agents} />
