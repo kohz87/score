@@ -123,9 +123,10 @@ const RoleRow = z.object({ role: z.string() })
 
 /**
  * The agent's texts in Score that a person changed since its last move. A role has no time of its own, so it is compared with
- * what the move read; a long one was cut then, and is always among them.
+ * what the move read; a long one was cut then, and is always among them. `role`: the one it has on Codex, which isn't stored in
+ * the profile yet.
  */
-export function changedSinceMove(sqlite: DatabaseSync, agentId: string): CopyText[] {
+export function changedSinceMove(sqlite: DatabaseSync, agentId: string, role?: string): CopyText[] {
   const last = sqlite
     .prepare(
       'SELECT moved_at, sources FROM hermes_copies WHERE agent_id = ? ORDER BY moved_at DESC, rowid DESC LIMIT 1',
@@ -146,7 +147,7 @@ export function changedSinceMove(sqlite: DatabaseSync, agentId: string): CopyTex
     .map((row) => z.object({ section: z.string() }).parse(row).section)
   return CopyTextSchema.options.filter((part) =>
     part === 'role'
-      ? hashOf(spelled(RoleRow.parse(profile).role)) !== before
+      ? hashOf(spelled(role ?? RoleRow.parse(profile).role)) !== before
       : since.includes(part),
   )
 }

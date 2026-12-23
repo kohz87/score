@@ -4,8 +4,10 @@ import {
   HermesLeftResponseSchema,
   LeftInHermesSchema,
   type CopyBlocker,
+  type CopyPart,
   type EngineChanged,
   type HermesCommand,
+  type HermesCopyPreview,
   type HermesCopyRequest,
   type HermesCopyTarget,
 } from '@score/contract'
@@ -18,13 +20,22 @@ import {
 } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
+import { itemsOf } from './move-model.ts'
 
 // Moving an agent from Hermes, the way back, and "Leave in Hermes" (contract sections 24 and 26, RT.R7-6).
 
 const pathOf = (agentId: string, rest: string) => `agents/${encodeURIComponent(agentId)}/${rest}`
-const readCopy = async (agentId: string, to: HermesCopyTarget, signal: AbortSignal) =>
+const readCopy = async (
+  agentId: string,
+  to: HermesCopyTarget,
+  signal: AbortSignal,
+  part?: CopyPart,
+) =>
   HermesCopyPreviewSchema.parse(
-    await apiFetch(`${pathOf(agentId, 'hermes-copy')}?to=${to}`, { signal }),
+    await apiFetch(
+      `${pathOf(agentId, 'hermes-copy')}?to=${to}${part === undefined ? '' : `&part=${part}`}`,
+      { signal },
+    ),
   )
 
 /** Read afresh each time the dialog opens (`opened`), and again only when the person asks: what is shown is what is moved. */
@@ -38,26 +49,27 @@ export const copyPreviewQuery = (agentId: string, to: HermesCopyTarget, opened: 
     refetchOnWindowFocus: false,
   })
 
+/**
+ * "Show all" of a part whose texts didn't fit. Null when Hermes has something else by now: then these aren't the words of
+ * the preview on the screen, and it has to be looked at again.
+ */
+export const wholePartQuery = ({ agentId, to, digest }: HermesCopyPreview, part: CopyPart) =>
+  queryOptions({
+    queryKey: ['hermes-copy-whole', agentId, to, digest, part],
+    queryFn: async ({ signal }) => {
+      const whole = await readCopy(agentId, to, signal, part)
+      return whole.digest === digest ? itemsOf(whole, part) : null
+    },
+    enabled: false,
+    staleTime: Infinity,
+    // Texts of up to 20 MB aren't kept for a dialog that is closed.
+    gcTime: 0,
+    retry: false,
+  })
+
 /** The server has no such copy for this agent (or is one without these routes). */
 const notOffered = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 404 || error.status === 422)
-
-/** Whether the server would copy this agent. Only the server knows; its engine's name isn't asked here. */
-export const useCopyOffered = (agentId: string) =>
-  useQuery({
-    queryKey: ['hermes-copy-offered', agentId],
-    queryFn: async ({ signal }) => {
-      try {
-        await readCopy(agentId, 'score', signal)
-        return true
-      } catch (error) {
-        if (notOffered(error)) return false
-        throw error
-      }
-    },
-    staleTime: 5 * 60_000,
-    retry: false,
-  })
 
 export const hermesLeftQuery = queryOptions({
   queryKey: ['hermes-left'],
@@ -71,6 +83,14 @@ export const hermesLeftQuery = queryOptions({
   },
   retry: false,
 })
+
+/** Whether the server would copy this agent. Only the server knows; its engine's name isn't asked here. */
+export const useCopyOffered = (agentId: string) =>
+  useQuery({
+    ...hermesLeftQuery,
+    select: (left) => left?.onHermes.some((agent) => agent.agentId === agentId) ?? false,
+    staleTime: 5 * 60_000,
+  })
 
 type Unanswered = { what: string; key: string }
 /** The requests on their way, and per agent the key of the last one that got no answer. */
@@ -128,8 +148,9 @@ function readAgain(client: QueryClient, agentId: string) {
     ['coding'],
     ['mcp-servers'],
     ['hermes-left'],
-    ['hermes-copy-offered', agentId],
     ['hermes-back', agentId],
+    // The copied jobs, which a move makes and the way back turns off.
+    ['bold', 'repeating'],
   ])
     void client.invalidateQueries({ queryKey })
 }

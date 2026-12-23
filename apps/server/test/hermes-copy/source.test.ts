@@ -253,8 +253,8 @@ test('the source gets only members of the port that read (types), and only the w
     .readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((path) => path.endsWith('.ts'))
     .filter((path) => fs.readFileSync(join(src, path), 'utf8').includes('createCopySource('))
-  // RT.R7-7 adds its one file here.
-  expect(makers).toEqual(['hermes/live/copy-source.ts'])
+  // `hermes/index.ts` picks the real or the made-up one, and one line of the start-up asks it for the server's only one.
+  expect(makers.sort()).toEqual(['hermes/index.ts', 'hermes/live/copy-source.ts'])
 })
 
 describe('limits and unknowns', () => {

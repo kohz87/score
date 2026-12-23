@@ -17,9 +17,11 @@ import { ensureTeamRoom } from './domain/team-room.ts'
 import { listenDual } from './dual-listener.ts'
 import {
   attachFakeLead,
+  createHermesCopySource,
   createHermesPort,
   createScreenshotImporter,
   FakePort,
+  hermesPlaces,
   loadBridgeBootstrap,
   RewindBroker,
   seedFakeTeam,
@@ -53,7 +55,7 @@ const UNRESOLVED_INSTALLATION = '00000000-0000-4000-8000-000000000000'
 
 export async function startServer(
   config: Config,
-  { logger, listen, listenBridge, webDirectory, codingUnits }: StartServerOptions = {},
+  { logger, listen, listenBridge, webDirectory, codingUnits, hermesCopy }: StartServerOptions = {},
 ) {
   // First of all: no process started from here on may inherit a key (docs/invariants/v2-runtime.md R2-12b).
   const environment = takeEnvironmentKeys(process.env)
@@ -103,6 +105,7 @@ export async function startServer(
       onError: (error) => app?.log.error({ err: error }, 'Hermes observation failed'),
     })
     lifecycle.port = port
+    if (config.mode === 'live') process.stderr.write(`${hermesPlaces(config)}\n`)
     const adapter = port
     // Orchestrations (PLAN 7.5a): the execution journal lives outside the home; every start compares it with the
     // database and fences admission when they disagree (design v3).
@@ -320,6 +323,8 @@ export async function startServer(
       coding,
       score,
       work,
+      hermesCopy:
+        (config.mode === 'fake' ? hermesCopy : undefined) ?? createHermesCopySource(config, port),
       ...(knowledge ? { knowledge } : {}),
       outbox,
       media,

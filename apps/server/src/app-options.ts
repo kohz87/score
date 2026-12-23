@@ -19,6 +19,7 @@ import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
 import type { PairingService } from './auth/pairing.ts'
+import type { HermesSource } from './domain/hermes-copy/types.ts'
 import type { BridgeDeps, HermesPort } from './hermes/index.ts'
 
 declare module 'fastify' {
@@ -69,6 +70,8 @@ export interface BuildAppOptions {
   score?: ScoreParts
   /** Score's tasks and repeating jobs; the server that made it keeps the time. Without it the app has a tick of its own. */
   work?: Pick<ScoreWork, 'wake'>
+  /** What the copy may know of Hermes (RT.R7); without it nobody can be moved from there or left there. */
+  hermesCopy?: HermesSource
   /** The orchestration executor (PLAN 7.5a); without it the orchestration routes are not served. */
   orchestrator?: Orchestrator
   /** Test hooks for the web terminal: a stand-in PTY, a launch description, limits (the origins come from config). */

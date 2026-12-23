@@ -3,11 +3,12 @@ import type { TaskDetail } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
 import {
+  hermesTaskUpdate,
+  offTheBoard,
   projectTask,
   readProjectedTask,
-  taskSummary,
-  taskWithApproval,
 } from '../../domain/tasks.ts'
+import type { DomainEventDraft } from '../../hub/ingest.ts'
 import type { ObservationSink } from '../port.ts'
 import { readReviewEvents, tailTaskEvents, type TaskEvent } from './kanban.ts'
 import { eventActivity, readTaskDetails } from './task-model.ts'
@@ -201,14 +202,7 @@ export class LiveTasks {
           if (!task) return []
           const applied = projectTask(sqlite, task, event.id, revisionScope)
           return [
-            ...(applied
-              ? [
-                  {
-                    type: 'task.upserted' as const,
-                    data: taskSummary(taskWithApproval(sqlite, task)),
-                  },
-                ]
-              : []),
+            ...(applied ? hermesTaskUpdate(sqlite, task) : []),
             {
               type: 'task.activity' as const,
               data: { taskId: task.id, item: eventActivity(event) },
@@ -249,7 +243,7 @@ export class LiveTasks {
       identity: `reconcile:${randomUUID()}`,
       checkpoint: batch.checkpoint,
       apply: ({ sqlite }) => {
-        const drafts = []
+        const drafts: DomainEventDraft[] = []
         for (const task of changed) {
           const old = readProjectedTask(sqlite, task.id)
           if (
@@ -259,25 +253,13 @@ export class LiveTasks {
           )
             continue
           if (projectTask(sqlite, task, batch.checkpoint.position, revisionScope))
-            drafts.push({
-              type: 'task.upserted' as const,
-              data: taskSummary(taskWithApproval(sqlite, task)),
-            })
+            drafts.push(...hermesTaskUpdate(sqlite, task))
         }
         for (const row of removed) {
           const task = readProjectedTask(sqlite, row.id)
           if (!task) continue
           sqlite.prepare('DELETE FROM task_projections WHERE id = ?').run(row.id)
-          drafts.push({
-            type: 'task.upserted' as const,
-            data: taskSummary({
-              ...task,
-              hermesStatus: 'archived',
-              column: 'done',
-              badge: null,
-              progress: null,
-            }),
-          })
+          drafts.push(offTheBoard(task))
         }
         return drafts
       },

@@ -55,8 +55,16 @@ export const CopyBlockerSchema = z.object({
   ]),
   id: z.string(),
   label: z.string(),
+  /** Where a person can end it, as in section 24. Missing or null: no page of Score shows it. */
+  target: EngineBlockerSchema.shape.target.optional(),
 })
 export type CopyBlocker = z.infer<typeof CopyBlockerSchema>
+
+/** `part`: "Show all" of this one, with its texts whole whatever their size. The digest is the same with and without it. */
+export const HermesCopyQuerySchema = z.strictObject({
+  to: HermesCopyTargetSchema,
+  part: CopyPartSchema.optional(),
+})
 
 export const HermesCopyPreviewSchema = z.object({
   agentId: AgentIdSchema,

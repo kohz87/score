@@ -1,7 +1,5 @@
-import type { CopyBlocker, HermesCopyPreview, Room } from '@score/contract'
+import type { CopyBlocker, HermesCopyPreview } from '@score/contract'
 import { Link } from 'react-router'
-import { useStreamQuery } from '../../data/query-client.ts'
-import { roomsQuery } from '../../routes/chat/queries.ts'
 import { blockerLink } from '../agent-page/engine-change-model.ts'
 import { HermesCommands } from './HermesCommands.tsx'
 
@@ -18,22 +16,9 @@ const WORDS: Readonly<Record<CopyBlocker['kind'], string | null>> = {
   hermes_part: null,
 }
 
-/**
- * Where a person can end it. The server names only a kind and an id: a room that Score knows has a page, and an id that
- * could be anything else gets no link rather than one that leads nowhere.
- */
-function linkOf({ kind, id, label }: CopyBlocker, rooms: readonly Room[], agentId: string) {
-  if (id === 'more' || kind.startsWith('hermes_')) return null
-  if (kind === 'schedule' || kind === 'workflow' || kind === 'task')
-    return blockerLink({ kind, id, label, target: kind }, agentId)
-  const room = rooms.find((one) => one.id === id)
-  return room
-    ? blockerLink(
-        { kind: 'room', id, label, target: room.kind === 'direct' ? 'direct' : 'room' },
-        agentId,
-      )
-    : null
-}
+/** Where a person can end it, as the server says. What stands in Hermes has no page here. */
+const linkOf = ({ id, label, target = null }: CopyBlocker, agentId: string) =>
+  blockerLink({ kind: 'run', id, label, target }, agentId)
 
 export function BlockerList({
   blockers,
@@ -42,13 +27,11 @@ export function BlockerList({
   blockers: readonly CopyBlocker[]
   agentId: string
 }) {
-  const known = useStreamQuery(roomsQuery).data
-  const rooms = known ? [...known.rooms, ...known.directs] : []
   return (
     <ul aria-label="What is in the way">
       {blockers.map((blocker) => {
         const { kind, id, label } = blocker
-        const link = linkOf(blocker, rooms, agentId)
+        const link = linkOf(blocker, agentId)
         const words = id === 'more' ? null : WORDS[kind]
         return (
           <li key={`${kind} ${id}`}>

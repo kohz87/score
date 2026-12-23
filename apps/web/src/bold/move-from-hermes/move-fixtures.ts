@@ -109,7 +109,7 @@ export const STOP = {
 export const leadBlocked = (): HermesCopyPreview =>
   madeUp('lead', 'score', leadParts, {
     blockers: [
-      { kind: 'run', id: 'room-1', label: 'Team room' },
+      { kind: 'run', id: 'room-1', label: 'Team room', target: 'room' },
       { kind: 'hermes_job', id: 'a1b2c3d4e5f6', label: 'Morning overview' },
     ],
     first: [PAUSE, STOP],

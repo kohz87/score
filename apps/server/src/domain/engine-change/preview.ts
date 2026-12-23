@@ -24,12 +24,6 @@ import { oneText, profileSide } from './profile-rows.ts'
 /** Hermes is left by a copy only, and the way back there is its own transaction (RT.R7-4). */
 export type ChangeableEngine = OwnEngine
 
-/** The engine a request names, unless it is Hermes: the way back is `returnToHermes` (hermes-copy/back.ts). */
-export function changeableTo(to: EngineChangePreview['to']): ChangeableEngine {
-  if (isOwnEngine(to)) return to
-  throw new HttpError(422, 'unsupported_agent', 'This agent can’t go back to Hermes.')
-}
-
 /** Ties a change to the text the person saw. */
 export const textDigest = (text: string): string => createHash('sha256').update(text).digest('hex')
 

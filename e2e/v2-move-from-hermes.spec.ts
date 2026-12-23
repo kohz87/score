@@ -112,6 +112,23 @@ test('lead moves with the keyboard alone, from its page', async ({ page }) => {
   await expect(dialog(page)).toHaveCount(0)
 })
 
+// Read only: the other specs share this server and its team. The whole way over the real routes is the server's `join.test.ts`.
+test('the real routes: Settings lists who is on Hermes, and the page of an agent shows its preview', async ({
+  page,
+}) => {
+  await pair(page)
+  await page.goto('/b/settings/connections')
+  await expect(page.getByRole('list', { name: 'Still on Hermes' })).toContainText('designer')
+  await page.goto('/b/agents/builder')
+  const read = page.waitForResponse('**/api/agents/builder/hermes-copy*')
+  await page.getByRole('button', { name: /^Move to / }).click()
+  expect((await read).status()).toBe(200)
+  await expect(next(page)).toBeEnabled()
+  await next(page).click()
+  await expect(dialog(page)).toContainText('Builds what was planned.')
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+})
+
 test('builder moves to Codex at 390px: nothing wider than the page, nothing under 44px', async ({
   browser,
 }, testInfo) => {

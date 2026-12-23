@@ -21,6 +21,8 @@ import { addNote, notesOf } from '../score-agents/memory.ts'
 import { noSuchAgent } from '../score-agents/lifecycle.ts'
 import { AGENT_SKILLS_MAX, getSkill, putSkill, setSkillFor, skillNamesOf } from '../skills/store.ts'
 import { workAround } from './around.ts'
+import { boardChanges } from './board.ts'
+import { hiddenHermesWork } from './copy-notes.ts'
 import { folderFor, type MovedFolder } from './folder.ts'
 import { addMove, justAfter, writeMovedProfile, writeTexts } from './moved-rows.ts'
 import { joinedText, type PlannedTexts } from './plan-texts.ts'
@@ -193,6 +195,7 @@ export function applyMove(sqlite: DatabaseSync, ready: ReadyMove, now: string): 
   const { to, keep } = request
   const look = agreed(sqlite, ready, now)
   const { plan } = look
+  const hidden = hiddenHermesWork(sqlite).tasks
   const picks = picked(look, request)
   const agent = readAgent(sqlite, agentId)
   if (!agent) throw noSuchAgent()
@@ -271,7 +274,9 @@ export function applyMove(sqlite: DatabaseSync, ready: ReadyMove, now: string): 
             })),
     ...(folder.instead === null ? {} : { newFolder: folder.instead }),
   }
-  return { drafts: settleChange(sqlite, { agentId, from: HERMES, to }, now), changed }
+  const drafts = settleChange(sqlite, { agentId, from: HERMES, to }, now)
+  const copies = taken.tasks.map((task) => task.id)
+  return { drafts: [...drafts, ...boardChanges(sqlite, hidden, copies)], changed }
 }
 
 /** Reads Hermes again and makes the move in one transaction, or nothing of it. */

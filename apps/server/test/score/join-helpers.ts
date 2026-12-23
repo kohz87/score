@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
+import type { StartServerOptions } from '../../src/start-server-options.ts'
 import { startServer } from '../../src/start-server.ts'
 import { chatTexts, rows, runRow, type Row } from './engine-helpers.ts'
 
@@ -23,7 +24,12 @@ export interface Joined {
   home: string
   server: Server
   log: string[]
-  request(method: Method, url: string, payload?: object): Promise<LightMyRequestResponse>
+  request(
+    method: Method,
+    url: string,
+    payload?: object,
+    key?: string,
+  ): Promise<LightMyRequestResponse>
   /** The same, for an answer that has to be good. */
   api<T = Record<string, unknown>>(method: Method, url: string, payload?: object): Promise<T>
 }
@@ -50,9 +56,13 @@ export const configFor = (home: string) =>
     SCORE_JOURNAL_DIR: join(home, '..', 'journal'),
   })
 
-export async function start(home = newHome()): Promise<Joined> {
+export async function start(
+  home = newHome(),
+  more: Pick<StartServerOptions, 'hermesCopy'> = {},
+): Promise<Joined> {
   const log: string[] = []
   const server = await startServer(configFor(home), {
+    ...more,
     logger: { level: 'trace', stream: { write: (line: string) => void log.push(line) } },
     listen: async (app) => void (await app.ready()),
   })
@@ -64,11 +74,11 @@ export async function start(home = newHome()): Promise<Joined> {
     payload: { token: server.pairingToken },
   })
   const cookie = paired.headers['set-cookie']!.toString().split(';')[0]!
-  const request: Joined['request'] = (method, url, payload) =>
+  const request: Joined['request'] = (method, url, payload, key) =>
     server.app.inject({
       method,
       url,
-      headers: { 'x-score-client': 'web', cookie },
+      headers: { 'x-score-client': 'web', cookie, ...(key ? { 'idempotency-key': key } : {}) },
       ...(payload === undefined ? {} : { payload }),
     })
   return {

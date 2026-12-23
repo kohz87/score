@@ -166,6 +166,18 @@ test('back to Hermes: what it doesn’t know, then the commands exactly as they 
   expect(screen.getByText(command).tagName).toBe('CODE')
 })
 
+test('before going back: how many turns, which texts and which jobs', async () => {
+  const back = { turns: 4, texts: ['role', 'persona'], jobsOff: ['Morning overview'], commands: [] }
+  const { by } = world({ [`GET ${ENGINE}`]: () => Response.json({ ...free, back }) })
+  renderInRoom(<BackToHermes agentId="lead" name="lead" asks />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Back to Hermes' }))
+  const dialog = screen.getByRole('dialog')
+  await waitFor(() => expect(dialog.textContent).toContain('since the move: 4 turns.'))
+  expect(dialog.textContent).toContain('Hermes still has the old role and persona.')
+  expect(dialog.textContent).toContain('that came along. On now: Morning overview.')
+  expect(by('PUT')).toEqual([])
+})
+
 test('no open move, or an agent on Hermes: no way back is shown', async () => {
   const { sent } = world({ [`GET ${ENGINE}`]: () => refusal('unsupported_agent', 422) })
   renderInRoom(
