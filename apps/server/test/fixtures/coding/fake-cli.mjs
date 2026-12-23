@@ -40,6 +40,23 @@ if (args.includes('--help')) {
 // RT.CX-1: `codex login status` and `codex login --device-auth`, made up. No address is called and nothing is signed in.
 if (runtime === 'codex' && args[0] === 'login') await fakeCodexLogin(args.slice(1))
 
+// RT.CC-1: `claude auth status`, made up: the answer names an account, as the real one does, and nothing of it may show.
+// SCORE_CODING_FAKE_CLAUDE_LOGIN: in (default) | out | odd
+if (runtime === 'claude-code' && args[0] === 'auth') {
+  const says = process.env.SCORE_CODING_FAKE_CLAUDE_LOGIN ?? 'in'
+  if (args[1] !== 'status' || args.length !== 2) process.exit(2)
+  if (says === 'odd') console.log('Something new: secret-looking-words')
+  else
+    console.log(
+      JSON.stringify({
+        loggedIn: says === 'in',
+        authMethod: 'claude.ai',
+        email: 'secret-looking-words',
+      }),
+    )
+  process.exit(says === 'out' ? 1 : 0)
+}
+
 // Antigravity takes the prompt as the value of -p; the others read it from stdin.
 let prompt = ''
 if (runtime === 'antigravity') prompt = args[args.indexOf('-p') + 1] ?? ''

@@ -1,6 +1,6 @@
 import {
-  boardImageSize,
   boardLayerOf,
+  boardSized,
   boardWithinOf,
   compareBoardLayers,
   type BoardItem,
@@ -51,7 +51,7 @@ export function viewOf(model: BoardModel): BoardView {
   if (draft && !items.has(draft.id)) items.set(draft.id, seen(draft.card))
   if (drag && 'w' in drag) {
     const item = items.get(drag.id)
-    if (item?.image) items.set(drag.id, { ...item, ...boardImageSize(item.image, drag.w) })
+    if (item) items.set(drag.id, { ...item, ...boardSized(item, drag) })
   } else if (drag)
     for (const [id, at] of drag.places) {
       const item = items.get(id)

@@ -55,8 +55,9 @@ export interface Draft {
   card: BoardNewItem
 }
 
-/** Cards that are being moved, each with its place now; or an image that is made larger or smaller, at a width that it can have. */
-export type Drag = { places: ReadonlyMap<string, Point> } | { id: string; w: number }
+/** Cards that are being moved, each with its place now; or one that is made larger or smaller: what isn't named stays. */
+export type Drag = { places: ReadonlyMap<string, Point> } | Pull
+export type Pull = { id: string; w: number } & Partial<Record<'x' | 'y' | 'h', number>>
 
 export interface BoardModel {
   server: BoardCopy
@@ -271,16 +272,19 @@ export function acted(
 ): BoardModel {
   const mine: Waiting = { changeId: newId(), change, ...waits(model), ...more }
   const steps = new Set(model.acts.flatMap((act) => (act.step === undefined ? [] : act.changeId)))
-  // Several moves of a card without a connection are one, and so are several sizes; but not with a move of several cards.
+  // Several moves of a card without a connection are one; but not with a move of several cards, nor across a new size, which may
+  // have set the place too. Each new size is an act of its own, as it is when the connection is quick.
   const at =
-    change.type === 'move' || change.type === 'size'
+    change.type === 'move'
       ? model.waiting.findIndex(
-          (one) =>
+          (one, nth) =>
             !one.sent &&
             !steps.has(one.changeId) &&
-            one.change.type === change.type &&
-            'id' in one.change &&
-            one.change.id === change.id,
+            one.change.type === 'move' &&
+            one.change.id === change.id &&
+            !model.waiting
+              .slice(nth)
+              .some((later) => later.change.type === 'size' && later.change.id === change.id),
         )
       : -1
   const act: Act = { changeId: mine.changeId, link: linkOf(change) }

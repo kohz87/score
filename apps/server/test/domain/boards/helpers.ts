@@ -138,7 +138,7 @@ export class Copy {
         this.set(change.id, { x: change.x, y: change.y })
         break
       case 'size':
-        this.set(change.id, boardImageSize(this.items.get(change.id)!.image!, change.w))
+        this.size(change)
         break
       case 'text':
         this.set(change.id, { text: change.text, textRev: seq })
@@ -160,6 +160,18 @@ export class Copy {
         this.links.delete(change.id)
     }
     return true
+  }
+
+  /** What the change names, and an image in the proportion of its picture. */
+  private size({ id, w, h, x, y }: Extract<BoardChange, { type: 'size' }>): void {
+    const { image, ...old } = this.items.get(id)!
+    const high = image ? boardImageSize(image, w).h : (h ?? old.h)
+    this.set(id, {
+      w: image ? boardImageSize(image, w).w : w,
+      h: high,
+      x: x ?? old.x,
+      y: y ?? old.y,
+    })
   }
 
   private set(id: string, fields: Partial<Board['items'][number]>): void {

@@ -11,7 +11,12 @@ import { SettingRefusal } from './PasswordField.tsx'
 import type { AddAgent } from './use-add-agent.ts'
 
 /** The longest text an engine takes for what the agent does. */
-const ROLE_MAX: Readonly<Record<NewEngine, number>> = { score: 200, codex: 2000, hermes: 2000 }
+const ROLE_MAX: Readonly<Record<NewEngine, number>> = {
+  score: 200,
+  codex: 2000,
+  'claude-code': 2000,
+  hermes: 2000,
+}
 
 /** The one form for every engine (RT.CX-2): a name, what it does, the engine and what that engine can't do without. */
 export function AddAgentForm({
@@ -23,7 +28,7 @@ export function AddAgentForm({
   withoutHermes: boolean
   onImport: () => void
 }) {
-  const { draft, engine, preview, score, codex, hermes } = form
+  const { draft, engine, preview, score, program, hermes } = form
   const id = useId()
   const looksFirst = draft === hermes && !preview
   const tooLong = form.role.trim().length > ROLE_MAX[engine]
@@ -131,15 +136,15 @@ export function AddAgentForm({
       </div>
       {preview && <BlockReasons hermes={hermes} name={form.name} />}
       {draft === score && <FolderRights value={score.folder} />}
-      {draft === codex && codex.asksReads && (
+      {program?.asksReads && (
         <label className="check coding-acknowledge" data-protected="any">
           <input
             type="checkbox"
             required
-            checked={codex.accepted}
-            onChange={(event) => codex.setAccepted(event.target.checked)}
+            checked={program.accepted}
+            onChange={(event) => program.setAccepted(event.target.checked)}
           />
-          I accept that Codex can read any file my account can, passwords and keys too.
+          I accept that {program.label} can read any file my account can, passwords and keys too.
         </label>
       )}
       <footer className="bold-add-footer">

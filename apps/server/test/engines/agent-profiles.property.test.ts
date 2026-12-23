@@ -1,7 +1,7 @@
 import {
   CodingRuntimeSchema,
   ENGINE_CAPABILITIES,
-  EngineSchema,
+  ChangeableEngineSchema,
   type AgentDetail,
 } from '@score/contract'
 import { randomUUID } from 'node:crypto'
@@ -29,8 +29,8 @@ import {
   storeProfile,
 } from './engines-helpers.ts'
 
-/** What the CHECK allows since RT.R7: `hermes` is an agent that went back there. */
-const PROFILE_ENGINES = EngineSchema.options
+/** What the CHECK allows since RT.R7: `hermes` is an agent that went back there. A switched program has no profiles. */
+const PROFILE_ENGINES = ChangeableEngineSchema.options
 // RT.R2-1: `agent_profiles` in front of `coding_agents`. Any mix of rows the database takes, also ones Score never writes: one engine
 // an agent.
 

@@ -10,7 +10,7 @@ import type { MediaStore } from '../media/store.ts'
 import type { AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import { WorkspaceError } from '../workspace/policy.ts'
 import { etagOf } from '../workspace/workspace-content.ts'
-import { nameOfFile } from './names.ts'
+import { nameOfFile, nameOfTitle } from './names.ts'
 
 /**
  * The page an app is made from (RT.U3-3). Score reads it itself, where the message has it and by the way the panel reads it;
@@ -136,5 +136,5 @@ export async function readSource(
   const { kind, code, title } = db.read((sqlite) => typedBlockOf(sqlite, messageId, file.block))
   if (kind !== 'page') throw refused(ONLY_PAGES)
   // A title is no file name: its dashes are its own.
-  return { html: pageOf(Buffer.from(code)), name: title, maker: by ?? agent }
+  return { html: pageOf(Buffer.from(code)), name: nameOfTitle(title), maker: by ?? agent }
 }

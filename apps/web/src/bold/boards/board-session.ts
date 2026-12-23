@@ -1,6 +1,5 @@
 import {
   BOARD_CHANGES_PER_REQUEST,
-  boardImageSize,
   type Board,
   type BoardChangeRequest,
   type BoardChanges,
@@ -23,6 +22,8 @@ import {
   received,
   sendable,
   type BoardModel,
+  type Drag,
+  type Pull,
 } from './board-model.ts'
 import { keep, readKept, type BoardStorage } from './board-store.ts'
 import { viewOf, type BoardView } from './board-view.ts'
@@ -109,7 +110,7 @@ export function createBoardSession(
   let retry: (() => void) | undefined
   let late: (() => void) | undefined
   let release: (() => void)[] = []
-  /** The cards that keys are moving, or the image they make larger or smaller, and how they were. */
+  /** The cards that keys are moving, or the one they make larger or smaller, and how they were. */
   let nudged: Nudged | undefined
   /** Told when an undo went through. */
   const undone = new Map<string, () => void>()
@@ -238,6 +239,18 @@ export function createBoardSession(
     end()
     change((model) => dropped(model, from))
     done()
+  }
+
+  /** What a key moved or made larger is so at once, and is let go when no other key follows. */
+  function hold(what: string, from: ReadonlyMap<string, Box>, drag: () => Drag, done: () => void) {
+    if (nudged && nudged.what !== what) letGo()
+    nudged?.end()
+    const end = later(() => {
+      letGo()
+      void flush()
+    }, NUDGE_ENDS)
+    nudged = { what, from: nudged?.from ?? from, end, done }
+    change((model) => ({ ...model, drag: drag() }))
   }
 
   /** Asks for the changes after the last one it knows. */
@@ -385,29 +398,24 @@ export function createBoardSession(
       change(act)
       void flush()
     },
-    /** A key moves the cards, or makes one image wider by `w`: at once, and they are let go when no other key follows. */
-    nudge(ids: Iterable<string>, by: Point | { w: number }, done: () => void) {
+    /** A key moves the cards. */
+    nudge(ids: Iterable<string>, by: Point, done: () => void) {
       const now = new Map(
         [...ids].flatMap((id) => {
           const card = state.view?.byId.get(id)
           return card ? [[id, card] as const] : []
         }),
       )
-      const what = JSON.stringify(['w' in by, ...now.keys()])
-      if (nudged && nudged.what !== what) letGo()
-      const [card] = now.values()
-      if (!card || ('w' in by && (!card.image || now.size > 1))) return
-      nudged?.end()
-      const end = later(() => {
-        letGo()
-        void flush()
-      }, NUDGE_ENDS)
-      nudged = { what, from: nudged?.from ?? now, end, done }
-      const drag =
-        'w' in by
-          ? { id: card.id, w: boardImageSize(card.image!, card.w + by.w).w }
-          : { places: shifted(now, by) }
-      change((model) => ({ ...model, drag }))
+      if (now.size)
+        hold(JSON.stringify([...now.keys()]), now, () => ({ places: shifted(now, by) }), done)
+    },
+    /** A key makes the card, which was `from`, larger or smaller; one that changes the height keeps the width of the key before. */
+    resize(pull: Pull, from: Box, done: () => void) {
+      const before = () => {
+        const drag = state.model?.drag
+        return drag && 'w' in drag && drag.id === pull.id ? drag : {}
+      }
+      hold(`size ${pull.id}`, new Map([[pull.id, from]]), () => ({ ...before(), ...pull }), done)
     },
     /** Takes back one's own last act; what is still being typed or moved is that act. `done` when it is taken back. */
     undo(done: () => void) {

@@ -103,11 +103,12 @@ for (const scheme of ['dark', 'light'] as const)
           edges(image),
           edges(image.locator('.board-image-name')),
           edges(image.locator('.board-more')),
-          edges(image.locator('.board-grip')),
+          edges(page.locator('[data-board-grip="se"] .board-grip-dot')),
         ])
         // The line under the picture begins and ends with it, and the grip is on its corner.
         expect(name.left).toBeCloseTo(box.left, 0)
-        expect(more.right).toBeCloseTo(box.right, 0)
+        // A finger's place of the corner lies between the ⋯ and the edge.
+        expect(more.right).toBeCloseTo(box.right - (phone ? 10 : 0), 0)
         expect(name.top).toBeCloseTo(box.bottom + 6, 0)
         expect((grip.left + grip.right) / 2).toBeCloseTo(box.right, 0)
         expect((grip.top + grip.bottom) / 2).toBeCloseTo(box.bottom, 0)

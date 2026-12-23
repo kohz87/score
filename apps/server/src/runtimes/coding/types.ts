@@ -1,5 +1,10 @@
 import { EffortWordSchema } from '@score/contract'
-import type { CodingPermission, CodingQuotaWindow, CodingRuntime } from '@score/contract'
+import type {
+  CodingPermission,
+  CodingQuotaWindow,
+  CodingRuntime,
+  CodingSignedIn,
+} from '@score/contract'
 
 /**
  * What a driver makes of one CLI stream line. Drivers are the only code that knows a CLI's flags and event shapes
@@ -193,6 +198,15 @@ export interface CodingDriver {
   readonly requiresReadAck: (permission: CodingPermission) => boolean
   /** Whether the CLI can print its own quota, and how (never a model turn). */
   readonly usage?: { args: readonly string[]; parse(output: string): UsageReading }
+  /**
+   * Its question "am I signed in?", which is never a prompt, and how the answer is read. `since`: the oldest version known
+   * to have the question; an older one could take the words for a prompt, so it isn't asked.
+   */
+  readonly signInStatus?: {
+    readonly args: readonly string[]
+    readonly since?: string
+    read(exitCode: number | null, stdout: string, stderr: string): CodingSignedIn
+  }
   /** Environment every run of this CLI gets, on top of Score's clean child environment. */
   readonly runEnv?: Readonly<Record<string, string>>
   /** `--version` output to a bare version string, or null when it doesn't look like this CLI. */

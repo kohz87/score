@@ -2,6 +2,7 @@ import type { AppDetail, AppVersion } from '@score/contract'
 import { useId, useState } from 'react'
 import { focusBack, MoveFrame } from '../move-from-hermes/MoveFrame.tsx'
 import { agoWords } from '../repeating/schedule-words.ts'
+import { quoted } from './app-words.ts'
 import { useAppChange } from './apps-queries.ts'
 
 const AT_FIRST = 5
@@ -38,7 +39,12 @@ export function VersionsCard({ app }: { app: AppDetail }) {
           {n === app.version ? ' · now' : STATE[state] && ` · ${STATE[state]}`}
         </b>
         <span className="app-quiet" dir="auto">
-          {[by.kind === 'person' ? 'You' : by.name, agoWords(new Date(at), new Date()), note]
+          {[
+            by.kind === 'person' ? 'You' : by.name,
+            agoWords(new Date(at), new Date()),
+            // “Back to version 2” is Score's own word, and only of a person's.
+            by.kind === 'agent' && note ? quoted(note) : note,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </span>

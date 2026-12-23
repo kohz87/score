@@ -187,3 +187,39 @@ test('Cancel drops the drafts and the typed password: reopening shows the saved 
     ((await within(model()).findByRole('textbox', { name: /^Model/ })) as HTMLInputElement).value,
   ).toBe('sonnet')
 })
+
+test('"May work on schedules": only for a program with a switch, off at first, saved when it changed', async () => {
+  const { CodingOverview } = await import('./CodingAgent.tsx')
+  const patches: unknown[] = []
+  for (const runtime of ['claude-code', 'codex']) {
+    const agent = personaAgent({ runtime })
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        patches.push(JSON.parse(String(init.body)))
+        return json({ ...agent, maySchedule: true })
+      }
+      if (path.endsWith('/quota')) return json({ quota: null })
+      if (path.includes('/models')) return json({ models: [], source: 'none' })
+      return json({ items: path.endsWith('/runtimes') ? runtimes : [agent] })
+    })
+    const view = render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <CodingOverview agent={{ id: 'builder' } as never} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Change access' }))
+    const tick = screen.queryByRole<HTMLInputElement>('checkbox', { name: 'May work on schedules' })
+    if (runtime === 'codex') expect(tick).toBeNull()
+    else {
+      expect(tick!.checked).toBe(false)
+      fireEvent.click(tick!)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(patches).toEqual([{ quotaFloorPercent: 10, maySchedule: true }]))
+    }
+    view.unmount()
+  }
+})

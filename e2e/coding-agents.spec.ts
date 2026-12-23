@@ -8,9 +8,9 @@ import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
 
 // Coding agents (PLAN 7.2) against the fake adapter and a fake CLI script that prints hand-made fixtures: no model is
-// called and no real CLI is started. Only Codex can be added (RT.E1; turned-off agents: engines-off.spec.ts). Each test
-// puts a coding agent on the shared team for a moment, so it holds the roster lock (bold-team.spec.ts counts the team,
-// locks.ts).
+// called and no real CLI is started. These are Codex (Claude Code: score-claude-code.spec.ts; turned-off agents:
+// engines-off.spec.ts). Each test puts a coding agent on the shared team for a moment, so it holds the roster lock
+// (bold-team.spec.ts counts the team, locks.ts).
 
 // Where the quota-meter screenshots go, when asked for (SCORE_QUOTA_SHOTS=<folder>).
 async function shot(target: Locator, name: string): Promise<void> {

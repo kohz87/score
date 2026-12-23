@@ -11,7 +11,7 @@ export const RuntimeSchema = z.enum([
 ])
 export type Runtime = z.infer<typeof RuntimeSchema>
 /** Offered engines: what an agent may run on in this version. */
-export const EngineSchema = z.enum(['hermes', 'score', 'codex'])
+export const EngineSchema = z.enum(['hermes', 'score', 'codex', 'claude-code'])
 export type Engine = z.infer<typeof EngineSchema>
 /** Where a run's cost came from: the CLI/provider reported it, it is an API-price equivalent, or nothing says. */
 export const CostKindSchema = z.enum(['reported', 'estimated', 'unknown'])

@@ -1,4 +1,4 @@
-import type { AgentSummary, AppDetail, AppSummary } from '@score/contract'
+import type { AgentSummary, AppDetail, AppScripts, AppSummary } from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -51,6 +51,8 @@ export interface Stage {
   asked: Asked[]
   /** What the next change meets: a refusal, or a lost answer after (`done`) or without (`dropped`) the change. */
   next: (Response | 'done' | 'dropped')[]
+  /** What the list says of this browser. */
+  scripts: AppScripts
   /** Any other address. */
   others: Record<string, (asked: Asked) => unknown>
   at(): string
@@ -96,7 +98,7 @@ export async function openApps(
   const source = new EventTarget()
   let at = path
   const stage: Stage = {
-    ...{ apps, asked: [], next: [] },
+    ...{ apps, asked: [], next: [], scripts: { run: false, reason: 'other', needs: 153 } },
     others: {
       '/api/agents': () => ({ asOfSeq: 0, items: ['designer', 'builder'].map(agent) }),
       '/api/routines': () => ({ items: [], unreadable: [] }),
@@ -133,7 +135,8 @@ export async function openApps(
       return answer
     }
     if (other) return reply(other(asked))
-    if (pathname === '/api/apps') return Response.json({ apps: stage.apps.map(summaryOf) })
+    if (pathname === '/api/apps')
+      return Response.json({ apps: stage.apps.map(summaryOf), scripts: stage.scripts })
     const app = stage.apps.find((one) => pathname === `/api/apps/${one.id}`)
     return app ? Response.json(app) : refusal(404, 'This isn’t there.', 'not_found')
   })

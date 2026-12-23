@@ -64,33 +64,6 @@
   font-size: 13px;
 }
 
-/* The lower right corner of the chosen image; the place to press is larger than what is seen. */
-[data-ui='bold'] .board-grip {
-  position: absolute;
-  z-index: 1;
-  right: -7px;
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--board-mark);
-  border-radius: 50%;
-  background: var(--panel);
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-[data-ui='bold'] .board-grip::after {
-  content: '';
-  position: absolute;
-  inset: -7px;
-}
-
-@media (pointer: coarse) {
-  [data-ui='bold'] .board-grip::after {
-    inset: -17px;
-  }
-}
-
 [data-ui='bold'] .board-picture-lost,
 [data-ui='bold'] .board-upload[data-failed] {
   display: flex;

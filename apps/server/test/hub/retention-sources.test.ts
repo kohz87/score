@@ -86,7 +86,13 @@ test('a new kind of change is found, however it is written', () => {
 })
 
 /** The identity is made with `randomUUID()` a few lines above, and nothing sends the same one again a day later. */
-const MADE_ABOVE = ['http/questions.ts', 'http/rooms/message-post-routes.ts']
+const MADE_ABOVE = [
+  'http/questions.ts',
+  'http/rooms/message-post-routes.ts',
+  // The comment's or the review's own id: its row says that it was sent, and the message can't be stored twice.
+  'code/comments.ts',
+  'code/reviews.ts',
+]
 
 test('what goes after a day never needs its key again', () => {
   const odd = all.filter(
