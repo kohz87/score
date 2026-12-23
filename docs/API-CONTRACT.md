@@ -888,7 +888,7 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
   - **S** `GET /api/jobs/:jobId/workbench` → `Workbench` (PLAN 11.6a; schemas in `packages/contract/src/workbench.ts`),
     derived on read and **read-only** (no route under it accepts input; nothing types, clicks or takes over): `files:
 { path; language; exact; lines: { n; text; by: agentId | null }[]; cursors: { agentId; line | null; at }[];
-comments: WorkbenchComment[]; editedBy; lastEditAt }[]` replayed from the job's editor watch frames in order (a line
+comments: WorkbenchComment[]; editedBy; lastEditAt; lastRunId? }[]` replayed from the job's editor watch frames in order (a line
     belongs to the agent whose edit last wrote it; `by: null` = seen only as context; only lines Score saw are listed;
     `exact: false` when an edit had no file position or a diff was cut short); `WorkbenchComment { id; by; line | null;
 originalLine; text; outdated; exchangeId; kind: 'review'|'approve'|'send_back'; at }` — a note moves with later
@@ -3875,7 +3875,10 @@ And beside them:
 | --- | --- |
 | **H** `GET /api/code/asks` | → `CodeAskList`: the open ones, and those closed in the last hour |
 | **H** `POST /api/code/asks/:id/answer` `{ choice: 'allow' \| 'refuse', digest }` | → `CodeAsk`; `409 conflict` when it is no longer open, or when `digest` isn't the one of its card |
-| **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked |
+| **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked. Settings › Workspaces shows and changes the same value |
+| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days) |
+| **H** `POST /api/code/messages/:id/changes` `{ to: 'undone' \| 'stands' }` | undoes them, or brings them back → `CodeRunChanges`. All files or none; `409 conflict` “Changed since. Look in Code.” |
+| **H** `GET /api/code/runs/:id/place?path=` | → `CodeRunFile` `{ folder, path }`: where a file lies that a run named (`lastRunId` of a file of the Workbench in section 5); `404` when it is in no folder of Code |
 
 - **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and
   nothing was done. `entry` is a word of the server's that nobody reads.
@@ -3887,8 +3890,9 @@ And beside them:
   again; its answer has today's `GitState`.
 - `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
   `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
-- `GitState` `{ branch, branches, head, ahead, behind, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by
+- `GitState` `{ branch, branches, head, ahead, behind, atRemote, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by
   itself, `head` null before the first one. `changes`: at most 5,000; `notShown` counts the others and those whose name can't be shown.
+  `atRemote`: false for a branch that was never pushed as far as Git here knows; then `ahead` counts nothing.
   `hooks`: the folder has checks, which don't run here. `log`: the last 50.
 - `CodeCommand` `{ id, folder, command, state, code, output, cut, note, askId, at, endedAt }`. One line of at most 8 KB; at most 256 KB of output are
   kept, without keys. `code` is null when it was stopped or reached its time limit, and `note` says which. `lost`: Score stopped while it ran.
@@ -3897,7 +3901,11 @@ And beside them:
   addressIsNew, branch }`; `command`: `{ command, reasons }`. `open` for 10 minutes, then `allowed`, `refused` or `expired`; `used` once it was
   acted on. "Allow" is for once: there is no "always", and no rule of an agent plays a part. `result` `{ state: 'ok' | 'failed' | 'unknown', text }` says how the
   push or pull ended.
-- `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, resolvedAt, sent }`. `place`: `here`, `moved` (the same text on another
+- `CodeRunChanges.state`: `stands` (it can be undone: every file is still, byte for byte, what the run left), `undone` (it can be brought
+  back), `changed` (since then: nothing is offered) or `unknown` (nobody can say what stood there before: a file that was written whole, a
+  diff that was cut or redacted, a run that isn't over, a file outside the folder). A run's end is noted when its step is stored, and each
+  write names the version it replaces. `files` has at most 100, with 40 lines of the diffs together; `inside`: whether Code can open it.
+- `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, reviewId, resolvedAt, sent }`. `reviewId`: a finding of this review. `place`: `here`, `moved` (the same text on another
   line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2). So **the four events of Code hold an id and the
   folder's ref and nothing else**: no output, text, path, state or card. The page asks for the rest over these routes, which need a paired browser.

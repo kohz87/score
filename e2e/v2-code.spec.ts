@@ -163,8 +163,11 @@ for (const [width, height, tree, side] of [
       await button(page, 'Stop').click()
       await expect(page.getByText('You stopped it.')).toBeVisible()
       await run('rm -rf dist')
-      await expect(page.getByText(/asks first, and waits/)).toBeVisible()
+      await expect(button(page, 'Refuse')).toBeFocused()
       await look('asks')
+      await button(page, 'Later').click()
+      await expect(page.getByText('Command waits for your answer.')).toBeVisible()
+      await look('asks-row')
       expect(all).toEqual({})
     })
 

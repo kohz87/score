@@ -10,6 +10,29 @@ export const written = (name: string): string =>
     (sign) => `\\u{${sign.codePointAt(0)!.toString(16)}}`,
   )
 
+// Controls, everything without a look of its own (direction, zero width, fillers) and spaces that only look like one: the
+// server's own list (tools/card.ts). Line breaks and tabs stay.
+const UNSEEN = /(?![\n\t ])[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Z}\p{DI}\u2800]/gu
+const asCode = (sign: string) => `\\u{${sign.codePointAt(0)!.toString(16)}}`
+
+/** A text of many lines, or one the server has written out already: only what still can't be seen is written out. */
+export const unseen = (text: string): string => text.replace(UNSEEN, asCode)
+
+/** On one line, and never the same for two different texts: what a person says yes to. */
+export const exactly = (text: string): string =>
+  unseen(text.replaceAll('\\u{', '\\u{5c}u{')).replace(/[\n\t]/g, asCode)
+
+/** In a message to an agent: a quote that the name can't end. */
+export const quoted = (name: string): string => `\`${exactly(name).replaceAll('`', '\\u{60}')}\``
+
+/** The names Score never opens for anybody (`workspace/policy.ts` on the server; a test holds the two together). */
+const KEY_NAMES =
+  /^(?:\.env.*|.*\.(?:pem|key|p12|pfx)|id_(?:rsa|ed25519|ecdsa|dsa).*|auth\.json|\.netrc)$/is
+export const mayHoldKey = (path: string): boolean =>
+  path.split('/').some((name) => KEY_NAMES.test(name))
+
+export const NO_KEYS = 'Don’t type keys here.'
+
 export function sizeOf(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`

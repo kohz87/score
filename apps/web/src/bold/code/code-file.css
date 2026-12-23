@@ -297,7 +297,7 @@
   font-size: 12px;
 }
 
-[data-ui='bold'] .code-comment-foot :is(a, .link) {
+[data-ui='bold'] .code-comment-foot :is(.link, a) {
   color: var(--ink2);
   font-size: 12px;
 }

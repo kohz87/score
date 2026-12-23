@@ -100,7 +100,7 @@ function settingsText(format: string, address?: string, exactly = false): string
   return `${lines.join('\n')}\n`
 }
 
-const copyOf = (home: string, key: string) => path.join(home, 'code', `${key}.git`)
+export const copyOf = (home: string, key: string) => path.join(home, 'code', `${key}.git`)
 
 /** `like`: an id of the folder's, which says what kind of ids it has. */
 export async function openCleanCopy({
@@ -304,7 +304,7 @@ export async function openCleanCopy({
       const facts = await readNewCommits(read, id, ['--not', `--glob=${thereOf(address)}/*`])
       if (facts === 'too_many')
         throw conflict(
-          'There are more than 1,000 commits that Score hasn’t seen at this address yet. Pull first, then push again. If the remote is still empty, push the first time from your own terminal.',
+          'There are more than 1,000 commits that Score hasn’t seen at this address yet. Push the first time from your own terminal, then press Pull here once: after that Code can push too.',
         )
       if (facts === null)
         throw end?.code === 0 || end?.why === 'full' || /over limit \d+$/m.test(String(end?.err))

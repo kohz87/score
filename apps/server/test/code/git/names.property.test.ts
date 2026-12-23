@@ -159,7 +159,7 @@ test('whatever a program in the box prints in Git’s place, the state is one of
   const text = fc.array(bytes).map((all) => all.join('\0'))
   const state = fc.record({
     ...{ heads: fc.array(bytes), ref: fc.option(bytes), rows: fc.array(row), more: fc.nat() },
-    ...{ branches: text, log: text },
+    ...{ branches: text, log: text, there: fc.boolean() },
     settings: fc.oneof(
       text,
       bytes.map((one) => `remote.x.url\nhttps://a:b@c/${one}\0`),

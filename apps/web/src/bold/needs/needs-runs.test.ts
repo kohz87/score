@@ -39,6 +39,7 @@ test('a run that asks is either on a listed job or in a section of its own, neve
         exchanges: [],
         jobsByRoom: { room: jobs },
         runs: askingRuns(orchestrations, workflows),
+        asks: [],
         fenced: false,
       })
       const onJobs = new Set(refs.map(([ref]) => ref))

@@ -284,6 +284,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/knowledge-used-in.ts` — how a chat may link a note, and the search for those links.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the route outlet.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
+- `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
 - `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
 - `apps/web/src/bold/needs/use-needs-panel.ts` — whether it is open, for this page; `?needs` (from /b/needs-you) opens it.
@@ -322,11 +323,19 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/code/CodeTabs.tsx`, `apps/web/src/bold/code/CodeFile.tsx`, `apps/web/src/bold/code/FileConflict.tsx` — the open files and the question at closing; one file with who is in it; the choice when it changed or went away on the disk.
 - `apps/web/src/bold/code/tabs-model.ts`, `apps/web/src/bold/code/tabs-session.ts`, `apps/web/src/bold/code/tabs-store.ts`, `apps/web/src/bold/code/line-ends.ts` — the open files and their unsaved texts (pure); reading and saving them for as long as the window lives; the same in the tab's storage; Windows line ends.
 - `apps/web/src/bold/code/LineComments.tsx`, `apps/web/src/bold/code/CommentForm.tsx` — the comments under a file, and writing one.
-- `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of RT.U4-8's card; its commands as they run; pieces of output and the arrow keys (pure).
-- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side, to read only until RT.U4-8; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of a question's row; its commands as they run; pieces of output and the arrow keys (pure).
+- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Git or Review, or the sentence why neither works here; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/GitPanel.tsx` — Git of a folder with what an act did or why not, and the history; one file per card: `BranchCard.tsx`, `ChangesCard.tsx` with `CommitForm.tsx`.
+- `apps/web/src/bold/code/DiffView.tsx`, `apps/web/src/bold/code/ReviewPanel.tsx` — the changes of one file in the editor's place; asking for a review, the reviews and their findings (`FindingList.tsx`).
+- `apps/web/src/bold/code/ChangeCard.tsx`, `apps/web/src/bold/code/change-queries.ts`, `apps/web/src/bold/code/change-card.css` — "Changed 2 files" under an agent's message, with undo, and "Open in Code" for a job's file; `diff-colors.css` is the two pairs of colours that it shares with Code.
+- `apps/web/src/bold/code/AuthorDialog.tsx`, `apps/web/src/bold/code/CommitAuthorCard.tsx`, `apps/web/src/bold/code/code-form.css` — whose name stands on commits: the dialog, its line in Settings › Workspaces, and the forms of Code's dialogs.
+- `apps/web/src/bold/code/use-git-acts.ts`, `apps/web/src/bold/code/code-git-api.ts` — every act with the commit and file versions that were on the screen, its refusal and what is different since; the requests of Git, reviews and the author.
+- `apps/web/src/bold/code/git-model.ts`, `apps/web/src/bold/code/discarded.ts`, `apps/web/src/bold/code/use-kept-text.ts` — pure: which changes are shown, what changed since the look, how old a review is; what Undo brings back, until its time is over; the commit message kept in the tab.
+- `apps/web/src/bold/code/AskCard.tsx`, `apps/web/src/bold/code/AskDialog.tsx`, `apps/web/src/bold/code/AskRow.tsx` — a push, pull or risky command that waits: the one card with all its digest covers, its dialog, and the row that opens it. Protected surfaces.
+- `apps/web/src/bold/code/asks-queries.ts`, `apps/web/src/bold/code/ask-model.ts`, `apps/web/src/bold/code/use-stood.ts` — the one list of questions and the one way to answer; their words (pure); a new card takes no press for a moment.
 - `apps/web/src/bold/code/code-api.ts`, `apps/web/src/bold/code/code-queries.ts`, `apps/web/src/bold/code/code-links.ts`, `apps/web/src/bold/code/code-words.ts` — the requests; what is read and when again; addresses, what is remembered and "Ask … about this file"; the words.
-- `apps/web/src/bold/code/code-page.css`, `apps/web/src/bold/code/code-tree.css`, `apps/web/src/bold/code/code-file.css`, `apps/web/src/bold/code/code-terminal.css` — the page and its side; the tree; tabs, editor and comments; the terminal.
-- `apps/web/src/bold/code/code-test-server.ts`, `apps/web/src/bold/code/code-test-helpers.tsx` — scripted folders behind the routes of Code, also for `e2e/`; the page on them, for the tests beside it.
+- `apps/web/src/bold/code/code-page.css`, `apps/web/src/bold/code/code-tree.css`, `apps/web/src/bold/code/code-file.css`, `apps/web/src/bold/code/code-terminal.css`, `apps/web/src/bold/code/code-git.css`, `apps/web/src/bold/code/code-diff.css`, `apps/web/src/bold/code/ask-card.css` — the page; the tree; tabs, editor and comments; the terminal; Git and Review; the changes of a file; the questions.
+- `apps/web/src/bold/code/code-test-server.ts`, `apps/web/src/bold/code/code-test-git.ts`, `apps/web/src/bold/code/code-test-helpers.tsx`, `apps/web/src/bold/code/ask-test-helpers.tsx` — scripted folders behind the routes of Code, also for `e2e/`; their Git, reviews and questions; the page on them, for the tests beside it; questions in every state.
 - `apps/web/src/components/code-editor-lines.ts` — what Code adds to the shared editor: numbers, marks, going to a line, and a text that changes without moving the page.
 - `apps/web/src/data/folder-files.ts` — reading a file of a folder, its conflicts and failures in words, for Workspace, Files and Code.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
@@ -409,6 +418,8 @@ likely to be the entry point for a change.
 - `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
+- `e2e/v2-code-git.spec.ts`, `e2e/v2-code-ask.spec.ts` — Git and Review at three widths in every state; no key, name or look answers, hides or bends a question of Code.
+- `e2e/v2-code-asks.spec.ts` — the prototype's whole path on a server with the samples of its own (`playwright.config.ts`): edit, conflict, comment, commit, review, push; undo from the chat; an ask in two windows; pictures at four widths.
 - `e2e/v2-app-back.spec.ts` — the browser's Back leaves an app after one press, and the app's own Back works.
 - `e2e/v2-long-chat.spec.ts` — a chat gives its oldest messages back and reads them again; `e2e/long-chat-helpers.ts` fills and counts it.
 - `e2e/v2-code-routes.spec.ts` — Code behind the running server, from the rail: files are saved, and what needs a box says why there is none.
@@ -1148,8 +1159,9 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
 - `apps/web/src/themes/sanitise.score-approval.test.ts` — R3-16b: no look names or reaches a part of the card.
-- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker and the chat's amber cards.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards and the questions of Code.
 - `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
+- `apps/web/src/styles/protected-asks.test.ts` — the questions of Code are on the protected list, out of a theme's reach and in Score's own colours.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
@@ -1169,6 +1181,7 @@ likely to be the entry point for a change.
 - `apps/server/src/code/reviews.ts` — "Ask reviewer", the state of a review and its findings as comments, with `ReviewGit`, what it needs of Git; `review-store.ts` is its table, `review-diff.ts` the attached changes (pure), `findings.ts` reads `path:line: text` (pure).
 - `apps/server/src/code/to-agent.ts` — a message that Code writes into an agent's Direct chat, and who can be asked; `agent-words.ts` its words (pure).
 - `apps/server/src/code/replies.ts` — what became of such a message, from the runs it started, and `followReplies`, which looks again when one goes on and after a start.
+- `apps/server/src/code/run-changes.ts` — the files a run changed, noted when each step is stored; undoing them and bringing them back; `undo-run.ts` is a text before and after recorded diffs (pure). Its routes: `apps/server/src/http/code-changes.ts`.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1360,6 +1373,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0132_command_files.sql` — the files of commands, and the folders Score made for its agents (RT.U1-22).
 - `apps/server/migrations/0135_code.sql` — Code: asks, commands, addresses, comments and reviews; `score_sandboxes` rebuilt so that a box can be a person's command's (RT.U4-1).
 - `apps/server/migrations/0134_apps.sql` — apps, their versions and their questions to a model (RT.U3-2).
+- `apps/server/migrations/0139_run_files.sql` — what a run left in each file it changed, and whose folder a copy for push and pull was made of (RT.U4-9).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
 - `apps/server/migrations/0138_pressed_runs.sql` — which runs of repeating jobs a person pressed (RT.CC-2).
 - `apps/server/migrations/0136_board_images.sql` — images on boards: the items’ table built anew, with the file each image names (RT.U2-8).
@@ -1737,7 +1751,7 @@ likely to be the entry point for a change.
 - `apps/server/src/code/changed.ts` — `code.folder.changed`: after Score's writes, commands and agents' steps, at most once a second.
 - `apps/server/src/http/code-git.ts` — the Git routes of Code, whose name stands on commits (`meta`, `code.author`), and the answer to a repeated `POST`.
 - `apps/server/src/code/git/` — Git in the box (RT.U4-4): `code-git.ts` (all a person can ask, one after another in a folder), `git-args.ts` (every argument and variable Git gets), `box-program.ts` (the fixed program inside the box: compares what was seen, acts, reads the state), `git-run.ts` (one start and its checked answer), `git-rows.ts` (its rows in `code_commands`, and how Git ends when Score stops), `box-review.ts` and `review-git.ts` (what a review asks of Git: the box's part and its host side), `git-parse.ts` (Git's output as the contract has it, pure), `refs.ts` (names of branches), `refusals.ts` (why not, in sentences), `undo-store.ts` (discarded changes, 7 days, in Score's folder), and for push and pull `box-transfer.ts` (the box's part: commits out and in as one file), `transfer.ts` (its host side) and `transfer-file.ts` (that file, opened without following a link).
-- `apps/server/src/code/remote/` — push and pull (RT.U4-5): `push-pull.ts` (the press makes a question, "Allow" does it from the stored card, restart and stop), `clean-copy.ts` (Score's own bare repository for each folder, `$SCORE_HOME/code/<key>.git`), `bundle-file.ts` (whether what it takes over is a bundle at all), `remote-git.ts` (the only file of Code that starts Git on this computer: one kind of call for files, one with the network and the person's sign-in), `new-commits.ts` (what the card says of the commits), `find-keys.ts` (keys in them, by line), `address.ts` (which addresses pass), `how-it-ended.ts` (Git's end in a sentence); the last three are pure.
+- `apps/server/src/code/remote/` — push and pull (RT.U4-5): `push-pull.ts` (the press makes a question, "Allow" does it from the stored card, restart and stop), `clean-copy.ts` (Score's own bare repository for each folder, `$SCORE_HOME/code/<key>.git`), `bundle-file.ts` (whether what it takes over is a bundle at all), `remote-git.ts` (the only file of Code that starts Git on this computer: one kind of call for files, one with the network and the person's sign-in), `new-commits.ts` (what the card says of the commits), `find-keys.ts` (keys in them, by line), `address.ts` (which addresses pass), `how-it-ended.ts` (Git's end in a sentence), the last three pure; `old-copies.ts` (whose copy it is, and that it goes with them).
 - `apps/server/src/http/code-remote.ts` — `POST …/git/push` and `…/pull`: each makes the ask.
 - `apps/server/src/code/command.ts` — the terminal of Code: a person's line in the Docker sandbox, its output piece by piece, Stop, and what a restart does to it.
 - `apps/server/src/code/command-store.ts` — the rows of `code_commands`; one command at a time in a folder.
@@ -2368,7 +2382,7 @@ likely to be the entry point for a change.
 
 - `e2e/` — Playwright specs and shared fixtures run against the fake adapter.
 - `e2e/agent-page-fixtures.ts` — the agent page's section answers (memory, skills, plugins, channels, runs) for its screenshots.
-- `e2e/readme/` — README screenshot configuration and specs; `readme-apps.spec.ts` takes the running app, from the samples.
+- `e2e/readme/` — README screenshot configuration and specs; `readme-apps.spec.ts` takes the running app and `readme-code.spec.ts` Code, from the samples.
 
 ### Key files
 

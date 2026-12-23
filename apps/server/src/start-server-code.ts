@@ -11,14 +11,17 @@ import { createReviewGit } from './code/git/review-git.ts'
 import { createGitTransfer } from './code/git/transfer.ts'
 import { createUndoStore } from './code/git/undo-store.ts'
 import { createCodePresence } from './code/presence.ts'
+import { tidyCopies } from './code/remote/old-copies.ts'
 import { createCodeRemote, type CodeRemote } from './code/remote/push-pull.ts'
 import { createRemoteGit } from './code/remote/remote-git.ts'
 import { createCodeReviews, type ReviewGit } from './code/reviews.ts'
+import { createRunChanges } from './code/run-changes.ts'
 import { tidyCode } from './code/tidy.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { fakeCode } from './hermes/index.ts'
+import { registerCodeChangesRoutes } from './http/code-changes.ts'
 import { registerCodeCommandRoutes } from './http/code-commands.ts'
 import { registerCodeCommentRoutes } from './http/code-comments.ts'
 import { registerCodeFileRoutes } from './http/code-files.ts'
@@ -128,6 +131,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     ...{ db, ingest, folders, engines, agents, media, git: review, kick, onError },
   })
   const presence = createCodePresence({ db, folders, agents })
+  const changes = createRunChanges({ db, ingest, folders, agents, changed, onError })
 
   registerCodeFileRoutes(app, { db, folders, changed, clock: now })
   registerCodeCommandRoutes(app, { db, commands, asks, clock: now })
@@ -135,12 +139,25 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   registerCodeRemoteRoutes(app, { db, folders, remote, clock: now })
   registerCodeCommentRoutes(app, { db, folders, comments, presence, reviews, clock: now })
 
+  registerCodeChangesRoutes(app, { db, changes, clock: now })
+
+  // An agent's removal is told by its event, a project's by its route (`tidy`).
+  let copies: Promise<unknown> = Promise.resolve()
+  const tidyThem = () =>
+    (copies = copies.then(() => tidyCopies({ db, home, folders })).catch(onError))
+  const quiet = ingest.onCommitted((events) => {
+    if (events.some((e) => e.type === 'agent.updated' && e.data.lifecycle?.state === 'removed'))
+      void tidyThem()
+  })
+
   let closing: Promise<void> | undefined
   const end = async () => {
     // All of them say no from here on. One that fails keeps none of the others from ending.
     const parts = [commands, remote, rows, comments, reviews].map((part) => part.close())
     for (const one of await Promise.allSettled(parts))
       if (one.status === 'rejected') onError(one.reason)
+    quiet()
+    await Promise.all([changes.close(), copies])
     asks.close()
     await changed.close()
   }
@@ -150,6 +167,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
       if (closing) return
       tidyCode(db, { now: now() })
       await undo.tidy()
+      await tidyThem()
     },
     close: () => (closing ??= end()),
   }

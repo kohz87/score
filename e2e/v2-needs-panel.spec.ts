@@ -76,6 +76,8 @@ test('the page behind stays as it was, and Escape, a press on it and the bell cl
   await page.goto('/b/agents')
   await expect(bell(page)).toHaveAccessibleName('Needs you, 3 waiting')
   const heading = page.getByRole('heading', { name: 'Agents', level: 1 })
+  // The page is whole once this is there: it stands beside the heading and comes after it.
+  await expect(page.getByRole('button', { name: 'More actions' }).first()).toBeVisible()
   const before = await heading.boundingBox()
   await bell(page).click()
   await expect(names(page)).toHaveText(['Review crew', 'Docs crew', 'Team room'])

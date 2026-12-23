@@ -1,0 +1,83 @@
+/* What was changed in one file, where the editor stands (the prototype's `.codeview` and `.dl`). */
+[data-ui='bold'] .code-diff {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .code-diff-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-diff-head h2 {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: var(--font-m);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .code-diff-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s2) 0;
+  background: var(--bg);
+  font-family: var(--font-m);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+/* As wide as the longest line, so that a colour goes under all of it. */
+[data-ui='bold'] .code-diff-in {
+  width: max-content;
+  min-width: 100%;
+}
+
+[data-ui='bold'] .code-diff-in > div {
+  min-height: 1.7em;
+  padding-right: var(--s4);
+  color: var(--ink2);
+  tab-size: 2;
+  white-space: pre;
+}
+
+[data-ui='bold'] .code-diff-in > [data-kind='add'] {
+  background: var(--code-add-bg);
+  color: var(--code-add-ink);
+}
+
+[data-ui='bold'] .code-diff-in > [data-kind='del'] {
+  background: var(--code-del-bg);
+  color: var(--code-del-ink);
+}
+
+[data-ui='bold'] .code-diff-in > :is([data-kind='gap'], [data-kind='note']) {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-diff-no {
+  display: inline-block;
+  width: 56px;
+  padding-right: var(--s3);
+  text-align: right;
+  user-select: none;
+}
+
+[data-ui='bold'] .code-diff-sign {
+  display: inline-block;
+  width: 20px;
+}
+
+[data-ui='bold'] .code-diff-lines > .code-pill {
+  margin: var(--s3) var(--s4);
+  font-family: var(--font-b);
+}

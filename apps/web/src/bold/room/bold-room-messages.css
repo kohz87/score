@@ -346,3 +346,8 @@
     align-content: center;
   }
 }
+
+/* The shell's buttons take the ink around them. This one lies on a ground of its own, and its ink belongs to that ground. */
+[data-ui='bold'] .chat-stop-reply {
+  color: var(--ink);
+}

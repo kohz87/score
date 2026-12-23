@@ -6,7 +6,7 @@ import { agentDisplayName } from '../bold-agents.ts'
 import { addComment } from './code-api.ts'
 import { remember, remembered } from './code-links.ts'
 import { inFolder } from './code-queries.ts'
-import { sentenceOf } from './code-words.ts'
+import { NO_KEYS, sentenceOf } from './code-words.ts'
 import { isUnsaved, partsOfKey, type FolderKey, type OpenFile } from './tabs-model.ts'
 import type { TabsSession } from './tabs-session.ts'
 
@@ -82,6 +82,7 @@ export function CommentForm({
           }}
         />
       </label>
+      <p>{NO_KEYS}</p>
       {waits && <p>Save the file first: a comment stands on a line as it is on the disk.</p>}
       {problem && <p role="alert">{problem}</p>}
       <div className="code-form-row">

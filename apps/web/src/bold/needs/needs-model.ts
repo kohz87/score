@@ -1,4 +1,4 @@
-import type { AgentQuestion, Approval, Exchange, Job, TaskSummary } from '@score/contract'
+import type { AgentQuestion, Approval, CodeAsk, Exchange, Job, TaskSummary } from '@score/contract'
 import { questionNeedsYou } from '../../data/question-queries.ts'
 import { approvalNeedsYou, needsYou, reportBackWaiting } from '../room/room-model.ts'
 import { blockedTask } from '../room/task-queries.ts'
@@ -37,6 +37,8 @@ export type NeedsInput = {
   jobsByRoom: Readonly<Record<string, readonly Job[]>>
   exchanges: readonly Exchange[]
   runs: readonly AskingRun[]
+  /** Questions of Code: they belong to a folder and to no chat (RT.U4-8). */
+  asks: readonly CodeAsk[]
   fenced: boolean
 }
 
@@ -64,7 +66,12 @@ const emptyBucket = (): Bucket => ({
   keys: [],
 })
 
-export function needsSections(input: NeedsInput): { sections: NeedsSection[]; total: number } {
+export function needsSections(input: NeedsInput): {
+  sections: NeedsSection[]
+  /** The open ones, the oldest first; each is one card. */
+  asks: CodeAsk[]
+  total: number
+} {
   const { roomIds, jobsByRoom } = input
   const teamId = input.teamId ?? NO_CHAT
   const buckets = new Map<string, Bucket>()
@@ -169,7 +176,10 @@ export function needsSections(input: NeedsInput): { sections: NeedsSection[]; to
       exchangeJobs: [],
     })
   }
+  const asks = input.asks.filter(({ state }) => state === 'open')
   const total =
-    sections.reduce((sum, section) => sum + section.keys.length, 0) + (input.fenced ? 1 : 0)
-  return { sections, total }
+    sections.reduce((sum, section) => sum + section.keys.length, 0) +
+    asks.length +
+    (input.fenced ? 1 : 0)
+  return { sections, asks, total }
 }

@@ -1,3 +1,4 @@
+import type { CodeAsk } from '@score/contract'
 import { useMemo, useState } from 'react'
 import type { PinCardMeta } from '../room/PinCards.tsx'
 import type { NeedsSection } from './needs-model.ts'
@@ -53,3 +54,7 @@ export function sectionAt(section: NeedsSection, cards: readonly PinCardMeta[]):
   ]
   return times.reduce((latest, at) => (at > latest ? at : latest), '')
 }
+
+/** The same for what waits in Code. */
+export const asksAt = (asks: readonly Pick<CodeAsk, 'at'>[]): string =>
+  asks.reduce((latest, { at }) => (at > latest ? at : latest), '')
