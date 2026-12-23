@@ -336,6 +336,9 @@ likely to be the entry point for a change.
 - `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
 - `e2e/v2-page-scripts.spec.ts` — what the scripts of a page can and can't do in Score's frame, way by way; `e2e/v2-page-panel.spec.ts` — a page that never ends, and Stop the page.
 - `e2e/page-reach-helpers.ts` — the made-up outside and the ways out that the page specs share.
+- `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score and in a tab.
+- `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
+- `e2e/app-reach-outside.ts` — the internet on 127.0.0.1 (HTTP, HTTPS, UDP, DNS, other programs) and a browser that knows no other; `e2e/app-reach-helpers.ts` — the unprotected page and the frame.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
 - `e2e/v2-page-faults.spec.ts` — the agent page's tiles and head, Start a job's one left edge, and small controls on a phone, measured.
@@ -1062,6 +1065,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
+- `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing. No route serves one yet.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
@@ -1291,6 +1295,9 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.
+- `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the policy with the hash of each script, the guard before each, and what was left out.
+- `apps/server/src/apps/scan.ts` — finds scripts and attributes in HTML by the standard's rules, in one pass.
+- `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own, else the still page of `page-view.ts`.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1822,6 +1829,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
+- `apps/server/test/apps/` — the page of an app, its properties and who gets its scripts; `reach-server.ts`, Score's built page with apps beside it, for `e2e/v2-app-reach.spec.ts` and `e2e/v2-app-walls.spec.ts`.
 - `apps/server/test/runtimes/` — coding runtime, supervisor, socket, unit and systemd test suites and their fixtures.
 - `apps/server/test/domain/` — domain tests split by feature, with shared approval, exchange, and budget harnesses.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, including feature-split SQLite and SSE suites.

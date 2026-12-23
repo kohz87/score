@@ -41,21 +41,25 @@ const policy = (scripts: boolean): string =>
  * Links do nothing, but for those to a place in the page; without this a click would leave an empty frame. The base makes
  * `#place` mean this page, not the address of the page around it; only the first base of a page counts.
  */
-const FIRST =
+export const FIRST =
   '<base href="about:srcdoc">' +
   '<meta http-equiv="x-dns-prefetch-control" content="off">' +
   '<style>a[href]:not([href^="#"]),area{pointer-events:none}</style>'
 
 const attribute = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 
-export const pageAround = (page: string, scripts = false): string => {
-  const held = `${FIRST}${scripts ? `<script>${PAGE_GUARD}</script>` : ''}${quiet(page)}`
-  return (
-    '<!doctype html><html><head><meta charset="utf-8"><title>Preview</title><style>' +
-    'html,body{height:100%;margin:0;background:#fff}iframe{display:block;width:100%;height:100%;border:0}' +
-    `</style></head><body><iframe sandbox${scripts ? '="allow-scripts"' : ''} title="Preview" srcdoc="${attribute(held)}"></iframe></body></html>`
+/** Score's own page with one frame in it, which holds `held` and nothing else. */
+export const frameAround = (held: string, title: string, attributes: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>` +
+  'html,body{height:100%;margin:0;background:#fff}iframe{display:block;width:100%;height:100%;border:0}' +
+  `</style></head><body><iframe ${attributes} title="${title}" srcdoc="${attribute(held)}"></iframe></body></html>`
+
+export const pageAround = (page: string, scripts = false): string =>
+  frameAround(
+    `${FIRST}${scripts ? `<script>${PAGE_GUARD}</script>` : ''}${quiet(page)}`,
+    'Preview',
+    scripts ? 'sandbox="allow-scripts"' : 'sandbox',
   )
-}
 
 /**
  * Whether the page may run its scripts: asked for, and not for a tab. A browser on another computer without HTTPS doesn't
@@ -64,22 +68,27 @@ export const pageAround = (page: string, scripts = false): string => {
 export const runsScripts = (request: FastifyRequest, asked: '1' | undefined): boolean =>
   asked === '1' && (request.headers['sec-fetch-dest'] ?? 'iframe') === 'iframe'
 
-export function sendPage(
-  reply: FastifyReply,
-  page: string | Buffer,
-  scripts = false,
-): FastifyReply {
+/** What every page of an agent goes out with, whatever its policy. */
+export function sendContained(reply: FastifyReply, page: string, csp: string): FastifyReply {
   return (
     reply
       .header('X-Content-Type-Options', 'nosniff')
       .header('X-DNS-Prefetch-Control', 'off')
       .header('Referrer-Policy', 'no-referrer')
-      .header('Content-Security-Policy', policy(scripts))
+      .header('Content-Security-Policy', csp)
       .header('Connection-Allowlist', '()')
       // The same address answers a frame and a tab differently.
       .header('Cache-Control', 'no-store')
       .header('Content-Type', 'text/html; charset=utf-8')
       .header('Content-Disposition', 'inline')
-      .send(pageAround(page.toString('utf8'), scripts))
+      .send(page)
   )
+}
+
+export function sendPage(
+  reply: FastifyReply,
+  page: string | Buffer,
+  scripts = false,
+): FastifyReply {
+  return sendContained(reply, pageAround(page.toString('utf8'), scripts), policy(scripts))
 }
