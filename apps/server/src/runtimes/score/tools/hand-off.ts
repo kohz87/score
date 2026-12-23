@@ -81,7 +81,7 @@ function actingTurn(sqlite: DatabaseSync, agentId: string, runId: string | null)
        WHERE r.profile = ?1 AND (?2 IS NULL OR r.id = ?2) AND r.runtime = 'score'
          AND r.status IN ('queued', 'running', 'waiting_for_approval') AND m.agent_id = r.profile AND m.state = 'active'
          AND m.job_id IS NOT NULL AND m.plan_first = 0 AND m.purpose IS NULL AND m.orchestration_attempt_id IS NULL
-         AND o.routing = 'exchanges' LIMIT 1`,
+         AND o.routing = 'exchanges' AND o.kind != 'direct' LIMIT 1`,
     )
     .get(agentId, runId) as { id: string } | undefined
   return row?.id ?? null

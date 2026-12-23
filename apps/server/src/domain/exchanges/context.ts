@@ -187,15 +187,17 @@ export function jobRunInput(
 ): string {
   const job = turn.job_id ? jobRow(sqlite, turn.job_id) : null
   if (!job) return turn.input
-  const room = sqlite.prepare('SELECT name FROM rooms WHERE id = ?').get(turn.room_id) as {
+  const room = sqlite.prepare('SELECT name, kind FROM rooms WHERE id = ?').get(turn.room_id) as {
     name: string
+    kind: string
   }
   const preamble = [
     `[Score] You are ${turn.agent_id}, working on the job "${redact(job.title)}" in ${redact(room.name)}.`,
     whoIsHere(sqlite, turn.room_id, turn.agent_id),
     role(sqlite, turn),
     turnsLine(sqlite, turn.exchange_id),
-    actions && howToAct(coding, inProcess),
+    // Score's own agents have no such tools in a one-to-one chat: there is nobody to hand anything to.
+    actions && !(inProcess && room.kind === 'direct') && howToAct(coding, inProcess),
     // Score's own agents have it in their system text, in every chat.
     actions && !inProcess ? subagentRule(sqlite, turn.agent_id, job.id) : '',
   ]
