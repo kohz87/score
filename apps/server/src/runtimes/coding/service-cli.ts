@@ -125,19 +125,19 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     driver: ReturnType<typeof driverFor>,
     version: string,
   ): Promise<string | null> {
-    const worker = driver.worker
-    if (!worker || worker.versions.includes(version)) return null
+    const check = driver.worker ?? driver.helpCheck
+    if (!check || check.versions.includes(version)) return null
     if (this.checkedVersions().has(`${driver.runtime}@${version}`)) return null
     // The version read fresh, so the help that decides belongs to the version recorded (the cached reading may be stale).
     const now = await this.deps.locator.detect(driver, { fresh: true })
     if (now.version !== version)
       return `${driver.label} changed while Score was checking it (now ${now.version ?? 'unknown'}). Try again.`
-    const help = await this.deps.locator.help(driver, worker.help.args)
+    const help = await this.deps.locator.help(driver, check.help.args)
     if (help === null)
-      return `Score couldn’t read ${driver.label} ${version}’s help to check what it reads on its own, so it can’t say what a step could reach.`
-    const changed = helpMismatch(help, worker.help)
+      return `Score couldn’t read ${driver.label} ${version}’s help to check ${driver.worker ? 'what it reads on its own, so it can’t say what a step could reach' : 'that it still works the way Score starts it'}.`
+    const changed = helpMismatch(help, check.help)
     if (changed)
-      return `${driver.label} ${version} no longer describes ${changed} the way Score relies on, so Score can’t say what a step could reach. Score needs an update for this version.`
+      return `${driver.label} ${version} no longer describes ${changed} the way Score relies on, so Score ${driver.worker ? 'can’t say what a step could reach' : 'doesn’t start it'}. Score needs an update for this version.`
     this.deps.db.sqlite
       .prepare(
         'INSERT OR IGNORE INTO checked_cli_versions (runtime, version, checked_at) VALUES (?, ?, ?)',

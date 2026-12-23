@@ -58,7 +58,7 @@ export const scoreAgentCases = [
   ['ModelProvidersResponseSchema', { items: [shown] }, { items: [provider] }],
   ['CreateModelProviderRequestSchema', provider, { ...provider, key: 'k'.repeat(16) }],
   ['PatchModelProviderRequestSchema', { label: 'Mine' }, { password: 'example' }],
-  ['KeyReaderSchema', reader, { ...reader, engine: 'antigravity' }],
+  ['KeyReaderSchema', reader, { ...reader, engine: 'opencode' }],
   ['KeyReadersResponseSchema', { items: [reader] }, { items: ['lead'] }],
   ['PutModelKeyRequestSchema', putKey, { ...putKey, key: 'k'.repeat(15) }],
   ['DeleteModelKeyRequestSchema', { password: 'example' }, {}],

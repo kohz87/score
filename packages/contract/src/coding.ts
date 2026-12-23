@@ -9,8 +9,8 @@ export const CodingRuntimeSchema = z.enum(['claude-code', 'codex', 'antigravity'
 export type CodingRuntime = z.infer<typeof CodingRuntimeSchema>
 /** What this version always starts. */
 export const OfferedCodingRuntimeSchema = z.enum(['codex'])
-/** What it starts once a person switched it on in Settings, and only then (RT.CC-1, `coding-switches.ts`). */
-export const SwitchedCodingRuntimeSchema = z.enum(['claude-code'])
+/** What it starts once a person switched it on in Settings, and only then (RT.CC-1, RT.CC-2, `coding-switches.ts`). */
+export const SwitchedCodingRuntimeSchema = z.enum(['claude-code', 'antigravity'])
 export type SwitchedCodingRuntime = z.infer<typeof SwitchedCodingRuntimeSchema>
 /**
  * What a request may name: a runtime Score has a driver for. One that isn't offered is refused with its own sentence
@@ -190,8 +190,8 @@ export const CodingAgentCreateSchema = z
     password: z.string().max(1024).optional(),
     /**
      * Codex can read every file the owner's user can (its sandbox limits writes and commands, not reads; live-checked
-     * 2026-10-10), and so can Antigravity. Creating one needs this acknowledgement (owner decision: allow with a clear
-     * warning), and so does Claude Code (RT.CC-1): only its own rules keep it from some folders.
+     * 2026-10-10). Creating one needs this acknowledgement (owner decision: allow with a clear warning), and so do Claude
+     * Code (RT.CC-1) and Antigravity (RT.CC-2): only the program's own rules or sandbox keep it from some folders.
      */
     acknowledgeReads: z.literal(true).optional(),
   })

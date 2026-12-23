@@ -34,7 +34,7 @@ export function CodingAccessCard({
             <p className="team-muted-strong">
               {coding.maySchedule
                 ? 'May work on schedules.'
-                : 'Works only when you ask it to: repeating jobs don’t start it.'}
+                : 'Works only when you ask it to, also with “Run now”: schedules don’t start it.'}
             </p>
           )}
           <ReadAccessWarning runtime={coding.runtime} permission={coding.permission} brief />

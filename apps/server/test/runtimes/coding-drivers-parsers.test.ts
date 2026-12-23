@@ -236,6 +236,7 @@ test('antigravity: a failed result carries the CLI’s words, an unknown status 
 
 test('antigravity: the file tools name their path by TargetFile / AbsolutePath', () => {
   const parser = createAntigravityParser('/work')
+  parser.parse(JSON.stringify({ event: 'init', conversation_id: 'c1' }))
   let index = 0
   const line = (tool: string, parameters: object) =>
     JSON.stringify({

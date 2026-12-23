@@ -1,10 +1,18 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, test, vi } from 'vitest'
+import { antigravityDriver } from '../../src/runtimes/coding/antigravity.ts'
+import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import {
   agy,
   calls,
+  coding,
   db,
+  dir,
   finished,
   makeRoom,
+  rebootWith,
   replies,
   request,
   roomId,
@@ -15,6 +23,8 @@ import {
   style,
   workspace,
 } from './coding-runtime-helpers.ts'
+import { flip, switchedLocator } from './coding-switch-helpers.ts'
+import { recorder, type Recorder } from './engines-off-helpers.ts'
 
 setupCodingRuntime()
 
@@ -63,7 +73,8 @@ test('antigravity: levels are offered only once verified; create and patch refus
     workspace,
     style,
   })
-  expect(sandboxed.json().error?.code).not.toBe('acknowledgement_required')
+  // RT.CC-2: at every level, for only its own sandbox keeps it in its folder.
+  expect(sandboxed.json().error?.code).toBe('acknowledgement_required')
   setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only,workspace-write,full')
   const fullNoAck = await request('POST', '/api/coding-agents', {
     id: 'agy3',
@@ -227,5 +238,77 @@ test('antigravity: the quota reading comes from /usage and is cached', async () 
   // Cached for a minute, so the version change is not noticed yet.
   expect((await request('GET', '/api/coding-agents/runtimes/antigravity/quota')).statusCode).toBe(
     200,
+  )
+})
+
+test('a missing program is named once (RT.CC-2)', async () => {
+  setEnv('PATH', dir)
+  const found = await new CliLocator().detect(antigravityDriver, { fresh: true })
+  expect(found.state).toBe('not_installed')
+  expect(found.message?.match(/agy/g)).toHaveLength(1)
+})
+
+/** What the program was started with, `--version` and `--help` left out. */
+const asked = (record: Recorder) =>
+  record.started().filter(([, first]) => first !== '--version' && first !== '--help')
+
+test('a new version whose help reads otherwise is started for nothing: no turn, no limits, no models (RT.CC-2)', async () => {
+  const record = recorder(dir)
+  await rebootWith({ locator: switchedLocator(record), version: '9.9.9' })
+  const other = join(dir, 'other-help.txt')
+  writeFileSync(other, 'Flags:\n  -p, --print <prompt>  Run one prompt\n')
+  setEnv('SCORE_CODING_FAKE_HELP', other)
+  flip({ on: true }, 'antigravity')
+  await agy()
+  await makeRoom()
+  record.clear()
+  await say('@agy1 please do it')
+  await vi.waitFor(() =>
+    expect(JSON.stringify(replies().map((reply) => reply.parts))).toContain(
+      'Antigravity 9.9.9 no longer describes --output-format the way Score relies on, so Score doesn’t start it.',
+    ),
+  )
+  expect((await coding.models('antigravity', true)).models).toEqual([])
+  await expect(coding.usage('antigravity')).rejects.toMatchObject({ code: 'untested_cli_version' })
+  expect(asked(record)).toEqual([])
+  // With help that reads as declared the same version works.
+  setEnv('SCORE_CODING_FAKE_HELP', undefined)
+  await say('@agy1 please do it')
+  await finished()
+  expect(runs().at(-1)).toMatchObject({ status: 'completed' })
+})
+
+test('an answer that is no reading of the limits isn’t asked for again, until the switch is used (RT.CC-2)', async () => {
+  const record = recorder(dir)
+  const odd = join(dir, 'odd.mjs')
+  writeFileSync(
+    odd,
+    `if (process.argv.includes('/usage')) {
+  const { appendFileSync } = await import('node:fs')
+  appendFileSync(${JSON.stringify(join(dir, 'odd.log'))}, 'x')
+  console.log(JSON.stringify({ status: 'SUCCESS', response: 'Here is how usage works' }))
+} else await import(${JSON.stringify(pathToFileURL(record.script).href)})
+`,
+  )
+  await rebootWith({ locator: switchedLocator({ ...record, script: odd }) })
+  flip({ on: true }, 'antigravity')
+  const times = () => readFileSync(join(dir, 'odd.log'), 'utf8').length
+  for (let n = 0; n < 3; n++)
+    await expect(coding.usage('antigravity')).rejects.toMatchObject({ code: 'usage_unavailable' })
+  expect(times()).toBe(1)
+  flip({ on: false }, 'antigravity')
+  flip({ on: true }, 'antigravity')
+  await expect(coding.usage('antigravity')).rejects.toMatchObject({ code: 'usage_unavailable' })
+  expect(times()).toBe(2)
+})
+
+test('something Score doesn’t know is said in the chat and is never a success, though the program says so (RT.CC-2)', async () => {
+  await agy()
+  await makeRoom()
+  await say('@agy1 [fixture:unknown] go')
+  await finished()
+  expect(runs()[0]!.status).toBe('failed')
+  expect(JSON.stringify(replies()[0]!.parts)).toContain(
+    'Antigravity sent something Score doesn’t know (event “telemetry”)',
   )
 })

@@ -5,12 +5,12 @@ import {
   type AgentSummary,
   type CodingPermission,
   type ModelChoice,
+  type SwitchedCodingRuntime,
 } from '@score/contract'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
-import { readsOutsideWorkspace } from '../routes/team/coding-agent-permissions.ts'
 import { useAgentCreateDraft } from '../routes/team/use-agent-create.ts'
 import { createScoreAgent, NAME_TAKEN, profileProblem } from './agent-page/profile-queries.ts'
 import { firstModel, freeStyle, keepLastModel, lastModel } from './bold-add-agent.ts'
@@ -63,15 +63,13 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const who = { id: name, name, role: role.trim(), style }
   const score = useScoreDraft(who, onAdded)
   const codex = useProgramDraft(who, 'codex', 'Codex', useCodexState(chose('codex')), onAdded)
-  const claude = useProgramDraft(
-    who,
-    'claude-code',
-    SWITCH_WORDS['claude-code'].label,
-    useSwitchedState('claude-code', chose('claude-code')),
-    onAdded,
-  )
+  const claude = useSwitchedDraft(who, 'claude-code', chose('claude-code'), onAdded)
+  const antigravity = useSwitchedDraft(who, 'antigravity', chose('antigravity'), onAdded)
   const hermes = useHermesDraft(who)
-  const programs = { codex, 'claude-code': claude } satisfies Record<NewProgram, EngineDraft>
+  const programs = { codex, 'claude-code': claude, antigravity } satisfies Record<
+    NewProgram,
+    EngineDraft
+  >
   const drafts: Record<NewEngine, EngineDraft> = { score, hermes, ...programs }
   const draft = drafts[engine]
   const program = Object.hasOwn(programs, engine) ? programs[engine as NewProgram] : null
@@ -170,7 +168,6 @@ function useProgramDraft(
   const [accepted, setAccepted] = useState(false)
   const [refused, setRefused] = useState<{ text: string; problem: AddProblem } | null>(null)
   const secret = useSecretForm(`${label} can’t be added on this Score.`)
-  const asksReads = readsOutsideWorkspace(runtime, permission)
   const unverified = program.info?.unverifiedPermissions ?? []
   const body = {
     ...who,
@@ -178,7 +175,8 @@ function useProgramDraft(
     ...{ runtime, permission },
     ...(folder.trim() && { workspace: folder.trim() }),
     ...(model.trim() && { model: model.trim() }),
-    ...(asksReads && { acknowledgeReads: true }),
+    // What it can read is accepted with the tick, at every level.
+    acknowledgeReads: true,
   }
   const text = JSON.stringify(body)
   const full = permission === 'full'
@@ -197,14 +195,10 @@ function useProgramDraft(
       setPermission,
       unverified,
     },
-    ...{ asksReads, accepted, setAccepted, full, password: secret.field },
+    ...{ accepted, setAccepted, full, password: secret.field },
     busy: secret.busy,
     ready:
-      program.installed &&
-      who.id !== '' &&
-      usable &&
-      (!asksReads || accepted) &&
-      (!full || secret.password !== ''),
+      program.installed && who.id !== '' && usable && accepted && (!full || secret.password !== ''),
     needsOptions: full || !usable || problem?.field === 'folder',
     problem,
     send: () => {
@@ -243,6 +237,21 @@ function useProgramDraft(
     },
   }
 }
+
+/** A program that a person has to turn on first (RT.CC-1). */
+const useSwitchedDraft = (
+  who: Who,
+  runtime: SwitchedCodingRuntime,
+  chosen: boolean,
+  onAdded: OnAdded,
+) =>
+  useProgramDraft(
+    who,
+    runtime,
+    SWITCH_WORDS[runtime].label,
+    useSwitchedState(runtime, chosen),
+    onAdded,
+  )
 
 /** A Hermes profile. Its changes are shown first, with the ticks some of them ask for. */
 function useHermesDraft(who: Who) {

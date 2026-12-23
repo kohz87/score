@@ -30,7 +30,9 @@ beforeEach(async () => {
   expect(set.statusCode, set.body).toBeLessThan(300)
 })
 const shown = async (query = '') =>
-  CodingSwitchesResponseSchema.parse((await request('GET', `${ALL}${query}`)).json()).items[0]!
+  CodingSwitchesResponseSchema.parse((await request('GET', `${ALL}${query}`)).json()).items.find(
+    ({ runtime }) => runtime === 'claude-code',
+  )!
 const turnOn = async () => {
   const answer = await request('PATCH', ONE, { on: true, password: PASSWORD })
   expect(answer.statusCode, answer.body).toBe(200)
@@ -85,7 +87,7 @@ test('on needs the security password; off and the number of turns do not', async
   }
   expect(readSwitch(db.sqlite, 'claude-code')).toEqual({ on: false, atOnce: 1 })
   // Neither of the others is one a person can switch.
-  for (const runtime of ['codex', 'antigravity', 'opencode'])
+  for (const runtime of ['codex', 'opencode'])
     expect(
       (await request('PATCH', `${ALL}/${runtime}`, { on: true, password: PASSWORD })).statusCode,
     ).toBe(400)
@@ -171,6 +173,41 @@ test('“May work on schedules” is a setting of its agents only, off at first'
   const dex = { id: 'dex', name: 'Dex', runtime: 'codex', workspace, style, acknowledgeReads: true }
   expect((await request('POST', '/api/coding-agents', dex)).json().maySchedule).toBe(false)
   expect((await change('dex')).statusCode).toBe(400)
+})
+
+test('Antigravity has a switch of its own: neither changes the other, and nobody can tell if it is signed in (RT.CC-2)', async () => {
+  const items = async () =>
+    CodingSwitchesResponseSchema.parse((await request('GET', `${ALL}?fresh=1`)).json()).items
+  const off = { runtime: 'antigravity', label: 'Antigravity', on: false, atOnce: 1, program: null }
+  expect((await items()).map(({ runtime }) => runtime)).toEqual(['claude-code', 'antigravity'])
+  await turnOn()
+  expect((await items())[1]).toEqual(off)
+  expect(record.runtimes()).not.toContain('antigravity')
+  await request('PATCH', ONE, { on: false })
+
+  const its = `${ALL}/antigravity`
+  expect((await request('PATCH', its, { on: true })).statusCode).toBe(403)
+  record.clear()
+  expect((await request('PATCH', its, { on: true, password: PASSWORD })).json()).toMatchObject({
+    ...{ on: true, program: { state: 'ready', signedIn: 'unknown' } },
+  })
+  expect((await items())[0]).toMatchObject({ runtime: 'claude-code', on: false, program: null })
+  // Only its version was asked for: no prompt, no sign-in words, nothing of the other program.
+  expect(new Set(record.started().map(([runtime, first]) => `${runtime} ${first}`))).toEqual(
+    new Set(['antigravity --version']),
+  )
+  const signIn = '/api/coding-agents/runtimes/antigravity/sign-in'
+  expect((await request('POST', signIn, { password: PASSWORD })).statusCode).toBe(400)
+
+  const agent = { id: 'agy', name: 'Agy', runtime: 'antigravity', workspace, style }
+  expect((await request('POST', '/api/coding-agents', agent)).json()).toMatchObject({
+    error: { code: 'acknowledgement_required' },
+  })
+  const made = await request('POST', '/api/coding-agents', { ...agent, acknowledgeReads: true })
+  expect(made.json()).toMatchObject({ quotaFloorPercent: 20, maySchedule: false })
+  expect((await request('GET', '/api/agents/agy')).json().engine).toBe('antigravity')
+  expect((await request('PATCH', its, { on: false })).json()).toEqual(off)
+  expect((await request('GET', '/api/agents/agy')).json().engine).toBeNull()
 })
 
 test.each(['', 'true', '{}', '{"on":1,"atOnce":1}', '{"on":true}', '{"on":true,"atOnce":9}'])(

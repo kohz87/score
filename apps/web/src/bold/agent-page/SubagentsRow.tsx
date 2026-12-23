@@ -1,11 +1,12 @@
 import type { AgentDetail } from '@score/contract'
 import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
+import { runtimeLabel } from '../../components/runtime-label.ts'
 import { PartRow } from '../parts/PartRow.tsx'
 import { useAgentSubagents } from '../subagents/subagent-queries.ts'
 import { ModelRow } from './ModelRow.tsx'
 import { subagentsSummary } from './model-summaries.ts'
 
-/** The helpers an agent may have, a row of Runs on like the others. Codex has no such setting, and the row says so. */
+/** The helpers an agent may have, a row of Runs on like the others. Codex and Antigravity have no such setting, and the row says so. */
 export function SubagentsRow({
   agent,
   open,
@@ -21,8 +22,8 @@ export function SubagentsRow({
       <PartRow id="agent-subagents-row" label="Subagents">
         Subagents aren’t supported here yet
         <span className="small muted bold-row-note">
-          Score can’t turn them off or follow them on Codex yet, so it asks this agent not to use
-          them. That’s a request, not a limit.
+          Score can’t turn them off or follow them on {runtimeLabel(agent.runtime)} yet, so it asks
+          this agent not to use them. That’s a request, not a limit.
         </span>
       </PartRow>
     )

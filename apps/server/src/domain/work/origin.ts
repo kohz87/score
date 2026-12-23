@@ -14,11 +14,16 @@ const ofTask = (row: unknown): WorkOrigin =>
 
 const RootSchema = z.object({ job_id: z.string().nullable(), person: z.int(), first: z.int() })
 
+const FireSchema = z.object({ pressed: z.int() }).optional()
+/** One time of a repeating job: the person's when they pressed "Run now" (RT.CC-2). One that isn't found is the schedule's. */
+const ofFire = (row: unknown): WorkOrigin =>
+  FireSchema.parse(row)?.pressed === 1 ? 'person' : 'schedule'
+
 /** What the message opened, when Score wrote it itself. */
 function opened(sqlite: DatabaseSync, messageId: string): WorkOrigin | null {
   if (sqlite.prepare('SELECT 1 FROM apps WHERE refresh_run_id = ?').get(messageId)) return 'outside'
-  if (sqlite.prepare('SELECT 1 FROM score_fires WHERE message_id = ?').get(messageId))
-    return 'schedule'
+  const fire = sqlite.prepare('SELECT pressed FROM score_fires WHERE message_id = ?').get(messageId)
+  if (fire !== undefined) return ofFire(fire)
   const task = sqlite.prepare('SELECT began FROM score_tasks WHERE message_id = ?').get(messageId)
   return task === undefined ? null : ofTask(task)
 }
@@ -34,7 +39,12 @@ function ofJob(sqlite: DatabaseSync, jobId: string | null): WorkOrigin {
     return 'outside'
   }
   const { data } = JobSourceSchema.safeParse(source)
-  if (data?.kind === 'schedule') return 'schedule'
+  if (data?.kind === 'schedule')
+    return ofFire(
+      sqlite
+        .prepare('SELECT pressed FROM score_fires WHERE job_id = ? AND repeating_id = ?')
+        .get(jobId, data.triggerId),
+    )
   return data?.kind === 'task'
     ? ofTask(sqlite.prepare('SELECT began FROM score_tasks WHERE id = ?').get(data.triggerId))
     : 'outside'
