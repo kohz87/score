@@ -1,4 +1,4 @@
-import { compareBoardLayers, type BoardItem, type BoardLink } from '@score/contract'
+import { BOARD_SIDE, compareBoardLayers, type BoardItem, type BoardLink } from '@score/contract'
 import { edgePoint, isDark } from './board-geometry.ts'
 
 // A board as an SVG file (RT.U2-5), drawn from its data and not copied from the page. It holds `rect`, `line`, `text`, `tspan` and
@@ -36,7 +36,7 @@ export const xmlText = (text: string): string =>
     .replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '')
     .replace(/[&<>"'\r]/g, (sign) => `&#${sign.charCodeAt(0)};`)
 
-/** The lines that fit in, and the rest, which the page cuts off too. Together they are the text, letter for letter. */
+/** The lines that fit in, and the rest, which is only there beyond the largest card. Together they are the text, letter for letter. */
 export function linesOf(
   text: string,
   { width, most, bold }: { width: number; most: number; bold: boolean },
@@ -95,6 +95,17 @@ function imageOf({ x, y, w, h, text, image }: BoardItem, pictures: Pictures, mea
   return `${picture}\n<text xml:space="preserve" font-family="${EXPORT_FONT}" font-size="${LETTER}" fill="${INK.frame}"><tspan x="${x}" y="${y + h + LINE}">${xmlText(seen[0] ?? '')}</tspan>${hidden}</text>`
 }
 
+/** What a card is higher than its text: the page gives the last 16px to the author. */
+const BESIDE = 2 * PAD + 16
+/** As high as its text needs: the letters of a file are often wider than the page's. */
+function whole(item: BoardItem, measure: Measure): BoardItem {
+  const { kind, w, h, text } = item
+  if (kind === 'image') return item
+  const lines = { width: w - 2 * PAD, most: Infinity, bold: kind === 'frame' }
+  const needs = BESIDE + linesOf(text, lines, measure).seen.length * LINE
+  return needs > h ? { ...item, h: Math.max(h, Math.min(BOARD_SIDE.max, needs)) } : item
+}
+
 function cardOf(item: BoardItem, pictures: Pictures, measure: Measure): string {
   const { kind, x, y, w, h, colour, text } = item
   if (kind === 'image') return imageOf(item, pictures, measure)
@@ -104,8 +115,7 @@ function cardOf(item: BoardItem, pictures: Pictures, measure: Measure): string {
     : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${kind === 'box' ? 12 : 8}" fill="${colour}"/>`
   const back = isRightToLeft(text)
   const left = back ? x + w - PAD : x + PAD
-  // The page gives the last 16px to the author.
-  const most = Math.max(1, Math.floor((h - 2 * PAD - 16) / LINE))
+  const most = Math.max(1, Math.floor((h - BESIDE) / LINE))
   const { seen, rest } = linesOf(text, { width: w - 2 * PAD, most, bold: frame }, measure)
   const lines = seen.map(
     (line, at) => `<tspan x="${left}" y="${y + PAD + LETTER + at * LINE}">${xmlText(line)}</tspan>`,
@@ -117,7 +127,7 @@ function cardOf(item: BoardItem, pictures: Pictures, measure: Measure): string {
 
 export function svgOf(
   {
-    items,
+    items: shown,
     links,
   }: {
     items: readonly BoardItem[]
@@ -126,6 +136,7 @@ export function svgOf(
   measure: Measure = guess,
   pictures: Pictures = new Map(),
 ): { svg: string; w: number; h: number } {
+  const items = shown.map((item) => whole(item, measure))
   const byId = new Map(items.map((item) => [item.id, item]))
   let [left, top, right, bottom] = items.length ? [Infinity, Infinity, 0, 0] : [0, 0, 320, 200]
   for (const { x, y, w, h } of items) {

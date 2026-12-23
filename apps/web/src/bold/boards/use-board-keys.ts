@@ -30,7 +30,7 @@ export interface BoardKeys {
   chooseAll(): void
   duplicate(): void
   addImages(): void
-  resize(id: string, by: number): void
+  resize(id: string, side: 'e' | 's', by: number): void
   say(words: string): void
   /** All that are chosen. */
   move(by: Point): void
@@ -76,7 +76,7 @@ export function useBoardKeys(board: BoardKeys) {
     const { key, shiftKey: shift, altKey: alt, repeat: again } = event
     if (key === 'Shift') return
     const card = chosen !== null ? view.byId.get(chosen) : undefined
-    const one = card ? (card.image ? 'image' : 'item') : 'link'
+    const one = card ? 'item' : 'link'
     const act = keyAct(
       { key, shift, alt, again, control: event.ctrlKey || event.metaKey },
       {
@@ -109,7 +109,7 @@ export function useBoardKeys(board: BoardKeys) {
         return board.move(act)
       case 'size':
         follow.current = true
-        return board.resize(chosen!, act.by)
+        return board.resize(chosen!, act.side, act.by)
       case 'keep':
         return board.keep()
       case 'choose all':

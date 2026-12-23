@@ -1,7 +1,5 @@
 import {
-  boardImageSize,
   type BoardColour,
-  type BoardImage,
   type BoardItemKind,
   type BoardLink,
   type BoardNewItem,
@@ -110,12 +108,6 @@ export function newCard(
       y: sight.y + (sight.h - h) / 2 + by.y - 30,
     }
   return { id, kind, ...placed(at), w, h, colour, text }
-}
-
-/** How wide an image is when its lower right corner was pulled this far: along its diagonal, so always in proportion. */
-export function pulled(image: BoardImage, { w, h }: Pick<Box, 'w' | 'h'>, by: Point): number {
-  const along = (by.x * w + by.y * h) / (w * w + h * h)
-  return boardImageSize(image, w + along * w).w
 }
 
 /** Dark letters on the light colours and white ones on the others, whatever kind of card an agent gives a colour. */

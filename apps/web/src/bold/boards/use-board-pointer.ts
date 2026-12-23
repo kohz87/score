@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
 import { between, DRAG_FROM, shifted, type Box, type Point } from './board-geometry.ts'
 import { pointOn } from './board-sight.ts'
+import { isGrip, type Grip } from './board-size.ts'
 
 export interface BoardPointer {
   zoom: number
@@ -13,8 +14,8 @@ export interface BoardPointer {
   /** It went up on the card where it had gone down, after a `drag` or a `mark` that never began. */
   onTap(id: string, shift: boolean): void
   onDrag(to: ReadonlyMap<string, Point>): void
-  /** The corner of an image is pulled this far. */
-  onPull(id: string, from: Box, by: Point): void
+  /** A corner or side of the card is pulled this far; `keep`: Shift is held. */
+  onPull(id: string, grip: Grip, from: Box, by: Point, keep: boolean): void
   onDrop(from: ReadonlyMap<string, Box>): void
   /** A frame is being drawn; `onMarked`: it is done. */
   onMark(box: Box): void
@@ -39,12 +40,15 @@ export function useBoardPointer(board: BoardPointer) {
     if (!event.isPrimary || event.button !== 0) return
     const target = event.target as Element
     if (target.closest('textarea, button, .board-question, .board-upload')) return
-    const id = target.closest<HTMLElement>('[data-board-item]')?.dataset.boardItem ?? null
+    const held = target.closest<HTMLElement>('[data-board-grip]')?.dataset
+    const grip = isGrip(held?.boardGrip) ? held.boardGrip : null
+    const id =
+      held?.gripOf ?? target.closest<HTMLElement>('[data-board-item]')?.dataset.boardItem ?? null
     const area = board.scroller.current
     if (!area) return
     const at = pointOn(area, board.zoom, { x: event.clientX, y: event.clientY })
-    const pulls = target.closest('[data-board-grip]') !== null
-    const does = board.onDown(id, at, event.shiftKey)
+    // Its card is chosen already.
+    const does = grip ? 'drag' : board.onDown(id, at, event.shiftKey)
     if (does === null) return
     const start = does === 'drag' ? board.placesOf(id!) : new Map<string, Box>()
     end.current?.()
@@ -73,8 +77,10 @@ export function useBoardPointer(board: BoardPointer) {
       moved = true
       const by = { x: dx / board.zoom, y: dy / board.zoom }
       if (does === 'mark') board.onMark(marked())
-      else if (pulls) board.onPull(id!, start.get(id!)!, by)
-      else board.onDrag(shifted(start, by))
+      else if (grip) {
+        const box = start.get(id!)
+        if (box) board.onPull(id!, grip, box, by, now.shiftKey)
+      } else board.onDrag(shifted(start, by))
     }
     const down = (now: globalThis.PointerEvent) => {
       if (now.pointerType !== 'touch' || now.pointerId === first || fingers) return
@@ -102,7 +108,7 @@ export function useBoardPointer(board: BoardPointer) {
       if (moved && !up) board.onCancel()
       else if (moved && does === 'mark') board.onMarked(marked())
       else if (moved) board.onDrop(start)
-      else if (up && id !== null) board.onTap(id, shift)
+      else if (up && id !== null && !grip) board.onTap(id, shift)
       moved = false
       finish()
     }
