@@ -94,12 +94,8 @@ export function registerCodingAgentRoutes(
     driver: ReturnType<typeof driverFor>,
     permission: CodingPermission,
   ): void {
-    if (!coding.locator.verifiedPermissions(driver).includes(permission))
-      throw new HttpError(
-        422,
-        'permission_unverified',
-        `${driver.label} is not verified for ${permission} access yet.`,
-      )
+    const problem = coding.locator.levelProblem(driver, permission)
+    if (problem !== null) throw new HttpError(422, 'permission_unverified', problem)
   }
 
   app.get('/api/coding-agents', async () =>
@@ -148,7 +144,8 @@ export function registerCodingAgentRoutes(
       throw new HttpError(
         400,
         'acknowledgement_required',
-        `A ${driver.label} agent can read every file your user can including secrets outside its workspace. Confirm that to add it.`,
+        driver.acknowledge ??
+          `A ${driver.label} agent can read every file your user can including secrets outside its workspace. Confirm that to add it.`,
       )
     assertVerified(driver, body.permission)
     if (body.permission === 'full') await requirePassword(request, body.password)
@@ -295,6 +292,7 @@ export function registerCodingAgentRoutes(
       removeAllNotes(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
     })
+    coding.forgetFolder(agentId)
     deps.onRemoved?.(agentId)
     // Gone from Team and Reports (their lists read the projection); browsers hear it as a removed agent.
     await ingest.submit({

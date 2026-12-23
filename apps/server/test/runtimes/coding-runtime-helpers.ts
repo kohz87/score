@@ -18,6 +18,7 @@ import { CodingRuntime, type CodingRuntimeDeps } from '../../src/runtimes/coding
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
 import { FAKE_CLI } from './coding-fixtures.ts'
+import { withoutLock } from './turn-lock-helpers.ts'
 
 // Every test here spawns real child processes (a version probe per agent and per turn, then the CLI itself). Alone that
 // is ~1-2 s, but in the full parallel run on 4 cores node start-up alone takes seconds, and the two-agent Reports test
@@ -98,6 +99,8 @@ export async function boot(
     ingestWrap?: (ingest: Ingest) => Pick<Ingest, 'submit'>
     /** Another locator (RT.E1: the one a real server builds). Absent: every runtime, through the fake CLI. */
     locator?: CliLocator
+    /** A made-up home of a person: turns then run inside the real lock (RT.CC-4). */
+    person?: string
   } = {},
 ) {
   setEnv('SCORE_CODING_FAKE_LOG', log)
@@ -108,6 +111,7 @@ export async function boot(
     locator: options.locator ?? new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0 }),
     home,
     policy: defaultRootPolicy([home]),
+    ...(options.person ? { person: options.person } : { lock: withoutLock }),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
     ...(options.graceMs ? { graceMs: options.graceMs } : {}),
     terminalRetryMs: options.terminalRetryMs ?? 10,

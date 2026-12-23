@@ -64,6 +64,8 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     if (!agent) return null
     const driver = driverFor(agent.runtime)
     if (!this.deps.locator.offers(driver)) return null
+    // A session in a terminal would run outside Score's lock (RT.CC-4).
+    if (driver.onlyLocked) return null
     const file = resolveOnPath(driver.executable, this.deps.locator.childEnv().PATH)
     if (!file) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)
@@ -298,9 +300,15 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
 
   /** A version Score wasn't tested with is asked for its limits or models only once its help reads as declared. */
   private async asDocumented(driver: CodingDriver, cli: DetectedCli): Promise<void> {
-    if (cli.state !== 'untested_version' || cli.version === null) return
-    const problem = await this.versionProblemShown(driver, cli.version)
+    const problem = await this.problemOf(driver, cli)
     if (problem) throw new HttpError(422, 'untested_cli_version', problem)
+  }
+
+  /** Why an untested version won't run, for the page of the switches; null when nothing speaks against it. */
+  async problemOf(driver: CodingDriver, cli: DetectedCli): Promise<string | null> {
+    return cli.state === 'untested_version' && cli.version !== null
+      ? this.versionProblemShown(driver, cli.version)
+      : null
   }
 
   /**

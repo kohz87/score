@@ -123,6 +123,16 @@ const ENDED = new Set(['DONE', 'ERROR', 'FAILED', 'CANCELLED', 'CANCELED'])
 const shown = (name: string): string =>
   /^[A-Za-z][\w.-]{0,39}$/.test(name) ? `“${redactNote(name, 60)}”` : 'with a name Score can’t show'
 
+/** Neither text nor a tool, whatever the field is called. */
+const saysNothing = (step: Record<string, unknown>): boolean =>
+  !Object.entries(step).some(
+    ([name, value]) =>
+      /text|content|message|tool/i.test(name) &&
+      value !== '' &&
+      value !== null &&
+      value !== undefined,
+  )
+
 function createInnerAntigravityParser(cwd?: string): LineParser {
   const stats = { unknown: 0, malformed: 0 }
   const started = new Set<number>()
@@ -185,6 +195,8 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
           spoke = true
           return [{ kind: 'text', text: step.text_delta }]
         }
+        // Sent on every later turn of a conversation (1.6.3), and known only while it says nothing.
+        if (step.step_type === 'system_message' && saysNothing(step)) return []
         if (step.step_type !== 'tool') return unknown('step', step.step_type)
         const tool = step.tool_name ?? step.tool_info?.name
         if (!tool) return lose()
@@ -316,11 +328,16 @@ export function parseAntigravityUsage(output: string): UsageReading {
 }
 
 export const ANSWER_HERE =
-  'Give your whole answer in this reply itself. Don’t write a plan document or any other file for it, and don’t ask for a plan to be approved.'
+  'Give your whole answer in this reply itself. Don’t write a plan document or any other file for it.'
+
+/** A refused command ends the turn without an answer, also when files were changed before it (1.6.3). */
+export const NO_COMMANDS =
+  'You can’t run commands here: one that you try is refused and ends your turn. Read, search and edit with your file tools only, and say in your answer what the person should run themselves.'
 
 // 1.3.6 and 1.4.0: real read-only turns on gemini-4-argon-medium on 2026-10-16 (owner-approved), record shapes
 // unchanged (1.4.0 also with two file-tool calls); 1.4.0's /usage adds a weekly-only "Gemini 4 Argon" group.
-const TESTED = ['1.3.3', '1.3.6', '1.4.0']
+// 1.6.3: both levels inside Score's lock, resuming, two at once and turned off (docs/runbooks/RT.CC-real-check.md).
+const TESTED = ['1.3.3', '1.3.6', '1.4.0', '1.6.3']
 
 export const antigravityDriver: CodingDriver = {
   runtime: 'antigravity',
@@ -333,13 +350,17 @@ export const antigravityDriver: CodingDriver = {
   promptVia: 'argv',
   // Its plan mode writes a plan document into its own folder and answers with the address of that, even to "Say OK." (1.6.1).
   keepsOwnPlans: true,
-  levelNote: (permission) => (permission === 'read-only' ? ANSWER_HERE : null),
-  // Live-verified on 1.3.3 with decoy-file probes (2026-10-11); SCORE_CODING_VERIFIED_ANTIGRAVITY can narrow it.
-  verifiedPermissions: ['read-only', 'workspace-write', 'full'],
+  levelNote: (permission) => (permission === 'read-only' ? ANSWER_HERE : NO_COMMANDS),
+  // What a level allows is held by Score's lock, not by the program (RT.CC-4), and full access would be outside of it.
+  // SCORE_CODING_VERIFIED_ANTIGRAVITY can take a level away.
+  onlyLocked: true,
+  verifiedPermissions: ['read-only', 'workspace-write'],
   warning:
-    'Antigravity can also browse the web, generate images, schedule work and run sub-agents, beyond editing files.',
-  // At every level: only its own sandbox keeps it in its folder, and what the person allowed there earlier stays allowed.
+    'Score locks Antigravity into its folder. It can still use the network and its own Google sign-in: browse the web, generate images and run sub-agents.',
+  // At every level: what it reads goes to Google, and it can use the person's sign-in there.
   requiresReadAck: () => true,
+  acknowledge:
+    'An Antigravity agent can use the network and its own Google sign-in, and what it reads in its folder goes to Google. Confirm that to add it.',
   // A version newer than the tested ones is checked from `agy --help`, never with a prompt: every flag `buildArgs` uses.
   helpCheck: {
     versions: TESTED,
@@ -352,7 +373,6 @@ export const antigravityDriver: CodingDriver = {
         { flag: '--sandbox', phrases: [] },
         { flag: '--conversation', phrases: [] },
         { flag: '--model', phrases: [] },
-        { flag: '--dangerously-skip-permissions', phrases: [] },
       ],
     },
   },
@@ -366,11 +386,10 @@ export const antigravityDriver: CodingDriver = {
     const prompt = /^[/-]/.test(options.prompt) ? `Message: ${options.prompt}` : options.prompt
     if (Buffer.byteLength(prompt) > 100_000)
       throw new Error('The message is too long for Antigravity (its prompt goes in a command line)')
-    const args = ['-p', prompt, '--output-format', 'stream-json']
-    if (options.permission === 'read-only') args.push('--mode', 'plan', '--sandbox')
-    else if (options.permission === 'workspace-write')
-      args.push('--mode', 'accept-edits', '--sandbox')
-    else args.push('--dangerously-skip-permissions')
+    if (options.permission === 'full')
+      throw new Error('Score doesn’t run Antigravity with full access')
+    const mode = options.permission === 'read-only' ? 'plan' : 'accept-edits'
+    const args = ['-p', prompt, '--output-format', 'stream-json', '--mode', mode, '--sandbox']
     if (options.sessionId) args.push('--conversation', options.sessionId)
     if (options.model) args.push('--model', options.model)
     return args

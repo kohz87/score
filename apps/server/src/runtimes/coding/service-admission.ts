@@ -21,6 +21,7 @@ import {
 } from './service-types.ts'
 import { cliSessionFor, getCodingAgent } from './store.ts'
 import { newTranslation } from './translate.ts'
+import { forgetAgentFolder } from './turn-lock.ts'
 
 export class CodingRuntimeAdmission extends CodingRuntimeExecution {
   /**
@@ -257,6 +258,19 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
       if (this.queues.get(agent.id) === tail) this.queues.delete(agent.id)
     })
     return { runId }
+  }
+
+  /**
+   * Deletes what Score kept on disk for an agent that was removed (its settings file, Antigravity's folders). Not while
+   * something of it may still run: the next start of Score looks again.
+   */
+  forgetFolder(agentId: string): void {
+    if (getCodingAgent(this.deps.db.sqlite, agentId) || this.hasUnresolvedRuns(agentId)) return
+    try {
+      forgetAgentFolder(this.deps.home, agentId)
+    } catch (error) {
+      this.deps.onError?.(error)
+    }
   }
 
   /**

@@ -31,6 +31,7 @@ export class ServerLifecycle {
   desks: ServerDesks | undefined
   dualServer: DualServer | undefined
   fakeVaultDir: string | undefined
+  fakePerson: string | undefined
   guideApp: FastifyInstance | undefined
   holdRecovery: { stop(): Promise<void> } | undefined
   homeLock: ReturnType<typeof acquireHomeLock> | undefined
@@ -96,6 +97,7 @@ export class ServerLifecycle {
         // After the agents: nobody opens one any more.
         await this.desks?.close()
         await this.coding?.close()
+        if (this.fakePerson) rmSync(this.fakePerson, { recursive: true, force: true })
         await this.outbox?.stop()
       } finally {
         await this.denialSweep

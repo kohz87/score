@@ -207,12 +207,50 @@ test('Score’s own runtime, its model providers, checks and knowledge know noth
     ).toBe(true)
 })
 
-test('Antigravity’s own folder is named only as one that agents may not read, and its keys nowhere', () => {
+test('Antigravity’s own folder is named only where it is locked and where no agent may be, its keys nowhere', () => {
   expect(mentions(/\.gemini\b/)).toEqual([
-    'runtimes/coding/service-cli.ts', // in `denyFiles`
+    'runtimes/confine/antigravity.ts', // shown read-only inside the lock (RT.CC-4)
     'workspace/policy.ts', // no workspace may be there
   ])
   expect(
     mentions(/GOOGLE_APPLICATION_CREDENTIALS|oauth_creds|ANTIGRAVITY_(?:TOKEN|API_KEY)/),
   ).toEqual([])
+})
+
+// RT.CC-4: Antigravity runs only inside Score's lock.
+test('no setting takes the lock away: the server never hands the runtime another one, and nothing names the bypass', () => {
+  expect(mentions(/\bLockDeps\b|\blockTurn\b/)).toEqual([
+    'runtimes/coding/service-launch.ts', // the only caller
+    'runtimes/coding/service-types.ts', // the type of what a test may hand in
+    'runtimes/coding/turn-lock.ts',
+  ])
+  const made = sources.filter((file) => /\bnew CodingRuntime\(/.test(file.text))
+  expect(made.map((file) => file.rel)).toEqual(['start-server.ts'])
+  expect(made[0].text).not.toMatch(/\block\s*[:,}]/)
+  expect(mentions(/dangerously-skip-permissions/)).not.toContain('runtimes/coding/antigravity.ts')
+  const text = (rel) => sources.find((file) => file.rel === rel).text
+  expect(text('runtimes/coding/turn-lock.ts').match(/process\.env\.?\w*/g)).toEqual([
+    'process.env.XDG_RUNTIME_DIR', // what the probe must find hidden
+  ])
+  expect(text('runtimes/coding/antigravity.ts')).toMatch(/^ {2}onlyLocked: true,$/m)
+})
+
+test('both ways a turn is started lie behind the one line that asks for the lock', () => {
+  // `unit.launch` and the fallback's `spawnCli` are called in one function, after its first statement.
+  expect(mentions(/\bspawnCli\b/).sort()).toEqual([
+    'runtimes/coding/process-spawn.ts',
+    'runtimes/coding/process.ts',
+    'runtimes/coding/service-launch.ts',
+    'runtimes/coding/service-types.ts', // its type
+    'runtimes/coding/sign-in.ts', // Codex' own sign-in, no turn
+  ])
+  expect(mentions(/\bunit\.launch\(/)).toEqual(['runtimes/coding/service-launch.ts'])
+  const { text } = sources.find((file) => file.rel === 'runtimes/coding/service-launch.ts')
+  const gate = text.indexOf('.onlyLocked && !command.open)')
+  const from = text.indexOf('protected async launchAttempt(')
+  expect(from).toBeGreaterThan(-1)
+  expect(gate).toBeGreaterThan(from)
+  const starts = [...text.matchAll(/\bunit\.launch\(|(?:\?\?|=)\s*spawnCli\b|\bspawnCli\)?\(/g)]
+  expect(starts).toHaveLength(2)
+  for (const { index } of starts) expect(index).toBeGreaterThan(gate)
 })

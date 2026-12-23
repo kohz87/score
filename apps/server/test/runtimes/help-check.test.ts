@@ -24,7 +24,9 @@ test('Antigravity (RT.CC-2): every flag a turn can use is checked, with the word
   // The real text of 1.6.1.
   expect(helpMismatch(help('antigravity'), agy)).toBeNull()
   const checked = agy.flags.map((entry) => entry.flag)
-  for (const permission of ['read-only', 'workspace-write', 'full'] as const)
+  // RT.CC-4: no turn may skip the program's own rules, so Score asks nothing about that flag.
+  expect(checked).not.toContain('--dangerously-skip-permissions')
+  for (const permission of ['read-only', 'workspace-write'] as const)
     for (const flag of DRIVERS.antigravity
       .buildArgs({ ...base, prompt: 'hello', permission, sessionId: 's', model: 'm' })
       .filter((arg) => arg.startsWith('-')))

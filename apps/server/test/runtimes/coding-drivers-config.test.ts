@@ -195,13 +195,8 @@ test('antigravity argv per permission level; the prompt is in argv, bare slash/d
     'accept-edits',
     '--sandbox',
   ])
-  expect(args('full')).toEqual([
-    '-p',
-    'hello',
-    '--output-format',
-    'stream-json',
-    '--dangerously-skip-permissions',
-  ])
+  // RT.CC-4: Score's lock is what holds it, and there is none at full access.
+  expect(() => args('full')).toThrow(/doesn’t run Antigravity with full access/)
   expect(args('read-only', { sessionId: 'abc', model: 'm1' }).slice(-4)).toEqual([
     '--conversation',
     'abc',

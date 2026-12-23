@@ -191,7 +191,8 @@ export const CodingAgentCreateSchema = z
     /**
      * Codex can read every file the owner's user can (its sandbox limits writes and commands, not reads; live-checked
      * 2026-10-10). Creating one needs this acknowledgement (owner decision: allow with a clear warning), and so do Claude
-     * Code (RT.CC-1) and Antigravity (RT.CC-2): only the program's own rules or sandbox keep it from some folders.
+     * Code (RT.CC-1), which only its own rules keep from some folders, and Antigravity (RT.CC-2): Score's lock keeps it in
+     * its folder (RT.CC-4), but it uses the network and its own Google sign-in.
      */
     acknowledgeReads: z.literal(true).optional(),
   })
