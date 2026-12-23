@@ -62,10 +62,10 @@ test('the page of each destination, and what lies under it, marks that destinati
   }
 })
 
-test('the shipped rail has the thirteen destinations in four groups, and only the phone items are flagged', () => {
+test('the shipped rail has the twelve destinations in four groups, and only the phone items are flagged', () => {
   const groups = railGroups(RAIL_ITEMS)
   expect(groups.map((group) => group.map((item) => item.label))).toEqual([
-    ['Chats', 'Tasks', 'Workflows', 'Needs you'],
+    ['Chats', 'Tasks', 'Workflows'],
     ['Code', 'Knowledge', 'Boards', 'Apps'],
     ['Screens', 'Agents', 'Reports'],
     ['Connectors', 'Settings'],
@@ -73,7 +73,6 @@ test('the shipped rail has the thirteen destinations in four groups, and only th
   expect(RAIL_ITEMS.filter((item) => item.phone).map((item) => item.label)).toEqual([
     'Chats',
     'Tasks',
-    'Needs you',
     'Screens',
   ])
   expect(new Set(RAIL_ITEMS.map((item) => item.view)).size).toBe(RAIL_ITEMS.length)

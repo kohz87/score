@@ -1,18 +1,9 @@
-/* Needs you page: its cards are one 860px column (prototype work.js V['needs-you']), which begins where every page begins.
-   Cards inside it keep their own styles. */
-[data-ui='bold'] .bold-needs-page.page {
+/* The cards of everything that waits, in the bell's panel (needs-panel.css): a group for each chat, one card under another.
+   The cards keep their own styles. */
+[data-ui='bold'] .bold-needs-page {
+  display: flex;
+  flex-direction: column;
   gap: var(--s6);
-}
-
-[data-ui='bold'] .bold-needs-page > :not(.bold-sr-only) {
-  width: 100%;
-  max-width: 860px;
-}
-
-/* The sentence belongs to the title, not to the first section. */
-[data-ui='bold'] .bold-needs-lede {
-  margin: calc(-1 * var(--s5)) 0 0;
-  color: var(--muted);
 }
 
 [data-ui='bold'] .bold-needs-empty {

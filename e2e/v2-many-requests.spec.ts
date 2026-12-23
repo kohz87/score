@@ -78,7 +78,11 @@ async function open(page: Page, path = '/b?job=job-activity') {
   return { sent, requests }
 }
 
-const cards = (page: Page) => page.locator('[data-pin-key^="approval:"]')
+// Where the bell's panel is open its card is the one in reach: the chat behind it draws the same request.
+const cards = (page: Page) =>
+  page
+    .locator('.bold-needs-panel [data-pin-key^="approval:"]')
+    .or(page.locator('.bold-shell:not(:has(.bold-needs-panel)) [data-pin-key^="approval:"]'))
 const answerButton = (page: Page, name: 'Allow' | 'Don’t allow') =>
   cards(page).locator('.bold-approval-actions').getByRole('button', { name, exact: true })
 const showing = (page: Page, n: number) =>
@@ -190,7 +194,7 @@ for (const size of sizes) {
       expect(Math.abs((await reading.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
     })
 
-    test('Needs you lets answered ones leave too, and Activity keeps them all', async ({
+    test('the bell’s panel lets answered ones leave too, and Activity keeps them all', async ({
       page,
     }) => {
       const { requests } = await open(page, '/b/needs-you')

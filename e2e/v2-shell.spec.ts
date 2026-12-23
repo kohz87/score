@@ -20,7 +20,6 @@ const titled = [
   { path: '/b/workflows', title: 'Workflows' },
   { path: '/b/agents', title: 'Agents' },
   { path: '/b/screens', title: 'Screens' },
-  { path: '/b/needs-you', title: 'Needs you' },
   { path: '/b/reports', title: 'Reports' },
   { path: '/b/connectors', title: 'Connectors' },
 ] as const
@@ -99,11 +98,12 @@ async function geometry(page: Page, width: number) {
 async function keyboard(page: Page, width: number) {
   await open(page, '/b/agents', 'Agents')
   if (!phoneAt(width)) {
+    // The bell says its number and no word (RT.U1-30).
     await tabsThrough(page, '.bold-rail .word', [
+      '',
       'Chats',
       'Tasks',
       'Workflows',
-      'Needs you',
       'Code',
       'Knowledge',
       'Boards',
@@ -123,7 +123,7 @@ async function keyboard(page: Page, width: number) {
     )
     return
   }
-  await tabsThrough(page, '.bold-tabbar button >> nth=0', ['Tasks', 'Needs you', 'Screens', 'More'])
+  await tabsThrough(page, '.bold-tabbar button >> nth=0', ['Tasks', '', 'Screens', 'More'])
   const more = shellNav(page).getByRole('button', { name: 'More' })
   const sheet = page.getByRole('dialog', { name: 'Go to' })
   await page.keyboard.press('Enter')
@@ -134,7 +134,6 @@ async function keyboard(page: Page, width: number) {
     'Chats',
     'Tasks',
     'Workflows',
-    'Needs you',
     'Code',
     'Knowledge',
     'Boards',

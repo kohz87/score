@@ -92,8 +92,12 @@ Exchanges stop by themselves when the agents agree. When one can't go on without
 
 ![The needs-you cards: an exchange that used its turns and two approval requests](screenshots/needs-you.png)
 
-Anything that needs your decision sits pinned above the conversation, with "N more need you" to open the rest. No theme
-can hide, cover or relabel these cards. The kinds:
+Anything that needs your decision shows as a card in its chat. The **bell** at the top of the rail (on a phone in the bottom
+bar) collects all of them: its number says how many things wait, and there is no number when nothing does. Press it and a
+panel opens over the page you are on, with the same cards grouped by chat, newest first. Answer right there; an answered card
+goes at once. **Open chat** leads to where it was asked. Escape, a press beside the panel or the bell again closes it, and what
+you had typed in a card is still there when you open it again. No theme can hide, cover or relabel the bell, the panel or the
+cards. The kinds:
 
 - **An approval** (an agent wants to run a risky command or install something): **Allow**, **Don't allow**, or **More**
   for **Approve for this session** and **Always allow for <agent>**. If the answer can't be delivered, the card says so
@@ -123,7 +127,7 @@ can hide, cover or relabel these cards. The kinds:
 
 ![An agent's question: "Which branch should I use?" with two options](screenshots/question.png)
 
-An agent can stop to ask you something. The question shows under Needs you, in the room, in your one-to-one with that
+An agent can stop to ask you something. The question shows under the bell, in the room, in your one-to-one with that
 agent and on the dock. Answer in writing, pick an option, or pick several. Answered or ended questions leave a short
 line in the conversation.
 

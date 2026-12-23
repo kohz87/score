@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { humanGuard } from '../auth/human.ts'
 import { createFanout, type FanoutOptions } from '../hub/fanout.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { serveStream, type StreamOptions } from '../hub/sse.ts'
@@ -16,7 +17,9 @@ export interface StreamRouteOptions extends Omit<StreamOptions, 'fanout' | 'logE
 export function registerStreamRoute(app: FastifyInstance, options: StreamRouteOptions): void {
   const fanout = createFanout(options.ingest, options.fanoutOptions)
   app.addHook('preClose', async () => fanout.close())
-  app.get('/api/stream', async (request, reply) => {
+  // Every event may hold what people and agents wrote, so in every mode only a paired browser gets the stream. An unpaired
+  // one is told so and nothing else: no hello, no epoch, no head.
+  app.get('/api/stream', { preHandler: humanGuard(app.pairing) }, async (request, reply) => {
     const query = QuerySchema.parse(request.query)
     const input = request.headers['last-event-id'] ?? query.since
     const cursor = input === undefined ? undefined : CursorSchema.parse(input)

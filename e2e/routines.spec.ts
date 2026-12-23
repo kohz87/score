@@ -100,15 +100,18 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
-test('the fake server lists routines for an agent and rejects unpaired writes', async ({
-  request,
-}) => {
-  const list = await request.get('/api/agents/builder/routines')
-  expect(list.ok()).toBe(true)
-  expect(await list.json()).toEqual({ items: [], needsPairing: true })
-  const create = await request.post('/api/agents/builder/routines', {
-    headers: { 'x-score-client': 'web' },
-    data: { title: 'x', schedule: '1h', prompt: 'y' },
+test.describe('a browser that is not paired', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+  test('the fake server lists routines for an agent and rejects unpaired writes', async ({
+    request,
+  }) => {
+    const list = await request.get('/api/agents/builder/routines')
+    expect(list.ok()).toBe(true)
+    expect(await list.json()).toEqual({ items: [], needsPairing: true })
+    const create = await request.post('/api/agents/builder/routines', {
+      headers: { 'x-score-client': 'web' },
+      data: { title: 'x', schedule: '1h', prompt: 'y' },
+    })
+    expect([401, 403]).toContain(create.status())
   })
-  expect([401, 403]).toContain(create.status())
 })

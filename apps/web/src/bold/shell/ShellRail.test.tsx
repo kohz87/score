@@ -17,6 +17,9 @@ function props(overrides: Partial<NavProps> = {}): NavProps {
     view: 'room' as View,
     badge: '3',
     needsLabel: 'Needs you, 3 waiting',
+    needsOpen: false,
+    onNeeds: vi.fn(),
+    bellRef: createRef<HTMLButtonElement>(),
     inert: false,
     onGo: vi.fn(),
     moreOpen: false,
@@ -32,11 +35,12 @@ test('the rail lists the destinations in the prototype’s order, and nothing it
   const labels = Array.from(nav.querySelectorAll('button.bold-rail-item')).map(
     (button) => button.textContent,
   )
+  // RT.U1-30: the bell has no word of its own, only its number, and stands first.
   expect(labels).toEqual([
+    '3',
     'Chats',
     'Tasks',
     'Workflows',
-    'Needs you3',
     'Code',
     'Knowledge',
     'Boards',
@@ -51,13 +55,14 @@ test('the rail lists the destinations in the prototype’s order, and nothing it
   expect(nav.querySelector('.bold-rail-space')).not.toBeNull()
 })
 
-test('the active destination is the current page, and the Needs you item keeps its full name and count', () => {
+test('the active destination is the current page, and the bell says its full name and count', () => {
   render(<ShellRail {...props({ view: 'tasks' })} />)
   const tasks = screen.getByRole('button', { name: 'Tasks' })
   expect(tasks.getAttribute('aria-current')).toBe('page')
   expect(tasks.classList.contains('on')).toBe(true)
   const needs = screen.getByRole('button', { name: 'Needs you, 3 waiting' })
   expect(needs.getAttribute('aria-current')).toBeNull()
+  expect(needs.getAttribute('data-protected')).toBe('raised')
   const count = needs.querySelector('.bold-nav-count')
   expect(count?.textContent).toBe('3')
   expect(count?.getAttribute('data-protected')).toBe('inline-flex')
@@ -66,6 +71,23 @@ test('the active destination is the current page, and the Needs you item keeps i
 test('no count is drawn when the badge is null', () => {
   render(<ShellRail {...props({ badge: null })} />)
   expect(document.querySelector('.bold-nav-count')).toBeNull()
+})
+
+test.each([
+  ['rail', ShellRail],
+  ['phone bar', ShellTabBar],
+])('the bell of the %s opens the panel, says so, and never scrolls away', (_, Bar) => {
+  const p = props()
+  const { rerender } = render(<Bar {...p} />)
+  const bell = screen.getByRole('button', { name: 'Needs you, 3 waiting' })
+  expect(bell.getAttribute('aria-haspopup')).toBe('dialog')
+  expect(bell.getAttribute('aria-expanded')).toBe('false')
+  expect(bell.closest('.bold-rail-scroll')).toBeNull()
+  fireEvent.click(bell)
+  expect(p.onNeeds).toHaveBeenCalledOnce()
+  expect(p.onGo).not.toHaveBeenCalled()
+  rerender(<Bar {...p} needsOpen />)
+  expect(bell.getAttribute('aria-expanded')).toBe('true')
 })
 
 test('Settings is protected in the rail', () => {
@@ -139,7 +161,7 @@ test('the phone bar holds the phone destinations, then More, then Settings', () 
   render(<ShellTabBar {...props({ view: 'screens' })} />)
   const nav = screen.getByRole('navigation', { name: 'Main' })
   const labels = Array.from(nav.querySelectorAll('button')).map((button) => button.textContent)
-  expect(labels).toEqual(['Chats', 'Tasks', 'Needs you3', 'Screens', 'More', 'Settings'])
+  expect(labels).toEqual(['Chats', 'Tasks', '3', 'Screens', 'More', 'Settings'])
   expect(screen.getByRole('button', { name: 'Screens' }).getAttribute('aria-current')).toBe('page')
   const more = screen.getByRole('button', { name: 'More' })
   expect(more.getAttribute('aria-haspopup')).toBe('dialog')
@@ -176,7 +198,7 @@ test('More lists every destination, Search and Terminal, and a pick closes the s
   )
   const sheet = screen.getByRole('dialog', { name: 'Go to' })
   expect(sheet.isConnected).toBe(true)
-  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(15)
+  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(14)
   expect(screen.getByRole('button', { name: 'Agents' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('data-protected')).toBe(
     'raised',

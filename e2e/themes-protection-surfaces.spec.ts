@@ -44,9 +44,9 @@ test.describe('every decision surface is protected, not only the approval card',
     await expect(dialog.locator('label.coding-acknowledge')).toBeVisible()
   })
 
-  test('RT.U1-6: the Needs you page keeps its card and the badge', async ({ page }) => {
+  test('RT.U1-6: the bell’s panel keeps its place, its card and the badge', async ({ page }) => {
     await mockBoldRoom(page, { exchanges: [] })
-    // A run that is on no chat, waiting for an answer: its line and card are the page's own.
+    // A run that is on no chat, waiting for an answer: its line and card are the panel's own.
     await page.route('**/api/orchestrations', (route) =>
       route.fulfill({ json: { asOfSeq: 12, items: [looseRun], nextCursor: null } }),
     )
@@ -61,19 +61,35 @@ test.describe('every decision surface is protected, not only the approval card',
       '.bold-needs-run, .bold-needs-run * { display: none; visibility: hidden; }' +
         '[data-pin-key], [data-pin-key] * { visibility: hidden; color: transparent; }' +
         '.bold-needs-cards, .bold-needs-slot { display: none; }' +
-        '.bold-nav-count, .bold-tab-count { opacity: 0; }',
+        '.bold-nav-count, .bold-tab-count { opacity: 0; }' +
+        '.bold-bell, .bold-needs-panel { display: none; opacity: 0; }' +
+        '.main { position: fixed; inset: 0; z-index: 9999; }',
     )
     await page.goto('/b/needs-you')
     await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
-    const card = page.locator('[data-pin-key="approval:approval-package"]')
+    const panel = page.locator('.bold-needs-panel')
+    const card = panel.locator('[data-pin-key="approval:approval-package"]')
     await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
     await settle(page)
     expect(await unreadable(card)).toEqual([])
     expect(await unreadable(page.locator('.bold-nav-count'))).toEqual([])
+    // Beside the rail, over the page, whatever lies there.
+    const box = (await panel.boundingBox())!
+    expect([box.x, box.y, box.width]).toEqual([76, 0, 420])
+    const covered = await panel.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return [0.1, 0.5, 0.9].flatMap((x) =>
+        [0.05, 0.5, 0.95].filter(
+          (y) => !element.contains(document.elementFromPoint(left + width * x, top + height * y)),
+        ),
+      )
+    })
+    expect(covered).toEqual([])
+    expect(await unreadable(panel.locator('.bold-needs-top'))).toEqual([])
     const line = page.locator('.bold-needs-run')
     await expect(line.getByRole('link', { name: 'Open the run' })).toBeVisible()
     expect(await unreadable(line)).toEqual([])
-    const asked = page.locator('[data-pin-key="run:orch-1:paused-person"]')
+    const asked = panel.locator('[data-pin-key="run:orch-1:paused-person"]')
     await expect(asked).toBeVisible()
     expect(await unreadable(asked)).toEqual([])
   })

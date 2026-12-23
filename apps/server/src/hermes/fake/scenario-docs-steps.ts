@@ -60,5 +60,20 @@ export function createDocsScenarioSteps(context: ScenarioContext): ScenarioStep[
       kind: 'approval.updated',
       data: { ...docsApproval, phase: 'withdrawn', status: 'withdrawn' },
     },
+    // The story ends its own task: the next round brings a new one (RT.U1-30).
+    {
+      at: 9760,
+      kind: 'task.upserted',
+      data: {
+        ...docsTask,
+        column: 'done',
+        hermesStatus: 'done',
+        badge: null,
+        progress: 1,
+        elapsedSec: 176,
+        note: 'The notes are published',
+        updatedAt: time(9760),
+      },
+    },
   ]
 }

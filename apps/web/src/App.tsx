@@ -18,7 +18,6 @@ import { BoldRecipesPage } from './bold/BoldRecipes.tsx'
 import { BoldTasksPage } from './bold/BoldTasks.tsx'
 import { BoldRepeatingPage } from './bold/repeating/BoldRepeating.tsx'
 import { BoldScreensPage } from './bold/BoldScreens.tsx'
-import { BoldNeedsYouPage } from './bold/needs/BoldNeedsYou.tsx'
 import { BoldReportsPage } from './bold/BoldReports.tsx'
 import { BoldConnectors } from './bold/connectors/BoldConnectors.tsx'
 import { movedPath } from './bold/workflows/old-links.ts'
@@ -44,6 +43,13 @@ export function hashOf(
 function keepAll(request: Request, path: string) {
   const url = new URL(request.url)
   return `${path}${url.search}${hashOf(url)}`
+}
+
+/** Chats with the bell's panel open (BoldShellFrame reads `needs` and takes it out of the address). */
+function needsAddress(request: Request) {
+  const url = new URL(request.url)
+  url.searchParams.set('needs', '1')
+  return `/b?${url.searchParams}${hashOf(url)}`
 }
 
 /** The new shell's address for an old classic one (3.0.0: the classic shell is gone), query and hash kept. */
@@ -131,8 +137,9 @@ export const appRoutes: RouteObject[] = [
           { path: 'workflows/:workflowId', Component: BoldRecipesPage },
           ...MOVED_BOLD_PATHS.map((path): RouteObject => ({ path, loader: movedLoader })),
           { path: 'screens', Component: BoldScreensPage },
-          // Decision 190: Needs you, Reports and Connectors are rail pages of their own.
-          { path: 'needs-you', Component: BoldNeedsYouPage },
+          // RT.U1-30: what needs you is the bell's panel, over any page. Its old address opens Chats with the panel open.
+          { path: 'needs-you', loader: ({ request }) => redirect(needsAddress(request)) },
+          // Decision 190: Reports and Connectors are rail pages of their own.
           { path: 'reports', Component: BoldReportsPage },
           { path: 'connectors', Component: BoldConnectors },
           {
