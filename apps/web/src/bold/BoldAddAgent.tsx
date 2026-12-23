@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@score/contract'
+import { signsInHere, type AgentSummary } from '@score/contract'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
@@ -10,6 +10,7 @@ import {
 } from '../routes/team/CodingAgent.tsx'
 import { ModelPicker as CodingModelPicker } from '../routes/team/ModelPicker.tsx'
 import { RuntimeQuotaLine } from '../routes/team/QuotaMeters.tsx'
+import { CodexSignIn } from './providers/CodexSignIn.tsx'
 import { availableStyle } from './bold-add-agent.ts'
 import { AddedView } from './BoldAddAgentAdded.tsx'
 import { Appearance } from './BoldAddAgentAppearance.tsx'
@@ -303,6 +304,7 @@ function CodingAgentPanel({
               </p>
             )}
             {usable && <RuntimeQuotaLine runtime={runtime} />}
+            {usable && signsInHere(runtime) && <CodexSignIn saysSignedIn />}
             <button
               type="button"
               className="link"

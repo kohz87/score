@@ -164,7 +164,7 @@ export default defineConfig({
           timeout: 300_000,
         },
         {
-          command: `rm -rf ${providersHome}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'v2-providers.log')}`,
+          command: `rm -rf ${providersHome} ${join(runDir, 'v2-providers-codex-home')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'v2-providers.log')}`,
           env: {
             SCORE_HOME: providersHome,
             TMPDIR: scratch,

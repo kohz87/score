@@ -3,7 +3,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { agents, disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
 import { EndpointsCard } from './EndpointsCard.tsx'
-import { EnginesCard } from './EnginesCard.tsx'
 import { PricesCard } from './PricesCard.tsx'
 import { button, field, provider, reader, refusal, serve } from './providers-test-utils.tsx'
 
@@ -115,34 +114,6 @@ test('a key from the environment has no key button', async () => {
   renderInRoom(<EndpointsCard agents={team} />)
   expect(await screen.findByText('Key …wxyz, from the environment')).toBeDefined()
   expect(screen.queryByRole('button', { name: /key/i })).toBeNull()
-})
-
-test('Engines says how each signs in, and never that Codex is signed in', async () => {
-  const program = (runtime: string, label: string) => ({
-    runtime,
-    label,
-    state: 'ready',
-    version: '0.160.1',
-    testedVersions: ['0.160.1'],
-    quota: '',
-    message: null,
-    unverifiedPermissions: [],
-    warning: null,
-  })
-  serve({
-    'GET model-providers': () => Response.json({ items: [] }),
-    'GET coding-agents/runtimes': () =>
-      Response.json({ items: [program('codex', 'Codex'), program('claude-code', 'Claude Code')] }),
-  })
-  renderInRoom(<EnginesCard />)
-  await waitFor(() =>
-    expect(screen.getAllByRole('row').map((row) => row.textContent)).toEqual([
-      'EngineHow it signs inStatus',
-      'Score runtimeAPI keys belowNeeds an endpoint',
-      'CodexSign in with ChatGPT, inside CodexInstalled',
-      expect.stringMatching(/^HermesCurrent engine, while the move happens/),
-    ]),
-  )
 })
 
 const status: PriceStatus = {

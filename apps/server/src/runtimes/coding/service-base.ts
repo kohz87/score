@@ -2,6 +2,7 @@ import type { CodingModelsResponse, CodingUsage } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
 import type { CliLocator } from './cli.ts'
+import { CodingSignIn } from './sign-in.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
 import type { BackendStatus } from './unit-backend.ts'
 
@@ -18,7 +19,15 @@ export class CodingRuntimeBase {
   protected readonly reapers = new Map<string, Promise<boolean>>()
   protected readonly wakers = new Set<() => void>()
 
-  constructor(protected readonly deps: CodingRuntimeDeps) {}
+  /** Codex's sign-in with ChatGPT (RT.CX-1). */
+  readonly signIn: CodingSignIn
+
+  constructor(protected readonly deps: CodingRuntimeDeps) {
+    this.signIn = new CodingSignIn({
+      locator: deps.locator,
+      ...(deps.graceMs === undefined ? {} : { graceMs: deps.graceMs }),
+    })
+  }
 
   /** How coding runs are launched right now, with the capability check behind it (docs/API-CONTRACT.md §8). */
   backend(): BackendStatus {

@@ -89,6 +89,8 @@ export const protectedClasses = [
   'bold-connect-panel',
   // RT.R2-13: a key for Score's own endpoint, with everyone who could read it
   'bold-key-panel',
+  // RT.CX-1: signing Codex in: the address, the one-time code and the security password
+  'bold-sign-in',
   'bold-tool-add',
   // 2.0.3: the inline confirm before removing a provider, tool server or messaging connection
   'bold-remove-confirm',

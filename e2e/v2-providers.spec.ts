@@ -228,3 +228,47 @@ test('three widths, dark and light: nothing wider than the page, no target under
       await noSideways(`${where} agent`)
     }
 })
+
+// RT.CX-1. The fake Codex signs itself in 12 seconds after it printed its code; no address is called.
+test('Codex is signed in from the browser: Settings and Add an agent show one sign-in', async () => {
+  test.setTimeout(120_000)
+  const at = page.getByRole('group', { name: 'Sign in to Codex' })
+  const codex = page.getByRole('row', { name: /^Codex/ })
+  const begin = async () => {
+    await at.getByRole('button', { name: 'Sign in with ChatGPT' }).click()
+    await page.keyboard.type(PASSWORD)
+    await page.keyboard.press('Enter')
+    await expect(at.getByText('TEST-00000')).toBeVisible({ timeout: 20_000 })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(CONNECTIONS)
+  await expect(codex).toContainText('Not signed in')
+  await begin()
+  await expect(codex).toContainText('Signing in…')
+  await expect(at.getByRole('link', { name: /auth\.openai\.com\/codex\/device/ })).toHaveAttribute(
+    'target',
+    '_blank',
+  )
+  await at.getByRole('button', { name: 'Cancel' }).click()
+  await expect(at).toContainText('The sign-in was cancelled.', { timeout: 20_000 })
+  await expect(codex).toContainText('Not signed in')
+
+  // On a phone, in the dialog: the agent's own form is not sent, and Settings finds the same sign-in.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/b/agents?add=agent')
+  const dialog = page.getByRole('dialog', { name: 'Add an agent' })
+  await dialog.getByRole('radio', { name: /A coding tool/ }).click()
+  await begin()
+  await expect(dialog.getByRole('button', { name: 'Add coding agent' })).toBeVisible()
+  await noSideways('the code in the dialog')
+  for (const target of await at.getByRole('button').all())
+    expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+  await page.goto(CONNECTIONS)
+  await expect(at.getByText('TEST-00000')).toBeVisible()
+  await noSideways('the code in Settings')
+  await expect(codex).toContainText('Signed in', { timeout: 40_000 })
+  await expect(at).toHaveCount(0)
+  await page.goto('/b/agents?add=agent')
+  await dialog.getByRole('radio', { name: /A coding tool/ }).click()
+  await expect(dialog.getByText('Codex is signed in.')).toBeVisible()
+})

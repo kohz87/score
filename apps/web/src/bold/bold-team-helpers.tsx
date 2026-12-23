@@ -183,6 +183,8 @@ beforeEach(() => {
         teamState.runtimeCalls += 1
         return Promise.resolve(Response.json({ items: codingRuntimes }))
       }
+      if (url.pathname === '/api/coding-agents/runtimes/codex/sign-in')
+        return Promise.resolve(Response.json({ status: 'signed_out', run: null }))
       if (url.pathname === '/api/coding-agents/runtimes/claude-code/models')
         return Promise.resolve(Response.json({ models: [], source: 'aliases' }))
       if (url.pathname === '/api/coding-agents/runtimes/codex/models')

@@ -366,13 +366,25 @@ If a theme fails to load or damages a protected part such as an approval, Score 
 ## Coding agents
 
 Codex can join the team next to your Hermes agents: **Team › Add an agent › A coding tool**. It uses your own CLI login
-and plan quota, so install and sign in to the CLI first. Choose a name, a workspace folder and a permission level (the form
+and plan quota, so install the CLI first and sign it in (below). Choose a name, a workspace folder and a permission level (the form
 shows whether Codex is installed and whether Score has tested its version):
 
 - **Read only**: looks at files, changes nothing;
 - **Workspace write**: edits files in its workspace (the default);
 - **Full access**: no sandbox, anything it is told runs as your user. It needs the security password, and so does raising
   an agent to it later.
+
+**Signing Codex in.** **Settings › Connections › Engines** says whether Codex is signed in, and so does the form above. If it
+isn't, press **Sign in with ChatGPT**, type your security password and press **Get a code**. Open the page Score shows, sign in to
+ChatGPT there and type the code. Score sees when it is done; you can close the window meanwhile and find the sign-in again in
+either place. **Cancel** ends it. Codex agents then use that ChatGPT account and its plan. Never type a code someone else sent you, and
+give yours to nobody.
+
+- *ChatGPT or Score says it isn't allowed:* turn on device code login in ChatGPT's security settings and start again. In a company or
+  school workspace, its admin has to allow it.
+- *Codex answered in a way Score doesn't know:* run `codex login` in a terminal on the computer Score runs on, then press **Check
+  again**.
+- To sign out, run `codex logout` in a terminal there.
 
 Claude Code and Antigravity are turned off in this version. An agent you already made with one keeps its page, its history
 and its spend, says **Turned off**, takes no new work, and can be removed.
