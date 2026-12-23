@@ -1119,6 +1119,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/tool-text.ts` — every tool result: keys out, then the cut; `cutText` also says whether something was left out.
 - `apps/server/src/runtimes/score/tools/workspace-rules.ts` — AGENTS.md for the prompt.
 - `apps/server/src/net/address.ts` — what kind of address some bytes are; only `public` is open to everybody. Also the IPv4 address inside an IPv6 one, and whether an address is a neighbour's.
+- `apps/server/src/net/checked-connect.ts` — `checkedConnect`: an open connection to a public address that was checked, for a desk's proxy; `canonicalHost`, the one spelling of a host.
 - `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, own addresses, TCP, TLS), `pinned-error.ts` (codes).
 - `apps/server/src/net/pinned-fetch.ts` — the same as a `fetch`, for a model provider on this computer or its network.
 - `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks), `listing.ts` (lists a server; `createTurnTools`: the tools of a turn, listed again after five minutes).
@@ -1688,6 +1689,13 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
 - `apps/server/src/desks/view/png.ts` — RGBX to PNG.
 - `apps/server/src/desks/view/screens.ts` — screen registry, safety checks, frames, takeover input.
+- `apps/server/src/desks/` — the screens of Score's own agents; `types.ts` says what a desk is and which sockets lead out.
+- `apps/server/src/desks/proxy/` — the only way out of a desk: to public addresses, never to this computer, its network or Score.
+- `apps/server/src/desks/proxy/desk-proxy.ts` — `createDeskProxy` and its limits: what is refused, tunnels, plain requests, closing a desk.
+- `apps/server/src/desks/proxy/request-head.ts` — reads a request and says which of its lines go on; `refusals.ts` — Score's own answers.
+- `apps/server/src/desks/proxy/link.ts` — one connection with its other half: silence, counting, waiting for a slow reader, the end.
+- `apps/server/src/desks/proxy/seen-hosts.ts` — which hosts a desk reached, for the page and the log; names only.
+- `apps/server/src/desks/proxy/serve-on-file.ts` — the file socket, mode 0600.
 - `apps/server/src/start-server-work.ts` — joins Score's tasks and jobs: recovery, wake, 30 s tick, close.
 - `apps/server/src/start-server-work-seed.ts` — fake mode's tasks and jobs (`SCORE_E2E_SEED_WORK=1`).
 - `apps/server/src/history-reset-work.ts` — ends Score's own work on a history reset.
@@ -1808,6 +1816,7 @@ likely to be the entry point for a change.
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and the gaps that are open (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
+- `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.
