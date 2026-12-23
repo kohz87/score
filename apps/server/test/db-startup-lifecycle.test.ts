@@ -23,6 +23,8 @@ test('startup opens and migrates the configured database before building and lis
     port: expect.any(Object),
     coding: expect.any(Object),
     score: expect.any(Object),
+    work: expect.any(Object),
+    hermesCopy: expect.any(Object),
     knowledge: expect.any(Object),
     orchestrator: expect.any(Object),
     outbox: mocks.outbox,
