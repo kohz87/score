@@ -1,6 +1,13 @@
 import { APP_SCRIPTS_MAX } from '@score/contract'
+import { createHash } from 'node:crypto'
 import { expect, test } from 'vitest'
+import { OWN_SCRIPT } from '../../src/apps/own-script.ts'
 import { appPage, GUARD } from '../../src/apps/page.ts'
+
+/** Score's own script is the only one that runs. */
+const OWN_ONLY = `script-src 'sha256-${createHash('sha256')
+  .update(GUARD + OWN_SCRIPT)
+  .digest('base64')}';`
 
 const held = (html: string) =>
   appPage(html)
@@ -14,10 +21,15 @@ test('the policy allows no address, no text as code, and names the two frames', 
   const [first, second, ...more] = policy.split(', ')
   // A hash alone would let in a script from any address that names it in `integrity`, and the request says enough.
   expect([second, more]).toEqual(["script-src 'unsafe-inline'", []])
-  expect(first!.replace(/'sha256-[^']*'/, 'HASH').split('; ')).toEqual([
+  expect(
+    first!
+      .replace(OWN_ONLY.slice(11, -1), 'OWN')
+      .replace(/'sha256-[^']*'/, 'HASH')
+      .split('; '),
+  ).toEqual([
     'sandbox allow-scripts',
     "default-src 'none'",
-    'script-src HASH',
+    'script-src HASH OWN',
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'font-src data:',
@@ -63,7 +75,7 @@ test('scripts keep their attributes and their strictness; data stays data', () =
   expect(held(`<script>x('use strict')</script>`)).toContain(`<script>${GUARD}x(`)
   const data = '<script type="application/json">{"a":1}</script>'
   expect(held(data)).toContain(data)
-  expect(appPage(data).policy).toContain("script-src 'none'")
+  expect(appPage(data).policy).toContain(OWN_ONLY)
   expect(left(`<script type="module">const a = 'an important import of data'</script>`)).toEqual([])
 })
 
@@ -118,17 +130,33 @@ test('taking a script out never joins what stood around it', () => {
 test('over the limit of scripts none runs, and the page around says it', () => {
   const page = (count: number) => Array.from({ length: count }, (_, n) => `<script>x(${n})</script>`).join('') // prettier-ignore
   const most = appPage(page(APP_SCRIPTS_MAX))
-  expect(most.policy.match(/'sha256-/g)).toHaveLength(APP_SCRIPTS_MAX)
+  expect(most.policy.match(/'sha256-/g)).toHaveLength(APP_SCRIPTS_MAX + 1) // Score's own.
   // What a proxy usually takes for all headers together.
   expect(most.policy.length).toBeLessThan(6_000)
   expect(most.left).toEqual([])
   expect(most.page).not.toContain('role="status"')
   const over = appPage(page(APP_SCRIPTS_MAX + 1))
-  expect(over.policy).toContain("script-src 'none'")
+  expect(over.policy).toContain(OWN_ONLY)
   expect(over.left).toEqual([{ kind: 'too many scripts', name: `${APP_SCRIPTS_MAX + 1}` }])
   expect(over.page).toContain(
     `<p role="status">This app has ${APP_SCRIPTS_MAX + 1} different scripts, and Score runs at most ${APP_SCRIPTS_MAX}. So none of them runs here. Ask for a page that has them in one script.</p><iframe`,
   )
   // The same script twice needs one hash.
   expect(appPage('<script>x()</script>'.repeat(500)).left).toEqual([])
+})
+
+test('Score’s own script stands before anything of the app, once, also in a page without scripts', () => {
+  for (const html of [
+    '',
+    '<p>x</p>',
+    '<script>x()</script>',
+    '<!doctype html><script type="module">x()</script>',
+  ]) {
+    const [before, after, ...more] = held(html).split(`<script>${GUARD}${OWN_SCRIPT}</script>`)
+    expect(more).toEqual([])
+    expect(before).not.toContain('<script')
+    expect(after!.length > 0).toBe(true)
+  }
+  // It could end itself or hide its own end.
+  expect(OWN_SCRIPT).not.toMatch(/<\/?script|<!--/i)
 })
