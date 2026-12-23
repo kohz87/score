@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { focusOpenedRowSoon, rememberOpenedRow } from './FilesResults.tsx'
+import { focusOpenedRowSoon, rememberOpenedRow } from './opened-row.ts'
 
 describe('focusOpenedRowSoon', () => {
   beforeEach(() => {

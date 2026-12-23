@@ -1,11 +1,13 @@
 import type { MessagePart } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef } from 'react'
 import { Link, useInRouterContext } from 'react-router'
 import { formatBytes } from '../knowledge/knowledge-files.ts'
 import { previewKind, type PreviewKind } from './attachments.ts'
 import { MAX_CSV_ROWS, parseCsv } from './csv.ts'
+import { FileLink } from './FileLink.tsx'
 import { Markdown } from './Markdown.tsx'
+import { MessagePlaceContext, useRoomFiles } from './message-files.ts'
 import { workspaceFileLink } from './workspace-link.ts'
 
 // Previews are text on the page, never a frame of the file: HTML is shown as source, Markdown goes through the chat
@@ -106,8 +108,33 @@ function useText(url: string, enabled: boolean) {
   })
 }
 
-function OpenInWorkspace({ agentId, path }: { agentId: string; path: string }) {
+function OpenInWorkspace({
+  agentId,
+  path,
+  onOpen,
+}: {
+  agentId: string
+  path: string
+  /** In the bold room it opens beside the chat, which this dialog covers. */
+  onOpen: () => void
+}) {
   const inRouter = useInRouterContext()
+  const files = useRoomFiles()
+  const place = useContext(MessagePlaceContext)
+  if (files)
+    return (
+      <FileLink
+        className="chat-doc-button"
+        onOpen={onOpen}
+        row={`chip:copy:${agentId}/${path}`}
+        addressFrom={(search) =>
+          files.linkFor(place?.jobId ?? null, { agentId, path }, search) ??
+          workspaceFileLink(agentId, path)
+        }
+      >
+        Open in workspace
+      </FileLink>
+    )
   const to = workspaceFileLink(agentId, path)
   return inRouter ? (
     <Link className="chat-doc-button" to={to}>
@@ -168,7 +195,13 @@ export function DocumentDialog({ part, onClose }: { part: DocumentPart; onClose:
         <a className="chat-doc-button" href={mediaUrl(part.mediaId, part.name)}>
           Download
         </a>
-        {saved && <OpenInWorkspace agentId={saved.agentId} path={saved.path} />}
+        {saved && (
+          <OpenInWorkspace
+            agentId={saved.agentId}
+            path={saved.path}
+            onOpen={() => dialog.current?.close()}
+          />
+        )}
         <button
           type="button"
           className="chat-doc-button chat-doc-close"

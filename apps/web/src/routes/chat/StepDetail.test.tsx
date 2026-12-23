@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { diffRows } from './diff-lines.ts'
+import { MessagePlaceContext } from './message-files.ts'
 import type { ToolPart } from './message-item-types.ts'
 import { StepDetail } from './StepDetail.tsx'
 
@@ -9,7 +11,10 @@ import { StepDetail } from './StepDetail.tsx'
 const show = (tool: string, args: string, result: string | null) =>
   render(<StepDetail part={{ kind: 'tool', tool, args, result, status: 'ok' } as ToolPart} />)
     .container
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const DIFF = `--- current
 +++ proposed
@@ -116,4 +121,49 @@ test('two places, two files and words around a change are kept; a text without a
   const two = diffRows(`--- a/x\n+++ b/x\n${hunk}--- a/y\n+++ b/y\n${hunk}`)!
   expect(two.filter((row) => row.kind === 'note').map((row) => row.text)).toEqual(['x', 'y'])
   expect(diffRows('--- a\n+++ b\nno change')).toBeNull()
+})
+
+// RT.U1-13: the message holds 500 bytes; the rest is asked for once the step is open.
+function openable(more: number, answer: () => Response) {
+  const asked = vi.fn<(url: RequestInfo | URL) => Promise<Response>>(() =>
+    Promise.resolve(answer()),
+  )
+  vi.stubGlobal('fetch', asked)
+  const client = new QueryClient()
+  const place = { roomId: 'r1', messageId: 'm1', jobId: null, agentId: 'builder' }
+  const part = { kind: 'tool', tool: 'terminal', args: 'pnpm test', status: 'ok', more } as const
+  const view = (open: boolean) => (
+    <QueryClientProvider client={client}>
+      <MessagePlaceContext value={place}>
+        <StepDetail part={{ ...part, result: 'x'.repeat(500) }} open={open} />
+      </MessagePlaceContext>
+    </QueryClientProvider>
+  )
+  return { asked, view }
+}
+
+test('a long result is read when its step is opened, once, and not before', async () => {
+  const whole = Array.from({ length: 40 }, (_, n) => `ok ${n + 1}`).join('\n')
+  const { asked, view } = openable(103, () => Response.json({ text: whole }))
+  const { rerender } = render(view(false))
+  expect(asked).not.toHaveBeenCalled()
+  rerender(view(true))
+  expect(screen.getByRole('status').textContent).toBe('Loading the rest…')
+  fireEvent.click(await screen.findByRole('button', { name: 'Show all (40 lines)' }))
+  expect(screen.getByLabelText('Result').textContent).toBe(whole)
+  expect(screen.queryByText(/only the beginning/i)).toBeNull()
+  rerender(view(false))
+  rerender(view(true))
+  expect(asked.mock.calls.map(([url]) => String(url))).toEqual([
+    '/api/rooms/r1/messages/m1/steps/103',
+  ])
+})
+
+test('when the rest can’t be read, the beginning stays and says that it is one', async () => {
+  const { view } = openable(1, () =>
+    Response.json({ error: { code: 'not_found', message: 'Gone' } }, { status: 404 }),
+  )
+  render(view(true))
+  expect(await screen.findByText(/^Only the beginning/)).toBeTruthy()
+  expect(screen.getByLabelText('Result').textContent).toBe('x'.repeat(500))
 })

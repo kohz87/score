@@ -6,6 +6,7 @@ import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-frames.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
+import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { boundEvent, MAX_REMEMBERED_IDS, redactNote } from './note.ts'
 import { chargeObservation } from '../../domain/orchestration/ops.ts'
 import { rememberCliSession } from './store.ts'
@@ -164,10 +165,11 @@ export function eventObservation(
               event.ok ? 'ok' : 'error',
               now,
               Math.max(0, Date.parse(now) - Date.parse(call.startedAt)),
-              redactBounded(event.preview, 2000).slice(0, 500),
+              resultPreview(event.preview),
               runId,
               call.seq,
             )
+          keepResult(sqlite, runId, call.seq, event.preview)
           drafts.push(...liveActivityDraft(sqlite, runId))
           if (call.detail)
             drafts.push(

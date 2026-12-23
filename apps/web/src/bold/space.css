@@ -48,7 +48,7 @@
     --head-x: var(--s5);
     /* The whole width, in line with the head above it. */
     --col-w: 100vw;
-    /* Fixed, not a step: the panel's fit beside a 640px chat column is counted from it (panel-model.test.ts). */
+    /* Fixed, not a step: the panel's fit beside a 560px chat column is counted from it (panel-model.test.ts). */
     --col-x: 24px;
     --col-top: var(--s5);
     --gap-block: 28px;

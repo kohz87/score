@@ -10,6 +10,7 @@ import {
   panelFits,
   panelKey,
   panelMax,
+  PANEL_BESIDE,
   PANEL_DEFAULT,
   PANEL_MIN,
   readPanelWidth,
@@ -75,10 +76,10 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-test('panelMax: what the list and a 640px chat column leave, in plain numbers', () => {
-  expect(ROOM_MIN).toBe(640)
-  expect(panelMax(1440, 236)).toBe(558)
-  expect(panelMax(1440, 0)).toBe(794)
+test('panelMax: what the list and a 560px chat column leave, in plain numbers', () => {
+  expect(ROOM_MIN).toBe(560)
+  expect(panelMax(1440, 236)).toBe(638)
+  expect(panelMax(1440, 0)).toBe(874)
   // A small main area still allows the minimum width.
   expect(panelMax(400, 236)).toBe(PANEL_MIN)
 })
@@ -102,7 +103,7 @@ test('property: clampPanel stays within the minimum and the maximum and leaves t
   )
 })
 
-test('property: the panel fits exactly when its minimum leaves the room its own', () => {
+test('property: the panel fits exactly when one with whole tabs leaves the room its minimum', () => {
   fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 3000 }),
@@ -110,7 +111,7 @@ test('property: the panel fits exactly when its minimum leaves the room its own'
       anyWidth,
       (main, list, width) => {
         const fits = panelFits(main, list)
-        expect(fits).toBe(main - list - RESIZER - PANEL_MIN >= ROOM_MIN)
+        expect(fits).toBe(main - list - RESIZER - PANEL_BESIDE >= ROOM_MIN)
         // Beside the chat is drawn only when it fits: then no width can push the column under its minimum.
         if (fits)
           expect(main - list - RESIZER - clampPanel(width, main, list)).toBeGreaterThanOrEqual(
@@ -140,7 +141,7 @@ function shellSizes(window: number) {
   return { main: window - px('--rail-w') - 2 * px('--col-x'), list }
 }
 
-test('every window from 901 to 2560px: the chat column is at least 640px, or the panel is over it', () => {
+test('every window from 901 to 2560px: the chat column is at least 560px, or the panel is over it', () => {
   const beside: number[] = []
   for (let window = 901; window <= 2560; window++) {
     const { main, list } = shellSizes(window)
@@ -150,7 +151,8 @@ test('every window from 901 to 2560px: the chat column is at least 640px, or the
       expect(
         main - list - RESIZER - clampPanel(width, main, list),
         `${window}px, panel ${width}`,
-      ).toBeGreaterThanOrEqual(640)
+      ).toBeGreaterThanOrEqual(560)
+    expect(panelMax(main, list)).toBeGreaterThanOrEqual(PANEL_BESIDE)
   }
   // Beside the chat from 1070 to 1180px (no chat list there) and from 1382px; over it everywhere else.
   const edges = beside.filter((at) => !beside.includes(at - 1) || !beside.includes(at + 1))
@@ -189,7 +191,7 @@ test('panelKey: arrows move by 16px (64px with Shift), Home and End go to the en
   expect(panelKey('ArrowLeft', true, 460, 1440, 236)).toBe(524)
   expect(panelKey('ArrowRight', true, 460, 1440, 236)).toBe(396)
   expect(panelKey('Home', false, 460, 1440, 236)).toBe(PANEL_MIN)
-  expect(panelKey('End', false, 460, 1440, 236)).toBe(558)
+  expect(panelKey('End', false, 460, 1440, 236)).toBe(638)
   expect(panelKey('Enter', false, 700, 1440, 236)).toBe(PANEL_DEFAULT)
   expect(panelKey('Tab', false, 460, 1440, 236)).toBeNull()
 })

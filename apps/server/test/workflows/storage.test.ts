@@ -165,6 +165,7 @@ test('the inventory covers every row a run keeps, and pruning deletes them toget
     'message_runs',
     'runs',
     'tool_calls',
+    'tool_results',
     'command_intents',
   ])
     expect(h.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)[0]!.n, table).toBe(0)

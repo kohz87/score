@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { keptResult } from '../../domain/step-results.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import type { CodingEvent, LineParser, ToolDetail } from './types.ts'
 
@@ -189,7 +190,7 @@ export function boundEvent(event: CodingEvent): CodingEvent {
       return {
         ...event,
         callId: boundId(event.callId),
-        preview: safeCut(event.preview, MAX_PREVIEW_BYTES),
+        preview: keptResult(event.preview),
       }
     case 'result': {
       const verdict =

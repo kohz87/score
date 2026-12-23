@@ -224,7 +224,7 @@ for (const width of [1440, 1100] as const) {
   })
 }
 
-// The rail is drawn and the side panel is a sheet: 601–860px, and 1000px, where a 640px chat column leaves it no room.
+// The rail is drawn and the side panel is a sheet: 601–860px, and 1000px, where the chat column leaves it too little room.
 for (const width of [601, 700, 860, 1000] as const) {
   test.describe(`room at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } })

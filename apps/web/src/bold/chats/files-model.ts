@@ -1,5 +1,6 @@
 import type { JobResults } from '@score/contract'
-import type { WorkbenchTab } from '../bold-links.ts'
+import type { FileTarget } from '../../routes/chat/message-files.ts'
+import { samePath, type WorkbenchTab } from '../bold-links.ts'
 import { isViewerWork } from './panel-model.ts'
 
 /** One line of Files and results (3.25.0): a file, a draft, a screen or a link a topic produced. */
@@ -112,6 +113,47 @@ export function viewerLink(
   if (file) params.set('file', file)
   else params.delete('file')
   return `/b?${params.toString()}`
+}
+
+/** The address that opens a file of an agent's folder in the panel (RT.U1-13): the job, when there is one, stays. */
+export function agentFileLink(search: string, { agentId, path }: FileTarget): string {
+  const params = new URLSearchParams(search)
+  params.set('work', 'file')
+  params.set('file', `${agentId}/${path}`)
+  return `/b?${params.toString()}`
+}
+
+/** The file such an address names; null when it names none. */
+export function agentFile(name: string | null): FileTarget | null {
+  const [, agentId, path] = /^([^/]+)\/(.+)$/s.exec(name ?? '') ?? []
+  return agentId && path ? { agentId, path } : null
+}
+
+/**
+ * Where a file named in a chat opens, always in that chat's panel: as the job's result when it is one, else from the
+ * agent's folder. Null for a path outside that folder, which Score can't open. `loose`: see `RoomFiles.linkFor`.
+ */
+export function chatFileLink(
+  search: string,
+  target: FileTarget,
+  job: { id: string; results: JobResults } | null,
+  loose = false,
+): string | null {
+  const { agentId, path } = target
+  if (job) {
+    const made = fileRows(job.results, (id) => id)
+    const changed = made.find((row) => row.kind === 'file' && samePath(row.title, path))
+    if (changed) return viewerLink(search, job.id, 'code', changed.file)
+    const called = made.filter(
+      (row) =>
+        (row.kind === 'file' || row.kind === 'draft') &&
+        row.by.includes(agentId) &&
+        baseName(row.title) === path,
+    )
+    if (loose && called.length === 1)
+      return viewerLink(search, job.id, called[0]!.tab, called[0]!.file)
+  }
+  return /^[/~]/.test(path) ? null : agentFileLink(search, target)
 }
 
 /** The address that closes the open file, leaving everything else as it was. */

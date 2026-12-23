@@ -305,7 +305,8 @@ likely to be the entry point for a change.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
-- `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 640px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
+- `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 560px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
+- `e2e/v2-file-names.spec.ts` — a file's name in a message or step opens in the panel and the chat stays; a missing file says so; a step's whole result.
 - `e2e/v2-panel-decisions.spec.ts` — a waiting card is never under the panel, the chat list is out of reach behind it, and 44px for a finger on every decision button.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
 - `e2e/v2-agents-settings.spec.ts` — Agents and Settings at three widths: card room, titles at one height, the section list, a saved Persona, old links, 44px on a phone.
@@ -542,8 +543,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldWorkbenchCodeView.tsx` — file lines, authorship, cursors and comments.
 - `apps/web/src/bold/BoldWorkbenchLooseComments.tsx` — notes on files the job did not change.
 - `apps/web/src/bold/BoldWorkbenchScreenView.tsx` — read-only agent screen frame and caption.
-- `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a sandboxed frame), with Preview, Source, Copy, Download and the workspace link.
-- `apps/web/src/bold/PanelFile.tsx` — the panel's File tab: the way back, and the changed file, handed-over file or screen the address names.
+- `apps/web/src/bold/BoldWorkbenchFile.tsx` — a handed-over file shown as what it is (HTML in a sandboxed frame), with Preview, Source, Copy, Download and the workspace link; says when it isn’t there.
+- `apps/web/src/bold/PanelFile.tsx` — the panel's File tab: the way back, and the changed file, handed-over file, agent's file or screen the address names.
 - `apps/web/src/bold/PanelFileFrame.tsx` — the bar, scroll area and footer of an open file, and its Copy button.
 - `apps/web/src/bold/PanelFile.test.tsx` — changed files, screens, drafts, a missing file, and that an address never opens another item (property).
 - `apps/web/src/bold/file-kind.ts` — a file's kind and language by its name; JSON laid out.
@@ -606,7 +607,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/chats-head.test.tsx` — the head at each width: picker, panel button, sheet and New room in the menu.
 - `apps/web/src/bold/chats/chats-params.test.tsx` — every `/b` address parameter still opens what it did.
 - `apps/web/src/bold/chats/chats-test-helpers.tsx` — width-aware mounting for the chats tests.
-- `apps/web/src/bold/chats/panel-model.ts` — the side panel's width rules (default, minimum, maximum, keys, when it fits beside a 640px chat column), storage of the width, which `?work=` is an open file, and when full screen ends.
+- `apps/web/src/bold/chats/panel-model.ts` — the side panel's width rules (default, minimum, maximum, keys, when it fits beside a 560px chat column with whole tabs), storage of the width, which `?work=` is an open file, and when full screen ends.
 - `apps/web/src/bold/chats/panel-model.test.ts` — panel width limits, separator keys, when full screen ends, and stored width (with properties).
 - `apps/web/src/bold/chats/PanelResizer.tsx` — the separator between the room and the panel: drag, double-click reset and keys.
 - `apps/web/src/bold/chats/PanelResizer.test.tsx` — separator attributes, drag start and end, secondary button, reset and key handling.
@@ -618,6 +619,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/ActivityTab.test.tsx` — Activity rows as lines, agent glyph only on agent steps, empty and older notes, Running word.
 - `apps/web/src/bold/chats/use-panel.ts` — the panel's mode (open, full, hidden), whether it is a sheet, tab and width: measuring, `?work=`, when full screen ends, Escape.
 - `apps/web/src/bold/chats/use-open-file.ts` — opening the file an address names, the way back to its row or the chat, and focus.
+- `apps/web/src/bold/chats/opened-row.ts` — which row or link opened the file, for the focus on the way back.
+- `apps/web/src/bold/chats/RoomFilesProvider.tsx` — where a file named in a message opens: the address of the panel’s File tab, from the job’s results.
+- `apps/web/src/bold/chats/RoomFilesProvider.test.tsx` — whatever is clicked to see a file, the address stays the chat’s (property).
 - `apps/web/src/bold/chats/WaitingCue.tsx` — "N need you · Back to the chat" in an open file's bar while it lies over the chat.
 - `apps/web/src/bold/chats/PanelResults.tsx` — the Results tab: Files and results, then Agents in this chat with Watch for a screen.
 - `apps/web/src/bold/chats/ChatSteps.tsx` — reads the messages the room has loaded for the Activity tab and its count.
@@ -743,8 +747,13 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
 - `apps/web/src/routes/chat/message-item-types.ts` — expansion and tool-part types shared by message rendering.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
-- `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output.
+- `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
+- `apps/web/src/routes/chat/use-step-result.ts` — reads a step’s whole result when the step is opened.
+- `apps/web/src/routes/chat/FileLink.tsx` — a link to a file in the chat, and words that become one when they name a file.
+- `apps/web/src/routes/chat/message-files.ts` — contexts of a message: whose it is, how its files open, and whether a link is around.
+- `apps/web/src/routes/chat/named-file.ts` — which words name a file.
+- `apps/web/src/routes/chat/named-file.test.ts` — names, line numbers, and words that are no file.
 - `apps/web/src/routes/chat/diff-lines.ts` — a unified diff as rows with line numbers (pure).
 - `apps/web/src/routes/chat/step-model.ts` — one-line steps: the verb for a tool name and where each call sits in its run (pure).
 - `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the step verb and run places.
@@ -1140,6 +1149,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0125_engine_changes.sql` — where each chat changed engine.
 - `apps/server/migrations/0126_hermes_copies.sql` — engine `hermes` in profiles; moves from Hermes; agents left there.
 - `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
+- `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
 - `apps/server/scripts/` — server maintenance scripts.
 - `apps/server/test/` — server integration tests and recorded fixtures; terminal tests are split by access/transport, shell session and live agent with a shared harness.
 - `apps/server/test/` — server integration tests and recorded fixtures.
@@ -1375,6 +1385,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
+- `apps/server/src/domain/step-results.ts` — a step’s result: keys out, cut at 16 KB, its 500-byte preview, stored and read.
 - `apps/server/src/domain/message-runs-complete.ts` — reply completion, plans, summaries and exchange settlement.
 - `apps/server/src/domain/mention-handoffs.ts` — hand-offs of a reply in a room that routes by @mention.
 - `apps/server/src/domain/message-runs-context.ts` — room context input for a run.
@@ -1681,6 +1692,8 @@ likely to be the entry point for a change.
 - `apps/server/test/http/pass-not-awaited.test.ts` — no request and no listener waits for a pass or answers with a turn's error.
 - `apps/server/test/helpers/await-turns.ts` — makes a test's requests and `flushListeners` wait for the pass they started.
 - `apps/server/test/domain/spend-total.property.test.ts` — the cost the database keeps per job equals the full sum.
+- `apps/server/test/domain/step-results.property.test.ts` — a kept result fits, holds no key and says what was cut.
+- `apps/server/test/http/step-results.test.ts` — the steps route, and that long results are in no event (`SCORE_MEASURE=1` prints sizes).
 - `apps/server/test/domain/decision-caps.property.test.ts` — choices that ask the spend cap first; which subagent totals pause a talk.
 - `apps/server/test/domain/job-results-bounds.property.test.ts` — what Results and the Workbench read of a long job.
 - `apps/server/test/domain/summary-after-stop.test.ts` — no automatic summary after Stop or in a closed job.
@@ -1792,6 +1805,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
 - `packages/contract/src/bridge.ts` — Python bridge payloads.
 - `packages/contract/src/types.ts` — shared domain types.
+- `packages/contract/src/steps.ts` — the whole result of a step.
 - `packages/contract/src/offered-shapes.ts` — the nine agent shapes Score offers and draws (decision 184).
 - `packages/contract/src/orchestration.ts` — orchestration schemas and types.
 - `packages/contract/src/workflows.ts` — workflow schemas and types.
@@ -1928,13 +1942,13 @@ likely to be the entry point for a change.
 - `scripts/compare/11.4d-parts.mjs` — menu and Elsewhere selector and property tables.
 - `scripts/compare/11.4d-measure.mjs` — computed-style capture and difference rows for 11.4d.
 - `scripts/compare/11.4d-navigation.mjs` — prototype and app dropdown, menu and Elsewhere flows.
-- `scripts/compare/11.6b.mjs` — runnable Workbench and agent-screen comparison entry.
+- `scripts/compare/11.6b.mjs` — runnable agent-screen comparison entry (prototype against app).
 - `scripts/compare/11.6b-config.mjs` — prototype and app paths plus the review origin for 11.6b.
-- `scripts/compare/11.6b-fixtures.mjs` — seeded Workbench, screen, watch and approval fixtures.
+- `scripts/compare/11.6b-fixtures.mjs` — seeded agents, screen, watch and approval fixtures.
 - `scripts/compare/11.6b-serve.mjs` — fake API responses and built app files for 11.6b.
-- `scripts/compare/11.6b-parts.mjs` — Workbench code, screen and replay selector and property tables.
+- `scripts/compare/11.6b-parts.mjs` — selector and property table of the agent’s screen.
 - `scripts/compare/11.6b-measure.mjs` — computed-style capture and difference rows for 11.6b.
-- `scripts/compare/11.6b-navigation.mjs` — prototype Workbench and replay, and app Workbench and screen flows.
+- `scripts/compare/11.6b-navigation.mjs` — opening the prototype’s replay and the app’s agent screen.
 - `scripts/restore.mjs` — backup restore command.
 - `scripts/capacity.mjs` — machine load report.
 - `scripts/set-password.mjs` — security-password setter.

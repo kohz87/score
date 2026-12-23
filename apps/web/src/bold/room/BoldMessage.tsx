@@ -1,5 +1,4 @@
-import type { AgentSummary, JobResults, Message, RoomVersion } from '@score/contract'
-import { useQueryClient } from '@tanstack/react-query'
+import type { AgentSummary, Message, RoomVersion } from '@score/contract'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { apiFetch, ApiError } from '../../data/api.ts'
@@ -8,8 +7,6 @@ import { newId } from '../../data/ids.ts'
 import { MessageItem } from '../../routes/chat/MessageItem.tsx'
 import { requestDelete } from '../../routes/chat/message-deletion.ts'
 import { startEdit } from '../../routes/chat/message-edit.ts'
-import type { FilePart, PanelLink } from '../../routes/chat/message-item-types.ts'
-import type { WorkspaceTarget } from '../../routes/chat/workspace-link.ts'
 import { RewindDialog } from '../../routes/chat/RewindDialog.tsx'
 import {
   BranchView,
@@ -18,10 +15,6 @@ import {
   type VersionView,
 } from '../../routes/chat/versions.tsx'
 import { saveCandidates, SaveToKnowledge } from '../../routes/knowledge/SaveToKnowledge.tsx'
-import { boldWorkspaceLink } from '../bold-links.ts'
-import { viewerLink } from '../chats/files-model.ts'
-import { rememberOpenedRow } from '../chats/FilesResults.tsx'
-import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
 import { ReplyGroup, type ReplyGroupParts } from './ReplyGroup.tsx'
 import { ReplyRemedy } from './ReplyRemedy.tsx'
 import { clearPickedVersion, groupKey, groupReplies, isFailedReply } from './reply-versions.ts'
@@ -211,49 +204,6 @@ export function BoldMessage({
   const text = messageText(message)
   const finished = !message.streaming && !message.id.startsWith('pending-')
   const canSave = saveCandidates(message, author).length > 0
-  // `workspace://` links (11.6b): a file this message's job changed opens in its Workbench, any other file in the agent's
-  // workspace. The job's changed files come from the Results data the side panel already holds (no extra request).
-  const queryClient = useQueryClient()
-  const workspaceLinkFor = (target: WorkspaceTarget) => {
-    const jobId = message.jobId ?? null
-    const results = jobId ? queryClient.getQueryData<JobResults>(jobResultsKey(jobId)) : undefined
-    const files =
-      results?.items.flatMap((item) =>
-        item.kind === 'change' ? item.files.map((file) => file.path) : [],
-      ) ?? []
-    return boldWorkspaceLink(target.agentId, target.path, jobId ? { id: jobId, files } : undefined)
-  }
-
-  // An agent's file is a draft of the topic (server: exchanges/results.ts names it so): it opens in the panel. A file in
-  // somebody else's workspace is no draft of this agent, and keeps the link to that workspace.
-  const fileLinkFor = (part: FilePart): PanelLink | null => {
-    const jobId = message.jobId
-    if (!bold || !jobId || message.author.kind !== 'agent') return null
-    if (part.kind === 'workspace' && part.agentId !== message.author.agentId) return null
-    const file = part.kind === 'document' ? part.mediaId : part.path
-    const draft = `draft:${message.id}:${file}`
-    const row = `chip:${draft}`
-    return {
-      to: (search) => viewerLink(search, jobId, 'draft', draft),
-      row,
-      opened: () => rememberOpenedRow(row),
-    }
-  }
-
-  async function prepareWorkspaceLink() {
-    const jobId = message.jobId ?? null
-    if (!jobId) return
-    const key = jobResultsKey(jobId)
-    const query = queryClient.getQueryCache().find({ queryKey: key, exact: true })
-    if (!query || (!query.isStale() && query.state.fetchStatus !== 'fetching')) return
-    await queryClient.fetchQuery({
-      queryKey: key,
-      queryFn: ({ signal }) => fetchJobResults(jobId, signal),
-      staleTime: 0,
-      retry: false,
-    })
-  }
-
   async function copy() {
     if (!(await copyText(text))) return
     setCopied(true)
@@ -313,9 +263,6 @@ export function BoldMessage({
         agents={agents}
         bold={bold}
         locked={readOnly}
-        workspaceLinkFor={workspaceLinkFor}
-        workspacePrepare={prepareWorkspaceLink}
-        fileLinkFor={fileLinkFor}
         approvalPointerIds={approvalPointerIds}
         versionControl={
           <MessageVersionControl messageId={message.id} versions={versions} onSelect={onView} />

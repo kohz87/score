@@ -313,7 +313,7 @@
 }
 
 /* Over the chat: at 900px and below the whole window (bold-responsive.css), wider a sheet at the right with the chat
-   dimmed beside it, wherever the chat column would fall under its 640px (panel-model.ts `panelFits`). */
+   dimmed beside it, wherever the chat column would fall under its 560px (panel-model.ts `panelFits`). */
 @media (min-width: 901px) {
   [data-ui='bold'] .bold-panel-over > .bold-sidecol.open {
     position: fixed;

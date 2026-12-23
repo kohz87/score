@@ -1,14 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { subagentReport } from '../../components/subagent.ts'
 import { diffRows, type DiffRow } from './diff-lines.ts'
+import { NamedFile } from './FileLink.tsx'
 import { normalizeLanguage, tokenize } from './highlight.ts'
 import type { ToolPart } from './message-item-types.ts'
 import { stepVerb } from './step-model.ts'
+import { useStepResult } from './use-step-result.ts'
 
 /** Lines shown of a long result before "Show all"; one that is only a little longer is shown whole. */
 const FOLD_LINES = 8
 const FOLD_SLACK = 2
-/** The server keeps this many bytes of a result (`redactBounded` in message-runs-cards.ts), less a cut character. */
+/** A message holds this many bytes of a result (server: step-results.ts), less a cut character. */
 const KEPT_BYTES = 500 - 3
 
 /** The language of a file that was read, by its name; null when the step names no file Score can colour. */
@@ -77,6 +79,20 @@ function Folded({ total, children }: { total: number; children: (lines: number) 
   )
 }
 
+/** What a search found: each line begins with the file it stands in. */
+function Found({ lines }: { lines: string[] }) {
+  return lines.map((line, index) => {
+    const place = /^[^\s:]+(?::\d+)?(?=:|\s|$)/.exec(line)?.[0] ?? ''
+    return (
+      <Fragment key={index}>
+        {index > 0 && '\n'}
+        {place && <NamedFile text={place}>{place}</NamedFile>}
+        {line.slice(place.length)}
+      </Fragment>
+    )
+  })
+}
+
 function Result({ part }: { part: ToolPart }) {
   const text = part.subagent ? subagentReport(part.result ?? '') : (part.result ?? '')
   const rows = part.subagent ? null : diffRows(text)
@@ -84,13 +100,20 @@ function Result({ part }: { part: ToolPart }) {
     return <Folded total={rows.length}>{(count) => <Change rows={rows.slice(0, count)} />}</Folded>
   const lines = text.replace(/\n+$/, '').split('\n')
   const language = languageOf(part)
+  const found = stepVerb(part.tool) === 'Search'
   return (
     <Folded total={lines.length}>
       {(count) => {
         const shown = lines.slice(0, count).join('\n')
         return (
           <pre className="chat-tool-body" aria-label="Result">
-            {language ? <Code text={shown} language={language} /> : shown}
+            {found ? (
+              <Found lines={lines.slice(0, count)} />
+            ) : language ? (
+              <Code text={shown} language={language} />
+            ) : (
+              shown
+            )}
           </pre>
         )
       }}
@@ -98,26 +121,64 @@ function Result({ part }: { part: ToolPart }) {
   )
 }
 
+const FILE_VERBS = new Set(['Read', 'Edit', 'Write'])
+
 /**
  * The inside of an opened step: what was asked in full (the row may cut it), then what came back. The tool's own name
  * is not repeated: the row says in a plain word what was done, and its tooltip has the name.
  */
-export function StepDetail({ part }: { part: ToolPart }) {
+export function StepDetail({ part, open = true }: { part: ToolPart; open?: boolean }) {
+  return part.more === undefined ? (
+    <Detail part={part} />
+  ) : (
+    <WholeDetail part={part} step={part.more} open={open} />
+  )
+}
+
+/** The message holds the beginning of this result: the rest is read once the step is open. */
+function WholeDetail({ part, step, open }: { part: ToolPart; step: number; open: boolean }) {
+  const { text, failed } = useStepResult(step, open)
+  if (text !== undefined) return <Detail part={{ ...part, result: text }} whole />
+  return (
+    <Detail
+      part={part}
+      note={failed ? 'Only the beginning: the rest couldn’t be loaded.' : 'Loading the rest…'}
+    />
+  )
+}
+
+function Detail({
+  part,
+  whole = false,
+  note,
+}: {
+  part: ToolPart
+  /** The result is all that Score keeps; where its middle is left out, it says so itself. */
+  whole?: boolean
+  note?: string
+}) {
   const asked = part.subagent ? null : part.args
   const result = part.result
   if (!asked && !result) return <div className="chat-step-detail">No details were kept.</div>
   const rows = result && !part.subagent ? diffRows(result) : null
   const count = (kind: DiffRow['kind']) => rows!.filter((row) => row.kind === kind).length
-  const cut = result != null && new TextEncoder().encode(result).length >= KEPT_BYTES
+  const cut = !whole && result != null && new TextEncoder().encode(result).length >= KEPT_BYTES
+  const verb = stepVerb(part.tool)
   return (
     <div className="chat-step-detail">
       {asked && (
         <div className="chat-step-asked">
           <pre
-            className={stepVerb(part.tool) === 'Command' ? 'chat-step-command' : undefined}
+            className={verb === 'Command' ? 'chat-step-command' : undefined}
             aria-label="Arguments"
           >
-            {asked}
+            {FILE_VERBS.has(verb) ? (
+              <NamedFile text={asked} sure>
+                {asked}
+              </NamedFile>
+            ) : (
+              asked
+            )}
           </pre>
           {rows && (
             <span className="chat-step-count">
@@ -127,7 +188,11 @@ export function StepDetail({ part }: { part: ToolPart }) {
         </div>
       )}
       {result && <Result part={part} />}
-      {cut && <p className="chat-step-cut">Score keeps only the beginning of a long result.</p>}
+      {(note ?? cut) && (
+        <p className="chat-step-cut" role={note ? 'status' : undefined}>
+          {note ?? 'Score keeps only the beginning of a long result.'}
+        </p>
+      )}
     </div>
   )
 }

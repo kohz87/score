@@ -14,7 +14,6 @@ import {
   boldRunLink,
   boldSettingsSectionLink,
   boldStartJobLink,
-  boldWorkspaceLink,
   workbenchHref,
 } from './bold-links.ts'
 
@@ -46,18 +45,5 @@ test('every bold-shell destination keeps its query parameters in one place', () 
   expect(boldAgentScreenLink('builder')).toBe('/b/screen/builder')
   expect(boldAgentWorkspaceLink('builder', 'api/events.py')).toBe(
     '/b/agents/builder?path=api%2Fevents.py#agent-workspace',
-  )
-})
-
-test('workspace:// links use the job Workbench for a changed file and the agent Workspace otherwise', () => {
-  const job = { id: 'job-feed', files: ['api/events.py', './docs/release-notes.md'] }
-  expect(boldWorkspaceLink('builder', 'api/events.py', job)).toBe(
-    '/b?job=job-feed&work=code&file=api%2Fevents.py',
-  )
-  expect(boldWorkspaceLink('builder', './docs/release-notes.md', job)).toBe(
-    '/b?job=job-feed&work=code&file=.%2Fdocs%2Frelease-notes.md',
-  )
-  expect(boldWorkspaceLink('reviewer', 'notes/other.md', job)).toBe(
-    '/b/agents/reviewer?path=notes%2Fother.md#agent-workspace',
   )
 })

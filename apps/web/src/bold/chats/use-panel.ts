@@ -21,7 +21,7 @@ const WITHOUT_LIST = { rail: 76, side: 24 }
 
 /**
  * The main area and the chat list as they are on screen, so the panel's limits follow the window. The side room the chat
- * column keeps at both edges (`--col-x`) is taken off the main area: the 640px are the column's own.
+ * column keeps at both edges (`--col-x`) is taken off the main area: the 560px are the column's own.
  */
 function useMainSize(gridRef: RefObject<HTMLDivElement | null>, noList: boolean) {
   const guess = noList ? WITHOUT_LIST : WITH_LIST

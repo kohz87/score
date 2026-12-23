@@ -114,16 +114,3 @@ export function samePath(one: string, other: string): boolean {
   const clean = (path: string) => path.replace(/^\.\//u, '').replace(/^\/+/u, '')
   return clean(one) === clean(other)
 }
-
-/**
- * 11.6b: a `workspace://` link from a message. It opens the job's Workbench when the path is one of the files that job
- * changed, else the authoring agent's Workspace tab. The room passes the job it is showing and the job's changed files.
- */
-export function boldWorkspaceLink(
-  agentId: string,
-  path: string,
-  job?: { id: string; files: readonly string[] },
-): string {
-  if (job?.files.some((file) => samePath(file, path))) return workbenchHref(job.id, 'code', path)
-  return boldAgentWorkspaceLink(agentId, path)
-}
