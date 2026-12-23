@@ -1,4 +1,4 @@
-import type { CodeAsk } from '@score/contract'
+import { CODE_OWN_PROGRAMS, type CodeAsk } from '@score/contract'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { allowLabel, closedWords, fileCount, KIND_NAME, REFUSE, commitCount } from './ask-model.ts'
 import { useAnswer } from './asks-queries.ts'
@@ -143,9 +143,13 @@ function RemoteParts({ ask }: { ask: Extract<CodeAsk, { kind: 'push' | 'pull' }>
       <Part label={push ? 'Goes to' : 'Comes from'}>
         <Words text={exactly(address)} />
         <p data-new={addressIsNew || undefined}>
-          {addressIsNew
-            ? 'This address is new for this folder.'
-            : 'You said yes to this address for this folder before.'}
+          {push
+            ? addressIsNew
+              ? 'A push to this address is new for this folder.'
+              : 'You said yes to a push to this address before.'
+            : addressIsNew
+              ? 'This address is new for this folder.'
+              : 'You said yes to this address for this folder before.'}
         </p>
       </Part>
       <Part label="Branch">
@@ -163,7 +167,16 @@ function RemoteParts({ ask }: { ask: Extract<CodeAsk, { kind: 'push' | 'pull' }>
             <p data-new>There was too much to search all of it for keys. Look yourself.</p>
           )}
           {push.largeFiles && (
-            <p data-new>Large files (LFS) don’t go with it. Push them from your own terminal.</p>
+            <p data-new>
+              Large files (LFS) don’t go with it. Push them from your own terminal.
+              {push.ownPrograms && ` ${CODE_OWN_PROGRAMS}`}
+            </p>
+          )}
+          {push.unseen && (
+            <p>
+              Score hasn’t seen this address, so commits it already has are listed too.
+              {push.pullFirst && ' Press Pull first to see only the new ones.'}
+            </p>
           )}
           <Part label={`${commitCount(push.commits.length)}, ${fileCount(push.files)} changed`}>
             <ol className="code-ask-commits" tabIndex={0} aria-label="Commits, the newest first">

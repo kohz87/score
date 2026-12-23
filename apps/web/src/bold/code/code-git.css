@@ -100,6 +100,22 @@
   min-height: 32px;
 }
 
+/* In one column with the ticks below it. */
+[data-ui='bold'] .code-all {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-all > .code-change-tick {
+  min-height: 20px;
+}
+
+[data-ui='bold'] .code-all .code-quiet {
+  display: block;
+}
+
 [data-ui='bold'] .code-change-tick > input {
   margin: 0;
 }

@@ -10,6 +10,7 @@ import { WorkspaceError } from '../workspace/policy.ts'
 import { etagOf, type Workspace } from '../workspace/workspace.ts'
 import type { CodeChanged } from './changed.ts'
 import { isClosed, type CodeFolders, type OpenFiles } from './folders.ts'
+import type { GitFolder } from './git/git-run.ts'
 import { pathIn } from './presence.ts'
 import { folderOfRun } from './run-folder.ts'
 import { textAfter, textBefore, type Text } from './undo-run.ts'
@@ -23,6 +24,8 @@ export interface RunChangesDeps {
   folders: Pick<CodeFolders, 'openFiles' | 'sameFolder'>
   agents: Pick<AgentWorkspaces, 'alias'>
   changed: Pick<CodeChanged, 'tell'>
+  /** Of these files those that Git knows as programs, for one that comes back is a new file. */
+  executable(this: void, folder: GitFolder, paths: readonly string[]): Promise<ReadonlySet<string>>
   onError(this: void, error: unknown): void
 }
 export interface RunChanges {
@@ -53,6 +56,9 @@ const Row = z.object({
   undone_at: z.string().nullable(),
 })
 type Row = z.infer<typeof Row>
+
+/** A name in a sentence: the end of a path says more than its beginning. */
+const called = (path: string) => `“${path.length > 60 ? `…${path.slice(-59)}` : path}”`
 
 /** A file as it is now. `undefined`: it can't be read as text, or not written back byte for byte. */
 interface Now {
@@ -156,9 +162,20 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
       byName.set(name, [...(byName.get(name) ?? []), diff])
     }
     const files: Files = [...byName].map(([path, diffs]) => ({ path, diffs }))
-    const answer = (state: CodeRunChanges['state']): CodeRunChanges => {
+    // What a command wrote is in no diff, and nothing here takes it back.
+    const commands = db.read(
+      (sqlite) =>
+        sqlite
+          .prepare("SELECT 1 FROM watch_frames WHERE run_id = ? AND surface = 'terminal' LIMIT 1")
+          .get(runId) !== undefined,
+    )
+    const answer = (
+      state: CodeRunChanges['state'],
+      reason: string | null = null,
+    ): CodeRunChanges => {
       let room = LINES_MAX
       return {
+        ...{ reason, commands },
         ...{ state, folder: folder?.ref ?? null, count: files.length },
         files: files.slice(0, FILES_MAX).map(({ path, diffs }) => {
           const lines = diffs.flatMap(linesToRead)
@@ -169,9 +186,15 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
         }),
       }
     }
-    const over = run.state === 'completed' || run.state === 'failed'
-    if (!frames || !folder || !over || files.length > FILES_MAX)
-      return { answer, state: 'unknown' as const, steps: null }
+    let back = false
+    const unknown = (why: string) => ({
+      ...{ state: 'unknown' as const, steps: null, folder: undefined },
+      answer: () => answer('unknown', `Can’t be ${back ? 'brought back' : 'undone'} here: ${why}`),
+    })
+    if (run.state !== 'completed' && run.state !== 'failed')
+      return unknown('the agent hasn’t finished.')
+    if (!folder) return unknown('Score can’t open the folder.')
+    if (!frames || files.length > FILES_MAX) return unknown('there are too many changes.')
 
     const rows = new Map(
       db
@@ -183,7 +206,10 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const stand: { file: Files[number]; row: Row; now: Now }[] = []
     for (const file of files) {
       const row = rows.get(file.path)
-      if (row?.folder !== key) return { answer, state: 'unknown' as const, steps: null }
+      if (named(agentId, folder.files, file.path) !== file.path)
+        return unknown(`${called(file.path)} isn’t in this folder.`)
+      if (row?.folder !== key)
+        return unknown(`Score doesn’t know how the agent left ${called(file.path)}.`)
       const now = await look(workspace, file.path)
       if (!now) return { answer, state: 'changed' as const, steps: null }
       stand.push({ file, row, now })
@@ -192,6 +218,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const isUndone = ({ row, now }: (typeof stand)[number]) =>
       row.undone_at !== null && now.etag === row.undone_etag
     const undone = stand.every(isUndone)
+    back = undone
     if (!undone && !stand.every((one) => isLeft(one) || isUndone(one)))
       return { answer, state: 'changed' as const, steps: null }
 
@@ -199,16 +226,18 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const steps: Step[] = []
     for (const one of undone ? stand : stand.filter((each) => !isUndone(each))) {
       const { file, row, now } = one
-      if (now.text === undefined) return { answer, state: 'unknown' as const, steps: null }
+      if (now.text === undefined)
+        return unknown(`${called(file.path)} has characters that Score can’t write back exactly.`)
       const to = (undone ? textAfter : textBefore)(file.diffs, now.text)
       // Bringing back ends at what the run left, or nowhere.
       const wrong = undone && (to === undefined || etagOfText(to) !== row.left_etag)
-      if (to === undefined || wrong) return { answer, state: 'unknown' as const, steps: null }
+      if (to === undefined || wrong)
+        return unknown(`Score doesn’t know what was in ${called(file.path)} before.`)
       if (to !== now.text) steps.push({ path: file.path, now, to })
     }
-    if (steps.length === 0) return { answer, state: 'unknown' as const, steps: null }
+    if (steps.length === 0) return unknown('the files are the same as before.')
     const state = undone ? ('undone' as const) : ('stands' as const)
-    return { answer, state, steps, folder: folder.files, runId }
+    return { answer, state, steps, folder: folder.files, ref: folder.ref, runId }
   }
 
   return {
@@ -225,7 +254,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
         const found = await read(messageId)
         if (found?.state === to) return found.answer(to)
         if (!found?.steps) throw new HttpError(409, 'conflict', CHANGED)
-        const { steps, folder, runId } = found
+        const { steps, folder, ref, runId } = found
         if (to === 'undone') {
           // Noted first: whatever stops in between, each file is known as undone or as it was.
           const at = new Date().toISOString()
@@ -236,10 +265,21 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
             for (const step of steps) one.run(etagOfText(step.to), at, runId, step.path)
           })
         }
+        const made = steps.filter(({ now, to: text }) => now.text === null && text !== null)
+        const programs =
+          made.length === 0
+            ? new Set<string>()
+            : await deps
+                .executable(
+                  { ref, root: folder.root, key: folder.key },
+                  made.map(({ path }) => path),
+                )
+                // Without it the file comes back all the same.
+                .catch(() => new Set<string>())
         const done: Step[] = []
         try {
           for (const step of steps) {
-            await put(folder.workspace, step.path, step.now.etag, step.to)
+            await put(folder.workspace, step.path, step.now.etag, step.to, programs.has(step.path))
             done.push(step)
           }
         } catch (error) {
@@ -251,7 +291,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
           if (done.length > 0) changed.tell(folder.key)
         }
         const after = await read(messageId)
-        return found.answer(after?.state ?? to)
+        return (after ?? found).answer(after?.state ?? to)
       })
     },
     async placeOf(runId, path) {
@@ -278,7 +318,13 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
 const etagOfText = (text: Text): string | null => (text === null ? null : etagOf(Buffer.from(text)))
 
 /** Only while the file is what `etag` says; null: while there is none. */
-async function put(workspace: Workspace, path: string, etag: string | null, text: Text) {
-  if (text !== null) await workspace.write(path, text, etag, { folders: true })
+async function put(
+  workspace: Workspace,
+  path: string,
+  etag: string | null,
+  text: Text,
+  executable = false,
+) {
+  if (text !== null) await workspace.write(path, text, etag, { folders: true, executable })
   else if (etag !== null) await workspace.remove(path, false, etag)
 }

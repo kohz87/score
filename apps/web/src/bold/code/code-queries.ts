@@ -5,7 +5,13 @@ import { ApiError } from '../../data/api.ts'
 import { workspaceFailure } from '../../data/folder-files.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
-import { readAllComments, readAuthor, readDiff, readReviews } from './code-git-api.ts'
+import {
+  readAllComments,
+  readAuthor,
+  readDiff,
+  readDiscarded,
+  readReviews,
+} from './code-git-api.ts'
 import { readComments, readFolders, readGit, readPresence, tabsApi } from './code-api.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
 import { createTabsSession, type TabsSession } from './tabs-session.ts'
@@ -53,6 +59,16 @@ export const useComments = (ref: string, path: string, on: boolean) =>
     queryFn: ({ signal }) => readComments(ref, path, signal),
     ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
   })
+
+/** Under the state of Git too: another browser may have discarded something. */
+export const useDiscarded = (key: FolderKey) => {
+  const { ref, root } = partsOfKey(key)
+  return useQuery({
+    queryKey: inFolder(ref, 'git', root, 'discarded'),
+    queryFn: ({ signal }) => readDiscarded(key, signal),
+    ...{ retry: false },
+  })
+}
 
 /** Under the state of Git, so that it is read anew with it. */
 export const useDiff = (key: FolderKey, path: string, staged: boolean) => {

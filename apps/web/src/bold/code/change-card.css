@@ -32,6 +32,10 @@
   font-size: 13px;
 }
 
+[data-ui='bold'] .change-said.code-quiet {
+  color: var(--muted);
+}
+
 [data-ui='bold'] .change-lines {
   max-height: 320px;
   padding: 8px 0;

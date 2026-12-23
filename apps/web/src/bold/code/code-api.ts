@@ -81,8 +81,8 @@ export const moveEntry = (key: FolderKey, from: string, to: string, id: string) 
 export const removeEntry = (key: FolderKey, path: string, recursive: boolean) =>
   apiFetch(withPath(key, 'entries', path, recursive ? '&recursive=1' : ''), { method: 'DELETE' })
 
-export const readGit = async (key: FolderKey, signal: AbortSignal) =>
-  GitStateSchema.parse(await apiFetch(at(key, 'git'), { signal }))
+export const readGit = async (key: FolderKey, signal?: AbortSignal) =>
+  GitStateSchema.parse(await apiFetch(at(key, 'git'), signal ? { signal } : {}))
 
 export const readPresence = async (ref: string, signal: AbortSignal) =>
   CodePresenceSchema.parse(await apiFetch(`${baseOf(ref)}/presence`, { signal })).agents

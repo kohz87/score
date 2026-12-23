@@ -260,7 +260,11 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
     'start-server-code.ts',
   ])
   expect(naming(/(?:UPDATE|INTO)\s+code_asks/)).toEqual(['code/asks.ts'])
-  expect(naming(/FROM code_asks/)).toEqual(['code/asks.ts', 'code/tidy.ts'])
+  expect(naming(/FROM code_asks/)).toEqual([
+    'code/asks.ts',
+    // Only which address was pushed to with a yes.
+    ...['code/remote/known-addresses.ts', 'code/tidy.ts'],
+  ])
   expect(naming(/api\/code\/asks/)).toEqual([routes])
   const { text } = texts.find(({ name }) => name === routes)!
   // The guard is in one place, for all routes of Code (code-guard.test.ts).

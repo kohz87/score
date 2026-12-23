@@ -3855,6 +3855,7 @@ Under `/api/code/folders`:
 | **H** `GET …/:ref/git/diff?path=&staged=` | → `GitDiff`; over 400 KB `too_large` |
 | **H** `POST …/:ref/git/stage`, `…/unstage` `{ head, files: { path, entry }[] }` | → `GitState` |
 | **H** `POST …/:ref/git/discard` (the same) | → `GitDiscarded` `{ git, undo: { id, until } }`: for 7 days the changes can be had back |
+| **H** `GET …/:ref/git/discarded` | → `GitDiscardedList` `{ discarded: { id, until, path, count }[] }`: what can still be had back, the newest first, whichever browser discarded it. `path` is the first of `count` files |
 | **H** `POST …/:ref/git/undo` `{ id }` | brings discarded changes back → `GitState`; `409 conflict` when the files were changed since |
 | **H** `POST …/:ref/git/commit` `{ head, files, message }` | → `201` `GitCommitted` `{ id, git }`. `files` are the staged ones the person saw, all of them |
 | **H** `POST …/:ref/git/switch` `{ head, branch, create }` | → `GitState`. Never with force |
@@ -3873,7 +3874,7 @@ And beside them:
 | **H** `GET /api/code/asks` | → `CodeAskList`: the open ones, and those closed in the last hour |
 | **H** `POST /api/code/asks/:id/answer` `{ choice: 'allow' \| 'refuse', digest }` | → `CodeAsk`; `409 conflict` when it is no longer open, or when `digest` isn't the one of its card |
 | **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked. Settings › Workspaces shows and changes the same value |
-| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days) |
+| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state, reason, commands }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days) |
 | **H** `POST /api/code/messages/:id/changes` `{ to: 'undone' \| 'stands' }` | undoes them, or brings them back → `CodeRunChanges`. All files or none; `409 conflict` “Changed since. Look in Code.” |
 | **H** `GET /api/code/runs/:id/place?path=` | → `CodeRunFile` `{ folder, path }`: where a file lies that a run named (`lastRunId` of a file of the Workbench in section 5); `404` when it is in no folder of Code |
 
@@ -3887,20 +3888,26 @@ And beside them:
   again; its answer has today's `GitState`.
 - `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
   `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
-- `GitState` `{ branch, branches, head, ahead, behind, atRemote, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by
-  itself, `head` null before the first one. `changes`: at most 5,000; `notShown` counts the others and those whose name can't be shown.
-  `atRemote`: false for a branch that was never pushed as far as Git here knows; then `ahead` counts nothing.
+- `GitState` `{ branch, branches, head, ahead, behind, atRemote, remote, changes, notShown, hooks, programs, log }`. `branch` is null when a commit is checked out by
+  itself, `head` null before the first one. `changes`: at most 5,000; `notShown` counts the others and those whose name can't be shown; when some are left out, the staged ones come first.
+  `ahead`, `behind` and `atRemote` are about `<remote>/<branch>`, the place Push and Pull use, whatever the branch follows. `atRemote`: false for a
+  branch that was never pushed as far as Git here knows; then both counts are 0.
+  `programs`: the settings of the repository name a program, or another file of settings, which Git outside the box would start. Only names of
+  settings are read. Then, or with `hooks`, each sentence of the server that sends a person to their own terminal ends with `CODE_OWN_PROGRAMS`.
   `hooks`: the folder has checks, which don't run here. `log`: the last 50.
 - `CodeCommand` `{ id, folder, command, state, code, output, cut, note, askId, at, endedAt }`. One line of at most 8 KB; at most 256 KB of output are
   kept, without keys. `code` is null when it was stopped or reached its time limit, and `note` says which. `lost`: Score stopped while it ran.
 - `CodeAsk` `{ id, kind, folder, digest, card, state, at, expiresAt, result }`. The card holds **all** that the person decides on, and `digest` covers
-  kind, folder and card. `push`: `{ address, addressIsNew, branch, commits, files, keys, searchedAll, largeFiles }`; `pull`: `{ address,
+  kind, folder and card. `push`: `{ address, addressIsNew, branch, commits, files, keys, searchedAll, largeFiles, unseen, pullFirst, ownPrograms }`; `pull`: `{ address,
   addressIsNew, branch }`; `command`: `{ command, reasons }`. `open` for 10 minutes, then `allowed`, `refused` or `expired`; `used` once it was
   acted on. "Allow" is for once: there is no "always", and no rule of an agent plays a part. `result` `{ state: 'ok' | 'failed' | 'unknown', text }` says how the
-  push or pull ended.
+  push or pull ended. `addressIsNew` of a push: no push there had a person's yes, a pull doesn't count; of a pull: neither had. `unseen`: Score has seen no
+  commit of this address, so `commits` has those too that are there already; `pullFirst`: and a pull of this branch would tell them apart.
+  `ownPrograms`: with `largeFiles`, that `programs` or `hooks` of the folder is true.
 - `CodeRunChanges.state`: `stands` (it can be undone: every file is still, byte for byte, what the run left), `undone` (it can be brought
   back), `changed` (since then: nothing is offered) or `unknown` (nobody can say what stood there before: a file that was written whole, a
-  diff that was cut or redacted, a run that isn't over, a file outside the folder). A run's end is noted when its step is stored, and each
+  diff that was cut or redacted, a run that isn't over, a file outside the folder, a file that was "added" when nobody knows whether there was one); then `reason`
+  says why in a sentence, and is null otherwise. `commands`: the run also ran commands, and what those changed isn't in `files`. A run's end is noted when its step is stored, and each
   write names the version it replaces. `files` has at most 100, with 40 lines of the diffs together; `inside`: whether Code can open it.
 - `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, reviewId, resolvedAt, sent }`. `reviewId`: a finding of this review. `place`: `here`, `moved` (the same text on another
   line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.

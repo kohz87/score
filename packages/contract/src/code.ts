@@ -12,6 +12,9 @@ export const CODE_DIFF_MAX_BYTES = 400 * 1024
 export const CODE_LOG_MAX = 50
 export const CODE_PATHS_MAX = 5_000
 export const CODE_COMMENT_MAX = 4_000
+/** Beside each sentence that sends a person to their own terminal, when the repository's settings or hooks name programs. */
+export const CODE_OWN_PROGRAMS =
+  'This repository can start programs of its own. Look at .git/config and .git/hooks before you use Git here.'
 export const CODE_ASK_OPEN_MS = 10 * 60_000
 
 const bytes = (text: string) => new TextEncoder().encode(text).length
@@ -91,10 +94,10 @@ export const GitStateSchema = z.object({
   branches: z.array(z.string().min(1)),
   /** Null: nothing was committed yet. */
   head: GitCommitIdSchema.nullable(),
-  /** Against the remote's branch as the folder knows it; 0 without one. */
+  /** Against `<remote>/<branch>` as the folder knows it, the place Push and Pull use, whatever the branch follows; 0 without it. */
   ahead: count,
   behind: count,
-  /** False: the folder knows no branch of the remote for this one, so nobody knows how many commits it doesn't have. */
+  /** False: the folder doesn't know this branch at `remote`, so nobody knows how many commits it doesn't have. */
   atRemote: z.boolean(),
   /** The address as the folder says it: it proves nothing, and the ask of a push shows the real one. */
   remote: GitRemoteSchema.nullable(),
@@ -103,6 +106,8 @@ export const GitStateSchema = z.object({
   notShown: count,
   /** The folder has checks (hooks) that don't run here. */
   hooks: z.boolean(),
+  /** Its settings name programs, or other files of settings: Git outside the box would start them. Only names were looked at. */
+  programs: z.boolean(),
   log: z.array(GitLogEntrySchema).max(CODE_LOG_MAX),
 })
 export type GitState = z.infer<typeof GitStateSchema>
@@ -130,6 +135,11 @@ export const GitDiscardedSchema = z.object({
   undo: z.object({ id, until: at }),
 })
 export type GitDiscarded = z.infer<typeof GitDiscardedSchema>
+/** `GET …/git/discarded`: what can still be had back, the newest first. `path`: the first of `count` files. */
+export const GitDiscardedListSchema = z.object({
+  discarded: z.array(z.object({ id, until: at, path, count: z.int().positive() })),
+})
+export type GitDiscardedList = z.infer<typeof GitDiscardedListSchema>
 export const GitUndoRequestSchema = z.strictObject({ id })
 export type GitUndoRequest = z.infer<typeof GitUndoRequestSchema>
 /** `files`: the staged ones the person saw, all of them. */
@@ -203,7 +213,7 @@ export type CodeCommandList = z.infer<typeof CodeCommandListSchema>
 const remoteCard = {
   /** Where it really goes. */
   address: z.string().min(1),
-  /** This folder was never pushed to or pulled from there with a person's yes. */
+  /** Of a push: this folder was never pushed there with a person's yes. Of a pull: neither pushed nor pulled. */
   addressIsNew: z.boolean(),
   branch: z.string().min(1),
 }
@@ -219,6 +229,12 @@ export const PushCardSchema = z.strictObject({
   searchedAll: z.boolean(),
   /** Large files (LFS) don't go with it. */
   largeFiles: z.boolean(),
+  /** Score has seen no commit of this address yet, so those it has already are listed too. */
+  unseen: z.boolean().default(false),
+  /** And a Pull of this branch would tell them apart. */
+  pullFirst: z.boolean().default(false),
+  /** With `largeFiles`, which need the person's own terminal: the repository can start programs there. */
+  ownPrograms: z.boolean().default(false),
 })
 export type PushCard = z.infer<typeof PushCardSchema>
 export const PullCardSchema = z.strictObject(remoteCard)
@@ -332,6 +348,10 @@ export const CodeRunChangesSchema = z.object({
    * somebody changed one since. `unknown`: what was there before wasn't recorded.
    */
   state: z.enum(['stands', 'undone', 'changed', 'unknown']),
+  /** Why it is `unknown`, in a sentence; null otherwise. */
+  reason: sentence.nullable(),
+  /** The run also ran commands: what those changed isn't among `files`. */
+  commands: z.boolean(),
 })
 export type CodeRunChanges = z.infer<typeof CodeRunChangesSchema>
 /** `POST` to the same address: `409 conflict` when a file isn't what the run, or the undoing, left. */

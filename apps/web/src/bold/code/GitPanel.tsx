@@ -1,4 +1,10 @@
-import type { AgentSummary, CodeAsk, GitChange, GitState } from '@score/contract'
+import {
+  CODE_OWN_PROGRAMS,
+  type AgentSummary,
+  type CodeAsk,
+  type GitChange,
+  type GitState,
+} from '@score/contract'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { timeAgo } from '../../routes/knowledge/knowledge-paths.ts'
@@ -57,6 +63,7 @@ export function GitPanel({
           The chat with {agentDisplayName(agent)} couldn’t be opened. Try again.
         </p>
       )}
+      {(git.programs || git.hooks) && <p className="code-quiet">{CODE_OWN_PROGRAMS}</p>}
       <BranchCard {...parts} folder={partsOfKey(folder).ref} asks={asks} onAsk={onAsk} />
       <ChangesCard {...parts} folder={folder} diff={diff} onDiff={onDiff} />
       <section className="card code-card" aria-label="History">

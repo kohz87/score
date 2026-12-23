@@ -18,6 +18,7 @@ test('a push: the card, nothing before the answer, then exactly that, and 0 comm
   expect(ask.card).toEqual({
     ...{ address: at.bare, addressIsNew: true, branch: 'main', files: 2, keys: [] },
     ...{ searchedAll: true, largeFiles: false },
+    ...{ unseen: true, pullFirst: false, ownPrograms: false },
     commits: [
       { id: second, subject: 'Second' },
       { id: first, subject: 'First' },

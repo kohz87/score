@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { MoveFrame } from '../move-from-hermes/MoveFrame.tsx'
 import { mayHoldKey, nameOf, written } from './code-words.ts'
 import { CommitForm } from './CommitForm.tsx'
-import { isHandsOff, shownCount } from './git-model.ts'
+import { DiscardedRows } from './DiscardedRows.tsx'
+import { allTicked, forAll, isHandsOff, shownCount } from './git-model.ts'
 import type { FolderKey } from './tabs-model.ts'
 import { LETTERS } from './use-code-tree.ts'
 import type { GitActs } from './use-git-acts.ts'
@@ -38,7 +39,21 @@ export function ChangesCard({
   const left = changes.length - shown.length
   function tick(change: GitChange, on: boolean) {
     if (on && mayHoldKey(change.path)) setQuestion({ what: 'key', change })
-    else acts.tick(change, on, head)
+    else acts.tick([change], on, head)
+  }
+  const ticked = allTicked(changes)
+  function tickAll(on: boolean) {
+    const those = on
+      ? forAll(changes).filter(({ unstaged }) => unstaged)
+      : changes.filter((change) => change.staged && !isHandsOff(change))
+    acts.tick(those, on, head)
+    const keys = changes.filter((one) => mayHoldKey(one.path) && one.unstaged && !isHandsOff(one))
+    if (on && keys.length > 0)
+      acts.tell(
+        keys.length === 1
+          ? `“${written(nameOf(keys[0]!.path))}” isn’t staged, for it may hold a key. Tick it by itself.`
+          : `${keys.length} files aren’t staged, for they may hold a key. Tick them one by one.`,
+      )
   }
   return (
     <section className="card code-card" aria-label="Changes">
@@ -46,6 +61,27 @@ export function ChangesCard({
         Changes <span className="code-quiet">{changes.length + notShown}</span>
       </h3>
       {changes.length === 0 && notShown === 0 && <p>No changes.</p>}
+      {ticked !== null && (
+        <label className="code-all">
+          <span className="code-change-tick">
+            <input
+              type="checkbox"
+              checked={ticked === true}
+              aria-disabled={waits || undefined}
+              ref={(box) => {
+                if (box) box.indeterminate = ticked === 'some'
+              }}
+              onChange={() => !waits && tickAll(ticked !== true)}
+            />
+          </span>
+          <span className="code-grow">
+            All{' '}
+            <span className="code-quiet">
+              Ticked files are staged: they go into your next commit.
+            </span>
+          </span>
+        </label>
+      )}
       <ul className="code-changes">
         {shown.map((change) => (
           <ChangeRow
@@ -71,29 +107,7 @@ export function ChangesCard({
           shown here.
         </p>
       )}
-      {acts.discarded.map((one) => (
-        <div key={one.id} className="code-undo" role="status">
-          <span className="code-grow">
-            Discarded the changes to <code>{written(nameOf(one.path))}</code>
-          </span>
-          <button
-            type="button"
-            className="code-pill"
-            aria-disabled={waits || undefined}
-            onClick={() => !waits && void acts.undo(one)}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="code-icon"
-            aria-label={`Hide the way back of ${written(nameOf(one.path))}`}
-            onClick={() => acts.dropUndo(one)}
-          >
-            ×
-          </button>
-        </div>
-      ))}
+      <DiscardedRows {...{ folder, acts, waits }} />
       <CommitForm {...{ folder, git, acts, waits, agent, onDraft }} />
       {question?.what === 'key' && (
         <MoveFrame
@@ -108,7 +122,7 @@ export function ChangesCard({
                 type="button"
                 className="btn ghost"
                 onClick={() => {
-                  acts.tick(question.change, true, head)
+                  acts.tick([question.change], true, head)
                   setQuestion(null)
                 }}
               >

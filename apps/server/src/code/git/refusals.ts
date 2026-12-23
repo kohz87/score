@@ -17,6 +17,8 @@ const SENTENCES: Readonly<Record<Exclude<GitNo, 'late' | 'failed' | 'none'>, str
     'A merge or rebase isn’t finished in this folder. Ask an agent to finish it, or do it in your own terminal.',
   unseen:
     'There are staged files that can’t be shown here, so you would commit something you haven’t seen. Use your own terminal for this commit.',
+  too_many:
+    'More than 5,000 files are staged, and Code commits at most that many at once. Untick All until Commit works, then tick All and commit again until none is left.',
   author: 'Git doesn’t take this name or e-mail address for a commit. Change them in Settings.',
   no_branch: 'There is no branch with this name.',
   branch_exists: 'There is a branch with this name already.',
@@ -40,6 +42,8 @@ const READS: readonly GitAsk['act'][] = [
   'branchTip',
   'compare',
   'texts',
+  'executable',
+  'programs',
 ]
 
 /** `git_unclear`: a part may have been done. `said`: Git's own words, or an agent's. */

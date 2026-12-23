@@ -19,7 +19,7 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
   const [problem, setProblem] = useState<string | null>(null)
   // Nothing was changed, its steps were tidied away, or this Score has no Code: then there is nothing to say.
   if (!changes) return null
-  const { count, files, folder, state } = changes
+  const { count, files, folder, state, commands, reason } = changes
   const undone = state === 'undone'
   const first = files.find(({ inside }) => inside)
   async function press() {
@@ -58,6 +58,10 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
       <p className="change-said" role="status" hidden={said === null}>
         {said}
       </p>
+      {commands && (
+        <p className="change-said code-quiet">Files changed by commands aren’t in this list.</p>
+      )}
+      {!readOnly && reason !== null && <p className="change-said code-quiet">{reason}</p>}
       {!undone && files.some(({ lines }) => lines.length > 0) && (
         <div className="change-lines" role="group" aria-label="Changed lines" tabIndex={0}>
           {files.map(({ path, lines, more }) =>

@@ -16,6 +16,7 @@ import { createMadeRemote } from './remote.ts'
 const UNDO_MS = 7 * 24 * 60 * 60_000
 type Files = readonly { path: string; entry: string }[]
 interface Kept {
+  root: string
   until: number
   files: {
     path: string
@@ -121,7 +122,7 @@ export const madeUpGit =
             left: repo.head.tree.get(path),
           }))
           const undo = { id: randomUUID(), until: clock.now() + UNDO_MS }
-          kept.set(undo.id, { until: undo.until, files: taken })
+          kept.set(undo.id, { root: repo.root, until: undo.until, files: taken })
           for (const { path, left } of taken) {
             set(repo.index, path, left)
             writeFile(repo.root, path, left)
@@ -145,6 +146,17 @@ export const madeUpGit =
           kept.delete(id)
           return repo.state()
         }),
+      discarded: async (folder) => {
+        const { root } = repoOf(folder)
+        return [...kept]
+          .filter(([, copy]) => copy.root === root && copy.until > clock.now())
+          .map(([id, { until, files }]) => ({
+            ...{ id, until: new Date(until).toISOString() },
+            ...{ path: files[0]!.path, count: files.length },
+          }))
+          .reverse()
+      },
+      executable: async () => new Set(),
     }
 
     const commitOf = (repo: MadeRepo, id: string) =>

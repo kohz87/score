@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
 import type { CodeAsk, GitRemoteRequest } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import { HttpError } from '../../errors.ts'
@@ -16,6 +15,7 @@ import type { GitTransfer } from '../git/transfer.ts'
 import { checkAddress, type AddressCheck } from './address.ts'
 import { BUNDLE_REF, openCleanCopy, type CleanCopy, type Way } from './clean-copy.ts'
 import { fetchProblem, pushResult, type Result } from './how-it-ended.ts'
+import { confirmAddress, isNewAddress } from './known-addresses.ts'
 import { inCopyOf, noteCopy } from './old-copies.ts'
 import type { RemoteGit } from './remote-git.ts'
 
@@ -115,12 +115,12 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
     if (!(await copy.goesTo(address, way))) throw conflict(SENT_ON)
     return address
   }
-  const isNew = (key: string, address: string): boolean =>
-    db.read((sqlite) =>
-      sqlite
-        .prepare('SELECT 1 FROM code_remotes WHERE folder = ? AND address = ?')
-        .get(key, address),
-    ) === undefined
+  /** Whether a Pull gets its commits from there too, for the person's settings can send a push elsewhere. */
+  const pullsFrom = (copy: CleanCopy, written: string, address: string): Promise<boolean> =>
+    copy.resolve(written, 'pull').then(
+      (from) => from === address,
+      () => false,
+    )
 
   function plan(id: string, made: Omit<Plan, 'at'>): void {
     const now = clock.now()
@@ -153,15 +153,22 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
         store(sqlite, at) {
           if (closing) throw conflict(CLOSING)
           asks.take(sqlite, ask.id, ask.digest)
-          confirmAddress(sqlite, key, address, at)
+          confirmAddress(sqlite, { kind, folder: key, address, at })
           return []
         },
         run() {
           plans.delete(ask.id)
           const stop = new AbortController()
+          const at = { ref, root: folder.root, key }
           const mine = ask as Extract<StoredAsk, { kind: K }>
           const over = follow(ask.id, key, () =>
-            work(mine, made, { ref, root: folder.root, key }, stop.signal),
+            work(mine, made, at, stop.signal).then(
+              async (result) => ({
+                ...result,
+                text: await transfer.programs.say(at, result.text),
+              }),
+              (error: unknown) => transfer.programs.saying(at, () => Promise.reject(error)),
+            ),
           )
           running.set(ask.id, { key, stop, over })
         },
@@ -243,63 +250,71 @@ export function createCodeRemote(deps: CodeRemoteDeps): CodeRemote {
 
   return {
     ready,
-    async push(folder, request) {
-      const { key } = folder
-      const { branch, head } = request
-      assertFree(key, request)
-      if (head === null)
-        throw conflict('Nothing was committed here yet, so there is nothing to push.')
-      return inCopy(folder, head, async (copy) => {
-        const remote = await withFile(async (target) => {
-          const known = await copy.known()
-          const out = await transfer.pack(folder, { head, branch, known, target })
-          if (out.packed) await copy.takeIn(target, branch, head)
-          else if ((await copy.here([head])).length === 0)
-            throw conflict(
-              'Score couldn’t take these commits over, so nothing was pushed. Try again.',
-            )
-          return out.remote
-        })
-        const address = await addressOf(copy, remote.address, 'push')
-        const facts = await copy.newCommits(head, address)
-        const card = { address, addressIsNew: isNew(key, address), branch, ...facts }
-        return asks.openAsk('push', folder, card, (_, id) => {
-          plan(id, { remote: remote.name, tips: [] })
-          return []
-        })
-      })
-    },
-    async pull(folder, request) {
-      const { key } = folder
-      const { branch, head } = request
-      assertFree(key, request)
-      return inCopy(folder, head, async (copy) => {
-        const { remote, tips } = await transfer.aim(folder, { head, branch })
-        const address = await addressOf(copy, remote.address, 'pull')
-        const card = { address, addressIsNew: isNew(key, address), branch }
-        return asks.openAsk('pull', folder, card, (_, id) => {
-          plan(id, { remote: remote.name, tips })
-          return []
-        })
-      })
-    },
+    push: (folder, request) => transfer.programs.saying(folder, () => push(folder, request)),
+    pull: (folder, request) => transfer.programs.saying(folder, () => pull(folder, request)),
     async close() {
       closing = true
       for (const { stop } of running.values()) stop.abort()
       await Promise.all([...running.values()].map(({ over }) => over))
     },
   }
+
+  async function push(folder: GitFolder, request: GitRemoteRequest): Promise<CodeAsk> {
+    const { key } = folder
+    const { branch, head } = request
+    assertFree(key, request)
+    if (head === null)
+      throw conflict('Nothing was committed here yet, so there is nothing to push.')
+    return inCopy(folder, head, async (copy) => {
+      const { remote, there } = await withFile(async (target) => {
+        const known = await copy.known()
+        const out = await transfer.pack(folder, { head, branch, known, target })
+        if (out.packed) await copy.takeIn(target, branch, head)
+        else if ((await copy.here([head])).length === 0)
+          throw conflict(
+            'Score couldn’t take these commits over, so nothing was pushed. Try again.',
+          )
+        return out
+      })
+      const address = await addressOf(copy, remote.address, 'push')
+      const unseen = !(await copy.knows(address))
+      const pulls = await pullsFrom(copy, remote.address, address)
+      const facts = await copy.newCommits(head, address, tooMany({ unseen, pulls, there }))
+      const card = {
+        ...{ address, addressIsNew: isNewAddress(db, 'push', key, address), branch, ...facts },
+        ...{ unseen, pullFirst: unseen && pulls && there },
+        ownPrograms: facts.largeFiles && (await transfer.programs.has(folder)),
+      }
+      return asks.openAsk('push', folder, card, (_, id) => {
+        plan(id, { remote: remote.name, tips: [] })
+        return []
+      })
+    })
+  }
+  async function pull(folder: GitFolder, request: GitRemoteRequest): Promise<CodeAsk> {
+    const { key } = folder
+    const { branch, head } = request
+    assertFree(key, request)
+    return inCopy(folder, head, async (copy) => {
+      const { remote, tips } = await transfer.aim(folder, { head, branch })
+      const address = await addressOf(copy, remote.address, 'pull')
+      const card = { address, addressIsNew: isNewAddress(db, 'pull', key, address), branch }
+      return asks.openAsk('pull', folder, card, (_, id) => {
+        plan(id, { remote: remote.name, tips })
+        return []
+      })
+    })
+  }
 }
 
 const SENT_ON =
   'Your own Git settings send this address on to another one, and Score can’t say which. Give the folder’s remote its real address.'
 
-/** With the person's yes, in the transaction that uses it up. */
-function confirmAddress(sqlite: DatabaseSync, folder: string, address: string, at: string): void {
-  sqlite
-    .prepare(
-      `INSERT INTO code_remotes (folder, address, confirmed_at) VALUES (?, ?, ?)
-       ON CONFLICT (folder) DO UPDATE SET address = excluded.address, confirmed_at = excluded.confirmed_at`,
-    )
-    .run(folder, address, at)
+/** More commits than a card can show. The person's own terminal is left for where a Pull can't help. */
+function tooMany(at: { unseen: boolean; pulls: boolean; there: boolean }): string {
+  if (!at.pulls) return 'Push these from your own terminal.'
+  if (at.there) return 'Press Pull here once, then Push.'
+  return at.unseen
+    ? 'Press Pull here once, then Push. If the remote doesn’t have this branch yet, first do that on one it has. Only an empty remote needs its first push from your own terminal.'
+    : 'Push these from your own terminal, then press Pull here once.'
 }

@@ -22,7 +22,7 @@ const remote = { name: 'origin', address: 'https://git.example/team/app' }
 const git = {
   ...{ branch: 'main', branches: ['main'], head: commit, ahead: 1, behind: 0, remote },
   atRemote: true,
-  ...{ changes: [change], notShown: 0, hooks: false, log: [logged] },
+  ...{ changes: [change], notShown: 0, hooks: false, programs: false, log: [logged] },
 } satisfies Contract.GitState
 const seen = { head: commit, files: [{ path: 'src/feed.ts', entry: 'e1' }] }
 const author = { name: 'Example Person', email: 'person@example.com' }
@@ -35,6 +35,7 @@ const pull = { address: remote.address, addressIsNew: true, branch: 'main' }
 const push = {
   ...{ ...pull, commits: [{ id: commit, subject: 'Order the feed' }], files: 2 },
   ...{ keys: [{ path: 'a.env', line: 3 }], searchedAll: true, largeFiles: false },
+  ...{ unseen: true, pullFirst: true, ownPrograms: false },
 }
 const risky = { command: 'rm -rf build', reasons: ['It deletes a folder.'] }
 const base = {
@@ -64,7 +65,7 @@ const review = {
 } satisfies Contract.CodeReview
 
 const runChanges = {
-  ...{ folder, count: 1, state: 'stands' },
+  ...{ folder, count: 1, state: 'stands', reason: null, commands: true },
   files: [{ path: 'src/feed.ts', inside: true, lines: ['-a', '+b'], more: false }],
 } satisfies Contract.CodeRunChanges
 
@@ -110,6 +111,11 @@ export const codeCases = [
   ['GitDiffSchema', { kind: 'binary', path: 'a.png', staged: false }, { kind: 'text', path: 'a' }],
   ['GitFilesRequestSchema', seen, { ...seen, files: [] }],
   ['GitDiscardedSchema', { git, undo: { id: 'u1', until: later } }, { git, undo: null }],
+  [
+    'GitDiscardedListSchema',
+    { discarded: [{ id: 'u1', until: later, path: 'a.ts', count: 1 }] },
+    { discarded: [{ id: 'u1', until: later, path: 'a.ts', count: 0 }] },
+  ],
   ['GitUndoRequestSchema', { id: 'u1' }, {}],
   ['GitCommitRequestSchema', { ...seen, message: 'x' }, { ...seen, message: ' \n' }],
   ['GitCommittedSchema', { id: commit, git }, { id: commit }],

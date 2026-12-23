@@ -16,6 +16,8 @@ interface Hunk {
 }
 interface Change {
   creates: boolean
+  /** Whoever recorded it knew that there was no file. `/dev/null` alone is what many tools write for every "Add". */
+  wasAbsent: boolean
   removes: boolean
   hunks: Hunk[]
 }
@@ -34,10 +36,11 @@ export function parseChange(diff: string): Change | null {
   if (lines.at(-1) === '') lines.pop()
   let at = 0
   while (PREAMBLE.test(lines[at] ?? '')) at += 1
+  const wasAbsent = lines.slice(0, at).some((line) => line.startsWith('new file mode '))
   const [from, to] = [lines[at], lines[at + 1]]
   if (!from?.startsWith('--- ') || !to?.startsWith('+++ ')) return null
   const change: Change = {
-    creates: from === '--- /dev/null',
+    ...{ creates: from === '--- /dev/null', wasAbsent },
     removes: to === '+++ /dev/null',
     hunks: [],
   }
@@ -158,6 +161,9 @@ const isPlain = (text: Text) => text === null || !text.includes('\r')
 export function textBefore(diffs: readonly string[], left: Text): Known {
   const changes = parsed(diffs)
   if (!changes || !isPlain(left)) return undefined
+  // Taking a file away needs a proof that the run made it: known then, or the same run had just removed it.
+  if (changes.some((one, n) => one.creates && !one.wasAbsent && !changes[n - 1]?.removes))
+    return undefined
   const before = through(changes, left, true)
   return before !== undefined && through(changes, before, false) === left ? before : undefined
 }

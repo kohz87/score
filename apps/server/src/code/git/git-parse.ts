@@ -117,16 +117,24 @@ export const settingsOf = (raw: string): ReadonlyMap<string, string> =>
   )
 
 const HEADS = 'refs/heads/'
+/** `raw`: scopes and names in turns. Settings of the call itself are Score's own. */
+export function namesPrograms(raw: string | null): boolean {
+  if (raw === null) return true
+  const parts = raw.split('\0')
+  return parts.some((part, n) => n % 2 === 0 && (part === 'local' || part === 'worktree'))
+}
+
 /** `hooks`: whether `.git/hooks` has some, which the box can't see. */
 export function stateOf(raw: RawState, hooks: boolean): GitState {
   const head = (name: string) =>
     raw.heads.find((line) => line.startsWith(`# branch.${name} `))?.slice(10 + name.length)
   const oid = head('oid')
-  const [, ahead = 0, behind = 0] = /^\+(\d{1,15}) -(\d{1,15})$/.exec(head('ab') ?? '') ?? []
   const changes = raw.rows.map(changeOf)
   const shown = changes.filter((change) => change !== null)
   const settings = settingsOf(raw.settings)
   const branch = raw.ref?.startsWith(HEADS) ? raw.ref.slice(HEADS.length) : null
+  const own = remoteIn(settings, branch)?.name
+  const there = own !== undefined && raw.there?.remote === own ? raw.there : null
   const name = branch === null ? null : (nameOf(branch) ?? wordsOf(branch))
   const branches = raw.branches
     .split('\n')
@@ -137,12 +145,12 @@ export function stateOf(raw: RawState, hooks: boolean): GitState {
     branch: name || null,
     branches,
     head: GitCommitIdSchema.safeParse(oid).data ?? null,
-    ...{ ahead: Number(ahead), behind: Number(behind) },
-    atRemote: raw.there || head('ab') !== undefined,
+    ...{ ahead: there?.ahead ?? 0, behind: there?.behind ?? 0, atRemote: there !== null },
     remote: remoteOf(settings, branch),
     changes: shown,
     notShown: raw.more + changes.length - shown.length,
     hooks: hooks || Boolean(settings.get('core.hookspath')),
+    programs: namesPrograms(raw.programs),
     log: logOf(raw.log),
   }
 }

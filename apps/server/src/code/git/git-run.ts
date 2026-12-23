@@ -48,6 +48,8 @@ export type GitAsk =
   | ({ act: 'commit'; body: Buffer; author: CodeAuthor } & Seen)
   | { act: 'switch'; head: string | null; branch: string; create: boolean }
   | { act: 'undo'; body: Buffer }
+  | { act: 'executable'; paths: readonly string[] }
+  | { act: 'programs' }
   | TransferAsk
   | ReviewAsk
 /** `transfer.ts`. `name`: of the file; `known`: commits that needn't be in it; `tracking`: the ref that says what the remote has. */
@@ -68,7 +70,16 @@ interface Tracked {
 
 /** Why nothing was done, or, for `late` and `failed`, why perhaps only a part. */
 const NoSchema = z.enum([
-  ...(['changed', 'busy', 'conflict', 'submodule', 'announced', 'unfinished', 'unseen'] as const),
+  ...([
+    'changed',
+    'busy',
+    'conflict',
+    'submodule',
+    'announced',
+    'unfinished',
+    'unseen',
+    'too_many',
+  ] as const),
   ...(['author', 'no_branch', 'branch_exists', 'in_the_way', 'elsewhere', 'none'] as const),
   ...(['shallow', 'both_changed', 'pull_in_the_way'] as const),
   ...(['too_large', 'late', 'failed'] as const),
@@ -88,7 +99,10 @@ const RawStateSchema = z.object({
     )
     .max(CODE_PATHS_MAX),
   more: z.int().nonnegative(),
-  ...{ branches: bytes, log: bytes, settings: bytes, there: z.boolean() },
+  ...{ branches: bytes, log: bytes, settings: bytes, programs: bytes.nullable() },
+  there: z
+    .object({ remote: bytes, ahead: z.int().nonnegative(), behind: z.int().nonnegative() })
+    .nullable(),
 })
 /** Names and texts in it are bytes, written as latin1. */
 export type RawState = z.infer<typeof RawStateSchema>
@@ -106,7 +120,10 @@ const DoneSchema = z.object({
   names: z.array(bytes).optional(),
   id: z.string().optional(),
   packed: z.boolean().optional(),
+  there: z.boolean().optional(),
   settings: bytes.optional(),
+  programs: bytes.nullable().optional(),
+  executable: z.array(z.string()).optional(),
   tips: z.array(z.string().refine(isId)).max(TIPS_MAX).optional(),
   moved: z.boolean().optional(),
   changes: z

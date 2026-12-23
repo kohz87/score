@@ -92,6 +92,9 @@ export function BranchCard({
               {acts.busy === way ? 'Looking…' : way === 'pull' ? 'Pull' : 'Push'}
             </button>
           ))}
+          <span className="code-quiet">
+            Pull brings the remote’s new commits here. Push sends yours there.
+          </span>
         </div>
       )}
       {both && branch !== null && (

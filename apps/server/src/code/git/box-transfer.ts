@@ -18,6 +18,7 @@ function present(ids) {
   return lines.flatMap((line) => (line.split(' ')[1] === 'commit' ? [line.split(' ')[0]] : []))
 }
 const settingsNow = () => git('settings', { max: 1000000 }).out
+const isThere = () => atRemote({ ref: nameOf('refs/heads/' + ask.branch), head: ask.head }, settingsNow()) !== null
 /** Only the newest part of the history is here: the rest can't be handed over, nor compared. */
 function wholeHistory() {
   if (fs.existsSync('.git/shallow')) end('shallow')
@@ -30,7 +31,7 @@ function pack() {
   wholeHistory()
   noTransfer()
   const fill = { '{ref}': ref, '{known}': present(ask.known).map((id) => '^' + id) }
-  if (must('newest', { fill }).out.trim() === '') return { packed: false, settings: settingsNow() }
+  if (must('newest', { fill }).out.trim() === '') return { packed: false, there: isThere(), settings: settingsNow() }
   fs.mkdirSync(TRANSFER, { mode: 0o700 })
   const file = TRANSFER + '/' + ask.name
   must('pack', { fill: { ...fill, '{file}': file } })
@@ -38,7 +39,7 @@ function pack() {
     noTransfer()
     end('too_large')
   }
-  return { packed: true, settings: settingsNow() }
+  return { packed: true, there: isThere(), settings: settingsNow() }
 }
 
 function onItsBranch() {

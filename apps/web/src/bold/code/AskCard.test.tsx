@@ -1,4 +1,4 @@
-import type { CodeAsk } from '@score/contract'
+import { CODE_OWN_PROGRAMS, type CodeAsk } from '@score/contract'
 import { QueryClient } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import fc from 'fast-check'
@@ -73,7 +73,8 @@ const pushCard = fc.record({
     { maxLength: 3 },
   ),
   searchedAll: fc.boolean(),
-  largeFiles: fc.boolean(),
+  ...{ largeFiles: fc.boolean(), ownPrograms: fc.boolean() },
+  ...{ unseen: fc.boolean(), pullFirst: fc.boolean() },
 })
 
 test('U4-8a: every name, commit, number and address of a push is in the card, whole', () => {
@@ -98,6 +99,12 @@ test('U4-8a: every name, commit, number and address of a push is in the card, wh
       expect(text.includes('is new for this folder')).toBe(card.addressIsNew)
       expect(text.includes('too much to search')).toBe(!card.searchedAll)
       expect(text.includes('Large files (LFS)')).toBe(card.largeFiles)
+      // U4-11c and U4-11e: only where they are true.
+      const listed = 'Score hasn’t seen this address, so commits it already has are listed too.'
+      expect(text.includes(listed)).toBe(card.unseen)
+      const pull = `${listed} Press Pull first to see only the new ones.`
+      expect(text.includes(pull)).toBe(card.unseen && card.pullFirst)
+      expect(text.includes(CODE_OWN_PROGRAMS)).toBe(card.largeFiles && card.ownPrograms)
     }),
     { numRuns: 60 },
   )

@@ -7,6 +7,7 @@ import type {
   GitState,
 } from '@score/contract'
 import { CODE_LOG_MAX } from '@score/contract'
+import { mayHoldKey } from './code-words.ts'
 
 // What the side of Code makes of a state of Git (RT.U4-8). Pure.
 
@@ -23,6 +24,16 @@ export function shownCount(changes: readonly GitChange[], all: boolean): number 
 /** Code neither stages nor discards these: another repository, and two versions that somebody has to bring together. */
 export const isHandsOff = ({ kind, submodule }: GitChange) => submodule || kind === 'conflict'
 export const seenOf = ({ path, entry }: GitChange) => ({ path, entry })
+/** What "All" stages: not a file whose name says that it may hold a key, which is ticked by itself. */
+export const forAll = (changes: readonly GitChange[]) =>
+  changes.filter((change) => !isHandsOff(change) && !mayHoldKey(change.path))
+/** How the box "All" stands. Null: there is nothing for it. */
+export function allTicked(changes: readonly GitChange[]): boolean | 'some' | null {
+  const those = forAll(changes)
+  if (those.length === 0) return null
+  if (those.every(({ staged, unstaged }) => staged && !unstaged)) return true
+  return changes.some((change) => change.staged && !isHandsOff(change)) ? 'some' : false
+}
 export const stagedOf = ({ changes }: GitState) => changes.filter(({ staged }) => staged)
 
 export interface Difference {
