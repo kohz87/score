@@ -6,6 +6,7 @@ import { NamedFile } from './FileLink.tsx'
 import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
 import { useRoomFiles } from './message-files.ts'
 import { TypedPlaceContext, useTypedPlace } from './typed-code.ts'
+import { CodeFoldContext } from './use-code-fold.ts'
 import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
@@ -61,6 +62,8 @@ export function Part({
   const files = useRoomFiles()
   const jobId = message.jobId ?? null
   const typed = useTypedPlace(message, part, authorName)
+  const index = message.parts.indexOf(part)
+  const codeAt = index < 0 ? null : `${message.id}/${partKey(message.parts, index)}`
   // The same functions from one drawing to the next: a link that is new each time would lose the focus.
   const open = useMemo<Pick<WorkspaceLinkContext, 'linkFor' | 'prepare'>>(
     () =>
@@ -100,15 +103,17 @@ export function Part({
         <>
           {part.via === 'mcp' && <span className="chat-via-mcp">via MCP</span>}
           <TypedPlaceContext value={typed}>
-            <Markdown
-              text={part.text}
-              streaming={message.streaming}
-              workspace={{
-                agentId: message.author.kind === 'agent' ? message.author.agentId : null,
-                agentIds: agents.map((agent) => agent.id),
-                ...open,
-              }}
-            />
+            <CodeFoldContext value={codeAt}>
+              <Markdown
+                text={part.text}
+                streaming={message.streaming}
+                workspace={{
+                  agentId: message.author.kind === 'agent' ? message.author.agentId : null,
+                  agentIds: agents.map((agent) => agent.id),
+                  ...open,
+                }}
+              />
+            </CodeFoldContext>
           </TypedPlaceContext>
         </>
       )
@@ -186,15 +191,17 @@ export function Part({
           <span className="chat-notice">
             Shared from a one-to-one{part.from.agentId ? ` with ${part.from.agentId}` : ''}
           </span>
-          <Markdown
-            text={part.text}
-            streaming={false}
-            workspace={{
-              agentId: part.from.agentId ?? null,
-              agentIds: agents.map((agent) => agent.id),
-              ...open,
-            }}
-          />
+          <CodeFoldContext value={codeAt}>
+            <Markdown
+              text={part.text}
+              streaming={false}
+              workspace={{
+                agentId: part.from.agentId ?? null,
+                agentIds: agents.map((agent) => agent.id),
+                ...open,
+              }}
+            />
+          </CodeFoldContext>
         </blockquote>
       )
     case 'plan':

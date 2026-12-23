@@ -13,18 +13,19 @@ import {
   TypedPlaceContext,
   type TypedPlace,
 } from './typed-code.ts'
+import type { BlockPlace } from './use-code-fold.ts'
 import './typed-code.css'
 
-type Code = { code: string; language: string | null }
+type Code = { code: string; language: string | null; place: BlockPlace }
 
 /** A code block of a message: a page or a drawing can be looked at in its place, and kinds of files can be saved. */
 export function ChatCodeBlock(block: Code) {
-  const place = useContext(TypedPlaceContext)
+  const message = useContext(TypedPlaceContext)
   const offers = typedBlockKind(block.language) !== null || endingOf(block.language) !== null
-  return place && offers ? <TypedCode {...block} place={place} /> : <CodeBlock {...block} />
+  return message && offers ? <TypedCode {...block} message={message} /> : <CodeBlock {...block} />
 }
 
-function TypedCode({ code, language, place }: Code & { place: TypedPlace }) {
+function TypedCode({ code, language, place, message }: Code & { message: TypedPlace }) {
   const files = useRoomFiles()
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -32,7 +33,7 @@ function TypedCode({ code, language, place }: Code & { place: TypedPlace }) {
   const [held, setHeld] = useState(false)
   const kind = typedBlockKind(language)
   const ending = endingOf(language)
-  const { messageId, agentId, blocks } = place
+  const { messageId, agentId, blocks } = message
   const writing = blocks === null
   // A block the server would count differently isn't offered at all: better no page than the wrong one.
   const block = kind && blocks ? typedBlockLike(blocks, { code, language }) : null
@@ -62,11 +63,12 @@ function TypedCode({ code, language, place }: Code & { place: TypedPlace }) {
       code={code}
       language={language}
       held={held}
+      place={place}
       view={
         <>
           {saving && ending && agentId && (
             <SaveToFiles
-              {...{ code, ending, agentId, jobId: place.jobId, agentName: place.agentName }}
+              {...{ code, ending, agentId, jobId: message.jobId, agentName: message.agentName }}
               onClose={() => setSaving(false)}
             />
           )}

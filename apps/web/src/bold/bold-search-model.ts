@@ -55,6 +55,8 @@ export type BoldSearchResult =
       messageId: string
       agentId: string | null
       chatAgentId: string | null
+      /** Its words between `[[` and `]]`. */
+      snippet: string
     })
   | (ResultBase & { kind: 'action'; action: BoldSearchAction })
   | (ResultBase & { kind: 'setting'; sectionId: string })
@@ -232,6 +234,7 @@ export function buildBoldSearchGroups(input: BoldSearchInput): BoldSearchGroup[]
           agentId: hit.author.kind === 'agent' ? hit.author.agentId : null,
           chatAgentId: chatAgentByJob.get(hit.jobId) ?? null,
           titleMarkup: `“${hit.snippet}”`,
+          snippet: hit.snippet,
         }))
     : []
 

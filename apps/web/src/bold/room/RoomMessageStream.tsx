@@ -214,7 +214,9 @@ export function RoomMessageStream({
     if (!seek || seeked.current === seek) return
     if (!items.some((message) => message.id === seek)) return
     const reveal = (found: HTMLElement) => {
-      found.scrollIntoView?.({ block: 'center' })
+      // Words found in a code block: the block, which stands at its line.
+      const place = found.querySelector('[data-hit]') ?? found
+      place.scrollIntoView?.({ block: 'center' })
       found.classList.add('bold-message-hit')
       found.focus({ preventScroll: true })
       onSeeked()
