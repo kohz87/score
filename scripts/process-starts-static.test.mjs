@@ -13,6 +13,7 @@ const STARTS = {
   'hermes/live/fingerprint.ts': 'reads the Hermes checkout with git',
   'hermes/live/source-facts.ts': 'reads facts from the Hermes source',
   'http/terminal.ts': 'node-pty: the shell or live session the person opens',
+  'desks/box/desk.mjs': 'inside the box: the screen and the browser',
   'runtimes/score/sandbox/start-process.ts': 'docker, and the held helper that starts bwrap',
   'knowledge/git.ts': 'git in the knowledge vault',
   'knowledge/rename-noreplace.ts': 'the helper that renames without replacing',
