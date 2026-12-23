@@ -1,4 +1,4 @@
-import type { Reports } from '@score/contract'
+import { CodingRuntimeSchema, type Reports } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { money } from './reports-metrics.ts'
@@ -16,6 +16,9 @@ const Row = z.object({
   ...{ profile: z.string(), runtime: z.string(), model: z.string() },
   ...{ usd: z.number(), estimated: z.int() },
 })
+
+/** As SQL: the runs of coding agents. */
+const CODING = CodingRuntimeSchema.options.map((name) => `'${name}'`).join(', ')
 
 /**
  * Spend by model (U1-32): the calls of Score's own agents, the coding agents' runs that name a model, and the questions of
@@ -40,7 +43,7 @@ export function modelSpendInWindow(
          UNION ALL
          SELECT o.profile, o.runtime, m.model, total(o.cost_usd), max(o.cost_kind IS 'estimated')
          FROM own o JOIN message_runs m ON m.run_id = o.id
-         WHERE o.runtime NOT IN ('score', 'hermes') AND m.model != '' GROUP BY o.profile, o.runtime, m.model`,
+         WHERE o.runtime IN (${CODING}) AND m.model != '' GROUP BY o.profile, o.runtime, m.model`,
       )
       .all(...range),
   )

@@ -2677,7 +2677,7 @@ person any more, in chats either. Not tried: "full access" of Claude Code, runbo
 - Conversations from before lie in the person's own folder, which agents no longer see: each chat begins one new conversation.
 - "Runs no commands" is agy's own refusal in headless mode, not the lock's. A command that was allowed before would run inside the lock.
 
-**Decision: next free number.** *Antigravity runs only inside Score's own lock* (owner's rule that an access level must be true; details by the
+**Decision 202.** *Antigravity runs only inside Score's own lock* (owner's rule that an access level must be true; details by the
 lead's brief, 2026-12-24). Changes 201: a turn of Antigravity starts only in bwrap, with the person's `~/.gemini` read-only and six folders of its
 own per agent; no setting turns this off, and without bwrap there is no turn. Two levels, "Read only" and "Workspace write"; full access isn't
 offered. The tick when an agent is added says that it can use the network and the Google sign-in and that what it reads goes to Google. Reading the
