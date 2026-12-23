@@ -1,0 +1,256 @@
+/* The canvas of a board, its cards, its connections and what a card asks (RT.U2-4), from the prototype's `.bcanvas`,
+   `.bitem` and `.bby`. */
+[data-ui='bold'] .board-cols {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+[data-ui='bold'] .board-work {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[data-ui='bold'] .board-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  background: var(--bg) radial-gradient(var(--line) 1px, transparent 1px) local;
+  background-size: 20px 20px;
+}
+
+[data-ui='bold'] .board-sized {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The numbers of the cards stay among themselves. */
+[data-ui='bold'] .board-inner {
+  position: relative;
+  isolation: isolate;
+  transform-origin: 0 0;
+}
+
+[data-ui='bold'] .board-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-ui='bold'] .board-lines line {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+[data-ui='bold'] .board-lines path {
+  fill: var(--muted);
+}
+
+[data-ui='bold'] .board-item {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--board-colour);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  color: #2a2112;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-ui='bold'] .board-item[data-dark] {
+  color: #fff;
+}
+
+[data-ui='bold'] .board-item[data-kind='box'] {
+  border-radius: 12px;
+}
+
+[data-ui='bold'] .board-item[data-kind='frame'] {
+  border: 2px dashed var(--line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .board-item[data-selected] {
+  outline: 2px solid var(--board-mark);
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .board-item[data-from] {
+  outline: 2px solid var(--you);
+  outline-offset: 0;
+}
+
+[data-ui='bold'] .board-text {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] textarea.board-text {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 4px;
+  outline: none;
+  resize: none;
+  background: rgb(255 255 255 / 40%);
+  cursor: text;
+  user-select: text;
+}
+
+[data-ui='bold'] .board-item:is([data-dark], [data-kind='frame']) textarea.board-text {
+  background: rgb(127 127 127 / 25%);
+}
+
+[data-ui='bold'] .board-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 16px;
+}
+
+[data-ui='bold'] .board-by {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+[data-ui='bold'] .board-by > :is(svg, .unattributed-glyph) {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+[data-ui='bold'] .board-by-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the card's last line, beside the author: over no text. The place to press is a little larger than what is seen. */
+[data-ui='bold'] .board-more {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 14px;
+}
+
+[data-ui='bold'] .board-more::after {
+  content: '';
+  position: absolute;
+  inset: 0 -10px -10px 0;
+}
+
+[data-ui='bold'] .board-more:is(:hover, [aria-expanded='true']) {
+  background: rgb(127 127 127 / 30%);
+}
+
+[data-ui='bold'] .board-more:focus-visible {
+  outline-color: currentcolor;
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold'] .board-more::after {
+    inset: -18px -10px -10px -6px;
+  }
+}
+
+[data-ui='bold'] .board-menu {
+  min-width: 180px;
+}
+
+/* A card that asks something */
+[data-ui='bold'] .board-ghost {
+  border: 2px dashed var(--need-line);
+  background: var(--panel);
+  color: var(--ink2);
+  cursor: default;
+}
+
+[data-ui='bold'] .board-question {
+  position: absolute;
+  /* Above every card: there may be 2,000. */
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: 300px;
+  padding: var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: var(--r-card);
+  background: var(--need-bg);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-question .board-question-title {
+  color: var(--need-title);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .board-question :is(dl, dd) {
+  margin: 0;
+}
+
+[data-ui='bold'] .board-question dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .board-question dt {
+  color: var(--need-sub);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .board-question dd {
+  max-height: 66px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .board-question-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .board-question .btn.primary {
+  background: var(--need-btn);
+  color: var(--need-btn-ink);
+}
+
+[data-ui='bold'] .board-question .btn.ghost {
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+}
