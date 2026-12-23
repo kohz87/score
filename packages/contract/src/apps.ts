@@ -18,6 +18,8 @@ export const APP_VERSIONS_MAX = 50
 /** Different scripts in one page: each has its hash in a header, and what is over this would not get through every proxy. */
 export const APP_SCRIPTS_MAX = 100
 export const APP_PONG_WITHIN_MS = 5_000
+/** Opening an app renews its data at most this often. */
+export const APP_REFRESH_EVERY_MS = 15 * 60_000
 export const APP_TOKENS_PER_DAY = 100_000
 /** How deep lists and objects may lie in each other. SQLite reads no JSON deeper than 1,000. */
 export const APP_JSON_DEPTH_MAX = 100
@@ -229,8 +231,8 @@ export const AppRefreshResponseSchema = z.discriminatedUnion('started', [
 export type AppRefreshResponse = z.infer<typeof AppRefreshResponseSchema>
 
 const prompt = z.string().max(APP_PROMPT_MAX).regex(/\S/)
-/** `POST /api/apps/:id/ask`. */
-export const AppAskRequestSchema = z.strictObject({ prompt })
+/** `POST /api/apps/:id/ask`. `version`: the one whose page asks. Only the one that runs gets an answer. */
+export const AppAskRequestSchema = z.strictObject({ version: AppVersionNumberSchema, prompt })
 export type AppAskRequest = z.infer<typeof AppAskRequestSchema>
 export const AppAskResponseSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('answered'), text: z.string() }),

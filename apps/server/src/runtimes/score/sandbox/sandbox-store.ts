@@ -5,15 +5,17 @@ import type { SandboxStore } from './docker-run.ts'
 
 const OpenRow = z.object({
   id: z.string(),
-  run_id: z.string(),
-  agent_id: z.string(),
   container_id: z.string(),
 })
+const Owner = z.union([
+  z.object({ run_id: z.string(), agent_id: z.string() }),
+  z.object({ code_command_id: z.string() }),
+])
 
 export interface DockerSandboxStore extends SandboxStore {
   /** Containers that aren't known to be gone. */
   open(): OpenSandbox[]
-  /** The agents of every open row, local sandboxes too: they take no turn. */
+  /** The agents of every open row, local sandboxes too: they take no turn. A person's command has none. */
   openAgents(): Set<string>
 }
 
@@ -21,14 +23,14 @@ export interface DockerSandboxStore extends SandboxStore {
 export function createSandboxStore(db: ScoreDb, now: () => number): DockerSandboxStore {
   const at = () => new Date(now()).toISOString()
   return {
-    made({ id, runId, agentId, containerId }) {
+    made({ id, runId, agentId, codeCommandId, containerId }) {
       db.durableTx((sqlite) => {
         sqlite
           .prepare(
-            `INSERT INTO score_sandboxes (id, run_id, agent_id, kind, container_id, created_at)
-             VALUES (?, ?, ?, 'docker', ?, ?)`,
+            `INSERT INTO score_sandboxes (id, run_id, agent_id, code_command_id, kind, container_id, created_at)
+             VALUES (?, ?, ?, ?, 'docker', ?, ?)`,
           )
-          .run(id, runId, agentId, containerId, at())
+          .run(id, runId ?? null, agentId ?? null, codeCommandId ?? null, containerId, at())
       })
     },
     gone(id) {
@@ -41,18 +43,23 @@ export function createSandboxStore(db: ScoreDb, now: () => number): DockerSandbo
     open: () =>
       db.sqlite
         .prepare(
-          `SELECT id, run_id, agent_id, container_id FROM score_sandboxes
+          `SELECT id, run_id, agent_id, code_command_id, container_id FROM score_sandboxes
            WHERE gone_at IS NULL AND kind = 'docker' ORDER BY created_at, id`,
         )
         .all()
         .map((row) => {
-          const { id, run_id, agent_id, container_id } = OpenRow.parse(row)
-          return { id, runId: run_id, agentId: agent_id, containerId: container_id }
+          const { id, container_id: containerId } = OpenRow.parse(row)
+          const owner = Owner.parse(row)
+          return 'run_id' in owner
+            ? { id, runId: owner.run_id, agentId: owner.agent_id, containerId }
+            : { id, codeCommandId: owner.code_command_id, containerId }
         }),
     openAgents: () =>
       new Set(
         db.sqlite
-          .prepare('SELECT DISTINCT agent_id FROM score_sandboxes WHERE gone_at IS NULL')
+          .prepare(
+            'SELECT DISTINCT agent_id FROM score_sandboxes WHERE gone_at IS NULL AND agent_id IS NOT NULL',
+          )
           .all()
           .map((row) => z.string().parse(row.agent_id)),
       ),

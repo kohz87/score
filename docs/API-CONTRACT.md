@@ -401,6 +401,10 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
 | `app.upserted` | `AppSummary` and `deleted: boolean` (§29) | The grid of apps, an open app; a deleted one is left |
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
+| `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
+| `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
+| `code.folder.changed` | `{ folder }` (§30) | An open folder in Code: fetch files, Git and reviews |
+| `line-comment.upserted` | `{ id, folder }` (§30) | An open folder in Code: fetch the comments |
 
 ## 3. System and search
 
@@ -2254,7 +2258,7 @@ first report-back) | 'sending' | 'confirmed' | 'not_confirmed' | 'off'; tool; at
 
 ## 13. MCP access for agents (PLAN 7.4d; schemas in `packages/contract/src/mcp.ts`)
 
-Score is an MCP server for its own agents (rooms, tasks, knowledge, boards). Design: `docs/briefs/7.4-backlog.md` § 7.4d; review
+Score is an MCP server for its own agents (rooms, tasks, knowledge, boards, apps). Design: `docs/briefs/7.4-backlog.md` § 7.4d; review
 changes: `docs/reviews/2026-10-09-phase7-lead.md`.
 
 **Server.** Streamable HTTP, stateless (`POST` only, JSON responses; `GET`/`DELETE` → `405`), at `/bridge/mcp` on the
@@ -2280,6 +2284,9 @@ tool results with `isError` and text `<code>: <message>`.
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
 | `boards.list`, `boards.read` `{ board }` | access | The boards (id, name, number of items); one board: its cards from top to bottom with id, place, size, author and text, then its connections (§28). An answer stays under 60 KB and says how much was left out |
+| `apps.list`, `apps.read` `{ app; page_from?; data_from? }` | access | The apps (id, name, version); one app: the page of the version that runs, its data as JSON text, what won’t work, and how an app is written (§29). An answer stays under 60 KB; `page_next` and `data_next` say where a longer one goes on. Keys are taken out |
+| `apps.set_data` `{ app; version; data }` | access + writes | Replaces the data whole: any JSON of at most 1 MB. Only for the agent that made the app and those that renew it (`403 not_your_app`). `version` is the one it was made for; when another one runs by now it goes in all the same, and the answer says so |
+| `apps.new_version` `{ app; version; html; note? }` | access + writes | A new page, at most 2 MB, by the same agents. It always waits for a person. `409 conflict` when `version` isn’t the one that runs: read the app again |
 | `boards.change` `{ board; changes }` | access + writes | 1 to 50 changes in turn (`add`, `text`, `move`, `connect`, `disconnect`, `front`, `back`, `delete`), one result each in words. Author and run are the caller’s; boards can’t be made, renamed or deleted here. A text is replaced or deleted only once the agent has read it. At most 300 changes per run (per hour without a run): `429` |
 
 `access` = `enabled`, `writes` = `writesEnabled`; both are **off by default** and checked on every call. Posting
@@ -3693,14 +3700,14 @@ too (`401 not_paired`).
 | **H** `GET /api/apps/:id/data` | → `AppData` `{ data, at, state }`: what the frame is given |
 | **H** `PUT /api/apps/:id/state` `{ state }` | → `204` |
 | **H** `POST /api/apps/:id/refresh` `{ why: 'opened' \| 'asked' }` | → `{ started: true }` or `{ started: false, reason }` |
-| **H** `POST /api/apps/:id/ask` `{ prompt }` | → `{ status: 'answered', text }` or `{ status: 'refused', reason }` |
+| **H** `POST /api/apps/:id/ask` `{ version, prompt }` | → `{ status: 'answered', text }` or `{ status: 'refused', reason }` |
 
 `404 not_found` for an app or version that isn't there or was deleted. A `reason` is a sentence.
 
 - `AppSummary` `{ id, name, from, madeBy, version, waiting, refresh, asksModel, updatedAt }`. `from` `{ roomId, title, file }` is null once the
   chat is gone. `madeBy` `{ id, name }` is the agent that is asked to change it, or null. `version` is the one that runs; `waiting` an
   agent's version that nobody has accepted or declined.
-- `AppDetail` adds `versions` (newest first, at most 50; over it a new one is `409 conflict` with a sentence), `model`, `limits`,
+- `AppDetail` adds `versions` (newest first, at most 50; for a new one the oldest declined one goes, and with none declined it is `409 conflict` with a sentence), `model`, `limits`,
   `today`, `problems` (sentences: what of the page won't work), `dataAt`, `refreshProblem` and `scripts`.
 - **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it, or
   `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
@@ -3710,7 +3717,15 @@ too (`401 not_paired`).
 - **Versions** `{ n, by, at, note, state }`, `state` `waiting`, `accepted` or `declined`. A version's text never changes and numbers only
   grow. A person's version runs at once; an agent's waits until a person accepts it. New data needs nobody's yes.
 - **`refresh`**: `'never'`, `'on_open'`, `{ job }` (a repeating job, section 22) or `{ recipeSchedule }` (the id of its recipe). A request names
-  a job never: it says `{ schedule, timezone }` and the server makes the job.
+  a job never: it says `{ schedule, timezone }` and the server makes the job, in the app's chat or, when its agent can't work there, in
+  the agent's Direct chat. `409 conflict` with a sentence when no agent can renew the app. Choosing something else, or deleting the app,
+  removes the job; bringing the app back brings it back. A job or a workflow's schedule that a person deleted reads as `'never'`, and
+  `refreshProblem` says why. `refreshProblem` also says that work is paused, that the job is turned off, and how the last refresh went wrong.
+- **`POST …/refresh`** is the only request that starts one, so only a person's page sends it, never a small picture or a reload by the
+  stream. `opened` starts something for `'on_open'` alone, at most every 15 minutes by the server's clock (`APP_REFRESH_EVERY_MS`): one turn
+  of the app's agent in its Direct chat. `asked` starts that turn at once, or runs the job now. Never while a refresh of the app runs.
+- **`ask`** names the `version` whose page asks. Any other than the one that runs (one that waits, or an older one in a tab that is still
+  open) is `refused`, and nothing is sent to a model.
 - **`limits`** `{ tokensPerDay, moneyPerDay }`: 100,000 tokens at first, and US dollars or null. `asksModel` is off at first. `today`
   `{ tokens, cost, calls, unknown }`: a call of unknown use counts as much as it could have used; `cost` is null when a price isn't known.
 - **`scripts`**: whether scripts run in the browser that asks, from its `Sec-CH-UA` header: `{ run: true }` or `{ run: false, reason, needs }`. They run
@@ -3736,3 +3751,67 @@ too (`401 not_paired`).
   loads it again.
 - `data` (at most 1 MB) and `state` (64 KB) are JSON, at most 100 lists or objects deep. A value that isn't JSON is refused.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2). Its events hold names, never a page or data.
+
+## 30. Code (RT.U4; schemas in `packages/contract/src/code.ts`; briefs docs/briefs/RT.U4-0-overview.md)
+
+A person reads, changes, commits and reviews the files an agent works on. The folder is written by agents, so **nothing in it is
+trusted**: Git and every typed command run in the Docker sandbox, without network; names, commit texts, addresses and output are plain
+text. All of these need a paired browser or this computer's person, reading too (`401 not_paired`), and every `POST` honours an
+`Idempotency-Key`. No tool of an agent reaches them.
+
+`:ref` is a `FolderRef`, encoded: `agent:<id>` (the agent's own folder) or `project:<id>` (a shared one, `/api/workspaces`). Two refs may be
+one folder on the disk; commands, asks, comments and reviews then belong to both, and an event is sent for each.
+
+Under `/api/code/folders`:
+
+| Endpoint | Does |
+| --- | --- |
+| **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, git, box, writable }[] }` |
+| **H** `GET …/:ref/tree`, `GET`, `PUT …/:ref/file`, `POST`, `DELETE …/:ref/entries`, `POST …/:ref/move` | as `/api/agents/:agentId/workspace/…` in section 8: the same limits, secret names, `etag` and `412` with the current one |
+| **H** `POST …/:ref/commands` `{ line }` | → `201` `CodeCommand`: `running`, `asking` (its ask is `askId`) or `refused` with a `note` |
+| **H** `GET …/:ref/commands` | → `CodeCommandList`, the last 50, the oldest first |
+| **H** `GET …/:ref/commands/:id?after=` | → `CodeCommandRest`: the state, and the output after that many characters |
+| **H** `POST …/:ref/commands/:id/stop` `{}` | → `CodeCommand` |
+| **H** `GET …/:ref/git` | → `GitState` |
+| **H** `GET …/:ref/git/diff?path=&staged=` | → `GitDiff`; over 400 KB `too_large` |
+| **H** `POST …/:ref/git/stage`, `…/unstage` `{ head, files: { path, entry }[] }` | → `GitState` |
+| **H** `POST …/:ref/git/discard` (the same) | → `GitDiscarded` `{ git, undo: { id, until } }`: for 7 days the changes can be had back |
+| **H** `POST …/:ref/git/undo` `{ id }` | brings discarded changes back → `GitState`; `409 conflict` when the files were changed since |
+| **H** `POST …/:ref/git/commit` `{ head, files, message }` | → `201` `GitCommitted` `{ id, git }`. `files` are the staged ones the person saw, all of them |
+| **H** `POST …/:ref/git/switch` `{ head, branch, create }` | → `GitState`. Never with force |
+| **H** `POST …/:ref/git/push`, `…/pull` `{ head, branch }` | → `201` `CodeAsk`. Nothing is pushed or pulled yet |
+| **H** `GET …/:ref/presence` | → `CodePresence` `{ agents: { agentId, path, line, at }[] }` |
+| **H** `GET …/:ref/comments?path=` | → `CodeCommentList`; without `path` those of the whole folder |
+| **H** `POST …/:ref/comments` `{ path, line, lineText, text, sendTo }` | → `201` `CodeComment`. `sendTo`: an agent, or null for a note |
+| **H** `PATCH …/:ref/comments/:id` `{ resolved }` or `{ sendTo }` | → `CodeComment`. One comment is sent once: `409 conflict` after that |
+| **H** `GET …/:ref/reviews` | → `CodeReviewList`, the newest first |
+| **H** `POST …/:ref/reviews` `{ branch, base, commitId, reviewer }` | → `201` `CodeReview` |
+
+And beside them:
+
+| Endpoint | Does |
+| --- | --- |
+| **H** `GET /api/code/asks` | → `CodeAskList`: the open ones, and those closed in the last hour |
+| **H** `POST /api/code/asks/:id/answer` `{ choice: 'allow' \| 'refuse', digest }` | → `CodeAsk`; `409 conflict` when it is no longer open, or when `digest` isn't the one of its card |
+| **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked |
+
+- **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and
+  nothing was done. `entry` is a word of the server's that nobody reads.
+- `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
+  `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
+- `GitState` `{ branch, branches, head, ahead, behind, remote, changes, notShown, hooks, log }`. `branch` is null when a commit is checked out by
+  itself, `head` null before the first one. `changes`: at most 5,000; `notShown` counts the others and those whose name can't be shown.
+  `hooks`: the folder has checks, which don't run here. `log`: the last 50.
+- `CodeCommand` `{ id, folder, command, state, code, output, cut, note, askId, at, endedAt }`. One line of at most 8 KB; at most 256 KB of output are
+  kept, without keys. `code` is null when it was stopped or reached its time limit, and `note` says which. `lost`: Score stopped while it ran.
+- `CodeAsk` `{ id, kind, folder, digest, card, state, at, expiresAt, result }`. The card holds **all** that the person decides on, and `digest` covers
+  kind, folder and card. `push`: `{ address, addressIsNew, branch, commits, files, keys, searchedAll, largeFiles }`; `pull`: `{ address,
+  addressIsNew, branch }`; `command`: `{ command, reasons }`. `open` for 10 minutes, then `allowed`, `refused` or `expired`; `used` once it was
+  acted on. "Allow" is for once: there is no "always", and no rule of an agent plays a part. `result` `{ state: 'ok' | 'failed' | 'unknown', text }` says how the
+  push or pull ended.
+- `CodeComment` `{ id, folder, path, line, lineText, place, by, text, at, answerTo, resolvedAt, sent }`. `place`: `here`, `moved` (the same text on another
+  line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.
+- The stream isn't kept from a browser on this computer that isn't paired (section 2). So **the four events of Code hold an id and the
+  folder's ref and nothing else**: no output, text, path, state or card. The page asks for the rest over these routes, which need a paired browser.
+- `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
+  browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.

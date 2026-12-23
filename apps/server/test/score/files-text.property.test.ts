@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { redactKeys } from '../../src/redact-keys.ts'
+import { registerKnownSecret } from '../../src/redact.ts'
 import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
 import { madeUpKey } from './files-helpers.ts'
 
@@ -71,4 +72,30 @@ test('half a key at the end of output the sandbox cut is gone', () => {
     // Without the rule it would still be there.
     expect(toolText(bytes, redactKeys)).toContain(one.slice(0, 5))
   }
+})
+
+test('a whole key that the shortened end of cut output would halve is gone too', () => {
+  const pem = `-----BEGIN PRIVATE KEY-----\n${'Ab1/'.repeat(16)}\n${'Cd2+'.repeat(16)}\n-----END PRIVATE KEY-----\n`
+  const held = `made-up-held-key-${'q7'.repeat(40)}`
+  registerKnownSecret(held)
+  let halved = 0
+  fc.assert(
+    fc.property(
+      fc.constantFrom(madeUpKey('Zz9'), held, pem),
+      fc.integer({ min: 0, max: 700 }),
+      fc.constantFrom('', 'é', 'some words '),
+      (one, after, before) => {
+        const bytes = Buffer.from(`${before.repeat(80)}\n${one}${' '.repeat(after)}`)
+        const text = toolText(bytes, redactKeys, { cut: true })
+        for (let at = 0; at + 12 <= one.length; at += 1) {
+          const piece = one.slice(at, at + 12)
+          if (!piece.includes('PRIVATE') && !piece.includes('---'))
+            expect(text).not.toContain(piece)
+        }
+        if (after < 512 && after + one.length > 512) halved += 1
+      },
+    ),
+    { numRuns: 300 },
+  )
+  expect(halved).toBeGreaterThan(20)
 })

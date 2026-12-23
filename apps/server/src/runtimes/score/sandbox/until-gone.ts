@@ -9,18 +9,23 @@ const RETRY_LATER_MS = 60_000
 /** How long to wait after try number `n`, counted from 0. */
 export const retryMs = (n: number): number => RETRY_MS[n] ?? RETRY_LATER_MS
 
+/** Whose it is: a run's, or a command's that a person started in Code. */
+export type OwnerField = 'runId' | 'codeCommandId'
+
 export interface UntilGone<T> {
   /** One try. False: not known to be gone, and it is tried again until it is. Never throws. */
   end(target: T): Promise<boolean>
-  /** Those of a run that aren't known to be gone. */
-  openOf(runId: string): T[]
+  /** Those of a run, or of a person's command, that aren't known to be gone. */
+  openOf(id: string, of?: OwnerField): T[]
   /** Of those, the ones that were still there after a try. Not one that is being ended for the first time. */
-  leftOf(runId: string): T[]
+  leftOf(id: string, of?: OwnerField): T[]
   /** Ends the tries to come. The rows stay open for the next start. */
   close(): void
 }
 
-export function createUntilGone<T extends { runId: string | null }>(
+export function createUntilGone<
+  T extends { runId: string | null; codeCommandId?: string | undefined },
+>(
   clock: Clock,
   closed: AbortController,
   parts: {
@@ -64,11 +69,9 @@ export function createUntilGone<T extends { runId: string | null }>(
       void retry(target)
       return false
     },
-    openOf: (runId) => [...open.values()].filter((target) => target.runId === runId),
-    leftOf: (runId) =>
-      [...open].flatMap(([key, target]) =>
-        target.runId === runId && retried.has(key) ? [target] : [],
-      ),
+    openOf: (id, of = 'runId') => [...open.values()].filter((target) => target[of] === id),
+    leftOf: (id, of = 'runId') =>
+      [...open].flatMap(([key, target]) => (target[of] === id && retried.has(key) ? [target] : [])),
     close: () => closed.abort(),
   }
 }

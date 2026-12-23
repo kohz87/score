@@ -64,6 +64,11 @@ test('the whole fake scenario passes real ingest validation and covers every scr
         // Apps (RT.U3) are made by a person from a file.
         type !== 'app.upserted' &&
         type !== 'app.data.changed' &&
+        // Code (RT.U4) is used by a person.
+        type !== 'code.command.updated' &&
+        type !== 'code.ask.updated' &&
+        type !== 'code.folder.changed' &&
+        type !== 'line-comment.upserted' &&
         // Kanban attempts come from the attempts projection (5.17a-1), never from the scripted scenario.
         type !== 'attempt.updated' &&
         // Orchestrations (7.5a) are started by a person, never by the scripted scenario.

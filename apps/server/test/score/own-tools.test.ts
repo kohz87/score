@@ -19,12 +19,12 @@ afterEach(() => world.close())
 
 const READING = [
   ...['rooms.list', 'tasks.list', 'knowledge.search', 'knowledge.read'],
-  ...['boards.list', 'boards.read'],
+  ...['boards.list', 'boards.read', 'apps.list', 'apps.read'],
 ]
 const ENDING = ['tasks.finish', 'tasks.block']
 const WRITING = [
   ...['rooms.post', 'tasks.comment', 'tasks.create', ...ENDING, 'knowledge.write'],
-  'boards.change',
+  ...['boards.change', 'apps.set_data', 'apps.new_version'],
 ]
 const STOPPED = 'This turn was stopped.'
 
@@ -32,7 +32,7 @@ test('the rights are the two switches of the agent, for each tool there is', () 
   const { db, access } = world
   const orchestrator = { handleTool: () => Promise.reject(new Error('not here')) }
   const every = ownTools({ ...world.handlers, orchestrator }).map((tool) => tool.name)
-  expect(every).toHaveLength(23)
+  expect(every).toHaveLength(27)
   for (const enabled of [true, false])
     for (const writesEnabled of [true, false]) {
       access.patch('builder', { enabled, writesEnabled })
@@ -57,6 +57,7 @@ test('the rights are the two switches of the agent, for each tool there is', () 
           'knowledge.read',
           'knowledge.write',
           ...['boards.list', 'boards.read', 'boards.change'],
+          ...['apps.list', 'apps.read', 'apps.set_data', 'apps.new_version'],
         ].filter((name) => enabled && (writesEnabled || !WRITING.includes(name))),
         'ask_person',
       ])

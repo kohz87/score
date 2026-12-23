@@ -6,7 +6,7 @@ import type { LocalDeps } from '../../src/runtimes/score/sandbox/local-run.ts'
 import type { LocalSandboxRow } from '../../src/runtimes/score/sandbox/local-store.ts'
 import type { StartHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import type { SandboxRequest } from '../../src/runtimes/score/tools/sandbox.ts'
-import { shell, type MadeUpClock } from './docker-made-up.ts'
+import { shell, type MadeUpClock, type RequestChange } from './docker-made-up.ts'
 
 // A made-up computer: processes that can outlive the server, numbers that are given out again, and a made-up bwrap.
 
@@ -190,6 +190,6 @@ export function localServer(
 export const localShell = (
   folder: string,
   command: string,
-  change: Partial<SandboxRequest> = {},
+  change: RequestChange = {},
 ): SandboxRequest =>
   shell(command, { place: { sandbox: 'local', network: false, folder }, ...change })

@@ -45,6 +45,7 @@ export interface ScoreSandboxes {
   /** Runs in the sandbox of the call's place, and never in the other one instead. */
   sandbox: Sandbox
   stop: DockerSandbox['stop']
+  stopCommand: DockerSandbox['stopCommand']
   /** Ends what an earlier server left, and then begins to look at what works here. Waits only for sandboxes with a row. */
   cleanUp(): Promise<void>
   /** Whether a call at this place would run now, by what was last seen. */
@@ -94,6 +95,7 @@ export function fakeSandboxes(clock: Clock, watch?: FolderWatch): ScoreSandboxes
   return {
     sandbox,
     stop: (runId) => sandbox.stop(runId),
+    stopCommand: (codeCommandId) => sandbox.stopCommand(codeCommandId),
     cleanUp: () => Promise.resolve(),
     ready: ({ sandbox }) => !isDesk(sandbox),
     look: () => Promise.resolve(),
@@ -141,6 +143,10 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
         "SELECT 1 FROM runs WHERE id = ? AND runtime = 'score' AND status IN ('queued', 'running', 'waiting_for_approval')",
       )
       .get(runId) !== undefined
+  const commandIsOpen = (codeCommandId: string) =>
+    db.sqlite
+      .prepare("SELECT 1 FROM code_commands WHERE id = ? AND state = 'running'")
+      .get(codeCommandId) !== undefined
 
   const soon = (work: Promise<unknown>, signal: AbortSignal) =>
     inTime(clock, work, LOOK_MS, AbortSignal.any([signal, closed.signal]))
@@ -181,10 +187,12 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       store,
       checkRoot: root,
       runIsOpen,
+      commandIsOpen,
       fileProgram,
       watch,
     })
-    const waits = store.open().length > 0
+    // What a person's command left keeps no agent waiting.
+    const waits = store.open().some(({ agentId }) => agentId !== undefined)
     const cleaned = cleanUp({ ...client, store, installationId: id, signal: closed.signal }).then(
       (answer) => {
         listed = answer.listed
@@ -239,6 +247,8 @@ export function liveSandboxes(deps: LiveSandboxDeps): ScoreSandboxes {
       const ends = await Promise.all([docker, local].map((one) => one?.stop(runId) ?? 'stopped'))
       return ends.every((end) => end === 'stopped') ? 'stopped' : 'unconfirmed'
     },
+    // It never runs anywhere but in Docker. Before the clean-up has begun there is none.
+    stopCommand: async (codeCommandId) => (await docker?.stopCommand(codeCommandId)) ?? 'stopped',
     async cleanUp() {
       if (!isInstallationId(installationId)) return
       // Together, and neither keeps the other from working.

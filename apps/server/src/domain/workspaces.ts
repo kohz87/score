@@ -31,6 +31,15 @@ export function getSharedWorkspace(sqlite: DatabaseSync, id: string): SharedWork
   return row === undefined ? null : assemble(sqlite, RowSchema.parse(row))
 }
 
+/** A project's name and folder as they are stored; the folder is checked by whoever opens it. */
+export function projectFolder(
+  sqlite: DatabaseSync,
+  id: string,
+): { name: string; path: string } | null {
+  const row = sqlite.prepare('SELECT id, name, path FROM workspaces WHERE id = ?').get(id)
+  return row === undefined ? null : RowSchema.parse(row)
+}
+
 /**
  * The folder a room has chosen for `agentId`: the room's workspace path when the room has one AND the agent is assigned
  * to it, else null (the caller then uses the agent's own folder). The path is stored as it was when added; the caller
