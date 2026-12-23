@@ -22,6 +22,7 @@ import { LiveProfileManagement } from './profile-management.ts'
 import { ProfilesReader } from './profiles.ts'
 import { LiveRoutines } from './routines.ts'
 import { runHermes } from './cli.ts'
+import { HermesSeen } from './seen.ts'
 import { LiveSettings } from './settings.ts'
 import { LiveTasks } from './tasks.ts'
 import type { RunMetrics } from './translate.ts'
@@ -43,6 +44,7 @@ const LivePortCore = class LivePort {
   private fingerprint: Fingerprint | undefined
   private fingerprintAt = -Infinity
   private readonly accepted: AcceptedBuilds
+  private readonly seen: HermesSeen
   private readonly followers = new Map<string, Promise<void>>()
   // 3.9.1 (owner: "codex agent keep showing offline when idle"): Score answers HTTP before the port has read which
   // profiles the gateway serves. An agent list asked for in that window would mark every idle Hermes agent offline, and
@@ -122,6 +124,10 @@ const LivePortCore = class LivePort {
     this.options = options
     registerStoredKeys(options.scoreHome)
     this.accepted = new AcceptedBuilds(options.scoreHome)
+    this.seen = new HermesSeen(
+      resolveHermesHome(options.hermesHome),
+      () => this.accepted.list().length,
+    )
     this.profiles = new ProfilesReader(resolveHermesHome(options.hermesHome), options.runner)
     this.routines = new LiveRoutines(options.hermesHome, options.runner)
     this.tabs = new LiveAgentTabs(

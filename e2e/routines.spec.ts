@@ -105,7 +105,7 @@ test('the fake server lists routines for an agent and rejects unpaired writes', 
 }) => {
   const list = await request.get('/api/agents/builder/routines')
   expect(list.ok()).toBe(true)
-  expect(await list.json()).toEqual({ items: [] })
+  expect(await list.json()).toEqual({ items: [], needsPairing: true })
   const create = await request.post('/api/agents/builder/routines', {
     headers: { 'x-score-client': 'web' },
     data: { title: 'x', schedule: '1h', prompt: 'y' },

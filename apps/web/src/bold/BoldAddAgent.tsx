@@ -1,6 +1,7 @@
 import type { AgentSummary } from '@score/contract'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
 import { AGENT_ID_PATTERN, agentIdInput } from '../routes/team/agent-id.ts'
 import {
   PermissionPicker,
@@ -66,7 +67,11 @@ export function BoldAddAgent({ agents, phone }: { agents: AgentSummary[]; phone:
 
 function BoldAddAgentDialog({ agents, close }: { agents: AgentSummary[]; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [from, setFrom] = useState<From>('new')
+  // Without a Hermes neither a new agent nor a profile of it can be added.
+  const withoutHermes = useWithoutHermes()
+  const [chosen, setFrom] = useState<From | null>(null)
+  const from = chosen ?? (withoutHermes ? 'score' : 'new')
+  const choices = fromLabels.filter(({ ofHermes }) => !withoutHermes || !ofHermes)
   const [busy, setBusy] = useState(false)
   const [askingClose, setAskingClose] = useState(false)
   const [added, setAdded] = useState<AddedAgent | null>(null)
@@ -80,7 +85,7 @@ function BoldAddAgentDialog({ agents, close }: { agents: AgentSummary[]; close: 
   const another = () => {
     setAdded(null)
     setWorking(false)
-    setFrom('new')
+    setFrom(null)
   }
   const requestClose = () => {
     if (busy) setAskingClose(true)
@@ -143,7 +148,7 @@ function BoldAddAgentDialog({ agents, close }: { agents: AgentSummary[]; close: 
             </div>
           )}
           <div className="bold-add-from" role="radiogroup" aria-label="Start from">
-            {fromLabels.map((choice) => (
+            {choices.map((choice) => (
               <button
                 key={choice.value}
                 type="button"

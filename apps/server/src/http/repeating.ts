@@ -22,7 +22,7 @@ import { capabilitiesOf } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { requestIdempotency } from './idempotency.ts'
-import { jobView } from './routines.ts'
+import { jobView, jobWithoutTexts } from './routines.ts'
 
 const WorkflowParams = z.object({ workflowId: z.string().min(1).max(100) })
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
@@ -91,9 +91,12 @@ export function registerRepeatingRoutes(
             'Couldn’t read this agent’s repeating jobs.',
           )
         })
+    const repeating = db.read((sqlite) => listed.map((one) => jobView(sqlite, one)))
+    const paired = app.pairing.isPaired(request.headers.cookie)
     return AgentAssignedSchema.parse({
       agentId,
-      repeating: db.read((sqlite) => listed.map((one) => jobView(sqlite, one))),
+      repeating: paired ? repeating : repeating.map(jobWithoutTexts),
+      ...(!paired && { needsPairing: true }),
       recipeSteps: db.read((sqlite) => recipeStepsOf(sqlite, agentId)),
     })
   })

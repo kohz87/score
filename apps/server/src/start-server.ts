@@ -13,7 +13,6 @@ import { CodingJournal } from './domain/orchestration/coding-journal.ts'
 import { Orchestrator } from './domain/orchestration/executor.ts'
 import { GlobalFenceStore } from './domain/orchestration/fence.ts'
 import { ExecutionJournal, journalScope } from './domain/orchestration/journal.ts'
-import { ensureTeamRoom } from './domain/team-room.ts'
 import { listenDual } from './dual-listener.ts'
 import {
   attachFakeLead,
@@ -43,6 +42,7 @@ import { startBackgroundServices, startHoldRecovery } from './start-server-backg
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { buildScoreParts } from './start-server-score.ts'
+import { startTeam } from './start-server-team.ts'
 import { buildScoreWork } from './start-server-work.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
@@ -57,7 +57,15 @@ const UNRESOLVED_INSTALLATION = '00000000-0000-4000-8000-000000000000'
 
 export async function startServer(
   config: Config,
-  { logger, listen, listenBridge, webDirectory, codingUnits, hermesCopy }: StartServerOptions = {},
+  {
+    logger,
+    listen,
+    listenBridge,
+    webDirectory,
+    codingUnits,
+    hermesCopy,
+    madeUp,
+  }: StartServerOptions = {},
 ) {
   // First of all: no process started from here on may inherit a key (docs/invariants/v2-runtime.md R2-12b).
   const environment = takeEnvironmentKeys(process.env)
@@ -235,6 +243,7 @@ export async function startServer(
       onError: (error) => app?.log.error({ err: error }, 'Score agent run failed'),
       onNote: (text) => app?.log.warn(text),
       installationId: installationBlock === null ? (resolved?.id ?? null) : null,
+      ...madeUp,
     })
     lifecycle.score = score.engine
     lifecycle.priceJob = score.priceJob
@@ -387,25 +396,14 @@ export async function startServer(
     // Only now can runs be started or stopped: recover unfinished attempts, then work event-driven.
     await executor.start()
     startHoldRecovery(app, lifecycle)
-    // Warm the per-profile caches, so the first page load after a restart doesn't wait ~15 s on cold Hermes reads.
-    const teamIngest = ingest
-    const warmTeam = Promise.resolve()
-      .then(() => composite.engines.listAgents())
-      // The team room of the new shell (PLAN 11.1b) exists once the team's agents are known.
-      .then(async (agents) => {
-        await teamIngest.submit({
-          source: 'rooms',
-          identity: randomUUID(),
-          apply: ({ sqlite, now }) =>
-            ensureTeamRoom(
-              sqlite,
-              agents.map((agent) => agent.id),
-              now,
-            ),
-        })
-        // The fake adapter's seeded team room (PLAN 11.2c), once the room exists.
-        if (config.mode === 'fake') seedFakeTeam(database.sqlite)
-      })
+    const { hermes } = port.status()
+    const warmTeam = startTeam({
+      ...{ db: database, ingest },
+      list: () => composite.engines.listAgents(),
+      withoutHermes: hermes.neverSeen === true,
+    })
+      // The fake adapter's seeded team room (PLAN 11.2c), once the room exists.
+      .then(() => (config.mode === 'fake' ? seedFakeTeam(database.sqlite) : undefined))
       .catch(() => undefined)
     // Fake mode's boards load straight after start, so wait for the seed; live warming stays off the startup path.
     if (config.mode === 'fake') await warmTeam

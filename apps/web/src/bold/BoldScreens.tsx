@@ -172,7 +172,13 @@ export function BoldScreensPage() {
           Score can’t load the agents. Try again in a moment.
         </p>
       ) : cards.length === 0 ? (
-        <p className="bold-sc-none-yet">No agents yet.</p>
+        <p className="bold-sc-none-yet">
+          <span>No agents yet.</span>{' '}
+          <Link className="link" to="/b/agents?add=agent">
+            Add your first agent
+          </Link>
+          , and what it works on shows here.
+        </p>
       ) : (
         <div className="bold-sc-grid">
           {cards.map((card) => (

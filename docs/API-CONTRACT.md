@@ -410,6 +410,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
       apiServer: boolean
       capabilities: string[]
       servedProfiles: string[]
+      neverSeen?: true /* there is no Hermes here and never was one (RT.U1-15), see below */
     }
     bridge: {
       producers: number
@@ -425,6 +426,10 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
     degraded: string[] /* human-readable reasons */
   }
   ```
+  `hermes.neverSeen` (RT.U1-15): no Hermes answered, ever; its folder holds nothing of one; and Score has no run, copy, producer or
+  accepted build of one. Then `degraded` names no fault of Hermes, there is no Hermes agent, and no page says that Hermes was updated or
+  is missing. `compatibility.disabled` stays as it is: it only ever stops what goes to Hermes, never a Score or Codex agent.
+  Absent: Hermes is here or was once, and a version Score hasn't checked is said.
 - `POST /api/session/pair` `{ token: string }` → `204` + `Set-Cookie: score_session=…` (one-time token printed by
   the server on its terminal). `GET /api/session` → `{ paired: boolean }`. `DELETE /api/session` → `204`.
 - **Remote access mode** (`SCORE_REMOTE=1`, ARCHITECTURE D7.2; absent in local mode). The server denies every request that
@@ -1267,7 +1272,7 @@ Deletion clears the agent's pause. Import still refuses a retired name.
   `look` or `pack` is read without them (unknown keys are dropped), and the style route ignores both keys, so an
   old browser tab or an old profile export keeps working; a patch with nothing else in it is `400`.
 - **S** `GET /api/agents/:agentId` → `AgentDetail`. A browser that isn't paired gets names, model and state, but no text, note or
-  folder: `personality.excerpt` and each routine's `description` are empty, `worksIn` is null, `memory` is `[]`, and
+  folder: `personality.excerpt` is empty, each routine is `WithoutJobTexts` (§22), `worksIn` is null, `memory` is `[]`, and
   `needsPairing: true` says that they were left out. Absent for a paired browser.
   ```ts
   type AgentDetail = AgentSummary & {
@@ -1336,7 +1341,7 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
   `MemoryPage.writable: false` (live Hermes has no per-entry memory command) means both writes answer 501 and clients hide the controls; absent = writable.
   Skills and memory of a Score agent use these same routes; §25 says what differs.
 - `PATCH /api/agents/:agentId/tools/:toolId` `{ enabled }` → `AgentDetail['tools'][number]`
-- `GET /api/agents/:agentId/routines` → `{ items: RoutineSummary[] }` · `POST …/routines` `{ title; schedule; prompt }` →
+- `GET /api/agents/:agentId/routines` → `{ items: RoutineSummary[]; needsPairing?: true }` (§22 says what is left out) · `POST …/routines` `{ title; schedule; prompt }` →
   `RoutineSummary` · `PATCH /api/routines/:id` `{ enabled?; schedule?; prompt? }` → `RoutineSummary` ·
   `DELETE /api/routines/:id` → `{ id }` · `POST /api/routines/:id/run` → `{ id; queued: true }` (`409 paused` while the team or that agent is paused; runs on the scheduler's next
   tick). Routine ids are `<profile>:<jobId>`. Hermes rejecting a schedule or prompt → `409 conflict` (CLI output stays
@@ -3285,10 +3290,15 @@ opaque.
 - Also optional, for Score's jobs: `pausedReason` (why Score turned the job off itself), `timezone`, `spendCapUsd`.
 - **`spendCapUsd`** (up to 10,000; null or absent: no cap) is what one run may spend, and only a person sets it. A Hermes job can't have
   one: `400`. It needs a group chat.
+- **Without pairing** (`WithoutJobTexts`): the three answers with repeating jobs (`GET /api/routines`, `GET
+  /api/agents/:agentId/routines`, `GET /api/agents/:agentId/assigned`) and the routines of `AgentDetail` give a job's `id`, `title`,
+  agent, `schedule`, `timezone`, `lastRunAt`, `nextRunAt`, `enabled`, `by` and of `lastFire` its `at` and `outcome`. `description` is
+  empty with `descriptionComplete: false`; `model`, `provider`, `deliverTo`, `pausedReason`, `spendCapUsd` and `lastFire`'s `reason`
+  and `jobId` are left out or null. `needsPairing: true` beside the list says so; it is absent for a paired browser.
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/routines` | | | `RepeatingJobsResponse` `{ items: RepeatingJob[], unreadable: AgentId[] }`: every agent's repeating jobs |
+| `GET /api/routines` | | | `RepeatingJobsResponse` `{ items: RepeatingJob[], unreadable: AgentId[], needsPairing? }`: every agent's repeating jobs |
 | `POST /api/agents/:agentId/routines` | paired browser, Idempotency-Key | `CreateRepeatingJob` `{ title, schedule, prompt, timezone?, model?, deliverTo?, spendCapUsd? }` | `RepeatingJob` |
 | `PATCH /api/routines/:id` | paired browser | `PatchRepeatingJob` (any of `enabled, title, schedule, prompt, timezone, model, deliverTo, spendCapUsd`; `model: null` unpins, `deliverTo: null` sends nowhere, `spendCapUsd: null` takes the cap away) | `RepeatingJob` |
 | `POST /api/routines/:id/move` | paired browser, Idempotency-Key | `{ agentId, accepts? }` | `MovedRepeatingJob` `{ job, leftBehind }`. Score's job goes over whole, with its id, its history and its next time. A Hermes job is created for the other agent, then removed from this one; `leftBehind` is the old id when its removal failed (both exist); `409 job_changes` with `{ why }` in `details` when not all of a Hermes job comes along |
@@ -3296,7 +3306,7 @@ opaque.
 | `PUT /api/workflows/:workflowId/schedule` | paired browser | `RecipeScheduleRequest` `{ schedule, timezone, roomId, enabled }` | `RecipeSchedule` |
 | `DELETE /api/workflows/:workflowId/schedule` | paired browser | | `{ workflowId }` |
 | `POST /api/workflows/:workflowId/schedule/run` | paired browser, Idempotency-Key | `{}` | `RecipeSchedule` (Run now: starts one run in the schedule's chat) |
-| `GET /api/agents/:agentId/assigned` | | | `AgentAssigned` `{ repeating, recipeSteps }`: its repeating jobs and its steps in recipes that repeat (read-only; tasks come from the Tasks board's query) |
+| `GET /api/agents/:agentId/assigned` | | | `AgentAssigned` `{ repeating, recipeSteps, needsPairing? }`: its repeating jobs and its steps in recipes that repeat (read-only; tasks come from the Tasks board's query) |
 
 - `RepeatingJob` is `RoutineSummary` plus `agentId`, `nextRunAt`, `provider` (of a pinned model) and `deliverTo`.
 - Results of a Hermes job: one with `deliverTo` has each new run's output (Hermes saves it under the profile's `cron/output/<job>/`) posted into

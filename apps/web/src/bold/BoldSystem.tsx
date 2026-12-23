@@ -14,6 +14,7 @@ import {
 } from '../routes/knowledge/knowledge-queries.ts'
 import { useNow, useTeamPause } from '../data/team-pause.ts'
 import { pairingProblem } from './bold-errors.ts'
+import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
 import { BoldHermesUpdates } from './BoldHermesUpdates.tsx'
 
 /** The classic Knowledge settings, with the vault summary and both agent switches. */
@@ -156,13 +157,14 @@ function TerminalAccess() {
 
 /** PLAN 11.9b: Score service and updates, backups, logs, pause everyone, Library access, Shares and Terminal. */
 export function BoldSystem() {
+  const withoutHermes = useWithoutHermes()
   return (
     <div className="bold-system" id="system">
       <h2>System</h2>
       <div className="grid2 system-grid">
         <AboutSection heading="Score" />
         <BackupSection heading="Backups" />
-        <BoldHermesUpdates />
+        {!withoutHermes && <BoldHermesUpdates />}
         <LibraryAccess />
         <SharesSection />
         <div className="span2">

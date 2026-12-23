@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach } from 'vitest'
-import { loadConfig } from '../../src/config.ts'
+import { loadConfig, type Config } from '../../src/config.ts'
 import type { StartServerOptions } from '../../src/start-server-options.ts'
 import { startServer } from '../../src/start-server.ts'
 import { chatTexts, rows, runRow, type Row } from './engine-helpers.ts'
@@ -58,10 +58,13 @@ export const configFor = (home: string) =>
 
 export async function start(
   home = newHome(),
-  more: Pick<StartServerOptions, 'hermesCopy'> = {},
+  {
+    config = configFor(home),
+    ...more
+  }: Pick<StartServerOptions, 'hermesCopy' | 'madeUp'> & { config?: Config } = {},
 ): Promise<Joined> {
   const log: string[] = []
-  const server = await startServer(configFor(home), {
+  const server = await startServer(config, {
     ...more,
     logger: { level: 'trace', stream: { write: (line: string) => void log.push(line) } },
     listen: async (app) => void (await app.ready()),

@@ -9,6 +9,7 @@ import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { aboutQuery, useSystemStatus } from '../routes/settings/settings-queries.ts'
 import { useSaveWorkflow, useWorkflows } from '../routes/workflows/workflow-queries.ts'
+import { FirstRunModels } from './FirstRunModels.tsx'
 import { finishFirstRun, hermesStatusCopy, starterPlan, starterRecipes } from './bold-first-run.ts'
 import { pairingProblem } from './bold-errors.ts'
 import { useBoldTeamRoom } from './bold-search-queries.ts'
@@ -120,6 +121,7 @@ export function BoldFirstRun() {
     return agent ? [agent] : []
   })
   const hermes = hermesStatusCopy(system.data, system.isError)
+  const withoutHermes = system.data?.hermes.neverSeen === true
   const existingNames = new Set(workflows.data?.items.map((item) => item.name) ?? [])
   const options = starterRecipes.map((recipe) => {
     const plan = starterPlan(recipe, {
@@ -227,8 +229,9 @@ export function BoldFirstRun() {
           <span className="word">score</span>
           <h1 id="bold-first-run-title">Run a team of agents from one room.</h1>
           <p>
-            Score works with the Hermes agents already on this machine. Nothing leaves it unless you
-            connect a channel.
+            {withoutHermes
+              ? 'Score runs your agents on this computer. Nothing of yours leaves it until you add a model endpoint or a connector.'
+              : 'Score works with the Hermes agents already on this machine. Nothing leaves it unless you connect a channel.'}
           </p>
           {memberAgents.length > 0 && (
             <span className="bold-first-run-glyphs" aria-hidden="true">
@@ -245,24 +248,32 @@ export function BoldFirstRun() {
           onSubmit={(event) => void open(event)}
         >
           <ol className="bold-first-run-list">
-            <li className="bold-first-run-card bold-first-run-hermes">
-              <Mark ok={hermes.ok} />
-              <span className="bold-first-run-hermes-copy">
-                <h2>{hermes.title}</h2>
-                <span className="small muted">{hermes.detail}</span>
-                {hermes.trouble && <span className="small muted">{hermes.trouble}</span>}
-                {!hermes.ok && !system.isPending && (
-                  <span className="bold-first-run-help small">
-                    <Link to="/b/settings/connections">Open the setup help</Link>
-                    {system.isError && (
-                      <button type="button" className="link" onClick={() => void system.refetch()}>
-                        Check again
-                      </button>
-                    )}
-                  </span>
-                )}
-              </span>
-            </li>
+            {withoutHermes ? (
+              <FirstRunModels mark={(ok) => <Mark ok={ok} />} />
+            ) : (
+              <li className="bold-first-run-card bold-first-run-hermes">
+                <Mark ok={hermes.ok} />
+                <span className="bold-first-run-hermes-copy">
+                  <h2>{hermes.title}</h2>
+                  <span className="small muted">{hermes.detail}</span>
+                  {hermes.trouble && <span className="small muted">{hermes.trouble}</span>}
+                  {!hermes.ok && !system.isPending && (
+                    <span className="bold-first-run-help small">
+                      <Link to="/b/settings/connections">Open the setup help</Link>
+                      {system.isError && (
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => void system.refetch()}
+                        >
+                          Check again
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </span>
+              </li>
+            )}
 
             <li className="bold-first-run-card">
               <h2>Who’s on the team?</h2>
@@ -272,6 +283,10 @@ export function BoldFirstRun() {
               {roomQuery.isPending ? (
                 <p className="small muted" role="status">
                   Finding the team…
+                </p>
+              ) : members.length === 0 ? (
+                <p className="small muted">
+                  No agents yet. Add the first one, then come back here.
                 </p>
               ) : (
                 <ul className="bold-first-run-members" aria-label="Team members">
@@ -290,15 +305,22 @@ export function BoldFirstRun() {
                   })}
                 </ul>
               )}
-              <Link className="link bold-first-run-team-link" to="/b/agents">
-                Add or remove agents on the Agents page
-              </Link>
+              {members.length === 0 && !roomQuery.isPending ? (
+                <Link className="link bold-first-run-team-link" to="/b/agents?add=agent">
+                  Add your first agent
+                </Link>
+              ) : (
+                <Link className="link bold-first-run-team-link" to="/b/agents">
+                  Add or remove agents on the Agents page
+                </Link>
+              )}
             </li>
 
             <li className="bold-first-run-card">
               <h2 id="bold-first-run-lead-title">Who leads?</h2>
               <p id="bold-first-run-lead-help" className="small muted">
                 Messages without an @name go to the lead, who splits up the work.
+                {members.length === 0 && !roomQuery.isPending && ' Add an agent first.'}
               </p>
               <select
                 id="bold-first-run-lead"

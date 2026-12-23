@@ -14,6 +14,8 @@ type Props = {
   agents: readonly AgentSummary[]
   now: Date
   busy: boolean
+  /** A browser that isn't paired only reads: nothing here to run, edit or turn off. */
+  readOnly: boolean
   onRun: (row: Row) => void
   onEdit: (row: Row) => void
   onToggle: (row: Row) => void
@@ -23,8 +25,13 @@ type Props = {
 const editPath = (row: Row) => `${boldRecipesLink(row.id)}#start`
 
 /** Only an agent's job turns on and off here: resuming a workflow asks for its agents again, in its own form. */
-function OnOff({ row, busy, onToggle }: Pick<Props, 'busy' | 'onToggle'> & { row: Row }) {
-  return row.kind === 'job' ? (
+function OnOff({
+  row,
+  busy,
+  readOnly,
+  onToggle,
+}: Pick<Props, 'busy' | 'readOnly' | 'onToggle'> & { row: Row }) {
+  return row.kind === 'job' && !readOnly ? (
     <button
       type="button"
       role="switch"
@@ -46,7 +53,8 @@ function OnOff({ row, busy, onToggle }: Pick<Props, 'busy' | 'onToggle'> & { row
 function whereTo(row: Row, now: Date) {
   const next = nextWords(row.nextRunAt, now)
   const when = row.enabled ? next && next.charAt(0).toUpperCase() + next.slice(1) : 'Paused'
-  return [when, row.results === NO_CHAT ? NO_CHAT : `to ${row.results}`].filter(Boolean).join(' · ')
+  const where = row.results === NO_CHAT || !row.results ? row.results : `to ${row.results}`
+  return [when, where].filter(Boolean).join(' · ')
 }
 
 function Who({ row, agent }: { row: Row; agent: AgentSummary | undefined }) {
@@ -58,25 +66,30 @@ function Who({ row, agent }: { row: Row; agent: AgentSummary | undefined }) {
           {agent ? agentDisplayName(agent) : row.agentId}
         </span>
       )}
-      <span className={`bold-rj-model${row.pinned ? ' is-pinned' : ''}`}>
-        {row.kind === 'recipe' ? 'a model per step' : row.model}
-      </span>
+      {(row.kind === 'recipe' || row.model) && (
+        <span className={`bold-rj-model${row.pinned ? ' is-pinned' : ''}`}>
+          {row.kind === 'recipe' ? 'a model per step' : row.model}
+        </span>
+      )}
     </span>
   )
 }
 
-export function RepeatingList({ rows, agents, now, busy, onRun, onEdit, onToggle }: Props) {
+export function RepeatingList(props: Props) {
+  const { rows, agents, now, busy, readOnly, onRun, onEdit, onToggle } = props
   return (
     <ul className="bold-rj-list" aria-label="Schedules">
       {rows.map((row) => (
         <li key={row.key} aria-label={row.title}>
-          <OnOff row={row} busy={busy} onToggle={onToggle} />
+          <OnOff row={row} busy={busy} readOnly={readOnly} onToggle={onToggle} />
           <div className="bold-rj-job">
             <span className="bold-rj-name">
               {row.kind === 'recipe' ? (
                 <Link className="bold-rj-title" to={boldRecipesLink(row.id)}>
                   {row.title}
                 </Link>
+              ) : readOnly ? (
+                <span className="bold-rj-title">{row.title}</span>
               ) : (
                 <button type="button" className="bold-rj-title" onClick={() => onEdit(row)}>
                   {row.title}
@@ -93,31 +106,33 @@ export function RepeatingList({ rows, agents, now, busy, onRun, onEdit, onToggle
             <span className="bold-rj-sub">{whereTo(row, now)}</span>
             {row.last && <span className="bold-rj-sub">{row.last}</span>}
           </div>
-          <span className="bold-rj-actions">
-            <button
-              type="button"
-              className="btn sm ghost"
-              disabled={busy}
-              aria-label={`Run ${row.title} now`}
-              onClick={() => onRun(row)}
-            >
-              Run now
-            </button>
-            {row.kind === 'recipe' ? (
-              <Link className="btn sm ghost" to={editPath(row)} aria-label={`Edit ${row.title}`}>
-                Edit
-              </Link>
-            ) : (
+          {!readOnly && (
+            <span className="bold-rj-actions">
               <button
                 type="button"
                 className="btn sm ghost"
-                aria-label={`Edit ${row.title}`}
-                onClick={() => onEdit(row)}
+                disabled={busy}
+                aria-label={`Run ${row.title} now`}
+                onClick={() => onRun(row)}
               >
-                Edit
+                Run now
               </button>
-            )}
-          </span>
+              {row.kind === 'recipe' ? (
+                <Link className="btn sm ghost" to={editPath(row)} aria-label={`Edit ${row.title}`}>
+                  Edit
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  aria-label={`Edit ${row.title}`}
+                  onClick={() => onEdit(row)}
+                >
+                  Edit
+                </button>
+              )}
+            </span>
+          )}
           {row.problem && (
             <span className="bold-rj-problem" data-protected="block">
               {row.problem}

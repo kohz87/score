@@ -11,7 +11,7 @@ import {
 } from '@score/contract'
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import { apiFetch } from '../data/api.ts'
+import { apiFetch, ApiError } from '../data/api.ts'
 import { useOptionalStream, useStreamQuery, useStreamQueryRefetch } from '../data/query-client.ts'
 import { useDebounced } from '../data/message-search.ts'
 import { withReadable } from '../data/unread-approvals.ts'
@@ -66,6 +66,8 @@ export function useBoldTeamRoom({ fresh = false }: { fresh?: boolean } = {}) {
     // A refetch behind a usable snapshot is not a cold read: `/b` keeps showing the room while it refreshes.
     isPending: state.data === undefined && state.status === 'pending',
     isError: state.status === 'error',
+    /** There is no team room yet: it is made with the first agent. */
+    notMade: state.error instanceof ApiError && state.error.code === 'not_ready',
     refetch,
   }
 }

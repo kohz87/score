@@ -49,7 +49,9 @@ export function ModelSection({
   const subagents = useAgentSubagents(agent.id).data
   const modelDiffering = useAgentChatModels(agent.id).data?.chats.length ?? 0
   // Scheduled jobs with no model of their own follow the agent's, so they change when the agent's model does.
-  const following = (useRoutines(agent.id).data ?? []).filter((routine) => !routine.model).length
+  // Without pairing a job doesn't say its model, which isn't the same as having none.
+  const jobs = useRoutines(agent.id).data ?? []
+  const following = agent.needsPairing ? 0 : jobs.filter((routine) => !routine.model).length
   const data: ModelSettings | undefined = settings.data
   const isOpen = (row: RowId) => open.has(row) || (row === 'subagents' && subagentsLinked)
   const toggle = (row: RowId) => {

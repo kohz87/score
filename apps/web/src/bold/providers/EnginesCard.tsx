@@ -28,11 +28,15 @@ export function EnginesCard() {
         how: `Sign in with ChatGPT, inside ${info.label}`,
         state: programState(info),
       })),
-    {
-      name: 'Hermes',
-      how: 'Current engine, while the move happens',
-      state: system.isPending ? checking : hermes,
-    },
+    ...(system.data?.hermes.neverSeen
+      ? []
+      : [
+          {
+            name: 'Hermes',
+            how: 'Current engine, while the move happens',
+            state: system.isPending ? checking : hermes,
+          },
+        ]),
   ]
   return (
     <section className="card" aria-labelledby="bold-engines-title">

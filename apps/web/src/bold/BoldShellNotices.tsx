@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useFence } from '../routes/orchestrations/orchestration-queries.ts'
-import { needsHermesCheck, useSystemStatus } from '../routes/settings/settings-queries.ts'
+import { needsHermesCheck } from '@score/contract'
+import { useSystemStatus } from '../routes/settings/settings-queries.ts'
 
 /**
  * A restore or lost journal blocks every run. The room's Needs-you strip carries the card; every other page of the

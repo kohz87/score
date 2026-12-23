@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import type { HermesCheck } from '@score/contract'
+import { needsHermesCheck, type HermesCheck } from '@score/contract'
 import { ApiError } from '../../data/api.ts'
-import { needsHermesCheck, useHermesCheck, useSystemStatus } from './settings-queries.ts'
+import { useHermesCheck, useSystemStatus } from './settings-queries.ts'
 
 const statusLabel = {
   same: 'Unchanged',

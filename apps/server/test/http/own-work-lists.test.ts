@@ -1,4 +1,5 @@
 import { RepeatingJobsResponseSchema } from '@score/contract'
+import fc from 'fast-check'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { BOARD_READ_MS } from '../../src/engines/own-work.ts'
 import { HttpError } from '../../src/errors.ts'
@@ -116,4 +117,83 @@ test('a job whose agent can’t have one any more is still listed', async () => 
     .prepare("UPDATE score_repeating SET agent_id = 'gone' WHERE agent_id = 'reviewer'")
     .run()
   expect(ownersOf((await jobs()).items).sort()).toEqual(['builder', 'gone'])
+})
+
+// U1-14e: both lists gave what the agent is asked to do to a browser that isn't paired. Every text is marked.
+test('property: without pairing a list of jobs has name, agent, time and state, and says that the rest is left out', async () => {
+  const secret = fc.stringMatching(/^[a-z]{1,20}$/).map((text) => `SECRET-${text}`)
+  const at = '2026-12-23T00:00:00.000Z'
+  const urls = [
+    '/api/routines',
+    '/api/agents/builder/routines',
+    '/api/agents/builder/assigned',
+    '/api/agents/builder',
+  ]
+  const [ofHermes] = await w.hermes.listRoutines('builder')
+  const ofScore = (await jobs()).items.find(
+    (one) => one.by === 'score' && one.agentId === 'builder',
+  )!
+  const list = vi.spyOn(w.hermes, 'listRoutines')
+  const { sqlite } = w.db
+  await fc.assert(
+    fc.asyncProperty(secret, fc.boolean(), async (text, enabled) => {
+      const lastFire = { at, outcome: 'failed' as const, reason: text, jobId: text }
+      const theirs = {
+        ...ofHermes!,
+        title: 'Old',
+        enabled,
+        description: text,
+        model: text,
+        lastFire,
+      }
+      list.mockImplementation(async (id) => (id === 'builder' ? [theirs] : []))
+      sqlite
+        .prepare(
+          'UPDATE score_repeating SET prompt = ?, paused_reason = ?, enabled = ?, model = ?, spend_cap_usd = 5 WHERE id = ?',
+        )
+        .run(
+          text,
+          text,
+          Number(enabled),
+          JSON.stringify({ model: text, provider: text }),
+          ofScore.id,
+        )
+      sqlite
+        .prepare(
+          `INSERT OR REPLACE INTO score_fires (repeating_id, due_at, outcome, reason, job_id, noted_at)
+           VALUES (?, ?, 'failed', ?, ?, ?)`,
+        )
+        .run(ofScore.id, at, text, text, at)
+      for (const url of urls) {
+        const open = await w.anonymous(url)
+        expect([url, open.statusCode, open.body.includes('SECRET')]).toEqual([url, 200, false])
+        expect(open.json().needsPairing, url).toBe(true)
+        const paired = await w.get(url)
+        expect(paired.json().needsPairing, url).toBeUndefined()
+        // The agent page's own list comes with the agent, not from here.
+        if (url === '/api/agents/builder') continue
+        const read = (answer: typeof open): Record<string, unknown>[] =>
+          answer.json().items ?? answer.json().repeating
+        for (const [id, title] of [
+          [ofHermes!.id, 'Old'],
+          [ofScore.id, 'Morning'],
+        ]) {
+          expect(
+            read(paired).find((one) => one['id'] === id),
+            url,
+          ).toMatchObject({
+            ...{ title, description: text, model: text, lastFire },
+          })
+          const seen = read(open).find((one) => one['id'] === id)!
+          expect(seen, url).toMatchObject({
+            ...{ title, schedule: JOB.schedule, enabled, description: '' },
+            ...{ descriptionComplete: false, lastFire: { ...lastFire, reason: null, jobId: null } },
+          })
+          for (const left of ['model', 'spendCapUsd', 'pausedReason'])
+            expect(seen).not.toHaveProperty(left)
+        }
+      }
+    }),
+    { numRuns: 20 },
+  )
 })

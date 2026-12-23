@@ -73,6 +73,8 @@ let memoryNotes = true
 export const settingsState = {
   fenced: false,
   hermesTested: true,
+  /** RT.U1-15: a home that never saw a Hermes. */
+  withoutHermes: false,
   terminalOn: false,
 }
 
@@ -85,6 +87,7 @@ beforeEach(() => {
   agentAccess = false
   memoryNotes = true
   settingsState.hermesTested = true
+  settingsState.withoutHermes = false
   settingsState.terminalOn = false
   FakeNotification.permission = 'granted'
   FakeNotification.shown = []
@@ -150,6 +153,7 @@ beforeEach(() => {
             apiServer: true,
             capabilities: [],
             servedProfiles: [],
+            ...(settingsState.withoutHermes && { neverSeen: true }),
           },
           bridge: { producers: 0, lastSeenAt: null, isolation: 'unknown' },
           compatibility: {

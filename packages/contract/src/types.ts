@@ -527,6 +527,7 @@ export const SystemStatusSchema = z.object({
     apiServer: z.boolean(),
     capabilities: z.array(z.string()),
     servedProfiles: z.array(AgentIdSchema),
+    neverSeen: z.literal(true).optional(),
   }),
   bridge: z.object({
     producers: z.int().nonnegative(),
