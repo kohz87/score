@@ -6,10 +6,12 @@ import type { ModelRequest, ToolCall } from './types.ts'
 // `[fake:handoff] a b` hands the work from one of the two to the other, for ever, `[fake:handoff 3] a b` three times. `[fake:remember …]` keeps a note and
 // `[fake:recall]` says its notes, `[fake:skill name]` loads a skill, `[fake:delegate 3]` has three helpers run a command
 // (`[fake:delegate-asks 3]`: the first of them has to ask the person; `[fake:delegate-save 3]`: each saves a page).
-// `[fake:save coffee.html]` saves made-up files with a command. Like a real model it knows only what is in the request.
+// `[fake:save coffee.html]` saves made-up files with a command, `[fake:write notes.md page.md]` reads, writes and then edits
+// each with the file tools (`[fake:write-key …]`: writes something shaped like a key). Like a real model it knows only what is in the request.
 
 const WORDS = [
-  ...(['tool', 'save', 'dangerous', 'lead', 'lead-asks', 'handoff'] as const),
+  ...(['tool', 'save', 'write', 'write-key'] as const),
+  ...(['dangerous', 'lead', 'lead-asks', 'handoff'] as const),
   ...(['remember', 'recall', 'skill', 'delegate', 'delegate-asks', 'delegate-save'] as const),
 ] as const
 export type FakeToolWord = (typeof WORDS)[number]
@@ -45,6 +47,8 @@ export function toolReply(word: FakeToolWord, input: string, request: ModelReque
     return leadReply(input, resultsOf(request), offered, word === 'lead-asks')
   if (word === 'handoff') return handOffReply(input, resultsOf(request), offered)
   const last = resultsOf(request).at(-1)
+  if (word === 'write' || word === 'write-key')
+    return writeReply(input, resultsOf(request).length, word === 'write-key', offered)
   if (word === 'save') return saveReply(input, last, offered('shell'))
   if (word !== 'tool' && word !== 'dangerous') return ownReply(word, input, request, last, offered)
   if (last)
@@ -68,6 +72,32 @@ function saveReply(
     }
   if (!offered) return { say: 'I have no tool for commands here.' }
   return { call: [{ name: modelName('shell'), args: { command: `save ${names}` } }] }
+}
+
+/** Shaped like a key and made up. */
+const MADE_UP_KEY = `ghp_${'x7Q'.repeat(12)}`
+
+/** Three rounds, as a real model does it: it reads the files, writes each whole, and then changes a line of each. */
+function writeReply(
+  input: string,
+  done: number,
+  hasKey: boolean,
+  offered: (name: string) => boolean,
+): FakeToolReply {
+  const paths =
+    [...input.matchAll(/\[fake:write(?:-key)? ([^\]]*)\]/g)].at(-1)?.[1]?.split(' ') ?? []
+  if (paths.length === 0 || !offered('write_file')) return { say: 'I can write no file here.' }
+  const text = `# Draft\n\n${hasKey ? `token: ${MADE_UP_KEY}` : 'Written by an agent.'}\n`
+  const rounds = [
+    paths.map((path) => ({ name: modelName('read_file'), args: { path } })),
+    paths.map((path) => ({ name: modelName('write_file'), args: { path, text } })),
+    paths.map((path) => ({
+      name: modelName('edit_file'),
+      args: { path, old: '# Draft', new: '# Final' },
+    })),
+  ]
+  const call = rounds[done / paths.length]
+  return call ? { call } : { say: `I wrote ${paths.join(' and ')}.` }
 }
 
 type OwnWord = 'remember' | 'recall' | 'skill' | 'delegate' | 'delegate-asks' | 'delegate-save'

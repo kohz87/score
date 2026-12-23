@@ -166,9 +166,10 @@ test('cards with an image go to another board by Control C and V, and one Undo t
   await expect
     .poll(async () => (await shown(page)).map(({ text, picture }) => [text, picture]))
     .toEqual(expect.arrayContaining([['plan', 400]]))
-  const [a, b] = [await onServer(page, from), await onServer(page, to)]
+  const a = await onServer(page, from)
   const looks = ({ items }: Board) => items.map(({ kind, w, h, text, image }) => JSON.stringify([kind, w, h, text, image])).sort() // prettier-ignore
-  expect(looks(b)).toEqual(looks(a))
+  // The page shows its cards before the server has them.
+  await expect.poll(async () => looks(await onServer(page, to))).toEqual(looks(a))
   await page.keyboard.press('Control+z')
   await expect(page.locator('[data-board-item]')).toHaveCount(0)
   await expect.poll(async () => (await onServer(page, to)).items.length).toBe(0)

@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { holdLockPerTest } from './locks.ts'
 import { makeTeam } from './one-job-helpers.ts'
 import { pair } from './pair.ts'
 
 // Decisions 173-174: an agent's own helpers. The fake adapter starts none of its own, so this covers the limits end to end.
+// An agent another spec adds for a moment would be among those allowed in a job, and a coding agent asks for more first.
+holdLockPerTest('roster')
 
 test.beforeEach(async ({ page }) => {
   await pair(page)

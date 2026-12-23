@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
 // PLAN 11.9c, RT.U1-6: the Reports page (was Settings › Usage), at desktop and phone widths, with its range, table and motion.
+// It names every agent, so no other spec may have one of its own on the team meanwhile.
+holdLockPerTest('roster')
 
 async function openUsage(page: Page) {
   await pair(page)

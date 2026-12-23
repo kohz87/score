@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openRemovePanel, removeOpener } from './coding-helpers.ts'
+import { removeLeftAgent } from './left-agents.ts'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
@@ -7,6 +9,12 @@ import { pair } from './pair.ts'
 // phone run only opens and cancels those confirms; the desktop run removes them (issue-tracker and telegram are
 // not used by other specs).
 test.use({ reducedMotion: 'reduce' })
+// Before the lock's own hooks, so the agent is gone when the next spec reads the team.
+let made: string | null = null
+test.afterEach(async ({ page }) => {
+  if (made) await removeLeftAgent(page, made)
+  made = null
+})
 holdLockPerTest('roster')
 
 const sizes = [
@@ -132,6 +140,7 @@ for (const viewport of sizes) {
     await page.setViewportSize(viewport)
     await pair(page)
     const id = `rm-helper-${testInfo.repeatEachIndex}-${testInfo.retry}-${desktop ? 'd' : 'p'}`
+    made = id
     await page.goto('/b/agents')
     await page.evaluate(async (agentId) => {
       const headers = { 'content-type': 'application/json', 'X-Score-Client': 'web' }
@@ -167,59 +176,37 @@ for (const viewport of sizes) {
       )
       .toBe('ready')
 
-    // A failed run must not leave the agent on the shared server (global teardown checks): remove it if still there.
-    try {
-      await page.goto(`/b/agents/${id}`)
-      await expect(page.getByRole('heading', { name: id, level: 1 })).toBeVisible()
-      const open = page
-        .getByRole('navigation', { name: 'Sections' })
-        .getByRole('button', { name: `Remove ${id}` })
-      const fits = () =>
-        page.evaluate(
-          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-        )
-      expect(await fits()).toBe(true)
-      await open.click()
-      const panel = page.getByRole('group', { name: `Remove ${id}` })
-      await expect(panel).toBeVisible()
-      await expect(panel).toHaveAttribute('data-protected', 'block')
-      await expect(panel).toBeInViewport()
-      await expect(panel.getByText(/A private copy is kept first:/)).toBeVisible()
-      await expect(panel.getByText(/isn’t a full undo/)).toBeVisible()
-      await expect(panel.getByRole('button', { name: 'Cancel' })).toBeFocused()
-      expect(await fits()).toBe(true)
+    await page.goto(`/b/agents/${id}`)
+    await expect(page.getByRole('heading', { name: id, level: 1 })).toBeVisible()
+    const opener = removeOpener(page, id)
+    const fits = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      )
+    expect(await fits()).toBe(true)
+    const panel = await openRemovePanel(page, id)
+    await expect(panel).toBeVisible()
+    await expect(panel).toHaveAttribute('data-protected', 'block')
+    await expect(panel).toBeInViewport()
+    await expect(panel.getByText(/A private copy is kept first:/)).toBeVisible()
+    await expect(panel.getByText(/isn’t a full undo/)).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    expect(await fits()).toBe(true)
 
-      await page.keyboard.press('Escape')
-      await expect(panel).toBeHidden()
-      await expect(open).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(opener).toBeFocused()
 
-      await open.click()
-      const remove = panel.getByRole('button', { name: 'Remove', exact: true })
-      await expect(remove).toBeDisabled()
-      await panel.getByLabel(`Type ${id} to confirm`).fill('wrong-name')
-      await expect(remove).toBeDisabled()
-      await panel.getByLabel(`Type ${id} to confirm`).fill(id)
-      await expect(remove).toBeEnabled()
-      await remove.click()
-      await expect(page).toHaveURL(/\/b\/agents$/, { timeout: 30_000 })
-      await expect(page.getByRole('link', { name: id, exact: true })).toHaveCount(0)
-    } finally {
-      await page.evaluate(async (agentId) => {
-        const headers = { 'content-type': 'application/json', 'X-Score-Client': 'web' }
-        const preview = await fetch('/api/agents/preview', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ kind: 'delete', agentId }),
-        })
-        if (!preview.ok) return
-        const { hash } = (await preview.json()) as { hash: string }
-        await fetch(`/api/agents/${encodeURIComponent(agentId)}`, {
-          method: 'DELETE',
-          headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify({ typedName: agentId, previewHash: hash }),
-        })
-      }, id)
-    }
+    await openRemovePanel(page, id)
+    const remove = panel.getByRole('button', { name: 'Remove', exact: true })
+    await expect(remove).toBeDisabled()
+    await panel.getByLabel(`Type ${id} to confirm`).fill('wrong-name')
+    await expect(remove).toBeDisabled()
+    await panel.getByLabel(`Type ${id} to confirm`).fill(id)
+    await expect(remove).toBeEnabled()
+    await remove.click()
+    await expect(page).toHaveURL(/\/b\/agents$/, { timeout: 30_000 })
+    await expect(page.getByRole('link', { name: id, exact: true })).toHaveCount(0)
   })
 
   test(`Remove on a coding agent asks in plain words and removes it at ${where}`, async ({
@@ -229,6 +216,7 @@ for (const viewport of sizes) {
     await page.setViewportSize(viewport)
     await pair(page)
     const id = `rm-coder-${testInfo.repeatEachIndex}-${testInfo.retry}-${desktop ? 'd' : 'p'}`
+    made = id
     await page.goto('/b/agents')
     await page.evaluate(async (agentId) => {
       const response = await fetch('/api/coding-agents', {
@@ -248,11 +236,7 @@ for (const viewport of sizes) {
     }, id)
     await page.goto(`/b/agents/${id}`)
     await expect(page.getByRole('heading', { name: id, level: 1 })).toBeVisible()
-    await page
-      .getByRole('navigation', { name: 'Sections' })
-      .getByRole('button', { name: `Remove ${id}` })
-      .click()
-    const panel = page.getByRole('group', { name: `Remove ${id}` })
+    const panel = await openRemovePanel(page, id)
     await expect(panel).toHaveAttribute('data-protected', 'block')
     await expect(panel).toContainText(`Removes ${id} from the team. Past work stays in rooms.`)
     await panel.getByRole('button', { name: 'Remove', exact: true }).click()

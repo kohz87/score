@@ -90,7 +90,7 @@ export class WorkspaceReader {
         return { kind: 'binary', size: lst.size, reason: 'too_large' }
       }
       const bytes = await readBytes(file, limit)
-      if (options.download) return { kind: 'download', bytes, name }
+      if (options.download) return { kind: 'download', bytes, name, mode: lst.mode & 0o777 }
       if (raw && raw.magic(bytes))
         return { kind: 'raw', contentType: raw.type, bytes, etag: etagOf(bytes) }
       const text = decodeText(bytes)

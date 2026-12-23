@@ -171,7 +171,9 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
               await dialog.getByLabel('Name', { exact: true }).fill(id)
               await noSideScroll(page)
               await shot(page, name('add'))
-              await dialog.getByRole('checkbox', { name: new RegExp(`${label} can read`) }).check()
+              await dialog
+                .getByRole('checkbox', { name: new RegExp(`${label} ${accepts}`) })
+                .check()
               await dialog.getByRole('button', { name: 'Add agent' }).click()
               await expectJoined(page, id)
               await page

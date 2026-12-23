@@ -75,6 +75,7 @@ const Head = z.union([
     lastLine: count,
     bytes: count,
     hash,
+    mode: z.number().int().min(0).max(0o777),
     length: count,
   }),
   z.object({

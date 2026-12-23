@@ -138,6 +138,8 @@ const REFERENCES: Record<string, Record<string, What>> = {
   review_comments: { agent_id: 'history only' },
   room_sessions: { agent_id: 'changed' },
   room_versions: { replaced_by: 'no agent' },
+  // Whose folder the files are in, whatever runs that agent now.
+  run_texts: { agent_id: 'moves along' },
   rooms: { lead_agent_id: 'checked', members: 'checked', active_agents: 'moves along' },
   runs: { profile: 'checked' },
   score_desks: { desk: 'moves along' }, // or 'shared'; until RT.R6-8 nothing writes one, and then a change has to stop it

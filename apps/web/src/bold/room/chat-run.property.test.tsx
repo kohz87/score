@@ -41,6 +41,7 @@ const step = fc.oneof(
   { weight: 2, arbitrary: fc.record({ edit: fc.nat() }) },
   { weight: 2, arbitrary: fc.record({ remove: fc.nat() }) },
   { weight: 2, arbitrary: fc.constant('topic' as const) },
+  { weight: 2, arbitrary: fc.record({ tab: tabOf, topic: fc.constant(true) }) },
   { weight: 1, arbitrary: fc.constant('forget' as const) },
   { weight: 1, arbitrary: fc.constant('hold' as const) },
   { weight: 2, arbitrary: fc.constant('release' as const) },
@@ -70,6 +71,24 @@ const apart: Step[] = [
   { say: 130 },
   { tab: 0, back: false },
 ]
+
+test('deleting a topic leaves the rest of the open chat on the screen, and Undo brings it back, without the stream', async () => {
+  const server = chatServer()
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) => server.answer(input))
+  server.say(40)
+  const tab = openTab(server)
+  const shown = () => tab.run().items.map(({ id }) => id)
+  await settle()
+  const all = shown()
+  tab.lose()
+  await settle(() => tab.topic())
+  expect(tab.run().status).toBe('success')
+  expect(shown()).toEqual(server.live().map(({ id }) => id))
+  expect(shown().length).toBe(30)
+  await settle(() => tab.topic())
+  expect(shown()).toEqual(all)
+  tab.close()
+})
 
 test('what a chat shows is a run without a hole, or says where one is, and the reader keeps their place', async () => {
   let holes = 0
@@ -109,6 +128,7 @@ test('what a chat shows is a run without a hole, or says where one is, and the r
               if ('edit' in one) return server.edit(one.edit)
               if ('remove' in one) return server.remove(one.remove)
               const tab = tabs[one.tab]!
+              if ('topic' in one) return tab.topic()
               if ('lose' in one) return tab.lose()
               if ('back' in one) return tab.back(one.back)
               if ('scroll' in one) return tab.scroll(one.scroll)
