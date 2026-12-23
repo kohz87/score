@@ -6,6 +6,7 @@ import {
 } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { notCopied } from '../../src/domain/hermes-copy/map-job.ts'
 import { splitNote } from '../../src/domain/hermes-copy/plan-notes.ts'
 import { joinedText } from '../../src/domain/hermes-copy/plan-texts.ts'
 import { planCopy } from '../../src/domain/hermes-copy/plan.ts'
@@ -332,4 +333,42 @@ test('work: what is on blocks, what belongs to nobody waits for the last agent',
   expect(plan(false).parts.tasks.items.at(-1)).toMatchObject({
     ...{ result: 'changed', why: 'A key was removed from this text.' },
   })
+})
+
+test('R7-5e: with nothing in the way, no job or task of the agent is one that Hermes starts now', () => {
+  const met = { ready: 0, free: 0 }
+  fc.assert(
+    fc.property(anyValues, target, fc.boolean(), (values, to, last) => {
+      const { blockers } = planCopy(foundOf(values), to, haveOf({ last }))
+      const on = values.jobs.filter((job) => job.enabled).length
+      const atWork = values.tasks.filter(
+        (task) => task.assignee === 'lead' && ['ready', 'running'].includes(task.status),
+      )
+      const named = (kind: string) => blockers.filter((one) => one.kind === kind).length
+      expect(named('hermes_job')).toBe(on)
+      expect(named('hermes_task') + named('hermes_ready')).toBe(atWork.length)
+      met.ready += named('hermes_ready')
+      if (on + atWork.length === 0) met.free += 1
+    }),
+    { numRuns: 150 },
+  )
+  expect(Math.min(met.ready, met.free)).toBeGreaterThan(5)
+})
+
+test('a file without its key is copied, and one that stays is not: each has its own sentence', () => {
+  const skill = {
+    ...skillOf('notes', 'Use [redacted].'),
+    left: [
+      { path: 'SKILL.md', why: 'A key was removed from this text.' },
+      { path: 'logo.png', why: 'It isn’t text.' },
+    ],
+  }
+  const plan = planCopy(foundOf({ skills: [skill] }), 'score', haveOf())
+  expect(plan.parts.skills.items[0]).toMatchObject({
+    result: 'changed',
+    why: 'A key was removed from “SKILL.md”. “logo.png” isn’t copied: It isn’t text.',
+  })
+  // The same of a job and a task, which name it among what they leave behind.
+  const said = 'Not copied: its script. A key was removed from this text.'
+  expect(notCopied(['script', 'A key was removed from this text.']).join(' ')).toBe(said)
 })

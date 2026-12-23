@@ -5,7 +5,7 @@ import { HttpError } from '../../errors.ts'
 import { readAgentNames } from '../agents.ts'
 import { blockersOf, shownBlockers } from '../engine-change/blockers.ts'
 import { noSuchAgent } from '../score-agents/lifecycle.ts'
-import type { HermesJob, HermesSource } from './types.ts'
+import type { HermesJob, HermesSource, HermesTask } from './types.ts'
 
 // What Score's own database says about a move from Hermes, and what the person does in Hermes (RT.R7-3). Nothing here writes.
 
@@ -63,13 +63,20 @@ export function ownBlockers(
   ]
 }
 
-/** What Hermes itself takes as the name of a profile and of a job. Neither can be read as an option or by a shell. */
+/** What Hermes itself takes as the name of a profile or a board, and of a job or a task. Neither can be read as an option or by a shell. */
 const PROFILE = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const JOB = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
 /** The command, or null when a word of it isn't one that is known to be harmless. */
 export const pauseCommand = (agentId: string, jobId: string): string | null =>
   PROFILE.test(agentId) && JOB.test(jobId) ? `hermes -p ${agentId} cron pause ${jobId}` : null
+/** On hold a task is `scheduled`: it doesn't start by itself, and it comes along as one that waits for a person. */
+const boardCommand = ({ board, id }: Pick<HermesTask, 'board' | 'id'>, verb: string) =>
+  PROFILE.test(board) && JOB.test(id)
+    ? `hermes -p default kanban --board ${board} ${verb} ${id}`
+    : null
+export const holdCommand = (task: Pick<HermesTask, 'board' | 'id'>): string | null =>
+  boardCommand(task, 'schedule')
 const stopCommand = (agentId: string): string | null =>
   PROFILE.test(agentId) ? `hermes -p ${agentId} gateway stop` : null
 
@@ -113,7 +120,7 @@ export function gatewaysToStop(sqlite: DatabaseSync, agentId: string): string[] 
 /** What the person does in Hermes. A job without a command is named among the blockers, with the word to do it by hand. */
 export function commandsFor(
   agentId: string,
-  jobs: readonly HermesJob[],
+  { jobs, tasks }: { jobs: readonly HermesJob[]; tasks: readonly HermesTask[] },
   gateways: readonly { id: string; state: Gateway }[],
 ): HermesCommand[] {
   const commands: HermesCommand[] = []
@@ -122,6 +129,15 @@ export function commandsFor(
     if (command !== null)
       commands.push({
         why: `Pause “${job.name || job.id}”, or it would go on in Hermes too.`,
+        command,
+      })
+  }
+  for (const task of tasks) {
+    if (task.status !== 'ready' || task.assignee !== agentId) continue
+    const command = holdCommand(task)
+    if (command !== null)
+      commands.push({
+        why: `Hold “${task.title}”, or Hermes can start it too. If the agent goes back: ${boardCommand(task, 'unblock')}`,
         command,
       })
   }

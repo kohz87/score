@@ -1,5 +1,6 @@
 import type { HermesJob, HermesSource, HermesTask } from '../../domain/hermes-copy/types.ts'
 import { HttpError } from '../../errors.ts'
+import type { HermesPort } from '../port.ts'
 import { clean, cleanItem, cleanSkill } from '../live/copy-safe.ts'
 
 // Three made-up agents to copy from Hermes (RT.R7-2), for fake mode and the tests of the move: `lead` has something of everything,
@@ -160,6 +161,20 @@ const designer: Found = {
   },
 }
 const agents = new Map<string, Found>(Object.entries({ lead, builder, designer }))
+
+/** The jobs of the fake port as the copy reads them, for moving one by hand in fake mode. */
+export const jobsOfPort = (port: Pick<HermesPort, 'listRoutines'>): Pick<HermesSource, 'jobs'> => ({
+  jobs: async (id) =>
+    (await port.listRoutines(id)).map((one) =>
+      cleanItem(
+        job(one.id.slice(id.length + 1), one.title, {
+          ...{ prompt: one.description, schedule: { text: one.schedule, at: null } },
+          ...{ timezone: one.timezone ?? null, enabled: one.enabled },
+          model: one.model ? { model: one.model, provider: one.provider ?? null } : null,
+        }),
+      ),
+    ),
+})
 
 export function createFakeCopySource(): HermesSource {
   const found = (id: string): Found => {

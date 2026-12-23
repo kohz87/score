@@ -178,6 +178,31 @@ test('a move that could not remove the old job says who still has it, with Remov
   await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
 })
 
+test('what a moved job loses is said first, for each agent anew, and sent back when it is accepted', async () => {
+  seed()
+  state.moveChanges = { reviewer: 'Not copied: its script.', lead: 'Not copied: its tools.' }
+  mount()
+  const panel = await openEdit('Morning summary')
+  fireEvent.click(within(panel).getByRole('radio', { name: 'reviewer' }))
+  fireEvent.change(within(panel).getByLabelText('Title'), { target: { value: 'Digest' } })
+  fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
+  const text = await within(panel).findByText('Not copied: its script.')
+  expect(text.parentElement!.getAttribute('data-protected')).toBe('block')
+  // Nothing was agreed to for the other one.
+  fireEvent.click(within(panel).getByRole('radio', { name: 'lead' }))
+  expect(within(panel).queryByText('Not copied: its script.')).toBeNull()
+  fireEvent.click(within(panel).getByRole('radio', { name: 'reviewer' }))
+  expect(sent('PATCH')).toHaveLength(0)
+  fireEvent.click(within(panel).getByRole('button', { name: 'Move it like this' }))
+  await waitFor(() => expect(sent('PATCH')).toHaveLength(1))
+  const moves = sent('POST').filter(({ path }) => path.endsWith('/move'))
+  expect(moves.map(({ body }) => body)).toEqual([
+    { agentId: 'reviewer' },
+    { agentId: 'reviewer', accepts: 'Not copied: its script.' },
+  ])
+  expect(moves[0]!.key).not.toBe(moves[1]!.key)
+})
+
 test('a refused move stops there and says so', async () => {
   seed()
   state.fail.add('POST /api/routines/b1/move')

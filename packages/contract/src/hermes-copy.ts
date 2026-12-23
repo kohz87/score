@@ -45,12 +45,16 @@ export const CopyItemSchema = z
   .refine((item) => item.result === 'copied' || item.why !== null, { path: ['why'] })
 export type CopyItem = z.infer<typeof CopyItemSchema>
 
-/** `hermes_job`: still on in Hermes. `hermes_task`: running there. `hermes_part`: couldn't be read, or doesn't fit; `id` is the part. */
+/**
+ * `hermes_job`: still on in Hermes. `hermes_task`: running there. `hermes_ready`: a task that Hermes can start at any time.
+ * `hermes_part`: couldn't be read, or doesn't fit; `id` is the part.
+ */
 export const CopyBlockerSchema = z.object({
   kind: z.enum([
     ...EngineBlockerSchema.shape.kind.options,
     'hermes_job',
     'hermes_task',
+    'hermes_ready',
     'hermes_part',
   ]),
   id: z.string(),

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { listProviderRows } from '../model-providers.ts'
 import { readRow, turnOff, type RepeatingRow } from '../repeating/rows.ts'
-import { createRepeating, patchRepeating } from '../repeating/store.ts'
+import { createRepeating, hostZone, patchRepeating } from '../repeating/store.ts'
 import { childrenOf, needTask, parentsOf, readTaskRow } from '../score-tasks/rows.ts'
 import {
   commentTask,
@@ -21,7 +21,7 @@ import {
   readNote,
   writeNote,
 } from './copy-notes.ts'
-import { mapJob, type JobHave } from './map-job.ts'
+import { mapJob, type JobHave, type NewRepeating } from './map-job.ts'
 import { mapTask, planLinks, taskKey, type NewCopiedTask } from './map-task.ts'
 import {
   TakenSchema,
@@ -38,8 +38,6 @@ import {
 const WAITS = 'Copied from Hermes. Turn it on when the old one is off there.'
 const WENT_BACK = 'The agent went back to Hermes.'
 
-const hostZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-
 /** What `mapJob` has to know, the same for the preview and the move. */
 export const jobHave = (
   sqlite: DatabaseSync,
@@ -47,11 +45,9 @@ export const jobHave = (
   shownZone: string = hostZone(),
 ): JobHave => ({
   ...{ now, shownZone, hostZone: hostZone() },
-  providers: new Set(
-    listProviderRows(sqlite)
-      .filter((provider) => provider.local || provider.keySealed !== null)
-      .map((provider) => provider.id),
-  ),
+  providers: listProviderRows(sqlite).map(({ id, kind, origin, local, keySealed }) => ({
+    ...{ id, kind, origin, hasKey: local || keySealed !== null },
+  })),
 })
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -62,30 +58,43 @@ const contentOf = (row: RepeatingRow) =>
     ...[row.model, row.room_id, row.spend_cap_usd],
   ])
 
+/** Makes the copy of the job, or brings `old` up to date. It is off, and the note says whose copy it is. */
+export function putJobCopy(
+  tx: DatabaseSync,
+  copy: {
+    owner: string
+    agentId: string
+    hermesId: string
+    next: NewRepeating
+    old?: RepeatingRow | null
+    at: string
+  },
+): string {
+  const { owner, agentId, hermesId, next, old, at } = copy
+  // The store makes and changes jobs that are on; off again in the same transaction, it was never on for the runner.
+  const { id } = old
+    ? patchRepeating(tx, old.id, { ...next, enabled: true }, at)
+    : createRepeating(tx, agentId, next, at)
+  turnOff(tx, id, WAITS, at)
+  const given = contentOf(readRow(tx, id)!)
+  // The note is the owner's: it hides the original only when that agent itself has moved.
+  const note = { part: 'job' as const, agentId: owner, hermesId, given, comments: 0, scoreId: id }
+  writeNote(tx, noteId('job', hermesId), note, at)
+  return id
+}
+
 /** The copy of the job in Score, made or brought up to date; null when the job can't be copied and never was. */
 function copyJob(tx: DatabaseSync, move: CopyMove, job: HermesJob, have: JobHave): string | null {
   const hermesId = listedJobId(move.agentId, job.id)
-  const id = noteId('job', hermesId)
-  const note = readNote(tx, id)
+  const note = readNote(tx, noteId('job', hermesId))
   const old = note && isLiveJob(tx, note.scoreId) ? readRow(tx, note.scoreId) : null
   const { job: next } = mapJob(job, have)
   if (!next) return old?.id ?? null
   // Changed, moved or turned on by a person: it is theirs, and stays as it is.
   if (old && (old.enabled || old.agent_id !== move.agentId || contentOf(old) !== note?.given))
     return old.id
-  // The store makes and changes jobs that are on; off again in the same transaction, it was never on for the runner.
-  const made = old
-    ? patchRepeating(tx, old.id, { ...next, enabled: true }, move.at)
-    : createRepeating(tx, move.agentId, next, move.at)
-  turnOff(tx, made.id, WAITS, move.at)
-  const given = contentOf(readRow(tx, made.id)!)
-  writeNote(
-    tx,
-    id,
-    { part: 'job', agentId: move.agentId, hermesId, given, comments: 0, scoreId: made.id },
-    move.at,
-  )
-  return made.id
+  const { agentId, at } = move
+  return putJobCopy(tx, { owner: agentId, agentId, hermesId, next, old, at })
 }
 
 /** Whether `id` already waits for `target`, over any number of tasks. */

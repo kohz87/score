@@ -1,6 +1,6 @@
 import type { CopyItem } from '@score/contract'
 import { parseSkill, SKILL_FILE, type ParsedSkill, type SkillFile } from '../skills/parse.ts'
-import { hashOf, idMaker, itemOf } from './plan-items.ts'
+import { hashOf, idMaker, itemOf, KEY_REMOVED, keyRemovedFrom } from './plan-items.ts'
 
 export interface FoundSkill {
   name: string
@@ -75,7 +75,10 @@ export function planSkills(
       text: files.length > 0 ? shownText(files) : null,
     }
     const notes = [
-      ...left.map(({ path, why }) => `“${path}” isn’t copied: ${why}`),
+      // The reader names a file it took a key out of here too, and that one is copied.
+      ...left.map(({ path, why }) =>
+        why === KEY_REMOVED ? keyRemovedFrom(path) : `“${path}” isn’t copied: ${why}`,
+      ),
       builtin ? 'This skill came with Hermes.' : null,
     ]
     const parsed = parseSkill(files, name)

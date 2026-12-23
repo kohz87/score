@@ -114,10 +114,10 @@ export function registerRoutineRoutes(
   })
   app.post('/api/routines/:routineId/move', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)
-    const { agentId } = MoveRepeatingJobSchema.parse(request.body)
+    const { agentId, accepts } = MoveRepeatingJobSchema.parse(request.body)
     if (db) assertAgentAdmits(db.sqlite, agentId)
     const key = KeySchema.parse(request.headers['idempotency-key'] ?? randomUUID())
-    const moved = await port.moveRoutine(routineId, agentId, key)
+    const moved = await port.moveRoutine(routineId, agentId, key, accepts)
     // Results follow a Hermes job, also when the old copy is still there (the person removes it). One of Score's works in
     // its own chat, and the job it was copied from keeps its place.
     if (db && !isOwn(moved.job) && moved.job.id !== routineId)

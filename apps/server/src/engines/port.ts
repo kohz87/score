@@ -150,11 +150,12 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
   /** Asks Hermes to run the job on its next scheduler tick; resolves once it is queued. */
   runRoutine(id: string): Promise<void>
   /** Decision 183: the job made again for another agent (same schedule, prompt, pinned model), then removed here;
-   * `leftBehind` when the removal failed. Outputs: the job's saved run results since a time, oldest first. */
+   * `leftBehind` when the removal failed. `accepts`: what the person was told doesn't come along. Outputs: the job's saved run results since a time, oldest first. */
   moveRoutine(
     id: string,
     agentId: string,
     key: string,
+    accepts?: string,
   ): Promise<{ job: RoutineSummary; leftBehind: string | null }>
   readRoutineOutputs(
     id: string,

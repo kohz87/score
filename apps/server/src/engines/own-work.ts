@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
-  CreateRepeatingJobSchema,
   ENGINE_CAPABILITIES,
   RoutineSummarySchema,
   TaskSummarySchema,
@@ -11,6 +10,9 @@ import {
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { assertAgentAdmits } from '../domain/agent-lifecycle.ts'
+import { copyJobByHand } from '../domain/hermes-copy/copy-by-hand.ts'
+import { listedJobId } from '../domain/hermes-copy/copy-notes.ts'
+import type { HermesSource } from '../domain/hermes-copy/types.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { fireJob } from '../domain/repeating/fire.ts'
 import {
@@ -22,7 +24,6 @@ import {
   removeRepeating,
 } from '../domain/repeating/store.ts'
 import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
-import { targetOf } from '../domain/routine-targets.ts'
 import { taskAction } from '../domain/score-tasks/actions.ts'
 import { getTask, listTasks, readTaskRow } from '../domain/score-tasks/rows.ts'
 import { createTask, patchTask } from '../domain/score-tasks/store.ts'
@@ -58,6 +59,8 @@ export interface OwnWorkDeps {
   ingest: Pick<Ingest, 'submit'>
   /** The guarded port. Without the members that make something in Hermes: nothing here may call them. */
   guarded: Omit<HermesPort, 'createTask' | 'createRoutine' | 'moveRoutine'>
+  /** Everything a Hermes job has, for its copy. */
+  source: Pick<HermesSource, 'jobs'>
   engineOf(this: void, agentId: string): Engine | null
   /** After each write: starts the tasks that are ready and the turns that were reserved. */
   wake(this: void): void
@@ -149,8 +152,6 @@ async function inTime<T>(read: () => Promise<T>): Promise<T> {
 }
 
 const NOT_WHOLE = 'Score can’t read this job’s whole text. Write it again here.'
-const OTHER_MODEL =
-  'This job is set to a model the other agent can’t use. Let it follow the agent’s own model first.'
 const noTask = () => new HttpError(404, 'not_found', 'Couldn’t find that task.')
 const noJob = () => new HttpError(404, 'not_found', 'Couldn’t find that repeating job.')
 const noReviewer = () =>
@@ -205,7 +206,7 @@ function jobOnce(
 }
 
 export function ownWork(deps: OwnWorkDeps): OwnWork {
-  const { db, ingest, guarded, engineOf, wake, clock = Date.now } = deps
+  const { db, ingest, guarded, source, engineOf, wake, clock = Date.now } = deps
   const at = () => new Date(clock()).toISOString()
 
   /** One write of Score's, in one transaction. */
@@ -250,27 +251,19 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
     ofHermes(() => guarded.listRoutines(agentId), RoutineSummarySchema, isScoreJob)
 
   /** A Hermes job made again as one of Score's, turned off. The old one stays as it is: a person turns one off, one on. */
-  async function copyJob(id: string, agentId: string, key: string) {
-    const old = (await hermesJobs(ownerOfRoutine(id))).find((one) => one.id === id)
+  async function copyJob(id: string, agentId: string, accepts: string | undefined) {
+    const owner = ownerOfRoutine(id)
+    const old = (await hermesJobs(owner)).find((one) => one.id === id)
     if (!old) throw noJob()
-    if (ownerOfRoutine(id) === agentId) return { job: old, leftBehind: null }
+    if (owner === agentId) return { job: old, leftBehind: null }
     if (old.descriptionComplete === false) throw new HttpError(409, 'conflict', NOT_WHOLE)
-    if (old.model && engineOf(agentId) !== 'hermes')
-      throw new HttpError(409, 'conflict', OTHER_MODEL)
-    const copy = CreateRepeatingJobSchema.safeParse({
-      title: old.title,
-      schedule: old.schedule,
-      prompt: old.description,
-      ...(old.timezone ? { timezone: old.timezone } : {}),
-      ...(old.model ? { model: { model: old.model, provider: old.provider ?? null } } : {}),
-    })
-    if (!copy.success) throw new HttpError(409, 'conflict', NOT_WHOLE)
+    // The list doesn't say what else the job has: a script, tools, skills, a number of runs.
+    const whole = (await inTime(() => source.jobs(owner))).find(
+      (one) => listedJobId(owner, one.id) === id,
+    )
+    if (!whole) throw noJob()
     const job = await write((sqlite, now) => ({
-      value: jobOnce(sqlite, `score-job-move:${id}:${key}`, agentId, now, () => {
-        const deliverTo = targetOf(sqlite, id)?.roomId ?? null
-        const made = createRepeating(sqlite, agentId, { ...copy.data, deliverTo }, now)
-        return patchRepeating(sqlite, made.id, { enabled: false }, now)
-      }),
+      value: copyJobByHand(sqlite, { owner, job: whole, agentId, accepts }, now),
     }))
     return { job, leftBehind: id }
   }
@@ -367,8 +360,9 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       if (outcome === 'skipped' || outcome === 'failed')
         throw new HttpError(409, 'conflict', reason ?? 'The job couldn’t start.')
     },
-    async moveRoutine(id, agentId, key) {
-      if (!isScoreJob(id)) return copyJob(id, agentId, key)
+    // Without its key: the note of the copy finds it when the request comes again.
+    async moveRoutine(id, agentId, _key, accepts) {
+      if (!isScoreJob(id)) return copyJob(id, agentId, accepts)
       const job = await write((sqlite, now) => ({ value: moveJob(sqlite, id, agentId, now) }))
       return { job, leftBehind: null }
     },

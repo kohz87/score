@@ -1,5 +1,5 @@
 import {
-  ChatModelNameSchema,
+  PinnedModelSchema,
   ScoreScheduleSchema,
   TimeZoneSchema,
   type CreateRepeatingJob,
@@ -8,6 +8,8 @@ import {
 import { nextTime, tooOften } from '../repeating/due.ts'
 import { whenItRepeats } from '../repeating/words.ts'
 import { nextFire, parseSchedule } from '../schedule-next.ts'
+import { KEY_REMOVED } from './plan-items.ts'
+import { modelAt, type ScoreProvider } from './provider-match.ts'
 import type { HermesJob } from './types.ts'
 
 // A repeating job of Hermes as one of Score's (RT.R7-5). Pure. What doesn't come along is named: nothing is dropped, and no
@@ -21,8 +23,9 @@ export interface JobHave {
   hostZone: string
   /** The zone the person reads times in. */
   shownZone: string
-  /** Ids of Score's model providers that can be used. */
-  providers: ReadonlySet<string>
+  providers: readonly ScoreProvider[]
+  /** The job is for an agent on Hermes, which knows the model by the same names. */
+  onHermes?: boolean
 }
 
 export type MappedJob =
@@ -51,6 +54,15 @@ export const leftInWords = (left: readonly string[]): string =>
   [
     ...new Set(left.map((name) => (Object.hasOwn(LEFT_WORDS, name) ? LEFT_WORDS[name]! : name))),
   ].join(', ')
+
+/** What a job or a task leaves behind, as sentences. That a key was taken out is no part that stays there. */
+export function notCopied(left: readonly string[]): string[] {
+  const parts = left.filter((name) => name !== KEY_REMOVED)
+  return [
+    ...(parts.length ? [`Not copied: ${leftInWords(parts)}.`] : []),
+    ...(parts.length < left.length ? [KEY_REMOVED] : []),
+  ]
+}
 
 /** Cut without leaving half a character. */
 export const cut = (text: string, max: number): string =>
@@ -180,7 +192,7 @@ export function mapJob(job: HermesJob, have: JobHave): MappedJob {
   if (job.runsLeft !== null && job.schedule.at === null) why.push('Runs until you turn it off.')
   if (daysAreUnclear(schedule))
     why.push('Its days can be read in two ways: look at the next times before you turn it on.')
-  if (job.left.length) why.push(`Not copied: ${leftInWords(job.left)}.`)
+  why.push(...notCopied(job.left))
   const made: NewRepeating = { title, prompt, schedule, timezone, model }
   return {
     result: why.length ? 'changed' : 'copied',
@@ -190,9 +202,12 @@ export function mapJob(job: HermesJob, have: JobHave): MappedJob {
   }
 }
 
-function pinned({ model }: HermesJob, { providers }: JobHave): PinnedModel | null {
-  if (!model?.provider || !providers.has(model.provider)) return null
-  return ChatModelNameSchema.safeParse(model.model).success
-    ? { model: model.model, provider: model.provider }
-    : null
+function pinned({ model }: HermesJob, { providers, onHermes }: JobHave): PinnedModel | null {
+  if (!model) return null
+  if (onHermes) return PinnedModelSchema.safeParse(model).data ?? null
+  if (!model.provider) return null
+  const at = modelAt({ provider: model.provider, model: model.model }, providers)
+  if ('why' in at) return null
+  const { providerId: provider, model: name } = at.choice
+  return PinnedModelSchema.safeParse({ model: name, provider }).data ?? null
 }

@@ -74,7 +74,12 @@ export const repeatingCases = [
     { model: null, deliverTo: null, spendCapUsd: null },
     { spendCapUsd: 0 },
   ],
-  ['MoveRepeatingJobSchema', { agentId: 'reviewer' }, { agentId: 'reviewer', extra: 1 }],
+  [
+    'MoveRepeatingJobSchema',
+    { agentId: 'reviewer', accepts: 'Not copied: its script.' },
+    { agentId: 'reviewer', extra: 1 },
+  ],
+  ['RepeatingJobChangesSchema', { why: 'Not copied: its script.' }, { why: '' }],
   ['MovedRepeatingJobSchema', { job, leftBehind: null }, { job }],
   [
     'RecipeScheduleSchema',

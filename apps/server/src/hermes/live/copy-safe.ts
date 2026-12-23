@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { KEY_REMOVED } from '../../domain/hermes-copy/plan-items.ts'
 import { HttpError } from '../../errors.ts'
 import { valueWithoutKeys } from '../../redact-keys.ts'
 
@@ -71,7 +72,7 @@ export function textOf(bytes: Buffer): string | null {
 export const clean = <T>(value: T): T => valueWithoutKeys(value) as T
 export const holdsKey = (value: unknown): boolean =>
   JSON.stringify(clean(value)) !== JSON.stringify(value)
-export const KEY_REMOVED = 'A key was removed from this text.'
+export { KEY_REMOVED }
 
 /** For a job or a task: its `left` says when a key was taken out of it. */
 export const cleanItem = <T extends { left: string[] }>(item: T): T =>

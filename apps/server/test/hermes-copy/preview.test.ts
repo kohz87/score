@@ -166,6 +166,27 @@ test('a command holds only checked words, or there is none', async () => {
   expect(preview.blockers[0]!.label).toBe('Morning report: turn it off in Hermes by hand')
 })
 
+test('a task that Hermes can start blocks, with the command that holds it and the way back', async () => {
+  const tasks = [
+    ...[taskOf({ id: 't_1', status: 'ready' }), taskOf({ id: 't_2', status: 'scheduled' })],
+    ...[
+      taskOf({ id: '-x', status: 'ready' }),
+      taskOf({ id: 't_3', status: 'ready', assignee: null }),
+    ],
+  ]
+  const { blockers, first } = await look({ tasks })
+  expect(blockers).toEqual([
+    { kind: 'hermes_ready', id: '-x', label: 'Release notes: hold it in Hermes by hand' },
+    { kind: 'hermes_ready', id: 't_1', label: 'Release notes' },
+  ])
+  expect(first).toEqual([
+    {
+      command: 'hermes -p default kanban --board main schedule t_1',
+      why: expect.stringContaining('hermes -p default kanban --board main unblock t_1') as string,
+    },
+  ])
+})
+
 test('the gateway of `default` stops only with the last agent, with its warning', async () => {
   const stops = async (id: string, gateway: 'on' | 'off' | 'unknown' = 'on') =>
     (await look({ extras: extras(gateway) }, id)).first

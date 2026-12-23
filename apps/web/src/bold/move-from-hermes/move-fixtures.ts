@@ -100,6 +100,10 @@ export const PAUSE = {
   why: 'Pause “Morning overview”, or it would go on in Hermes too.',
   command: 'hermes -p lead cron pause a1b2c3d4e5f6',
 }
+export const HOLD = {
+  why: 'Hold “Read the plan”, or Hermes can start it too.',
+  command: 'hermes -p default kanban --board default schedule t_ready',
+}
 export const STOP = {
   why: 'After the move: stop its gateway in Hermes.',
   command: 'hermes -p lead gateway stop',
@@ -111,8 +115,9 @@ export const leadBlocked = (): HermesCopyPreview =>
     blockers: [
       { kind: 'run', id: 'room-1', label: 'Team room' },
       { kind: 'hermes_job', id: 'a1b2c3d4e5f6', label: 'Morning overview' },
+      { kind: 'hermes_ready', id: 't_ready', label: 'Read the plan' },
     ],
-    first: [PAUSE, STOP],
+    first: [PAUSE, HOLD, STOP],
   })
 export const leadFree = (more: Partial<HermesCopyPreview> = {}): HermesCopyPreview =>
   madeUp('lead', 'score', leadParts, { digest: digestOf('b'), first: [STOP], ...more })

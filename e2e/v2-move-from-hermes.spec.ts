@@ -3,6 +3,7 @@ import {
   builder,
   leadBlocked,
   leadFree,
+  HOLD,
   PAUSE,
   STOP,
 } from '../apps/web/src/bold/move-from-hermes/move-fixtures.ts'
@@ -86,7 +87,7 @@ test('lead moves with the keyboard alone, from its page', async ({ page }) => {
     await expect(dialog(page).getByRole('heading', { name: title })).toBeFocused()
   }
   await expect(next(page)).toBeDisabled()
-  await expect(dialog(page).locator('code')).toHaveText([PAUSE.command, STOP.command])
+  await expect(dialog(page).locator('code')).toHaveText([PAUSE.command, HOLD.command, STOP.command])
   // The keyboard stays in the dialog, whichever way it goes round.
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab')

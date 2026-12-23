@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto'
 /** What `redactKeys` leaves in the place of a key; the reader took them out. */
 const REMOVED = '[redacted]'
 export const KEY_REMOVED = 'A key was removed from this text.'
+/** For one of several texts. */
+export const keyRemovedFrom = (path: string) => `A key was removed from “${path}”.`
 
 export type Parts = Record<CopyPart, { items: CopyItem[]; failed: string | null }>
 export type Mapped = Pick<CopyItem, 'result' | 'why'>
@@ -18,7 +20,9 @@ export function itemOf(
 ): CopyItem {
   const { id, label, text = null } = given
   const keys = (given.texts ?? [text ?? '']).some((one) => one.includes(REMOVED))
-  const reasons = [...why, keys ? KEY_REMOVED : null].filter((one) => one !== null)
+  const said = why.filter((one) => one !== null)
+  const told = said.some((one) => one.includes('A key was removed from '))
+  const reasons = keys && !told ? [...said, KEY_REMOVED] : said
   return {
     ...{ id, label, text, bytes: Buffer.byteLength(text ?? '') },
     result: keys && result === 'copied' ? 'changed' : result,

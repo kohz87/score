@@ -81,13 +81,16 @@ export function useRepeatingActions() {
     },
   })
   const move = useMutation({
-    mutationFn: async ({ id, agentId }: { id: string; agentId: string; from: string }) =>
-      MovedRepeatingJobSchema.parse(
+    mutationFn: async (vars: { id: string; agentId: string; from: string; accepts?: string }) => {
+      const { id, agentId, accepts } = vars
+      const body = { agentId, ...(accepts === undefined ? {} : { accepts }) }
+      return MovedRepeatingJobSchema.parse(
         await apiFetch(
           `routines/${enc(id)}/move`,
-          send('POST', keys.take(`move:${id}`, { agentId }), { agentId }),
+          send('POST', keys.take(`move:${id}`, body), body),
         ),
-      ),
+      )
+    },
     onSuccess: (moved, vars) => {
       keys.done(`move:${vars.id}`)
       return refresh(moved.job.agentId, vars.from)
