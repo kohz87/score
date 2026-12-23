@@ -1,4 +1,4 @@
-import type { AgentSummary, BoardAuthor, BoardItem } from '@score/contract'
+import { BOARD_SIDE, type AgentSummary, type BoardAuthor, type BoardItem } from '@score/contract'
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { UnattributedGlyph } from '../../components/UnattributedGlyph.tsx'
@@ -37,7 +37,6 @@ export const BoardItemView = memo(function BoardItemView({
   rank,
   agent,
   selected,
-  grip,
   from,
   menuOpen,
   editing,
@@ -49,8 +48,6 @@ export const BoardItemView = memo(function BoardItemView({
   rank: number
   agent: AgentSummary | undefined
   selected: boolean
-  /** Its corner can be pulled: an image, chosen alone. */
-  grip: boolean
   /** The first of two cards to be connected. */
   from: boolean
   menuOpen: boolean
@@ -71,6 +68,8 @@ export const BoardItemView = memo(function BoardItemView({
       data-dark={(kind !== 'frame' && isDark(colour)) || undefined}
       data-selected={selected || undefined}
       data-from={from || undefined}
+      data-full={(!image && h >= BOARD_SIDE.max) || undefined}
+      data-narrow={(image && w < 120) || undefined}
       style={
         {
           ...{ left: x, top: y, width: w, height: h, zIndex: rank },
@@ -79,7 +78,6 @@ export const BoardItemView = memo(function BoardItemView({
       }
     >
       {image && <BoardPicture mediaId={image.mediaId} />}
-      {grip && <span className="board-grip" data-board-grip="" aria-hidden="true" />}
       {editing !== null ? (
         <TextField
           text={editing}

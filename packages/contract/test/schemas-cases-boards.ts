@@ -35,7 +35,7 @@ const link = {
 export const boardChanges = [
   { type: 'add', item: newItem },
   { type: 'move', id: boardIds.first, x: 0, y: 20_000 },
-  { type: 'size', id: boardIds.first, w: 20 },
+  { type: 'size', id: boardIds.first, w: 20, h: 4_000, x: 0, y: 20_000 },
   { type: 'text', id: boardIds.first, text: '', baseRev: 1 },
   { type: 'layer', id: boardIds.first, to: 'back' },
   { type: 'delete', id: boardIds.first },

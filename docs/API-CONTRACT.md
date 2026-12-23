@@ -3676,8 +3676,9 @@ without gaps), stores it with its author and tells everybody. All of these need 
   undo may bring it back), or on a deleted board until that goes for good, 30 days later.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
-- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `size { id, w }` (of an image only, otherwise
-  `refused`; the height follows), `text { id, text, baseRev }`,
+- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `size { id, w, h?, x?, y? }` (of any
+  card; what isn't named stays, `x` and `y` come with it when the left or upper side was pulled, and the height of an image follows
+  its width whatever `h` says: `boardSized` of the contract, on both sides), `text { id, text, baseRev }`,
   `layer { id, to: 'front'|'back' }`, `delete { id }`, `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and
   the ids of new items and connections (UUIDs), and never uses one twice. The same `changeId` again gets the first answer and changes nothing (an answer other than `applied`, and the
   `stayed` of an undo, are kept for a day).
@@ -3697,6 +3698,8 @@ without gaps), stores it with its author and tells everybody. All of these need 
   connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
   request's `changeId`, the others that id with `.2`, `.3` and so on. An undo can't be taken back itself, and a change only
   once. `undone` holds the numbers that were taken back, `stayed` the others with a sentence each (`{ seq, reason }`).
+  Place and size of a card that is no image are one thing here: a `size` stays once somebody has moved the card since, and a `move`
+  once somebody has given it another size. An image's are two, unless its `size` named a place.
 - U+0000 is taken out of a text or name, and half a character pair becomes U+FFFD; a name is one line.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2), and `board.changed` holds the texts of cards.
 

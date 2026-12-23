@@ -3,8 +3,9 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { addedTogether, deletedTogether, dropped } from './board-group.ts'
 import { acted, connectedBy, type BoardModel } from './board-model.ts'
+import { GRIPS, resized, type Grip } from './board-size.ts'
 import { Browser, settle } from './board-test-browser.ts'
-import { testCard, TestBoard } from './board-test-server.ts'
+import { testCard, testImage, TestBoard } from './board-test-server.ts'
 import type { BoardView } from './board-view.ts'
 
 // What a person does right after an undo, or right before they leave (RT.U2-9): in the order they did it, and nothing lost.
@@ -125,7 +126,9 @@ test('on a full board a paste says that it is full, not that somebody deleted a 
 })
 
 const act = fc.record({
-  does: fc.constantFrom(...(['move', 'delete', 'connect', 'layer', 'undo', 'undo'] as const)),
+  does: fc.constantFrom(
+    ...(['move', 'delete', 'connect', 'layer', 'undo', 'undo', 'pull', 'pull'] as const),
+  ),
   a: fc.nat(3),
   b: fc.nat(3),
   /** What the connection does after it: nothing, one answer, one event, or the last answer is lost. */
@@ -135,7 +138,8 @@ test('a slow connection changes nothing about what one person’s acts and undos
   let undone = 0
   await fc.assert(
     fc.asyncProperty(fc.array(act, { minLength: 3, maxLength: 25 }), async (acts) => {
-      const cards = [0, 1, 2, 3].map((at) => testCard({ x: at * 200, y: 500 }))
+      const cards = [0, 1, 2].map((at) => testCard({ x: at * 200, y: 500 }))
+      cards.push(testImage({ x: 700, y: 500 }))
       const boards = []
       // What the person did when everything was answered at once is done again on a slow connection.
       const done: ((session: Browser['session']) => void)[] = []
@@ -156,6 +160,15 @@ test('a slow connection changes nothing about what one person’s acts and undos
         if (does === 'layer' && there.length) {
           const to = at % 2 ? ('front' as const) : ('back' as const)
           return model((now) => acted(now, { type: 'layer', id: there[0]!, to }))
+        }
+        // One pull is one step, however many follow each other (RT.U2-10).
+        const card = seen.byId.get(a)
+        if (does === 'pull' && card) {
+          const grip: Grip = GRIPS[(at + b.length + a.charCodeAt(a.length - 1)) % 8]!
+          const by = { x: at * 7 - 40, y: 30 - at * 5 }
+          const pull = resized(card, grip, by, { image: card.image, keep: at % 3 === 0 })
+          const from = new Map([[a, card]])
+          return model((now) => dropped({ ...now, drag: { id: a, ...pull } }, from))
         }
         // Two at least: one card that is moved again before it was sent makes one act of the two moves.
         if (there.length < 2) return () => {}
@@ -186,7 +199,7 @@ test('a slow connection changes nothing about what one person’s acts and undos
         boards.push({
           cards: [...items]
             .sort((a, b) => a.rank - b.rank)
-            .map(({ item: { id, x, y } }) => [id, x, y]),
+            .map(({ item: { id, x, y, w, h } }) => [id, x, y, w, h]),
           links: links.map(({ from, to }) => `${from} ${to}`).sort(),
         })
       }

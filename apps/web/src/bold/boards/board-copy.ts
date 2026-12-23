@@ -1,6 +1,6 @@
 import {
-  boardImageSize,
   boardLayerOf,
+  boardSized,
   type Board,
   type BoardAuthor,
   type BoardChange,
@@ -57,8 +57,8 @@ export function draw(
     case 'move':
       return set(change.id, { x: change.x, y: change.y })
     case 'size': {
-      const image = items.get(change.id)?.image
-      return image && set(change.id, boardImageSize(image, change.w))
+      const item = items.get(change.id)
+      return item && set(change.id, boardSized(item, change))
     }
     case 'text':
       return set(change.id, { text: change.text, textRev: seq })

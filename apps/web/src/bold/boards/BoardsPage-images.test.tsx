@@ -109,7 +109,7 @@ test('its corner makes it larger in proportion, and so do the keys', async () =>
   )
   act(() => canvas().focus())
   key(',')
-  await waitFor(() => expect(said()).toBe('Size changed.'))
+  await waitFor(() => expect(said()).toBe('Now 620 wide and 349 high.'))
   await waitFor(() => expect(board.copy.items.get(PLAN.id)).toMatchObject({ w: 620, h: 349 }))
   fireEvent.click(button('Undo'))
   await waitFor(() => expect(board.copy.items.get(PLAN.id)).toMatchObject({ w: 640, h: 360 }))

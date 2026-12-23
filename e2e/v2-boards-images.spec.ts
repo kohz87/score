@@ -99,7 +99,7 @@ test('one window pastes, the other drops files and an agent draws at the same mo
 
   // One makes it larger while the other moves it and a third thing is renamed: each act stays.
   await item(first, 'Image').click()
-  const grip = (await first.locator('.board-grip').boundingBox())!
+  const grip = (await first.locator('.board-grip-dot').first().boundingBox())!
   const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2]
   await first.mouse.move(x, y)
   await first.mouse.down()

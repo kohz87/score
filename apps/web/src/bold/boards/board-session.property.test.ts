@@ -5,6 +5,7 @@ import { ApiError } from '../../data/api.ts'
 import { clipOf, freshClip } from './board-clip.ts'
 import { addedTogether, dropped } from './board-group.ts'
 import { acted, begun, connectedBy, ended, typing } from './board-model.ts'
+import { GRIPS, resized } from './board-size.ts'
 import { Browser, settle } from './board-test-browser.ts'
 import { agentOf, testCard, testImage, TestBoard } from './board-test-server.ts'
 
@@ -46,10 +47,16 @@ function ofOthers({ copy, history }: TestBoard, me: BoardAuthor) {
     ...[...copy.links.values()].filter(({ by }) => by.id !== me.id),
     ...others.flatMap(({ change, seq }) => {
       if (change.type !== 'move' && change.type !== 'text' && change.type !== 'size') return []
-      const later = history.some(
-        (one) => one.seq > seq && one.change.type === change.type && one.change.id === change.id,
-      )
       const item = copy.items.get(change.id)
+      // A size may set the place as well, and a move may come after it that doesn't touch the size.
+      const later = history.some(
+        (one) =>
+          one.seq > seq &&
+          'id' in one.change &&
+          one.change.id === change.id &&
+          (one.change.type === change.type ||
+            (change.type === 'move' && one.change.type === 'size' && one.change.x !== undefined)),
+      )
       if (later || !item) return []
       if (change.type === 'size') return [[item.id, item.w, item.h]]
       return [change.type === 'move' ? [item.id, item.x, item.y] : [item.id, item.text]]
@@ -127,11 +134,19 @@ test('two browsers end up with the same board, whatever is lost, late, doubled, 
           const clip = clipOf(view!, new Set([card.id, other.id]))
           session.act((model) => addedTogether(model, freshClip(clip, { x: a, y: b }, [])))
         } else if (does === 'size')
-          session.act((model) =>
-            dropped({ ...model, drag: { id: card.id, w: 100 + b } }, new Map([[card.id, card]])),
-          )
-        else if (does === 'grow') session.nudge([card.id], { w: b % 2 ? 20 : -20 }, () => {})
-        else if (does === 'nudge both')
+          session.act((model) => {
+            const by = { x: a - 500, y: b - 500 }
+            const pull = resized(card, GRIPS[(a + b) % 8]!, by, {
+              image: card.image,
+              keep: b % 3 < 1,
+            })
+            return dropped({ ...model, drag: { id: card.id, ...pull } }, new Map([[card.id, card]]))
+          })
+        else if (does === 'grow') {
+          const by = b % 2 ? 20 : -20
+          const pull = resized(card, b % 4 < 2 ? 'e' : 's', { x: by, y: by }, { image: card.image })
+          session.resize({ id: card.id, ...pull }, card, () => {})
+        } else if (does === 'nudge both')
           session.nudge([card.id, other.id], { x: b % 2 ? 10 : -10, y: 10 }, () => {})
         else if (does === 'nudge') session.nudge([card.id], { x: b % 2 ? 10 : -10, y: 0 }, () => {})
         else if (does === 'text') {
@@ -224,7 +239,11 @@ test('held keys make an image larger in one change, and a move in between is its
   const browser = new Browser(server)
   await browser.answer()
   const { session } = browser
-  for (let count = 0; count < 3; count++) session.nudge([image.id], { w: 20 }, () => {})
+  for (let count = 0; count < 3; count++) {
+    const now = session.getSnapshot().view!.byId.get(image.id)!
+    const pull = resized(now, 'e', { x: 20, y: 0 }, { image: now.image })
+    session.resize({ id: image.id, ...pull }, now, () => {})
+  }
   expect(session.getSnapshot().view!.byId.get(image.id)).toMatchObject({ w: 540, h: 304 })
   session.nudge([image.id], { x: 10, y: 0 }, () => {})
   await browser.tick()
