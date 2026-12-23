@@ -10,7 +10,7 @@ import { LIST_MS, listModels } from './list-models.ts'
 import { openaiCompatible } from './openai-compatible.ts'
 import { openai } from './openai.ts'
 import { stepsOf } from './sdk-replay.ts'
-import { toCallOptions } from './sdk-request.ts'
+import { toCallOptions, type ReadPicture } from './sdk-request.ts'
 import { readReply } from './sdk-stream.ts'
 import { oneRequest } from './wire.ts'
 
@@ -39,7 +39,12 @@ const NO_KEY_WORD = 'local'
  */
 export function createProvider(
   row: ProviderRow,
-  deps: { keys: ProviderKeys; fetch?: typeof fetch; net?: PinnedDeps },
+  deps: {
+    keys: ProviderKeys
+    fetch?: typeof fetch
+    net?: PinnedDeps
+    readPicture?: ReadPicture | undefined
+  },
 ): ModelProvider {
   const key = deps.keys.keyFor(row) ?? (row.local ? NO_KEY_WORD : null)
   if (key === null) throw new TurnError('no_key')
@@ -57,7 +62,7 @@ export function createProvider(
     async *stream({ signal, ...req }) {
       const wire = oneRequest(forReplies, adapter.doneLine)
       const origin = { providerId: row.id, model: req.model }
-      const options = toCallOptions(req, adapter, row.id)
+      const options = toCallOptions(req, adapter, row.id, deps.readPicture)
       const model = adapter.model(req.model, wire.fetch)
       const turn = { origin, before: stepsOf(req.replay, origin) }
       yield* readReply(adapter, model, options, wire, signal, turn)

@@ -1086,6 +1086,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
 - `apps/server/src/runtimes/score/gate-ledger.ts` — start conditions and the durable start.
 - `apps/server/src/runtimes/score/gate-facts.ts` — settings, rules and grants a decision reads.
+- `apps/server/src/runtimes/score/browser-desks.ts` — which session uses which browser, what it read and opened there; `DeskPart`, what the desks hand in.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check).
@@ -1109,6 +1110,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/host-key.ts` — the scheme, host and port of an address, for grants.
 - `apps/server/src/runtimes/score/tools/limits.ts` — the limits of a turn with tools.
 - `apps/server/src/runtimes/score/tools/check-call.ts` — a model's words to a checked call: schemas, limits, error texts.
+- `apps/server/src/runtimes/score/tools/browser-call.ts` — the five browser tools: schemas, and a model's words to one checked browser call.
 - `apps/server/src/runtimes/score/tools/digest.ts` — canonical JSON and the digest of a call with its place.
 - `apps/server/src/runtimes/score/tools/card.ts` — the card's texts, and whether a person sees the whole call.
 - `apps/server/src/runtimes/score/tools/grant-scope.ts` — the warnings that always ask, and those whose grant covers one command only.
@@ -1129,6 +1131,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/mcp-servers.ts` — their routes.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
+- `apps/server/src/runtimes/score/tools/browser.ts` — the runner of the browser tools, and the wait while a person drives; `browser-answer.ts` puts a page into words for the model.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
 - `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; commands of a run in a folder one after another; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
 - `apps/server/src/runtimes/confine/open-bound.ts` — opens what will be bound, so a swapped name changes nothing; the real shell and Node.
@@ -1181,7 +1184,7 @@ likely to be the entry point for a change.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `route-tree.ts` (every route of a server, from Fastify's printed tree), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent.
-- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, and the gaps that are open (`open-gaps.test.ts`).
+- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, and two gaps that were closed later (`open-gaps.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in `coding-runtime-helpers.ts`.
 - `apps/server/test/runtimes/` — coding runtime integration tests split by feature; shared setup lives in feature-specific helper modules.
 - `apps/server/test/themes/` — theme route tests split by access/assets, import, recovery, custom saves, export/look/built-ins and revisions/events, plus shared package fixtures.
@@ -1711,6 +1714,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/proxy/request-head.ts` — reads a request and says which of its lines go on; `refusals.ts` — Score's own answers.
 - `apps/server/src/desks/proxy/link.ts` — one connection with its other half: silence, counting, waiting for a slow reader, the end.
 - `apps/server/src/desks/proxy/seen-hosts.ts` — which hosts a desk reached, for the page and the log; names only.
+- `apps/server/src/desks/proxy/asked-hosts.ts` — which places the pages of a desk asked for; the proxy's `asked`.
 - `apps/server/src/desks/proxy/serve-on-file.ts` — the file socket, mode 0600.
 - `apps/server/src/desks/browser/` — drives a desk's browser over its control line (Chrome DevTools protocol); every answer is taken as hostile.
 - `apps/server/src/desks/browser/protocol.ts` — the only list of methods and events, with the schema of each answer.
@@ -1722,7 +1726,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/browser/read-page.ts` — the accessibility tree as text and elements; which fields hold a secret.
 - `apps/server/src/desks/browser/page-text.ts` — a page's texts for one line; `targetOf`, an element as a card names it.
 - `apps/server/src/desks/browser/act.ts` — click, type and keys; reads the element again right before.
-- `apps/server/src/desks/browser/fake-browser.ts`, `fake-pages.ts` — a made-up browser and its pages, for tests and fake mode.
+- `apps/server/src/desks/browser/fake-browser.ts`, `fake-tree.ts`, `fake-pages.ts` — a made-up browser, its accessibility tree and its pages, for tests and fake mode.
 - `apps/server/src/start-server-work.ts` — joins Score's tasks and jobs: recovery, wake, 30 s tick, close.
 - `apps/server/src/start-server-work-seed.ts` — fake mode's tasks and jobs (`SCORE_E2E_SEED_WORK=1`).
 - `apps/server/src/history-reset-work.ts` — ends Score's own work on a history reset.
@@ -1778,6 +1782,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/engine-*.test.ts` — the engine on a real database: turns, money, keys, Stop, recovery; `engine-told-again` (no message is lost after a failed turn), `engine-long-reply` (a reply is shown whole), `engine-history` (only the newest turns are read), `engine-thinking` (signs of life).
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
 - `apps/server/test/score/prompt.property.test.ts` — order and headings of the system text.
+- `apps/server/test/score/browser*.ts` — the browser tools: the gate's table by hand (`browser-gate`), whole calls, take-over and passwords (`browser-tools`), random pages (`browser.property`), pictures and the join (`browser-pictures`); `browser-helpers.ts` makes desks up.
 - `apps/server/test/score/rewind*.ts` — its tests; `rewind-helpers.ts` writes a chat turn by turn and rewinds as the route does.
 - `apps/server/test/score/memory-tools-helpers.ts` — the engine with memory joined. `blank-note.property.test.ts`: a deleted note's text in the transcript.
 - `apps/server/test/score/compaction*.ts` — their tests; `compaction-helpers.ts` plays long chats.
@@ -1843,7 +1848,7 @@ likely to be the entry point for a change.
 
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
-- `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and the gaps that are open (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
+- `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.

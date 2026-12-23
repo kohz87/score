@@ -11,6 +11,9 @@ import { belongsTo, stepsOf, type ReplyItem } from './sdk-replay.ts'
 
 export const IMAGE_NOT_SHOWN = '[image not shown to this model]'
 
+/** Reads a picture of the media store; null when it isn't there any more. */
+export type ReadPicture = (mediaId: string) => { bytes: Uint8Array; contentType: string } | null
+
 type Assistant = Extract<LanguageModelV4Prompt[number], { role: 'assistant' }>['content']
 type Results = Extract<LanguageModelV4Prompt[number], { role: 'tool' }>['content']
 
@@ -22,6 +25,7 @@ export function toCallOptions(
   req: Omit<ModelRequest, 'signal'>,
   adapter: Pick<KindAdapter, 'efforts' | 'options'>,
   providerId: string,
+  readPicture: ReadPicture = () => null,
 ): LanguageModelV4CallOptions {
   const prompt: LanguageModelV4Prompt = []
   if (req.system !== '') prompt.push({ role: 'system', content: req.system })
@@ -37,7 +41,7 @@ export function toCallOptions(
     }
     if (asked.size > 0) throw new ModelError('bad_request')
     if (role === 'user') {
-      prompt.push({ role, content: parts.map((part) => ({ type: 'text', text: textOf(part) })) })
+      prompt.push({ role, content: parts.map((part) => userPart(part, readPicture)) })
       continue
     }
     for (const part of parts)
@@ -59,6 +63,14 @@ export function toCallOptions(
       })),
     }),
   }
+}
+
+type User = Extract<LanguageModelV4Prompt[number], { role: 'user' }>['content'][number]
+function userPart(part: ModelPart, readPicture: ReadPicture): User {
+  const picture = part.kind === 'image' ? readPicture(part.mediaId) : null
+  if (!picture?.contentType.startsWith('image/')) return { type: 'text', text: textOf(part) }
+  const { bytes: data, contentType: mediaType } = picture
+  return { type: 'file', mediaType, data: { type: 'data', data } }
 }
 
 type Message = ModelRequest['messages'][number]

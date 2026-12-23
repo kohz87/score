@@ -47,6 +47,11 @@ const OTHER_SIDE: ToolResult = {
   text: 'Stopped. Whether the other side got this request is unknown.',
 }
 
+/** What can have reached another computer when it was cut off, or done something there. */
+const goesOut = (call: CheckedCall): boolean =>
+  call.tool === 'web_fetch' ||
+  (call.tool === 'browser' && !['read', 'look', 'scroll', 'close'].includes(call.action.do))
+
 /**
  * `stopped` and `not_allowed` leave the calls that are left without a result: the request builder gives them one. What
  * `gate.ended` or `results` throws is thrown on, so no further call runs after a result that isn't stored; so is
@@ -92,7 +97,7 @@ export async function runStep(
     }
     // A page may have been asked for before the connection was cut.
     const cut = began && signal.aborted && result.state === 'error'
-    if (cut && allowed.call.tool === 'web_fetch') result = OTHER_SIDE
+    if (cut && goesOut(allowed.call)) result = OTHER_SIDE
     deps.gate.ended(call.requestId, result.state)
     await deps.results.done(call, result)
     if (lost) throw lost

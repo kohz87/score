@@ -55,10 +55,17 @@ export function addEntry(
 /** The result of one call. A second one for the same call changes nothing. `call`: its place in the step, from 1. */
 export function addResult(
   sqlite: DatabaseSync,
-  entry: NewEntry & { step: number; call: number; callId: string; ok: boolean; text: string },
+  entry: NewEntry & {
+    step: number
+    call: number
+    callId: string
+    ok: boolean
+    text: string
+    picture?: string | undefined
+  },
   now: string,
 ): void {
-  const { agentId, sessionId, runId, step, call, callId, ok, text } = entry
+  const { agentId, sessionId, runId, step, call, callId, ok, text, picture } = entry
   const there = sqlite
     .prepare(
       `SELECT 1 FROM score_entries WHERE agent_id = ? AND session_id = ? AND run_id = ? AND role = 'tool' AND step = ?
@@ -67,7 +74,10 @@ export function addResult(
     .get(agentId, sessionId, runId, step, call)
   if (there) return
   insert(sqlite, entry, 'tool', now, [
-    { kind: 'tool_result', call, callId: redactKeys(callId), ok, text: redactKeys(text) },
+    {
+      ...{ kind: 'tool_result', call, callId: redactKeys(callId), ok, text: redactKeys(text) },
+      ...(picture === undefined ? {} : { picture }),
+    },
   ])
 }
 
@@ -149,6 +159,7 @@ const PartSchema = z.discriminatedUnion('kind', [
     callId: z.string(),
     ok: z.boolean(),
     text: z.string(),
+    picture: z.string().optional(),
   }),
 ])
 type Part = z.infer<typeof PartSchema>
@@ -187,7 +198,10 @@ function entryOf(sqlite: DatabaseSync, row: unknown): Entry {
   }
   const results = parts.filter((part) => part.kind === 'tool_result')
   if (results.length > 0)
-    entry.results = results.map(({ callId, ok, text }) => ({ callId, ok, text }))
+    entry.results = results.map(({ callId, ok, text, picture }) => ({
+      ...{ callId, ok, text },
+      ...(picture === undefined ? {} : { picture }),
+    }))
   return entry
 }
 

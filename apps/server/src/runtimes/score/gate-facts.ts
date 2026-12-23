@@ -5,15 +5,31 @@ import { mcpLevel } from '../../domain/mcp-servers/tools.ts'
 import { readBaseline, readOverrides } from '../../domain/team-rules.ts'
 import { hidesKeyInJson } from '../../redact-keys.ts'
 import { redact } from '../../redact.ts'
+import { getScoreAgent } from '../../domain/score-agents/store.ts'
 import { liveGrants } from './grants.ts'
 import { shownCompletely } from './tools/card.ts'
-import type { GateFacts } from './tools/gate-rules.ts'
-import type { CheckedCall } from './tools/types.ts'
+import type { BrowserFacts, GateFacts } from './tools/gate-rules.ts'
+import type { BrowserNow, CheckedCall, Place } from './tools/types.ts'
 
 // What the gate decides on, read from the database at that moment. What isn't there is null or the stricter answer.
 
 /** The agent's right to one of Score's own tools, from the switches of RT.R3-10; null when there is no such tool. */
 export type OwnRight = (sqlite: DatabaseSync, agentId: string, tool: string) => GateFacts['own']
+
+/** What Score knows of the desks (`browser-desks.ts`). It only answers: asking starts nothing. */
+export interface BrowserSource {
+  /** Why no browser can be used on this computer now; null: one can. */
+  unready(): string | null
+  /** The browser this session uses, or the one that is named. */
+  now(who: { agentId: string; sessionId: string }, desk?: BrowserNow['desk']): BrowserNow
+}
+
+/** Who asks. A helper has no browser: there is one desk, and one drives it. */
+export interface Asker {
+  agentId: string
+  sessionId: string
+  helperId?: string | undefined
+}
 
 export interface Facts extends GateFacts {
   /** The approval behind each key of `grants`. */
@@ -26,11 +42,35 @@ export const shownOn = (call: CheckedCall, command: CommandCheck | null): GateFa
     ? { ok: false, why: 'hidden_text' }
     : shownCompletely(call, redact, command)
 
+const NO_BROWSER = "This tool isn't available to you."
+const SCREEN_OFF = 'This agent’s “Screen and browser” is off. A person can turn it on.'
+
+function browserFacts(
+  sqlite: DatabaseSync,
+  call: Extract<CheckedCall, { tool: 'browser' }>,
+  who: Asker,
+  { home, source }: { home: Place; source: BrowserSource | undefined },
+): BrowserFacts {
+  const none = { home: home.sandbox, site: null, opened: false, element: null }
+  if (!source || who.helperId !== undefined) return { ...none, unavailable: NO_BROWSER }
+  if (!getScoreAgent(sqlite, who.agentId)?.screen) return { ...none, unavailable: SCREEN_OFF }
+  const { site, opened, element } = source.now(who, call.desk)
+  const { action } = call
+  const seen = 'ref' in action ? element(action.ref) : null
+  const same = seen?.site === call.site && 'ref' in action && seen.target === action.target
+  return {
+    ...{ home: home.sandbox, site, opened, unavailable: source.unready() },
+    element: !same ? null : seen.password ? 'password' : 'other',
+  }
+}
+
 export function readFacts(
   sqlite: DatabaseSync,
   call: CheckedCall,
-  who: { agentId: string; sessionId: string },
+  who: Asker,
   ownRight: OwnRight,
+  /** Where the agent works by its settings, and what is known of the desks. */
+  desk: { home: Place; source: BrowserSource | undefined } | null = null,
 ): Facts {
   const { mode, goAhead, never } = readBaseline(sqlite)
   const { withoutGoAhead, extraNever } = readOverrides(sqlite, who.agentId)
@@ -45,6 +85,7 @@ export function readFacts(
     approvalOf: new Map(grants.map((grant) => [grant.grantKey, grant.approvalId])),
     mcp: call.tool === 'mcp' ? mcpLevel(sqlite, who.agentId, call) : null,
     own: call.tool === 'own' ? ownRight(sqlite, who.agentId, call.name) : null,
+    browser: call.tool === 'browser' && desk ? browserFacts(sqlite, call, who, desk) : null,
     shown: shownOn(call, command),
   }
 }

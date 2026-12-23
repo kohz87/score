@@ -38,6 +38,7 @@ const property = (node: AxNode, name: string) =>
   node.properties.find((entry) => entry.name === name)?.value.value
 
 export const roleOf = (node: AxNode): string => said(node.role)
+export const valueOf = (node: AxNode): string => said(node.value)
 export const isFocused = (node: AxNode): boolean => property(node, 'focused') === true
 export const isPageRoot = (node: AxNode): boolean =>
   ['RootWebArea', 'WebArea'].includes(roleOf(node))

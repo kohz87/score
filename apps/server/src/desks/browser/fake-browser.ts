@@ -2,7 +2,9 @@ import { duplexPair } from 'node:stream'
 import type { Duplex } from 'node:stream'
 import { encodePng } from '../view/png.ts'
 import { FAKE_WEB } from './fake-pages.ts'
-import type { FakeEffect, FakeNode, FakePage, FakeWeb } from './fake-pages.ts'
+import type { FakeEffect, MadeUpNode, FakePage, FakeWeb } from './fake-pages.ts'
+import { createFakeTree, FIELD, TARGET } from './fake-tree.ts'
+import type { Placed } from './fake-tree.ts'
 import type { Method } from './protocol.ts'
 
 // A made-up browser at the other end of the control line, for the tests of the desk and for fake mode. It behaves as the
@@ -11,14 +13,7 @@ import type { Method } from './protocol.ts'
 const WIDTH = 800
 const HEIGHT = 600
 const SESSION = 'S1'
-const TARGET = 'T1'
 
-interface Placed {
-  node: FakeNode
-  id: number
-  parent: Placed | null
-  frameId: string
-}
 interface Visit {
   id: number
   url: string
@@ -34,7 +29,7 @@ export interface FakeBrowser {
   /** What really happened, in order. */
   did: {
     do: 'click' | 'type' | 'key' | 'scroll'
-    node: FakeNode | null
+    node: MadeUpNode | null
     url: string
     text?: string
   }[]
@@ -47,7 +42,7 @@ export interface FakeBrowser {
   onMessage: (method: Method, params: Record<string, unknown>) => void
   do(effect: FakeEffect): void
   /** A script of the page moves the focus. */
-  focus(node: FakeNode): void
+  focus(node: MadeUpNode): void
   /** A page kept in memory comes back, by a script, without a request. */
   goBack(): void
   /** Any message, as it is. */
@@ -58,19 +53,18 @@ export interface FakeBrowser {
   end(): void
 }
 
-const FIELD = /^(textbox|searchbox|spinbutton)$/
 const EMPTY: FakePage = { title: '', children: [] }
 
 export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   const [socket, line] = duplexPair()
-  const ids = new WeakMap<FakeNode, number>()
   let lastId = 100
   let visits: Visit[] = [{ id: 1, url: 'about:blank', page: EMPTY }]
   let current = 0
   let loader = 1
   let navigation = 0
-  let focus: FakeNode | null = null
-  let pressed: FakeNode | null = null
+  let focus: MadeUpNode | null = null
+  let pressed: MadeUpNode | null = null
+  let marked: MadeUpNode | null = null
   let scrollY = 0
   let alive = true
   let gated = false
@@ -80,95 +74,19 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   const opened = new Map<string, string>()
 
   const visit = () => visits[current]!
+  const { placed, byId, under, axOf, tree, frameTree } = createFakeTree({
+    visit,
+    newId: () => ++lastId,
+    focus: () => focus,
+    loader: () => loader,
+  })
   const say = (message: object) => {
     if (!line.destroyed) line.write(JSON.stringify(message) + '\0')
   }
   const event = (method: string, params: object, sessionId: string | undefined = SESSION) =>
     say({ method, params, sessionId })
-  const idOf = (node: FakeNode) => {
-    if (!ids.has(node)) ids.set(node, ++lastId)
-    return ids.get(node)!
-  }
-
-  /** Every node with its place, in the order it is painted. */
-  function placed(): Placed[] {
-    const all: Placed[] = []
-    let top = 10
-    const add = (node: FakeNode, parent: Placed | null, frameId: string) => {
-      if (!node.box && node.role !== 'StaticText') node.box = [10, top, 200, 30]
-      if (node.box) top = Math.max(top, node.box[1] + 40)
-      const one = { node, id: idOf(node), parent, frameId }
-      all.push(one)
-      for (const child of node.children ?? []) add(child, one, frameId)
-      if (!node.frame?.ownProcess)
-        for (const child of node.frame?.children ?? []) add(child, one, `F${one.id}`)
-    }
-    for (const node of visit().page.children) add(node, null, TARGET)
-    return all
-  }
-  const byId = (id: unknown) => placed().find((one) => one.id === id)
-  const under = (x: number, y: number) =>
-    placed().findLast(({ node: { box } }) => {
-      if (!box) return false
-      return x >= box[0] && y >= box[1] && x < box[0] + box[2] && y < box[1] + box[3]
-    })
-
-  const property = (name: string, value: unknown) => ({ name, value: { type: 'any', value } })
-  function axOf({ node, id, frameId }: Placed) {
-    const secret = node.attributes?.['type'] === 'password'
-    const value = secret ? '•'.repeat(node.value?.length ?? 0) : node.value
-    const inside = FIELD.test(node.role) && value !== undefined ? [`${id}v`] : []
-    const own = (node.children ?? []).map((child) => String(idOf(child)))
-    return {
-      nodeId: String(id),
-      ignored: node.role === 'ignored',
-      role: { type: 'role', value: node.role },
-      name: { type: 'computedString', value: node.name ?? '' },
-      ...(value === undefined ? {} : { value: { type: 'string', value } }),
-      properties: [
-        ...(focus === node ? [property('focused', true)] : []),
-        ...(FIELD.test(node.role) ? [property('editable', 'plaintext')] : []),
-      ],
-      childIds: [...own, ...inside],
-      backendDOMNodeId: id,
-      frameId,
-    }
-  }
-  function tree(frameId: string) {
-    if (frameId === TARGET && visit().page.tree) return visit().page.tree!
-    const all = placed().filter((one) => one.frameId === frameId)
-    const top = all.filter((one) => one.parent?.frameId !== frameId)
-    const root = {
-      nodeId: `root-${frameId}`,
-      ignored: false,
-      role: { type: 'role', value: 'RootWebArea' },
-      name: { type: 'computedString', value: visit().page.title },
-      properties: focus === null && frameId === TARGET ? [property('focused', true)] : [],
-      childIds: top.map((one) => String(one.id)),
-      frameId,
-    }
-    const values = all.flatMap((one) => {
-      const { value } = axOf(one)
-      if (!value || !FIELD.test(one.node.role)) return []
-      const name = { value: value.value }
-      return [{ nodeId: `${one.id}v`, ignored: false, role: { value: 'StaticText' }, name }]
-    })
-    return [root, ...all.map(axOf), ...values]
-  }
-
-  function frameTree() {
-    const origin = (url: string) => URL.parse(url)?.origin ?? '://'
-    const frame = (id: string, url: string, loaderId: string) => ({
-      frame: { id, loaderId, url, securityOrigin: origin(url), mimeType: 'text/html' },
-    })
-    const inside = placed().filter(({ node }) => node.frame && !node.frame.ownProcess)
-    return {
-      ...frame(TARGET, visit().url, `L${loader}`),
-      childFrames: inside.map(({ node, id }) =>
-        frame(`F${id}`, node.frame!.url, `L${loader}-${id}`),
-      ),
-    }
-  }
+  const asks = (url: string) =>
+    event('Network.requestWillBeSent', { requestId: `N${++lastId}`, request: { url } })
 
   function show(next: Visit, index: number) {
     visits = [...visits.slice(0, index), next, ...visits.slice(index + 1)]
@@ -176,10 +94,12 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     loader++
     focus = null
     pressed = null
+    marked = null
     scrollY = 0
     const url = next.url
     event('Page.frameNavigated', { frame: { id: TARGET, loaderId: `L${loader}`, url } })
     if (!next.page.endless) event('Page.frameStoppedLoading', { frameId: TARGET })
+    next.page.loads?.forEach(asks)
     if (next.page.onShow) run(next.page.onShow)
   }
 
@@ -194,6 +114,7 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
       return reason
     }
     for (let hop = 0; hop < 20 && /^https?:/.test(url); hop++) {
+      asks(url)
       if (gated) {
         const requestId = `R${++lastId}`
         const go = await new Promise<boolean>((resolve) => {
@@ -242,12 +163,13 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     } else void load(effect.go)
   }
 
-  function act(what: 'click' | 'type' | 'key' | 'scroll', node: FakeNode | null, text?: string) {
+  function act(what: 'click' | 'type' | 'key' | 'scroll', node: MadeUpNode | null, text?: string) {
     fake.did.push({ do: what, node, url: visit().url, ...(text === undefined ? {} : { text }) })
   }
-  function click(node: FakeNode | null) {
+  function click(node: MadeUpNode | null) {
     act('click', node)
     let one = node ? placed().find((entry) => entry.node === node) : undefined
+    marked = null
     focus = one && one.node.role !== 'StaticText' ? one.node : null
     while (one && !one.node.does) one = one.parent ?? undefined
     if (one?.node.does && !FIELD.test(one.node.role)) run(one.node.does)
@@ -280,7 +202,6 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
       return { targetId: TARGET }
     },
     'Target.closeTarget': ({ targetId }) => (opened.delete(String(targetId)) ? {} : gone),
-    'Target.detachFromTarget': () => ({}),
     'Runtime.runIfWaitingForDebugger': (_, session) => {
       const url = opened.get(session?.slice(2) ?? '')
       if (url !== undefined) fake.windows.push(url)
@@ -312,6 +233,7 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
       dialog = null
       return {}
     },
+    'Network.enable': () => ({}),
     'Fetch.enable': () => {
       gated = true
       return {}
@@ -358,8 +280,9 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
       if (type === 'mouseReleased' && pressed === node) click(node)
       return {}
     },
-    'Input.dispatchKeyEvent': ({ type, key, text }) => {
+    'Input.dispatchKeyEvent': ({ type, key, text, commands }) => {
       if (type === 'keyUp') return {}
+      if (Array.isArray(commands)) marked = focus
       act('key', focus, String(key))
       const does = focus?.does
       if (text !== undefined && focus && !FIELD.test(focus.role)) click(focus)
@@ -368,7 +291,9 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     },
     'Input.insertText': ({ text }) => {
       act('type', focus, String(text))
-      if (focus && FIELD.test(focus.role)) focus.value = (focus.value ?? '') + String(text)
+      if (focus && FIELD.test(focus.role))
+        focus.value = (focus === marked ? '' : (focus.value ?? '')) + String(text)
+      marked = null
       return {}
     },
   }
@@ -425,7 +350,7 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     windows: [],
     onMessage: () => {},
     do: run,
-    focus: (node) => void (focus = node),
+    focus: (node) => void ([focus, marked] = [node, null]),
     goBack() {
       if (current > 0) show(visits[current - 1]!, current - 1)
     },

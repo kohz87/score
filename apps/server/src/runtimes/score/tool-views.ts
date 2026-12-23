@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
 import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { framesForTool, recordFrame } from '../../domain/watch-frames.ts'
+import { retainFrameImage } from '../../domain/watch-store.ts'
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-output.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { jsonWithoutKeys } from '../../redact-keys.ts'
@@ -72,27 +73,31 @@ function frames(
   const ok = result?.state === 'ok'
   const said = result === null ? '' : tailBytes(redact(result.text), OUTPUT_BYTES - 40).text
   const asked = askedFor(call)
-  if (asked === null) return []
+  // Without a page there is nothing to show: it was refused, or a person took over meanwhile.
+  if (asked === null || (call.tool === 'browser' && !result?.page)) return []
+  const page = result?.page && {
+    url: redact(result.page.address),
+    title: redact(result.page.title),
+  }
+  const mediaId = result?.picture?.mediaId ?? null
   try {
     return framesForTool({
       hook: result === null ? 'pre' : 'post',
       ...asked,
-      result: call.tool === 'shell' && result !== null ? { output: said } : {},
+      result: call.tool === 'shell' && result !== null ? { output: said } : (page ?? {}),
+      screenshotMediaId: mediaId,
       status: result === null ? 'running' : ok ? 'ok' : 'error',
       watch: null,
       lastBrowser: null,
-    }).map((frame) => ({
-      type: 'watch.frame',
-      data: recordFrame(sqlite, {
-        agentId: view.agentId,
-        runId: view.runId,
-        at,
-        callKey: `${view.runId}:${callIdOf(view)}${frame.suffix}`,
-        surface: frame.surface,
-        payload: frame.payload,
-        caption: frame.caption,
-      }),
-    }))
+    }).map((frame) => {
+      const { agentId, runId } = view
+      const key = { agentId, at, sessionId: runId, toolCallId: callIdOf(view) }
+      retainFrameImage(sqlite, frame, key, mediaId)
+      const callKey = `${runId}:${callIdOf(view)}${frame.suffix}`
+      const { surface, payload, caption } = frame
+      const row = { agentId, runId, at, callKey, surface, payload, caption }
+      return { type: 'watch.frame', data: recordFrame(sqlite, row) }
+    })
   } catch (error) {
     console.error('A watch frame of a Score agent was skipped', error)
     return []
@@ -116,10 +121,17 @@ function askedFor(call: CheckedCall): { tool: string; args: Record<string, unkno
     case 'search_files':
     case 'mcp':
     case 'own':
-    case 'browser': // Its pictures come with RT.R6-6.
       return null
+    case 'browser':
+      return call.action.do === 'close' ? null : { tool: FRAME_OF[call.action.do], args: {} }
   }
 }
+/** What Hermes calls the same step, for its words and its picture. */
+const FRAME_OF = {
+  ...{ open: 'browser_navigate', read: 'browser_snapshot', look: 'browser_vision' },
+  ...{ click: 'browser_click', type: 'browser_type', key: 'browser_press' },
+  ...{ scroll: 'browser_scroll', back: 'browser_back' },
+} as const
 
 /** A tool starts. Inside the caller's write to an open run. */
 export function showStart(

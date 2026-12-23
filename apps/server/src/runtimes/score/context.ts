@@ -1,4 +1,4 @@
-import { pairTools, type Message, type ToolEntry } from './tool-pairs.ts'
+import { pairTools, resultBytes, type Message, type ToolEntry } from './tool-pairs.ts'
 import { LIMITS, type Entry, type ModelTarget, type ToolSpec } from './types.ts'
 
 /** The part of a model's window that system, history and input may fill together. */
@@ -29,7 +29,7 @@ export function entryBytes({ text, calls = [], results = [] }: Entry): number {
   let bytes = calls.length > 0 && text.trim() === '' ? 0 : Buffer.byteLength(text)
   for (const { name, args } of calls)
     bytes += Buffer.byteLength(name) + Buffer.byteLength(JSON.stringify(args) ?? '')
-  for (const result of results) bytes += Buffer.byteLength(result.text)
+  for (const result of results) bytes += resultBytes(result)
   return bytes
 }
 
@@ -90,17 +90,23 @@ export function fitHistory(input: {
   maxOutputTokens: number
   /** `half`: the vendor said that the last request was too long. */
   drop: 'none' | 'half'
+  /** The model takes pictures. Left out: they are named and not sent. */
+  pictures?: boolean
 }): { messages: Message[]; leftOutTurns: number; tooBig: boolean } {
-  const { history, windowTokens } = input
+  const { history, windowTokens, pictures } = input
   const current: ToolEntry[] = [
     { seq: 0, turnId: '', role: 'user', text: input.input },
     ...(input.steps ?? []),
   ]
   const summary = history.find((entry) => entry.standsFor !== undefined) ?? null
-  const turns = turnsOf(history.filter((entry) => entry !== summary))
+  const turns = turnsOf(
+    history.filter((entry) => entry !== summary),
+    pictures,
+  )
   const systemBytes = Buffer.byteLength(input.system) + (input.toolBytes ?? 0)
   const summaryBytes = summary ? Buffer.byteLength(summary.text) : 0
-  let currentBytes = sizeOf(pairTools(current))
+  const now = pairTools(current, { pictures })
+  let currentBytes = sizeOf(now)
   const most = windowTokens === null ? Infinity : windowTokens * WINDOW_SHARE
   let start = fromUser(turns, 0)
   let bytes = systemBytes + summaryBytes + currentBytes
@@ -114,8 +120,9 @@ export function fitHistory(input: {
   if (input.drop === 'half') start = fromUser(turns, start + Math.ceil(sent / 2))
 
   const kept = new Set(turns.slice(start).map((turn) => turn.turnId))
-  const messages = pairTools([...history.filter((entry) => kept.has(entry.turnId)), ...current])
-  const older = olderResults(messages)
+  const sentTurns = history.filter((entry) => kept.has(entry.turnId))
+  const messages = pairTools([...sentTurns, ...current], { pictures })
+  const older = olderResults(messages, now.filter(isTool).length)
   const leaveOutNext = (): boolean => {
     const result = older.shift()
     if (!result) return false
@@ -152,24 +159,27 @@ function addFirst([first]: readonly Message[], text: string): void {
 type Result = Extract<Message['parts'][number], { kind: 'tool_result' }>
 
 /** The results that may be left out, oldest first: of the current turn, before its last steps, and longer than the note. */
-function olderResults(messages: readonly Message[]): Result[] {
-  const input = messages.findLastIndex((message) => message.role === 'user')
+function olderResults(messages: readonly Message[], ofThisTurn: number): Result[] {
   return messages
-    .slice(input + 1)
-    .filter((message) => message.role === 'tool')
+    .filter(isTool)
+    .slice(messages.filter(isTool).length - ofThisTurn)
     .slice(0, -WHOLE_STEPS)
     .flatMap((message) => message.parts)
     .filter((part) => part.kind === 'tool_result')
     .filter((part) => Buffer.byteLength(part.text) > LONGEST_NOTE)
 }
 const LONGEST_NOTE = 48
+const isTool = (message: Message): boolean => message.role === 'tool'
+/** About 1,500 tokens, whatever the vendor counts for a screen. */
+const PICTURE_BYTES = 4500
 
 function sizeOf(messages: readonly Message[]): number {
   let bytes = 0
   for (const { parts } of messages)
     for (const part of parts) {
       if (part.kind === 'text' || part.kind === 'tool_result') bytes += Buffer.byteLength(part.text)
-      else if (part.kind === 'tool_call')
+      else if (part.kind === 'image') bytes += PICTURE_BYTES
+      else
         bytes += Buffer.byteLength(part.name) + Buffer.byteLength(JSON.stringify(part.args) ?? '')
     }
   return bytes
@@ -181,7 +191,7 @@ interface Turn {
   bytes: number
 }
 
-function turnsOf(history: readonly ToolEntry[]): Turn[] {
+function turnsOf(history: readonly ToolEntry[], pictures?: boolean): Turn[] {
   const turns = new Map<string, ToolEntry[]>()
   for (const entry of history) {
     const turn = turns.get(entry.turnId)
@@ -192,7 +202,7 @@ function turnsOf(history: readonly ToolEntry[]): Turn[] {
   return [...turns].map(([turnId, entries]) => ({
     turnId,
     firstRole: entries[0]!.role,
-    bytes: sizeOf(pairTools(entries)),
+    bytes: sizeOf(pairTools(entries, { pictures })),
   }))
 }
 

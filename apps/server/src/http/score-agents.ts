@@ -20,7 +20,7 @@ import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents, writeAgentStyle } from '../domain/agents.ts'
-import { closeAgentApprovals } from '../domain/approval-runs.ts'
+import { closeAgentApprovals, closeBrowserApprovals } from '../domain/approval-runs.ts'
 import { providerRef } from '../domain/model-provider-ref.ts'
 import { scoreAgentDetails } from '../domain/score-agents/detail.ts'
 import { noSuchAgent, removeAgent } from '../domain/score-agents/lifecycle.ts'
@@ -102,6 +102,8 @@ export interface ScoreAgentRouteDeps {
   clock?: (() => number) | undefined
   /** Told after an agent is gone, so its engine can let go of what it holds for it. */
   onRemoved?: ((agentId: string) => void) | undefined
+  /** Told after an agent lost its screen, or was removed: its desk is stopped. Told again, it does nothing. */
+  endScreen: (agentId: string) => void
   /** Asked when a request comes: the server makes it after these routes. */
   security: () => Pick<SecurityPassword, 'verify'> | undefined
   /** Which folders an agent may work in, and where a new one is made. */
@@ -188,6 +190,7 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
   app.delete('/api/score-agents/:agentId', mutation, async (request, reply) => {
     const { agentId } = Params.parse(request.params)
     await removeAgent(ingest, agentId)
+    deps.endScreen(agentId)
     deps.onRemoved?.(agentId)
     return reply.code(204).send()
   })
@@ -249,9 +252,11 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
             .prepare('UPDATE agent_lifecycle SET display_name = NULL WHERE agent_id = ?')
             .run(agentId)
         profile = profileOf(sqlite, getScoreAgent(sqlite, agentId)!)
-        return moved ? closeAgentApprovals(sqlite, agentId, now()) : []
+        if (moved) return closeAgentApprovals(sqlite, agentId, now())
+        return next.screen ? [] : closeBrowserApprovals(sqlite, agentId, now())
       },
     })
+    if (patch.screen === false) deps.endScreen(agentId)
     await publish(agentId)
     return profile!
   }

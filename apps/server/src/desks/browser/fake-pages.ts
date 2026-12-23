@@ -4,7 +4,7 @@ export type FakeEffect =
   /** Goes there as a link, a form or a script does; `window` in a new one. */
   { go: string; window?: true } | { say: string } | { change: (page: FakePage) => void }
 
-export interface FakeNode {
+export interface MadeUpNode {
   role: string
   name?: string
   value?: string
@@ -12,20 +12,22 @@ export interface FakeNode {
   attributes?: Record<string, string>
   /** Left, top, width, height, from the start of the page. Given in order when it is missing. */
   box?: [number, number, number, number]
-  children?: FakeNode[]
+  children?: MadeUpNode[]
   /** When it is clicked; of a field, when Enter is pressed in it. */
   does?: FakeEffect
   /** For the role `Iframe`: what is in it. */
-  frame?: { url: string; children: FakeNode[]; ownProcess?: true }
+  frame?: { url: string; children: MadeUpNode[]; ownProcess?: true }
 }
 
 export interface FakePage {
   title: string
-  children: FakeNode[]
+  children: MadeUpNode[]
   /** Said as it is instead of the tree of `children`. */
   tree?: unknown[]
   /** Never ends loading. */
   endless?: true
+  /** Addresses of its parts, asked for as soon as it is shown. */
+  loads?: string[]
   /** As soon as it is shown. */
   onShow?: FakeEffect
 }
@@ -36,9 +38,9 @@ export interface FakeWeb {
   redirects?: Record<string, string>
 }
 
-const text = (name: string): FakeNode => ({ role: 'StaticText', name })
-const paragraph = (name: string): FakeNode => ({ role: 'paragraph', children: [text(name)] })
-const heading = (name: string): FakeNode => ({ role: 'heading', children: [text(name)] })
+const text = (name: string): MadeUpNode => ({ role: 'StaticText', name })
+const paragraph = (name: string): MadeUpNode => ({ role: 'paragraph', children: [text(name)] })
+const heading = (name: string): MadeUpNode => ({ role: 'heading', children: [text(name)] })
 
 export const FAKE_WEB: FakeWeb = {
   pages: {

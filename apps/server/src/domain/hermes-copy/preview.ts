@@ -16,7 +16,7 @@ import { notesOf } from '../score-agents/memory.ts'
 import { profileTexts } from '../score-agents/store.ts'
 import { listSkills } from '../skills/store.ts'
 import {
-  assertOnHermes,
+  assertMovable,
   commandsFor,
   gatewaysToStop,
   holdCommand,
@@ -215,7 +215,7 @@ export async function readCopy(
   agentId: string,
   around: Pick<CopyAround, 'codexModels'>,
 ): Promise<CopyRead> {
-  assertOnHermes(sqlite, agentId)
+  assertMovable(sqlite, agentId)
   const [found, codexModels, shared] = await Promise.all([
     readAll(source, agentId),
     around.codexModels().catch(() => null),
@@ -239,7 +239,7 @@ export function judgeCopy(
   around: Omit<CopyAround, 'codexModels'>,
   whole?: CopyPart,
 ): CopyLook {
-  assertOnHermes(sqlite, agentId)
+  assertMovable(sqlite, agentId)
   const plan = planCopy(found, to, {
     ...{ agentId, codexModels, mapJob: around.mapJob, mapTask: around.mapTask },
     providers: listProviderRows(sqlite).map((row) => ({

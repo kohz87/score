@@ -12,13 +12,32 @@ export type { StoredCall, StoredResult } from './types.ts'
 export const MAYBE_RAN = 'Score restarted; whether this finished is unknown'
 export const NEVER_RAN = 'This never ran'
 
+/** The last line of a result with a picture. A vendor may take none inside a result, so it comes as the user's next message. */
+export const PICTURE_FOLLOWS = 'The picture follows.'
+const NO_PICTURE = '[picture]'
+/** Only the newest go with a request: each costs as much as a page of text. */
+const MAX_PICTURES = 3
+
+/** The result as text, without its picture. */
+const withoutPicture = ({ text, picture }: StoredResult): string =>
+  picture !== undefined && text.endsWith(PICTURE_FOLLOWS)
+    ? text.slice(0, -PICTURE_FOLLOWS.length) + NO_PICTURE
+    : text
+/** The least a request counts for a result. */
+export const resultBytes = (result: StoredResult): number =>
+  Buffer.byteLength(withoutPicture(result))
+
 /**
  * The messages of these entries, with the roles taking turns. Right after a message with calls comes one `tool` message with
  * one result per call, in the order of the calls. Ids are `c<step>_<call>`, counted in this request: another vendor may refuse
- * the id of the one that made the call.
+ * the id of the one that made the call. `pictures`: the model takes them; the newest 3 come right after their results.
  */
-export function pairTools(entries: readonly ToolEntry[]): Message[] {
+export function pairTools(
+  entries: readonly ToolEntry[],
+  { pictures = false }: { pictures?: boolean | undefined } = {},
+): Message[] {
   const messages: Message[] = []
+  const shown = pictures ? newestPictures(entries) : new Set<StoredResult>()
   let step = 0
   for (const [at, entry] of entries.entries()) {
     // Read together with its calls; anywhere else it answers nothing.
@@ -36,20 +55,36 @@ export function pairTools(entries: readonly ToolEntry[]): Message[] {
     step += 1
     const stored = resultsAfter(entries, at)
     const results: ModelPart[] = []
+    const seen: ModelPart[] = []
     for (const [index, { callId, name, args, started }] of calls.entries()) {
       const id = `c${step}_${index + 1}`
       message.parts.push({ kind: 'tool_call', callId: id, name, args })
       // Two calls with one id were run in order, so their results were stored in order.
-      const { ok, text } = stored.get(callId)?.shift() ?? {
-        ok: false,
+      const result: StoredResult = stored.get(callId)?.shift() ?? {
+        ...{ callId, ok: false },
         text: started ? MAYBE_RAN : NEVER_RAN,
       }
-      results.push({ kind: 'tool_result', callId: id, ok, text })
+      const { ok, picture } = result
+      const goes = picture !== undefined && shown.has(result)
+      results.push({
+        ...{ kind: 'tool_result', callId: id, ok },
+        text: goes ? result.text : withoutPicture(result),
+      })
+      if (goes) seen.push({ kind: 'image', mediaId: picture })
     }
     messages.push({ role: 'tool', parts: results })
+    if (seen.length > 0) messages.push({ role: 'user', parts: seen })
   }
   return messages
 }
+
+const newestPictures = (entries: readonly ToolEntry[]): ReadonlySet<StoredResult> =>
+  new Set(
+    entries
+      .flatMap(({ role, results = [] }) => (role === 'tool' ? results : []))
+      .filter(({ picture }) => picture !== undefined)
+      .slice(-MAX_PICTURES),
+  )
 
 /** The results stored right after the calls at `at`, by the id they name. */
 function resultsAfter(entries: readonly ToolEntry[], at: number): Map<string, StoredResult[]> {

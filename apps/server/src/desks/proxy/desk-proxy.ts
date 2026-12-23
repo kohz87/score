@@ -40,9 +40,9 @@ export interface DeskProxyDeps {
   allowPort: (desk: DeskId, siteKey: string) => boolean
   /**
    * Whether an opened page asked for something there. The browser calls its maker by itself, whatever the switches say
-   * (SPIKE-desk.md); that is refused before any lookup, and told to nobody.
+   * (SPIKE-desk.md); that is refused before any lookup, and told to nobody. It may wait a moment for the page's word.
    */
-  asked: (desk: DeskId, siteKey: string) => boolean
+  asked: (desk: DeskId, siteKey: string) => boolean | Promise<boolean>
   now?: () => number
   serve?: Serve
 }
@@ -86,11 +86,12 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
   }
 
   /** Why this is refused before anything is looked up, or null. */
-  function refusal(desk: Desk, asked: Asked, tunnel: boolean): Refusal | null {
+  async function refusal(desk: Desk, asked: Asked, tunnel: boolean): Promise<Refusal | null> {
     const { host, port } = asked
     const schemes = !tunnel || port === 80 ? ['http'] : port === 443 ? ['https'] : ['https', 'http']
     const keys = schemes.map((scheme) => `${scheme}://${host}:${port}`)
-    if (!keys.some((key) => deps.asked(desk.id, key))) return 'unasked'
+    if (!(await Promise.all(keys.map((key) => deps.asked(desk.id, key)))).includes(true))
+      return 'unasked'
     const name = canonicalHost(host)
     if (name === null || own.names.has(name)) return 'address'
     const open = port === (tunnel ? 443 : 80)
@@ -101,7 +102,8 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
 
   /** The connection to the web, or null when the browser got its answer already. */
   async function reach(desk: Desk, link: Link, asked: Asked, tunnel: boolean) {
-    const why = refusal(desk, asked, tunnel)
+    const why = await refusal(desk, asked, tunnel)
+    if (link.signal.aborted) return
     if (why) return void refuse(link.client, why, asked.host)
     try {
       const rule = { allow: 'public', connectMs: LIMITS.connectMs } as const

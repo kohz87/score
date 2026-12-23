@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../../errors.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import { readAgent } from '../agents.ts'
+import { closeAgentApprovals } from '../approval-runs.ts'
 import { removeCodingAgent } from '../../runtimes/coding/store.ts'
 import { noteRemoved } from '../hermes-copy/leave.ts'
 import { turnOffJobsOf } from '../repeating/store.ts'
@@ -59,6 +60,7 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
               },
             ]
           : []),
+        ...closeAgentApprovals(sqlite, agentId, now),
         ...syncTeamRoomMembers(sqlite, now, [agentId]),
       ]
     },

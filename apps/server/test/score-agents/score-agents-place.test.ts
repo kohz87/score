@@ -220,3 +220,12 @@ test('a change of the place closes the cards that wait, and a change of the rest
   await patch({ workspace: null })
   expect(seen('two')).toEqual({ status: 'withdrawn', why: 'settings_changed' })
 })
+
+test('the switch “Screen and browser” off stops the desk, and any other change doesn’t (RT.R6-6)', async () => {
+  await made()
+  expect((await patch({ screen: true })).json()).toMatchObject({ screen: true })
+  expect((await patch({ role: 'Edits' })).statusCode).toBe(200)
+  expect(world.ended).toEqual([])
+  expect((await patch({ screen: false })).json()).toMatchObject({ screen: false })
+  expect(world.ended).toEqual(['writer'])
+})

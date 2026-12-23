@@ -44,7 +44,7 @@ export function registerWorkspacesRoutes(
   },
 ): void {
   const { port, db, ingest } = options
-  const policy = options.policy ?? rootPolicyFor(options.config)
+  const policy = options.policy ?? rootPolicyFor(options.config, db)
   const receipts = requestIdempotency(db, options.clock)
   const guard = { preHandler: [humanGuard(app.pairing)] }
   const mutation = {

@@ -161,10 +161,19 @@ test('what cannot be written exactly has no digest', () => {
   expect(() => callDigest(run, { sandbox: 'docker', network: false } as Place)).toThrow(TypeError)
 })
 
+/** Where the agent's other tools run. */
+const HOME = 'docker'
 /** What a grant is for, said here once more by hand. */
 function meaning(call: CheckedCall, at: Place, keys: string[]): unknown {
   if (call.tool === 'web_fetch') return { at, host: hostKeyOf(call.url) }
   if (call.tool === 'mcp') return { at, tool: { ...call, args: null } }
+  if (call.tool === 'browser') {
+    const { action, desk, site } = call
+    // Clicks, typing and keys on a site are one kind. An own page is allowed as text and in the browser together.
+    if (['click', 'type', 'key'].includes(action.do)) return { at, act: { desk, site } }
+    if (action.do === 'open')
+      return desk === 'shared' ? { at, shared: site } : { at: { ...at, sandbox: HOME }, host: site }
+  }
   // A warning that says too little covers the one command only.
   const vague = keys.some((key) => [UNREADABLE, ...ALWAYS_ASK].includes(key))
   if (call.tool === 'shell' && at.sandbox === 'docker' && !vague)
@@ -185,9 +194,8 @@ test('two grant keys are equal exactly when they allow the same', () => {
         meaning(other.call, other.at, other.keys),
       )
       if (equal) equals += 1
-      expect(grantKey(a.call, a.at, a.keys) === grantKey(other.call, other.at, other.keys)).toBe(
-        equal,
-      )
+      const [one, two] = [a, other].map((each) => grantKey(each.call, each.at, each.keys, HOME))
+      expect(one === two).toBe(equal)
     }),
     { numRuns: 2000 },
   )

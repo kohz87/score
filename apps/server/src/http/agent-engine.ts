@@ -36,6 +36,8 @@ export interface AgentEngineDeps {
   security: () => Pick<SecurityPassword, 'verify'> | undefined
   policy: RootPolicy
   workspaceBase: () => string
+  /** Told after an agent left Score's engine: its desk is stopped. */
+  endScreen: (agentId: string) => void
 }
 
 /** After a change that is made: a list that can't be read now is read again by the next page. */
@@ -71,6 +73,7 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
         return done.drafts
       },
     })
+    deps.endScreen(agentId)
     await readAgentAgain(deps, agentId)
     return EngineChangedSchema.parse(changed)
   }
@@ -132,6 +135,7 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
         return done.drafts
       },
     })
+    deps.endScreen(agentId)
     await readAgentAgain(deps, agentId)
     return EngineChangedSchema.parse(changed)
   })

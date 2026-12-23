@@ -2,7 +2,7 @@ import type { CommandCheck } from '../../../domain/engine/command-check/types.ts
 import { NOT_SHOWN_TEXT, type Shown } from './card.ts'
 import { callDigest, canonicalJson, placeFields, sha256 } from './digest.ts'
 import { ALWAYS_ASK, coversOneCommand } from './grant-scope.ts'
-import { hostKeyOf } from './host-key.ts'
+import { hostKeyOf, unsecuredOf } from './host-key.ts'
 import type { CheckedCall, Place } from './types.ts'
 
 // The table of RT-runtime.md 7.2: run, block, error or ask. Everything it needs is handed in, so the same call with the same
@@ -21,7 +21,23 @@ export interface GateFacts {
   mcp: 'run' | 'ask' | 'off' | 'unknown' | null
   /** The agent's right to one of Score's own tools. */
   own: 'allowed' | 'not_allowed' | null
+  /** For a browser call only. Without it none runs. */
+  browser?: BrowserFacts | null
   shown: Shown
+}
+
+/** What counts at a desk, read at this moment. */
+export interface BrowserFacts {
+  /** Why this agent has no browser now, for the agent; null: it has one. */
+  unavailable: string | null
+  /** Where the agent's other tools run: a page allowed for `web_fetch` there is allowed in its own browser too. */
+  home: Place['sandbox']
+  /** `hostKeyOf` of the page the desk shows. */
+  site: string | null
+  /** Whether this session opened that site there itself, with a permission. */
+  opened: boolean
+  /** The element the call names. Null: the last reading has it no longer, or by another name. */
+  element: 'password' | 'other' | null
 }
 
 export type GateDecision =
@@ -40,6 +56,10 @@ const NOT_AVAILABLE = "This tool isn't available to you."
 const NO_FOLDER = 'This agent has no folder, so it can run no commands and open no files.'
 /** Places only a browser call has, and it has no other. */
 const DESKS: readonly Place['sandbox'][] = ['desk', 'shared-desk']
+export const TYPES_PASSWORD =
+  'Only a person can type a password. Ask them to take over this screen.'
+export const OPEN_FIRST = 'Open this page first.'
+export const PAGE_CHANGED = 'The page has changed. Read it again.'
 const IN_FOLDER: readonly CheckedCall['tool'][] = [
   'shell',
   'read_file',
@@ -89,9 +109,17 @@ function neverMatches(rules: readonly string[], commands: readonly string[]): bo
 
 const sorted = (keys: readonly string[]): string[] => [...new Set(keys)].sort()
 
-/** What a grant "for this session" is kept under. It holds the place, so a grant never fits another one. */
-export function grantKey(call: CheckedCall, place: Place, keys: readonly string[]): string {
-  const key = (kind: 'digest' | 'keys' | 'host' | 'mcp', value: unknown) =>
+/**
+ * What a grant "for this session" is kept under. It holds the place, so a grant never fits another one. `home`: where the
+ * agent's other tools run. A site opened in its own browser is kept as `web_fetch` would keep it, so it is asked about once.
+ */
+export function grantKey(
+  call: CheckedCall,
+  place: Place,
+  keys: readonly string[],
+  home: Place['sandbox'] | null = null,
+): string {
+  const key = (kind: 'digest' | 'keys' | 'host' | 'mcp' | 'shared-host' | 'act', value: unknown) =>
     sha256(canonicalJson({ kind, value, ...placeFields(place) }))
   switch (call.tool) {
     case 'shell':
@@ -113,8 +141,33 @@ export function grantKey(call: CheckedCall, place: Place, keys: readonly string[
     case 'write_file':
     case 'edit_file':
     case 'own':
-    case 'browser':
       return key('digest', callDigest(call, place))
+    case 'browser': {
+      const { action, desk, site } = call
+      switch (action.do) {
+        case 'open':
+          if (desk === 'shared') return key('shared-host', site)
+          if (home === null)
+            throw new Error('A grant for a page needs to know where its agent works')
+          return sha256(
+            canonicalJson({
+              kind: 'host',
+              value: site,
+              ...placeFields({ ...place, sandbox: home }),
+            }),
+          )
+        case 'click':
+        case 'type':
+        case 'key':
+          return key('act', { desk, site })
+        case 'read':
+        case 'look':
+        case 'back':
+        case 'scroll':
+        case 'close':
+          return key('digest', callDigest(call, place))
+      }
+    }
   }
 }
 
@@ -125,8 +178,15 @@ function askOrGrant(
   reason: string,
   keys: readonly string[] = [],
 ): GateDecision {
-  const granted = grantKey(call, place, keys)
+  const home = facts.browser?.home ?? null
+  const granted = grantKey(call, place, keys, home)
   if (facts.grants.has(granted)) return { do: 'run', by: 'grant', grantKey: granted }
+  // What was allowed for a site on http counts when it is on https now.
+  const before = call.tool === 'browser' ? unsecuredOf(call.site) : null
+  if (call.tool === 'browser' && before !== null) {
+    const older = grantKey({ ...call, site: before }, place, keys, home)
+    if (facts.grants.has(older)) return { do: 'run', by: 'grant', grantKey: older }
+  }
   if (!facts.shown.ok) return error(NOT_SHOWN_TEXT[facts.shown.why])
   if (Buffer.byteLength(reason) > REASON_MAX_BYTES) return error(NOT_SHOWN_TEXT.too_long)
   return { do: 'ask', reason, keys, grantKey: granted }
@@ -160,6 +220,49 @@ function decideShell(
   return askOrGrant(call, place, facts, reason, keys)
 }
 
+function decideBrowser(
+  call: Extract<CheckedCall, { tool: 'browser' }>,
+  place: Place,
+  facts: GateFacts,
+): GateDecision {
+  const { action, desk, site } = call
+  const now = facts.browser
+  if (!now || place.sandbox !== (desk === 'own' ? 'desk' : 'shared-desk')) return error(UNCHECKED)
+  if (now.unavailable !== null) return error(now.unavailable)
+  // The shared browser holds the person's sign-ins: it asks in `off` too.
+  const off = desk === 'own' && facts.mode === 'off'
+  const mayUse = desk === 'own' || now.opened
+  switch (action.do) {
+    case 'close':
+      return run('table')
+    case 'read':
+    case 'look':
+    case 'back':
+    case 'scroll':
+      return mayUse ? run('table') : error(OPEN_FIRST)
+    case 'open':
+      if (hostKeyOf(action.url) !== site) return error(UNCHECKED)
+      if (off) return run('off')
+      return askOrGrant(
+        call,
+        place,
+        facts,
+        desk === 'own'
+          ? 'Also loads from the sites that page uses.'
+          : 'You may be signed in there. Also loads from the sites that page uses.',
+      )
+    case 'click':
+    case 'type':
+    case 'key':
+      if (action.do === 'type' && now.element === 'password') return error(TYPES_PASSWORD)
+      if (!mayUse) return error(OPEN_FIRST)
+      if (now.site !== site || (action.do !== 'key' && now.element === null))
+        return error(PAGE_CHANGED)
+      if (off) return run('off')
+      return askOrGrant(call, place, facts, 'Score can’t tell what a page does with it.')
+  }
+}
+
 /** The first row that fits decides. `smart` is `manual`: Score has no judge of its own. */
 export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateDecision {
   // A command at a desk would otherwise be judged as one on this computer.
@@ -175,9 +278,8 @@ export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateD
       return run('table')
     case 'own':
       return facts.own === 'allowed' ? run('table') : error(NOT_AVAILABLE)
-    // Until RT.R6-6.
     case 'browser':
-      return error(NOT_AVAILABLE)
+      return decideBrowser(call, place, facts)
     case 'web_fetch':
       if (hostKeyOf(call.url) === null) return error(UNCHECKED)
       if (facts.mode === 'off') return run('off')

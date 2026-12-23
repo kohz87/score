@@ -66,7 +66,10 @@ export const ApprovalRowSchema = z.object({
   /** Of a Score agent's approval only: where the call was asked to run, and what "session" covers. */
   place: z
     .string()
-    .transform((value) => ApprovalPlaceSchema.parse(JSON.parse(value)))
+    .transform((value) => {
+      const place = ApprovalPlaceSchema.parse(JSON.parse(value))
+      return { ...place, folder: place.folder || null }
+    })
     .nullable()
     .default(null),
   grant_text: z.string().nullable().default(null),

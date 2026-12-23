@@ -50,6 +50,9 @@ export interface Browser {
   /** Goes to an address the gate has allowed. Each further site on the way is asked about with `onLeave`. */
   open(url: string, signal: AbortSignal): Promise<PageState>
   read(signal: AbortSignal): Promise<PageReading>
+  /** Drops the last reading and everything that wasn't told yet: somebody else used the page. */
+  forget(): void
+  /** Refuses while a password stands on the page, in a field of its site or of a part in its process. */
   look(signal: AbortSignal): Promise<{ state: PageState; png: Buffer }>
   act(action: ClickOrTypeOrKey, expected: Expected, signal: AbortSignal): Promise<PageState>
   back(signal: AbortSignal): Promise<PageState>
@@ -71,6 +74,8 @@ export type BrowserWaits = typeof BROWSER_WAITS
 export interface BrowserDeps {
   /** May the page go from one site to another (`hostKeyOf` of both, `from` empty when there was none)? */
   onLeave(from: string, to: string): Promise<boolean>
+  /** A page asked for something at this place (`hostKeyOf`), also a part of it or its worker. Told often. */
+  onRequest?(site: string): void
   /** The control line has ended: the desk isn't usable any more. */
   onClosed(): void
   waits?: BrowserWaits

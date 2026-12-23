@@ -1,7 +1,7 @@
 import { afterEach } from 'vitest'
 import { createFakeBrowser } from '../../../src/desks/browser/fake-browser.ts'
 import type { FakeBrowser } from '../../../src/desks/browser/fake-browser.ts'
-import type { FakeNode, FakePage, FakeWeb } from '../../../src/desks/browser/fake-pages.ts'
+import type { MadeUpNode, FakePage, FakeWeb } from '../../../src/desks/browser/fake-pages.ts'
 import { createBrowser } from '../../../src/desks/browser/page.ts'
 import { targetOf } from '../../../src/desks/browser/page-text.ts'
 import type { Browser, Element, PageReading } from '../../../src/desks/browser/types.ts'
@@ -46,7 +46,7 @@ export function desk(
   return { fake, browser, wire, asked, closed: () => closed }
 }
 
-export const web = (children: FakeNode[], more: Partial<FakePage> = {}): FakeWeb => ({
+export const web = (children: MadeUpNode[], more: Partial<FakePage> = {}): FakeWeb => ({
   pages: { [URL_]: () => ({ title: 'Page', children, ...more }) },
 })
 
@@ -54,7 +54,7 @@ export const go = () => new AbortController().signal
 
 /** A desk on a page of these nodes, read once. */
 export async function onPage(
-  children: FakeNode[],
+  children: MadeUpNode[],
   more: Partial<FakePage> = {},
 ): Promise<Desk & { reading: PageReading }> {
   const made = desk(web(children, more))
@@ -71,4 +71,8 @@ export const expects = (element: Element, site = SITE) => ({ site, target: targe
 export const click = (element: Element) =>
   ({ do: 'click', ref: element.ref, target: targetOf(element) }) as const
 export const type = (element: Element, text: string, enter = false) =>
-  ({ do: 'type', ref: element.ref, target: targetOf(element), text, enter }) as const
+  ({
+    do: 'type',
+    ...{ ref: element.ref, target: targetOf(element), text, enter },
+    replaces: element.value !== undefined,
+  }) as const

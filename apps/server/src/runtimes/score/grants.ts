@@ -33,6 +33,8 @@ export type GrantScope =
   | { jobId: string }
   /** Its sandbox, network, workspace, engine or rules changed, it was removed, or it lost an MCP server. */
   | { agentId: string }
+  /** Its screen was turned off: only what was allowed for a browser, its own or the shared one. */
+  | { agentId: string; only: 'browser' }
   /** The server moved, or the person said something else about one of its tools: ends those of every agent it is ticked for. */
   | { serverId: string }
   /** The session was rewound: what was granted at `since` or later. */
@@ -52,6 +54,14 @@ export function endGrants(sqlite: DatabaseSync, where: GrantScope, at: string): 
     sqlite
       .prepare(`${end} agent_id IN (SELECT agent_id FROM mcp_server_agents WHERE server_id = ?)`)
       .run(at, where.serverId)
+  // A grant keeps only a hash of its key, so its approval says where it was for.
+  else if ('only' in where)
+    sqlite
+      .prepare(
+        `${end} agent_id = ? AND approval_id IN (
+           SELECT id FROM approvals WHERE json_extract(place, '$.kind') IN ('desk', 'shared-desk'))`,
+      )
+      .run(at, where.agentId)
   else if ('sessionId' in where)
     sqlite
       .prepare(`${end} agent_id = ? AND session_id = ? AND created_at >= ?`)

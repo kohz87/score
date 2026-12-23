@@ -12,8 +12,9 @@ const RowSchema = z
     sandbox: z.enum(['docker', 'local']),
     network: z.literal([0, 1]),
     workspace: z.string().nullable(),
+    screen: z.literal([0, 1]),
   })
-  .transform((row) => ({ ...row, network: row.network === 1 }))
+  .transform((row) => ({ ...row, network: row.network === 1, screen: row.screen === 1 }))
 export type ProfileSide = z.infer<typeof RowSchema> & { text: string }
 
 /** The one text a coding program gets: Persona, then Instructions. */
@@ -25,7 +26,7 @@ export function oneText(sqlite: DatabaseSync, agentId: string): string {
 export function profileSide(sqlite: DatabaseSync, agentId: string): ProfileSide | null {
   const row = sqlite
     .prepare(
-      'SELECT name, role, sandbox, network, workspace FROM agent_profiles WHERE id = ? AND removed_at IS NULL',
+      'SELECT name, role, sandbox, network, workspace, screen FROM agent_profiles WHERE id = ? AND removed_at IS NULL',
     )
     .get(agentId)
   return row === undefined ? null : { ...RowSchema.parse(row), text: oneText(sqlite, agentId) }

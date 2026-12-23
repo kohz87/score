@@ -23,8 +23,8 @@ export function createHelpers(
 
   /** Keeps what tells the loop that its time stands still: a tool isn't given it. */
   const heard = (tools: TurnTools, turn: ParentTurn): TurnTools => ({
-    offer() {
-      const offered = tools.offer()
+    offer(model) {
+      const offered = tools.offer(model)
       return {
         ...offered,
         run(step) {

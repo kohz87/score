@@ -45,7 +45,6 @@ export const METHODS = {
   'Target.getTargets': method<object>()(z.object({ targetInfos: z.array(z.unknown()) })),
   'Target.createTarget': method<{ url: 'about:blank' }>()(z.object({ targetId: z.string() })),
   'Target.closeTarget': method<{ targetId: string }>()(nothing),
-  'Target.detachFromTarget': method<{ sessionId: string }>()(nothing),
   /** Lets a new page go on that was held at its start. It runs nothing of Score's. */
   'Runtime.runIfWaitingForDebugger': method<object>()(nothing),
   'Page.enable': method<object>()(nothing),
@@ -69,6 +68,8 @@ export const METHODS = {
   ),
   'Page.captureScreenshot': method<{ format: 'png' }>()(z.object({ data: z.string() })),
   'Page.handleJavaScriptDialog': method<{ accept: boolean }>()(nothing),
+  /** Tells of every request a page makes. No content is kept for later. */
+  'Network.enable': method<{ maxTotalBufferSize: 0; maxResourceBufferSize: 0 }>()(nothing),
   'Fetch.enable': method<{
     patterns: { urlPattern: string; resourceType: 'Document'; requestStage: 'Request' }[]
   }>()(nothing),
@@ -101,6 +102,10 @@ export const METHODS = {
     code: string
     windowsVirtualKeyCode: number
     text?: string
+    /** 2 is Ctrl. */
+    modifiers?: 2
+    /** What the browser itself does with the key, unless the page keeps it. */
+    commands?: ['selectAll']
   }>()(nothing),
   'Input.insertText': method<{ text: string }>()(nothing),
 } as const
@@ -131,6 +136,9 @@ export const EVENTS = {
     type: z.string(),
     message: z.string().catch(''),
   }),
+  /** Also for each step of a redirect. Its headers and what it sends are dropped here. */
+  'Network.requestWillBeSent': z.object({ request: z.object({ url: z.string() }) }),
+  'Network.webSocketCreated': z.object({ url: z.string() }),
   'Fetch.requestPaused': z.object({
     requestId: z.string(),
     frameId: z.string(),

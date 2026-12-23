@@ -3445,8 +3445,8 @@ absent while the approval waits, once it was answered, and for every other origi
   `digest` back: when the text is another one by then, nothing changes (`409 instructions_changed`).
 - `access`: the access level the agent will have on Codex, which is the one it had there before or `read-only`; null when the change
   isn't to Codex.
-- `EngineChanged` `{ engine, reset, taken, newFolder?, back? }`. `reset` lists what went back to its strict start: `network`, `sandbox`, `grants`,
-  `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
+- `EngineChanged` `{ engine, reset, taken, newFolder?, back? }`. `reset` lists what went back to its strict start: `network`, `sandbox`, `screen`,
+  `grants`, `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
   `role`, `workspace` and `instructions` that the two sides had differently. The value that lost isn't kept. The last two are of §26.
 
 **Outside MCP servers** (over http only; Hermes' own are at `/api/tool-servers`)

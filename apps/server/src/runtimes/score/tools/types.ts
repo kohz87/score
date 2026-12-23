@@ -58,8 +58,32 @@ export type BrowserAction =
   | { do: 'read' | 'look' | 'back' }
   | { do: 'scroll'; by: number }
   | { do: 'click'; ref: string; target: string }
-  | { do: 'type'; ref: string; target: string; text: string; enter: boolean }
+  /** `replaces`: something is in the field, and the text takes its place. */
+  | { do: 'type'; ref: string; target: string; text: string; enter: boolean; replaces: boolean }
   | { do: 'key'; key: BrowserKey }
+  /** The desk may go off. */
+  | { do: 'close' }
+
+/** An element of the last reading, as Score itself saw it: never in the model's words. */
+export interface SeenElement {
+  /** `hostKeyOf` of the page it was read on. */
+  site: string
+  /** `targetOf` in `desks/browser/page-text.ts`. */
+  target: string
+  password: boolean
+  /** Something is in it already. */
+  holds: boolean
+}
+/** The browser a session uses now. */
+export interface BrowserNow {
+  desk: 'own' | 'shared'
+  /** `hostKeyOf` of the page it shows; null for none. */
+  site: string | null
+  /** Whether this session opened that site there itself, with a permission. */
+  opened: boolean
+  /** Null: the last reading of this session has no such element, or there is a newer page. */
+  element(ref: string): SeenElement | null
+}
 
 /** `unknown`: it was started, and nobody can say whether it was done. It is never started again. */
 export interface ToolResult {
@@ -67,6 +91,8 @@ export interface ToolResult {
   text: string
   /** What the tool saw, kept in the media store; the model gets it as a picture where it can read one. */
   picture?: { mediaId: string }
+  /** The page a browser call left, for Watch: scheme, host and path, and its title. */
+  page?: { address: string; title: string }
 }
 
 /** Runs one kind of tool. The first line of every `run` is `take(allowed)`. */

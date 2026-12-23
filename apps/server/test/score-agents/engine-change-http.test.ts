@@ -152,11 +152,15 @@ test('the newer value counts, and the answer says from which side', async () => 
 
 test('what let it do more goes back to its strict start, and does not come back', async () => {
   await made('writer')
-  const wide = { sandbox: 'local', network: true, password: PASSWORD }
+  const wide = { sandbox: 'local', network: true, screen: true, password: PASSWORD }
   expect((await world.request('PATCH', '/api/agents/writer/profile', wide)).statusCode).toBe(200)
-  expect(changed(await toCodex('writer')).reset).toEqual(['network', 'sandbox', 'access'])
+  expect(changed(await toCodex('writer')).reset).toEqual([
+    ...['network', 'sandbox', 'screen', 'access'],
+  ])
+  // Its desk was stopped with it (RT.R6-6).
+  expect(world.ended).toEqual(['writer'])
   expect(changed(await toScore('writer')).reset).toEqual([])
-  expect(await profile()).toMatchObject({ sandbox: 'docker', network: false })
+  expect(await profile()).toMatchObject({ sandbox: 'docker', network: false, screen: false })
 })
 
 test('every refusal changes nothing', async () => {

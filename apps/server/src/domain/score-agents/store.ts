@@ -6,6 +6,7 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { isReservedId } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
 
@@ -22,7 +23,7 @@ export interface ScoreAgentRow {
   sandbox: 'docker' | 'local'
   network: boolean
   workspace: string | null
-  /** "Screen and browser". It opens nothing by itself, so a change of it ends no grant. */
+  /** "Screen and browser". Turning it off ends what was allowed for a browser. */
   screen: boolean
   createdAt: string
   updatedAt: string
@@ -79,6 +80,7 @@ export const listScoreAgents = (sqlite: DatabaseSync): ScoreAgentRow[] =>
     .map((row) => RowSchema.parse(row))
 
 export function insertScoreAgent(sqlite: DatabaseSync, agent: NewScoreAgent, now: string): void {
+  if (isReservedId(agent.id)) throw new Error('This id is Score’s own')
   sqlite
     .prepare(
       `INSERT INTO agent_profiles (id, name, role, engine, provider_id, model, effort, fallbacks, created_at, updated_at)
@@ -131,6 +133,7 @@ export function patchScoreAgent(
     (['sandbox', 'network', 'workspace'] as const).some((field) => next[field] !== current[field])
   )
     endGrants(sqlite, { agentId: id }, now)
+  else if (current.screen && !next.screen) endGrants(sqlite, { agentId: id, only: 'browser' }, now)
 }
 
 const TextRowSchema = z.object({

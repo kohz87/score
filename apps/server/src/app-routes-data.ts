@@ -84,17 +84,17 @@ export function registerDataRoutes({
       ...(clock ? { clock } : {}),
     })
   if (score && db && ingest) {
-    const { sandboxes } = score.tools
+    const { sandboxes, endScreen } = score.tools
     registerScoreAgentRoutes(app, {
-      ...{ db, ingest, port, clock },
+      ...{ db, ingest, port, clock, endScreen },
       security: getSecurityPassword,
-      policy: rootPolicyFor(config),
+      policy: rootPolicyFor(config, db),
       workspaceBase: () => workspaceBase(config, db).base,
       localOffer: sandboxes.localOffer,
     })
     const engineDeps = {
-      ...{ db, ingest, port, clock, security: getSecurityPassword },
-      policy: rootPolicyFor(config),
+      ...{ db, ingest, port, clock, endScreen, security: getSecurityPassword },
+      policy: rootPolicyFor(config, db),
       workspaceBase: () => workspaceBase(config, db).base,
     }
     registerAgentEngineRoutes(app, engineDeps)

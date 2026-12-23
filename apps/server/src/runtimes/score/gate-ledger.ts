@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
-import { readFacts, type Facts, type OwnRight } from './gate-facts.ts'
-import { callDigest } from './tools/digest.ts'
+import { readFacts, type BrowserSource, type Facts, type OwnRight } from './gate-facts.ts'
+import { callDigest, placeOfCall } from './tools/digest.ts'
 import { decide, type GateDecision } from './tools/gate-rules.ts'
 import type { AskedCall, CheckedCall, Place } from './tools/types.ts'
 
@@ -21,6 +21,8 @@ export interface Sources {
   /** Where the agent works now, by its settings; null when it has no such place any more. */
   placeOf(sqlite: DatabaseSync, agentId: string): Place | null
   ownRight: OwnRight
+  /** Left out: nobody has a browser. */
+  browser?: BrowserSource | undefined
 }
 export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'stopped'
 
@@ -52,8 +54,8 @@ export function judge(
 } {
   const { checked, place } = wanted
   const now = sources.placeOf(sqlite, wanted.agentId)
-  const digest = now && callDigest(checked, now)
-  if (digest !== callDigest(checked, place))
+  const digest = now && callDigest(checked, placeOfCall(checked, now))
+  if (!now || digest !== callDigest(checked, place))
     return {
       digest,
       decision: { do: 'error', text: MOVED },
@@ -61,9 +63,13 @@ export function judge(
       shown: null,
       settings: '',
     }
-  const facts = readFacts(sqlite, checked, wanted, sources.ownRight)
+  const facts = readFacts(sqlite, checked, wanted, sources.ownRight, {
+    home: now,
+    source: sources.browser,
+  })
   const { approvalOf, shown, mode, never, goAhead, mcp } = facts
-  const settings = JSON.stringify([mode, never, [...goAhead], mcp])
+  const screen = facts.browser && facts.browser.unavailable
+  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen])
   return { digest, decision: decide(checked, place, facts), approvalOf, shown, settings }
 }
 

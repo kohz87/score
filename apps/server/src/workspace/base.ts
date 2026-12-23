@@ -1,6 +1,6 @@
 import { mkdir, realpath, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { WorkspaceBase } from '@score/contract'
 import type { Config } from '../config.ts'
 import type { ScoreDb } from '../db/index.ts'
@@ -25,6 +25,28 @@ export function workspaceBase(config: BaseConfig, db: ScoreDb | undefined): Work
     : { base: join(homedir(), 'score-workspaces'), source: 'default' }
 }
 
+const DESKS = 'desks'
+/**
+ * Where the desks keep their browsers' profiles, sign-ins included (`desks/desk-folder.ts`). Those beside the usual base stay
+ * when another one is chosen.
+ */
+export const deskFolders = (config: BaseConfig, db: ScoreDb | undefined): string[] => [
+  ...new Set([
+    join(workspaceBase(config, db).base, DESKS),
+    join(workspaceBase({ mode: config.mode, workspaces: undefined }, undefined).base, DESKS),
+  ]),
+]
+
+/** The rules for the base itself, which holds the desks and is nobody's workspace. */
+async function baseRules(base: string, policy: RootPolicy): Promise<RootPolicy> {
+  const real = (folder: string) => realpath(folder).catch(() => resolve(folder))
+  const own = await real(expandHome(base.trim(), policy.home))
+  const kept: string[] = []
+  for (const folder of policy.alsoForbidden ?? [])
+    if (basename(folder) !== DESKS || (await real(dirname(folder))) !== own) kept.push(folder)
+  return { home: policy.home, forbidden: policy.forbidden, alsoForbidden: kept }
+}
+
 export async function setWorkspaceBase(
   config: BaseConfig,
   db: ScoreDb,
@@ -39,7 +61,7 @@ export async function setWorkspaceBase(
       'read_only',
       'This folder is set by SCORE_WORKSPACES where Score is started, so it can’t be changed here.',
     )
-  const checked = await checkRoot(wanted, policy)
+  const checked = await checkRoot(wanted, await baseRules(wanted, policy))
   if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
   db.tx((sqlite) =>
     sqlite
@@ -63,19 +85,20 @@ export async function makeAgentWorkspace(
   { mode = 0o777, onlyNew }: { mode?: number; onlyNew?: { own: string | null } } = {},
 ): Promise<string> {
   const folder = join(base, id)
+  const rules = await baseRules(base, policy)
   // One that is there already must also belong to the user: it can come from the environment, which nobody checked.
   const there = await stat(base).then(
     () => true,
     () => false,
   )
-  const owned = there ? await checkRoot(base, policy) : null
+  const owned = there ? await checkRoot(base, rules) : null
   if (owned && !owned.ok)
     throw new HttpError(
       422,
       'workspace_unavailable',
       `Score can’t make agents’ folders in ${base}. ${owned.reason}`,
     )
-  const refused = (await checkFutureRoot(base, policy)) ?? (await checkFutureRoot(folder, policy))
+  const refused = (await checkFutureRoot(base, rules)) ?? (await checkFutureRoot(folder, policy))
   if (refused !== null) throw new HttpError(422, 'workspace_unavailable', refused)
   try {
     await mkdir(base, { recursive: true })

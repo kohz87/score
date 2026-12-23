@@ -158,7 +158,7 @@ async function callUntilDone(
     if (!target) throw new Error('A turn needs at least one model')
     const maxOutputTokens = outputLimit(target.windowTokens)
     // Before the request is fitted: the tools take a part of the window too.
-    const offered = tools?.offer() ?? null
+    const offered = tools?.offer(target) ?? null
     const toolBytes = specBytes(offered?.specs ?? [])
     const request = {
       system,
@@ -168,6 +168,7 @@ async function callUntilDone(
       steps,
       windowTokens: target.windowTokens,
       maxOutputTokens,
+      pictures: target.pictures === true,
     }
     let fitted = fitHistory({ ...request, drop: smallerAt === null ? 'none' : 'half' })
     // A fallback with a small window may have no turn left to halve, and so may a later step. Neither was refused yet.

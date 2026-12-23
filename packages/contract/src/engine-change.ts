@@ -85,7 +85,7 @@ export type PutEngineRequest = z.infer<typeof PutEngineRequestSchema>
 export const EngineChangedSchema = z.object({
   engine: EngineSchema,
   /** What went back to its strict start, so that a change never gives an agent more rights. Empty: nothing had to. */
-  reset: z.array(z.enum(['network', 'sandbox', 'grants', 'mcp_servers', 'access'])),
+  reset: z.array(z.enum(['network', 'sandbox', 'screen', 'grants', 'mcp_servers', 'access'])),
   /** The engine whose value counts now, for each field the two sides had differently. The other value isn't kept. */
   taken: z.array(
     z.object({

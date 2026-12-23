@@ -13,7 +13,7 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { hasLeftCoding } from '../../engines/engine-of.ts'
+import { hasLeftCoding, isReservedId } from '../../engines/engine-of.ts'
 
 const RowSchema = z.object({
   id: z.string(),
@@ -109,6 +109,7 @@ export function insertCodingAgent(
     instructions?: string
   },
 ): void {
+  if (isReservedId(agent.id)) throw new Error('This id is Score’s own')
   sqlite
     .prepare(
       `INSERT INTO coding_agents (id, name, role, instructions, runtime, workspace, permission, model, effort, color, shape, created_at, quota_floor_percent)

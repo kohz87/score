@@ -227,7 +227,7 @@ export async function startServer(
         ),
       locator: locatorForMode(config.mode, process.env),
       home: config.home,
-      policy: rootPolicyFor(config),
+      policy: rootPolicyFor(config, database),
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),
     })
     lifecycle.coding = coding
@@ -235,7 +235,7 @@ export async function startServer(
     await coding.recover()
     // Score's own runtime. Its open turns end here too, so nothing is admitted before every recovery is done (R2-12a).
     const score = buildScoreParts({
-      config,
+      ...{ config, media },
       db: database,
       ingest,
       environment,
@@ -271,7 +271,7 @@ export async function startServer(
       fence: fenceStore,
       codingFacts: codingRuntime.workerFacts(),
       // 3.13: the oracle runs only in folders the Workspace tab would allow (never Score's or Hermes's homes).
-      checks: makeCheckSpawner(rootPolicyFor(config)),
+      checks: makeCheckSpawner(rootPolicyFor(config, database)),
       mcpAvailable: Boolean(config.remote),
       onError: (error) => app?.log.error({ err: error }, 'Orchestration executor failed'),
     })

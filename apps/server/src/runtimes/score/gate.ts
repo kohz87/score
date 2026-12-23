@@ -23,7 +23,7 @@ import { setRun } from './run-row.ts'
 import { allow, type Allowed } from './tools/allowed.ts'
 import { cardText, type Shown } from './tools/card.ts'
 import { checkCall } from './tools/check-call.ts'
-import { callDigest, placeFields } from './tools/digest.ts'
+import { callDigest, placeFields, placeOfCall } from './tools/digest.ts'
 import type { GateDecision } from './tools/gate-rules.ts'
 import { APPROVAL_WAIT_MS } from './tools/limits.ts'
 import type { NameTable } from './tools/names.ts'
@@ -293,11 +293,12 @@ export function createGate(deps: GateDeps): Gate {
         if (requestId !== `${runId}:${step}:${call}`)
           throw new Error('This request id is not of this call')
         // A copy: what the caller changes later isn't what the person was asked.
-        const checked = checkCall(asked.name, asked.args, run.table)
-        if (!checked.ok) return refused(checked.text)
         const { agentId, sessionId, jobId, helperId } = run
-        const place = placeFields(run.place)
         const who = { agentId, sessionId, jobId, helperId }
+        const browser = helperId === undefined ? deps.browser?.now(who) : undefined
+        const checked = checkCall(asked.name, asked.args, run.table, browser)
+        if (!checked.ok) return refused(checked.text)
+        const place = placeOfCall(checked.call, run.place)
         wanted = { requestId, runId, step, call, ...who, checked: checked.call, place }
         judged = db.read((sqlite) => judge(sqlite, wanted, deps))
       } catch (error) {
