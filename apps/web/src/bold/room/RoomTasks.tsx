@@ -21,7 +21,7 @@ export function TaskAgent({ task, agents }: { task: TaskSummary; agents: AgentSu
   if (!agent) return <span className="small muted">Unassigned</span>
   return (
     <span className="bold-task-agent" style={{ color: agentNameColor(agent) }}>
-      <AgentGlyph agent={agent} size="xs" bare decorative />
+      <AgentGlyph agent={agent} size="xs" decorative />
       {agent.name}
     </span>
   )

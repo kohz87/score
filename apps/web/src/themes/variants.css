@@ -52,8 +52,6 @@
 }
 :root[data-look='custom'][data-elevation]
   :is(
-    .chat-thread,
-    .chat-side-card,
     .chat-usage-card,
     .chat-composer-box,
     .kn-left,
@@ -66,28 +64,16 @@
     .orch-selected,
     .orch-finish,
     .orch-room-head,
-    .reports-card,
-    .reports-table-card,
     .settings-card,
-    .settings-jump,
-    .settings-jump-list,
     .team-card,
-    .team-agent-card,
     .plugins-card,
-    .wf-card,
-    .wf-side,
-    .wf-canvas,
-    .watch-replay,
     .attempt-card,
-    .pair-card,
-
+    .pair-card
   ):not([data-protected]) {
   box-shadow: var(--theme-card-shadow);
 }
 :root[data-look='custom'][data-border]
   :is(
-    .chat-thread,
-    .chat-side-card,
     .chat-usage-card,
     .chat-composer-box,
     .kn-left,
@@ -100,21 +86,11 @@
     .orch-selected,
     .orch-finish,
     .orch-room-head,
-    .reports-card,
-    .reports-table-card,
     .settings-card,
-    .settings-jump,
-    .settings-jump-list,
     .team-card,
-    .team-agent-card,
     .plugins-card,
-    .wf-card,
-    .wf-side,
-    .wf-canvas,
-    .watch-replay,
     .attempt-card,
-    .pair-card,
-
+    .pair-card
   ):not([data-protected]) {
   border: var(--theme-card-border);
 }
@@ -123,8 +99,6 @@
    without a solid background of its own stays solid, so a picture never lies behind that text. */
 :root[data-look='custom'][data-surface='glass']
   :is(
-    .chat-thread,
-    .chat-side-card,
     .chat-usage-card,
     .chat-composer-box,
     .kn-left,
@@ -137,21 +111,11 @@
     .orch-selected,
     .orch-finish,
     .orch-room-head,
-    .reports-card,
-    .reports-table-card,
     .settings-card,
-    .settings-jump,
-    .settings-jump-list,
     .team-card,
-    .team-agent-card,
     .plugins-card,
-    .wf-card,
-    .wf-side,
-    .wf-canvas,
-    .watch-replay,
     .attempt-card,
-    .pair-card,
-
+    .pair-card
   ):not([data-protected]):not(
     :has([data-protected]:not(.agent-glyph, .needs-you-dot, .chat-approval, .chat-toast))
   ) {
@@ -163,8 +127,6 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-look='custom'][data-surface='glass']
     :is(
-      .chat-thread,
-      .chat-side-card,
       .chat-usage-card,
       .chat-composer-box,
       .kn-left,
@@ -177,21 +139,11 @@
       .orch-selected,
       .orch-finish,
       .orch-room-head,
-      .reports-card,
-      .reports-table-card,
       .settings-card,
-      .settings-jump,
-      .settings-jump-list,
       .team-card,
-      .team-agent-card,
       .plugins-card,
-      .wf-card,
-      .wf-side,
-      .wf-canvas,
-      .watch-replay,
       .attempt-card,
-      .pair-card,
-
+      .pair-card
     ):not([data-protected]):not(
       :has([data-protected]:not(.agent-glyph, .needs-you-dot, .chat-approval, .chat-toast))
     ) {

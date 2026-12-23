@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { PathText } from '../../components/PathText.tsx'
+import { PartRow } from '../parts/PartRow.tsx'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 import { useSharedWorkspaces } from '../workspaces-queries.ts'
@@ -88,128 +89,138 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
       autoComplete="off"
       onSubmit={submit}
     >
-      <Row label="Runs in">
-        <div role="radiogroup" aria-label="Runs in" className="bold-place-choices">
-          {KINDS.map((kind) => {
-            const here = status.data?.[kind]
-            const chosen = place.sandbox === kind
-            return (
-              <label key={kind} className="bold-place-choice" data-on={chosen || undefined}>
-                <input
-                  type="radio"
-                  name="place-kind"
-                  checked={chosen}
-                  // What it has stays choosable, so a change can be taken back while it isn't ready.
-                  disabled={busy || (!here?.ready && stored.sandbox !== kind)}
-                  onChange={() => edit({ sandbox: kind })}
-                />
-                <span>
-                  <b>{RUNS_IN[kind]}</b>
-                  <span className="small muted">{RUNS_IN_NOTE[kind]}</span>
-                  {here && !here.ready && (
-                    <span className="small" data-key-tone="warn">
-                      Not ready: {here.reason ?? 'Score can’t say why.'}
-                    </span>
-                  )}
-                  {kind === 'local' && status.data?.local.ready && status.data.local.note && (
-                    <span className="small" data-key-tone="warn">
-                      {status.data.local.note}
-                    </span>
-                  )}
-                </span>
-              </label>
-            )
-          })}
-        </div>
-        {status.isPending && <p role="status">Checking what is ready…</p>}
-        {status.isError && (
-          <p role="alert">
-            Couldn’t check what is ready here.{' '}
-            <button type="button" className="link" onClick={() => void status.refetch()}>
-              Try again
-            </button>
-          </p>
-        )}
-      </Row>
-
-      <Row label="Network">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={place.network}
-            disabled={busy}
-            onChange={(event) => edit({ network: event.target.checked })}
-          />
-          Commands may use the network
-        </label>
-        <p className="small muted">{place.network ? NETWORK_NOTE.on : NETWORK_NOTE.off}</p>
-      </Row>
-
-      <Row label="Folder">
-        <select
-          className="field"
-          aria-label="Folder"
-          disabled={busy}
-          value={own ? OTHER : (place.workspace ?? NO_FOLDER)}
-          onChange={({ target }) => {
-            setTyping(target.value === OTHER)
-            edit({
-              workspace: target.value === OTHER || target.value === NO_FOLDER ? null : target.value,
-            })
-          }}
-        >
-          <option value={NO_FOLDER}>No folder: no commands and no files</option>
-          {stored.workspace !== null && !folders.some(({ path }) => path === stored.workspace) && (
-            <option value={stored.workspace}>{lastPart(stored.workspace)}</option>
-          )}
-          {folders.map(({ id, name, path }) => (
-            <option key={id} value={path}>
-              {name}
-            </option>
-          ))}
-          <option value={OTHER}>Another folder…</option>
-        </select>
-        {own && (
-          <input
-            className="field mono"
-            aria-label="Path of the folder"
-            placeholder="/home/you/project"
-            maxLength={4096}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-            disabled={busy}
-            value={place.workspace ?? ''}
-            onChange={(event) => edit({ workspace: event.target.value })}
-          />
-        )}
-        {!own && place.workspace !== null && (
-          <span className="mono small">
-            <PathText path={place.workspace} />
-          </span>
-        )}
-        {shared.isError && (
-          <LoadProblem className="small muted" error={shared.error} what="the list of workspaces" />
-        )}
-        <p className="bold-place-warning" data-protected="block" role="note">
-          {FOLDER_WARNING}
-        </p>
-        {stored.workspace === null && (
-          <button
-            type="button"
-            className="btn sm bold-place-make"
-            disabled={busy || !canMake || (secret && password === '')}
-            onClick={() =>
-              void run(
-                () => makeFolder(profile.id, secret ? password : undefined),
-                'Made a folder for it.',
+      <div className="bold-rows" data-wide data-then>
+        <Row label="Runs in">
+          <div role="radiogroup" aria-label="Runs in" className="bold-place-choices">
+            {KINDS.map((kind) => {
+              const here = status.data?.[kind]
+              const chosen = place.sandbox === kind
+              return (
+                <label key={kind} className="bold-place-choice" data-on={chosen || undefined}>
+                  <input
+                    type="radio"
+                    name="place-kind"
+                    checked={chosen}
+                    // What it has stays choosable, so a change can be taken back while it isn't ready.
+                    disabled={busy || (!here?.ready && stored.sandbox !== kind)}
+                    onChange={() => edit({ sandbox: kind })}
+                  />
+                  <span>
+                    <b>{RUNS_IN[kind]}</b>
+                    <span className="small muted">{RUNS_IN_NOTE[kind]}</span>
+                    {here && !here.ready && (
+                      <span className="small" data-key-tone="warn">
+                        Not ready: {here.reason ?? 'Score can’t say why.'}
+                      </span>
+                    )}
+                    {kind === 'local' && status.data?.local.ready && status.data.local.note && (
+                      <span className="small" data-key-tone="warn">
+                        {status.data.local.note}
+                      </span>
+                    )}
+                  </span>
+                </label>
               )
-            }
+            })}
+          </div>
+          {status.isPending && <p role="status">Checking what is ready…</p>}
+          {status.isError && (
+            <p role="alert">
+              Couldn’t check what is ready here.{' '}
+              <button type="button" className="link" onClick={() => void status.refetch()}>
+                Try again
+              </button>
+            </p>
+          )}
+        </Row>
+
+        <Row label="Network">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={place.network}
+              disabled={busy}
+              onChange={(event) => edit({ network: event.target.checked })}
+            />
+            Commands may use the network
+          </label>
+          <p className="small muted">{place.network ? NETWORK_NOTE.on : NETWORK_NOTE.off}</p>
+        </Row>
+
+        <Row label="Folder">
+          <select
+            className="field"
+            aria-label="Folder"
+            disabled={busy}
+            value={own ? OTHER : (place.workspace ?? NO_FOLDER)}
+            onChange={({ target }) => {
+              setTyping(target.value === OTHER)
+              edit({
+                workspace:
+                  target.value === OTHER || target.value === NO_FOLDER ? null : target.value,
+              })
+            }}
           >
-            Make a folder
-          </button>
-        )}
-      </Row>
+            <option value={NO_FOLDER}>No folder: no commands and no files</option>
+            {stored.workspace !== null &&
+              !folders.some(({ path }) => path === stored.workspace) && (
+                <option value={stored.workspace}>{lastPart(stored.workspace)}</option>
+              )}
+            {folders.map(({ id, name, path }) => (
+              <option key={id} value={path}>
+                {name}
+              </option>
+            ))}
+            <option value={OTHER}>Another folder…</option>
+          </select>
+          {own && (
+            <input
+              className="field mono"
+              aria-label="Path of the folder"
+              placeholder="/home/you/project"
+              maxLength={4096}
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus
+              disabled={busy}
+              value={place.workspace ?? ''}
+              onChange={(event) => edit({ workspace: event.target.value })}
+            />
+          )}
+          {!own && place.workspace !== null && (
+            <span className="mono small">
+              <PathText path={place.workspace} />
+            </span>
+          )}
+          {shared.isError && (
+            <LoadProblem
+              className="small muted"
+              error={shared.error}
+              what="the list of workspaces"
+            />
+          )}
+          {place.workspace !== null && (
+            <p className="bold-note bold-place-warning" data-protected="block" role="note">
+              {FOLDER_WARNING}
+            </p>
+          )}
+          {stored.workspace === null && (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={busy || !canMake || (secret && password === '')}
+              onClick={() =>
+                void run(
+                  () => makeFolder(profile.id, secret ? password : undefined),
+                  'Made a folder for it.',
+                )
+              }
+            >
+              Make a folder
+            </button>
+          )}
+        </Row>
+      </div>
 
       {secret && <PasswordField {...form.field} />}
       <SettingRefusal problem={form.problem} />
@@ -241,9 +252,8 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="bold-place-row">
-      <span className="bold-model-label">{label}</span>
-      <div className="bold-place-value">{children}</div>
-    </div>
+    <PartRow label={label}>
+      <div className="bold-row-stack">{children}</div>
+    </PartRow>
   )
 }

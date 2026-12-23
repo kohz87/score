@@ -205,17 +205,6 @@ export function FilesTab({
           onChange={(event) => change({ filter: event.target.value })}
         />
       </div>
-      <FilesCrumbs
-        top={agent ? `${agentDisplayName(agent)}’s folder` : 'This chat'}
-        trail={trailOf(rows, state.current)}
-        onGo={(id) => {
-          const row = id ?? rows[0]?.id
-          if (row === undefined) return
-          change({ current: row })
-          const tree = scroller.current?.querySelectorAll<HTMLElement>('[role="treeitem"]')
-          ;[...(tree ?? [])].find((one) => one.dataset.filesRow === row)?.focus()
-        }}
-      />
       <div
         ref={scroller}
         className="bold-files-scroll"
@@ -261,6 +250,14 @@ export function FilesTab({
           </p>
         )}
       </div>
+      <FilesCrumbs
+        trail={trailOf(rows, state.current)}
+        onGo={(row) => {
+          change({ current: row })
+          const tree = scroller.current?.querySelectorAll<HTMLElement>('[role="treeitem"]')
+          ;[...(tree ?? [])].find((one) => one.dataset.filesRow === row)?.focus()
+        }}
+      />
     </section>
   )
 }

@@ -63,12 +63,12 @@ export function LogsSection() {
           Search
           <input type="search" value={text} onChange={(event) => setText(event.target.value)} />
         </label>
-        <label>
+        <label className="check">
           <input
             type="checkbox"
             checked={auto}
             onChange={(event) => setAuto(event.target.checked)}
-          />{' '}
+          />
           Refresh every 5 seconds
         </label>
         <button type="button" className="settings-pill" onClick={() => void logs.refetch()}>

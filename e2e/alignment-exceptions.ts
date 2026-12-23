@@ -1,0 +1,65 @@
+import type { Exception } from './alignment-geometry.ts'
+
+// RT.U1-23: what the alignment checks leave out, each with its reason. Keep it short: a new page has no entry here.
+export const exceptions: Exception[] = [
+  {
+    selector: '.react-flow, [data-canvas]',
+    reason: 'a drawing: its cards stand where the graph puts them',
+  },
+  {
+    selector: '.usage-jobs-bars, .usage-jobs-labels, .usage-day-bars, .journey__scroll, .cz-stage',
+    reason: 'a chart or a picture of the app: its parts stand where the numbers put them',
+  },
+  {
+    selector: '.bold-desk',
+    reason: 'a screen of an agent: a picture',
+  },
+  {
+    selector: '.bold-add-dialog, .bold-start-dialog',
+    checks: ['columns'],
+    reason: 'forms with fields next to each other; in the first the picture of the agent, centred',
+  },
+  {
+    selector: '.bold-chat-row',
+    checks: ['columns'],
+    reason: 'the dot of a room stands in the middle of the place the agents’ icons fill',
+  },
+  {
+    selector: '.bold-topic-divider',
+    checks: ['lists'],
+    reason: 'a heading in the middle of its line',
+  },
+  {
+    selector: '.file-tree',
+    checks: ['columns', 'lists'],
+    reason: 'a tree: each folder stands one step in',
+  },
+  {
+    selector: '.seg, .bold-add-from',
+    checks: ['columns', 'lists'],
+    reason: 'one choice of a few is a control, not a card',
+  },
+  {
+    selector:
+      '.bold-tb-board, .bold-agent-menu, .bold-acts, .usage-table-scroll, .journey__table-scroll',
+    checks: ['edges', 'frame'],
+    reason:
+      'wider than a phone by design and moved with a finger: columns of tasks, links, tables, what one can do with a message',
+  },
+  {
+    selector: '.cm-editor, .chat-code, pre, .chat-markdown, .xterm',
+    reason: 'written text and code: lists, quotes and lines have indents of their own',
+  },
+  {
+    selector: '.bold-rail',
+    checks: ['gaps', 'edges'],
+    reason:
+      'prototype: groups with more room between them, and items 68 px wide, in which “Connectors” has 2.5 px at each side',
+  },
+  {
+    selector: '.chat-composer-box',
+    checks: ['lists'],
+    reason:
+      'the message box is a field, not a card of the conversation: 20 px inside, by the spacing table of RT.U1-8',
+  },
+]

@@ -88,9 +88,18 @@
 }
 
 [data-ui='bold'] .bold-agent-section :is(.card, .team-card, .bold-agent-tile) {
+  border: 1px solid transparent;
   --panel: var(--tile);
   --field: var(--on-tile);
   background: var(--panel);
+}
+
+/* A tile's title is a step under its section's. */
+[data-ui='bold'] .bold-agent-section :is(.card, .team-card, .bold-agent-tile) > :is(h2, h3) {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 [data-ui='bold'] .bold-agent-section.card {
@@ -129,13 +138,6 @@
   align-items: flex-start;
   gap: var(--s2);
   min-width: 0;
-}
-
-[data-ui='bold'] .bold-agent-summary h3 {
-  margin: 0;
-  font-family: var(--font-d);
-  font-size: 18px;
-  letter-spacing: -0.02em;
 }
 
 [data-ui='bold'] .bold-agent-summary-text {
@@ -246,58 +248,6 @@
 
 [data-ui='bold'] .bold-agent-files label {
   font-size: 14px;
-}
-
-/* Model rows */
-[data-ui='bold'] .bold-model-rows {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The label over what it is now, its button at the right. */
-[data-ui='bold'] .bold-model-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px var(--s4);
-  padding: var(--s3) 0;
-  border-bottom: 1px solid var(--line);
-}
-
-[data-ui='bold'] .bold-model-rows > :first-child {
-  padding-top: 0;
-}
-
-[data-ui='bold'] .bold-model-rows > :last-child {
-  border-bottom: 0;
-}
-
-[data-ui='bold'] .bold-model-label {
-  grid-column: 1;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-[data-ui='bold'] .bold-model-value {
-  grid-column: 1;
-  grid-row: 2;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-[data-ui='bold'] .bold-model-note {
-  display: block;
-}
-
-[data-ui='bold'] .bold-model-btn {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-[data-ui='bold'] .bold-model-form {
-  grid-column: 1 / -1;
-  min-width: 0;
-  padding-top: var(--s3);
 }
 
 @media (max-width: 860px) {

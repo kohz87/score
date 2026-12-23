@@ -36,13 +36,13 @@ const profile: AgentProfile = {
   workspace: null,
   screen: false,
 }
-function openScoreAgent() {
+function openScoreAgent(profileReply = () => Response.json(profile)) {
   teamState.agentsReply = () => Response.json({ asOfSeq: 1, items: [scoreAgent] })
   teamState.detailReply = () => Response.json(scoreAgent)
   const rest = globalThis.fetch
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input), 'http://x')
-    if (pathname === '/api/agents/builder/profile') return Promise.resolve(Response.json(profile))
+    if (pathname === '/api/agents/builder/profile') return Promise.resolve(profileReply())
     if (pathname === '/api/model-providers')
       return Promise.resolve(Response.json({ items: [provider({ local: true })] }))
     return rest(input, init)
@@ -105,9 +105,15 @@ test('RT.R4-9: its memory, skills and helpers are on its page, as its engine has
   await screen.findByRole('button', { name: 'Open memory' })
   expect(screen.getByRole('button', { name: 'Manage skills' })).toBeDefined()
   expect(document.querySelectorAll('#agent-memory-skills')).toHaveLength(1)
-  expect(
-    within(document.getElementById('agent-model')!).getByRole('heading', { name: 'Subagents' }),
-  ).toBeDefined()
+  const runsOn = within(document.getElementById('agent-model')!)
+  expect(await runsOn.findByText('Subagents')).toBeDefined()
+  expect(runsOn.getByRole('button', { name: 'Edit subagents' })).toBeDefined()
+})
+
+test('RT.U1-23: its helpers can be set while its profile can’t be read', async () => {
+  openScoreAgent(() => new Response('{}', { status: 500 }))
+  expect(await screen.findByRole('button', { name: 'Edit subagents' })).toBeDefined()
+  expect(screen.queryByText('Engine')).toBeNull()
 })
 
 test('the same patterns do find those controls on a Hermes agent’s page', async () => {

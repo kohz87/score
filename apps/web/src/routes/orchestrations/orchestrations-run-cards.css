@@ -46,7 +46,7 @@
 }
 
 /* 3.13: the job's check card */
-.orch-check {
+section.orch-check {
   background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
@@ -61,7 +61,7 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.orch-check .orch-mono {
+section.orch-check .orch-mono {
   overflow-wrap: anywhere;
 }
 .orch-check-runs {

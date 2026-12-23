@@ -103,13 +103,13 @@ test('This computer shows what is weaker and asks for the password; Cancel takes
   expect(by('PATCH')).toEqual([])
 })
 
-test('a folder: made by Score, or a path; the warning stands there either way', async () => {
+test('NEW U1-23c: a folder made by Score, or a path; the warning stands there only with a folder', async () => {
   const { by } = open({
     'POST agents/helper/profile/workspace': () =>
       Response.json({ ...profile, workspace: '/data/helper' }),
   })
   await network()
-  expect(screen.getByRole('note').textContent).toMatch(/Git settings and scripts/)
+  expect(screen.queryByRole('note')).toBeNull()
   fireEvent.click(button('Make a folder'))
   expect(await screen.findByText('Made a folder for it.')).toBeDefined()
   expect(screen.getByRole('note').textContent).toMatch(/Git settings and scripts/)

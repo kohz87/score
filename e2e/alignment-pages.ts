@@ -1,0 +1,293 @@
+import { expect, type Page } from '@playwright/test'
+import { composerOf, makeDirectChat, showInfo, streamOf } from './bold-chat-helpers.ts'
+import { approval, exchange, roomJobs } from './bold-needs-you-helpers.ts'
+import { openBoldRoomWith } from './bold-room-fixtures.ts'
+import { makeWorker, send } from './score-worker.ts'
+import { openSearch } from './shell.ts'
+import { panel } from './v2-panel-helpers.ts'
+
+// RT.U1-23: every page of the shell, and how to get there with the made-up data. The first list is on the server of the
+// Hermes sample team, the second on the server of Score's own agents (playwright.config.ts).
+
+export interface Place {
+  name: string
+  open(page: Page): Promise<unknown>
+  /** A page with a title of its own, which stands where every page's title stands. */
+  frame?: 'page' | 'tool'
+}
+
+const go = (path: string, ready?: (page: Page) => Promise<unknown>) => async (page: Page) => {
+  await page.goto(path)
+  await ready?.(page)
+}
+const heading = (name: string | RegExp) => (page: Page) =>
+  expect(page.getByRole('heading', { name, level: 1 }).first()).toBeVisible()
+const web = { 'x-score-client': 'web' }
+
+const at = '2026-10-24T10:20:00.000Z'
+const made = (path: string, source: 'handed' | 'written') => ({
+  ...{ key: `file:builder/${path}`, source, agentId: 'builder', name: path.split('/').at(-1) },
+  ...{ target: { kind: 'workspace', path }, size: null, at },
+  draftId: source === 'handed' ? `draft:m1:${path}` : null,
+  ...{ fromCommand: false, removed: false },
+})
+const site = {
+  ...{ jobId: 'job-notes', title: 'A small site', isDefault: false, at, more: false, outside: 0 },
+  ...{ pages: [], cut: false },
+  files: [
+    made('site/index.html', 'handed'),
+    made('site/README.md', 'written'),
+    made('site/data/stops.csv', 'written'),
+  ],
+}
+
+const blocked = {
+  ...{ id: 't-blocked', key: 'T-40', title: 'Send the notes', column: 'needs_you', roomId: null },
+  ...{ hermesStatus: 'blocked', assignee: 'builder', reviewer: null, progress: null, note: null },
+  ...{ badge: { kind: 'blocked', label: 'Needs a token' }, elapsedSec: 0, updatedAt: at },
+}
+
+/** The room of everyone: a conversation, two things that wait, and files that an earlier job made. */
+export async function room(page: Page) {
+  await openBoldRoomWith(
+    page,
+    {
+      jobs: roomJobs(),
+      exchanges: [exchange('exchange-1')],
+      approvals: [approval('approval-package', 'May I install a package?')],
+    },
+    async (frame) => {
+      await frame.route('**/api/rooms/team-room/results**', (route) =>
+        route.fulfill({ json: { asOfSeq: 1, jobs: [site], nextCursor: null } }),
+      )
+      await frame.route('**/api/agents/builder/workspace/file**', (route) =>
+        route.fulfill({
+          headers: { etag: '"1"', 'content-type': 'text/plain; charset=utf-8' },
+          body: '# Harbour walk\n\nA page and a map.',
+        }),
+      )
+    },
+  )
+  await page.goto('/b?job=job-activity')
+  await expect(composerOf(page)).toBeVisible()
+  await page.waitForLoadState('networkidle')
+}
+async function tab(page: Page, name: string) {
+  const chosen = panel(page).getByRole('tab', { name })
+  if (!(await chosen.isVisible().catch(() => false))) await showInfo(page)
+  if ((await chosen.getAttribute('aria-selected')) !== 'true') await chosen.click()
+}
+
+const settings = [
+  'connections',
+  'workspaces',
+  'tools',
+  'rules',
+  'notifications',
+  'look',
+  'security',
+]
+  .concat(['computer', 'advanced', 'system'])
+  .map((section): Place => ({
+    name: `settings-${section}`,
+    open: go(`/b/settings/${section}`, (page) =>
+      expect(page.locator('.setmain').getByRole('heading').first()).toBeVisible(),
+    ),
+  }))
+
+export const samplePlaces: Place[] = [
+  { name: 'chat-room', open: room },
+  ...['Results', 'Files', 'Activity', 'Info'].map((name): Place => ({
+    name: `panel-${name.toLowerCase()}`,
+    open: async (page) => {
+      await room(page)
+      await tab(page, name)
+    },
+  })),
+  {
+    name: 'panel-file',
+    open: async (page) => {
+      await room(page)
+      await tab(page, 'Results')
+      await panel(page)
+        .getByRole('link', { name: /README\.md/ })
+        .click()
+      await expect(panel(page).getByText('Harbour walk')).toBeVisible()
+    },
+  },
+  { name: 'agents', open: go('/b/agents', heading('Agents')), frame: 'page' },
+  {
+    name: 'agent-hermes',
+    open: go('/b/agents/builder', (page) =>
+      expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible(),
+    ),
+  },
+  {
+    name: 'agent-adding',
+    open: go('/b/agents?add=agent', (page) =>
+      expect(page.getByRole('dialog', { name: 'Add an agent' })).toBeVisible(),
+    ),
+  },
+  { name: 'tasks', open: go('/b/tasks', heading('Tasks')), frame: 'page' },
+  {
+    name: 'task-new',
+    open: async (page) => {
+      await page.goto('/b/tasks')
+      await page
+        .getByRole('button', { name: /New task/ })
+        .first()
+        .click()
+      await expect(page.getByRole('dialog').first()).toBeVisible()
+    },
+  },
+  { name: 'workflows', open: go('/b/workflows', heading('Workflows')), frame: 'tool' },
+  { name: 'workflow-new', open: go('/b/workflows/new') },
+  {
+    name: 'workflows-scheduled',
+    open: go('/b/workflows/scheduled', heading('Workflows')),
+    frame: 'tool',
+  },
+  { name: 'workflows-runs', open: go('/b/workflows/runs', heading('Workflows')), frame: 'tool' },
+  {
+    name: 'needs-you',
+    open: async (page) => {
+      // A task that waits beside the requests: its card begins with another kind of icon.
+      await page.route('**/api/tasks?needsYou=true', async (route) => {
+        const snapshot = await (await route.fetch()).json()
+        const columns = { ...snapshot.columns, needs_you: [blocked] }
+        await route.fulfill({ json: { ...snapshot, columns } })
+      })
+      await go('/b/needs-you', heading('Needs you'))(page)
+      await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible()
+    },
+    frame: 'page',
+  },
+  { name: 'knowledge', open: go('/b/knowledge', heading('Knowledge')) },
+  {
+    name: 'knowledge-note',
+    open: async (page) => {
+      await page.goto('/b/knowledge')
+      await page.locator('.bold-knowledge-row').first().click()
+      await expect(page).toHaveURL(/note=/)
+    },
+  },
+  { name: 'screens', open: go('/b/screens', heading('Screens')), frame: 'page' },
+  { name: 'screen', open: go('/b/screen/builder') },
+  { name: 'reports', open: go('/b/reports?range=7d', heading('Reports')), frame: 'page' },
+  {
+    name: 'reports-journey',
+    open: go('/b/reports?tab=journey', heading('Reports')),
+    frame: 'page',
+  },
+  { name: 'connectors', open: go('/b/connectors', heading('Connectors')), frame: 'page' },
+  { name: 'search', open: async (page) => (await page.goto('/b'), await openSearch(page)) },
+  ...settings,
+  { name: 'customizer', open: go('/b/settings/look/customize') },
+]
+
+let made_: { agent: string; chat: string; coder: string } | null = null
+/** One Score agent with a folder and a chat, one coding agent and one connector, made once in a run. */
+async function team(page: Page) {
+  if (made_) return made_
+  const agent = await makeWorker(page)
+  const chat = await makeDirectChat(page, agent, 'A page')
+  await page.goto(`/b?with=${agent}&chat=${chat.id}`)
+  await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
+  await send(page, 'Make a page [fake:page]')
+  await expect(streamOf(page).getByRole('button', { name: 'Preview', exact: true })).toBeEnabled({
+    timeout: 20_000,
+  })
+  const coder = `coder-${Date.now().toString(36)}`
+  const make = async (path: string, data: object) =>
+    expect([200, 201, 409]).toContain(
+      (await page.request.post(`/api/${path}`, { headers: web, data })).status(),
+    )
+  await make('coding-agents', {
+    ...{ id: coder, name: coder, runtime: 'codex', acknowledgeReads: true },
+    style: { color: '#19C39A', shape: 'hexagon' },
+  })
+  const url = 'https://mcp.example.com/mcp'
+  await make('mcp-servers', { id: 'tickets', label: 'Tickets', url, local: false, auth: 'none' })
+  return (made_ = { agent, chat: chat.id, coder })
+}
+export const own =
+  (path: (made: { agent: string; chat: string; coder: string }) => string) => async (page: Page) =>
+    page.goto(path(await team(page)))
+
+export const ownPlaces: Place[] = [
+  {
+    name: 'chat-direct',
+    open: async (page) => {
+      await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
+      await expect(
+        streamOf(page).getByRole('button', { name: 'Preview', exact: true }),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'chat-empty',
+    open: async (page) => {
+      await own(({ agent }) => `/b?with=${agent}`)(page)
+      await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
+    },
+  },
+  ...['Results', 'Files', 'Info'].map((name): Place => ({
+    name: `direct-${name.toLowerCase()}`,
+    open: async (page) => {
+      await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
+      await expect(
+        streamOf(page).getByRole('button', { name: 'Preview', exact: true }),
+      ).toBeVisible()
+      await tab(page, name)
+    },
+  })),
+  {
+    name: 'panel-page',
+    open: async (page) => {
+      await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
+      await streamOf(page)
+        .getByRole('link', { name: 'Open larger', exact: true })
+        .or(streamOf(page).getByRole('button', { name: 'Preview', exact: true }))
+        .first()
+        .click()
+      const larger = streamOf(page).getByRole('link', { name: 'Open larger', exact: true })
+      await larger.click()
+      await expect(panel(page).locator('iframe')).toBeVisible()
+    },
+  },
+  {
+    name: 'agent-score',
+    open: async (page) => {
+      await own(({ agent }) => `/b/agents/${agent}`)(page)
+      await expect(page.getByRole('heading', { name: 'Safety', exact: true })).toBeVisible()
+    },
+  },
+  {
+    name: 'agent-coding',
+    open: async (page) => {
+      await own(({ coder }) => `/b/agents/${coder}`)(page)
+      await expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible()
+    },
+  },
+  {
+    name: 'agent-adding-score',
+    open: async (page) => {
+      await own(() => '/b/agents?add=agent')(page)
+      await page
+        .getByRole('dialog', { name: 'Add an agent' })
+        .getByRole('radio', { name: /Score runtime/ })
+        .click()
+    },
+  },
+  {
+    name: 'connector-new',
+    open: async (page) => {
+      await own(() => '/b/connectors')(page)
+      await page.getByRole('button', { name: 'Add your own' }).click()
+      await expect(page.getByRole('form', { name: 'Add a connector' })).toBeVisible()
+    },
+  },
+  { name: 'connector', open: own(() => '/b/connectors?connector=tickets') },
+  { name: 'settings-connections-own', open: own(() => '/b/settings/connections') },
+  { name: 'settings-computer-own', open: own(() => '/b/settings/computer') },
+]

@@ -3,10 +3,15 @@
 [data-ui='bold'] .bold-dm-privacy {
   margin-left: auto;
   display: inline-flex;
-  align-items: center;
+  /* Not centred: the words share the baseline of what stands before the label. */
+  align-items: baseline;
   gap: calc(6px * var(--bold-d, 1));
   font-size: 13px;
   white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-dm-privacy > svg {
+  align-self: center;
 }
 
 [data-ui='bold'] .btn.bold-dm-primary {
@@ -160,6 +165,7 @@
   border-radius: calc(12px * var(--bold-r, 1));
   background: var(--panel);
   color: var(--ink2);
+  padding-inline: calc(var(--s4) - 1px);
 }
 
 [data-ui='bold'] .bold-shared .chat-message-meta {
@@ -174,11 +180,19 @@
 }
 
 [data-ui='bold'] .bold-shared .chat-message-parts .bold-shared-part {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: var(--s3) var(--s4);
   border: 0;
   border-radius: 20px 20px 20px 6px;
   background: var(--field);
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--shared-color);
+}
+
+[data-ui='bold'] .bold-message .bold-shared-part.chat-compact > .chat-text {
+  padding: 0;
 }
 
 [data-ui='bold'] .bold-shared .chat-notice {

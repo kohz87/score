@@ -78,7 +78,7 @@ export function ModelSection({
   return (
     <section className="bold-agent-section" id="agent-model" aria-labelledby="agent-model-title">
       <h2 id="agent-model-title">Runs on</h2>
-      <div className="bold-model-rows">
+      <div className="bold-rows">
         <MoveOffer agentId={agent.id} onMove={onMove} />
         <ModelRow
           id="agent-model-model"
@@ -92,7 +92,7 @@ export function ModelSection({
                   · {agent.model.via ? `Through ${agent.model.via}.` : 'Provider unavailable.'}
                 </span>
               )}
-              <span className="small muted bold-model-note">
+              <span className="small muted bold-row-note">
                 Every chat uses this unless it sets its own with /model.
                 {following > 0 && (
                   <>
@@ -132,7 +132,7 @@ export function ModelSection({
           summary={
             <>
               {data ? (data.effort ?? '') || 'The model’s default' : 'Reading Hermes…'}
-              <span className="small muted bold-model-note">
+              <span className="small muted bold-row-note">
                 Every chat uses this unless it sets its own with /effort.
                 {differing > 0 && (
                   <>

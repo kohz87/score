@@ -100,7 +100,7 @@
 }
 
 [data-ui='bold'] .bold-capsule-faces .agent-glyph + .agent-glyph {
-  margin-left: -5px;
+  margin-left: -7px;
 }
 
 [data-ui='bold'] .bold-capsule-status {

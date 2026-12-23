@@ -10,6 +10,10 @@
   --s6: calc(32px * var(--bold-d, 1));
   --s7: calc(48px * var(--bold-d, 1));
 
+  /* A row's label column where a card is wide, and a field that stands under its label. */
+  --label-w: 160px;
+  --field-w: 320px;
+
   /* Corners: a card, and what sits inside one. */
   --r-card: calc(16px * var(--bold-r, 1));
   --r-in: calc(12px * var(--bold-r, 1));

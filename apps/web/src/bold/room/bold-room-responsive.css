@@ -49,19 +49,6 @@
     min-height: 44px;
   }
 
-  [data-ui='bold'] .bold-job-tabs,
-  [data-ui='bold'] .bold-job-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-
-  [data-ui='bold'] .bold-job-tabs::-webkit-scrollbar,
-  [data-ui='bold'] .bold-job-filters::-webkit-scrollbar {
-    display: none;
-  }
-
   [data-ui='bold'] .bold-starters {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -20,6 +20,7 @@ import './styles/protected.css'
 import './styles/protected-setup.css'
 import './themes/variants.css'
 import './bold/bold-page.css'
+import './bold/parts/parts.css'
 import './shell/shell.css'
 
 import { QueryClientProvider } from '@tanstack/react-query'

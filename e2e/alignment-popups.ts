@@ -1,0 +1,56 @@
+import { expect, type Page } from '@playwright/test'
+import { own, room, type Place } from './alignment-pages.ts'
+
+/** What opens over a page: its menus and dialogs, each measured with the page under it. */
+const click = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name }).filter({ visible: true }).first().click()
+const menu = (page: Page) => expect(page.locator('[role="menu"]:visible').first()).toBeVisible()
+const dialog = (page: Page, name: string | RegExp) =>
+  expect(page.getByRole('dialog', { name })).toBeVisible()
+
+export const samplePopups: Place[] = [
+  {
+    name: 'menu-chat',
+    open: async (page) => (await room(page), await click(page, /^(Room|Chat) menu$/), menu(page)),
+  },
+  {
+    name: 'menu-attach',
+    open: async (page) => {
+      await room(page)
+      await click(page, 'Attach, voice and commands')
+      await expect(page.getByRole('button', { name: 'Start a run…' })).toBeVisible()
+    },
+  },
+  {
+    name: 'dialog-start-job',
+    open: async (page) => (await page.goto('/b?start=job'), dialog(page, 'Start a job')),
+  },
+  {
+    name: 'menu-agent',
+    open: async (page) => {
+      await page.goto('/b/agents/builder')
+      await click(page, 'More actions')
+      await menu(page)
+    },
+  },
+  {
+    name: 'dialog-room',
+    open: async (page) => {
+      await room(page)
+      await click(page, /^(Room|Chat) menu$/)
+      await page.getByRole('menuitem', { name: 'Team lead…' }).click()
+      await expect(page.getByRole('dialog').first()).toBeVisible()
+    },
+  },
+]
+
+export const ownPopups: Place[] = [
+  {
+    name: 'dialog-engine',
+    open: async (page) => {
+      await own(({ agent }) => `/b/agents/${agent}`)(page)
+      await page.getByRole('combobox', { name: 'Engine' }).selectOption('codex')
+      await expect(page.getByRole('dialog').first()).toBeVisible()
+    },
+  },
+]
