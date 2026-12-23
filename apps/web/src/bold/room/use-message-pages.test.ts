@@ -1,9 +1,9 @@
 import type { Message } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { mergePages } from './chat-run.ts'
 import type { PageState } from './room-message-pages.tsx'
 import { makeMessage } from './room-test-utils.tsx'
-import { mergePages } from './use-message-pages.ts'
 
 // The stream and the side panel read the same pages through one function, so they can't disagree on what the chat holds.
 test('pages merge to each message once, the later page’s copy, oldest first, whatever the pages’ order', () => {

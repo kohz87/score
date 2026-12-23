@@ -198,6 +198,8 @@ export interface CodingDriver {
   /** True when the agent can read files outside its workspace at this level, so adding it needs the person's
    *  acknowledgement (every runtime today). */
   readonly requiresReadAck: (permission: CodingPermission) => boolean
+  /** What the person is asked to confirm, where it isn't that the agent can read every file of theirs. */
+  readonly acknowledge?: string
   /** Whether the CLI can print its own quota, and how (never a model turn). */
   readonly usage?: { args: readonly string[]; parse(output: string): UsageReading }
   /**
@@ -229,6 +231,8 @@ export interface CodingDriver {
   readonly instructions?: 'file'
   /** What Score asks of this CLI with every message at a level, in one or two sentences; null for nothing. */
   levelNote?(permission: CodingPermission): string | null
+  /** Its turns run only inside Score's own lock (RT.CC-4), at every level it offers; without the lock there is no turn. */
+  readonly onlyLocked?: true
   /** It may keep a plan in its own folder and answer with the address of that; the chat then says so. */
   readonly keepsOwnPlans?: true
   /** Argument vector after the executable. The prompt is never in it: it goes to stdin. */

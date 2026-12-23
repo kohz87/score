@@ -1,5 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { z } from 'zod'
 import {
   PageSchema,
   createRoomsTestHelpers,
@@ -96,4 +97,57 @@ test('message pages partition the room: no gaps, no overlaps, each page within i
     ),
     { numRuns: 15 },
   )
+})
+
+// RT.U1-33. What a browser holds, and what came after it, in one read: gapless, and it says when more is left out.
+test('a read from a message gives it and all that came after, up to a place, and where to read on before it', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 1, max: 9 }),
+      fc.nat(),
+      fc.option(fc.nat()),
+      fc.boolean(),
+      async (count, start, end, gone) => {
+        const room = await create(`team-${rooms++}`)
+        const run = runs++
+        const ids = Array.from({ length: count }, (_, index) => `f${run}-${index}`)
+        for (const id of ids) await agentMessage(room.id, id)
+        const from = start % count
+        const to = end === null ? count : end % count
+        // The place stays when its message is deleted.
+        if (gone)
+          db.tx((sqlite) =>
+            sqlite.prepare("UPDATE messages SET deleted_at = 'x' WHERE id = ?").run(ids[from]!),
+          )
+        const before = end === null ? '' : `&before=id:${ids[to]}`
+        const response = await get(`/api/rooms/${room.id}/messages?from=${ids[from]}${before}`)
+        const page = PageSchema.extend({ later: z.boolean().optional() }).parse(response.json())
+        const expected = ids.slice(from + (gone ? 1 : 0), to).reverse()
+        expect(page.items.map((message) => message.id)).toEqual(expected)
+        expect(page.later).toBeUndefined()
+        expect(page.nextCursor === null).toBe(from === 0)
+        if (!page.nextCursor) return
+        const rest = await get(`/api/rooms/${room.id}/messages?before=${page.nextCursor}`)
+        const older = PageSchema.parse(rest.json()).items.map((message) => message.id)
+        expect(older).toEqual(ids.slice(0, from).reverse())
+      },
+    ),
+    { numRuns: 25 },
+  )
+})
+
+test('a read from a message stops at 500 and says so; one the chat never had is refused', async () => {
+  const room = await create(`team-${rooms++}`)
+  const ids = Array.from({ length: 503 }, (_, index) => `l-${String(index).padStart(3, '0')}`)
+  for (const id of ids) await agentMessage(room.id, id)
+  const read = async (from: string) =>
+    (await get(`/api/rooms/${room.id}/messages?from=${from}&all=1`)).json<{
+      items: { id: string }[]
+      later?: boolean
+    }>()
+  const page = await read('l-001')
+  expect(page.items.map(({ id }) => id)).toEqual(ids.slice(1, 501).reverse())
+  expect(page.later).toBe(true)
+  expect((await read('l-003')).later).toBeUndefined()
+  expect((await get(`/api/rooms/${room.id}/messages?from=nobody`)).statusCode).toBe(400)
 })

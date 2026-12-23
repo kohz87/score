@@ -1,6 +1,6 @@
 import type { AgentSummary, Message, RoomVersion } from '@score/contract'
 import { useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
-import { roomChatMessagesQuery } from '../room/room-queries.ts'
+import { roomChatMessagesQuery } from '../room/chat-page-queries.ts'
 import { MessageEditBox, type MessageGone } from './MessageEditBox.tsx'
 import { textOf } from './edit-model.ts'
 import { editOf, editSent, leaveRoom, useEditedMessages } from './edit-store.ts'

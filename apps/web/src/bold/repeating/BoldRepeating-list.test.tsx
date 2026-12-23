@@ -139,8 +139,20 @@ test('Run now posts once with a key; a recipe runs through its schedule', async 
 
 test('an empty list says so and still offers the new job', async () => {
   mount()
-  expect(await screen.findByText(/No schedules yet/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'New schedule' })).toBeTruthy()
+  const said = await screen.findByText(/No schedules yet/)
+  // U1-33: the one button stands in the middle, under the sentence.
+  const button = screen.getByRole('button', { name: 'New schedule' })
+  expect(button.parentElement).toBe(said.parentElement)
+  expect(button.parentElement!.className).toBe('page-empty')
+})
+
+test('U1-33: with a schedule the button stands at the head of the list', async () => {
+  seed()
+  mount()
+  await listed()
+  const button = screen.getByRole('button', { name: 'New schedule' })
+  expect(button.closest('.bold-wfp-lede-row')).toBeTruthy()
+  expect(document.querySelector('.page-empty')).toBeNull()
 })
 
 test('on a phone the list is the same cards', async () => {
@@ -186,8 +198,11 @@ test('the first job on an empty list opens its panel on a wide page', async () =
   fireEvent.click(screen.getByRole('button', { name: 'New schedule' }))
   const panel = await screen.findByRole('complementary', { name: 'New schedule' })
   expect(within(panel).getByRole('button', { name: 'Save' })).toBeTruthy()
+  expect(screen.queryByText(/No schedules yet/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'New schedule' })).toBeTruthy()
   fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('complementary')).toBeNull()
+  expect(screen.getByRole('button', { name: 'New schedule' })).toBeTruthy()
 })
 
 test('rows say whether the model follows the agent or is pinned', async () => {

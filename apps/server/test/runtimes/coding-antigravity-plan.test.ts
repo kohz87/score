@@ -1,7 +1,11 @@
 import fc from 'fast-check'
 import { homedir } from 'node:os'
 import { expect, test } from 'vitest'
-import { ANSWER_HERE, antigravityDriver } from '../../src/runtimes/coding/antigravity.ts'
+import {
+  ANSWER_HERE,
+  NO_COMMANDS,
+  antigravityDriver,
+} from '../../src/runtimes/coding/antigravity.ts'
 import { DRIVERS } from '../../src/runtimes/coding/drivers.ts'
 import { ownPlanNote } from '../../src/runtimes/coding/service-cli.ts'
 import {
@@ -23,7 +27,7 @@ setupCodingRuntime()
 const NOTE = 'Antigravity kept a plan of its own in its own folder, which Score doesn’t open.'
 const said = (nth: number) => JSON.stringify(replies()[nth]!.parts)
 
-test('Read only asks for the answer itself with every message, the other levels ask for nothing', async () => {
+test('Read only asks for the answer itself with every message, Workspace write for no commands', async () => {
   setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only,workspace-write,full')
   await agy()
   await makeRoom()
@@ -36,8 +40,7 @@ test('Read only asks for the answer itself with every message, the other levels 
     expect(prompt.split(ANSWER_HERE)).toHaveLength(2)
   }
   expect(calls()[1]!.args).toContain('--conversation')
-  for (const level of ['workspace-write', 'full'] as const)
-    expect(antigravityDriver.levelNote!(level)).toBeNull()
+  expect(antigravityDriver.levelNote!('workspace-write')).toBe(NO_COMMANDS)
   for (const runtime of ['claude-code', 'codex'] as const)
     expect(DRIVERS[runtime].levelNote).toBeUndefined()
 })

@@ -68,7 +68,8 @@ export const claudeDriver: CodingDriver = {
   // decision 77.
   // 2.1.301: real read-only turn on 2026-10-16 (owner-approved), record shapes unchanged. 2.1.302: a read-only turn and a
   // workspace-write turn with a sub-agent on 2026-10-17 (decision 95), both replayed without loss.
-  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302'],
+  // 2.1.355: both levels, resuming, two at once and turned off, with the real program (docs/runbooks/RT.CC-real-check.md).
+  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355'],
   supported: true,
   quota: 'Uses your Claude plan quota (the CLI’s own login).',
   promptVia: 'stdin',
@@ -103,8 +104,9 @@ export const claudeDriver: CodingDriver = {
         break
     }
     if (options.settingsPath) args.push('--settings', options.settingsPath)
-    // A worker uses no MCP server the person configured for their own sessions (7.7b §3).
-    if (options.worker) args.push('--strict-mcp-config')
+    // No agent uses an MCP server the person connected for their own sessions (7.7b §3; chats too since RT.CC-4: with
+    // 2.1.355 a server of the person's account was among the tools of an agent that may write).
+    args.push('--strict-mcp-config')
     args.push(
       '--disallowed-tools',
       [
@@ -132,7 +134,9 @@ export const claudeDriver: CodingDriver = {
     // `--permission-mode` still offers dontAsk, acceptEdits and bypassPermissions (it adds auto and manual, never sent);
     // `--tools`, `--disallowed-tools`, `--settings`, `--system-prompt-snapshot`, `--resume` unchanged. New opt-in flags
     // (`--restricted`, `--safe-mode`) aren't used.
-    versions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.311'],
+    // 2.1.355 (2026-12-24, the real program with an agent's own arguments): with `--strict-mcp-config` no tool of any MCP
+    // server was among its tools; without it one of the person's account was.
+    versions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.311', '2.1.355'],
     neutralised: [
       {
         source: 'MCP servers (user, project, local and managed)',

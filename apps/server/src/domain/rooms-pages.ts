@@ -40,6 +40,57 @@ export function decodeMessageCursor(sqlite: DatabaseSync, value: string, roomId:
   }
 }
 
+type Place = { createdAt: string; id: string }
+const cursorAt = (roomId: string, { createdAt, id }: Place) =>
+  Buffer.from(JSON.stringify({ roomId, createdAt, id })).toString('base64url')
+
+function scopeOf(sqlite: DatabaseSync, roomId: string, jobId: string | undefined, all: boolean) {
+  roomRow(sqlite, roomId)
+  const job = all ? '' : (jobId ?? defaultJobId(sqlite, roomId) ?? '')
+  // A deleted job's messages leave with it, so a message whose job is deleted is left out here too.
+  const scope = all
+    ? 'room_id = ? AND deleted_at IS NULL AND (job_id IS NULL OR job_id IN (SELECT id FROM jobs WHERE room_id = messages.room_id AND deleted_at IS NULL))'
+    : 'room_id = ? AND job_id = ? AND deleted_at IS NULL'
+  return { job, scope, scopeArgs: all ? [roomId] : [roomId, job] }
+}
+
+/** The most a read `from` a message gives: as many as a browser holds of a chat's newest messages. */
+const FROM_LIMIT = 500
+
+/**
+ * RT.U1-33: the message at `place` and what came after it, up to `before`, in one read, so a browser that missed events gets back what
+ * it holds without a gap. `later`: there is more after these.
+ */
+export function messagesFrom(
+  sqlite: DatabaseSync,
+  roomId: string,
+  place: Place,
+  before?: Place,
+  jobId?: string,
+  all = false,
+) {
+  const { job, scope, scopeArgs } = scopeOf(sqlite, roomId, jobId, all)
+  const rows = sqlite
+    .prepare(
+      `SELECT * FROM messages WHERE ${scope} AND (created_at, id) >= (?, ?) ${before ? 'AND (created_at, id) < (?, ?) ' : ''}ORDER BY created_at, id LIMIT ?`,
+    )
+    .all(
+      ...scopeArgs,
+      ...[place.createdAt, place.id],
+      ...(before ? [before.createdAt, before.id] : []),
+      FROM_LIMIT + 1,
+    )
+  const older = sqlite
+    .prepare(`SELECT 1 FROM messages WHERE ${scope} AND (created_at, id) < (?, ?) LIMIT 1`)
+    .get(...scopeArgs, place.createdAt, place.id)
+  return {
+    items: messagesToRead(sqlite, rows.slice(0, FROM_LIMIT).reverse()),
+    nextCursor: older ? cursorAt(roomId, place) : null,
+    jobId: job || null,
+    ...(rows.length > FROM_LIMIT ? { later: true } : {}),
+  }
+}
+
 export function messagePage(
   sqlite: DatabaseSync,
   roomId: string,
@@ -50,13 +101,7 @@ export function messagePage(
   /** 3.22.0: every non-deleted job of the room in one time-ordered read (a chat is one conversation). */
   all = false,
 ) {
-  roomRow(sqlite, roomId)
-  const job = all ? '' : (jobId ?? defaultJobId(sqlite, roomId) ?? '')
-  // A deleted job's messages leave with it, so a message whose job is deleted is left out here too.
-  const scope = all
-    ? 'room_id = ? AND deleted_at IS NULL AND (job_id IS NULL OR job_id IN (SELECT id FROM jobs WHERE room_id = messages.room_id AND deleted_at IS NULL))'
-    : 'room_id = ? AND job_id = ? AND deleted_at IS NULL'
-  const scopeArgs = all ? [roomId] : [roomId, job]
+  const { job, scope, scopeArgs } = scopeOf(sqlite, roomId, jobId, all)
   const rows = before
     ? sqlite
         .prepare(
@@ -68,12 +113,7 @@ export function messagePage(
         .all(...scopeArgs, limit + 1)
   const items = messagesToRead(sqlite, rows.slice(0, limit))
   const last = items.at(-1)
-  const nextCursor =
-    rows.length > limit && last
-      ? Buffer.from(JSON.stringify({ roomId, createdAt: last.createdAt, id: last.id })).toString(
-          'base64url',
-        )
-      : null
+  const nextCursor = rows.length > limit && last ? cursorAt(roomId, last) : null
   return { items, nextCursor, jobId: job || null }
 }
 

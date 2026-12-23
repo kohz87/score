@@ -11,7 +11,7 @@ import {
 import { apiFetch } from '../../data/api.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import { readApprovalsPage } from '../../data/unread-approvals.ts'
-import { withNewest } from './page-bound.ts'
+import { withNewest, type Place } from './page-bound.ts'
 
 const MessagesSnapshotSchema = MessagePageSchema
 
@@ -68,9 +68,14 @@ export type MessagePageData = {
   typing: Record<string, string>
   /** The job the page lists (the room's default job); absent from older servers. */
   jobId?: string | null
-  /** The page is full and newer messages wait on the server (page-bound.ts); `sentLater`: one of them is your own. */
-  later?: boolean
+  /** Where the page begins, which is where `nextCursor` goes on; its messages there can have been deleted since. */
+  start?: Place
+  /** Newer messages than this one wait on the server (page-bound.ts); `sentLater`: one of them is your own. */
+  later?: Place
   sentLater?: boolean
+  /** Topics deleted since the page was read; `stale`: one of them came back, so the page has to be read again. */
+  goneJobs?: string[]
+  stale?: boolean
 }
 function applyLane(
   message: Message,
@@ -186,10 +191,10 @@ export function messagesQuery(roomId: string, before: string | null = null) {
     async fetch(signal) {
       const params = new URLSearchParams({ limit: '50' })
       if (before !== null) params.set('before', before)
-      const { asOfSeq, ...page } = MessagesSnapshotSchema.parse(
+      const { asOfSeq, items, nextCursor, jobId } = MessagesSnapshotSchema.parse(
         await apiFetch(`rooms/${encodeURIComponent(roomId)}/messages?${params}`, { signal }),
       )
-      return { asOfSeq, data: { ...page, typing: {} } }
+      return { asOfSeq, data: { items, nextCursor, jobId, typing: {} } }
     },
     types: [
       'message.created',

@@ -11,6 +11,7 @@ import {
   jobsUnreadBefore,
   markRoomRead,
   messagePage,
+  messagesFrom,
 } from '../../domain/rooms.ts'
 import { readResult } from '../../domain/step-results.ts'
 import { HttpError } from '../../errors.ts'
@@ -24,14 +25,17 @@ export function registerMessageReadRoutes(app: FastifyInstance, deps: RoomRouteD
   app.get('/api/rooms/:roomId/messages', async (request) => {
     const { roomId } = ParamsSchema.parse(request.params)
     const query = QuerySchema.parse(request.query)
-    const cursor = query.before
-    const before =
+    const placeAt = (cursor: string | undefined) =>
       cursor === undefined
         ? undefined
         : db.read((sqlite) => decodeMessageCursor(sqlite, cursor, roomId))
+    const before = placeAt(query.before)
+    const from = placeAt(query.from === undefined ? undefined : `id:${query.from}`)
     const all = query.all === '1'
     const page = snapshot(db, (sqlite) =>
-      messagePage(sqlite, roomId, query.limit, before, query.jobId, all),
+      from
+        ? messagesFrom(sqlite, roomId, from, before, query.jobId, all)
+        : messagePage(sqlite, roomId, query.limit, before, query.jobId, all),
     )
     // Acknowledge only what this snapshot returned; later arrivals must remain unread. An empty streaming
     // placeholder has no content yet, so read state stops before the oldest one (its answer is still unseen).

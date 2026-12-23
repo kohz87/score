@@ -29,6 +29,8 @@ const not = (known: string[]) => word.filter((name) => !known.includes(name))
 const strange = fc.oneof(
   not(['init', 'step_update', 'result']).map((event) => JSON.stringify({ event })),
   not(['user_input', 'agent_response', 'tool']).map((step_type) => step({ step_type })),
+  // Known only while it says nothing (RT.CC-4): `text_delta` is in this one.
+  fc.constant(step({ step_type: 'system_message' })),
   not(['ACTIVE', 'DONE', 'ERROR', 'FAILED', 'CANCELLED', 'CANCELED']).map((state) =>
     step({ state }),
   ),
@@ -47,6 +49,41 @@ test('one record more that Score doesn’t know, at any place: no success', () =
       expect(read([...lines.slice(0, at), record, ...lines.slice(at)]).counts).toBe(false)
     }),
     { numRuns: 500 },
+  )
+})
+
+test('the silent system message of a later turn is known, and no longer as soon as it carries anything to read (RT.CC-4)', () => {
+  const second = fixtureLines('antigravity-second')
+  expect(second.filter((line) => line.includes('system_message'))).toHaveLength(1)
+  expect(read(second)).toEqual({ lost: null, counts: true })
+  const events = second.flatMap(
+    (
+      (parser) => (line: string) =>
+        parser.parse(line)
+    )(createAntigravityParser('/work')),
+  )
+  expect(events.flatMap((event) => (event.kind === 'text' ? [event.text] : [])).join('')).toBe(
+    'Still here.\n',
+  )
+  const field = fc.constantFrom(
+    ...['text', 'text_delta', 'content', 'message', 'system_message', 'tool_name', 'tool_info'],
+  )
+  const value = fc.oneof(
+    fc.string({ minLength: 1 }),
+    fc.constantFrom({ name: 'run_command' }, ['x'], { deep: { text: 'x' } }),
+  )
+  fc.assert(
+    fc.property(field, value, (name, said) => {
+      const changed = second.map((line) => {
+        if (!line.includes('system_message')) return line
+        const record = JSON.parse(line) as { step_update: object }
+        return JSON.stringify({
+          ...record,
+          step_update: { ...record.step_update, [name]: said },
+        })
+      })
+      expect(read(changed).counts).toBe(false)
+    }),
   )
 })
 

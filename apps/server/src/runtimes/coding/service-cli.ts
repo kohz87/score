@@ -2,15 +2,13 @@ import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { driverFor } from './drivers.ts'
 import { isSwitched } from '../../engines/switches.ts'
+import { OWN_FOLDER } from '../confine/antigravity.ts'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { turnedOff } from './cli.ts'
 import { helpMismatch } from './help-check.ts'
 import { CodingRuntimeBase } from './service-base.ts'
 import type { ActiveRun } from './service-types.ts'
 import { getCodingAgent, type StoredCodingAgent } from './store.ts'
-
-/** Antigravity's, in the person's home. */
-const OWN_FOLDER = '.gemini'
 
 /**
  * What the chat adds when an answer of Antigravity names a file in the program's own folder: in "Read only" it may keep a plan
@@ -51,11 +49,12 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
         // Turned off (RT.E1) is not "not installed": an executor ends the step on it instead of trying again.
         cause: this.deps.locator.offers(driver) ? 'cli_missing' : 'engine_off',
       }
-    if (!this.deps.locator.verifiedPermissions(driver).includes(agent.permission))
+    const level = this.deps.locator.levelProblem(driver, agent.permission)
+    if (level !== null)
       return {
         code: 'permission_unverified',
-        message: `${driver.label} is not verified for ${agent.permission} access yet`,
-        notice: `${driver.label} is not verified for ${agent.permission} access yet. Open this agent in Team and pick a verified level.`,
+        message: level,
+        notice: `${level} You can change it on the agent’s page, under Access.`,
         cause: 'reach_unverifiable',
       }
     // 3.15.3 (decision 157): a version newer than the tested ones runs without asking unless it is broken: the help check
@@ -172,7 +171,7 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     return [
       join(home, '.claude', '.credentials*'),
       join(home, '.codex', 'auth*'),
-      // Antigravity's sign-in and config live under ~/.gemini (no deny rules in agy itself: its sandbox is the barrier).
+      // Antigravity's sign-in and config live under ~/.gemini (no deny rules in agy itself: Score's lock is the barrier).
       join(home, OWN_FOLDER, 'antigravity-cli', '**'),
       join(home, OWN_FOLDER, '**'),
     ]

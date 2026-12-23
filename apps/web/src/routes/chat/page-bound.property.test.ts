@@ -34,7 +34,7 @@ test('the newest page stays bounded, and every message is in it, before its curs
         else if (one === 'send') {
           const mine = message(server.length, 'you')
           page = { ...page, items: [{ ...mine, id: 'pending-1' }, ...page.items] }
-          const waited = page.later === true
+          const waited = page.later !== undefined
           server.push(mine)
           page = reduceMessages(page, created(mine, server.length), 'r', true)
           expect(page.items[0]).toBe(mine)
@@ -53,7 +53,7 @@ test('the newest page stays bounded, and every message is in it, before its curs
         const newestHeld = page.items.filter((item) => item.author.kind === 'agent')[0]
         for (const item of server) {
           if (held.has(item.id) || (at && older(item, at))) continue
-          expect(page.later).toBe(true)
+          expect(page.later).toBeDefined()
           if (newestHeld) expect(older(newestHeld, item)).toBe(true)
         }
       }

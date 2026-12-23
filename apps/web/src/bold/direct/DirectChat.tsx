@@ -33,7 +33,7 @@ export function DirectChat(props: DirectChatProps) {
         </p>
       </>
     )
-  if (direct.status === 'error')
+  if (direct.status === 'error' && !direct.data)
     return (
       <>
         {bar}

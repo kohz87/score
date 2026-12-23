@@ -109,6 +109,20 @@ const empty: Place[] = [
     },
     frame: 'page',
   },
+  {
+    name: 'apps-empty',
+    open: without('/b/apps', '**/api/apps', { apps: [], scripts: { run: true } }, 'Apps'),
+    frame: 'page',
+  },
+  {
+    name: 'scheduled-empty',
+    open: async (page) => {
+      await page.route('**/api/recipe-schedules', (route) => route.fulfill({ json: { items: [] } }))
+      const none = { items: [], unreadable: [] }
+      await without('/b/workflows/scheduled', '**/api/routines', none, 'Workflows')(page)
+    },
+    frame: 'tool',
+  },
   { name: 'tasks-empty', open: everyTaskGone, frame: 'page' },
   {
     name: 'agents-empty',
@@ -204,8 +218,9 @@ export const samplePlaces: Place[] = [
         await route.fulfill({ json: { ...snapshot, columns } })
       })
       await page.goto('/b/needs-you')
-      await expect(page.getByRole('dialog', { name: 'Needs you' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible()
+      // The chat behind the panel has the same card, when it is drawn by then.
+      const waiting = page.getByRole('dialog', { name: 'Needs you' })
+      await expect(waiting.getByRole('button', { name: 'Unblock' })).toBeVisible()
     },
   },
   { name: 'knowledge', open: go('/b/knowledge', heading('Knowledge')) },
