@@ -32,6 +32,10 @@ const REFERENCES: Record<string, Record<string, What>> = {
   agents_proj: { id: 'changed', detail: 'changed' },
   approval_signals: { profile: 'hermes only', payload: 'hermes only' },
   approvals: { profile: 'checked', decision_by: 'no agent', target_kind: 'no agent' },
+  // Who drew it, whatever runs that agent now.
+  board_changes: { by_id: 'moves along' },
+  board_items: { by_id: 'moves along' },
+  board_links: { by_id: 'moves along' },
   bot_takeovers: { agent_id: 'hermes only', owner: 'no agent' },
   briefs: { started_by: 'history only' },
   chat_efforts: { agent_id: 'moves along' }, // checked against the new engine's levels at the next turn
@@ -199,7 +203,7 @@ test('every column with rows of Hermes agents only is sorted for a move from the
 
 /** Tables without a column that could hold an agent. A trigger names a team room only, and that room's lead is checked. */
 const NONE =
-  `approval_deliveries approval_delivery_leases brief_blocks brief_edges brief_paused_tasks brief_plan_starts
+  `approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   command_files command_looks
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
@@ -214,7 +218,7 @@ const NONE =
 /** These two name their agent in `id`, as the projection does. */
 const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']
 const LOOKS_LIKE_AGENT =
-  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker|^desk$/
+  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^by_id$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker|^desk$/
 
 test('every table and every column that can name an agent is sorted', () => {
   const { sqlite } = migrated()

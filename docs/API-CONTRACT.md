@@ -397,6 +397,8 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `watch.frame`           | `WatchFrame`                                                                                                                                                                                                                                                                                                                        | Watch                                                                                                     |
 | `memory.saved`          | `{ agentIds: AgentId[], text, source: Ref \| null }`                                                                                                                                                                                                                                                                                | Chat "Learned here", Team memory                                                                          |
 | `look.changed`          | `{ activeTheme, mode, resetGeneration }` (§16)                                                                                                                                                                                                                                                                                      | Every open device: switch to the shared look                                                              |
+| `board.changed` | `{ boardId, changes: StoredBoardChange[] }` (§28; 1 to 50, in the order of their numbers) | An open board: apply them by their numbers |
+| `board.upserted` | `{ id, name, deleted }` (§28) | The list of boards; a deleted one is left |
 
 ## 3. System and search
 
@@ -3601,3 +3603,43 @@ Score, which asks the same questions as `web_fetch` (section 24).
   `shared-desk` ("in the shared browser, with your sign-ins"). No agent's own `sandbox` setting can be either. An allowed
   `web_fetch` or approvals set to `off` never open the shared browser.
 - `WatchFrame` is unchanged: a step in the browser has the surface `browser`.
+
+## 28. Boards (RT.U2; schemas in `packages/contract/src/boards.ts`; briefs docs/briefs/RT.U2-0-overview.md)
+
+A board is never saved whole. Every act is one small change; the server gives it the next number of that board (`seq`, from 1,
+without gaps), stores it with its author and tells everybody. All of these need a paired browser, reading too (`401 not_paired`).
+
+| Endpoint | Does |
+| --- | --- |
+| **H** `GET /api/boards` | → `BoardList` `{ boards: { id, name, seq, items }[] }`; `items` is their number |
+| **H** `POST /api/boards` `{ name }` | → `201` `BoardSummary`. `409 conflict` with a sentence at 100 boards |
+| **H** `PATCH /api/boards/:id` `{ name }` | → `BoardSummary` |
+| **H** `DELETE /api/boards/:id` | → `204` |
+| **H** `GET /api/boards/:id` | → `Board` `{ id, name, seq, items: BoardItem[], links: BoardLink[] }`, read in one transaction |
+| **H** `GET /api/boards/:id/changes?since=` | → `BoardChanges` `{ seq, reset, changes }`: every change after that number. `reset: true` (and no changes) when more than 500 are missing or `since` is ahead of the board: load it anew |
+| **H** `POST /api/boards/:id/changes` `{ changes }` | 1 to 50 × `{ changeId, change }` → `{ seq, results }`, one result each, in order |
+| **H** `POST /api/boards/:id/undo` `{ changeId, seq }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
+
+`404 not_found` for a board that isn't there or was deleted.
+
+- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, by }`: whole numbers, `x` and `y` 0 to 20,000, `w`
+  and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
+  text. `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
+- `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
+  author or a run is refused whole (`400`).
+- **Changes:** `add { item }` (an item without `textRev` and `by`), `move { id, x, y }`, `text { id, text, baseRev }`, `delete { id }`,
+  `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and the ids of new items and connections (UUIDs), and never
+  uses one twice. The same `changeId` again gets the first answer and changes nothing.
+- **Results** (`status`): `applied { seq }`; `conflict { current, currentRev, by }`: somebody set the text since `baseRev`, and nothing was
+  changed; `gone`: the item, the connection or one end of it was deleted; `refused { reason }`, a sentence. A batch isn't all or nothing.
+- **Applying them**, on the server and in the browser: `delete` takes the item's connections with it; `add` and `text` set `textRev` to the
+  change's `seq`; `add` and `connect` set `by` to the change's `owner`, or to its `by` when `owner` is null.
+- `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, runId, at, undoes }`. A browser applies the numbers in turn: one it knows is
+  skipped, a gap means asking for `changes?since=`.
+- **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
+  agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its
+  connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
+  request's `changeId`, the others that id with `.2`, `.3` and so on. `undone` holds the numbers that were taken back, `stayed` the others with a
+  sentence each (`{ seq, reason }`).
+- U+0000 is taken out of a text or name, and half a character pair becomes U+FFFD; a name is one line.
+- The stream isn't kept from a browser on this computer that isn't paired (section 2), and `board.changed` holds the texts of cards.

@@ -1,0 +1,220 @@
+import { z } from 'zod'
+
+// Contract section 28 (RT.U2): boards on which people and agents draw at the same moment. A board is never saved whole: every
+// act is one small change, and the server gives each its number (`seq`), which counts up by one on that board.
+
+export const BOARD_TEXT_MAX = 2_000
+export const BOARD_CHANGES_PER_REQUEST = 50
+/** `GET …/changes` gives at most this many; a browser that missed more loads the board anew. */
+export const BOARD_CHANGES_PER_PAGE = 500
+
+/** Half a character pair and U+0000 don't come back from the database as they went in, so the copies would differ. */
+const storable = (text: string) => text.replaceAll('\0', '').toWellFormed()
+
+export const BoardIdSchema = z.string().min(1).max(100)
+export const BoardNameSchema = z
+  .string()
+  .overwrite((name) => storable(name).replace(/\p{Cc}+/gu, ' '))
+  .trim()
+  .min(1)
+  .max(120)
+export const BoardTextSchema = z.string().overwrite(storable).max(BOARD_TEXT_MAX)
+export const BoardSeqSchema = z.int().positive()
+
+/** Of a card or a connection: made by whoever adds it, and never used a second time. */
+export const BoardPartIdSchema = z.uuid()
+export const BoardChangeIdSchema = z.uuid()
+
+export const BoardItemKindSchema = z.enum(['sticky', 'box', 'frame'])
+export type BoardItemKind = z.infer<typeof BoardItemKindSchema>
+/** The prototype's: yellow, green, pink, violet, blue, and the dark one of frames. */
+export const BoardColourSchema = z.enum([
+  '#ffd666',
+  '#9de3c6',
+  '#f9b4c6',
+  '#7c6cf2',
+  '#2f6fe0',
+  '#2a2f39',
+])
+export type BoardColour = z.infer<typeof BoardColourSchema>
+
+/** The person is always `{ kind: 'person', id: 'you', name: 'You' }`. The server says who it was, never the request. */
+export const BoardAuthorSchema = z.object({
+  kind: z.enum(['person', 'agent']),
+  id: z.string().min(1),
+  name: z.string().min(1),
+})
+export type BoardAuthor = z.infer<typeof BoardAuthorSchema>
+
+const PlaceSchema = z.int().min(0).max(20_000)
+const SizeSchema = z.int().min(20).max(4_000)
+
+/** A card as it is added. Strict, like everything a request holds: an author or a run in it is refused. */
+export const BoardNewItemSchema = z.strictObject({
+  id: BoardPartIdSchema,
+  kind: BoardItemKindSchema,
+  x: PlaceSchema,
+  y: PlaceSchema,
+  w: SizeSchema,
+  h: SizeSchema,
+  colour: BoardColourSchema,
+  text: BoardTextSchema,
+})
+export type BoardNewItem = z.infer<typeof BoardNewItemSchema>
+
+export const BoardItemSchema = z.object({
+  ...BoardNewItemSchema.shape,
+  /** The number of the change that last set the text. */
+  textRev: BoardSeqSchema,
+  by: BoardAuthorSchema,
+})
+export type BoardItem = z.infer<typeof BoardItemSchema>
+
+export const BoardLinkSchema = z.object({
+  id: BoardPartIdSchema,
+  from: BoardPartIdSchema,
+  to: BoardPartIdSchema,
+  by: BoardAuthorSchema,
+})
+export type BoardLink = z.infer<typeof BoardLinkSchema>
+
+export const BoardChangeSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('add'), item: BoardNewItemSchema }),
+  z.strictObject({
+    type: z.literal('move'),
+    id: BoardPartIdSchema,
+    x: PlaceSchema,
+    y: PlaceSchema,
+  }),
+  z.strictObject({
+    type: z.literal('text'),
+    id: BoardPartIdSchema,
+    text: BoardTextSchema,
+    /** The `textRev` of the text that was on the screen when the person or agent began to change it. */
+    baseRev: BoardSeqSchema,
+  }),
+  /** Takes the card's connections with it, in the same change. */
+  z.strictObject({ type: z.literal('delete'), id: BoardPartIdSchema }),
+  z
+    .strictObject({
+      type: z.literal('connect'),
+      id: BoardPartIdSchema,
+      from: BoardPartIdSchema,
+      to: BoardPartIdSchema,
+    })
+    .refine((link) => link.from !== link.to, 'A card can’t be connected to itself.'),
+  z.strictObject({ type: z.literal('disconnect'), id: BoardPartIdSchema }),
+])
+export type BoardChange = z.infer<typeof BoardChangeSchema>
+
+export const BoardChangeRequestSchema = z.strictObject({
+  /** The same id again gets the first answer: that is how a lost answer is asked for once more. */
+  changeId: BoardChangeIdSchema,
+  change: BoardChangeSchema,
+})
+export type BoardChangeRequest = z.infer<typeof BoardChangeRequestSchema>
+
+export const BoardChangeResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('applied'), seq: BoardSeqSchema }),
+  /** Somebody else set the text since `baseRev`. Nothing was changed. */
+  z.object({
+    status: z.literal('conflict'),
+    current: BoardTextSchema,
+    currentRev: BoardSeqSchema,
+    by: BoardAuthorSchema,
+  }),
+  /** Somebody deleted the card or connection, or one end of it. */
+  z.object({ status: z.literal('gone') }),
+  /** `reason` is a sentence for the person. */
+  z.object({ status: z.literal('refused'), reason: z.string().min(1) }),
+])
+export type BoardChangeResult = z.infer<typeof BoardChangeResultSchema>
+
+export const StoredBoardChangeSchema = z.object({
+  boardId: BoardIdSchema,
+  seq: BoardSeqSchema,
+  /** The request's, or one the server made for a change of an undo. */
+  changeId: z.string().min(1).max(100),
+  change: BoardChangeSchema,
+  by: BoardAuthorSchema,
+  /** Of an undo that put a card or a connection back: whose it was and is again. Null: it is `by`'s. */
+  owner: BoardAuthorSchema.nullable(),
+  /** The run in which an agent made the change; undo takes it. */
+  runId: z.string().min(1).nullable(),
+  at: z.iso.datetime(),
+  /** The number of the change that this one takes back. */
+  undoes: BoardSeqSchema.nullable(),
+})
+export type StoredBoardChange = z.infer<typeof StoredBoardChangeSchema>
+
+export const BoardSummarySchema = z.object({
+  id: BoardIdSchema,
+  name: BoardNameSchema,
+  /** The number of its last change; 0 for a board nobody has drawn on. */
+  seq: z.int().nonnegative(),
+  items: z.int().nonnegative(),
+})
+export type BoardSummary = z.infer<typeof BoardSummarySchema>
+export const BoardListSchema = z.object({ boards: z.array(BoardSummarySchema) })
+export type BoardList = z.infer<typeof BoardListSchema>
+
+/** The whole board and its `seq`, read in one transaction. The order of the two lists means nothing. */
+export const BoardSchema = z.object({
+  ...BoardSummarySchema.shape,
+  items: z.array(BoardItemSchema),
+  links: z.array(BoardLinkSchema),
+})
+export type Board = z.infer<typeof BoardSchema>
+
+/** `POST /api/boards` and `PATCH /api/boards/:id`. */
+export const BoardNameRequestSchema = z.strictObject({ name: BoardNameSchema })
+export type BoardNameRequest = z.infer<typeof BoardNameRequestSchema>
+
+export const BoardChangesSchema = z.object({
+  /** The board's number now. */
+  seq: z.int().nonnegative(),
+  /** Load the board anew; `changes` is empty then. */
+  reset: z.boolean(),
+  changes: z.array(StoredBoardChangeSchema).max(BOARD_CHANGES_PER_PAGE),
+})
+export type BoardChanges = z.infer<typeof BoardChangesSchema>
+
+export const BoardChangesRequestSchema = z.strictObject({
+  changes: z.array(BoardChangeRequestSchema).min(1).max(BOARD_CHANGES_PER_REQUEST),
+})
+export type BoardChangesRequest = z.infer<typeof BoardChangesRequestSchema>
+/** One result for each change, in the order of the request. */
+export const BoardChangesResponseSchema = z.object({
+  seq: z.int().nonnegative(),
+  results: z.array(BoardChangeResultSchema).min(1).max(BOARD_CHANGES_PER_REQUEST),
+})
+export type BoardChangesResponse = z.infer<typeof BoardChangesResponseSchema>
+
+/** One change of the caller, or everything that one run of an agent did. */
+export const BoardUndoRequestSchema = z.union([
+  z.strictObject({ changeId: BoardChangeIdSchema, seq: BoardSeqSchema }),
+  z.strictObject({ changeId: BoardChangeIdSchema, runId: z.string().min(1).max(200) }),
+])
+export type BoardUndoRequest = z.infer<typeof BoardUndoRequestSchema>
+export const BoardUndoResponseSchema = z.object({
+  seq: z.int().nonnegative(),
+  /** The numbers of the changes that were taken back. */
+  undone: z.array(BoardSeqSchema),
+  /** Those that stayed, each with a sentence that says why. */
+  stayed: z.array(z.object({ seq: BoardSeqSchema, reason: z.string().min(1) })),
+})
+export type BoardUndoResponse = z.infer<typeof BoardUndoResponseSchema>
+
+/** `board.changed`: changes of one board, in the order of their numbers. */
+export const BoardChangedSchema = z.object({
+  boardId: BoardIdSchema,
+  changes: z.array(StoredBoardChangeSchema).min(1).max(BOARD_CHANGES_PER_REQUEST),
+})
+export type BoardChanged = z.infer<typeof BoardChangedSchema>
+/** `board.upserted`: a board was made, renamed or deleted. */
+export const BoardUpsertedSchema = z.object({
+  id: BoardIdSchema,
+  name: BoardNameSchema,
+  deleted: z.boolean(),
+})
+export type BoardUpserted = z.infer<typeof BoardUpsertedSchema>
