@@ -1,6 +1,7 @@
 import type { AgentProfile, SandboxKind } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { PathText } from '../../components/PathText.tsx'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
@@ -187,7 +188,9 @@ export function PlaceCard({ profile }: { profile: AgentProfile }) {
             <PathText path={place.workspace} />
           </span>
         )}
-        {shared.isError && <p className="small muted">Couldn’t load your shared workspaces.</p>}
+        {shared.isError && (
+          <LoadProblem className="small muted" error={shared.error} what="the list of workspaces" />
+        )}
         <p className="bold-place-warning" data-protected="block" role="note">
           {FOLDER_WARNING}
         </p>

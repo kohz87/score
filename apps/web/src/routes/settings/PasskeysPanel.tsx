@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PasskeysSchema } from '@score/contract'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { apiFetch } from '../../data/api.ts'
 import { passkeyOrigin, registerPasskey } from '../../data/passkeys.ts'
 import {
@@ -140,7 +141,9 @@ export function PasskeysPanel({ origins }: { origins: readonly string[] }) {
       )}
       {error && <p role="alert">{error}</p>}
       {notice && !error && <p role="status">{notice}</p>}
-      {list.isError && !error && <p className="small muted">Couldn’t load passkeys.</p>}
+      {list.isError && !error && (
+        <LoadProblem className="small muted" error={list.error} what="the list of passkeys" />
+      )}
     </section>
   )
 }

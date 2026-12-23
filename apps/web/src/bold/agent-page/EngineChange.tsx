@@ -2,10 +2,10 @@ import { ModelChoiceSchema, type AgentDetail, type EngineChanged } from '@score/
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useModelProviders } from '../providers/provider-queries.ts'
 import { focusSoon } from '../RemoveConfirm.tsx'
-import { settingProblem } from '../setting-problem.ts'
 import { useSecretForm } from '../use-secret-form.ts'
 import {
   ACCESS,
@@ -171,7 +171,9 @@ function EngineDialog({
         <form autoComplete="off" onSubmit={submit}>
           <h2 id={titleId}>{`Run ${agent.name} on ${ENGINE_NAME[to]}`}</h2>
           {preview.isPending && <p role="status">Checking what this would change…</p>}
-          {preview.isError && <p role="alert">{settingProblem(preview.error, GONE).text}</p>}
+          {preview.isError && (
+            <LoadProblem error={preview.error} what="what this would change" gone={GONE} />
+          )}
           {blockers.length > 0 && (
             <>
               <p>{ENGINE_NAME[to]} can’t take over yet. Change these first:</p>

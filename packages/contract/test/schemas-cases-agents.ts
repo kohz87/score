@@ -60,6 +60,7 @@ export const agentCases = [
   ['AgentStyleSchema', f.style, { ...f.style, color: '#abc' }],
   ['AgentStylePatchSchema', { shape: 'cylinder' }, { shape: 'oval' }],
   ['AgentStatusSchema', 'working', 'busy'],
+  ['StepResultSchema', { text: 'ok 1' }, { text: 1 }],
   ['AgentSummarySchema', f.agent, { ...f.agent, id: '' }],
   ['AsOfSeqSchema', 0, -1],
   [

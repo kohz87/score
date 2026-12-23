@@ -2,6 +2,8 @@ import type { MessagePart } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useContext, useEffect, useMemo, useRef } from 'react'
 import { Link, useInRouterContext } from 'react-router'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
+import { refusedAnswer } from '../../data/load-failure.ts'
 import { formatBytes } from '../knowledge/knowledge-files.ts'
 import { previewKind, type PreviewKind } from './attachments.ts'
 import { MAX_CSV_ROWS, parseCsv } from './csv.ts'
@@ -102,7 +104,7 @@ function useText(url: string, enabled: boolean) {
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
       const response = await fetch(url, { credentials: 'same-origin', signal })
-      if (!response.ok) throw new Error('Couldn’t load the file')
+      if (!response.ok) throw refusedAnswer(response)
       return response.text()
     },
   })
@@ -188,7 +190,7 @@ export function DocumentDialog({ part, onClose }: { part: DocumentPart; onClose:
           <p className="chat-doc-note">This file is too large to preview. Download it instead.</p>
         )}
         {textual && !tooBig && text.isPending && <p role="status">Loading…</p>}
-        {textual && text.isError && <p role="alert">Couldn’t load this file.</p>}
+        {textual && text.isError && <LoadProblem error={text.error} what="this file" />}
         {textual && text.data !== undefined && <TextPreview kind={kind} text={text.data} />}
       </div>
       <div className="chat-doc-actions">

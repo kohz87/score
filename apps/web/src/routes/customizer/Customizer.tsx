@@ -213,7 +213,15 @@ export function Customizer() {
   if (loadProblem)
     return (
       <div className="cz cz-empty">
-        <p role="alert">{loadProblem}</p>
+        <p role="alert">
+          {loadProblem.text}
+          {loadProblem.pair && (
+            <>
+              {' '}
+              <a href="/pair">Open the pairing page</a>
+            </>
+          )}
+        </p>
         <Link className="cz-btn cz-error-back" to="/settings/look" data-protected="raised">
           Back to Settings
         </Link>

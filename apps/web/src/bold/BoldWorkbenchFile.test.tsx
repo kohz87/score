@@ -110,7 +110,9 @@ test('what can’t be shown says so and can be downloaded', async () => {
   expect(screen.getByText(/doesn’t show PDF files/)).toBeTruthy()
   cleanup()
   show(draft('gone.txt'), 'no', 'text/plain', 404)
-  expect((await screen.findByRole('alert')).textContent).toMatch(/Couldn’t load/)
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'This file isn’t there. It may have been moved or deleted.',
+  )
 })
 
 test('laying out JSON never changes what it says', () => {
@@ -135,4 +137,32 @@ test('a file that isn’t in the agent’s folder says so, whatever its kind; on
   show(draft('one.pdf', true))
   expect(await screen.findByText(/doesn’t show PDF files/)).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+// RT.U1-14: a browser that isn't paired was told that the file may have been moved or deleted.
+test.each(['notes.md', 'photo.png', 'paper.pdf'])(
+  'without pairing, %s of an agent’s folder says so and leads to pairing',
+  async (name) => {
+    const refused = JSON.stringify({ error: { code: 'not_paired', message: 'Pair first.' } })
+    show(draft(name, true), refused, 'application/json', 401)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Pair this browser with Score to see this file.')
+    expect(alert.textContent).not.toMatch(/moved|deleted/)
+    expect(screen.getByRole('link', { name: 'Open the pairing page' }).getAttribute('href')).toBe(
+      '/pair',
+    )
+  },
+)
+
+test('a picture that fails to draw is asked for once more: its own reason, or that it can’t be shown', async () => {
+  for (const [status, says] of [
+    [404, 'It may have been moved or deleted.'],
+    [500, 'Something went wrong while Score loaded this file.'],
+    [200, 'Score can’t show this picture.'],
+  ] as const) {
+    show(draft('photo.png'), '', 'image/png', status)
+    fireEvent.error(await screen.findByAltText('photo.png'))
+    expect((await screen.findByRole('alert')).textContent).toContain(says)
+    cleanup()
+  }
 })

@@ -1,0 +1,99 @@
+/* The actions of a message: Edit, Copy, Save to Library, Try another, Pin, Delete. */
+[data-ui='bold'] .bold-acts {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(4px * var(--bold-d, 1));
+  padding-left: 34px;
+}
+
+[data-ui='bold'] .bold-message > .chat-message--you + .bold-acts {
+  justify-content: flex-end;
+  padding-left: 0;
+  padding-right: 2px;
+}
+
+[data-ui='bold'] .bold-message:hover .bold-acts,
+[data-ui='bold'] .bold-message:focus-within .bold-acts {
+  display: flex;
+}
+
+[data-ui='bold'] .bold-act {
+  border: 0;
+  background: var(--panel);
+  color: var(--ink2);
+  border-radius: 999px;
+  min-height: 30px;
+  padding: 0 calc(10px * var(--bold-d, 1));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-act:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* 3.28.0 (owner: "it keep moving the screen when it appears and disappear"): with a mouse the actions take no row, so
+   nothing below them moves. RT.U1-14: they lie in the space between two messages (never less than 24px, space.css) and
+   never higher than it, so they cover no text of this message or the next. A finger gets the row, always shown. */
+@media (hover: hover) and (pointer: fine) {
+  [data-ui='bold'] .bold-acts {
+    position: absolute;
+    top: 100%;
+    left: 34px;
+    z-index: 3;
+    flex-wrap: nowrap;
+    box-sizing: border-box;
+    height: min(var(--gap-block), 30px);
+    max-width: calc(100% - 34px);
+    padding: 0 calc(5px * var(--bold-d, 1));
+    border-radius: 999px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+
+  /* Also in a narrow window, where a finger's 44px would reach over the next message. */
+  [data-ui='bold'] .bold-acts > .bold-act {
+    flex: none;
+    min-height: 0;
+    height: 100%;
+    background: none;
+  }
+
+  [data-ui='bold'] .bold-acts > .bold-act:hover {
+    background: var(--field);
+  }
+
+  [data-ui='bold'] .bold-acts > .bold-act:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Room under the newest message for its actions, kept always so it never moves either. */
+  [data-ui='bold'] .bold-stream {
+    padding-bottom: calc(24px * var(--bold-d, 1));
+  }
+
+  [data-ui='bold'] .bold-message > .chat-message--you + .bold-acts {
+    left: auto;
+    right: 2px;
+    padding-right: calc(5px * var(--bold-d, 1));
+  }
+
+  /* The line above a person's own bubble is in the same space: its time waits, and a mark that always shows gets room. */
+  [data-ui='bold']
+    .bold-message:is(:hover, :focus-within)
+    + .bold-message
+    .chat-message--you
+    .chat-message-meta
+    :is(time, .chat-speed) {
+    opacity: 0;
+  }
+
+  [data-ui='bold'] .bold-message:has(> .chat-message--you :is(.chat-edited, .chat-imported-chip)) {
+    margin-top: 20px;
+  }
+}

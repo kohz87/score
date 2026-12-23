@@ -7,6 +7,7 @@ import {
   themeAssetUrl,
 } from '@score/contract'
 import { ApiError, apiFetch, apiUpload, type UploadProgress } from '../../data/api.ts'
+import { refusedAnswer } from '../../data/load-failure.ts'
 import { LICENSE_FILES } from './package.ts'
 import type { SaveFiles } from './save.ts'
 import { ThemeChangedError } from './snapshot.ts'
@@ -69,7 +70,7 @@ export async function fetchThemeAsset(
     credentials: 'same-origin',
   })
   if (response.status === 409) throw new ThemeChangedError()
-  if (!response.ok) throw new Error(`Couldn’t read ${path}`)
+  if (!response.ok) throw refusedAnswer(response)
   return new Uint8Array(await response.arrayBuffer())
 }
 

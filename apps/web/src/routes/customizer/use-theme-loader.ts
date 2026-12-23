@@ -9,7 +9,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react'
-import { ApiError } from '../../data/api.ts'
+import { loadFailure, type LoadFailure } from '../../data/load-failure.ts'
 import {
   emptyManifest,
   freshId,
@@ -37,7 +37,7 @@ type LoaderResult = {
   setHistory: Dispatch<SetStateAction<History | null>>
   target: Target | null
   setTarget: Dispatch<SetStateAction<Target | null>>
-  loadProblem: string
+  loadProblem: LoadFailure | null
   skipReloadRef: MutableRefObject<string | null>
   copyOf: CopyOf
   takenIds: string[]
@@ -46,7 +46,7 @@ type LoaderResult = {
 export function useThemeLoader({ probe, themeId, themes }: LoaderInput): LoaderResult {
   const [history, setHistory] = useState<History | null>(null)
   const [target, setTarget] = useState<Target | null>(null)
-  const [loadProblem, setLoadProblem] = useState('')
+  const [loadProblem, setLoadProblem] = useState<LoadFailure | null>(null)
   const skipReloadRef = useRef<string | null>(null)
 
   const takenIds = useMemo(() => themes.map((theme) => theme.id), [themes])
@@ -87,7 +87,7 @@ export function useThemeLoader({ probe, themeId, themes }: LoaderInput): LoaderR
     let alive = true
     void (async () => {
       try {
-        setLoadProblem('')
+        setLoadProblem(null)
         if (!themeId) {
           const id = freshId('My theme', takenIds)
           setHistory(
@@ -133,10 +133,12 @@ export function useThemeLoader({ probe, themeId, themes }: LoaderInput): LoaderR
         if (!alive) return
         setLoadProblem(
           error instanceof ThemeChangedError
-            ? THEME_CHANGED_TEXT
-            : error instanceof ApiError && error.status === 404
-              ? 'Couldn’t find that theme. It may have been deleted.'
-              : 'Couldn’t open the theme. Check the connection and try again.',
+            ? { text: THEME_CHANGED_TEXT }
+            : loadFailure(
+                error,
+                'this theme',
+                'Couldn’t find that theme. It may have been deleted.',
+              ),
         )
       }
     })()

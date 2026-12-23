@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { NavigateFunction } from 'react-router'
 import type { UploadProgress as Progress } from '../../data/api.ts'
+import { loadFailure } from '../../data/load-failure.ts'
 import {
   CHANGED_ELSEWHERE,
   describeSaveError,
@@ -329,7 +330,7 @@ export function useCustomizerActions({
         text:
           error instanceof ThemeChangedError
             ? THEME_CHANGED_TEXT
-            : 'Couldn’t open that theme. Try again.',
+            : loadFailure(error, 'that theme').text,
       })
     }
     setAskStart(null)

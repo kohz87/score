@@ -192,10 +192,15 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
     return reply.code(204).send()
   })
 
-  app.get('/api/agents/:agentId/profile', async (request) => {
-    const { agentId } = Params.parse(request.params)
-    return db.read((sqlite) => profileOf(sqlite, scoreAgent(sqlite, agentId)))
-  })
+  // It holds the agent's texts and its folder.
+  app.get(
+    '/api/agents/:agentId/profile',
+    { preHandler: humanGuard(app.pairing) },
+    async (request) => {
+      const { agentId } = Params.parse(request.params)
+      return db.read((sqlite) => profileOf(sqlite, scoreAgent(sqlite, agentId)))
+    },
+  )
 
   /** Whether the person gave the security password; a wrong one throws. */
   async function confirmed(request: FastifyRequest, password: string | undefined) {

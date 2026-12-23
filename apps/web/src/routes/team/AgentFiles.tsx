@@ -1,6 +1,7 @@
 import type { AgentDetail } from '@score/contract'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import {
   fileKey,
@@ -141,8 +142,8 @@ function FileEditor({ agentId, file }: { agentId: string; file: AgentFileName })
   if (loaded.isPending) return <p role="status">Loading {file}…</p>
   if (loaded.isError || !loaded.data)
     return (
-      <div role="alert">
-        <p>Couldn’t load {file}.</p>
+      <div>
+        <LoadProblem error={loaded.error} what={file} />
         <button type="button" onClick={() => void loaded.refetch()}>
           Try again
         </button>

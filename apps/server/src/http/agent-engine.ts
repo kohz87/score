@@ -75,13 +75,18 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
     return EngineChangedSchema.parse(changed)
   }
 
-  app.get('/api/agents/:agentId/engine', async (request) => {
-    const { agentId } = AgentParams.parse(request.params)
-    const { to } = Query.parse(request.query)
-    return db.read((sqlite) =>
-      isOwnEngine(to) ? previewEngineChange(sqlite, agentId, to) : previewReturn(sqlite, agentId),
-    )
-  })
+  // It holds the whole text Codex would get, and the names of the agent's work.
+  app.get(
+    '/api/agents/:agentId/engine',
+    { preHandler: humanGuard(app.pairing) },
+    async (request) => {
+      const { agentId } = AgentParams.parse(request.params)
+      const { to } = Query.parse(request.query)
+      return db.read((sqlite) =>
+        isOwnEngine(to) ? previewEngineChange(sqlite, agentId, to) : previewReturn(sqlite, agentId),
+      )
+    },
+  )
 
   app.put('/api/agents/:agentId/engine', mutation, async (request) => {
     const { agentId } = AgentParams.parse(request.params)

@@ -1,4 +1,5 @@
 import type { AgentDetail } from '@score/contract'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { useMemory, useSkills } from '../../routes/team/agent-tab-queries.ts'
 import { RemembersCard } from '../agent-more/RemembersCard.tsx'
 import { SkillsCard } from '../agent-more/SkillsCard.tsx'
@@ -34,16 +35,22 @@ export function MemorySection({
           onClose={() => setMemoryOpen(false)}
           title={`Remembers${memory.isSuccess ? ` · ${notes.length}${memory.hasNextPage ? '+' : ''}` : ''}`}
           summary={
-            memory.isPending
-              ? 'Loading memory…'
-              : memory.isError
-                ? 'Couldn’t load memory.'
-                : notes.length
-                  ? notes
-                      .slice(0, 3)
-                      .map((note) => note.text)
-                      .join(' · ')
-                  : 'Nothing remembered yet.'
+            memory.isPending ? (
+              'Loading memory…'
+            ) : memory.isError ? (
+              <LoadProblem
+                error={memory.error}
+                what="what it remembers"
+                gone="This agent is gone."
+              />
+            ) : notes.length ? (
+              notes
+                .slice(0, 3)
+                .map((note) => note.text)
+                .join(' · ')
+            ) : (
+              'Nothing remembered yet.'
+            )
           }
           openLabel="Open memory"
           openName="Open memory"

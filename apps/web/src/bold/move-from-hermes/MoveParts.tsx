@@ -1,6 +1,6 @@
 import type { CopyItem, CopyPart, HermesCopyPreview } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
-import { settingProblem } from '../setting-problem.ts'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import {
   anyChange,
   hasTicks,
@@ -241,7 +241,7 @@ function Words({ item: { id, text, bytes, label }, of }: { item: CopyItem; of: O
         {whole.isFetching ? 'Reading it…' : 'Show all'}
       </button>
       {!whole.isFetching && whole.isError && (
-        <p role="alert">{settingProblem(whole.error, 'This can’t be shown.').text}</p>
+        <LoadProblem error={whole.error} what="the whole text" gone="This can’t be shown." />
       )}
       {!whole.isFetching && whole.data === null && (
         <p role="alert">Something changed in Hermes since you looked. Close this and look again.</p>

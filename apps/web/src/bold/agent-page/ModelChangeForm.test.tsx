@@ -108,3 +108,18 @@ test('a failed pin says which jobs were pinned and leaves the model alone', asyn
     }),
   ).toBeTruthy()
 })
+
+// RT.U1-14: Score's own jobs are pinned although Hermes refuses, and the card names the ones that weren't.
+test('a failed pin names the jobs that weren’t pinned', async () => {
+  const details = { notPinned: [{ id: 'b', title: 'Job b' }], unreadable: false }
+  stub({
+    routines: [jsonResponse({ items: [job('a', null), job('b', null)] })],
+    pin: jsonResponse({ error: { code: 'conflict', message: 'Refused.', details } }, 409),
+  })
+  render()
+  fireEvent.click(await screen.findByRole('button', { name: 'Change model' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Keep the jobs on m-2/ }))
+  expect((await screen.findByText(/Hermes refused to pin a job/)).textContent).toContain(
+    'Not pinned: Job b.',
+  )
+})

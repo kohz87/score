@@ -1,4 +1,5 @@
 import { AgentDetailSchema } from '@score/contract'
+import fc from 'fast-check'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -103,6 +104,38 @@ test('what an agent remembers and its files are read by a paired browser only', 
     expect([denied.statusCode, denied.json().error.code], url).toEqual([401, 'not_paired'])
     expect((await call(method, url, body)).statusCode, url).toBe(200)
   }
+})
+// U14-b: the detail gave the notes to a browser that isn't paired. Every text in it is marked, wherever it is.
+test('property: without pairing the detail has the name, model and state, and no text, note or folder', async () => {
+  const seen = AgentDetailSchema.parse((await call('GET', '/api/agents/builder')).json())
+  expect([seen.needsPairing, seen.memory.length > 0]).toEqual([undefined, true])
+  const secret = fc.stringMatching(/^[a-z]{1,20}$/).map((text) => `SECRET ${text}`)
+  const at = '2026-12-23T00:00:00.000Z'
+  const job = { id: 'builder:j', title: 'Daily', schedule: '1h', lastRunAt: null, enabled: true }
+  const details = vi.spyOn(FakePort.prototype, 'listAgentDetails')
+  await fc.assert(
+    fc.asyncProperty(secret, fc.array(secret, { maxLength: 4 }), async (text, texts) => {
+      details.mockResolvedValue([
+        {
+          ...seen,
+          personality: { excerpt: text, source: 'SOUL.md' },
+          worksIn: text,
+          memory: texts.map((note, n) => ({ id: `m${n}`, text: note, source: 'x', at })),
+          routines: texts.map((description) => ({ ...job, description })),
+        },
+      ])
+      const open = await call('GET', '/api/agents/builder', undefined, {})
+      expect([open.statusCode, open.body.includes('SECRET')]).toEqual([200, false])
+      // The mark says that something is left out, so an empty list isn't taken for all there is.
+      const { name, model, status, needsPairing } = AgentDetailSchema.parse(open.json())
+      expect({ name, model, status, needsPairing }).toEqual({
+        ...{ name: seen.name, model: seen.model, status: seen.status, needsPairing: true },
+      })
+      const paired = AgentDetailSchema.parse((await call('GET', '/api/agents/builder')).json())
+      expect([paired.worksIn, paired.memory.map((note) => note.text)]).toEqual([text, texts])
+    }),
+    { numRuns: 20 },
+  )
 })
 test('skills: list, toggle, install, hub search', async () => {
   const list = (await call('GET', '/api/agents/builder/skills')).json()

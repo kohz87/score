@@ -1,5 +1,6 @@
 import { PlanStartResponseSchema, RoomSchema } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { HttpError } from '../../src/errors.ts'
 import { ownWorkApp, type OwnWorkApp } from './own-work-helpers.ts'
 
 // Every place that makes or changes a task, with an assignee of each engine: the row is Score's, and Hermes gets nothing.
@@ -203,4 +204,45 @@ test('keeping the jobs on the agent’s model keeps Score’s own too, whatever 
   })
   await w.post('/api/agents/builder/routines/pin')
   expect((await w.get('/api/agents/lead/routines')).json().items[0].model).toBeNull()
+})
+
+// U14-c: the two keepers' jobs are pinned apart, and a refusal names the ones that still follow.
+test('when Hermes refuses to pin, Score’s own jobs are pinned all the same and the answer names the rest', async () => {
+  const daily = { prompt: 'Look.', schedule: '0 9 * * *' }
+  const old = await w.hermes.createRoutine('builder', { title: 'Old', ...daily }, 'j')
+  await w.post('/api/agents/builder/routines', { title: 'Own', timezone: 'UTC', ...daily })
+  const now = (await w.get('/api/agents/builder')).json().model.id as string
+  const refuse = vi.spyOn(w.hermes, 'pinFollowingRoutines')
+  refuse.mockRejectedValue(new HttpError(409, 'conflict', 'Hermes refused.'))
+  const refused = await w.post('/api/agents/builder/routines/pin')
+  expect([refused.statusCode, refused.json().error]).toEqual([
+    409,
+    {
+      code: 'conflict',
+      message: 'Hermes refused.',
+      details: { notPinned: [{ id: old.id, title: 'Old' }], unreadable: false },
+    },
+  ])
+  const { items } = (await w.get('/api/agents/builder/routines')).json()
+  expect(
+    Object.fromEntries(
+      items.map((one: { title: string; model?: string }) => [one.title, one.model ?? null]),
+    ),
+  ).toEqual({ Own: now, Old: null })
+  // Once Hermes takes it, only that one is left to pin.
+  refuse.mockRestore()
+  expect((await w.post('/api/agents/builder/routines/pin')).json()).toEqual({ pinned: [old.id] })
+})
+
+test('a refused pin while Hermes’ jobs can’t be read says that there may be more', async () => {
+  const daily = { prompt: 'Look.', schedule: '0 9 * * *', timezone: 'UTC' }
+  await w.post('/api/agents/builder/routines', { title: 'Own', ...daily })
+  const down = new HttpError(502, 'hermes_unavailable', 'Hermes didn’t answer.')
+  vi.spyOn(w.hermes, 'pinFollowingRoutines').mockRejectedValue(down)
+  vi.spyOn(w.hermes, 'listRoutines').mockRejectedValue(down)
+  const refused = await w.post('/api/agents/builder/routines/pin')
+  expect([refused.statusCode, refused.json().error.details]).toEqual([
+    502,
+    { notPinned: [], unreadable: true },
+  ])
 })

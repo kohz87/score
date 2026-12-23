@@ -1,6 +1,7 @@
 import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
+import { AgentStatusSchema } from './agent-status.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 
@@ -47,15 +48,7 @@ export const AgentStylePatchSchema = z
   .partial()
 export type AgentStylePatch = z.infer<typeof AgentStylePatchSchema>
 
-export const AgentStatusSchema = z.enum([
-  'idle',
-  'working',
-  'waiting',
-  'paused',
-  'offline',
-  'up-next',
-])
-export type AgentStatus = z.infer<typeof AgentStatusSchema>
+export * from './agent-status.ts'
 
 /** Which engine runs an agent's turns: a Hermes profile or a coding-agent CLI (PLAN 7.2). Absent = `hermes`. */
 export * from './run-kinds.ts'
@@ -86,6 +79,8 @@ export const AgentSummarySchema = z.object({
 export type AgentSummary = z.infer<typeof AgentSummarySchema>
 
 export const AgentDetailSchema = AgentSummarySchema.extend({
+  /** The texts, notes and folder are left out: the browser that asked isn't paired. Absent = nothing is left out. */
+  needsPairing: z.literal(true).optional(),
   tagline: z.string(),
   personality: z.object({ excerpt: z.string(), source: z.enum(['SOUL.md', 'profile']) }),
   reportsTo: AgentIdSchema.nullable(),

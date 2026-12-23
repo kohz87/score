@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { AgentDetail } from '@score/contract'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useMemory, useMemoryActions } from '../../routes/team/agent-tab-queries.ts'
@@ -97,12 +98,13 @@ export function RemembersCard({ agent }: { agent: AgentDetail }) {
       />
       {memory.isPending && !items.length && <Loading what="memory" />}
       {memory.isError && (
-        <Fail>
-          Couldn’t load memory.{' '}
-          <button type="button" className="link" onClick={() => void memory.refetch()}>
-            Try again
-          </button>
-        </Fail>
+        <LoadProblem
+          className="bold-mc-fail small"
+          error={memory.error}
+          what="what it remembers"
+          gone="This agent is gone."
+          onRetry={() => void memory.refetch()}
+        />
       )}
       {memory.isSuccess && !items.length && (
         <p className="small muted" role="status">

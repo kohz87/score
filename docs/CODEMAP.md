@@ -313,6 +313,7 @@ likely to be the entry point for a change.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
 - `e2e/v2-panel.spec.ts` — the side panel at 1440, 1100 and 390px: width by drag, keys and double-click, full screen, a waiting approval; the 560px chat column from 901 to 2300px, the sheet, a file opened over it, and the separator under a finger.
 - `e2e/v2-file-names.spec.ts` — a file's name in a message or step opens in the panel and the chat stays; a missing file says so; a step's whole result.
+- `e2e/v2-message-actions-place.spec.ts` — a message's actions cover no text and move nothing: measured at three widths, both schemes, by pointer, keyboard and touch.
 - `e2e/v2-panel-decisions.spec.ts` — a waiting card is never under the panel, the chat list is out of reach behind it, and 44px for a finger on every decision button.
 - `e2e/v2-preview-reach.spec.ts` — an agent's HTML page reaches nothing, framed and in a tab, with a control that does; the sample page without scripts.
 - `e2e/v2-panel-helpers.ts` — the room and the panel controls the two panel specs share.
@@ -717,7 +718,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/bold-room-header.css` — room tabs, job filters, tools and the deleted toggle.
 - `apps/web/src/bold/room/bold-room-needs.css` — needs-you slots, jump chip, the amber card family, source and report-back.
 - `apps/web/src/bold/room/bold-room-run-cards.css` — classic run request cards and run capsules.
-- `apps/web/src/bold/room/bold-room-messages.css` — message stream, message layout, steps, actions, history, versions and results.
+- `apps/web/src/bold/room/bold-room-messages.css` — message stream, message layout, steps, history, versions and results.
+- `apps/web/src/bold/room/bold-room-actions.css` — a message's actions: in the space under it with a mouse, in a row of their own for a finger.
 - `apps/web/src/routes/chat/highlight-markup.ts` — colours HTML and diffs for `highlight.ts`.
 - `apps/web/src/routes/chat/markdown-direction.ts` — reading direction of each block from its own words.
 - `apps/web/src/bold/room/bold-room-text.css` — what an agent writes: text, lists, tables, pictures, code, run endings.
@@ -727,6 +729,10 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/bold-room-job-controls.css` — knowledge backdrop, job fold, questions, reply versions and team pickers.
 - `apps/web/src/bold/room/bold-room-job-bar.css` — job bar, Next up, busy dialog and job-strip states.
 - `apps/web/src/data/api.ts` — API request wrapper and session handling.
+- `apps/web/src/data/load-failure.ts` — `loadFailure`: the one true sentence for a read that failed, by its answer; every guarded read uses it.
+- `apps/web/src/data/load-failure.test.tsx` — its property over 401, 403, 404, 413, 5xx and no connection.
+- `apps/web/src/components/LoadProblem.tsx` — that sentence on a page, with the way to pair and Try again.
+- `apps/web/src/bold/agent-page/not-paired.test.tsx` — an agent's page without pairing says that its texts and notes are left out.
 - `apps/web/src/data/stream.ts` — resumable browser SSE client.
 - `apps/web/src/data/unread-approvals.ts` — reads approvals one by one; those this tab is too old to read are skipped and counted.
 - `apps/web/src/data/query-client.ts` — query client and stream context.
@@ -1802,6 +1808,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
 - `packages/contract/src/repeating.ts` — Tasks › Repeating and Recipes: jobs across agents, recipe schedules, assignments (section 22).
 - `packages/contract/src/workflow-limits.ts` — the limits a recipe definition and run keep to (section 15).
+- `packages/contract/src/agent-status.ts` — the states of an agent (`AgentStatus`).
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.

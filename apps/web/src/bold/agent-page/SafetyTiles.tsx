@@ -1,4 +1,5 @@
 import type { AgentDetail } from '@score/contract'
+import { loadFailure } from '../../data/load-failure.ts'
 import { useRules } from '../../routes/settings/rules-queries.ts'
 import { GoAheadCard, takenBackRules } from '../agent-more/GoAheadCard.tsx'
 import { NeverAddForm, NeverCard } from '../agent-more/NeverCard.tsx'
@@ -27,7 +28,7 @@ export function RunsOnTile({ agent, initialOpen }: { agent: AgentDetail; initial
         runsOn.isPending
           ? 'Reading Hermes…'
           : runsOn.isError
-            ? 'Couldn’t read where it runs.'
+            ? loadFailure(runsOn.error, 'where it runs', 'This agent is gone.').text
             : runsOnLine(runsOn.data)
       }
       openLabel="Change where it works"

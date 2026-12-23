@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LogsResponseSchema, type LogEntry } from '@score/contract'
+import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { apiFetch } from '../../data/api.ts'
 
 type LevelFilter = 'all' | LogEntry['level']
@@ -82,7 +83,7 @@ export function LogsSection() {
           Download
         </button>
       </div>
-      {logs.isError && <p role="alert">Couldn’t load the log. Is this browser paired?</p>}
+      {logs.isError && <LoadProblem error={logs.error} what="the log" />}
       {logs.data && !logs.data.available && (
         <p className="settings-muted">
           This Score was not started with a log file (<code>scripts/score start</code> sets one).

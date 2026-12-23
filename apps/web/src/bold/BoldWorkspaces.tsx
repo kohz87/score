@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AgentSummary, SharedWorkspace } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
+import { LoadProblem } from '../components/LoadProblem.tsx'
 import { useWorkspace, workspaceKey } from '../routes/team/workspace-queries.ts'
 import { problem } from './agent-more/MoreCard.tsx'
 import { agentDisplayName, onTeam } from './bold-agents.ts'
@@ -295,7 +296,7 @@ export function BoldWorkspaces({
       </div>
       <section className="card bold-ws-list" aria-label="All workspaces">
         {list.isPending && <p role="status">Loading workspaces…</p>}
-        {list.isError && <p role="alert">Couldn’t load the workspaces. Try again.</p>}
+        {list.isError && <LoadProblem error={list.error} what="the list of workspaces" />}
         {list.isSuccess && list.data.length === 0 && !adding && (
           <p className="muted">No workspaces yet. Add a folder to share it between agents.</p>
         )}
