@@ -13,7 +13,7 @@ import {
 } from './exchanges-helpers.ts'
 
 // RT.R2-9: what a turn is told about routing the work. The snapshots were taken before `actions` existed: Hermes and Codex
-// agents must keep their text byte for byte.
+// agents must keep their text byte for byte. The lines on who is in the room came later, for every agent, on purpose.
 
 installExchangesHarness()
 

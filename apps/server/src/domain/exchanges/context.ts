@@ -11,6 +11,7 @@ import { crossContext } from './sharing.ts'
 import { missedByLastTurn } from './step-ins.ts'
 import { exchangeRow, jobRow } from './store.ts'
 import { turnsLine } from './turn-limits.ts'
+import { whoIsHere } from './who-is-here.ts'
 
 // What an agent's turn in an exchanges room is given (docs/briefs/11.0-bold.md §5): a short Score preamble (the job,
 // its role in this exchange, how to act, the capability), this job's messages since its last turn in the job, then
@@ -67,6 +68,7 @@ function howToAct(coding: boolean, inProcess: boolean): string {
       ? `Pass this capability exactly: ${XTC_CAPABILITY_PLACEHOLDER}. Never write it anywhere else.`
       : '',
     mention,
+    'What you write is read as it stands, like a message in a chat. Talk to the others and the person; leave out tools, turns and when a message goes out.',
   ]
     .filter(Boolean)
     .join('\n')
@@ -190,6 +192,7 @@ export function jobRunInput(
   }
   const preamble = [
     `[Score] You are ${turn.agent_id}, working on the job "${redact(job.title)}" in ${redact(room.name)}.`,
+    whoIsHere(sqlite, turn.room_id, turn.agent_id),
     role(sqlite, turn),
     turnsLine(sqlite, turn.exchange_id),
     actions && howToAct(coding, inProcess),
