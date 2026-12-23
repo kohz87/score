@@ -48,7 +48,8 @@ export interface BoardModel {
   waiting: readonly Waiting[]
   questions: readonly Question[]
   draft: Draft | null
-  drag: { id: string; x: number; y: number } | null
+  /** `w`: an image that is being made larger or smaller, at a width that it can have. */
+  drag: { id: string; x: number; y: number; w?: number } | null
   /** Who deleted which card, for "builder deleted this card". */
   deletedBy: ReadonlyMap<string, BoardAuthor>
   /** One's own last acts, for Undo. */
@@ -241,22 +242,26 @@ function asked(model: BoardModel, question: Question): BoardModel {
 export function acted(
   model: BoardModel,
   change: Exclude<BoardChange, { type: 'text' }>,
-  more: Pick<Waiting, 'typed'> = {},
+  /** `step`: what is done in one act with others, and taken back with them. */
+  { step, ...more }: Pick<Waiting, 'typed'> & Pick<Act, 'step'> = {},
 ): BoardModel {
   const mine: Waiting = { changeId: newId(), change, ...more }
-  // Several moves of a card without a connection are one.
-  const at = model.waiting.findIndex(
-    (one) =>
-      !one.sent &&
-      change.type === 'move' &&
-      one.change.type === 'move' &&
-      one.change.id === change.id,
-  )
+  // Several moves of a card without a connection are one, and so are several sizes.
+  const at =
+    change.type === 'move' || change.type === 'size'
+      ? model.waiting.findIndex(
+          (one) =>
+            !one.sent &&
+            one.change.type === change.type &&
+            'id' in one.change &&
+            one.change.id === change.id,
+        )
+      : -1
   const link = change.type === 'connect' ? change.id : undefined
   return {
     ...model,
     ...{ notice: null, waiting: put(model.waiting, at, mine) },
-    acts: noted(model.acts, { changeId: mine.changeId, link }, model.waiting[at]?.changeId),
+    acts: noted(model.acts, { changeId: mine.changeId, link, step }, model.waiting[at]?.changeId),
   }
 }
 
@@ -296,9 +301,10 @@ function typedText(
 }
 
 /** Only what a new card may hold: the contract takes nothing else, neither when the card is put back nor from this tab's store. */
-const asNew = ({ id, kind, x, y, w, h, colour, text }: BoardNewItem): BoardNewItem => ({
-  ...{ id, kind, x, y, w, h, colour, text },
-})
+export const asNew = (item: BoardNewItem): BoardNewItem => {
+  const { id, kind, x, y, w, h, colour, text, image } = item
+  return { id, kind, x, y, w, h, colour, text, ...(image && { image }) }
+}
 
 /** The person begins to type in a card. Not while it asks something: then there are two texts to choose from. */
 export function begun(model: BoardModel, item: BoardNewItem): BoardModel {
@@ -358,16 +364,18 @@ export function chosen(model: BoardModel, id: string, keep: 'mine' | 'theirs'): 
   return acted(next, { type: 'add', item: { ...card, id: newId(), text } }, { typed: true })
 }
 
-/** The card that is dragged is let go: one move, and none when it is back where it was. */
-export function dropped(model: BoardModel, from: { x: number; y: number }): BoardModel {
+/** The card that is dragged is let go: one move or one new size, and none when it is as it was. */
+export function dropped(model: BoardModel, from: { x: number; y: number; w?: number }): BoardModel {
   const { drag } = model
   if (!drag) return model
   const next = { ...model, drag: null }
-  return drag.x === from.x && drag.y === from.y ? next : acted(next, { type: 'move', ...drag })
+  const { id, x, y, w } = drag
+  if (w !== undefined) return w === from.w ? next : acted(next, { type: 'size', id, w })
+  return x === from.x && y === from.y ? next : acted(next, { type: 'move', id, x, y })
 }
 
 /** Deleting a card answers what it asked. */
-export function deleted(model: BoardModel, id: string): BoardModel {
+export function deleted(model: BoardModel, id: string, step?: string): BoardModel {
   return acted(
     {
       ...model,
@@ -375,6 +383,7 @@ export function deleted(model: BoardModel, id: string): BoardModel {
       draft: model.draft?.id === id ? null : model.draft,
     },
     { type: 'delete', id },
+    { step },
   )
 }
 

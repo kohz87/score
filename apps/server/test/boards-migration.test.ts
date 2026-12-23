@@ -16,6 +16,8 @@ import { storeAgent, storeProfile, storeRun } from './engines/engines-helpers.ts
 // RT.U2-1: the tables of boards: the rehearsal on a used database, every CHECK with its counterexample, and the rules that
 // the store and the browsers lean on (docs/invariants/v2-runtime.md, U2-1a to U2-1d).
 
+/** An image has columns of its own: board-images-migration.test.ts. */
+const KINDS = BoardItemKindSchema.options.filter((kind) => kind !== 'image')
 const AT = '2026-12-23T00:00:00.000Z'
 const all = (sqlite: DatabaseSync, sql: string) => sqlite.prepare(sql).all()
 const BY = { by_kind: 'person', by_id: 'you' }
@@ -120,7 +122,7 @@ test('each CHECK takes its limits and refuses what lies beyond', () => {
   }
   check(boards, 'name', ['x', 'x'.repeat(120)], ['', 'x'.repeat(121), null])
   check(boards, 'seq', [0, 1], [-1, null])
-  check(items, 'kind', BoardItemKindSchema.options, ['circle', 'Sticky', '', null])
+  check(items, 'kind', KINDS, ['circle', 'Sticky', '', null])
   for (const side of ['x', 'y']) check(items, side, [0, 20_000], [-1, 20_001, null])
   for (const side of ['w', 'h']) check(items, side, [20, 4_000], [19, 4_001, null])
   check(items, 'text', ['', 'x'.repeat(2_000)], ['x'.repeat(2_001), null])
@@ -147,13 +149,14 @@ test('whatever card and name the contract takes, the tables take and give back',
   const text = fc.string({ unit: 'binary', maxLength: 40 })
   const cards = fc.record({
     ...{ x: place, y: place, w: size, h: size },
-    ...{ kind: fc.constantFrom(...BoardItemKindSchema.options) },
+    ...{ kind: fc.constantFrom(...KINDS) },
     ...{ colour: fc.constantFrom(...BoardColourSchema.options) },
     text: fc.oneof(text, fc.constant('🎨'.repeat(1_000)), fc.constant('\0\ud800')),
   })
   fc.assert(
     fc.property(cards, text, (card, name) => {
-      const parsed = BoardNewItemSchema.parse({ id: randomUUID(), ...card })
+      const { image, ...parsed } = BoardNewItemSchema.parse({ id: randomUUID(), ...card })
+      expect(image).toBeUndefined()
       insertRow(sqlite, 'board_items', item(parsed.id, parsed))
       expect(
         sqlite

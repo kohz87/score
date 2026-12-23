@@ -18,6 +18,9 @@ function ofOthers(board: Pick<Board, 'items' | 'links'>, all: StoredBoardChange[
   return {
     texts: board.items.filter(({ text }) => markOf(text) !== me).map(({ id, text }) => [id, text]),
     places: board.items.filter(({ x }) => x % 10 !== me).map(({ id, x, y }) => [id, x, y]),
+    sizes: board.items
+      .filter(({ image, w }) => image && w % 10 !== me)
+      .map(({ id, w, h }) => [id, w, h]),
     // A layer is the number of the change that chose it.
     layers: board.items
       .filter(({ layer }) => other(all[Math.abs(layer) - 1]!.by.id))
@@ -46,11 +49,11 @@ test('an undo leaves everything that the others set, also when one takes back al
     fc.asyncProperty(acts, fc.nat({ max: 2 }), async (list, last) => {
       const board = await server.board()
       const ids: Ids = { cards: [], links: [] }
-      const undo = async (me: number, seq: number) => {
+      const undo = async (me: number, seqs: number[]) => {
         const before = ofOthers(boards.read(board), history(server, board), me)
-        const answer = await boards.undo(board, randomUUID(), seq, WRITERS[me]!)
+        const answer = await boards.undo(board, randomUUID(), seqs, WRITERS[me]!)
         stillThere(before, ofOthers(boards.read(board), history(server, board), me))
-        expect(answer.undone.length + answer.stayed.length).toBe(1)
+        expect(answer.undone.length + answer.stayed.length).toBe(seqs.length)
         took += answer.undone.length
       }
       const own = (me: number) =>
@@ -58,15 +61,18 @@ test('an undo leaves everything that the others set, also when one takes back al
       for (const { who, wish, undo: back, at } of list) {
         if (back && at % 2) {
           const mine = own(who)
-          if (mine.length) await undo(who, mine[at % mine.length]!.seq)
+          if (mine.length) await undo(who, [mine[at % mine.length]!.seq])
           continue
         }
         const change = changeOf(wish, boards.read(board), ids, who)
         if (change) await act(server, board, WRITERS[who]!, change)
       }
-      for (const { seq } of own(last).reverse()) await undo(last, seq)
+      // One after the other, or in one request as after a paste.
+      const mine = own(last).map(({ seq }) => seq)
+      if (list.length % 2) for (const seq of mine.reverse()) await undo(last, [seq])
+      else if (mine.length) await undo(last, mine)
     }),
-    { numRuns: 60 },
+    { numRuns: 90 },
   )
   // Not a test of refusals only.
   expect(took).toBeGreaterThan(100)

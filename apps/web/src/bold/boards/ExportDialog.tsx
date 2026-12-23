@@ -4,7 +4,9 @@ import { MoveFrame } from '../move-from-hermes/MoveFrame.tsx'
 import type { BoardView } from './board-view.ts'
 import { fileNameOf, pngBlob, pngSize, saveFile, svgBlob } from './export-file.ts'
 import { mermaidOf } from './export-mermaid.ts'
+import { picturesOf } from './export-pictures.ts'
 import { EXPORT_FONT, LETTER, svgOf, type Measure } from './export-svg.ts'
+import { loadPicture, pictureData, redrawn } from './read-picture.ts'
 
 /** The wider of the page's own letters and those a picture gets, for a picture can't use the page's. */
 function browserMeasure(): Measure | undefined {
@@ -35,9 +37,8 @@ export function ExportDialog({
   }))
   const [mermaid] = useState(() => mermaidOf(board))
   const [said, setSaid] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'svg' | 'png' | null>(null)
   const text = useRef<HTMLTextAreaElement>(null)
-  const draw = () => svgOf(board, browserMeasure())
 
   async function copy() {
     if (await copyText(mermaid)) return setSaid('Copied.')
@@ -45,26 +46,37 @@ export function ExportDialog({
     text.current?.select()
     setSaid('Your browser doesn’t let Score copy. The text is selected: press Control C.')
   }
-  function saveSvg() {
-    saveFile(svgBlob(draw().svg), fileNameOf(name, 'svg'))
-    setSaid('The SVG is in your downloads.')
-  }
-  async function savePng() {
-    setBusy(true)
+  async function save(kind: 'svg' | 'png') {
+    setBusy(kind)
     setSaid(null)
-    const { svg, ...drawn } = draw()
-    const size = pngSize(drawn)
     try {
-      saveFile(await pngBlob(svg, size), fileNameOf(name, 'png'))
+      const { pictures, smaller, missing } = await picturesOf(board.items, {
+        ...{ load: loadPicture, redraw: redrawn, toData: pictureData },
+      })
+      const { svg, ...drawn } = svgOf(board, browserMeasure(), pictures)
+      const size = pngSize(drawn)
+      saveFile(kind === 'svg' ? svgBlob(svg) : await pngBlob(svg, size), fileNameOf(name, kind))
       setSaid(
-        size.smaller
-          ? 'The PNG is in your downloads. The board is large, so the picture is made smaller. The SVG stays sharp at any size.'
-          : 'The PNG is in your downloads.',
+        [
+          `The ${kind.toUpperCase()} is in your downloads.`,
+          ...(kind === 'png' && size.smaller
+            ? [
+                'The board is large, so the picture is made smaller. The SVG stays sharp at any size.',
+              ]
+            : []),
+          ...(smaller ? ['Its images were made smaller, so that the file isn’t too large.'] : []),
+          ...(missing === 1 ? ['1 image couldn’t be loaded and is an empty field.'] : []),
+          ...(missing > 1 ? [`${missing} images couldn’t be loaded and are empty fields.`] : []),
+        ].join(' '),
       )
     } catch {
-      setSaid('Your browser couldn’t make the picture. Download the SVG instead.')
+      setSaid(
+        kind === 'svg'
+          ? 'Your browser couldn’t make the file: the images are too many or too large.'
+          : 'Your browser couldn’t make the picture. Download the SVG instead.',
+      )
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
   return (
@@ -79,13 +91,18 @@ export function ExportDialog({
           <button
             type="button"
             className="btn ghost"
-            disabled={busy}
-            onClick={() => void savePng()}
+            disabled={busy !== null}
+            onClick={() => void save('png')}
           >
-            {busy ? 'Drawing…' : 'Download PNG'}
+            {busy === 'png' ? 'Drawing…' : 'Download PNG'}
           </button>
-          <button type="button" className="btn ghost" onClick={saveSvg}>
-            Download SVG
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={busy !== null}
+            onClick={() => void save('svg')}
+          >
+            {busy === 'svg' ? 'Drawing…' : 'Download SVG'}
           </button>
           <button type="button" className="btn primary" onClick={() => void copy()}>
             Copy

@@ -9,17 +9,28 @@ const GAP = 4
  */
 export function CardMenu({
   cardId,
+  count,
+  image,
   back,
   onEdit,
   onLayer,
+  onCopy,
+  onPaste,
+  onDuplicate,
   onDelete,
   onClose,
 }: {
   cardId: string
+  /** How many cards are chosen: copying, duplicating and deleting are for all of them. */
+  count: number
+  image: boolean
   /** Where the focus goes when it closes; its own button without one. */
   back?: RefObject<HTMLElement | null> | undefined
   onEdit: () => void
   onLayer: (to: 'front' | 'back') => void
+  onCopy: () => void
+  onPaste: () => void
+  onDuplicate: () => void
   onDelete: () => void
   onClose: () => void
 }) {
@@ -47,6 +58,21 @@ export function CardMenu({
       close(focus)
       act()
     }
+  const all = (act: string) => (count > 1 ? `${act} ${count} cards` : act)
+  /** What it says, what it does, and whether the focus goes back at once. */
+  const rows: [string, () => void, boolean?][] = [
+    ...(count > 1
+      ? []
+      : ([
+          [image ? 'Edit name' : 'Edit text', onEdit, false],
+          ['Bring to front', () => onLayer('front')],
+          ['Send to back', () => onLayer('back')],
+        ] as [string, () => void, boolean?][])),
+    [all('Copy'), onCopy],
+    ['Paste', onPaste],
+    [all('Duplicate'), onDuplicate],
+    [all('Delete'), onDelete, false],
+  ]
   return (
     <div
       ref={root}
@@ -58,18 +84,17 @@ export function CardMenu({
       // The menu key opens this one; when it is let go the browser would lay its own over it.
       onContextMenu={(event) => event.preventDefault()}
     >
-      <button type="button" role="menuitem" className="mi" onClick={run(onEdit, false)}>
-        Edit text
-      </button>
-      <button type="button" role="menuitem" className="mi" onClick={run(() => onLayer('front'))}>
-        Bring to front
-      </button>
-      <button type="button" role="menuitem" className="mi" onClick={run(() => onLayer('back'))}>
-        Send to back
-      </button>
-      <button type="button" role="menuitem" className="mi bad" onClick={run(onDelete, false)}>
-        Delete
-      </button>
+      {rows.map(([label, act, focus]) => (
+        <button
+          key={label}
+          type="button"
+          role="menuitem"
+          className={act === onDelete ? 'mi bad' : 'mi'}
+          onClick={run(act, focus)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   )
 }

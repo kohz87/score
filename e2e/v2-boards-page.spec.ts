@@ -109,9 +109,10 @@ for (const scheme of ['dark', 'light'] as const)
           }),
         ).toEqual([0, 0])
         // Two rows of tools on the phone, one elsewhere.
-        const rows = await page
-          .locator('.board-tools > button')
-          .evaluateAll((all) => new Set(all.map((one) => one.getBoundingClientRect().top)).size)
+        const rows = await page.locator('.board-tools button').evaluateAll((all) => {
+          const seen = all.filter((one) => one.getClientRects().length > 0)
+          return new Set(seen.map((one) => Math.round(one.getBoundingClientRect().top))).size
+        })
         expect(rows).toBe(phone ? 2 : 1)
         for (const one of await page
           .locator('.board-head select, .board-tools button:visible')

@@ -1,48 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   BoardChangesSchema,
-  BoardSchema,
   compareBoardLayers,
   type Board,
 } from '../packages/contract/src/index.ts'
 import { openLine } from './cut-line.ts'
+import { newBoard, onServer, web, windowOn } from './boards-windows.ts'
 import { pair } from './pair.ts'
 import { makeWorker } from './score-worker.ts'
 
 // RT.U2-6: people and an agent on one board at the same moment, on the real server of fake mode. What each window shows is
 // read from the page, not from what the test sent.
 
-const web = { 'x-score-client': 'web' }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const item = (page: Page, text: string) =>
   page.locator('[data-board-item]').filter({ hasText: text })
 const field = (page: Page) => page.getByRole('textbox', { name: 'Text of the card' })
 
-async function newBoard(page: Page, name: string): Promise<string> {
-  const made = await page.request.post('/api/boards', { headers: web, data: { name } })
-  expect(made.ok(), await made.text()).toBe(true)
-  return ((await made.json()) as { id: string }).id
-}
-/** A window of its own on this board: another browser that is paired too. */
-async function windowOn(
-  browser: Browser,
-  baseURL: string,
-  board: string,
-  through?: string,
-): Promise<Page> {
-  const context = await browser.newContext({
-    ...{ baseURL, viewport: { width: 1440, height: 900 } },
-    ...(through ? { proxy: { server: through } } : {}),
-  })
-  const page = await context.newPage()
-  await pair(page, 'score-agent')
-  await page.goto(`/b/boards/${board}`)
-  await expect(page.getByRole('group', { name: 'Tools' })).toBeVisible()
-  await expect(page.locator('.board-canvas')).toBeVisible()
-  return page
-}
 /** A new card with these words. */
 async function write(page: Page, kind: 'Sticky' | 'Box', text: string) {
   await button(page, `+ ${kind}`).click()
@@ -69,9 +45,6 @@ const shown = (page: Page) =>
       arrows: document.querySelectorAll('.board-lines > line').length,
     }
   })
-async function onServer(page: Page, id: string): Promise<Board> {
-  return BoardSchema.parse(await (await page.request.get(`/api/boards/${id}`)).json())
-}
 const asShown = ({ items, links }: Board) => ({
   cards: [...items].sort(compareBoardLayers).map(({ id, kind, x, y, text, by }) => ({
     ...{ id, kind, x, y, text, by: by.kind === 'person' ? 'you' : by.name },
