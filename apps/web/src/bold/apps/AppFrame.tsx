@@ -1,5 +1,5 @@
 import type { AppAskResponse } from '@score/contract'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useStream } from '../../data/query-client.ts'
 import { askModel, pageOf, readData, saveState } from './app-calls.ts'
 import { openChannel, type Channel, type News } from './app-channel.ts'
@@ -15,6 +15,9 @@ interface Props {
   runs: boolean
   /** A version nobody has accepted yet: it gets the data, but it saves nothing and asks nobody. */
   looking?: boolean
+  /** What Score says of it in its own row, and what one can do there. */
+  about?: ReactNode
+  tools?: ReactNode
 }
 
 /** A running app (RT.U3-4), under a row of Score's own that it can't reach. Another app, version or start is a new frame. */
@@ -35,7 +38,16 @@ const refused = async (): Promise<AppAskResponse> => ({
   reason: words.ONLY_LOOKING,
 })
 
-function OneRun({ id, name, version, runs, looking, onRestart }: Props & { onRestart(): void }) {
+function OneRun({
+  id,
+  name,
+  version,
+  runs,
+  looking,
+  about,
+  tools,
+  onRestart,
+}: Props & { onRestart(): void }) {
   const stream = useStream()
   const box = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -114,8 +126,10 @@ function OneRun({ id, name, version, runs, looking, onRestart }: Props & { onRes
   const gone = phase === 'stopped' || phase === 'not loaded'
   return (
     <section className="app-run" aria-label={`App ${name}`}>
-      <div className="app-run-row">
+      <div className="app-run-row" data-protected="flex">
+        {about}
         <p role="status">{away && !gone ? '' : troubles[phase]}</p>
+        {tools}
         <button type="button" className="btn sm" onClick={onRestart}>
           {phase === 'silent' ? 'Load it again' : 'Restart'}
         </button>

@@ -14,6 +14,7 @@ import {
   type BoardModel,
 } from './board-model.ts'
 import { agentOf, testCard, TestBoard } from './board-test-server.ts'
+import { addedTogether, deletedTogether } from './board-group.ts'
 import { viewOf } from './board-view.ts'
 import {
   ACTS_KEPT,
@@ -99,6 +100,56 @@ test('the last 30 acts, newest first; a refused one leaves the list with the ser
   while (canUndo(now)) now = undo(now, server).model
   expect(server.copy.items.get(a.id)!.x).toBe(5)
   expect(server.copy.items.get(b.id)!.x).toBe(2)
+})
+
+test('what was done in one act is one step: taken back whole, and one of the 30 (U2-8e)', () => {
+  const { server, a, b, model } = start()
+  const [c, d] = [testCard({ text: 'c' }), testCard({ text: 'd' })]
+  const pasted = (now: BoardModel) =>
+    addedTogether(now, { cards: [c, d], links: [{ from: c.id, to: d.id }] })
+  // What never left is taken back here.
+  expect(takenBack(pasted(model), 'undo-1')).toMatchObject({ waiting: [], acts: [] })
+
+  let now = sent(pasted(model), server)
+  const both = undo(now, server)
+  expect(both.request).toEqual({ changeId: expect.any(String) as string, seqs: [3, 4, 5] })
+  expect([...server.copy.items.keys()]).toEqual([a.id, b.id])
+  expect(server.copy.links.size).toBe(0)
+
+  now = sent(connectedBy(both.model, a.id, b.id), server)
+  const before = viewOf(now)
+  now = sent(deletedTogether(now, [a.id, b.id]), server)
+  expect(server.copy.items.size).toBe(0)
+  now = undo(now, server).model
+  const looks = ({ items, links }: typeof before) => [
+    items.map(({ item, rank }) => [item.id, item.text, rank]),
+    links.map(({ id }) => id),
+  ]
+  expect(looks(viewOf(now))).toEqual(looks(before))
+
+  // Half of it on its way: the rest never leaves.
+  const half = pasted(now)
+  const gone = takenBack(marked(half, sendable(half, 1)), 'undo-2')
+  expect(gone.waiting).toHaveLength(1)
+  expect(viewOf(gone).items).toHaveLength(2)
+
+  let many = model
+  for (let count = 0; count < ACTS_KEPT + 5; count++)
+    many = addedTogether(many, { cards: [testCard(), testCard()], links: [] })
+  expect(many.acts).toHaveLength(2 * ACTS_KEPT)
+})
+
+test('of a step somebody has worked on, the rest is taken back and the reason is said (U2-8e)', () => {
+  const { server, model } = start()
+  const cards = [testCard(), testCard(), testCard()]
+  const now = sent(addedTogether(model, { cards, links: [] }), server)
+  server.act({ type: 'move', id: cards[1]!.id, x: 9, y: 9 })
+  const after = undo(now, server).model
+  expect(after.notice).toBe(
+    'Taken back: 2 changes. Not taken back: 1 change. builder has changed this card since.',
+  )
+  expect(server.copy.items.size).toBe(3)
+  expect(canUndo(after)).toBe(false)
 })
 
 test('a text that is taken back asks nothing when somebody else was faster', () => {

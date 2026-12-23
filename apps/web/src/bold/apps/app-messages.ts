@@ -1,16 +1,18 @@
-import { APP_STATE_MAX_BYTES, AppMessageInSchema, type AppMessageIn } from '@score/contract'
+import {
+  APP_MESSAGES_MAX,
+  APP_MESSAGES_WITHIN_MS,
+  APP_STATE_MAX_BYTES,
+  AppMessageInSchema,
+  type AppMessageIn,
+} from '@score/contract'
 
 // What an app may say, and how often (RT.U3-4; contract section 29). Pure: the clock is handed in, and the budget goes in and
 // comes out. Everything here comes from a page that nobody trusts.
 
-/** So many messages in so long a time. */
-export const MESSAGES_MAX = 20
-export const MESSAGES_WITHIN_MS = 10_000
-export const SAVE_EVERY_MS = 2_000
 export const QUESTIONS_WAITING_MAX = 10
 /** So many that Score doesn't know, and the app is stopped. */
 export const BAD_MAX = 200
-/** So many of any kind within `MESSAGES_WITHIN_MS`, and the app is stopped: reading them is work for Score's own page. */
+/** So many of any kind within `APP_MESSAGES_WITHIN_MS`, and the app is stopped: reading them is work for Score's own page. */
 export const FLOOD_MAX = 1_000
 /** The state may have 64 KB; the rest is for the words around it. */
 const MESSAGE_MAX = APP_STATE_MAX_BYTES + 1024
@@ -28,7 +30,7 @@ export type Found =
   | { is: 'stopped'; for: StoppedFor }
 
 export interface Budget {
-  /** When the messages that count against the limit came, at most `MESSAGES_MAX` of them. */
+  /** When the messages that count against the limit came, at most `APP_MESSAGES_MAX` of them. */
   readonly times: readonly number[]
   readonly bad: number
   /** All messages since `from`. */
@@ -91,7 +93,7 @@ export function checkMessage(
   before: Budget,
   now: number,
 ): { budget: Budget; found: Found } {
-  const anew = now - before.flood.from >= MESSAGES_WITHIN_MS
+  const anew = now - before.flood.from >= APP_MESSAGES_WITHIN_MS
   const flood = anew ? { from: now, count: 1 } : { ...before.flood, count: before.flood.count + 1 }
   const budget = { ...before, flood }
   if (flood.count > FLOOD_MAX) return { budget, found: { is: 'stopped', for: 'flood' } }
@@ -107,8 +109,8 @@ export function checkMessage(
     }
   }
 
-  const times = before.times.filter((at) => now - at < MESSAGES_WITHIN_MS)
-  const room = times.length < MESSAGES_MAX
+  const times = before.times.filter((at) => now - at < APP_MESSAGES_WITHIN_MS)
+  const room = times.length < APP_MESSAGES_MAX
   const counted = { ...budget, times: room ? [...times, now] : times }
   // A state is never refused: only the last one is kept, and it is written once in two seconds however many there are.
   // Dropping it would lose, without a word, what the person did last.

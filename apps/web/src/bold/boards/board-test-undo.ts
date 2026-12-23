@@ -35,12 +35,14 @@ export function undoOn(
   const stayed: BoardUndoResponse['stayed'] = []
   const taken = () => new Set(board.history.map(({ undoes }) => undoes))
   const targets =
-    'seq' in request
-      ? [request.seq]
-      : board.history
-          .filter(({ runId, seq }) => runId === request.runId && !taken().has(seq))
-          .map(({ seq }) => seq)
-          .reverse()
+    'seqs' in request
+      ? [...new Set(request.seqs)].sort((a, b) => b - a)
+      : 'seq' in request
+        ? [request.seq]
+        : board.history
+            .filter(({ runId, seq }) => runId === request.runId && !taken().has(seq))
+            .map(({ seq }) => seq)
+            .reverse()
   let nth = 0
   const store = (change: BoardChange, undoes: number, back: Back = {}) => {
     nth += 1
@@ -48,7 +50,7 @@ export function undoOn(
     board.store(change, by, { ...back, changeId, undoes })
   }
   for (const seq of targets) {
-    const reason = undoOne(board, seq, 'seq' in request ? by : null, by, store)
+    const reason = undoOne(board, seq, 'runId' in request ? null : by, by, store)
     if (reason === null) undone.push(seq)
     else stayed.push({ seq, reason })
   }
@@ -90,6 +92,7 @@ function undoOne(
       return null
     }
     case 'move':
+    case 'size':
     case 'text':
     case 'layer': {
       const item = items.get(id)
@@ -98,8 +101,9 @@ function undoOne(
         (one) => one.change.type === change.type && idOf(one.change) === id,
       )
       if (other) return changedBy(other.by)
-      const { x, y, text, layer, within } = old.items.get(id)!
+      const { x, y, w, text, layer, within } = old.items.get(id)!
       if (change.type === 'move') store({ type: 'move', id, x, y }, seq)
+      else if (change.type === 'size') store({ type: 'size', id, w }, seq)
       else if (change.type === 'text') store({ type: 'text', id, text, baseRev: item.textRev }, seq)
       else
         store({ ...change, to: change.to === 'front' ? 'back' : 'front' }, seq, { layer, within })

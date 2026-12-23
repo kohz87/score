@@ -2,7 +2,8 @@ import { compareBoardLayers, type BoardItem, type BoardLink } from '@score/contr
 import { edgePoint, isDark } from './board-geometry.ts'
 
 // A board as an SVG file (RT.U2-5), drawn from its data and not copied from the page. It holds `rect`, `line`, `text`, `tspan` and
-// `marker` and nothing else: no link, style or script. The texts are escaped; everything else is a number or written here.
+// `marker`, and `image` for a picture whose bytes are in the file itself (`isPictureData`), and nothing else: no address, style or
+// script. The texts are escaped; everything else is a number or written here.
 
 /** How wide a line is in the letters of a card. */
 export type Measure = (text: string, bold: boolean) => number
@@ -12,7 +13,13 @@ export const LETTER = 14
 const LINE = 20
 const PAD = 10
 const EDGE = 40
-const INK = { arrow: '#9aa1ad', frame: '#5f6673', dark: '#2a2112', light: '#ffffff' }
+const INK = {
+  arrow: '#9aa1ad',
+  frame: '#5f6673',
+  dark: '#2a2112',
+  light: '#ffffff',
+  missing: '#e4e6eb',
+}
 
 /** Without a browser: a little too wide rather than too narrow. */
 const guess: Measure = (text) => {
@@ -69,7 +76,28 @@ const isRightToLeft = (text: string) =>
     text,
   )
 
-function cardOf({ kind, x, y, w, h, colour, text }: BoardItem, measure: Measure): string {
+/** By the id of the file: its bytes, written out. */
+export type Pictures = ReadonlyMap<string, string>
+/** The four kinds that a browser only paints. An SVG could hold more than a picture, and an address would be asked for. */
+export const isPictureData = (data: string): boolean =>
+  /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(data)
+
+/** The picture and its name below it; a quiet field where the picture is missing. */
+function imageOf({ x, y, w, h, text, image }: BoardItem, pictures: Pictures, measure: Measure) {
+  const data = image && pictures.get(image.mediaId)
+  const box = `x="${x}" y="${y}" width="${w}" height="${h}"`
+  const picture =
+    data !== undefined && isPictureData(data)
+      ? `<image ${box} href="${data}"/>`
+      : `<rect ${box} rx="8" fill="${INK.missing}"/>`
+  const { seen, rest } = linesOf(text, { width: Math.max(w, 120), most: 1, bold: false }, measure)
+  const hidden = rest && `<tspan display="none">${xmlText(rest)}</tspan>`
+  return `${picture}\n<text xml:space="preserve" font-family="${EXPORT_FONT}" font-size="${LETTER}" fill="${INK.frame}"><tspan x="${x}" y="${y + h + LINE}">${xmlText(seen[0] ?? '')}</tspan>${hidden}</text>`
+}
+
+function cardOf(item: BoardItem, pictures: Pictures, measure: Measure): string {
+  const { kind, x, y, w, h, colour, text } = item
+  if (kind === 'image') return imageOf(item, pictures, measure)
   const frame = kind === 'frame'
   const rect = frame
     ? `<rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="8" fill="none" stroke="${INK.arrow}" stroke-width="2" stroke-dasharray="6 4"/>`
@@ -96,6 +124,7 @@ export function svgOf(
     links: readonly BoardLink[]
   },
   measure: Measure = guess,
+  pictures: Pictures = new Map(),
 ): { svg: string; w: number; h: number } {
   const byId = new Map(items.map((item) => [item.id, item]))
   let [left, top, right, bottom] = items.length ? [Infinity, Infinity, 0, 0] : [0, 0, 320, 200]
@@ -122,7 +151,7 @@ export function svgOf(
     `<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">${head(0)}${head(10)}</marker>`,
     `<rect x="${left - EDGE}" y="${top - EDGE}" width="${w}" height="${h}" fill="#ffffff"/>`,
     ...arrows,
-    ...[...items].sort(compareBoardLayers).map((item) => cardOf(item, measure)),
+    ...[...items].sort(compareBoardLayers).map((item) => cardOf(item, pictures, measure)),
     '</svg>',
   ].join('\n')
   return { svg, w, h }

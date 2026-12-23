@@ -1,5 +1,6 @@
 import {
   BOARD_CHANGES_PER_REQUEST,
+  boardImageSize,
   type Board,
   type BoardChangeRequest,
   type BoardChanges,
@@ -75,6 +76,15 @@ const isRefusal = (error: unknown): error is ApiError =>
   error instanceof ApiError && [400, 413, 422].includes(error.status)
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
 
+interface Nudged {
+  id: string
+  /** Its size is what changes. */
+  grows: boolean
+  from: Point & { w: number }
+  end: () => void
+  done: () => void
+}
+
 export type BoardSession = ReturnType<typeof createBoardSession>
 
 export function createBoardSession(
@@ -100,8 +110,8 @@ export function createBoardSession(
   let retry: (() => void) | undefined
   let late: (() => void) | undefined
   let release: (() => void)[] = []
-  /** The card that arrow keys are moving, and where it was. */
-  let nudged: { id: string; from: Point; end: () => void; done: () => void } | undefined
+  /** The card that keys are moving, or making larger or smaller, and how it was. */
+  let nudged: Nudged | undefined
   /** Told when an undo went through. */
   const undone = new Map<string, () => void>()
   const runs = new Map<string, { seq: number; end: () => void }>()
@@ -369,18 +379,23 @@ export function createBoardSession(
       change(act)
       void flush()
     },
-    /** An arrow key: the card goes there at once, and is let go when no other key follows. */
-    nudge(id: string, { x, y }: Point, done: () => void) {
-      if (nudged && nudged.id !== id) letGo()
+    /** A key moves the card, or makes an image wider by `w`: at once, and it is let go when no other key follows. */
+    nudge(id: string, by: Point | { w: number }, done: () => void) {
+      const grows = 'w' in by
+      if (nudged && (nudged.id !== id || nudged.grows !== grows)) letGo()
       const card = state.view?.byId.get(id)
-      if (!card) return
+      if (!card || (grows && !card.image)) return
       nudged?.end()
       const end = later(() => {
         letGo()
         void flush()
       }, NUDGE_ENDS)
-      nudged = { id, from: nudged?.from ?? { x: card.x, y: card.y }, end, done }
-      change((model) => ({ ...model, drag: { id, ...placed({ x: card.x + x, y: card.y + y }) } }))
+      const { x, y, w } = card
+      nudged = { id, grows, from: nudged?.from ?? { x, y, w }, end, done }
+      const to = grows
+        ? { x, y, w: boardImageSize(card.image!, w + by.w).w }
+        : placed({ x: x + by.x, y: y + by.y })
+      change((model) => ({ ...model, drag: { id, ...to } }))
     },
     /** Takes back one's own last act; what is still being typed or moved is that act. `done` when it is taken back. */
     undo(done: () => void) {

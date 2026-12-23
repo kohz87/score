@@ -14,10 +14,14 @@ import { cardWords, KEYS_HELP } from './board-words.ts'
 import { BoardItemView, type ItemActs } from './BoardItemView.tsx'
 import { BoardLines } from './BoardLines.tsx'
 import { BoardQuestion } from './BoardQuestion.tsx'
+import { BoardUploads } from './BoardUploads.tsx'
+import type { Upload } from './board-uploads.ts'
 
 /** Where the focus goes back to when a dialog that a key opened closes. */
 export const CANVAS = 'board-canvas'
 
+/** The name of an image stands below its picture. */
+const CAPTION = 24
 /** Room for a question below its card, so that the canvas can be scrolled to all of it. */
 const ASKS = { w: 300, h: 320 }
 
@@ -26,9 +30,15 @@ export function BoardCanvas({
   view,
   agents,
   zoom,
-  selected,
+  ids,
+  card,
+  link,
   from,
   menu,
+  uploads,
+  onAgain,
+  onDrop,
+  over,
   scroller,
   acts,
   keys,
@@ -41,9 +51,17 @@ export function BoardCanvas({
   view: BoardView
   agents: readonly AgentSummary[]
   zoom: number
-  selected: string | null
+  /** The chosen cards; `card`: the only one; `link`: the connection instead. */
+  ids: ReadonlySet<string>
+  card: string | null
+  link: string | null
   from: string | null
   menu: string | null
+  uploads: readonly Upload[]
+  onAgain: (key: string) => void
+  onDrop: (key: string) => void
+  /** Files are held over it. */
+  over: boolean
   scroller: RefObject<HTMLDivElement | null>
   acts: ItemActs
   keys: { onKeyDown: (event: KeyboardEvent<HTMLElement>) => void; onBlur: () => void }
@@ -63,12 +81,13 @@ export function BoardCanvas({
   })
   const boxes: Box[] = [
     ...view.items.map(({ item }) => item),
+    ...uploads.map(({ box }) => box),
     ...questions.map(({ card }) => ({ x: card.x, y: card.y + card.h, ...ASKS })),
   ]
   const size = canvasSize(boxes)
   const cardOf = (event: MouseEvent) => {
     const target = event.target as Element
-    if (target.closest('textarea, button, .board-question')) return undefined
+    if (target.closest('textarea, button, .board-question, .board-upload')) return undefined
     return target.closest<HTMLElement>('[data-board-item]')?.dataset.boardItem
   }
   return (
@@ -77,6 +96,7 @@ export function BoardCanvas({
       id={CANVAS}
       className="board-canvas"
       data-canvas=""
+      data-over={over || undefined}
       // One stop of the page's Tab order. The focus stays here while keys go from card to card, so that a card that somebody
       // deletes takes no focus with it; what is reached is said in the live region of the page.
       role="application"
@@ -93,7 +113,7 @@ export function BoardCanvas({
       onContextMenu={(event) => {
         // The menu key and Shift+F10 come here too, for the canvas itself.
         const byKey = event.target === event.currentTarget && event.button !== 2
-        const id = byKey ? selected !== null && byId.has(selected) && selected : cardOf(event)
+        const id = byKey ? card : cardOf(event)
         if (!id) return
         event.preventDefault()
         onMenu(id, byKey)
@@ -108,7 +128,7 @@ export function BoardCanvas({
           className="board-inner"
           style={{ width: size.w, height: size.h, transform: `scale(${zoom})` }}
         >
-          <BoardLines links={view.links} byId={view.byId} size={size} selected={selected} />
+          <BoardLines links={view.links} byId={view.byId} size={size} selected={link} />
           {view.items.map(({ item, rank }) => (
             <BoardItemView
               key={item.id}
@@ -116,7 +136,8 @@ export function BoardCanvas({
               words={wordsOf(item)}
               rank={rank}
               agent={item.by.kind === 'agent' ? byAgent.get(item.by.id) : undefined}
-              selected={selected === item.id}
+              selected={ids.has(item.id)}
+              grip={item.image !== undefined && card === item.id}
               from={from === item.id}
               menuOpen={menu === item.id}
               editing={model.draft?.id === item.id ? model.draft.text : null}
@@ -139,11 +160,12 @@ export function BoardCanvas({
               )}
               <BoardQuestion
                 question={question}
-                at={{ x: card.x, y: card.y + card.h + 8 }}
+                at={{ x: card.x, y: card.y + card.h + 8 + (card.image ? CAPTION : 0) }}
                 onChoose={onChoose}
               />
             </div>
           ))}
+          <BoardUploads list={uploads} onAgain={onAgain} onDrop={onDrop} />
         </div>
       </div>
     </div>

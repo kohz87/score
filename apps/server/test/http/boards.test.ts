@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  BOARD_CHANGES_PER_STEP,
   BoardChangesResponseSchema,
   BoardChangesSchema,
   BoardListSchema,
@@ -14,7 +15,7 @@ import { PairingService } from '../../src/auth/pairing.ts'
 import { SESSION_COOKIE } from '../../src/auth/cookies.ts'
 import { registerErrorHandlers } from '../../src/errors.ts'
 import { registerBoardRoutes } from '../../src/http/boards.ts'
-import { asked, BUILDER, card, desk, done, type Desk } from '../domain/boards/helpers.ts'
+import { asked, BUILDER, card, desk, done, YOU, type Desk } from '../domain/boards/helpers.ts'
 
 let app: FastifyInstance
 let server: Desk
@@ -87,6 +88,19 @@ test('the person takes back all that an agent’s run did', async () => {
     ...{ changeId: randomUUID(), runId: 'run-1' },
   })
   expect(answer.json()).toEqual({ seq: 4, undone: [2, 1], stayed: [] })
+})
+
+test('one step of many changes is taken back in one request, and more than a paste can be is refused', async () => {
+  const { id } = await make()
+  const add = () => done(server, id, YOU, { type: 'add', item: card() })
+  const seqs = [await add(), await add()]
+  const undo = (body: object) =>
+    send('POST', `/api/boards/${id}/undo`, { changeId: randomUUID(), ...body })
+  const many = Array.from({ length: BOARD_CHANGES_PER_STEP + 1 }, (_, n) => n + 1)
+  for (const body of [{ seqs: [] }, { seqs: many }, { seqs: [0] }, { seqs, seq: 1 }, { seqs: 1 }])
+    expect((await undo(body)).statusCode).toBe(400)
+  expect((await undo({ seqs })).json()).toEqual({ seq: 4, undone: [2, 1], stayed: [] })
+  expect(server.boards.read(id).items).toEqual([])
 })
 
 test('a browser that isn’t paired gets 401 from every route, reading as well as writing', async () => {

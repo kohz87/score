@@ -20,7 +20,7 @@ import {
   readBoard,
   renameBoard,
 } from './store.ts'
-import { undoChange, undoRun } from './undo.ts'
+import { undoChanges, undoRun } from './undo.ts'
 
 /** The way in to boards, for the routes and for the tools of agents. The caller says who it is; a request never does. */
 export interface Boards {
@@ -45,7 +45,13 @@ export interface Boards {
       runId: string | null
     },
   ): Promise<BoardChangesResponse>
-  undo(boardId: string, changeId: string, seq: number, by: Who): Promise<BoardUndoResponse>
+  /** Changes of the caller: one, or all of one act. */
+  undo(
+    boardId: string,
+    changeId: string,
+    seqs: number | readonly number[],
+    by: Who,
+  ): Promise<BoardUndoResponse>
   /** Everything an agent did in one run: for the person only. */
   undoRun(boardId: string, changeId: string, runId: string): Promise<BoardUndoResponse>
 }
@@ -98,9 +104,9 @@ export function createBoards({ db, ingest }: { db: ScoreDb; ingest: Ingest }): B
       })),
     change: (boardId, changes, by, runId) => draw(boardId, by, () => ({ changes, runId })),
     draw,
-    undo: (boardId, changeId, seq, by) =>
+    undo: (boardId, changeId, seqs, by) =>
       write((sqlite, now) => {
-        const { drafts, ...value } = undoChange(sqlite, boardId, seq, by, changeId, now)
+        const { drafts, ...value } = undoChanges(sqlite, boardId, [seqs].flat(), by, changeId, now)
         return { value, drafts }
       }),
     undoRun: (boardId, changeId, runId) =>

@@ -1,6 +1,6 @@
+import { APP_EXAMPLE, APP_GUIDE } from '@score/contract'
 import { afterEach, expect, test, vi } from 'vitest'
 import { readData, saveState } from './app-calls.ts'
-import { APP_EXAMPLE, APP_GUIDE } from './app-guide.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 const settle = () => new Promise((done) => setImmediate(done))

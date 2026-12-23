@@ -56,8 +56,8 @@ export function registerBoardRoutes(
   app.post('/api/boards/:id/undo', guard, async (request) => {
     const undo = BoardUndoRequestSchema.parse(request.body)
     const id = boardId(request)
-    return 'seq' in undo
-      ? boards.undo(id, undo.changeId, undo.seq, PERSON)
-      : boards.undoRun(id, undo.changeId, undo.runId)
+    return 'runId' in undo
+      ? boards.undoRun(id, undo.changeId, undo.runId)
+      : boards.undo(id, undo.changeId, 'seq' in undo ? undo.seq : undo.seqs, PERSON)
   })
 }

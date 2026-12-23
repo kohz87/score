@@ -3640,11 +3640,11 @@ without gaps), stores it with its author and tells everybody. All of these need 
 | **H** `GET /api/boards/:id` | → `Board` `{ id, name, seq, items: BoardItem[], links: BoardLink[] }`, read in one transaction |
 | **H** `GET /api/boards/:id/changes?since=` | → `BoardChanges` `{ seq, reset, changes }`: every change after that number. `reset: true` (and no changes) when more than 500 are missing or `since` is ahead of the board: load it anew |
 | **H** `POST /api/boards/:id/changes` `{ changes }` | 1 to 50 × `{ changeId, change }` → `{ seq, results }`, one result each, in order |
-| **H** `POST /api/boards/:id/undo` `{ changeId, seq }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
+| **H** `POST /api/boards/:id/undo` `{ changeId, seq }`, `{ changeId, seqs }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
 
 `404 not_found` for a board that isn't there or was deleted.
 
-- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame', x, y, w, h, colour, text, textRev, layer, within?, by }`: whole numbers, `x` and `y` 0 to
+- `BoardItem` `{ id, kind: 'sticky'|'box'|'frame'|'image', x, y, w, h, colour, text, image?, textRev, layer, within?, by }`: whole numbers, `x` and `y` 0 to
   20,000, `w` and `h` 20 to 4,000; one of six colours; at most 2,000 characters. `textRev` is the number of the change that last set the
   text. `layer` says which card lies on top: the one with the higher number; no two cards of a board share one. A new frame lies
   behind all others, any other new card in front of them. A frame that is drawn wholly inside an older one (edges may touch) lies just
@@ -3653,9 +3653,19 @@ without gaps), stores it with its author and tells everybody. All of these need 
   `[...within, layer]`, number by number, a shorter list first: `compareBoardLayers` of the contract, on both sides. "Front" and
   "back" take `within` away.
   `BoardLink` `{ id, from, to, by }`. The order of the two lists means nothing.
+- **An image** (RT.U2-8) has `image { mediaId, w, h }`, and no other kind has it: a file of Score's own media store
+  (`POST /api/media`, section 5) and the size of the picture in pixels, 1 to 100,000 each way. Its `text` is its name, which a
+  screen reader hears. Its size on the board is always in the proportion of the picture: `boardImageSize(image, wide)` of the contract
+  gives it, on both sides, and an `add` with any other size is refused (`400`). A picture more than 200 times as long as it is wide
+  (or the other way round) lies in a card of 4,000 by 20 with empty room beside it. An `add` is `refused` with a sentence when the
+  file isn't in Score any more, when it isn't a PNG, JPEG, GIF or WebP, and when an agent asks for it: only a person adds one.
+  Nobody can put an address there. The browser reads the picture at `GET /api/media/:id`, under the rules it has for every file.
+  While a row of the board names a file, the clean-up of the media store and a full store leave it: on a board, deleted from it (an
+  undo may bring it back), or on a deleted board until that goes for good, 30 days later.
 - `by` is `{ kind: 'person'|'agent', id, name }`; the person is `you`. It comes from the session or the run. A request that names an
   author or a run is refused whole (`400`).
-- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `text { id, text, baseRev }`,
+- **Changes:** `add { item }` (an item without `textRev`, `layer` and `by`), `move { id, x, y }`, `size { id, w }` (of an image only, otherwise
+  `refused`; the height follows), `text { id, text, baseRev }`,
   `layer { id, to: 'front'|'back' }`, `delete { id }`, `connect { id, from, to }`, `disconnect { id }`. The client makes `changeId` and
   the ids of new items and connections (UUIDs), and never uses one twice. The same `changeId` again gets the first answer and changes nothing (an answer other than `applied`, and the
   `stayed` of an undo, are kept for a day).
@@ -3669,7 +3679,8 @@ without gaps), stores it with its author and tells everybody. All of these need 
 - `StoredBoardChange` `{ boardId, seq, changeId, change, by, owner, layer, within?, runId, at, undoes }`. `layer` is the change's `seq` for an
   `add` and for `to: 'front'`, the same with a minus for the `add` of a frame and for `to: 'back'`, the old layer when an undo gives it back, and
   null for the other changes. `within` goes with it, and comes back with the old layer. A browser applies the numbers in turn: one it knows is skipped, a gap means asking for `changes?since=`.
-- **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `runId` all that an
+- **Undo** makes new changes with `undoes` set to the number they take back. `seq` takes back one change of the caller; `seqs` (1 to
+  2,000) all changes of one act of theirs, such as a paste of many cards, newest first; `runId` all that an
   agent did in that run, newest first (for the person). A deleted item comes back as an `add` with its old id and a `connect` for each of its
   connections whose other end is still there, all with the same `undoes`; `owner` says whose they were. The first change has the
   request's `changeId`, the others that id with `.2`, `.3` and so on. An undo can't be taken back itself, and a change only

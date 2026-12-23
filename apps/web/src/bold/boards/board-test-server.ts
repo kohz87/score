@@ -30,6 +30,13 @@ export const testCard = (over: Partial<BoardNewItem> = {}): BoardNewItem => ({
   ...over,
 })
 
+/** A picture of 1,600 × 900; the scripted servers ask nobody whether its file is there. */
+export const testImage = (over: Partial<BoardNewItem> = {}): BoardNewItem =>
+  testCard({
+    ...{ kind: 'image', w: 480, h: 270, text: 'Floor plan', colour: '#2a2f39' },
+    ...{ image: { mediaId: '00000000-0000-4000-a000-000000000001', w: 1_600, h: 900 }, ...over },
+  })
+
 export class TestBoard {
   copy: BoardCopy = { seq: 0, items: new Map(), links: new Map() }
   history: StoredBoardChange[] = []
@@ -115,6 +122,8 @@ export class TestBoard {
     } else if (change.type !== 'add') {
       const item = items.get(change.id)
       if (!item) return gone
+      if (change.type === 'size' && !item.image)
+        return { status: 'refused', reason: 'Only an image can be made larger or smaller.' }
       if (change.type === 'text' && change.baseRev !== item.textRev)
         return {
           ...{ status: 'conflict', current: item.text, currentRev: item.textRev },

@@ -251,6 +251,7 @@ test('the export shows Mermaid and saves an SVG under the board’s name', async
     'flowchart LR\n  n1["Draft notes"]\n  n2["Push release"]\n  n1 --> n2',
   )
   fireEvent.click(screen.getByText('Download SVG'))
+  await waitFor(() => expect(saved).toHaveLength(1))
   expect(saved[0]).toMatchObject({ name: 'Release 2.4 plan.svg', blob: { type: 'image/svg+xml' } })
   fireEvent.click(screen.getByText('Close', { selector: 'button' }))
   await waitFor(() => expect(document.activeElement).toBe(button('Export')))

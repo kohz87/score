@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { copyText } from './clipboard.ts'
+import { copyText, readClipboard } from './clipboard.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -23,4 +23,23 @@ test('reports failure when no copy path works, so the UI can select the text ins
   vi.stubGlobal('navigator', {})
   Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true })
   expect(await copyText('x')).toBe(false)
+})
+
+test('readClipboard gives the text and the pictures, and null where the browser won’t hand them over', async () => {
+  const item = (parts: Record<string, string>) => ({
+    types: Object.keys(parts),
+    getType: async (type: string) => ({ text: async () => parts[type]! }),
+  })
+  const read = vi.fn(async () => [
+    item({ 'text/plain': 'a note', 'text/html': '<b>a note</b>' }),
+    item({ 'image/png': 'bytes', 'application/pdf': 'left out' }),
+  ])
+  vi.stubGlobal('navigator', { clipboard: { read } })
+  const found = await readClipboard()
+  expect(found).toMatchObject({ text: 'a note', html: '<b>a note</b>' })
+  expect(found!.files.map((file) => file.type)).toEqual(['image/png'])
+  read.mockRejectedValueOnce(new Error('not allowed'))
+  expect(await readClipboard()).toBeNull()
+  vi.stubGlobal('navigator', {})
+  expect(await readClipboard()).toBeNull()
 })
