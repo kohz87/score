@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import type { AgentQuestion, Approval, Exchange, Job, TaskSummary } from '@score/contract'
+import type { AgentQuestion, Approval, CodeAsk, Exchange, Job, TaskSummary } from '@score/contract'
 import { approvalNeedsYou, needsYou } from '../room/room-model.ts'
 import { blockedTask } from '../room/task-queries.ts'
 import { questionNeedsYou } from '../../data/question-queries.ts'
@@ -85,6 +85,7 @@ const base = (over: Partial<NeedsInput> = {}): NeedsInput => ({
   jobsByRoom: {},
   exchanges: [],
   runs: [],
+  asks: [],
   fenced: false,
   ...over,
 })
@@ -153,6 +154,9 @@ const inputArb: fc.Arbitrary<NeedsInput> = fc
         selector: ([id]) => id,
       })
       .map((list) => list.map(([id, cards]) => asking(id, cards))),
+    asks: fc
+      .array(fc.constantFrom('open', 'refused', 'expired', 'used'), { maxLength: 4 })
+      .map((states) => states.map((state, i) => ({ id: `ask-${i}`, state }) as unknown as CodeAsk)),
     fenced: fc.boolean(),
   })
   .map(({ jobs, named, ...rest }) => ({
@@ -242,7 +246,7 @@ test('two approvals in two chats and a question in a direct chat all show, each 
 })
 
 test('nothing waiting gives no sections, and the fence alone adds one', () => {
-  expect(needsSections(base({ roomIds: ['r1'] }))).toEqual({ sections: [], total: 0 })
+  expect(needsSections(base({ roomIds: ['r1'] }))).toEqual({ sections: [], asks: [], total: 0 })
   expect(needsSections(base({ roomIds: ['r1'], fenced: true })).total).toBe(1)
 })
 
@@ -354,11 +358,13 @@ test('homeRoom picks the first named room the list shows, else the first named, 
 test('every item the server says waits shows exactly once and is counted once', () => {
   fc.assert(
     fc.property(inputArb, (input) => {
-      const { sections, total } = needsSections(input)
+      const { sections, asks, total } = needsSections(input)
       const keys = sections.flatMap((s) => s.keys)
       expect([...keys].sort()).toEqual(expectedKeys(input))
       expect(shownOnce(keys)).toBe(true)
-      expect(total).toBe(keys.length + (input.fenced ? 1 : 0))
+      // What waits in Code is counted and shown once each, and nothing that is closed (RT.U4-8).
+      expect(asks).toEqual(input.asks.filter(({ state }) => state === 'open'))
+      expect(total).toBe(keys.length + asks.length + (input.fenced ? 1 : 0))
       expect(shownOnce(sections.map((s) => s.id))).toBe(true)
       for (const s of sections) {
         // What the section hands the cards is what it counted.

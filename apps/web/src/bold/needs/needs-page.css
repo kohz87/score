@@ -51,3 +51,10 @@
 [data-ui='bold'] .bold-needs-run a {
   text-decoration: none;
 }
+
+[data-ui='bold'] .bold-needs-after {
+  margin: 0 0 var(--s3);
+  color: var(--ink2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

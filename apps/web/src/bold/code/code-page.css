@@ -126,7 +126,7 @@ body:not(:has(.look-banner)):has(.code-page) [data-ui='bold'].bold-shell {
   white-space: nowrap;
 }
 
-[data-ui='bold'] .code-pill:hover:not(:disabled) {
+[data-ui='bold'] .code-pill:not([data-first]):hover:not(:disabled) {
   background: var(--field);
 }
 

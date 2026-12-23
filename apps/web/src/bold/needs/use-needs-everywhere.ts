@@ -1,4 +1,4 @@
-import type { Job, Room } from '@score/contract'
+import type { CodeAsk, Job, Room } from '@score/contract'
 import { useMemo, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
@@ -7,6 +7,7 @@ import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
+import { useAsks } from '../code/asks-queries.ts'
 import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
 import { isEveryoneRoom } from '../room/room-model.ts'
 import { roomExchangesQuery, teamRoomsQuery } from '../room/room-queries.ts'
@@ -16,6 +17,8 @@ import { needsTasksQuery } from './needs-tasks-query.ts'
 
 export type NeedsEverywhere = {
   sections: NeedsSection[]
+  /** What waits in Code. */
+  asks: CodeAsk[]
   /** Cards, plus the fence: what the badge says and what the page shows. */
   total: number
   /** Every source has answered. */
@@ -26,6 +29,11 @@ export type NeedsEverywhere = {
   fenced: boolean
   /** Every read chat's jobs, closed ones too. */
   jobsByRoom: Record<string, Job[]>
+}
+
+const NOTHING = {
+  ...{ teamId: null, roomIds: [], approvals: [], questions: [], tasks: [] },
+  ...{ jobsByRoom: {}, exchanges: [], runs: [] },
 }
 
 /** The last value read, so a query that re-registers under a new key never makes the count dip while it loads. */
@@ -53,6 +61,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const orchestrations = useStreamQuery(orchestrationsQuery)
   const workflows = useStreamQuery(workflowRunsQuery)
   const fence = useFence()
+  const code = useAsks()
   const unread = useUnreadApprovals()
 
   // From the list of team rooms, which is empty (not an error) until Score has a team room.
@@ -99,9 +108,10 @@ export function useNeedsEverywhere(): NeedsEverywhere {
 
   const fenced = fence.data?.fenced === true
   // Before the rooms are known an item that names none has no home yet, and would be drawn twice over.
-  const { sections, total } =
+  const codeAsks = code.data?.asks ?? []
+  const { sections, asks, total } =
     teamRooms.data === undefined && teamRooms.status === 'pending'
-      ? { sections: [], total: fenced ? 1 : 0 }
+      ? needsSections({ ...NOTHING, asks: codeAsks, fenced })
       : needsSections({
           teamId,
           roomIds,
@@ -114,6 +124,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
             jobsSettled || hasSettled || listFailed
               ? askingRuns(orchestrations.data ?? [], workflows.data ?? [])
               : [],
+          asks: codeAsks,
           fenced,
         })
 
@@ -132,11 +143,18 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   ]
   return {
     sections,
+    asks,
     total,
-    ready: jobsKnown && !fence.isPending && reads.every((read) => read.status === 'success'),
+    ready:
+      jobsKnown &&
+      !fence.isPending &&
+      !code.isPending &&
+      reads.every((read) => read.status === 'success'),
     // A chat with no jobs after the read finished is a failed read, not an empty chat.
     incomplete:
       fence.isError ||
+      code.isError ||
+      code.data?.hidden === true ||
       unread > 0 ||
       reads.some((read) => read.status === 'error') ||
       (jobsSettled && !jobsKnown),

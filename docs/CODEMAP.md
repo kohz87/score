@@ -286,6 +286,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/needs/` — the Needs you page: everything waiting from every chat and run, and the badge that counts it.
 - `apps/web/src/bold/needs/BoldNeedsYou.tsx` — the page: the fence card, a section per chat (the room's own card components) and per run of no chat.
+- `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
 - `apps/web/src/bold/needs/needs-model.ts` — pure: one home and one card key for every waiting item, the sections and the total.
 - `apps/web/src/bold/needs/needs-runs.ts` — pure: the runs that ask for an answer, with their card keys.
 - `apps/web/src/bold/needs/needs-tasks-query.ts` — only the tasks that wait on the person.
@@ -311,17 +312,23 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/apps/apps-queries.ts`, `apps/web/src/bold/apps/app-links.ts` — the list, one app, and every change with its key, refusal and lost answer; the addresses.
 - `apps/web/src/bold/apps/apps-test-helpers.tsx` — these pages on a scripted server, for the tests beside them.
 - `apps/web/src/bold/apps/app-frame-trial.tsx` — `AppFrame` alone on a page, only for `e2e/v2-app-frame.spec.ts`.
-- `apps/web/src/bold/code/` — the page of Code (RT.U4-7), for `/b/code` and `/b/code/:ref?path=&line=`; RT.U4-9 puts it into the routes and the rail, RT.U4-8 fills its side.
+- `apps/web/src/bold/code/` — the page of Code (RT.U4-7), for `/b/code` and `/b/code/:ref?path=&line=`; RT.U4-9 puts it into the routes and the rail.
 - `apps/web/src/bold/code/CodePage.tsx`, `apps/web/src/bold/code/OpenFolder.tsx` — which folder is shown, and texts left in one that isn't open any more; one folder: joins tree, tabs, file, terminal and side.
 - `apps/web/src/bold/code/FolderSelect.tsx`, `apps/web/src/bold/code/CodeTree.tsx`, `apps/web/src/bold/code/use-code-tree.ts`, `apps/web/src/bold/code/EntryMenu.tsx`, `apps/web/src/bold/code/EntryDialog.tsx` — the folder's select; its files with the keys of a tree and Git's letters, each folder read when it is opened; a row's menu and the dialogs to make, rename and delete.
 - `apps/web/src/bold/code/CodeTabs.tsx`, `apps/web/src/bold/code/CodeFile.tsx`, `apps/web/src/bold/code/FileConflict.tsx` — the open files and the question at closing; one file with who is in it; the choice when it changed or went away on the disk.
 - `apps/web/src/bold/code/tabs-model.ts`, `apps/web/src/bold/code/tabs-session.ts`, `apps/web/src/bold/code/tabs-store.ts`, `apps/web/src/bold/code/line-ends.ts` — the open files and their unsaved texts (pure); reading and saving them for as long as the window lives; the same in the tab's storage; Windows line ends.
 - `apps/web/src/bold/code/LineComments.tsx`, `apps/web/src/bold/code/CommentForm.tsx` — the comments under a file, and writing one.
-- `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of RT.U4-8's card; its commands as they run; pieces of output and the arrow keys (pure).
-- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side, to read only until RT.U4-8; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of a question's row; its commands as they run; pieces of output and the arrow keys (pure).
+- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Git or Review, or the sentence why neither works here; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/GitPanel.tsx` — Git of a folder with what an act did or why not, and the history; one file per card: `BranchCard.tsx`, `ChangesCard.tsx` with `CommitForm.tsx`.
+- `apps/web/src/bold/code/DiffView.tsx`, `apps/web/src/bold/code/ReviewPanel.tsx` — the changes of one file in the editor's place; asking for a review, the reviews and their findings.
+- `apps/web/src/bold/code/use-git-acts.ts`, `apps/web/src/bold/code/code-git-api.ts` — every act with the commit and file versions that were on the screen, its refusal and what is different since; the requests of Git, reviews and the author.
+- `apps/web/src/bold/code/git-model.ts`, `apps/web/src/bold/code/discarded.ts`, `apps/web/src/bold/code/use-kept-text.ts` — pure: which changes are shown, what changed since the look, how old a review is; what Undo brings back, until its time is over; the commit message kept in the tab.
+- `apps/web/src/bold/code/AskCard.tsx`, `apps/web/src/bold/code/AskDialog.tsx`, `apps/web/src/bold/code/AskRow.tsx` — a push, pull or risky command that waits: the one card with all its digest covers, its dialog, and the row that opens it. Protected surfaces.
+- `apps/web/src/bold/code/asks-queries.ts`, `apps/web/src/bold/code/ask-model.ts`, `apps/web/src/bold/code/use-stood.ts` — the one list of questions and the one way to answer; their words (pure); a new card takes no press for a moment.
 - `apps/web/src/bold/code/code-api.ts`, `apps/web/src/bold/code/code-queries.ts`, `apps/web/src/bold/code/code-links.ts`, `apps/web/src/bold/code/code-words.ts` — the requests; what is read and when again; addresses, what is remembered and "Ask … about this file"; the words.
-- `apps/web/src/bold/code/code-page.css`, `apps/web/src/bold/code/code-tree.css`, `apps/web/src/bold/code/code-file.css`, `apps/web/src/bold/code/code-terminal.css` — the page and its side; the tree; tabs, editor and comments; the terminal.
-- `apps/web/src/bold/code/code-test-server.ts`, `apps/web/src/bold/code/code-test-helpers.tsx` — scripted folders behind the routes of Code, also for `e2e/`; the page on them, for the tests beside it.
+- `apps/web/src/bold/code/code-page.css`, `apps/web/src/bold/code/code-tree.css`, `apps/web/src/bold/code/code-file.css`, `apps/web/src/bold/code/code-terminal.css`, `apps/web/src/bold/code/code-git.css`, `apps/web/src/bold/code/code-diff.css`, `apps/web/src/bold/code/ask-card.css` — the page; the tree; tabs, editor and comments; the terminal; Git and Review; the changes of a file; the questions.
+- `apps/web/src/bold/code/code-test-server.ts`, `apps/web/src/bold/code/code-test-git.ts`, `apps/web/src/bold/code/code-test-helpers.tsx`, `apps/web/src/bold/code/ask-test-helpers.tsx` — scripted folders behind the routes of Code, also for `e2e/`; their Git, reviews and questions; the page on them, for the tests beside it; questions in every state.
 - `apps/web/src/components/code-editor-lines.ts` — what Code adds to the shared editor: numbers, marks, going to a line, and a text that changes without moving the page.
 - `apps/web/src/data/folder-files.ts` — reading a file of a folder, its conflicts and failures in words, for Workspace, Files and Code.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2-4), at `/b/boards` and `/b/boards/:boardId`.
@@ -399,6 +406,7 @@ likely to be the entry point for a change.
 - `e2e/v2-app-reach.spec.ts` — every known way out of an app (`e2e/v2-app-reach-ways.ts`), from an unprotected page, in Score, in a tab, and in Score with only the policy in the page left; what stays open by hand.
 - `e2e/v2-app-walls.spec.ts` — what an app can't read or ask for, tricks against the guard, and an app that works.
 - `e2e/v2-app-frame.spec.ts` — `AppFrame` in the full Chromium: the prototype's timer, the guide's example, an app that hangs, one that takes the keyboard, one that speaks as Score; `e2e/app-frame-build.ts` builds its page.
+- `e2e/v2-code-git.spec.ts`, `e2e/v2-code-ask.spec.ts` — Git and Review at three widths in every state; no key, name or look answers, hides or bends a question of Code.
 - `e2e/v2-code.spec.ts`, `e2e/code-app.ts` — Code at five widths in every state, the keyboard, a text after a reload and a file that changes under the reader, on scripted folders. `e2e/tell-page.ts` puts events into a page's own stream.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-build.ts` builds Score with the two routes (or those of Code), `e2e/apps-app.ts` puts the real routes of the apps behind it.
 - `e2e/v2-apps.spec.ts`, `e2e/v2-apps-row.spec.ts` — the pages of the apps on their lines at three widths, saving beside the chat; Score's row under hostile apps and every theme. `e2e/apps-app.ts` puts the real routes over a store of their own behind the page.
@@ -1128,8 +1136,9 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-decision.ts` — click-time checks of the protected surfaces a decision answers to.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
 - `apps/web/src/themes/sanitise.score-approval.test.ts` — R3-16b: no look names or reaches a part of the card.
-- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker and the chat's amber cards.
+- `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards and the questions of Code.
 - `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
+- `apps/web/src/styles/protected-asks.test.ts` — the questions of Code are on the protected list, out of a theme's reach and in Score's own colours.
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.

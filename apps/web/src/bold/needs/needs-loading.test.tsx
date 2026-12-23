@@ -10,6 +10,7 @@ const reads = vi.hoisted(() => ({ ready: false, listeners: new Set<() => void>()
 vi.mock('./use-needs-everywhere.ts', () => ({
   useNeedsEverywhere: () => ({
     sections: [],
+    asks: [],
     total: 0,
     ready: useSyncExternalStore(
       (listener) => {

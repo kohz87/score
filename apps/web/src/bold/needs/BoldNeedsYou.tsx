@@ -20,6 +20,7 @@ import { RoomQuestions } from '../room/RoomQuestionRequests.tsx'
 import { teamRoomsQuery } from '../room/room-queries.ts'
 import { BlockedTaskCard } from '../room/RoomTasks.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
+import { NeedsAsks } from './NeedsAsks.tsx'
 import { NO_CHAT, type NeedsSection } from './needs-model.ts'
 import { useNeedsAnnounce } from './use-needs-announce.ts'
 import { useNeedsEverywhere, type NeedsEverywhere } from './use-needs-everywhere.ts'
@@ -205,6 +206,7 @@ export function BoldNeedsYouPage() {
             <RoomFence />
           </div>
         )}
+        <NeedsAsks open={needs.asks} />
         {needs.sections.map((section) => (
           <Section
             key={section.id}

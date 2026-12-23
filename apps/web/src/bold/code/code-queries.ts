@@ -5,6 +5,7 @@ import { ApiError } from '../../data/api.ts'
 import { workspaceFailure } from '../../data/folder-files.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
+import { readAllComments, readDiff, readReviews } from './code-git-api.ts'
 import { readComments, readFolders, readGit, readPresence, tabsApi } from './code-api.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
 import { createTabsSession, type TabsSession } from './tabs-session.ts'
@@ -50,6 +51,29 @@ export const useComments = (ref: string, path: string, on: boolean) =>
   useQuery({
     queryKey: inFolder(ref, 'comments', path),
     queryFn: ({ signal }) => readComments(ref, path, signal),
+    ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
+  })
+
+/** Under the state of Git, so that it is read anew with it. */
+export const useDiff = (key: FolderKey, path: string, staged: boolean) => {
+  const { ref, root } = partsOfKey(key)
+  return useQuery({
+    queryKey: inFolder(ref, 'git', root, 'diff', staged ? 'staged' : 'folder', path),
+    queryFn: ({ signal }) => readDiff(key, path, staged, signal),
+    ...{ retry: false },
+  })
+}
+
+export const useReviews = (ref: string) =>
+  useQuery({
+    queryKey: inFolder(ref, 'reviews'),
+    queryFn: ({ signal }) => readReviews(ref, signal),
+    ...{ refetchOnWindowFocus: true, retry: false },
+  })
+export const useAllComments = (ref: string, on: boolean) =>
+  useQuery({
+    queryKey: inFolder(ref, 'comments', '', 'all'),
+    queryFn: ({ signal }) => readAllComments(ref, signal),
     ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
   })
 

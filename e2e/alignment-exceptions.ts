@@ -52,7 +52,7 @@ export const exceptions: Exception[] = [
       'wider than a phone by design and moved with a finger: columns of tasks, links, tables, what one can do with a message',
   },
   {
-    selector: '.cm-editor, .chat-code, pre, .chat-markdown, .xterm',
+    selector: '.cm-editor, .code-diff-lines, .chat-code, pre, .chat-markdown, .xterm',
     reason: 'written text and code: lists, quotes and lines have indents of their own',
   },
   {
