@@ -10,6 +10,7 @@ import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { PriceJob } from './domain/prices/job.ts'
 import type { ScoreEngine } from './engines/registry.ts'
+import type { ServerApps } from './start-server-apps.ts'
 import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
 
@@ -20,6 +21,7 @@ interface DualServer {
 
 export class ServerLifecycle {
   app: FastifyInstance | undefined
+  apps: ServerApps | undefined
   bridgeApp: FastifyInstance | undefined
   certificateRenewal: { stop(): void } | undefined
   coding: CodingRuntime | undefined
@@ -66,6 +68,8 @@ export class ServerLifecycle {
     this.stopping = true
     // First of all: no task and no repeating job starts any more. A start that is being stored is joined with the other jobs.
     if (this.work) this.track(this.work.close())
+    // Joined too, whatever else fails: what an app asked is stored with what it used.
+    if (this.apps) this.track(this.apps.close())
     clearInterval(this.retention)
     clearInterval(this.logRotation)
     this.certificateRenewal?.stop()

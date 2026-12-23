@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { propose, seed, serveApps, TIMER, type Stage } from './apps-app.ts'
-import { buildWithApps, dropBuild, serveBuild } from './apps-build.ts'
 import { pair } from './pair.ts'
 import { isOnTop } from './themes-decision.ts'
 import { mockThemes, type Look } from './themes-fixtures.ts'
@@ -11,16 +10,10 @@ import { hostile } from './themes-safety-helpers.ts'
 // tries, and what a theme tries, changes none of them.
 
 test.use({ channel: 'chromium', serviceWorkers: 'block', reducedMotion: 'reduce' })
-let built: string
-test.beforeAll(async () => {
-  built = await buildWithApps()
-})
-test.afterAll(() => dropBuild(built))
 let stage: Stage
 test.afterEach(() => stage.close())
 async function start(page: Page) {
   stage = await serveApps(page)
-  await serveBuild(page, built)
   return seed(stage)
 }
 

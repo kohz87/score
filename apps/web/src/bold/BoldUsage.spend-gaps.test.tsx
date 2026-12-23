@@ -27,9 +27,11 @@ async function shown(
   builder: Partial<Row>,
   reviewer: Partial<Row>,
   totals: Partial<Reports['totals']>,
+  byApp?: Reports['byApp'],
 ) {
   const base = reportFixture('7d')
   const report = reportFixture('7d', {
+    ...(byApp && { byApp }),
     totals: { ...base.totals, ...totals },
     byAgent: [
       { ...base.byAgent[0]!, ...builder },
@@ -120,4 +122,32 @@ test('a complete amount stands alone', async () => {
   const page = await shown({}, {}, {})
   expect(page.headline).toBe('Spend$41.20where providers report it')
   expect(page.table).toEqual(['$22.40', '$9.30'])
+})
+
+test('what apps asked has a table of its own, and what isn’t known of it stands beside the headline', async () => {
+  const app = {
+    appId: 'a',
+    name: 'App: cost dashboard',
+    questions: 4,
+    tokens: 1240,
+    spendUsd: 0.14,
+  }
+  const page = await shown({}, {}, { spendUsd: 41.34, spendUnknownRuns: 1, spendOpenRuns: 1 }, [
+    { ...app, spendUnknownQuestions: 1, spendOpenQuestions: 1 },
+    { ...app, appId: 'b', name: 'App: deleted', spendUsd: null, spendUnknownQuestions: 4 },
+  ])
+  expect(page.headline).toBe('Spend$41.345 questions of apps not known · 1 still being answered')
+  const rows = within(screen.getByRole('table', { name: 'By app' })).getAllByRole('row')
+  expect(rows.slice(1).map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+    [
+      'cost dashboard',
+      '4',
+      '1,240',
+      '$0.14 · 1 question of apps not known · 1 still being answered',
+    ],
+    ['deleted', '4', '1,240', '4 questions of apps not known'],
+  ])
+  cleanup()
+  await shown({}, {}, {})
+  expect(screen.queryByRole('table', { name: 'By app' })).toBeNull()
 })

@@ -10,6 +10,7 @@ import { BoldScreenPage } from './bold/BoldScreenPage.tsx'
 import { BoldSettings } from './bold/BoldSettings.tsx'
 import { BoldTeam } from './bold/BoldTeam.tsx'
 import { BoldKnowledgePage } from './bold/BoldKnowledge.tsx'
+import { AppsPage } from './bold/apps/AppsPage.tsx'
 import { BoardsPage } from './bold/boards/BoardsPage.tsx'
 import { PairPage, pairBrowser } from './routes/pair/PairPage.tsx'
 import { BoldRecipesPage } from './bold/BoldRecipes.tsx'
@@ -109,6 +110,8 @@ export const appRoutes: RouteObject[] = [
           { path: 'knowledge', Component: BoldKnowledgePage },
           { path: 'boards', Component: BoardsPage },
           { path: 'boards/:boardId', Component: BoardsPage },
+          { path: 'apps', Component: AppsPage },
+          { path: 'apps/:appId', Component: AppsPage },
           // 3.19.0: Team became Agents; the old addresses keep working, search and hash kept.
           { path: 'team', loader: ({ request }) => redirect(keepAll(request, '/b/agents')) },
           {

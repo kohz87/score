@@ -1,4 +1,5 @@
 import type { ReportRange } from '@score/contract'
+import type { AppSpend } from '../apps/ask-report.ts'
 import type { AgentSpend } from './run-spend.ts'
 
 /** One kanban task as Hermes recorded it (times in epoch ms). */
@@ -86,6 +87,8 @@ export interface ReportInput {
   /** Present only with Kanban attempts enabled; absent leaves the report exactly as before. */
   attempts?: ReportAttempt[]
   approvals: ReportApproval[]
+  /** What apps asked of models in the window. */
+  apps?: AppSpend[]
   /** `spendUsd` is the merged spend of every engine (`mergeSpend`); an agent missing from it is unknown, not $0. */
   facts: Omit<ReportFacts, 'spendUsd'> & { spendUsd: Record<string, AgentSpend> }
 }

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { tidyApps } from './apps/tidy.ts'
 import { tidyBoards } from './domain/boards/tidy.ts'
 import { sweepExpiredApprovals } from './domain/approval-expiry.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
@@ -93,6 +94,11 @@ export function startBackgroundServices({
         tidyBoards(db)
       } catch (error) {
         app?.log.error({ err: error }, 'Cleaning up deleted boards failed')
+      }
+      try {
+        tidyApps(db)
+      } catch (error) {
+        app?.log.error({ err: error }, 'Cleaning up deleted apps failed')
       }
       try {
         if (kanbanAttemptsEnabled()) pruneKanbanAttempts(db)

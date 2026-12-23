@@ -40,6 +40,12 @@ function useNewsOf(id: string | null) {
   }, [stream, client, id])
 }
 
+/** After an act that isn't a change of the app itself. */
+export function useReadAgain(id: string) {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: keyOf(id) })
+}
+
 export function useApps() {
   useNewsOf(null)
   return useQuery({

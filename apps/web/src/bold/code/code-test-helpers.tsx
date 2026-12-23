@@ -1,0 +1,128 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { EditorView } from '@codemirror/view'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { vi } from 'vitest'
+import { createQueryClient, StreamContext } from '../../data/query-client.ts'
+import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
+import { createStreamClient } from '../../data/stream.ts'
+import { agent } from '../boards/boards-test-helpers.tsx'
+import type { TestCode } from './code-test-server.ts'
+import { CodePage } from './CodePage.tsx'
+
+// The page of Code on a scripted server, for the tests beside it.
+
+class Source extends EventTarget {
+  close() {}
+}
+
+export function openCode(code: TestCode, path = '/b/code') {
+  // jsdom doesn't open a dialog.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  const source = new Source()
+  const agents = [agent('builder'), agent('reviewer', '#FFB61E'), agent('designer', '#FF6B8A')]
+  /** Answers of these addresses wait until they are let go. */
+  const held = new Map<string, Promise<void>>()
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input, 'http://x')
+    const method = init.method ?? 'GET'
+    if (url.pathname.startsWith('/api/code/')) {
+      const key = new Headers(init.headers).get('idempotency-key')
+      const { status, json, text, headers } = code.answer(method, url, (init.body as string) ?? null, key) // prettier-ignore
+      for (const [part, wait] of held) if (`${method} ${input}`.includes(part)) await wait
+      return text === undefined
+        ? Response.json(json, { status })
+        : new Response(text, { status, headers: headers ?? {} })
+    }
+    if (url.pathname === '/api/agents') return Response.json({ asOfSeq: 0, items: agents })
+    if (url.pathname === '/api/workspaces')
+      return Response.json({
+        workspaces: code.folders.flatMap(({ about }) =>
+          about.ref.startsWith('project:')
+            ? [
+                {
+                  ...{ id: about.ref.slice(8), name: about.name, path: about.root ?? '/gone' },
+                  ...{ agentIds: ['builder', 'reviewer'], roomIds: [] },
+                },
+              ]
+            : [],
+        ),
+      })
+    if (url.pathname.endsWith('/direct'))
+      return Response.json({
+        ...{ asOfSeq: 0, chats: [] },
+        room: {
+          ...{ id: 'direct-builder', name: 'builder', kind: 'direct', leadAgentId: 'builder' },
+          ...{ members: ['builder'], unread: 0, activeAgents: [], channels: [] },
+        },
+      })
+    return Response.json({ error: { code: 'not_found', message: 'No.' } }, { status: 404 })
+  })
+  const client = createStreamClient({
+    EventSourceImpl: class {
+      constructor() {
+        return source
+      }
+    } as never,
+  })
+  const queryClient = createQueryClient()
+  const queries = createStreamQueryRegistry(queryClient, client, immediateFrameScheduler)
+  const router = createMemoryRouter(
+    [
+      { path: '/b/code', Component: CodePage },
+      { path: '/b/code/:ref', Component: CodePage },
+      { path: '*', element: <p>Another page</p> },
+    ],
+    { initialEntries: [path] },
+  )
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <StreamContext value={{ client, queries }}>
+        <RouterProvider router={router} />
+      </StreamContext>
+    </QueryClientProvider>,
+  )
+  return {
+    ...view,
+    router,
+    tell(type: string, data: unknown) {
+      const frame = { seq: 1, ts: '2026-12-23T08:00:00.000Z', type, data }
+      act(() => {
+        source.dispatchEvent(
+          new MessageEvent(type, { data: JSON.stringify(frame), lastEventId: '1' }),
+        )
+      })
+    },
+    /** Holds the answers of an address back; the answer lets them go. */
+    hold(part: string): () => void {
+      let free = () => {}
+      held.set(part, new Promise((resolve) => (free = resolve)))
+      return () => {
+        held.delete(part)
+        free()
+      }
+    },
+  }
+}
+
+export const editor = (): EditorView =>
+  EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!
+export const shownText = () => editor().state.doc.toString()
+export function typeAll(text: string) {
+  act(() =>
+    editor().dispatch({ changes: { from: 0, to: editor().state.doc.length, insert: text } }),
+  )
+}
+/** Presses the folders down to the file, then the file. */
+export async function openFile(path: string) {
+  const parts = path.split('/')
+  for (let at = 1; at <= parts.length; at++) {
+    const row = await screen.findByRole('treeitem', {
+      name: new RegExp(`^${parts[at - 1]!.replaceAll('.', '\\.')}(,|$)`),
+    })
+    if (at === parts.length || row.getAttribute('aria-expanded') === 'false') fireEvent.click(row)
+  }
+  await screen.findByLabelText(`Text of ${path}`, {}, { timeout: 10_000 })
+}

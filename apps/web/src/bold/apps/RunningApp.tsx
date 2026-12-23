@@ -6,7 +6,7 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { agentsQuery } from '../../routes/chat/queries.ts'
 import { agoWords } from '../repeating/schedule-words.ts'
 import { AppFrame } from './AppFrame.tsx'
-import { appPath, LOST, refusalOf } from './apps-queries.ts'
+import { appPath, LOST, refusalOf, useReadAgain } from './apps-queries.ts'
 
 /** Why the buttons of an app do nothing in this browser (contract section 29). */
 export function scriptsWords(scripts: AppDetail['scripts'], secure: boolean): string | null {
@@ -22,6 +22,9 @@ export function RunningApp({ app, version }: { app: AppDetail; version: number }
   const { id, name, refresh, dataAt, refreshProblem } = app
   const [asking, setAsking] = useState(false)
   const [why, setWhy] = useState<string | null>(null)
+  /** The data there was when the person asked for new data; undefined when they didn't. */
+  const [askedAt, setAskedAt] = useState<string | null>()
+  const readAgain = useReadAgain(id)
   const opened = useRef(false)
 
   // A person opened it: once, whatever is read or drawn again.
@@ -38,13 +41,18 @@ export function RunningApp({ app, version }: { app: AppDetail; version: number }
     setWhy(null)
     try {
       const answer = await startRefresh(id, 'asked')
-      if (!answer.started) setWhy(answer.reason)
+      if (!answer.started) return setWhy(answer.reason)
+      // What went wrong before is over: the app says so when it is read again.
+      await readAgain()
+      setAskedAt(dataAt)
     } catch (failure) {
       setWhy(refusalOf(failure) ?? LOST)
     } finally {
       setAsking(false)
     }
   }
+  // The server's own sentence: it says itself what failed.
+  const bad = why ?? refreshProblem
   const still = scriptsWords(app.scripts, window.isSecureContext)
   return (
     <AppFrame
@@ -55,10 +63,13 @@ export function RunningApp({ app, version }: { app: AppDetail; version: number }
           <Maker app={app} version={version} />
           {dataAt && <span>Data from {agoWords(new Date(dataAt), new Date())}</span>}
           {still && <span>{still}</span>}
-          {(why ?? refreshProblem) && (
+          {bad && (
             <span className="app-run-bad" role={why ? 'alert' : undefined}>
-              {why ?? `The last refresh failed: ${refreshProblem}`}
+              {bad}
             </span>
+          )}
+          {!bad && askedAt === dataAt && (
+            <span role="status">Asked for new data. It shows here when it is there.</span>
           )}
         </div>
       }

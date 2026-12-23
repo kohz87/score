@@ -56,6 +56,8 @@ export function computeTrend(input: {
   sqlite?: DatabaseSync
   /** What the runs of the other engines cost that started in [from, to]. */
   ownSpend?: (from: number, to: number) => RunSpend[]
+  /** What apps asked of models on that day. */
+  appSpend?: (day: string) => RunSpend[]
   /** Demo adapter: one value per day, oldest first, used when there are no cost readings. */
   demoSpendUsd?: number[]
 }): Trend {
@@ -88,7 +90,10 @@ export function computeTrend(input: {
     return {
       date,
       runs: runsPerDay.get(date) ?? 0,
-      ...daySpend(hermesUsd, input.ownSpend?.(from, to) ?? []),
+      ...daySpend(hermesUsd, [
+        ...(input.ownSpend?.(from, to) ?? []),
+        ...(input.appSpend?.(date) ?? []),
+      ]),
     }
   })
 }
