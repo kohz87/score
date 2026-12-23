@@ -277,6 +277,8 @@ test('third gate 3: a Needs-you pill stays distinguishable on a background of it
   const ring = page.locator('.bold-chat-needs[data-protected]').first()
   await expect(ring).toBeAttached({ timeout: 20_000 })
   await expect(ring).toBeVisible()
+  // The list orders chats by activity: the waiting chat's row may sit below the fold.
+  await ring.scrollIntoViewIfNeeded()
   // The hostile ground really is under it.
   expect(
     await ring.evaluate((el) => getComputedStyle(el.closest('.bold-chat-row')!).backgroundColor),

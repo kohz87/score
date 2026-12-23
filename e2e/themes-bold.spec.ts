@@ -195,7 +195,7 @@ for (const id of themed) {
         })
         .toBe(ground)
       const panel = await page
-        .locator('.bold-shell .panel, .bold-shell .card, .bold-shell [class*="team-card"]')
+        .locator('.bold-shell .bold-agentcard')
         .first()
         .evaluate((el) => getComputedStyle(el).backgroundColor)
       // A glass theme (decision 133) paints the theme's card colour at 70% over a blur; any other is solid.

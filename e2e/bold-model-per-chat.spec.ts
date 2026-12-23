@@ -112,11 +112,11 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
     headers: headers(),
     data: {
       title: 'Model warning job',
-      schedule: 'every day at 08:00',
+      schedule: '0 8 * * *',
       prompt: 'Summarise the day.',
     },
   })
-  expect(routine.ok()).toBe(true)
+  expect(routine.ok(), await routine.text()).toBe(true)
   // Read now: the response is gone by the time the cleanup runs.
   const made = (await routine.json()) as { id: string }
   try {
