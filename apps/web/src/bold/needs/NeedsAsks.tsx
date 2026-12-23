@@ -11,18 +11,31 @@ import { FOLDERS } from '../code/code-queries.ts'
 import { exactly } from '../code/code-words.ts'
 import { PinCard } from '../room/PinCards.tsx'
 
-/** What waits in Code (RT.U4-8): the same card as there. Of a push or pull that was allowed here, how it ended. */
-export function NeedsAsks({ open }: { open: readonly CodeAsk[] }) {
+export interface CodeNeeds {
+  open: readonly CodeAsk[]
+  /** A push or pull that was allowed here: how it goes and how it ended. */
+  after: readonly CodeAsk[]
+  /** Both. */
+  shown: readonly CodeAsk[]
+  allowed: (id: string) => void
+}
+/** What the panel shows of Code. It is kept above the list, so that it lasts when nothing else waits in Code. */
+export function useCodeNeeds(open: readonly CodeAsk[]): CodeNeeds {
   const known = useAsks().data?.asks ?? []
-  const [allowed, setAllowed] = useState<readonly string[]>([])
-  const after = known.filter((ask) => allowed.includes(ask.id) && ask.state !== 'open')
-  const some = open.length > 0 || after.length > 0
+  const [ids, setIds] = useState<readonly string[]>([])
+  const after = known.filter((ask) => ids.includes(ask.id) && ask.state !== 'open')
+  const allowed = (id: string) => setIds((all) => [...all, id])
+  return { open, after, shown: [...open, ...after], allowed }
+}
+
+/** What waits in Code (RT.U4-8), as one of the groups of the panel: the same card as there. */
+export function NeedsAsks({ code: { open, after, shown, allowed } }: { code: CodeNeeds }) {
   const folders = useQuery({
     ...{ queryKey: FOLDERS, queryFn: ({ signal }) => readFolders(signal) },
-    ...{ enabled: some, retry: false },
+    ...{ enabled: shown.length > 0, retry: false },
   }).data
   const nameOf = (ref: string) => folders?.find((one) => one.ref === ref)?.name
-  const first = open[0] ?? after[0]
+  const first = shown[0]
   if (!first) return null
   return (
     <section className="bold-needs-section" aria-label="Code">
@@ -55,8 +68,7 @@ export function NeedsAsks({ open }: { open: readonly CodeAsk[] }) {
                 ask={ask}
                 folderName={nameOf(ask.folder)}
                 onAnswered={(choice) => {
-                  if (choice === 'allow' && ask.kind !== 'command')
-                    setAllowed((ids) => [...ids, ask.id])
+                  if (choice === 'allow' && ask.kind !== 'command') allowed(ask.id)
                 }}
               />
             </PinCard>

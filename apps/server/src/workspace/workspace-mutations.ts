@@ -244,7 +244,7 @@ export class WorkspaceMutations {
     }
   }
 
-  async remove(input: string, recursive: boolean): Promise<void> {
+  async remove(input: string, recursive: boolean, etag?: string): Promise<void> {
     const segments = this.targetSegments(input)
     const name = segments[segments.length - 1]!
     return withKeyedLock(`ws:${path.join(this.access.root, ...segments)}`, async () => {
@@ -256,6 +256,13 @@ export class WorkspaceMutations {
         })
         if (st.isSymbolicLink())
           throw new WorkspaceError(403, 'symlink', 'Score doesn’t change symbolic links.')
+        if (etag !== undefined) {
+          const current = st.isFile() ? etagOf(await readBytes(target, MAX_TEXT_BYTES)) : null
+          if (current !== etag)
+            throw new WorkspaceError(412, 'precondition_failed', 'The file changed on disk.', {
+              etag: current,
+            })
+        }
         if (st.isDirectory()) {
           if (recursive) {
             // The tree hides protected files (keys, .env) and the browser can't open .git, so a folder holding either

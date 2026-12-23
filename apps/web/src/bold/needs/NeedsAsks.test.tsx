@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { open } from '../BoldShell-helpers.tsx'
+import { focusManager } from '@tanstack/react-query'
+import { open, shellState } from '../BoldShell-helpers.tsx'
 import { shellFetch } from '../BoldShell-fetch.ts'
 import { letStand, makeAsk, STATES } from '../code/ask-test-helpers.tsx'
 import type { CodeAsk } from '@score/contract'
 
-// RT.U4-8: what waits in Code stands in Needs you, and the badge counts it.
+// RT.U4-8, RT.U4-9: what waits in Code stands under the bell, in the order by time of all the others, and the bell counts it.
 
 afterEach(() => {
   cleanup()
@@ -64,4 +65,57 @@ test('a server without Code, and a browser that isn’t paired, have nothing her
   serve(no(503))
   open('/b/needs-you')
   expect(await screen.findByText(/Couldn’t check everything/)).toBeTruthy()
+})
+
+/** The groups of the panel from top to bottom, and the cards of Code by their places. */
+const groups = () =>
+  [...document.querySelectorAll('.bold-needs-panel .bold-needs-section')].map((one) =>
+    one.getAttribute('aria-label'),
+  )
+const cards = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-pin-key^="ask:"]')]
+    .toSorted((a, b) => Number(a.style.order) - Number(b.style.order))
+    .map((card) => card.dataset.pinKey)
+const askAt = (id: string, at: string) => makeAsk('push', { id, at })
+const EARLY = '2026-10-24T09:01:00.000Z'
+const LATE = '2026-10-24T09:30:00.000Z'
+
+test('Code stands among the chats by the time of its newest question, and so do its cards', async () => {
+  // The other request is of 09:03, and names no chat.
+  for (const [asks, wanted] of [
+    [
+      [askAt('old', EARLY), askAt('new', LATE)],
+      ['Code', 'No chat yet'],
+    ],
+    [[askAt('old', EARLY)], ['No chat yet', 'Code']],
+  ] as const) {
+    shellState.approvalFixture = true
+    serve(() => Response.json({ asks }))
+    open('/b/needs-you')
+    await waitFor(() => expect(groups()).toEqual(wanted))
+    await waitFor(() => expect(cards()).toEqual(asks.map(({ id }) => `ask:${id}`).toReversed()))
+    // Each is one card and one of the bell's number, which stands on it once.
+    const bells = await screen.findAllByRole('button', {
+      name: `Needs you, ${asks.length + 1} waiting`,
+    })
+    for (const bell of bells) expect(bell.textContent).toBe(`${asks.length + 1}`)
+    cleanup()
+  }
+})
+
+test('while a person is at the cards a new question of Code comes after what they look at', async () => {
+  shellState.approvalFixture = true
+  let asks = [askAt('old', EARLY)]
+  serve(() => Response.json({ asks }))
+  open('/b/needs-you')
+  await waitFor(() => expect(groups()).toEqual(['No chat yet', 'Code']))
+  await waitFor(() => expect(cards()).toEqual(['ask:old']))
+  fireEvent.pointerMove(screen.getByText('You started it from Code.'))
+  asks = [askAt('old', EARLY), askAt('new', LATE)]
+  focusManager.setFocused(false)
+  focusManager.setFocused(true)
+  await waitFor(() => expect(cards()).toHaveLength(2))
+  expect(cards()).toEqual(['ask:old', 'ask:new'])
+  expect(groups()).toEqual(['No chat yet', 'Code'])
+  focusManager.setFocused(undefined)
 })

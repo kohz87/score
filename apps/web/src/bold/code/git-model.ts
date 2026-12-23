@@ -44,8 +44,13 @@ export function whatChanged(before: GitState, after: GitState): Difference {
 }
 
 const commits = (count: number) => `${count} ${count === 1 ? 'commit' : 'commits'}`
-/** What Git in the folder knows of the remote. 0 can also mean that this branch was never there. */
-export function aheadWords({ ahead, behind }: Pick<GitState, 'ahead' | 'behind'>): string {
+/** What Git in the folder knows of the remote. */
+export function aheadWords({
+  ahead,
+  behind,
+  atRemote,
+}: Pick<GitState, 'ahead' | 'behind' | 'atRemote'>): string {
+  if (!atRemote) return 'This branch isn’t on the remote yet.'
   if (ahead === 0 && behind === 0) return 'Nothing to push that Git knows of'
   return [
     ...(ahead > 0 ? [`${commits(ahead)} to push`] : []),
@@ -82,6 +87,14 @@ export function reviewerOf(
     receivers.find(({ name, role }) => /review/i.test(`${name} ${role}`)) ??
     receivers[0]
   )
+}
+
+/** What a review found stands under it; the rest is what no shown review found. Each one is somewhere exactly once. */
+export function findingsUnder(shown: readonly { id: string }[], comments: readonly CodeComment[]) {
+  const under = new Map<string, CodeComment[]>(shown.map(({ id }) => [id, []]))
+  const rest: CodeComment[] = []
+  for (const one of findingsOf(comments)) (under.get(one.reviewId ?? '') ?? rest).push(one)
+  return { under, rest }
 }
 
 /** An agent writes at a line by itself only in a review; whatever else it wrote answers a comment. The newest first. */

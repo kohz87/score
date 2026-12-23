@@ -1,22 +1,13 @@
-import {
-  CodeAuthorSchema,
-  type AgentSummary,
-  type CodeAuthor,
-  type GitChange,
-  type GitState,
-} from '@score/contract'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { AgentSummary, GitChange, GitState } from '@score/contract'
 import { useId, useState } from 'react'
 import { agentDisplayName } from '../bold-agents.ts'
-import { MoveFrame } from '../move-from-hermes/MoveFrame.tsx'
-import { readAuthor, saveAuthor } from './code-git-api.ts'
-import { NO_KEYS, sentenceOf } from './code-words.ts'
+import { AuthorDialog } from './AuthorDialog.tsx'
+import { useAuthor } from './code-queries.ts'
+import { NO_KEYS } from './code-words.ts'
 import { stagedOf } from './git-model.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
 import type { GitActs } from './use-git-acts.ts'
 import { useKeptText } from './use-kept-text.ts'
-
-const AUTHOR = ['code', 'author'] as const
 
 /** The message, and the commit of exactly the files that stand here as staged. */
 export function CommitForm({
@@ -34,12 +25,9 @@ export function CommitForm({
   agent: AgentSummary | undefined
   onDraft: (words: string) => void
 }) {
-  const client = useQueryClient()
   const { root } = partsOfKey(folder)
   const [message, setMessage] = useKeptText(`score.code.message.${root}`)
-  const author = useQuery({
-    ...{ queryKey: AUTHOR, queryFn: ({ signal }) => readAuthor(signal), retry: false },
-  })
+  const author = useAuthor()
   /** What waits for the name: the files as they were seen when Commit was pressed. */
   const [naming, setNaming] = useState<{ files: GitChange[]; head: string | null } | 'only' | null>(
     null,
@@ -120,99 +108,12 @@ export function CommitForm({
           now={author.data ?? null}
           commits={naming !== 'only'}
           onClose={() => setNaming(null)}
-          onSaved={(saved) => {
-            client.setQueryData(AUTHOR, saved)
+          onSaved={() => {
             setNaming(null)
             if (naming !== 'only') void commit(naming.files, naming.head)
           }}
         />
       )}
     </>
-  )
-}
-
-function AuthorDialog({
-  now,
-  commits,
-  onSaved,
-  onClose,
-}: {
-  now: CodeAuthor | null
-  /** The commit that was pressed goes on once this is saved. */
-  commits: boolean
-  onSaved: (author: CodeAuthor | null) => void
-  onClose: () => void
-}) {
-  const [name, setName] = useState(now?.name ?? '')
-  const [email, setEmail] = useState(now?.email ?? '')
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const form = useId()
-  const wanted = CodeAuthorSchema.safeParse({ name, email })
-  async function save() {
-    if (busy || !wanted.success) return
-    setBusy(true)
-    setProblem(null)
-    try {
-      onSaved(await saveAuthor(wanted.data))
-    } catch (error) {
-      setProblem(sentenceOf(error, 'Your name wasn’t saved. Try again.'))
-      setBusy(false)
-    }
-  }
-  return (
-    <MoveFrame
-      title="Whose name stands on your commits?"
-      onClose={busy ? undefined : onClose}
-      foot={
-        <>
-          <button type="button" className="btn ghost" disabled={busy} onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            form={form}
-            className="btn primary"
-            disabled={busy || !wanted.success}
-          >
-            {busy ? 'Saving…' : commits ? 'Save and commit' : 'Save'}
-          </button>
-        </>
-      }
-    >
-      <form
-        id={form}
-        className="code-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void save()
-        }}
-      >
-        <label>
-          <span>Name</span>
-          <input
-            className="field"
-            autoFocus
-            autoComplete="name"
-            maxLength={200}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>E-mail address</span>
-          <input
-            className="field"
-            type="email"
-            autoComplete="email"
-            maxLength={200}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-        <p>Git writes both into every commit you make in Code, and a push sends them along.</p>
-        {problem && <p role="alert">{problem}</p>}
-      </form>
-    </MoveFrame>
   )
 }

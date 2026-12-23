@@ -81,18 +81,3 @@
   margin: var(--s3) var(--s4);
   font-family: var(--font-b);
 }
-
-/* The prototype's two pairs. */
-[data-ui='bold'] .code-page {
-  --code-add-bg: #1c3a30;
-  --code-add-ink: #9de3c6;
-  --code-del-bg: #3a1f26;
-  --code-del-ink: #f2a3b0;
-}
-
-[data-ui='bold'][data-look='light'] .code-page {
-  --code-add-bg: #dcf3e8;
-  --code-add-ink: #145c3c;
-  --code-del-bg: #fde4e8;
-  --code-del-ink: #8a1c33;
-}

@@ -1,0 +1,13 @@
+/* The forms of Code in a dialog; the one for the name on commits also opens in Settings. */
+[data-ui='bold'] .code-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .code-form > label,
+[data-ui='bold'] label.code-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}

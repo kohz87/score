@@ -75,7 +75,9 @@ test('fake startup streams the scenario and exposes the same adapter status in s
       ),
     ).toBe(true)
     const base = createScenario(0).length + 4 + derived + derivedRooms + jobFrames.length
-    const totalNow = () => base + replay.frames.filter(isTeamRoom).length
+    // An agent's step or run that ended may have changed its folder (Code, RT.U4-2): told soon after, at most once a second.
+    const folderFrames = () => replay.frames.filter((frame) => frame.type === 'code.folder.changed')
+    const totalNow = () => base + replay.frames.filter(isTeamRoom).length + folderFrames().length
     await vi.waitFor(() => expect(replay.seqs).toHaveLength(totalNow()), { timeout: 5000 })
     const total = totalNow()
     expect(replay.seqs).toEqual(Array.from({ length: total }, (_, index) => index + 1))
@@ -86,7 +88,8 @@ test('fake startup streams the scenario and exposes the same adapter status in s
             frame.id !== undefined &&
             frame.type !== 'room.upserted' &&
             frame.type !== 'job.upserted' &&
-            frame.type !== 'brief.upserted',
+            frame.type !== 'brief.upserted' &&
+            frame.type !== 'code.folder.changed',
         )
         .map((frame) => frame.type),
     ).toEqual(
@@ -94,6 +97,9 @@ test('fake startup streams the scenario and exposes the same adapter status in s
         .map((step) => step.kind)
         .filter((kind) => kind !== 'room.upserted' && kind !== 'brief.upserted'),
     )
+    expect(
+      folderFrames().map((frame) => (frame.data as { data: { folder: string } }).data.folder),
+    ).toContain('agent:builder')
     expect(briefStatuses()[0]).toBe('running')
     expect(stream.frames.some((frame) => frame.type === 'task.upserted')).toBe(true)
     expect(replay.failure).toBeUndefined()

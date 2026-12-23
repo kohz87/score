@@ -1,4 +1,4 @@
-import { CODE_LOG_MAX, type GitChange, type GitState } from '@score/contract'
+import { CODE_LOG_MAX, type CodeComment, type GitChange, type GitState } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 // The page has a copy of the names Score never opens: this test holds the two together.
@@ -6,7 +6,16 @@ import { isBlockedName } from '../../../../server/src/workspace/policy.ts'
 import { change } from './code-test-git.ts'
 import { mayHoldKey, quoted } from './code-words.ts'
 import { discardedIn, keepDiscarded } from './discarded.ts'
-import { aheadWords, baseOf, reviewedAgo, SHOWN, shownCount, whatChanged } from './git-model.ts'
+import {
+  aheadWords,
+  baseOf,
+  findingsOf,
+  findingsUnder,
+  reviewedAgo,
+  SHOWN,
+  shownCount,
+  whatChanged,
+} from './git-model.ts'
 
 const id = (n: number) => n.toString(16).padStart(40, '0')
 const changes = (max: number) =>
@@ -19,7 +28,15 @@ const changes = (max: number) =>
       all.map(([n, staged, version]) => change(`f${n}`, { staged, entry: `v${version}` })),
     )
 const state = (over: Partial<GitState>): GitState => ({
-  ...{ branch: 'main', branches: ['main'], head: id(1), ahead: 0, behind: 0, remote: null },
+  ...{
+    branch: 'main',
+    branches: ['main'],
+    head: id(1),
+    ahead: 0,
+    behind: 0,
+    atRemote: true,
+    remote: null,
+  },
   ...{ changes: [], notShown: 0, hooks: false, log: [], ...over },
 })
 
@@ -93,9 +110,13 @@ test('a branch in a message to an agent can’t end its quote', () => {
   )
 })
 test('the words of ahead and behind, and the branch a review is compared with', () => {
-  expect(aheadWords({ ahead: 1, behind: 0 })).toBe('1 commit to push')
-  expect(aheadWords({ ahead: 2, behind: 1 })).toBe('2 commits to push, 1 commit to pull')
-  expect(aheadWords({ ahead: 0, behind: 0 })).toBe('Nothing to push that Git knows of')
+  expect(aheadWords({ ahead: 1, behind: 0, atRemote: true })).toBe('1 commit to push')
+  expect(aheadWords({ ahead: 2, behind: 1, atRemote: true })).toBe(
+    '2 commits to push, 1 commit to pull',
+  )
+  expect(aheadWords({ ahead: 0, behind: 0, atRemote: true })).toBe('Nothing to push that Git knows of') // prettier-ignore
+  // Nobody knows how many commits the remote doesn't have.
+  expect(aheadWords({ ahead: 0, behind: 0, atRemote: false })).toBe('This branch isn’t on the remote yet.') // prettier-ignore
   expect(baseOf({ branch: 'fix', branches: ['a', 'fix', 'main'] })).toBe('main')
   expect(baseOf({ branch: 'main', branches: ['a', 'main'] })).toBe('a')
   expect(baseOf({ branch: 'main', branches: ['main'] })).toBeNull()
@@ -108,4 +129,28 @@ test('the way back of what was discarded is kept until its time is over', () => 
   expect(discardedIn('/other')).toEqual([])
   window.localStorage.setItem('score.code.discarded./w', 'no list')
   expect(discardedIn('/w')).toEqual([])
+})
+
+test('U4-9h: every open finding stands somewhere, and only once; under a review only its own', () => {
+  const ids = ['r1', 'r2', 'r3']
+  const comment = fc.record({
+    ...{ reviewId: fc.constantFrom(null, ...ids), done: fc.boolean(), answer: fc.boolean() },
+    kind: fc.constantFrom('agent' as const, 'person' as const),
+  })
+  fc.assert(
+    fc.property(fc.array(comment, { maxLength: 12 }), fc.subarray(ids), (made, shown) => {
+      const at = '2026-12-23T08:00:00.000Z'
+      const comments = made.map(({ reviewId, done, answer, kind }, n): CodeComment => ({
+        ...{ id: `c${n}`, folder: 'agent:builder', path: 'a.ts', line: n + 1, place: 'here' },
+        ...{ lineText: 'x', text: 'y', by: { kind, id: 'x', name: 'x' }, sent: null, at },
+        ...{ reviewId, answerTo: answer ? 'c0' : null, resolvedAt: done ? at : null },
+      }))
+      const { under, rest } = findingsUnder(shown.map((id) => ({ id })), comments) // prettier-ignore
+      expect([...under.keys()]).toEqual(shown)
+      for (const [id, found] of under) for (const one of found) expect(one.reviewId).toBe(id)
+      const all = [...[...under.values()].flat(), ...rest].map(({ id }) => id)
+      expect(all.sort()).toEqual(findingsOf(comments).map(({ id }) => id).sort()) // prettier-ignore
+    }),
+    { numRuns: 200 },
+  )
 })

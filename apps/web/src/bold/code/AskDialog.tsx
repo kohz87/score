@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef } from 'react'
 import { KIND_NAME } from './ask-model.ts'
 import { AskCard } from './AskCard.tsx'
 
-/** The question over the page of Code. Closing it answers nothing: it goes on waiting in Needs you. */
+/** The question over the page of Code. Closing it answers nothing: it goes on waiting under the bell. */
 export function AskDialog({
   ask,
   folderName,
@@ -54,7 +54,7 @@ export function AskDialog({
             if (choice === 'refuse' || ask.kind === 'command') onClose()
           }}
         />
-        {open && <p className="code-ask-foot">It is also in Needs you, for 10 minutes.</p>}
+        {open && <p className="code-ask-foot">It also waits under the bell, for 10 minutes.</p>}
       </div>
     </dialog>
   )

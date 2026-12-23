@@ -1,4 +1,4 @@
-/* An ask of Code (RT.U4-8): in its dialog, in Needs you, and as one row. The amber is that of every card that needs the
+/* An ask of Code (RT.U4-8): in its dialog, under the bell, and as one row. The amber is that of every card that needs the
    person (tokens.css --need-*); a custom look gives it Score's own pair (styles/protected-setup.css). */
 [data-ui='bold'] .code-ask-dialog {
   width: min(640px, calc(100vw - 32px));
@@ -143,7 +143,7 @@
   background: var(--need-code-bg);
 }
 
-/* In Needs you the page scrolls, and a long list by itself. */
+/* Under the bell the panel scrolls, and a long list by itself. */
 [data-ui='bold'] .bold-request .code-ask-commits {
   max-height: 264px;
   overflow-y: auto;

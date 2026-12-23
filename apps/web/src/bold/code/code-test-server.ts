@@ -68,6 +68,7 @@ export class TestFolder {
     this.git = {
       ...{ branch: 'release/2.4', branches: ['release/2.4', 'main', 'fix/feed-order'] },
       ...{ head: id40('4f2a91c'), ahead: 1, behind: 0, notShown: 0, hooks: false },
+      atRemote: true,
       remote: { name: 'origin', address: 'https://git.example/team/score.git' },
       changes: [
         {
@@ -89,6 +90,7 @@ export class TestFolder {
     const comment: CodeComment = {
       id: `comment-${this.comments.length + 1}`,
       ...{ folder: this.about.ref, path: FEED, line: 5, place: 'here', answerTo: null },
+      reviewId: null,
       lineText: '  const rows = await db.events.where({ roomId }).above(since)',
       by: { kind: 'agent', id: 'reviewer', name: 'reviewer' },
       text: 'Sort is stable here, good. Add a test with two equal timestamps?',

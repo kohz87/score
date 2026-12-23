@@ -5,7 +5,6 @@ import { FEED_PATH, id40, sampleCode } from '../apps/web/src/bold/code/code-test
 import { checkCards, checkEdges, checkGaps, checkLists, checkRows } from './alignment-checks.ts'
 import { exceptions } from './alignment-exceptions.ts'
 import { installGeometry } from './alignment-geometry.ts'
-import { buildWithCode, dropBuild } from './apps-build.ts'
 import { serveCode } from './code-app.ts'
 import { pair } from './pair.ts'
 import { unreadable } from './themes-protection-helpers.ts'
@@ -13,11 +12,6 @@ import { unreadable } from './themes-protection-helpers.ts'
 // RT.U4-8: the Git and Review side of Code, in every state, on its lines. SCORE_CODE_OUT=<folder> keeps the pictures.
 
 test.use({ channel: 'chromium', serviceWorkers: 'block', reducedMotion: 'reduce' })
-let built: string
-test.beforeAll(async () => {
-  built = await buildWithCode()
-})
-test.afterAll(() => dropBuild(built))
 const out = process.env.SCORE_CODE_OUT
 const PAGE = '/b/code/project%3Ascore'
 const button = (page: Page, name: string | RegExp) =>
@@ -26,7 +20,7 @@ const button = (page: Page, name: string | RegExp) =>
 async function start(page: Page, sample = sampleCode()) {
   await page.clock.setFixedTime('2026-12-23T08:00:00.000Z')
   await pair(page)
-  const { tell } = await serveCode(page, sample.code, built)
+  const { tell } = await serveCode(page, sample.code)
   await page.goto(`${PAGE}?path=${encodeURIComponent(FEED_PATH)}`)
   await expect(page.getByRole('textbox', { name: `Text of ${FEED_PATH}` })).toBeVisible()
   return { ...sample, tell }

@@ -6,7 +6,7 @@ import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
 import type { StreamSource } from '../../data/stream.ts'
 
-// What Code asks a person: a push, a pull, a risky command (RT.U4-8). One list for the dialog, the terminal, Needs you and
+// What Code asks a person: a push, a pull, a risky command (RT.U4-8). One list for the dialog, the terminal, the bell and
 // its badge, so an answer in one place closes the others.
 
 export const ASKS = ['code', 'asks'] as const

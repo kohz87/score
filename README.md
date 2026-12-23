@@ -67,6 +67,8 @@ you look at it and use it, and you can always go back. If you allow it, an app m
 network, and comments on a line that the agent answers right there. A push or a pull shows you a card first, and nothing leaves this
 computer before you allow it.
 
+![Code: a file with a comment that builder answered under it, the terminal after the tests, and the changes to commit](docs/screenshots/code.png)
+
 ### Needs you and questions
 
 When an agent wants to run a risky command, an exchange between agents uses up its turns, or an agent asks you something,

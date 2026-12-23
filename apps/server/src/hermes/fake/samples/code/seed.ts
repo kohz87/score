@@ -9,6 +9,7 @@ import type { FakePort } from '../../fake-port.ts'
 import { createMadeBox } from './box.ts'
 import { FEED, FEED_AFTER_COMMENT, FEED_TEST, UNCOMMITTED } from './files.ts'
 import { madeUpGit } from './git.ts'
+import { storeSteps } from '../sample-steps.ts'
 import { diffOf, MadeRepo, readTree, writeFile } from './repo.ts'
 
 // RT.U4-9: Code to look at in fake mode, with SCORE_DEMO_SAMPLES=1 as the other samples. The project of the prototype lies in
@@ -91,7 +92,7 @@ function answerAbout(port: FakePort, repo: MadeRepo, ingest: Pick<Ingest, 'submi
   const before = port.runHook
   port.runHook = async (run) => {
     if (run.agentId === REVIEWER && run.input.includes('Please review the branch '))
-      return { text: REVIEW }
+      return { text: REVIEW, ownSteps: true }
     const path = /Comment on `([^`]+)`, line \d+/.exec(run.input)?.[1]
     if (path === undefined) return before?.(run)
     if (run.agentId !== OWNER || path !== FEED)
@@ -103,17 +104,20 @@ function answerAbout(port: FakePort, repo: MadeRepo, ingest: Pick<Ingest, 'submi
     writeFile(repo.root, FEED, text)
     await ingest.submit({
       ...{ source: 'fake', identity: randomUUID() },
-      apply: ({ sqlite, now }) => [
-        {
-          type: 'watch.frame',
-          data: recordFrame(sqlite, {
-            ...{ agentId: OWNER, runId: run.runId, at: now, callKey: null, surface: 'editor' },
-            payload: { path: FEED, diff: diffOf(FEED, old, text), language: 'typescript' },
-            caption: `Edited ${FEED}`,
-          }),
-        },
-      ],
+      apply: ({ sqlite, now }) => {
+        storeSteps(sqlite, run.runId, [{ tool: 'patch', args: FEED, result: 'Done' }], now)
+        return [
+          {
+            type: 'watch.frame',
+            data: recordFrame(sqlite, {
+              ...{ agentId: OWNER, runId: run.runId, at: now, callKey: null, surface: 'editor' },
+              payload: { path: FEED, diff: diffOf(FEED, old, text), language: 'typescript' },
+              caption: `Edited ${FEED}`,
+            }),
+          },
+        ]
+      },
     })
-    return { text: CHANGED }
+    return { text: CHANGED, ownSteps: true }
   }
 }

@@ -43,6 +43,8 @@ export const WorkbenchFileSchema = z.object({
   comments: z.array(WorkbenchCommentSchema),
   editedBy: z.array(AgentIdSchema),
   lastEditAt: at,
+  /** The run of the last edit: with it Code knows in which folder the file lies (contract §30). */
+  lastRunId: z.string().min(1).optional(),
 })
 
 export const WorkbenchSchema = z.object({

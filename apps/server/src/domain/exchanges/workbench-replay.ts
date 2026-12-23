@@ -9,6 +9,7 @@ export interface EditEvent {
   at: string
   order: number
   agentId: string
+  runId?: string
   path: string
   diff: string
   language: string | null
@@ -44,6 +45,7 @@ interface FileState {
   language: string | null
   editedBy: Set<string>
   lastEditAt: string
+  lastRunId: string | undefined
 }
 
 /** One hunk as a single splice: the old region becomes the new one, and markers inside it follow their line. */
@@ -98,6 +100,7 @@ function applyHunk(
 function applyEdit(file: FileState, edit: EditEvent): void {
   file.editedBy.add(edit.agentId)
   file.lastEditAt = edit.at
+  file.lastRunId = edit.runId
   if (edit.language) file.language = edit.language
   let last: number | null = null
   let hunk: {
@@ -210,6 +213,7 @@ export function replayWorkbench(edits: EditEvent[], comments: CommentEvent[]): R
           language: null,
           editedBy: new Set(),
           lastEditAt: event.at,
+          lastRunId: event.runId,
         }
         files.set(event.path, file)
       }
@@ -277,6 +281,7 @@ export function replayWorkbench(edits: EditEvent[], comments: CommentEvent[]): R
             }),
           editedBy: [...file.editedBy].sort(),
           lastEditAt: file.lastEditAt,
+          ...(file.lastRunId === undefined ? {} : { lastRunId: file.lastRunId }),
         }
       }),
     looseComments: loose,

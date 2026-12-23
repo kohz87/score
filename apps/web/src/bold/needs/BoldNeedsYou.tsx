@@ -19,13 +19,16 @@ import { RoomQuestions } from '../room/RoomQuestionRequests.tsx'
 import { teamRoomsQuery } from '../room/room-queries.ts'
 import { BlockedTaskCard } from '../room/RoomTasks.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
-import { NeedsAsks } from './NeedsAsks.tsx'
+import { NeedsAsks, useCodeNeeds } from './NeedsAsks.tsx'
 import { NO_CHAT, type NeedsSection } from './needs-model.ts'
-import { sectionAt, useKeptOrder, useKeptRanks } from './needs-order.ts'
+import { asksAt, sectionAt, useKeptOrder, useKeptRanks } from './needs-order.ts'
 import { useNeedsAnnounce } from './use-needs-announce.ts'
 import { useNeedsEverywhere, type NeedsEverywhere } from './use-needs-everywhere.ts'
 import '../room/bold-room.css'
 import './needs-page.css'
+
+/** The place of what waits in Code among the chats. No room and no run has such an id. */
+const CODE = 'code:'
 
 /** A chat's name and address, from the list's own row; a room the list doesn't show keeps its room name. */
 function useChatOf(teamId: string | null) {
@@ -170,6 +173,7 @@ export function NeedsCards({
     page,
     title,
   })
+  const code = useCodeNeeds(needs.asks)
   const drawn = new Map(pins.cards.map((card) => [card.key, card.count ?? 1]))
   // A later reread is not "Loading…" again: the line is a live region and would be spoken each time.
   const [wasReady, setWasReady] = useState(false)
@@ -179,10 +183,13 @@ export function NeedsCards({
   const hold = open && (engaged || drawnAll)
   const ranks = useKeptRanks(pins.cards, hold)
   const order = useKeptOrder(
-    needs.sections.map((section) => ({ id: section.id, at: sectionAt(section, pins.cards) })),
+    [
+      ...needs.sections.map((section) => ({ id: section.id, at: sectionAt(section, pins.cards) })),
+      ...(code.shown.length > 0 ? [{ id: CODE, at: asksAt(code.shown) }] : []),
+    ],
     hold,
   )
-  const sections = needs.sections.toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  const byId = new Map(needs.sections.map((section) => [section.id, section]))
 
   let empty: ReactNode = null
   if (needs.total === 0 && !needs.incomplete)
@@ -225,23 +232,26 @@ export function NeedsCards({
             <RoomFence />
           </div>
         )}
-        <NeedsAsks open={needs.asks} />
-        {sections.map((section) => (
-          <Section
-            key={section.id}
-            section={section}
-            needs={needs}
-            agents={agents}
-            drawn={drawn}
-            chat={
-              section.run
-                ? { name: section.run.name, to: null }
-                : section.roomId === NO_CHAT
-                  ? { name: 'No chat yet', to: null }
-                  : chatOf(section.roomId)
-            }
-          />
-        ))}
+        {order.map((id) => {
+          if (id === CODE) return <NeedsAsks key={id} code={code} />
+          const section = byId.get(id)!
+          return (
+            <Section
+              key={id}
+              section={section}
+              needs={needs}
+              agents={agents}
+              drawn={drawn}
+              chat={
+                section.run
+                  ? { name: section.run.name, to: null }
+                  : section.roomId === NO_CHAT
+                    ? { name: 'No chat yet', to: null }
+                    : chatOf(section.roomId)
+              }
+            />
+          )
+        })}
       </div>
     </PinsProvider>
   )

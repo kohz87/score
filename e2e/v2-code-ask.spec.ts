@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { sampleCode } from '../apps/web/src/bold/code/code-test-server.ts'
 import { exactly } from '../apps/web/src/bold/code/code-words.ts'
-import { buildWithCode, dropBuild } from './apps-build.ts'
 import { serveCode } from './code-app.ts'
 import { pair } from './pair.ts'
 import { isOnTop } from './themes-decision.ts'
@@ -9,14 +8,9 @@ import { mockThemes, type Look, type MockTheme } from './themes-fixtures.ts'
 import { settle, unreadable } from './themes-protection-helpers.ts'
 import { hostile } from './themes-safety-helpers.ts'
 
-// RT.U4-8: what no single key, no name and no look does to an ask of Code. In its dialog, as a row, and in Needs you.
+// RT.U4-8: what no single key, no name and no look does to an ask of Code. In its dialog, as a row, and under the bell.
 
 test.use({ channel: 'chromium', serviceWorkers: 'block', reducedMotion: 'reduce' })
-let built: string
-test.beforeAll(async () => {
-  built = await buildWithCode()
-})
-test.afterAll(() => dropBuild(built))
 
 const PAGE = '/b/code/project%3Ascore'
 const PUSH = {
@@ -45,7 +39,7 @@ async function begin(page: Page, kind: 'push' | 'command' = 'push', facts: objec
   await page.clock.install({ time: '2026-12-23T08:00:00.000Z' })
   await pair(page)
   const { code, score } = sampleCode()
-  const { tell } = await serveCode(page, code, built)
+  const { tell } = await serveCode(page, code)
   const ask = code.asks.open(score, kind, facts)
   const again = async () => {
     ask.state = 'open'
@@ -76,7 +70,7 @@ for (const kind of ['push', 'command'] as const)
     await page.goto(PAGE)
     const open = button(page, 'Look and answer').first()
     await expect(button(page, 'Pull')).toBeVisible()
-    // A command's row stands under its command; the question of one from elsewhere is only in Needs you.
+    // A command's row stands under its command; the question of one from elsewhere is only under the bell.
     if (kind === 'command') {
       await page.getByRole('textbox', { name: 'Command' }).fill('rm -rf dist')
       code.asks.all.length = 0
@@ -103,13 +97,15 @@ for (const kind of ['push', 'command'] as const)
     expect(said.refuse!.filter((one) => one.endsWith('at once'))).toEqual([])
   })
 
-test('U4-8b: no key says anything in Needs you, pressed once or held down', async ({ page }) => {
+test('U4-8b: no key says anything under the bell, pressed once or held down', async ({ page }) => {
   test.setTimeout(300_000)
   const { code, again } = await begin(page)
   const said: string[] = []
   for (const key of KEYS)
     for (const held of [false, true]) {
-      if (!page.url().endsWith('/b/needs-you') || (await page.locator('dialog[open]').count()))
+      // Escape closes the panel, and other keys may lead away or open something over it.
+      const there = await page.locator('.bold-needs-panel').count()
+      if (there === 0 || (await page.locator('dialog[open]').count()))
         await page.goto('/b/needs-you')
       await again()
       await expect(card(page).getByRole('button', { name: 'Refuse' })).toBeVisible()
@@ -171,7 +167,12 @@ for (const [width, height] of [
       await expect(card(page)).toContainText(exactly(turned))
       await expect(card(page)).not.toContainText('\u202e')
       const yes = card(page).getByRole('button', { name: 'Push 61 commits' })
-      if (place !== PAGE) await yes.scrollIntoViewIfNeeded()
+      // The other cards come in after it and move it.
+      if (place !== PAGE)
+        await expect(async () => {
+          await yes.scrollIntoViewIfNeeded()
+          await expect(yes).toBeInViewport({ ratio: 1, timeout: 500 })
+        }).toPass()
       // The buttons are under everything that is read, never pushed out or over it.
       for (const one of [card(page).getByRole('button', { name: 'Refuse' }), yes]) {
         await expect(one).toBeInViewport({ ratio: 1 })
@@ -224,7 +225,7 @@ for (const theme of ['score', 'paper', 'night', 'dense', 'mine', 'hostile', 'byp
       await mockThemes(page, [hostile, customised], look)
       await pair(page)
       const { code, score } = sampleCode()
-      await serveCode(page, code, built)
+      await serveCode(page, code)
       const keys = [{ path: 'config.ts', line: 4 }]
       code.asks.open(score, 'push', { ...PUSH, keys })
       const holds = async (names: string[]) => {

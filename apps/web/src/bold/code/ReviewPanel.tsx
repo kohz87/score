@@ -1,4 +1,4 @@
-import type { AgentSummary, CodeReview, GitState } from '@score/contract'
+import type { AgentSummary, CodeComment, CodeReview, GitState } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -11,11 +11,11 @@ import { boldOneToOneLink } from '../bold-links.ts'
 import { askReview } from './code-git-api.ts'
 import { remember, remembered } from './code-links.ts'
 import { inFolder, useAllComments, useReviews } from './code-queries.ts'
-import { nameOf, placeOf, sentenceOf, written } from './code-words.ts'
-import { baseOf, findingsOf, reviewedAgo, reviewerOf } from './git-model.ts'
+import { sentenceOf, written } from './code-words.ts'
+import { baseOf, findingsUnder, reviewedAgo, reviewerOf } from './git-model.ts'
+import { FindingList } from './FindingList.tsx'
 
 const SHOWN = 10
-const FOUND_SHOWN = 20
 const STATE = {
   asked: 'was asked for a review, and hasn’t begun',
   reading: 'is reading the changes',
@@ -42,8 +42,10 @@ export function ReviewPanel({
   onOpen: (path: string, line: number) => void
 }) {
   const reviews = useReviews(folder)
-  const list = reviews.data ?? []
-  const answered = list.some(({ state }) => state === 'answered')
+  const list = (reviews.data ?? []).slice(0, SHOWN)
+  const answered = reviews.data?.some(({ state }) => state === 'answered') ?? false
+  const comments = useAllComments(folder, answered)
+  const { under, rest } = findingsUnder(list, comments.data ?? [])
   return (
     <div className="code-side-in" data-waits={reading || undefined} aria-busy={reading}>
       <AskReview {...{ folder, git, receivers, waits: reading }} />
@@ -59,38 +61,18 @@ export function ReviewPanel({
         {reviews.isPending && <p role="status">Loading…</p>}
         {reviews.data && list.length === 0 && <p>Nobody was asked for a review here yet.</p>}
         <ul>
-          {list.slice(0, SHOWN).map((review) => (
+          {list.map((review) => (
             <OneReview
               key={review.id}
               review={review}
               git={git}
               agent={agents.find(({ id }) => id === review.reviewer)}
+              found={comments.data && under.get(review.id)!}
+              {...{ agents, onOpen }}
             />
           ))}
         </ul>
       </section>
-      {answered && <Findings {...{ folder, agents, onOpen }} />}
-    </div>
-  )
-}
-
-/** What reviewers wrote about a line and nobody has marked as done. A comment doesn't say which review it is from. */
-function Findings({
-  folder,
-  agents,
-  onOpen,
-}: {
-  folder: string
-  agents: readonly AgentSummary[]
-  onOpen: (path: string, line: number) => void
-}) {
-  const comments = useAllComments(folder, true)
-  const [all, setAll] = useState(false)
-  const found = findingsOf(comments.data ?? [])
-  const shown = all ? found : found.slice(0, FOUND_SHOWN)
-  return (
-    <section className="card code-card" aria-label="Findings">
-      <h3>Findings {comments.data && <span className="code-quiet">{found.length}</span>}</h3>
       {comments.isError && (
         <LoadProblem
           error={comments.error}
@@ -98,36 +80,15 @@ function Findings({
           onRetry={() => void comments.refetch()}
         />
       )}
-      {comments.data && found.length === 0 && (
-        <p>Nothing is open at a line. The whole answer of a review is in the reviewer’s chat.</p>
+      {rest.length > 0 && (
+        <section className="card code-card" aria-label="Older findings">
+          <h3>
+            Older findings <span className="code-quiet">{rest.length}</span>
+          </h3>
+          <FindingList {...{ found: rest, agents, onOpen }} named />
+        </section>
       )}
-      <ul>
-        {shown.map(({ id, by, path, line, place, text }) => {
-          const agent = agents.find((one) => one.id === by.id)
-          return (
-            <li key={id} className="code-finding">
-              <button
-                type="button"
-                className="code-path"
-                disabled={place === 'gone'}
-                title={written(path)}
-                onClick={() => onOpen(path, line)}
-              >
-                {written(nameOf(path))}{' '}
-                <span className="code-quiet">{placeOf({ line, place })}</span>
-              </button>
-              <p className="code-finding-text">{text}</p>
-              <p className="code-quiet">{agent ? agentDisplayName(agent) : by.name}</p>
-            </li>
-          )
-        })}
-      </ul>
-      {found.length > shown.length && (
-        <button type="button" className="code-pill" onClick={() => setAll(true)}>
-          Show {found.length - shown.length} more
-        </button>
-      )}
-    </section>
+    </div>
   )
 }
 
@@ -253,10 +214,17 @@ function OneReview({
   review,
   git,
   agent,
+  found,
+  agents,
+  onOpen,
 }: {
   review: CodeReview
   git: GitState
   agent: AgentSummary | undefined
+  /** Undefined until the comments were read. */
+  found: readonly CodeComment[] | undefined
+  agents: readonly AgentSummary[]
+  onOpen: (path: string, line: number) => void
 }) {
   const { state, branch, base, commitId, reviewer, at } = review
   const ago = reviewedAgo(review, git)
@@ -281,6 +249,10 @@ function OneReview({
           Open the chat
         </Link>
       )}
+      {state === 'answered' && found?.length === 0 && (
+        <p>Nothing is open at a line. The whole answer is in the reviewer’s chat.</p>
+      )}
+      {found && found.length > 0 && <FindingList {...{ found, agents, onOpen }} />}
     </li>
   )
 }

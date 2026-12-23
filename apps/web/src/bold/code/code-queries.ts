@@ -5,7 +5,7 @@ import { ApiError } from '../../data/api.ts'
 import { workspaceFailure } from '../../data/folder-files.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
-import { readAllComments, readDiff, readReviews } from './code-git-api.ts'
+import { readAllComments, readAuthor, readDiff, readReviews } from './code-git-api.ts'
 import { readComments, readFolders, readGit, readPresence, tabsApi } from './code-api.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
 import { createTabsSession, type TabsSession } from './tabs-session.ts'
@@ -76,6 +76,11 @@ export const useAllComments = (ref: string, on: boolean) =>
     queryFn: ({ signal }) => readAllComments(ref, signal),
     ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
   })
+
+/** Whose name stands on commits: one value, shown in Code and in Settings. */
+export const AUTHOR = ['code', 'author'] as const
+export const useAuthor = () =>
+  useQuery({ queryKey: AUTHOR, queryFn: ({ signal }) => readAuthor(signal), retry: false })
 
 const sessions = new WeakMap<QueryClient, TabsSession>()
 /** One for the window: it is still there when the page comes back. */
