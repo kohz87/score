@@ -1,0 +1,207 @@
+import { randomUUID } from 'node:crypto'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { isInside } from '../../workspace/policy.ts'
+import { PDEATHSIG_SCRIPT } from '../../runtimes/coding/pdeathsig-exec.ts'
+import {
+  confinedCommand,
+  confinementProblem,
+  DEFAULT_PATH,
+  type Confinement,
+} from '../../runtimes/confine/args.ts'
+import type { FoundBwrap } from '../../runtimes/confine/find-bwrap.ts'
+import { closeBound, openBound } from '../../runtimes/confine/open-bound.ts'
+import type { LocalProcess, Processes } from '../../runtimes/score/sandbox/local-ending.ts'
+import { readStatus } from '../../runtimes/score/sandbox/local-run.ts'
+import { HELD, type HeldChild, type StartHeld } from '../../runtimes/score/sandbox/start-process.ts'
+import type { DeskPlace } from '../desk-folder.ts'
+import type { DeskStore } from '../desk-store.ts'
+import { DeskError, SHARED_DESK, type DeskId } from '../types.ts'
+import type { DeskUnits } from './desk-units.ts'
+import { browserArgs, PROXY_PORT, screenArgs } from './switches.ts'
+
+// One box: bwrap without a network, in a unit with limits, and in it `desk.mjs` with one plan. It is held back until its
+// row is stored. What can't be confined or limited isn't started at all.
+
+export const DESK_PROGRAM = fileURLToPath(new URL('./desk.mjs', import.meta.url))
+const HOME = '/home/desk'
+const DISPLAY = ':1'
+const DISPLAYS = '/tmp/.X11-unix'
+
+/** Full real paths, but the screen's: /usr is shown, and a system may choose its Xvnc by a link in there. */
+export interface DeskPrograms {
+  node: string
+  screen: string
+  browser: string
+}
+export const DESK_PROGRAMS: Omit<DeskPrograms, 'node'> = {
+  screen: '/usr/bin/Xvnc',
+  browser: '/opt/google/chrome/chrome',
+}
+
+export interface BoxDeps {
+  start: StartHeld
+  bwrap(): FoundBwrap
+  /** `pdeathsigSupport().python`: runs the helper that waits for the row. */
+  python(): string | null
+  /** Every folder no program may see, in all its forms. */
+  forbidden: readonly string[]
+  programs: DeskPrograms
+  store: Pick<DeskStore, 'made'>
+  processes: Processes
+  units: Pick<DeskUnits, 'ready' | 'wrap' | 'nameOf'>
+  /** What the screen or the browser said before a start failed. Never anything of a page. */
+  log(text: string): void
+}
+
+export interface Box {
+  target: LocalProcess
+  /** Its browser answers and its sockets are made. Never settles when it ends before that. */
+  ready: Promise<void>
+  /** Why it isn't there any more, as a sentence. Never rejects. */
+  ended: Promise<string>
+  /** Lets go of its pipes. */
+  release(): void
+}
+
+/** What of this computer a desk sees beside its folder. The probe shows the same. */
+export const shownToDesks = (
+  { node, browser }: DeskPrograms,
+  desk: DeskId,
+): Required<Pick<Confinement, 'programFolders' | 'browserRules'>> => ({
+  programFolders: [...new Set([node, DESK_PROGRAM, browser].map((path) => dirname(path)))].filter(
+    (folder) => !isInside('/usr', folder),
+  ),
+  browserRules: desk === SHARED_DESK ? 'shared' : 'agent',
+})
+
+export function deskConfinement(
+  desk: DeskId,
+  { box, profile, inside }: DeskPlace,
+  programs: DeskPrograms,
+): Confinement {
+  const plan = {
+    home: HOME,
+    display: DISPLAY,
+    displays: DISPLAYS,
+    screen: {
+      file: programs.screen,
+      args: screenArgs(DISPLAY, inside.rfb),
+      makes: [inside.rfb, join(DISPLAYS, `X${DISPLAY.slice(1)}`)],
+    },
+    browser: { file: programs.browser, args: browserArgs(profile) },
+    // The first message on the control line. Its answer shows that the browser is there.
+    hello: `${JSON.stringify({ id: 0, method: 'Browser.getVersion' })}\0`,
+    proxy: { port: PROXY_PORT, socket: inside.proxy },
+    control: inside.control,
+    end: inside.end,
+  }
+  return {
+    program: programs.node,
+    args: [DESK_PROGRAM, JSON.stringify(plan)],
+    ...shownToDesks(programs, desk),
+    workspace: box,
+    workspaceWritable: true,
+    network: false,
+    resolvConf: null,
+    home: HOME,
+    env: { PATH: DEFAULT_PATH, LANG: 'C.UTF-8' },
+  }
+}
+
+const NOT_BEGUN = 'The box for the screen couldn’t be started.'
+/** By the codes of `desk.mjs`. 1 is bwrap's own word for "I couldn't begin it". */
+const ENDS: Record<number, string> = {
+  0: 'The browser was closed.',
+  1: NOT_BEGUN,
+  10: 'The screen was started without a plan.',
+  11: 'The screen ended by itself.',
+  12: 'The browser ended by itself.',
+  13: 'The connection to the screen broke.',
+}
+const KILLED =
+  'The screen and its browser were ended from outside, perhaps because they needed too much memory.'
+const LOG_MAX = 2000
+
+/** Throws `DeskError` when nothing was started; then there is no row either. Nothing is awaited before the start. */
+export function startBox(desk: DeskId, place: DeskPlace, deps: BoxDeps): Box {
+  const bwrap = deps.bwrap()
+  const python = deps.python()
+  if (!bwrap.ok) throw new DeskError(bwrap.reason)
+  if (python === null) throw new DeskError(NOT_BEGUN)
+  if (!deps.units.ready())
+    throw new DeskError('This computer can’t limit how much memory a screen takes.')
+  const id = randomUUID()
+  const child = hold(id, bwrap.path, python, deskConfinement(desk, place, deps.programs), deps)
+  if (child.identity === null) {
+    child.kill()
+    throw new DeskError(NOT_BEGUN)
+  }
+  const target: LocalProcess = { id, runId: desk, processes: [child.identity] }
+  try {
+    deps.store.made({ id, desk, process: child.identity, unit: deps.units.nameOf(id) })
+  } catch {
+    // The helper still waits; without its byte it runs nothing.
+    child.kill()
+    throw new DeskError('The start of the screen couldn’t be stored, so nothing was started.')
+  }
+  return follow(child, target, deps)
+}
+
+function hold(
+  id: string,
+  bwrap: string,
+  python: string,
+  confinement: Confinement,
+  deps: BoxDeps,
+): HeldChild {
+  let open: number[]
+  try {
+    open = openBound(confinement)
+  } catch {
+    throw new DeskError(confinementProblem(confinement, deps.forbidden) ?? NOT_BEGUN)
+  }
+  try {
+    const problem = confinementProblem(confinement, deps.forbidden)
+    if (problem !== null) throw new DeskError(problem)
+    const { file, args, env } = deps.units.wrap(id, confinedCommand(bwrap, confinement, HELD))
+    const helper = ['-I', PDEATHSIG_SCRIPT, String(process.pid), String(HELD.gate), '--']
+    return deps.start(python, [...helper, file, ...args], { env, open })
+  } finally {
+    closeBound(open)
+  }
+}
+
+/** Lets it run. */
+function follow(child: HeldChild, target: LocalProcess, deps: BoxDeps): Box {
+  let begun = false
+  const said = { out: '', err: '' }
+  const { promise: ready, resolve } = Promise.withResolvers<void>()
+  child.onOutput((stream, piece) => {
+    if (begun) return
+    said[stream] = (said[stream] + piece.toString('latin1')).slice(-LOG_MAX)
+    if (!said.out.includes('ready\n')) return
+    begun = true
+    resolve()
+  })
+  let inside: number | null = null
+  child.onStatus((text) => {
+    const known = inside
+    inside = readStatus(text).inside
+    if (known !== null || inside === null) return
+    // It may have ended before this is read, and its number may be a stranger's by now.
+    const startTime = deps.processes.startOf(inside, target.processes[0]!.pid)
+    if (startTime !== null) target.processes.push({ pid: inside, startTime })
+  })
+  child.go()
+  return {
+    target,
+    ready,
+    ended: child.ended.then((code) => {
+      if (!begun && said.err) deps.log(said.err)
+      if (inside === null) return NOT_BEGUN
+      return (code === null ? undefined : ENDS[code]) ?? KILLED
+    }),
+    release: () => child.kill(),
+  }
+}

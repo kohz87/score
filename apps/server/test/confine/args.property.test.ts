@@ -1,12 +1,13 @@
 import fc from 'fast-check'
 import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import {
   confinedCommand,
   confinementProblem,
+  RULES_FILE,
   type Confinement,
 } from '../../src/runtimes/confine/args.ts'
 import { buildChildEnv } from '../../src/runtimes/coding/env.ts'
@@ -48,9 +49,11 @@ const confinement: fc.Arbitrary<Confinement> = fc
     home: inside('/home'),
     env: parentEnv.map((env) => buildChildEnv(env)),
     covered: fc.array(inside(''), { maxLength: 2 }),
+    browserRules: fc.constantFrom(undefined, 'agent' as const, 'shared' as const),
   })
-  .map(({ covered, ...c }) => ({
+  .map(({ covered, browserRules, ...c }) => ({
     ...c,
+    ...(browserRules ? { browserRules } : {}),
     emptyInside: covered.map((path) => c.workspace + path),
     program: `${c.programFolders[0]}/run`,
     resolvConf: c.network ? '/run/names/resolv.conf' : null,
@@ -98,8 +101,8 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
       const same = (option: string, path: string) => [option, path, path]
       let handle = first ?? 0
       // What somebody could swap for a link is bound by its open handle when there is one.
-      const open = (option: string, path: string) =>
-        first === null ? same(option, path) : [`${option}-fd`, String(handle++), path]
+      const open = (option: string, path: string, place = path) =>
+        first === null ? [option, path, place] : [`${option}-fd`, String(handle++), place]
       const others = Object.entries(c.env).filter(([key]) => key !== 'PATH' && key !== 'HOME')
       expect(file).toBe('/usr/bin/bwrap')
       expect(env).toEqual({})
@@ -129,6 +132,18 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
           ['--remount-ro', path],
         ]),
         ...c.programFolders.map((path) => open('--ro-bind', path)),
+        // Score's own rules for a desk's Chrome, the only file that is shown under another name.
+        ...(c.browserRules
+          ? [
+              ['--tmpfs', '/etc/opt'],
+              open(
+                '--ro-bind',
+                RULES_FILE[c.browserRules],
+                '/etc/opt/chrome/policies/managed/score.json',
+              ),
+              ['--remount-ro', '/etc/opt'],
+            ]
+          : []),
         ['--chdir', c.workspace],
       ])
       // Also an argument that looks like an option stays the program's own.
@@ -195,6 +210,10 @@ test.each([
   ['an empty folder outside the workspace', { emptyInside: ['/srv/other/hooks'] }],
   ['an empty folder over the whole workspace', { emptyInside: ['/srv/work'] }],
   ['an empty folder behind a link', { emptyInside: ['/srv/work/link'] }],
+  [
+    'a workspace that holds the browser’s own rules',
+    { workspace: dirname(RULES_FILE.agent), browserRules: 'agent' },
+  ],
   ['a relative home', { home: 'x' }],
   ['name servers without the network', { resolvConf: '/run/names/resolv.conf' }],
   ['another file as name servers', { network: true, resolvConf: '/run/docker.sock' }],
@@ -210,6 +229,16 @@ test.each([
         : real(path)
   expect(confinementProblem(base, [], paths)).toBeNull()
   expect(confinementProblem({ ...base, ...change }, [], paths)).toEqual(expect.any(String))
+})
+
+test('the browser’s rules are refused where the computer has no place for them, or a link', () => {
+  const desk = { ...base, browserRules: 'agent' as const }
+  expect(confinementProblem(desk, [], real)).toBeNull()
+  for (const missing of ['/etc/opt', RULES_FILE.agent])
+    for (const answer of [null, '/srv/other'])
+      expect(
+        confinementProblem(desk, [], (path) => (path === missing ? answer : real(path))),
+      ).toMatch(/doesn’t exist, or is reached through a link/)
 })
 
 test('a program that lives in the workspace it may write in is accepted', () => {

@@ -1673,6 +1673,16 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/confine/state.ts` — `testConfinement` (once at start) and `confinementState`.
 - `apps/server/src/desks/` — the screens with a browser of Score's own agents (RT.R6).
 - `apps/server/src/desks/types.ts` — a desk (the confined box with a screen and one browser): its sockets, states and `Desks`.
+- `apps/server/src/desks/` — the screens of Score's agents (RT.R6). `types.ts`: what a desk is for everybody else.
+- `apps/server/src/desks/desks.ts` — `createDesks`: open, wait for a free place, idle, stop, crashes, what an earlier start left.
+- `apps/server/src/desks/desk-folder.ts` — `<base>/desks/<id>/`: `box/` (all the box sees, with the profile) and `sockets/` (Score's names for its sockets).
+- `apps/server/src/desks/desk-store.ts` — `score_desks`: one open row per started box.
+- `apps/server/src/desks/desk-probe.ts` — `probeDesk`: may a desk start here, or the sentence why not.
+- `apps/server/src/desks/box/` — one box and what runs in it.
+- `apps/server/src/desks/box/start.ts` — `startBox`: the confinement, the plan, held back until its row is stored.
+- `apps/server/src/desks/box/desk.mjs` — the program inside: screen, browser, the way to the proxy, the control line. Its exit codes are read in `start.ts`.
+- `apps/server/src/desks/box/switches.ts` — the only place for Xvnc's and Chrome's switches, with reasons; `rules-agent.json` and `rules-shared.json` are Chrome's policy files.
+- `apps/server/src/desks/box/desk-units.ts` — the systemd scope with a desk's limits.
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.
 - `apps/server/src/desks/view/rfb-session.ts` — RFB 3.8 messages, parser, one session.
@@ -1797,6 +1807,7 @@ likely to be the entry point for a change.
 
 - `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
+- `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and the gaps that are open (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/view/` — viewer tests; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.
