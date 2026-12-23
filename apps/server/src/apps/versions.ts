@@ -17,11 +17,11 @@ export type Act =
   /** What only a person does with one that is there. */
   | { do: 'accept' | 'decline' | 'restore' | 'forget'; n: number }
 export interface Steps {
-  /** In this order; the new version comes last. */
+  /** In this order: the newest version can only go once there is a newer one. */
   decline?: number
   accept?: number
-  forget?: number
   add?: { n: number; state: 'accepted' | 'waiting'; note: string }
+  forget?: number
   /** What runs from now on. */
   run?: number
 }
@@ -33,19 +33,20 @@ export function stepsFor({ current, all }: Versions, act: Act): Steps | null {
   const running = all.find(({ n }) => n === current)!
   const newest = Math.max(...all.map(({ n }) => n))
   const waiting = all.find(({ state }) => state === 'waiting')
+  /** Without room the oldest declined one goes. One that ran or still waits is only a person's to delete. */
   const next = (state: 'accepted' | 'waiting', note = '') => {
-    if (all.length >= APP_VERSIONS_MAX)
+    const add = { n: newest + 1, state, note }
+    if (all.length < APP_VERSIONS_MAX) return { add }
+    const declined = all.filter((one) => one.state === 'declined').map(({ n }) => n)
+    if (declined.length === 0)
       throw conflict(`This app has ${APP_VERSIONS_MAX} versions. Delete an old one first.`)
-    return { n: newest + 1, state, note }
+    return { add, forget: Math.min(...declined) }
   }
-  const accepted = (note?: string): Steps => {
-    const add = next('accepted', note)
-    return { add, run: add.n }
-  }
+  const accepted = (note?: string): Steps => ({ ...next('accepted', note), run: newest + 1 })
   if (act.do === 'save') return act.sha256 === running.sha256 ? null : accepted()
   if (act.do === 'propose') {
     if ([running.sha256, waiting?.sha256].includes(act.sha256)) return null
-    return { ...(waiting && { decline: waiting.n }), add: next('waiting') }
+    return { ...(waiting && { decline: waiting.n }), ...next('waiting') }
   }
 
   const named = all.find(({ n }) => n === act.n)

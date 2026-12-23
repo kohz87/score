@@ -20,12 +20,14 @@ import type { Renewal } from './renewal.ts'
 import { pageOf, readSource, type SourceDeps } from './source.ts'
 import {
   addVersion,
+  askingOf,
   createApp,
   decideVersion,
   deleteApp,
   freeAppName,
   listApps,
   makerOf,
+  makersModel,
   movedTo,
   patchApp,
   readApp,
@@ -75,6 +77,19 @@ export interface AppsDeps extends SourceDeps {
 /** Pages whose problems are remembered, by their text's hash. */
 const REMEMBERED = 50
 const NOTE_MAX = 500
+
+/**
+ * Turned on without a model, an app gets its maker's, and it is stored: the person says yes to one provider, so a change of
+ * the maker later must not send the app's texts to another.
+ */
+function withModel<T extends Pick<AppPatch, 'asksModel' | 'model'>>(
+  sqlite: DatabaseSync,
+  id: string,
+  patch: T,
+): T {
+  if (patch.asksModel !== true || patch.model !== undefined) return patch
+  return { ...patch, model: askingOf(sqlite, id).model ?? makersModel(sqlite, id) }
+}
 
 export function createApps({ ingest, renewal, clock = Date.now, ...sources }: AppsDeps): Apps {
   const { db } = sources
@@ -184,7 +199,7 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
       await write((sqlite, now) => {
         const drafts: DomainEventDraft[] = []
         // A new name goes in first: a job's text names the app.
-        patchApp(sqlite, id, patch, now)
+        patchApp(sqlite, id, withModel(sqlite, id, patch), now)
         if (wish !== undefined) {
           const chosen = renewal?.choose(sqlite, renewedApp(sqlite, id), wish, now)
           if (!chosen && typeof wish !== 'string')

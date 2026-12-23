@@ -26,6 +26,8 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'team',
   'agents',
   'orchestration',
+  'boards',
+  'apps',
   'fake',
 ] as const
 

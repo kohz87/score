@@ -2,6 +2,7 @@ import { APP_SCRIPTS_MAX } from '@score/contract'
 import { createHash } from 'node:crypto'
 import { quiet } from '../http/page-guard.ts'
 import { FIRST, frameAround } from '../http/page-view.ts'
+import { OWN_SCRIPT } from './own-script.ts'
 import { rewrite, type Attribute } from './scan.ts'
 
 /**
@@ -10,6 +11,8 @@ import { rewrite, type Attribute } from './scan.ts'
  * - No policy covers WebRTC. So each of these scripts begins with GUARD, which takes it out of the window it runs in. A
  *   frame the app writes has a fresh one, but there too only these scripts run.
  * - No handler in the markup, no text as code and no script made later runs: none of them has a hash.
+ * - Before all of them stands one of Score's own (own-script.ts). It is there in a page without scripts too, or Score would
+ *   take that one for an app that hangs.
  * - A hash also lets in a script from any address that is asked for with it as its `integrity`, and an app can compute the
  *   hash of its own text. So a second policy, which a script must pass too, lets in only scripts that stand in a page.
  */
@@ -176,10 +179,11 @@ export function appPage(html: string): AppPage {
     leave('too many scripts', String(count))
     hashes.clear()
   }
+  const own = run([], GUARD + OWN_SCRIPT)
   const both = policies(hashes)
   return {
     page: frameAround(
-      FIRST + held,
+      FIRST + own + held,
       'App',
       'sandbox="allow-scripts" allow="" referrerpolicy="no-referrer"',
       both,

@@ -12,11 +12,13 @@ import {
   type AppPatch,
   type AppRefresh,
   type AppSummary,
+  type ModelChoice,
 } from '@score/contract'
 import { z } from 'zod'
 import type { Who } from '../domain/boards/apply.ts'
 import { nameOf } from '../domain/boards/names.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
+import { getScoreAgent } from '../domain/score-agents/store.ts'
 import { isLeftInHermes, isRemovedAgent } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import { freeName } from './names.ts'
@@ -90,6 +92,25 @@ export function renewedApp(sqlite: DatabaseSync, id: string): RenewedApp {
   return { id, name, roomId, madeBy, refresh }
 }
 
+/** What counts when the app asks a model. */
+export function askingOf(
+  sqlite: DatabaseSync,
+  id: string,
+): Pick<AppDetail, 'asksModel' | 'model' | 'limits'> {
+  const { asksModel, providerId, model, tokensPerDay, moneyPerDay } = appRow(sqlite, id)
+  return {
+    asksModel: asksModel === 1,
+    model: providerId === null || model === null ? null : { providerId, model },
+    limits: { tokensPerDay, moneyPerDay },
+  }
+}
+
+/** The model of its maker, when that is an agent of Score's own: only then Score has a key for it. */
+export function makersModel(sqlite: DatabaseSync, id: string): ModelChoice | null {
+  const maker = makerOf(sqlite, appRow(sqlite, id).madeBy)
+  return (maker && getScoreAgent(sqlite, maker.id)?.model) ?? null
+}
+
 const VersionRow = z.object({
   ...{ n: z.number(), at: z.string(), note: z.string(), state: AppVersionStateSchema },
   ...{ sha256: z.string(), byKind: z.enum(['person', 'agent']), byId: z.string() },
@@ -108,7 +129,6 @@ const versionRows = (sqlite: DatabaseSync, id: string) =>
 export type StoredApp = Omit<AppDetail, 'today' | 'problems' | 'refreshProblem' | 'scripts'>
 export function readApp(sqlite: DatabaseSync, id: string): StoredApp & { sha256: string } {
   const row = appRow(sqlite, id)
-  const { providerId, model, tokensPerDay, moneyPerDay, dataAt } = row
   const named = nameOf(sqlite)
   const all = versionRows(sqlite, id)
   return {
@@ -116,8 +136,8 @@ export function readApp(sqlite: DatabaseSync, id: string): StoredApp & { sha256:
     versions: all.map(({ n, at, note, state, byKind, byId }) => ({
       ...{ n, by: named({ kind: byKind, id: byId }), at, note, state },
     })),
-    model: providerId === null || model === null ? null : { providerId, model },
-    ...{ limits: { tokensPerDay, moneyPerDay }, dataAt },
+    ...askingOf(sqlite, id),
+    dataAt: row.dataAt,
     sha256: all.find(({ n }) => n === row.version)!.sha256,
   }
 }
@@ -207,9 +227,9 @@ function follow(
   const decide = sqlite.prepare('UPDATE app_versions SET state = ? WHERE app_id = ? AND n = ?')
   if (steps.decline !== undefined) decide.run('declined', id, steps.decline)
   if (steps.accept !== undefined) decide.run('accepted', id, steps.accept)
+  if (steps.add) text!(steps.add.n, steps.add.state, steps.add.note)
   if (steps.forget !== undefined)
     sqlite.prepare('DELETE FROM app_versions WHERE app_id = ? AND n = ?').run(id, steps.forget)
-  if (steps.add) text!(steps.add.n, steps.add.state, steps.add.note)
   if (steps.run !== undefined)
     sqlite.prepare('UPDATE apps SET current_version = ? WHERE id = ?').run(steps.run, id)
   touch(sqlite, id, now)
