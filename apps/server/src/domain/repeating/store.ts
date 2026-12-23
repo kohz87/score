@@ -271,6 +271,32 @@ export function removeRepeating(sqlite: DatabaseSync, id: string, now: string): 
     .run(now, id)
 }
 
+/** `paused_reason` of a job that went with what it was for. */
+const PUT_AWAY = 'What it was for was deleted.'
+
+/** Removed until `bringBack`. */
+export function putAway(sqlite: DatabaseSync, id: string, now: string): void {
+  turnOff(sqlite, id, PUT_AWAY, now)
+  removeRepeating(sqlite, id, now)
+}
+
+/** One that was on when it was put away runs again from now on; when it can't any more, it stays off and says why. */
+export function bringBack(sqlite: DatabaseSync, id: string, now: string): DomainEventDraft[] {
+  const drafts: DomainEventDraft[] = []
+  const back = sqlite.prepare('UPDATE score_repeating SET removed_at = NULL WHERE id = ?')
+  if (back.run(id).changes === 0 || needRow(sqlite, id).paused_reason !== PUT_AWAY) return drafts
+  try {
+    patchRepeating(sqlite, id, { enabled: true }, now, drafts)
+  } catch (error) {
+    // Checked before anything is written.
+    if (!(error instanceof HttpError)) throw error
+    sqlite
+      .prepare('UPDATE score_repeating SET paused_reason = ? WHERE id = ?')
+      .run(error.message, id)
+  }
+  return drafts
+}
+
 /** The job, its history and its next time go to another agent. One that worked in a Direct chat works in the new one's. */
 export function moveJob(
   sqlite: DatabaseSync,

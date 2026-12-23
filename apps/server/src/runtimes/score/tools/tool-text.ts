@@ -7,6 +7,28 @@ const HALF = RESULT_MAX_BYTES / 2
 const continues = (byte: number | undefined) => byte !== undefined && (byte & 0xc0) === 0x80
 
 /**
+ * Output that may stop in the middle of a key, without keys and without its end. A whole key can lie across the place where it is
+ * shortened, and would be half a key afterwards: so only what is the same in the text that wasn't shortened stays.
+ */
+export function withoutTornEnd(
+  bytes: Buffer,
+  redactKeys: (text: string) => string,
+): { text: Buffer; lost: number } {
+  const shorter = bytes.subarray(0, Math.max(0, bytes.length - TORN_BYTES))
+  const text = Buffer.from(redactKeys(shorter.toString('utf8')))
+  // In two parts, so that a character halved there is the same in both.
+  const end = bytes.toString('utf8', shorter.length)
+  const all = Buffer.from(redactKeys(shorter.toString('utf8') + end))
+  let same = text.length
+  if (!all.subarray(0, same).equals(text)) {
+    same = 0
+    while (text[same] === all[same]) same += 1
+    while (continues(text[same])) same -= 1
+  }
+  return { text: text.subarray(0, same), lost: bytes.length - shorter.length + text.length - same }
+}
+
+/**
  * What a model gets of a tool's output: text without keys, and then the first and last 32 KB of it. In that order, because a
  * key that was cut can't be found any more. `cut`: the sandbox kept only the start of the output.
  */
@@ -24,14 +46,13 @@ export function cutText(
   redactKeys: (text: string) => string,
   output: { cut: boolean } = { cut: false },
 ): { text: string; whole: boolean } {
-  const whole = output.cut ? bytes.subarray(0, Math.max(0, bytes.length - TORN_BYTES)) : bytes
-  const lost = bytes.length - whole.length
-  const text = redactKeys(whole.toString('utf8'))
-  const kept = Buffer.from(text)
+  const { text: kept, lost } = output.cut
+    ? withoutTornEnd(bytes, redactKeys)
+    : { text: Buffer.from(redactKeys(bytes.toString('utf8'))), lost: 0 }
   if (kept.length <= RESULT_MAX_BYTES)
     return output.cut
-      ? { text: `${text}\n[… at least ${lost} bytes left out …]`, whole: false }
-      : { text, whole: true }
+      ? { text: `${kept.toString('utf8')}\n[… at least ${lost} bytes left out …]`, whole: false }
+      : { text: kept.toString('utf8'), whole: true }
   let head = HALF
   while (continues(kept[head])) head -= 1
   let tail = kept.length - HALF

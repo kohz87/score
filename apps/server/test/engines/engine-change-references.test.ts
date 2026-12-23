@@ -46,6 +46,10 @@ const REFERENCES: Record<string, Record<string, What>> = {
   briefs: { started_by: 'history only' },
   chat_efforts: { agent_id: 'moves along' }, // checked against the new engine's levels at the next turn
   chat_models: { agent_id: 'changed' },
+  // `ref` names the folder the person had open, an agent's own or a project's: the folder stays the agent's.
+  code_asks: { ref: 'moves along', decided_by: 'no agent' },
+  code_commands: { ref: 'moves along' },
+  code_reviews: { ref: 'moves along', reviewer: 'moves along' },
   coding_agents: { id: 'changed' },
   coding_launches: {
     agent_id: 'checked',
@@ -93,6 +97,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   knowledge_links: { to_target: 'no agent' },
   knowledge_notes: { last_author: 'history only' },
   knowledge_settings: { agent_access: 'no agent' },
+  line_comments: { ref: 'moves along', by_id: 'moves along', to_agent: 'moves along' },
   mcp_access: { agent_id: 'changed' },
   mcp_posts: { agent_id: 'history only' },
   mcp_server_agents: { agent_id: 'changed' },
@@ -106,9 +111,9 @@ const REFERENCES: Record<string, Record<string, What>> = {
   orc_agent_map: { agent_id: 'checked' },
   orc_attempts: { agent_id: 'checked', agent_incarnation: 'no agent' },
   orc_capabilities: { agent_id: 'history only', agent_incarnation: 'no agent' }, // of an attempt, which is checked
-  orc_causes: { detail: 'history only' },
+  orc_causes: { ref: 'no agent', detail: 'history only' },
   orc_commands: { payload_hash: 'no agent' },
-  orc_fence_items: { detail: 'history only' },
+  orc_fence_items: { ref: 'no agent', detail: 'history only' },
   orc_gates: { requested_by: 'no agent', payload: 'history only', payload_hash: 'no agent' },
   orc_history: { detail: 'history only' },
   orc_quota_holds: { agent_id: 'history only' }, // of a step, which is checked
@@ -210,7 +215,7 @@ test('every column with rows of Hermes agents only is sorted for a move from the
 /** Tables without a column that could hold an agent. A trigger names a team room only, and that room's lead is checked. */
 const NONE =
   `app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
-  brief_tasks checked_cli_versions coding_journal_checkpoint coding_process_members coding_processes coding_run_results
+  brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   command_files command_looks
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
@@ -224,7 +229,7 @@ const NONE =
 /** These two name their agent in `id`, as the projection does. */
 const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']
 const LOOKS_LIKE_AGENT =
-  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^by_id$|^from_file$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker|^desk$/
+  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^by_id$|^from_file$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker|^desk$|^ref$/
 
 test('every table and every column that can name an agent is sorted', () => {
   const { sqlite } = migrated()

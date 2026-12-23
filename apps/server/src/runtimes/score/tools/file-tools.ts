@@ -63,7 +63,7 @@ export async function askSandbox<Op extends FileRequest['op']>(
 ): Promise<Told<Op>> {
   const { requestId, runId, agentId, place } = allowed
   const end = await sandbox.run({
-    ...{ requestId, runId, agentId, place, signal },
+    ...{ requestId, for: { runId, agentId }, place, signal },
     program: { kind: 'files', request },
     timeoutMs: FILE_TIMEOUT_MS,
   })

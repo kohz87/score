@@ -36,6 +36,10 @@ const ARGS: Record<string, Record<string, unknown>> = {
   'boards.list': {},
   'boards.read': { board: 'b1' },
   'boards.change': { board: 'b1', changes: [{ type: 'add', text: 'x' }] },
+  'apps.list': {},
+  'apps.read': { app: 'a1' },
+  'apps.set_data': { app: 'a1', version: 1, data: [1] },
+  'apps.new_version': { app: 'a1', version: 1, html: '<p>' },
 }
 
 interface Setup {
@@ -58,6 +62,15 @@ function make({ enabled = true, writesEnabled = true, begin, ...offer }: Setup =
     ingest: { submit: reach('ingest') },
     port: { taskAction: reach('port') },
     boards: { list: reach('boards'), read: reach('boards'), draw: reach('boards') },
+    apps: {
+      store: {
+        list: reach('apps'),
+        read: reach('apps'),
+        renew: reach('apps'),
+        propose: reach('apps'),
+      },
+      guide: '',
+    },
     ...(offer.knowledge === false
       ? {}
       : {
@@ -133,7 +146,7 @@ test('with MCP access off, no tool reaches its handler', async () => {
 test('with writing off, only the writing tools are refused', async () => {
   const writing = [
     ...['rooms.post', 'tasks.comment', 'tasks.create', 'tasks.finish', 'tasks.block'],
-    ...['knowledge.write', 'boards.change'],
+    ...['knowledge.write', 'boards.change', 'apps.set_data', 'apps.new_version'],
   ]
   for (const name of Object.keys(ARGS))
     expect(await refusal(name, { writesEnabled: false }), name).toEqual(

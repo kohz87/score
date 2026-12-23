@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { rootPolicyFor, type RootPolicyConfig } from './root-policy.ts'
 import type { WorkspaceInfo } from '@score/contract'
 import { folderAlias } from '../engines/engine-of.ts'
@@ -5,6 +6,9 @@ import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { checkRoot, type RootPolicy } from './policy.ts'
 import { Workspace, type WriteEvent } from './workspace.ts'
+
+/** One folder on the disk, whoever's it is and however it was reached: the hash of its real path. */
+export const folderKey = (real: string): string => createHash('sha256').update(real).digest('hex')
 
 export interface AgentWorkspaces {
   info(agentId: string): Promise<WorkspaceInfo & { cwd: string | null }>
@@ -19,6 +23,8 @@ export interface AgentWorkspaces {
     onWrite?: (event: WriteEvent) => void,
     checkRoot?: (root: string) => void,
   ): Promise<Workspace>
+  /** Told of the root after each change made through `open`, whoever opened it. Answers with how to stop that. */
+  onChange(listener: (root: string) => void): () => void
 }
 
 // The agent's working folder comes from the adapter; every path rule lives in ./workspace.ts. Shared by the
@@ -28,6 +34,8 @@ export function createAgentWorkspaces(
   config: RootPolicyConfig,
   policy: RootPolicy = rootPolicyFor(config),
 ): AgentWorkspaces {
+  const listeners = new Set<(root: string) => void>()
+
   async function info(agentId: string): Promise<WorkspaceInfo & { cwd: string | null }> {
     const { cwd, backend } = await port.engines.workspaceOf(agentId)
     if (backend !== null && backend.trim() !== '' && backend.trim().toLowerCase() !== 'local')
@@ -61,8 +69,20 @@ export function createAgentWorkspaces(
         'workspace_unavailable',
         state.reason ?? 'The workspace is unavailable.',
       )
-    checkResolved?.(state.root)
-    return Workspace.open(state.root, policy, onWrite)
+    const { root } = state
+    checkResolved?.(root)
+    return Workspace.open(root, policy, (event) => {
+      onWrite?.(event)
+      for (const listener of listeners) listener(root)
+    })
   }
-  return { info, open, alias: (agentId) => folderAlias(port.engines.engineOf(agentId)) }
+  return {
+    info,
+    open,
+    alias: (agentId) => folderAlias(port.engines.engineOf(agentId)),
+    onChange(listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+  }
 }

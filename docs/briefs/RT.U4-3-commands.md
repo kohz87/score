@@ -8,7 +8,7 @@ Read `RT.U4-0-overview.md` first, then `domain/engine/command-check/`, `runtimes
 **1. `command.ts`**: `runLine(folder, line)`. One line, at most 8 KB, `bash -c` in the box: no network, only the folder, the limits of R3-4, 2 minutes, 1 MB of output. It is not a live shell: no `cd` that stays, no keyboard input. The page says so ("Each line starts in the project's folder").
 - One command at a time per folder for people; an agent's own run doesn't wait for it and isn't waited for.
 - Row first (`running`), then the box. After a restart: `lost`, "Score stopped while this ran. It may have done part of its work."
-- Output comes in pieces, at most 4 a second, through `code.command.updated`; redacted like an agent's; control codes taken out, colours too.
+- Output comes in pieces, at most 4 a second, through the guarded `GET …/commands/:id?after=` (the stream event `code.command.updated` carries ids only); redacted like an agent's; control codes taken out, colours too.
 - Stop ends the box, as an agent's does.
 
 **2. `line-check.ts`**, pure: the command check of R3-3 on the line.

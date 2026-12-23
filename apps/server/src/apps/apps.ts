@@ -8,6 +8,8 @@ import type {
   AppDetail,
   AppJson,
   AppPatch,
+  AppRefreshRequest,
+  AppRefreshResponse,
   AppSummary,
   AppVersionRequest,
 } from '@score/contract'
@@ -20,12 +22,14 @@ import type { Renewal } from './renewal.ts'
 import { pageOf, readSource, type SourceDeps } from './source.ts'
 import {
   addVersion,
+  askingOf,
   createApp,
   decideVersion,
   deleteApp,
   freeAppName,
   listApps,
   makerOf,
+  makersModel,
   movedTo,
   patchApp,
   readApp,
@@ -34,6 +38,7 @@ import {
   renewedApp,
   restoreVersion,
   saveState,
+  setData,
   sha256Of,
   summaryOf,
   undeleteApp,
@@ -44,7 +49,10 @@ import { usedOn } from './today.ts'
 /** Without what depends on the browser that asks. */
 export type App = Omit<AppDetail, 'scripts'>
 
-/** The way in to apps. All of it is the person's, but for `propose`. */
+/** Looks once more, in the transaction of the write: throws when the agent may not. */
+export type MayWrite = (sqlite: DatabaseSync) => void
+
+/** The way in to apps. All of it is the person's, but for `propose` and `renew`. */
 export interface Apps {
   list(): AppSummary[]
   read(id: string): App
@@ -57,10 +65,19 @@ export interface Apps {
   propose(
     id: string,
     version: { html: string; agentId: string; runId: string | null; note: string },
+    mayWrite?: MayWrite,
   ): Promise<{ changed: boolean }>
+  /** New data of an agent's: it needs nobody's yes. `version` is the one that runs. */
+  renew(
+    id: string,
+    news: { data: AppJson; agentId: string },
+    mayWrite: MayWrite,
+  ): Promise<{ at: string; version: number }>
   /** `restore` makes a new version with the text of an old one. */
   decide(id: string, n: number, what: 'accept' | 'decline' | 'restore' | 'forget'): Promise<App>
   change(id: string, patch: AppPatch): Promise<App>
+  /** A person opened it, or pressed the button. */
+  refresh(id: string, why: AppRefreshRequest['why']): Promise<AppRefreshResponse>
   remove(id: string): Promise<void>
   undelete(id: string): Promise<App>
   saveState(id: string, state: AppJson): void
@@ -75,6 +92,19 @@ export interface AppsDeps extends SourceDeps {
 /** Pages whose problems are remembered, by their text's hash. */
 const REMEMBERED = 50
 const NOTE_MAX = 500
+
+/**
+ * Turned on without a model, an app gets its maker's, and it is stored: the person says yes to one provider, so a change of
+ * the maker later must not send the app's texts to another.
+ */
+function withModel<T extends Pick<AppPatch, 'asksModel' | 'model'>>(
+  sqlite: DatabaseSync,
+  id: string,
+  patch: T,
+): T {
+  if (patch.asksModel !== true || patch.model !== undefined) return patch
+  return { ...patch, model: askingOf(sqlite, id).model ?? makersModel(sqlite, id) }
+}
 
 export function createApps({ ingest, renewal, clock = Date.now, ...sources }: AppsDeps): Apps {
   const { db } = sources
@@ -163,15 +193,23 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
       })
       return { app: read(id), changed }
     },
-    async propose(id, { html, agentId, runId, note }) {
+    async propose(id, { html, agentId, runId, note }, mayWrite) {
       const page = pageOf(Buffer.from(html))
       const by = { kind: 'agent', id: agentId } as const
       const line = note.slice(0, NOTE_MAX).toWellFormed().replace(/[\s\p{Cc}]+/gu, ' ').trim() // prettier-ignore
-      const changed = await changing(id, (sqlite, now) =>
-        addVersion(sqlite, id, { html: page, by, runId, note: line }, now),
-      )
+      const changed = await changing(id, (sqlite, now) => {
+        mayWrite?.(sqlite)
+        return addVersion(sqlite, id, { html: page, by, runId, note: line }, now)
+      })
       return { changed }
     },
+    renew: (id, { data, agentId }, mayWrite) =>
+      write((sqlite, now) => {
+        mayWrite(sqlite)
+        setData(sqlite, id, { data, by: agentId }, now)
+        const value = { at: now, version: summaryOf(sqlite, id).version }
+        return { value, drafts: [{ type: 'app.data.changed', data: { id, at: now } }] }
+      }),
     async decide(id, n, what) {
       await changing(id, (sqlite, now) =>
         what === 'restore'
@@ -184,7 +222,10 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
       await write((sqlite, now) => {
         const drafts: DomainEventDraft[] = []
         // A new name goes in first: a job's text names the app.
-        patchApp(sqlite, id, patch, now)
+        const before = renewedApp(sqlite, id).name
+        patchApp(sqlite, id, withModel(sqlite, id, patch), now)
+        if (patch.name !== undefined && patch.name !== before && renewal)
+          drafts.push(...renewal.renamed(sqlite, renewedApp(sqlite, id), before, now))
         if (wish !== undefined) {
           const chosen = renewal?.choose(sqlite, renewedApp(sqlite, id), wish, now)
           if (!chosen && typeof wish !== 'string')
@@ -196,6 +237,17 @@ export function createApps({ ingest, renewal, clock = Date.now, ...sources }: Ap
         return { value: undefined, drafts: [upserted(sqlite, id), ...drafts] }
       })
       return read(id)
+    },
+    async refresh(id, why) {
+      const answer = await write<AppRefreshResponse>((sqlite, now) => {
+        const app = renewedApp(sqlite, id)
+        const started = renewal?.start(sqlite, app, why, now)
+        if (!started)
+          return { value: { started: false, reason: 'Score can’t renew apps yet.' }, drafts: [] }
+        return { value: started.answer, drafts: started.drafts }
+      })
+      if (answer.started) renewal?.dispatch()
+      return answer
     },
     remove: (id) =>
       write((sqlite, now) => {

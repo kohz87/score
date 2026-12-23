@@ -5,6 +5,7 @@ import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
 import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
 import { HttpError } from '../../../errors.ts'
 import { mcpAccessState } from '../../../mcp/access.ts'
+import { APP_TOOLS } from '../../../mcp/handlers/apps.ts'
 import { BOARD_TOOLS } from '../../../mcp/handlers/boards.ts'
 import { ownTools } from '../../../mcp/handlers/index.ts'
 import { KNOWLEDGE_TOOLS } from '../../../mcp/handlers/knowledge.ts'
@@ -36,7 +37,7 @@ export interface OwnCaller {
 const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
   [
     ...[...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS],
-    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS],
+    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS, ...APP_TOOLS],
   ].map((tool) => [tool.name, tool]),
 )
 /** Only for a turn that works on a task of its agent. */
@@ -65,6 +66,8 @@ const AUTHORS: Partial<Record<string, string>> = {
   'knowledge.read': 'Whoever wrote this note or document.',
   'boards.list': 'Whoever named these boards.',
   'boards.read': 'The people and agents that drew on this board; `by` names who added a card.',
+  'apps.list': 'Whoever named these apps.',
+  'apps.read': 'The agents and people that made this app and its data. The guide is Score’s.',
   // The text that somebody else set meanwhile is in it.
   'boards.change': 'Score, and whoever wrote the texts that it repeats.',
 }
