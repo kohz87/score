@@ -39,6 +39,7 @@ test('a Score agent is made with an endpoint and a model; a taken ID stands at t
     sandbox: 'docker',
     network: false,
     workspace: null,
+    screen: false,
   }
   const answers = [
     () => refusal('conflict'),

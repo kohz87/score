@@ -27,7 +27,7 @@ const whole = (min: number, max: number) => {
 }
 const path = text(1, PATH_MAX_BYTES)
 
-type BuiltIn = Exclude<CheckedCall, { tool: 'mcp' | 'own' }>
+type BuiltIn = Exclude<CheckedCall, { tool: 'mcp' | 'own' | 'browser' }>
 type Arguments<K extends BuiltIn['tool']> = Omit<Extract<BuiltIn, { tool: K }>, 'tool'>
 
 /** The arguments of the built-in tools; the schemas a model is sent are made from these (RT.R3-8). */

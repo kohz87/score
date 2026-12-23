@@ -35,6 +35,8 @@ export const AgentProfileSchema = z.object({
   network: z.boolean(),
   /** Null: no shell and no file tools. */
   workspace: z.string().nullable(),
+  /** "Screen and browser": the agent may use a browser on a screen of its own. */
+  screen: z.boolean(),
 })
 export type AgentProfile = z.infer<typeof AgentProfileSchema>
 
@@ -58,6 +60,8 @@ export const PatchAgentProfileRequestSchema = z
     sandbox: SandboxKindSchema.optional(),
     network: z.boolean().optional(),
     workspace: z.string().min(1).max(4096).nullable().optional(),
+    /** Needs no password: nothing is opened without a card. */
+    screen: z.boolean().optional(),
     /** The security password: for the two settings that let commands reach more, and for another folder of a `local` agent. */
     password: z.string().min(1).max(1024).optional(),
   })

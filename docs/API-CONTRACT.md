@@ -3359,11 +3359,11 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 | `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort? }` | `201` `AgentProfile`; `409 conflict` for an id any agent has or had |
 | `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id; its messages carry its name (`Message.author.name`) |
 | `GET /api/agents/:id/profile` | paired browser | | `AgentProfile` |
-| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
+| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace, screen`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
 | `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
 
-- `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace }`. `sandbox`,
-  `network` and `workspace` say where its tools run (§24). At most 3 `fallbacks`.
+- `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace, screen }`. `sandbox`,
+  `network` and `workspace` say where its tools run (§24), `screen` whether it has a browser (§27). At most 3 `fallbacks`.
 - The profile routes are for Score agents. For another engine's agent: `409 unsupported`.
 - `422 provider_missing` for a provider that doesn't exist or was removed. A provider without a key is allowed.
 - A text may have 262,144 bytes of UTF-8 (`413 too_large` above); from 32,768 the screen warns. A save names the revision it was
@@ -3400,7 +3400,7 @@ absent while the approval waits, once it was answered, and for every other origi
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason, note } }`; `reason` is a sentence, and null while `ready`; `note` says what is weaker here although it is ready, or null |
+| `GET /api/settings/sandbox` | | | `SandboxStatus` `{ docker: { ready, reason }, local: { ready, reason, note }, desk: { ready, reason } }`; `desk`: screens with a browser (section 27); `reason` is a sentence, and null while `ready`; `note` says what is weaker here although it is ready, or null |
 | `PATCH /api/agents/:id/profile` (§23) | the security password for `sandbox: 'local'`, for `network: true`, and for another folder while the agent is `local` | `sandbox`, `network`, `workspace` | `AgentProfile`; `422 workspace_unavailable` or `422 sandbox_unavailable` with a sentence |
 | `POST /api/agents/:id/profile/workspace` ("Make a folder") | paired browser, Idempotency-Key; the security password while the agent is `local` | `MakeAgentFolderRequest` `{ password? }` | `AgentProfile` with the new folder, which only its owner can open; `422 workspace_unavailable` when something is there already that isn't this agent's folder |
 
@@ -3530,3 +3530,20 @@ change there the person does with a command that is shown.
   agents whose jobs couldn't be read, so `onTwice` says nothing about them.
 - **Left in Hermes** is not "removed": the profile, its jobs and its gateway go on there. The agent is in no list and takes no work; its
   chats, runs and costs stay. `onTwice` names jobs that are on in both places, which Score can only say.
+
+## 27. Screens of Score agents (RT.R6; schemas in `packages/contract/src/sandbox.ts`, `agent-profiles.ts` and `watch.ts`; briefs docs/briefs/RT.R6-0-overview.md)
+
+A **desk** is one confined box without a network, with a screen and one browser in it. Its only way to the web is a proxy in
+Score, which asks the same questions as `web_fetch` (section 24).
+
+- `AgentProfile.screen`: "Screen and browser". Off for a new agent. `PATCH …/profile` takes it without the security password:
+  it opens nothing without a card.
+- The six `bot-screen` routes (section 4) serve a Score agent's desk as they serve a Hermes desktop, with the same paths,
+  answers and rules; the lease is Score's own. `sandboxed` isn't used for a desk. An agent without `screen` answers `200`
+  `unavailable` with a `reason`.
+- The **shared browser**, with the person's own sign-ins, has the same six under `/api/shared-browser` instead of
+  `/api/agents/:agentId/bot-screen`. One agent at a time uses it.
+- **Approvals:** `sandbox.kind` of a `score-agent` approval may be `desk` (the browser on the agent's own screen) or
+  `shared-desk` ("in the shared browser, with your sign-ins"). No agent's own `sandbox` setting can be either. An allowed
+  `web_fetch` or approvals set to `off` never open the shared browser.
+- `WatchFrame` is unchanged: a step in the browser has the surface `browser`.

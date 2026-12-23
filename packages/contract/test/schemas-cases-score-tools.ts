@@ -38,6 +38,7 @@ const preview = {
 
 export const scoreToolCases = [
   ['SandboxKindSchema', 'local', 'none'],
+  ['ApprovalPlaceKindSchema', 'shared-desk', 'none'],
   ['ApprovalClosedReasonSchema', 'settings_changed', 'superseded'],
   ['MakeAgentFolderRequestSchema', { password: 'example' }, { path: '/tmp' }],
   [
@@ -50,8 +51,12 @@ export const scoreToolCases = [
     {
       docker: { ready: false, reason: 'Docker isn’t running.' },
       local: { ready: true, reason: null, note: 'Commands run without a memory limit.' },
+      desk: { ready: false, reason: 'Xvnc is missing.' },
     },
-    { docker: { ready: true, reason: null } },
+    {
+      docker: { ready: true, reason: null },
+      local: { ready: true, reason: null, note: null },
+    },
   ],
   [
     'EngineChangePreviewSchema',

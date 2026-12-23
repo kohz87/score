@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import * as contract from '../src/index.ts'
 import * as f from './fixtures.ts'
+import { scoreAgentCases } from './schemas-cases-score-agents.ts'
 import { scoreToolCases } from './schemas-cases-score-tools.ts'
 
 describe.each(scoreToolCases)('%s', (name, valid, invalid) => {
@@ -51,6 +52,32 @@ test('an approval of a Score agent says where it runs and what “session” cov
   expect(contract.ApprovalSchema.parse(unknown)).toEqual(unknown)
   expect(contract.ApprovalSchema.parse(f.approval)).toEqual(f.approval)
   expect(ok(contract.ApprovalSchema, { ...own, sandbox: { kind: 'docker' } })).toBe(false)
+})
+
+test('a card can name four places, an agent’s setting only two, and an older tab reads past the new fields', () => {
+  expect(contract.ApprovalPlaceKindSchema.options).toEqual([
+    'docker',
+    'local',
+    'desk',
+    'shared-desk',
+  ])
+  for (const kind of contract.ApprovalPlaceKindSchema.options)
+    expect(ok(contract.ApprovalPlaceSchema, { kind, network: false, folder: null }), kind).toBe(
+      true,
+    )
+  expect(contract.SandboxKindSchema.options).toEqual(['docker', 'local'])
+  for (const sandbox of ['desk', 'shared-desk'])
+    expect(ok(contract.PatchAgentProfileRequestSchema, { sandbox }), sandbox).toBe(false)
+  for (const screen of [true, false])
+    expect(ok(contract.PatchAgentProfileRequestSchema, { screen })).toBe(true)
+  // As the schemas were before RT.R6.
+  const status = valid('SandboxStatusSchema')
+  const older = contract.SandboxStatusSchema.omit({ desk: true })
+  expect(older.parse(status)).toEqual({ docker: status.docker, local: status.local })
+  const profile = contract.AgentProfileSchema.omit({ screen: true })
+  const writer = scoreAgentCases.find(([name]) => name === 'AgentProfileSchema')![1] as object
+  expect(writer).toHaveProperty('screen')
+  expect(profile.parse(writer)).not.toHaveProperty('screen')
 })
 
 test('more reach for an agent needs the password; less doesn’t', () => {

@@ -268,6 +268,7 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
       ...(body.sandbox === undefined ? {} : { sandbox: body.sandbox }),
       ...(body.network === undefined ? {} : { network: body.network }),
       ...(body.workspace === null ? { workspace: null } : {}),
+      ...(body.screen === undefined ? {} : { screen: body.screen }),
     }
     db.read((sqlite) => scoreAgent(sqlite, agentId))
     assertEffort(body.effort)

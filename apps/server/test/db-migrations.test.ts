@@ -163,6 +163,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'run_thinking',
     'runs',
     'schema_migrations',
+    'score_desks',
     'score_entries',
     'score_fires',
     'score_grants',

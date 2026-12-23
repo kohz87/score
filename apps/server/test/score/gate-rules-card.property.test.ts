@@ -259,4 +259,24 @@ test('the card says what runs, where, and what a session covers', () => {
   expect(cardText(mcp, docker, 'x', []).grant).toContain(
     'send of the server example at https://tools.example/team-a, with',
   )
+  const browser = (desk: 'own' | 'shared'): CheckedCall => ({
+    ...{ tool: 'browser', desk, site: 'https://a.example:443' },
+    action: { do: 'click', ref: 'e1', target: 'Buy' },
+  })
+  for (const [desk, sandbox, title, where] of [
+    ['own', 'desk', 'Use its browser', 'in the browser on its own screen'],
+    [
+      'shared',
+      'shared-desk',
+      'Use the shared browser',
+      'in the shared browser, with your sign-ins',
+    ],
+  ] as const) {
+    const card = cardText(browser(desk), { ...docker, sandbox, folder: '' }, 'x', [])
+    expect(card).toMatchObject({
+      title,
+      grant: `Exactly this call (${where}, network on, no folder)`,
+    })
+    expect(card.command).toContain('"target": "Buy"')
+  }
 })

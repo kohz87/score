@@ -38,6 +38,8 @@ const error = (text: string): GateDecision => ({ do: 'error', text })
 const UNCHECKED = "Score couldn't check this call, so it didn't run it."
 const NOT_AVAILABLE = "This tool isn't available to you."
 const NO_FOLDER = 'This agent has no folder, so it can run no commands and open no files.'
+/** Places only a browser call has, and it has no other. */
+const DESKS: readonly Place['sandbox'][] = ['desk', 'shared-desk']
 const IN_FOLDER: readonly CheckedCall['tool'][] = [
   'shell',
   'read_file',
@@ -111,6 +113,7 @@ export function grantKey(call: CheckedCall, place: Place, keys: readonly string[
     case 'write_file':
     case 'edit_file':
     case 'own':
+    case 'browser':
       return key('digest', callDigest(call, place))
   }
 }
@@ -159,6 +162,8 @@ function decideShell(
 
 /** The first row that fits decides. `smart` is `manual`: Score has no judge of its own. */
 export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateDecision {
+  // A command at a desk would otherwise be judged as one on this computer.
+  if (DESKS.includes(place.sandbox) !== (call.tool === 'browser')) return error(UNCHECKED)
   if (place.folder === '' && IN_FOLDER.includes(call.tool)) return error(NO_FOLDER)
   switch (call.tool) {
     case 'shell':
@@ -170,6 +175,9 @@ export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateD
       return run('table')
     case 'own':
       return facts.own === 'allowed' ? run('table') : error(NOT_AVAILABLE)
+    // Until RT.R6-6.
+    case 'browser':
+      return error(NOT_AVAILABLE)
     case 'web_fetch':
       if (hostKeyOf(call.url) === null) return error(UNCHECKED)
       if (facts.mode === 'off') return run('off')

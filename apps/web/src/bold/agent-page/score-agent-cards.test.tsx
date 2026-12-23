@@ -26,6 +26,7 @@ const profile = (over: Partial<AgentProfile> = {}): AgentProfile => ({
   sandbox: 'docker',
   network: false,
   workspace: null,
+  screen: false,
   ...over,
 })
 const LISTED = [

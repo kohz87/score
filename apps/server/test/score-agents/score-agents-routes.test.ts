@@ -41,6 +41,7 @@ test('a new agent is in the team once, with its engine, and has a Direct chat', 
     sandbox: 'docker',
     network: false,
     workspace: null,
+    screen: false,
   })
   expect(await profile()).toEqual(created)
   const listed = (await team()).filter((agent) => agent.id === 'writer')

@@ -21,7 +21,7 @@ export interface MovedProfile {
   copyId: string
 }
 
-/** Makes the profile, or brings the one of an earlier stay up to date; always with the strictest sandbox and no network. */
+/** Makes the profile, or brings the one of an earlier stay up to date; always with the strictest sandbox, no network and no screen. */
 export function writeMovedProfile(sqlite: DatabaseSync, next: MovedProfile, now: string): void {
   sqlite
     .prepare(
@@ -29,7 +29,7 @@ export function writeMovedProfile(sqlite: DatabaseSync, next: MovedProfile, now:
          created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role, engine = excluded.engine,
-         workspace = excluded.workspace, sandbox = 'docker', network = 0, imported_from = excluded.imported_from,
+         workspace = excluded.workspace, sandbox = 'docker', network = 0, screen = 0, imported_from = excluded.imported_from,
          updated_at = excluded.updated_at, removed_at = NULL,
          fallbacks = CASE WHEN excluded.model IS NULL THEN fallbacks ELSE excluded.fallbacks END,
          effort = CASE WHEN excluded.model IS NULL

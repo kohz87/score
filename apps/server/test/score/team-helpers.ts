@@ -91,7 +91,7 @@ export function teamEngine(
           gate,
           runners: {
             ...{ shell, read_file: never, search_files: never, write_file: never },
-            ...{ edit_file: never, web_fetch: never, mcp: never, own: never },
+            ...{ edit_file: never, web_fetch: never, mcp: never, own: never, browser: never },
           },
           ownRunners: team.ownRunners,
           leadBegan(turn) {

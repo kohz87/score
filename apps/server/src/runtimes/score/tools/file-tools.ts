@@ -235,6 +235,7 @@ export function createFileTools(deps: {
         case 'web_fetch':
         case 'mcp':
         case 'own':
+        case 'browser':
           return error("This isn't a file tool.")
         case 'read_file':
         case 'search_files':

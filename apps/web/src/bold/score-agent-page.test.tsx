@@ -34,6 +34,7 @@ const profile: AgentProfile = {
   sandbox: 'docker',
   network: false,
   workspace: null,
+  screen: false,
 }
 function openScoreAgent() {
   teamState.agentsReply = () => Response.json({ asOfSeq: 1, items: [scoreAgent] })

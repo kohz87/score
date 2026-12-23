@@ -83,6 +83,14 @@ const fakeAnswer = (text: string): ToolRunner => ({
   },
 })
 
+/** Until RT.R6-6. The gate refuses these calls before it, so this is only for the case that it doesn't. */
+const NO_BROWSER: ToolRunner = {
+  run(allowed) {
+    take(allowed)
+    return Promise.resolve({ state: 'error', text: "This tool isn't available to you." })
+  },
+}
+
 /** Where the agent works, by its settings. Without a folder that is `''`, and no command or file tool runs. Null: no such agent. */
 export function placeOf(sqlite: DatabaseSync, agentId: string): Place | null {
   const agent = getScoreAgent(sqlite, agentId)
@@ -140,6 +148,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         mcp: fake
           ? fakeAnswer('A made-up answer.')
           : createMcpTool({ db, secrets, toolText: text, net }),
+        browser: NO_BROWSER,
         own: createOwnTools({ handlers, askPerson, toolText: text, onError }),
       },
       ownRunners: team.ownRunners,

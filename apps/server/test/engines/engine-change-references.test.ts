@@ -123,6 +123,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   room_versions: { replaced_by: 'no agent' },
   rooms: { lead_agent_id: 'checked', members: 'checked', active_agents: 'moves along' },
   runs: { profile: 'checked' },
+  score_desks: { desk: 'moves along' }, // or 'shared'; until RT.R6-8 nothing writes one, and then a change has to stop it
   score_entries: { agent_id: 'moves along' },
   score_grants: { agent_id: 'changed' },
   score_memory: { agent_id: 'moves along', written_by: 'no agent' }, // rests while its engine keeps no notes
@@ -211,7 +212,7 @@ const NONE =
 /** These two name their agent in `id`, as the projection does. */
 const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']
 const LOOKS_LIKE_AGENT =
-  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker/
+  /agent|profile|member|lead|holder|author|assignee|reviewer|actor|owner|decider|asker|target|_by$|^(?:to|from)$|planner|payload|definition|detail|args|data$|subject|worker|^desk$/
 
 test('every table and every column that can name an agent is sorted', () => {
   const { sqlite } = migrated()

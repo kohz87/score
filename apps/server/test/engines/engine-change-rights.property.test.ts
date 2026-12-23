@@ -26,6 +26,7 @@ const step = fc.oneof(
       do: fc.constant('place' as const),
       sandbox: fc.constantFrom('docker' as const, 'local' as const),
       network: fc.boolean(),
+      screen: fc.boolean(),
       workspace: fc.constantFrom(null, '/work/a', '/work/b'),
     }),
   },
@@ -60,7 +61,7 @@ test('any chain of changes and settings: never more than was last allowed on thi
           world.room('chat', [ID], 'direct')
           let engine: 'codex' | 'score' = startOnCodex ? 'codex' : 'score'
           // What the person said for each engine; both start strict.
-          let place = { sandbox: 'docker', network: false }
+          let place = { sandbox: 'docker', network: false, screen: false }
           let level: (typeof LEVELS)[number] = 'read-only'
           let noFolder = !startOnCodex
           const allowed = new Set<string>()
@@ -76,12 +77,12 @@ test('any chain of changes and settings: never more than was last allowed on thi
                 allowed.has('server') || allowed.has('own tools'),
               )
               expect(reset.includes('grants')).toBe(allowed.has('rule') || allowed.has('grant'))
-              place = { sandbox: 'docker', network: false }
+              place = { sandbox: 'docker', network: false, screen: false }
               allowed.clear()
             } else if (each.do === 'place' && engine === 'score') {
-              const { sandbox, network, workspace } = each
+              const { sandbox, network, workspace, screen } = each
               const before = getScoreAgent(sqlite, ID)!
-              patchScoreAgent(sqlite, ID, { sandbox, network, workspace }, NOW)
+              patchScoreAgent(sqlite, ID, { sandbox, network, workspace, screen }, NOW)
               // The store ends the grants with any such change.
               if (
                 before.sandbox !== sandbox ||
@@ -89,7 +90,7 @@ test('any chain of changes and settings: never more than was last allowed on thi
                 before.workspace !== workspace
               )
                 allowed.delete('grant')
-              place = { sandbox, network }
+              place = { sandbox, network, screen }
               noFolder = workspace === null
             } else if (each.do === 'level' && engine === 'codex') {
               level = each.level
@@ -133,7 +134,7 @@ test('any chain of changes and settings: never more than was last allowed on thi
 
             if (engine === 'score') {
               const now = getScoreAgent(sqlite, ID)!
-              expect({ sandbox: now.sandbox, network: now.network }).toEqual(place)
+              expect(now).toMatchObject(place)
               // Without a folder there are no shell and no file tools: a stay on Codex gives it none.
               if (noFolder) expect(now.workspace).toBeNull()
             } else expect(getCodingAgent(sqlite, ID)!.permission).toBe(level)

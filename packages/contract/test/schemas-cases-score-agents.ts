@@ -72,6 +72,7 @@ export const scoreAgentCases = [
       sandbox: 'docker',
       network: false,
       workspace: null,
+      screen: false,
     },
     { id: 'builder', name: 'Builder' },
   ],

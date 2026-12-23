@@ -22,6 +22,8 @@ export interface ScoreAgentRow {
   sandbox: 'docker' | 'local'
   network: boolean
   workspace: string | null
+  /** "Screen and browser". It opens nothing by itself, so a change of it ends no grant. */
+  screen: boolean
   createdAt: string
   updatedAt: string
 }
@@ -30,7 +32,7 @@ export type NewScoreAgent = Pick<
   'id' | 'name' | 'role' | 'model' | 'effort' | 'fallbacks'
 >
 export type ScoreAgentPatch = Partial<
-  Omit<NewScoreAgent, 'id'> & Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace'>
+  Omit<NewScoreAgent, 'id'> & Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace' | 'screen'>
 >
 
 const RowSchema = z
@@ -45,6 +47,7 @@ const RowSchema = z
     sandbox: z.enum(['docker', 'local']),
     network: z.literal([0, 1]),
     workspace: z.string().nullable(),
+    screen: z.literal([0, 1]),
     created_at: z.string(),
     updated_at: z.string(),
   })
@@ -58,6 +61,7 @@ const RowSchema = z
     sandbox: row.sandbox,
     network: row.network === 1,
     workspace: row.workspace,
+    screen: row.screen === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }))
@@ -106,7 +110,7 @@ export function patchScoreAgent(
   sqlite
     .prepare(
       `UPDATE agent_profiles SET name = ?, role = ?, provider_id = ?, model = ?, effort = ?, fallbacks = ?, sandbox = ?,
-         network = ?, workspace = ?, updated_at = ?
+         network = ?, workspace = ?, screen = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -119,6 +123,7 @@ export function patchScoreAgent(
       next.sandbox,
       Number(next.network),
       next.workspace,
+      Number(next.screen),
       now,
       id,
     )
@@ -191,7 +196,7 @@ export function saveProfileText(
 export function removeScoreAgent(sqlite: DatabaseSync, id: string, now: string): void {
   sqlite
     .prepare(
-      `UPDATE agent_profiles SET removed_at = ?, updated_at = ?
+      `UPDATE agent_profiles SET removed_at = ?, updated_at = ?, screen = 0
        WHERE id = ? AND engine = 'score' AND removed_at IS NULL`,
     )
     .run(now, now, id)

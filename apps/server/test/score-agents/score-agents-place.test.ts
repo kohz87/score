@@ -168,6 +168,30 @@ test('"Make a folder" makes one for this agent that only its owner can open, and
   )
 })
 
+test('the screen is off at first and needs no password; it ends nothing, and goes off with the agent (R6-1d)', async () => {
+  expect(await made()).toMatchObject({ screen: false })
+  const { sqlite } = world.env.db
+  insertScoreApproval(sqlite, {
+    ...{ id: 'waits', agentId: 'writer', runId: 'run', requestId: 'run:1:1', digest: 'd' },
+    ...{ command: 'rm -rf build', description: 'Runs', grant: 'this command', patternKeys: [] },
+    place: { sandbox: 'docker', network: false, folder: world.workspace },
+    ...{ createdAt: AT, expiresAt: '2099-01-01T00:00:00.000Z' },
+  })
+  expect((await patch({ screen: true })).json()).toMatchObject({ screen: true })
+  // Another change leaves it as it is.
+  expect((await patch({ role: 'Edits' })).json()).toMatchObject({ screen: true, role: 'Edits' })
+  for (const wrong of [1, 'on', null]) expect((await patch({ screen: wrong })).statusCode).toBe(400)
+  expect((await patch({ screen: false })).json()).toMatchObject({ screen: false })
+  expect(sqlite.prepare('SELECT status FROM approvals').all()).toEqual([{ status: 'pending' }])
+  await patch({ screen: true })
+  expect(await profile()).toMatchObject({ screen: true })
+  sqlite.exec('DELETE FROM approvals')
+  expect((await world.request('DELETE', '/api/score-agents/writer')).statusCode).toBe(204)
+  expect(
+    sqlite.prepare('SELECT screen, removed_at IS NULL AS live FROM agent_profiles').all(),
+  ).toEqual([{ screen: 0, live: 0 }])
+})
+
 test('a change of the place closes the cards that wait, and a change of the rest does not', async () => {
   await made()
   await patch({ workspace: world.workspace })

@@ -92,7 +92,7 @@ function world(
         }),
         runners: {
           ...{ shell: never, read_file: never, search_files: never, write_file: never },
-          ...{ edit_file: never, web_fetch: never, mcp: never, own: never },
+          ...{ edit_file: never, web_fetch: never, mcp: never, own: never, browser: never },
         },
         ownRunners: new Map([[LOAD_SKILL, runnerOn(db)]]),
         placeOf: () => DOCKER,

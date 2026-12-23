@@ -81,6 +81,8 @@ test.each([
   ['docker', true, '/f', 'In Docker · network on · /f'],
   ['local', false, '/f', 'On this computer · network off · /f'],
   ['local', true, null, 'On this computer · network on · no folder'],
+  ['desk', true, '/f', 'In the browser on its own screen · network on · /f'],
+  ['shared-desk', true, null, 'In the shared browser, with your sign-ins · network on · no folder'],
 ] as const)('the place of %s with network %s', (kind, network, folder, line) => {
   show(scoreApproval({ sandbox: { kind, network, folder } }))
   expect(screen.getByText(line)).toBeDefined()
@@ -225,7 +227,7 @@ const anyApproval = fc
     grant: fc.option(words, { nil: undefined }),
     sandbox: fc.option(
       fc.record({
-        kind: fc.constantFrom('docker', 'local', null),
+        kind: fc.constantFrom('docker', 'local', 'desk', 'shared-desk', null),
         network: fc.boolean(),
         folder: fc.option(words),
       }),

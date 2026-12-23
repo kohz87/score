@@ -1,4 +1,4 @@
-import type { Approval } from '@score/contract'
+import type { Approval, ApprovalPlaceKind } from '@score/contract'
 import { clock } from '../../live/resolved.ts'
 
 // What the card of a Score agent's question says (RT.R3-16, RT-runtime.md 7.1). Pure, so that every approval a server can
@@ -13,6 +13,8 @@ const KINDS: Readonly<Record<string, string>> = {
   'Run a command on this computer': 'Command',
   'Open a web page': 'Web page',
   'Use a tool of an outside server': 'Connector',
+  'Use its browser': 'Browser',
+  'Use the shared browser': 'Shared browser',
 }
 export const approvalKind = ({ title }: Pick<Approval, 'title'>) => KINDS[title] ?? title
 
@@ -28,12 +30,18 @@ export function approvalReasons({ title, description }: Pick<Approval, 'title' |
   return lines.map((line) => line.trim()).filter((line) => line !== '')
 }
 
+const PLACES: Record<ApprovalPlaceKind, string> = {
+  docker: 'In Docker',
+  local: 'On this computer',
+  desk: 'In the browser on its own screen',
+  'shared-desk': 'In the shared browser, with your sign-ins',
+}
 export const UNKNOWN_PLACE = 'Score doesn’t know where this would run'
 /** Where the call would run, as it was when the agent asked; null when nobody can say. */
 export function placeLine({ sandbox }: Pick<Approval, 'sandbox'>): string | null {
   if (!sandbox?.kind) return null
   return [
-    sandbox.kind === 'docker' ? 'In Docker' : 'On this computer',
+    PLACES[sandbox.kind],
     `network ${sandbox.network ? 'on' : 'off'}`,
     sandbox.folder ?? 'no folder',
   ].join(' · ')

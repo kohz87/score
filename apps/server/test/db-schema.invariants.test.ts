@@ -97,6 +97,7 @@ test('the tables of Score’s own tools are there, and STRICT', () => {
     'score_grants',
     'score_tool_runs',
     'score_sandboxes',
+    'score_desks',
     'mcp_servers',
     'mcp_server_tools',
     'mcp_server_agents',
